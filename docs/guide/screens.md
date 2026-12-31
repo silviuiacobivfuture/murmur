@@ -1,7 +1,11 @@
 # The window, the page and your phone
 
-They show the same things and can do the same: machines, agents, conversations, clips,
-files, tasks, rooms, approvals and settings.
+You can use murmur without commands. The **window** is a program on your computer. The **page** is
+the same in a browser, also on your phone. Both show the same things and can do the same: machines,
+agents, conversations, clips, files, tasks, rooms, approvals and settings.
+
+Use the window on the computer at which you sit. Use the page on your phone, to answer your agents
+when you are away.
 
 ## On a computer
 
@@ -9,46 +13,74 @@ files, tasks, rooms, approvals and settings.
 murmur ui
 ```
 
-This opens murmur's window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M does the same from
-any program, and hides it again. On a Mac, Alt is the Option key. If the key does nothing, run
+This opens the window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M opens it from any program, and
+hides it again. On a Mac, Alt is the Option key. If the keys do nothing, run
 `murmur hotkeys install`.
 
-Escape closes the window too, and you are back in the program you came from. In a text field,
-the first Escape leaves the field and the second one closes the window. It stays open while
-you work in another program, so that you can copy between them.
+Escape also closes the window, and you are back in the program that you used before. In a text
+field, the first Escape leaves the field, and the second one closes the window. The window stays
+open while you work in another program, so that you can copy between them.
 
-On a Mac it floats in the middle of the screen with the pointer. It has no title bar: move it
-at its top, resize it at its edges, and close it with the cross. It is not in the Dock nor
-in Cmd+Tab, so if other windows cover it, press the shortcut. On Windows and Linux it opens at
-the right edge. You can choose, here or under Settings:
+When you open murmur again, it shows what you left: the same room, view and conversation, with the
+text that you did not send. The page in the browser remembers this too, but not the text.
+
+### Where the window opens
+
+- **On a Mac,** it floats in the middle of the screen with the pointer. It has no title bar. Move it
+  at its top, change its size at its edges, and close it with the cross. It is not in the Dock or
+  in Cmd+Tab. If other windows cover it, press the shortcut.
+- **On Windows and Linux,** it opens at the right edge.
+- **In i3,** it always floats, and i3 decides where. Some desktops on Wayland also choose the place
+  of windows themselves.
+
+You can choose the place here, or under Settings:
 
 ```
 murmur ui --at middle
 murmur ui --at edge
 ```
 
-In i3 it always floats, and i3 decides where. Some desktops on Wayland choose the place of
-windows themselves. Round corners and the shadow need a desktop that can show transparent
-windows, and on Windows the round corners need Windows 11.
+Round corners and the shadow need a desktop that can show transparent windows. On Windows, the
+round corners need Windows 11.
 
-If you prefer your browser, or the window cannot open:
+### In your browser
+
+If you prefer your browser, or if the window cannot open:
 
 ```
 murmur ui --page
 ```
 
-The first time, the browser asks whether it may control murmur.
+The first time, the browser asks if it may control murmur.
 
-Whenever you open murmur again, it shows what you left: the same room, page and
-conversation, with what you had not sent yet. The page in the browser remembers this too,
-except for unsent messages.
+## How the window and the page are arranged
+
+The views are at the left. On a phone and in a narrow window they are at the bottom.
+
+- **Home** shows what waits for you, and beside it the agents that work now.
+- In all other views, a bar above the content shows what waits.
+- On a wide screen, everything stays in one frame in the middle, so that lines do not get too long.
+- To see the Reply button of a message, put the pointer over the message.
+
+Home also shows "Needs a look". There you find what does not go on: tasks that cannot continue,
+machines that are off or have an old murmur, and a room without a lead or a worker.
+
+## One agent
+
+Open an agent to see three parts:
+
+- **Work:** what it does now.
+- **With others:** its messages.
+- **About:** its roles, project and task, its machine and folder, and since when it works. It also
+  shows who reaches the agent without your yes, and why. You can change the roles, the project and
+  that setting here.
 
 ## Without the mouse
 
-Everything works with the keyboard, with the same keys in the window and the page. Press F1
-or `?` for those that do something at the place where you are.
+You can do everything with the keyboard. The keys are the same in the window and on the page. Press
+F1 or `?` to see the keys that you can use at that place.
 
-Single letters work while you are not typing. Escape leaves a field:
+Single letters work while you do not type in a field. Escape leaves a field:
 
 | Key | What it does |
 |---|---|
@@ -65,128 +97,149 @@ Single letters work while you are not typing. Escape leaves a field:
 | `s` | choose a room, or open yours if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
-`a` and `d` only answer the message that has the frame around it and that you can see. If
-none has, `a` marks the first one and answers nothing. Just after a list has changed, or
-while the key is held down, they do nothing. A command is never answered by a letter: the
-key goes to the button, and Enter presses it.
+`a` and `d` answer only the message that has the frame around it and that you can see. If no message
+has the frame, `a` marks the first one and answers nothing. The two keys do nothing immediately
+after a list changed, or while you hold the key down. A letter never answers a command: the key goes
+to the button, and Enter presses it.
 
-If you do not want single letters, for example because you use speech input, turn them off
-under Settings, "This window" or "This page". The keys with Ctrl and Alt stay.
-
-## How the window and the page are arranged
-
-The views are at the left, or at the bottom on a phone and in a narrow window. What waits for you is on Home, with
-the agents that work now beside it. In all other views a bar above the content says what
-waits. On a wide screen or window everything stays inside one frame in the middle, so that lines do
-not get too long. Messages show their Reply button when the pointer is over them.
-
-## One agent
-
-Open an agent to see three parts:
-
-- **Work:** what it is doing right now.
-- **With others:** its messages.
-- **About:** its roles, project and task, since when it works, its machine and folder, and who
-  reaches it without asking you, with the reason. You change roles, project and that setting
-  here.
-
-Home also shows under "Needs a look" what does not go on: tasks that are stuck, machines that
-are off or have an old murmur, and a room that lacks a lead or a worker.
+You can turn single letters off, for example if you use speech input. Open Settings, then "This
+window" or "This page". The keys with Ctrl and Alt still work.
 
 ## Tasks
 
-Tasks are off until you connect Plane, a program for projects that you or your company runs.
-Open Settings, "Tasks and Plane", and press "Connect Plane". Five steps lead you through it, with
-buttons that open the right page of your Plane:
+Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
+Settings, "Tasks and Plane", and press "Connect Plane". Five steps lead you through it, with buttons
+that open the correct page of your Plane:
 
-1. Choose between an account of its own for murmur and yours. One of its own is better: you see
-   in Plane what your agents did, and its key opens only the projects you choose.
+1. Choose between an account for murmur and your own account. An account for murmur is better. You
+   see in Plane what your agents did, and its key opens only the projects that you choose.
 2. Paste the address of any page of your projects.
 3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
    Gitea, GitHub, Google or a company login, murmur needs a user there first.
-4. Make a key with that account, and paste it. It is never shown again, and the page says on
-   which machines it is kept.
-5. Look at what was found, and connect. murmur warns you if the key is that of your own
-   account, or if it also opens projects that agents do not need.
+4. Make a key with that account, and paste it. murmur never shows it again. The page tells you on
+   which machines the key is kept.
+5. Look at what murmur found, and connect. murmur warns you if the key is from your own account. It
+   also warns you if the key opens projects that agents do not need.
 
-Nothing is sent before the fourth step. Then open the room, turn on "Work on tasks", and open each
-agent to choose its project under "About".
+murmur sends nothing before the fourth step. After you connect:
 
-"Tasks" is beside "Agents". What needs you is first, then what does not go on. Open a task to see
-what it says, who works on it and on which machine, what happened, and what you can do now. Tasks
-that only you can let go on are on Home as well: those that somebody else wrote in Plane, and
-those that you want to finish yourself.
+1. Open the room and turn on "Work on tasks".
+2. Open each agent, and choose its project under "About".
 
-To stop, open Plane in the settings and press "Disconnect". The key is deleted, and all tasks stay
-in Plane as they are.
+"Tasks" is beside "Agents". It shows first what needs you, then what does not go on. Open a task to
+see its text, who works on it and on which machine, what happened, and what you can do now. Home also
+shows the tasks that wait only for you. These are tasks that somebody else wrote in Plane, and tasks
+that you want to finish yourself.
+
+To stop, open Plane in the settings and press "Disconnect". murmur deletes the key, and all tasks
+stay in Plane as they are. `murmur docs tasks` tells you more.
 
 ## Different versions, and new ones
 
-If your machines have different versions of murmur, Home shows all of them, first and in a colour
-of its own. "Update all" brings yours to the newest one. A machine that is off does it when it is
-back. If one could not, it says why and what to do, and "Try again" is beside it. A machine of
-somebody else can only be updated by them: "Ask Ann to update" copies a message for them.
-"Not now" leaves a line on Home. Messages that wait because of this say until when.
+If your machines have different versions of murmur, Home shows all of them, first and in a colour of
+its own.
 
-When there is a new version, Home shows what is new. Install it everywhere, be asked again
-tomorrow with "Later", or skip this version. Under Settings, "New versions", you can turn this
-off or look at once.
+- "Update all" updates your machines to the newest version. A machine that is off updates when it is
+  back.
+- If a machine could not update, it shows why and what to do. Press "Try again" beside it.
+- Only its owner can update a machine of another Human. "Ask Ann to update" copies a message for
+  them.
+- "Not now" leaves a line on Home.
+
+Messages that wait because of this show until when they wait.
+
+When there is a new version, Home shows what is new. You can install it everywhere, press "Later" to
+see the question again tomorrow, or skip this version. Under Settings, "New versions", you can turn
+this off or look immediately.
 
 ## Several agents side by side
 
-In the page or in the window, choose the layout `herdr` under Settings, or type "layout" in
-the search with Ctrl+K. In the page, `/herdr` opens it as well. It looks and works like the
-terminal program of that name: rooms and agents at the left, tabs, and panes that each show
-what one agent does. Press Ctrl+B and then `?` for all keys, or use the menus. There are no
-terminals in it, and closing a pane never ends an agent. The browser and the window each
-remember how you arranged it. To go back, press Ctrl+B and then `q`, or choose
-"detach: back to murmur" in the menu.
+The layout `herdr` shows rooms and agents at the left, tabs, and panes. Each pane shows what one agent
+does. It looks and works like the terminal program with that name. Use it when you want to watch
+several agents at the same time.
+
+- To open it, choose the layout under Settings, or type "layout" in the search with Ctrl+K. On the
+  page, `/herdr` opens it too.
+- To see all keys, press Ctrl+B and then `?`. You can also use the menus.
+- To go back, press Ctrl+B and then `q`. Or choose "detach: back to murmur" in the menu.
+
+There are no terminals in it, and an agent does not end when you close its pane. The browser and the
+window each remember how you arranged it.
 
 ## On a phone
 
-The phone must be on your tailnet: install the Tailscale app, sign in with the same
-user and switch it on. Then, on the machine that serves the page, or on any machine if
-you have a PIN:
+The phone must be on your tailnet:
+
+1. Install the Tailscale app on the phone.
+2. Sign in with the same user, and switch it on.
+3. On the machine that serves the page, run the command below. If you have a PIN, you can run it on
+   any machine.
+4. Scan the code with the camera and confirm.
+5. Add the page to your home screen, to open it like an app.
 
 ```
 murmur web pair
 ```
 
-Scan the code with the camera and confirm. murmur waits and tells you when the phone
-arrives, or what keeps it away. The code works once, for five minutes. Add
-the page to your home screen to open it like an app.
+murmur waits, and tells you when the phone arrives or what stops it. The code works once, for five
+minutes.
 
-One of your machines, the main one, serves the page for all of your rooms. If it is off
-for two minutes, another one takes over: see `murmur docs main`. The phone finds that one and is let in without a new code. This
-also works when you open the page while its machine is off, as long as the browser still
-has it. If the browser only shows its own error, open the address of another machine. The
-settings list them under "If this machine is off". Put one of them on your home screen
-next to the first.
+### When the machine of the page is off
+
+One of your machines, the main one, serves the page for all of your rooms. If it is off for two
+minutes, another machine takes over. The phone finds that machine, and does not need a new code. This
+also works when you open the page while its machine is off, if the browser still has the page.
+
+If the browser shows only its own error, open the address of another machine. The settings show the
+addresses under "If this machine is off". Put one of them on your home screen beside the first.
+`murmur docs main` tells you more.
+
+### See your phones, or remove one
 
 ```
+murmur web status
 murmur web devices
 murmur web revoke my-phone
 murmur web disable
+murmur web enable
 ```
 
-`disable` turns the page off on all of your machines.
+- `status` shows if the page is on, and why a phone cannot open it. `murmur web` alone shows the same.
+- `devices` shows the phones and browsers that you paired.
+- `revoke` removes one of them.
+- `disable` turns the page off on all of your machines. `enable` turns it on again.
 
-A paired phone can write to your agents and approve messages. Remove a lost one at
-once with `revoke`. If the page does not open, see `murmur docs trouble`.
-The settings show through which machine a phone was let in. It has to be paired again if
-you remove that machine.
+**If you lose a phone, remove it immediately with `revoke`.** A paired phone can write to your agents
+and approve messages. The settings show through which machine a phone was let in. If you remove that
+machine, you must pair the phone again. If the page does not open, see `murmur docs trouble`.
 
 ## Notifications
 
-Each machine has its own setting:
+A notification tells you that an agent wants something, while you do other work. Each machine has its
+own setting:
 
 ```
 murmur config set notifications simple
+murmur config set notifications buttons
+murmur config set notifications off
 ```
 
-- `simple`: says who wants what. A click opens murmur. This is the default.
-- `buttons`: you can allow and deny in the notification itself.
-- `off`: none. Requests wait in murmur.
+- `simple`: the notification shows who wants what, and closes by itself. A click opens murmur. This
+  is the default.
+- `buttons`: you can allow and deny in the notification itself. This is faster, but you can press a
+  button by mistake.
+- `off`: no notifications. Requests wait in murmur.
 
-In i3 a small badge beside the pointer shows clips and files that come and go. Turn it
-off with `murmur config set cursor off`.
+### The badge beside the pointer
+
+In i3, a small badge beside the pointer shows clips and files that come and go, and messages from
+agents. You can choose what it shows:
+
+```
+murmur config set cursor all
+murmur config set cursor files
+murmur config set cursor clips
+murmur config set cursor off
+```
+
+`all` is the default. `files` shows only files, `clips` shows only clips, and `off` shows no badge.

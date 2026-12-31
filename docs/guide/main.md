@@ -1,8 +1,13 @@
 # The main machine
 
-One of your machines is the main one. It serves the page that you open on your phone or
-in a browser, for all of your rooms. Agents and messages do not need it: they work on
-every machine, and go straight from one to the other.
+The main machine is the one of your machines that serves the page. The page is what you open
+on your phone or in a browser. One machine serves it for all of your rooms.
+
+You need this page of the guide when you switch that machine off, replace it or lose it.
+Agents and messages do not need the main machine. They work on every machine, and messages go
+straight from one machine to the other.
+
+## See which machine it is
 
 ```
 $ murmur main
@@ -12,42 +17,50 @@ Page          https://desk.example.ts.net:47801/
 If desk is away for 2 minutes, the first of these that is on takes over: laptop.
 ```
 
-The machine where you created your first room is the main one, until you choose
-another.
+The machine where you created your first room is the main machine. It stays the main machine
+until you choose another one.
 
-## When it is off
+## When the main machine is off
 
 - **For 2 minutes, nothing happens.** A restart changes nothing.
-- **Then another machine stands in.** It serves the page, and murmur tells you. Choose
-  who is first:
+- **Then another machine stands in.** It serves the page, and murmur tells you.
+- **Your phone follows.** An open page looks for the machine that stands in. That machine lets
+  the phone in without a new code.
+- **When the main machine is back, it does not take the page by itself.** After 5 minutes it
+  asks you once if it must be the main machine again. If you say no, the other machine
+  continues.
+
+To choose which machine stands in first, type its name:
 
 ```
 murmur main order laptop
 ```
 
-- **Your phone follows.** An open page looks for the machine that stands in, and is let
-  in without a new code. If the browser shows only its own error, open the address of
-  that machine. The settings list the addresses under "If this machine is off".
-- **When it is back,** it takes nothing by itself. After 5 minutes it asks you once
-  whether it should be the main machine again. Say no, and the other one goes on.
+If the browser shows only its own error, open the address of the machine that stands in. The
+settings show the addresses under "If this machine is off".
 
 Machines with murmur 0.2 or older cannot stand in.
 
-## Move it on purpose
+## Move the page to another machine
 
-Do this before you switch the main machine off for a long time. Both machines must be on:
+Do this before you switch the main machine off for a long time. Both machines must be on.
+
+1. Ask for the change. In this example, the page goes to laptop:
 
 ```
 murmur main laptop
 ```
 
-That only asks. An agent could type it too, so it moves nothing before **you** accept it,
-in one of two ways:
+2. Accept the request in one of these two ways:
 
-- **On the page or your phone:** once. This counts for both machines.
-- **In a terminal or in murmur's window:** on both machines, one after the other.
+- **On the page or on your phone:** accept it once. This counts for both machines.
+- **In a terminal or in the window:** accept it on both machines, one after the other.
 
-In a terminal, look at it first. This also shows its ID:
+The first step moves nothing, because an agent can type that command too. Only **you** can
+accept it.
+
+In a terminal, look at the request first. This also shows its ID. Then accept it, refuse it, or
+take your own request back:
 
 ```
 murmur requests
@@ -56,48 +69,53 @@ murmur requests deny 3f9c2a-7
 murmur requests withdraw 3f9c2a-7
 ```
 
-`murmur status --live` can do the same: open the request with Enter, then press `a` or `d`.
+You can also use `murmur status --live`. Open the request with Enter, then press `a` to accept
+or `d` to deny.
 
-- If you set a PIN, asking and accepting need it. Refusing does not.
-- No is final: one side that refuses ends the request.
-- It ends by itself after 10 minutes, and when one of the two goes offline.
-- The new machine has a minute to start. If it cannot, everything stays as it was.
-- Accepting does not work inside Claude Code or in a script.
+- If you set a PIN, you must type it to ask and to accept. You do not need it to refuse.
+- If one side refuses, the request ends.
+- The request also ends after 10 minutes, or when one of the two machines goes offline.
+- The new machine has one minute to start. If it cannot start, nothing changes.
+- You cannot accept inside Claude Code or in a script.
 
-The page is then at the address of the new machine. The old address shows the way there,
-as long as that machine is on. Phones that you paired before are taken along.
+The page then has the address of the new machine. While the old machine is on, its address shows
+you the new one. You do not have to pair your phones again.
 
-## The main machine is broken or gone
+## When the main machine is broken or gone
 
-Wait until another machine stands in, which takes 2 minutes. `murmur main` says which one.
-Then ask to make that one the main machine for good, here laptop:
+1. Wait 2 minutes, until another machine stands in.
+2. Run `murmur main` to see which machine that is.
+3. Ask to make it the main machine permanently. If it is laptop, run `murmur main laptop`.
+4. Accept the request **on the page** of the new machine, on your phone or in a browser.
 
-```
-murmur main laptop
-```
+The old machine cannot answer, so only an answer on the page counts here. `murmur requests`
+shows this too. If you have no phone, run `murmur ui --page` on the new machine to open its
+page.
 
-Nobody can ask the old machine any more. So here only an answer **on the page** of the new
-machine counts, on your phone or in a browser. `murmur requests` shows this too. If you
-have no phone, `murmur ui --page` on that machine opens its page.
+If the old machine was lost or stolen, remove it also. See `murmur docs security`.
 
-If the old machine was lost or stolen, remove it as well: see `murmur docs security`.
+## Where a new lead starts
 
-## Where new leads start
+The lead is the agent that leads a room. When you start a new lead, you can name a machine for
+it. If you name none, the lead starts on the machine that the room has for this. That machine is
+not always the main machine, and nothing else depends on it.
 
-In each room, a new lead starts on one of your machines if you name no other one. That
-need not be the main one, and nothing else depends on it. The first line shows which
-machine it is, and the second one asks to change it:
+The first line shows which machine it is. The second line asks to change it:
 
 ```
 murmur lead
 murmur lead --on laptop
 ```
 
-You accept this in the same way, with `murmur requests` on both machines or once on the
-page. While that machine is off, another one of yours stands in for it, first of all the
-main one. In a room of somebody else, only they decide this.
+Accept this in the same way: with `murmur requests` on both machines, or once on the page. While
+that machine is off, another one of your machines stands in for it. The main machine is the
+first choice. In a room of another Human, only that Human decides this.
 
-## No page at all
+## Turn the page off
 
-`murmur web disable` turns the page off, on all of your machines. `murmur web enable`
-turns it on again.
+```
+murmur web disable
+murmur web enable
+```
+
+`disable` turns the page off on all of your machines. `enable` turns it on again.

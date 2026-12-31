@@ -1,105 +1,176 @@
 # Updates, storage and removal
 
+This page is about the care of murmur itself: new versions, names of machines, space on the disk,
+settings, and how to remove it. Most of this works by itself. You need this page when murmur asks
+you about a version, when the disk is full, or when you do not want murmur any more.
+
 ## Update
 
-```
-murmur update --check
-murmur update
-murmur update --everywhere
-murmur update --rollback
-```
+| Command | What it does |
+|---|---|
+| `murmur version` | Shows the version on this machine |
+| `murmur update --check` | Tells you if there is a newer version |
+| `murmur update` | Installs the newest version on this machine |
+| `murmur update --everywhere` | Updates all machines of the room |
+| `murmur update --machine laptop` | Updates only that machine, from here |
+| `murmur update --rollback` | Goes back to the version before the last update |
+| `murmur update --version 0.5.0` | Installs this version, also an older one |
 
-Only signed releases are installed. If the new version does not start, the old one
-comes back by itself. Start new Claude sessions after an update, because running ones
-keep the old plugin.
+murmur installs only signed releases. If the new version does not start, the old one comes back by
+itself. After an update, start new Claude sessions, because Claude keeps the old plugin while it
+runs.
 
-`--everywhere` updates all machines of the room. A machine that is away updates when
-it is back. Machines with 0.1.0 need `murmur update` typed on them once.
+If a machine is away, it updates when it is back. On a machine with 0.1.0, you must type
+`murmur update` once by hand.
 
-murmur looks once a day for a new version and asks you once, for all of your machines.
-Nothing is installed before you say so, and nothing about you is sent. An agent cannot
-answer, and `murmur update` does nothing inside Claude Code except `--check`. There, type
-`/murmur update` yourself.
+### When murmur asks you
+
+murmur looks for a new version once a day. It asks you once, for all of your machines. It installs
+nothing before you say yes, and it sends nothing about you.
 
 ```
 murmur update --later
 murmur update --skip
-murmur config set update-check off
 ```
 
-`--later` asks again in a day, and `--skip` leaves this version out until the next one. Turning the check off counts for this machine only.
+`--later` asks you again in a day. `--skip` leaves this version out, and murmur asks again when
+there is a newer one.
 
-## Different versions
+An agent cannot answer for you. Inside Claude Code, only `murmur update --check` works for an
+agent. To update from there, type `/murmur update` yourself.
 
-Machines work together only if they have the same version of murmur. As soon as two
-differ, murmur asks you once for all of them, and shows every machine with its version:
+## Machines with different versions
+
+Machines work together only if they have the same version of murmur. When two versions differ,
+murmur asks you once for all machines. You can see each machine with its version, and update them
+all:
 
 ```
 murmur machines
 murmur update --everywhere
 ```
 
-Until all have the same:
+Until all machines have the same version:
 
-- **Waits:** messages with their files, answers, questions and tasks. They say so ("waits
-  until laptop has 0.4.0"), arrive in order after the update, and none is lost.
-- **Is refused at once:** pasting what another version copied, starting or restarting an
-  agent there, and moving a role.
-- **Works:** updating, denying, removing a machine or a phone, and changing the password
-  or the PIN.
+- **These wait:** messages with their files, answers, questions and tasks. They show for what they
+  wait ("waits until laptop has 0.4.0"). After the update they arrive in order, and none is lost.
+- **murmur refuses these immediately:** a paste of what another version copied, the start or
+  restart of an agent there, and the move of a role.
+- **These work:** update, deny, remove a machine or a phone, and change the password or the PIN.
 
-A machine that is away updates when it is back. One that never comes back can be removed
-with `murmur machines remove`. A machine of another Human can only be updated by them.
+If a machine never comes back, remove it with `murmur machines remove`. Only its owner can update a
+machine of another Human.
+
+## Your machines
+
+```
+murmur machines list
+murmur machines rename laptop travel
+murmur machines remove travel
+```
+
+- `list` shows the machines in the room. `murmur machines` alone shows the same.
+- `rename` gives a machine another name. The addresses of its agents change too: `web@laptop` is
+  then `web@travel`.
+- `remove` takes a machine out of the room permanently. It keeps what it already received. To come
+  back, it must join again.
 
 ## Storage
 
-murmur cleans up by itself, oldest first. It keeps 1,000 messages for each agent and
-1,000 clips, at most 1 GiB of history, and everything of the last 8 days.
+murmur removes old data by itself, the oldest first. If you change nothing, it keeps:
 
-Files from other machines have 10 GB. Those up to 1 GB come by themselves, larger ones
-when you ask for them. Both are your choice, on each machine:
+- 1,000 messages for each agent, and 1,000 clips
+- at most 1 GiB of history
+- everything of the last 8 days
+- 10 GB of files from other machines
+
+Files up to 1 GB come by themselves. Larger files come when you ask for them. You can change these
+limits on each machine:
 
 ```
-murmur storage
+murmur storage show
 murmur storage keep --messages 5000
+murmur storage keep --clips 200
 murmur storage keep --files 50GB --largest 200MB
 murmur storage keep --largest 0
 ```
 
-## Faster sending (experimental)
+- `show` shows what this machine keeps, and the limits. `murmur storage` alone shows the same.
+- `--messages` is for each agent. `--messages` and `--clips` also accept `all`.
+- `--files` is the space for files from other machines.
+- `--largest` is the largest file that comes by itself. With `0`, a file comes only when you ask.
+
+**A smaller limit deletes older data on this machine.** murmur asks you before it does that.
+
+## Settings of this machine
+
+`murmur config` shows the settings of this machine. `murmur config set` changes one of them. Each
+machine has its own settings.
+
+| Setting | Values | What it does |
+|---|---|---|
+| `notifications` | `simple`, `buttons`, `off` | How murmur tells you that something waits. The default is `simple` |
+| `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
+| `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
+| `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
 
 ```
+murmur config
+murmur config set notifications buttons
+murmur config set cursor files
+murmur config set update-check off
 murmur config set fast-sending on
-murmur config set fast-sending off
 ```
 
-Off by default. Files then leave this machine much faster over connections that lose
-packets, such as poor Wi-Fi. It can slow down other traffic on the same connection, and
-the method, called BBR, is not proven yet. Set it on the machine that sends.
+`murmur docs screens` tells you more about notifications.
 
-## In the background
+### Faster sending (experimental)
+
+With `fast-sending`, files leave this machine much faster over connections that lose packets, such
+as poor Wi-Fi. It can make other traffic on the same connection slower. The method, called BBR, is
+not proven yet. Set it on the machine that sends.
+
+## murmur in the background
+
+murmur runs in the background and starts when you log in. You need these commands only if you want
+to change that:
+
+| Command | What it does |
+|---|---|
+| `murmur service status` | Shows if murmur runs, and if it starts at login |
+| `murmur service start` | Starts murmur now |
+| `murmur service stop` | Stops murmur until the next start or login |
+| `murmur service restart` | Restarts murmur |
+| `murmur service enable` | Starts murmur now and at every login |
+| `murmur service disable` | Does not start murmur at login any more. It runs until you stop it |
+
+While murmur is stopped on a machine, its agents get no messages.
+
+## Remove murmur from Claude Code only
 
 ```
-murmur service status
-murmur service restart
-murmur service disable
+murmur plugin remove
+murmur plugin install
 ```
 
-murmur starts at login. `disable` changes that.
+`remove` takes the murmur plugin out of Claude Code on this machine. When you start
+Claude again, it does not know `/murmur`. The machine stays in the room, and murmur continues to
+run. `install` adds the plugin again.
 
 ## Remove murmur
 
-On the machine it should leave:
+On the machine from which you want to remove it:
 
 ```
 murmur uninstall
 ```
 
-It stops murmur and removes its service, its hotkeys, the Claude Code plugin and the
-program. Then it asks whether to delete the data too: the history, received files,
-settings and keys. If you keep them, a later install continues where this one stopped,
-and the machine stays in the room. If you delete them, the machine leaves the room,
-which cannot be undone.
+This stops murmur. It removes the service, the hotkeys, the Claude Code plugin and the program.
+Then it asks if it must delete the data too: the history, received files, settings and keys.
 
-In a script, `murmur uninstall --yes` keeps the data, and
-`murmur uninstall --yes --delete-data` does not.
+- If you keep the data, the machine stays in the room. If you install murmur again later, it
+  continues where it stopped.
+- **If you delete the data, the machine leaves the room. You cannot undo this.**
+
+In a script, `murmur uninstall --yes` keeps the data. `murmur uninstall --yes --delete-data`
+deletes it.
