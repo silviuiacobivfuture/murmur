@@ -131,6 +131,15 @@ pub fn all(shots: &Shots) {
             let mut state = plain(5);
             crowd::wait(&mut state.status);
             save(&mut stage(state, 1900.0), "map");
+            for count in [1, 3, 7] {
+                let mut state = plain(5);
+                crowd::ask(&mut state.status, count);
+                let mut one = stage(state, height);
+                save(&mut one, &format!("asks-{count}"));
+                one.click_on("Go to the map");
+                one.settle();
+                save(&mut one, &format!("asks-{count}-map"));
+            }
             save(&mut stage(data::busy(), height), "one-room");
             let mut one = stage(people::shared(), 1500.0);
             one.ctrl(Key::N);

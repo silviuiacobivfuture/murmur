@@ -11,7 +11,10 @@ function icon(name, pixels = 16, tone = 'plain', tip = null) {
       class: `icon ${tone}`, viewBox: '0 0 256 256', width: pixels, height: pixels, 'aria-hidden': 'true', 'data-tip': tip,
     }, svg('path', { d: ICONS[name] })));
   }
-  return icons.get(key).cloneNode(true);
+  const copy = icons.get(key).cloneNode(true);
+  // Where the same one is, nothing has to be compared.
+  copy.sign = key;
+  return copy;
 }
 
 // Texts on one line, cut where the space ends.

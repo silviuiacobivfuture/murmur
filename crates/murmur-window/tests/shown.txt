@@ -2,6 +2,7 @@
 # screen and a text on it. The state: a managed room with tasks, as the test sets it
 # up: nobody leads, one agent does not count yet, and the task was given back once.
 # `murmur-window/tests/shown.rs` reads this, and the test of the page as well.
+home | Go to the map: 
 home | Waiting for you
 home | asks for a change
 home | Needs a look

@@ -50,8 +50,9 @@ const boxOf = ({ x, y, w, h: tall }) => ({ left: `${x}px`, top: `${y}px`, width:
 function machineHead({ id, machine, agents }, box) {
   const { name, online, is_this: isThis } = machine;
   const about = [!online && 'Offline', !agents.length && 'No agent'].filter(Boolean).join(' · ');
-  return h('button', { key: `machine ${id}`, type: 'button', class: `map-machine ${online ? '' : 'is-off'}`, css: boxOf(box), 'aria-label': [`Machine ${name}`, otherOf(machine) && `of ${otherOf(machine)}`, about].filter(Boolean).join(', '), onclick: () => openMachine(name) },
-    icon(online ? (isThis ? 'DESKTOP' : 'LAPTOP') : 'WIFI_SLASH', 18), word(name, 'medium'), otherOf(machine) && word(`of ${otherOf(machine)}`, 'small guest'), about && faint(about));
+  const sign = [name, online, isThis, otherOf(machine), about, Object.values(box).join()].join('|');
+  return part('button', `machine ${id}`, sign, () => h('button', { key: `machine ${id}`, type: 'button', class: `map-machine ${online ? '' : 'is-off'}`, css: boxOf(box), 'aria-label': [`Machine ${name}`, otherOf(machine) && `of ${otherOf(machine)}`, about].filter(Boolean).join(', '), onclick: () => openMachine(name) },
+    icon(online ? (isThis ? 'DESKTOP' : 'LAPTOP') : 'WIFI_SLASH', 18), word(name, 'medium'), otherOf(machine) && word(`of ${otherOf(machine)}`, 'small guest'), about && faint(about)));
 }
 
 function agentCell(one, box) {
@@ -87,11 +88,11 @@ function foldCell({ id, machine, quiet }, box) {
 function waysOf(talks, { cells, height }) {
   const shown = talks.filter(({ from, to }) => cells.has(from) && cells.has(to));
   listenTo(shown);
-  return svg('svg', { key: 'ways', class: 'map-ways', 'aria-hidden': 'true', width: '100%', height: Math.ceil(height) }, shown.map(({ pair, from, to, waits }, lane) => {
-    const corners = wayBetween(cells.get(from), cells.get(to), lane);
+  const ways = shown.map(({ pair, from, to, waits }, lane) => ({ pair, waits, corners: wayBetween(cells.get(from), cells.get(to), lane) }));
+  return part('svg', 'ways', JSON.stringify([ways, height]), () => svg('svg', { key: 'ways', class: 'map-ways', 'aria-hidden': 'true', width: '100%', height: Math.ceil(height) }, ways.map(({ pair, waits, corners }) => {
     const [x, y] = corners.at(-1);
     return svg('g', { key: pair, class: waits ? 'waits-here' : '' }, svg('path', { 'data-way': pair, d: pathOf(corners) }), svg('path', { class: 'tip', d: `M${x - 7} ${y - 4.5}L${x + 1} ${y}L${x - 7} ${y + 4.5}Z` }));
-  }), svg('g', { key: 'dots', id: 'map-dots', 'data-kept': '' }));
+  }), svg('g', { key: 'dots', id: 'map-dots', 'data-kept': '' })));
 }
 
 function listenTo(talks) {
@@ -149,9 +150,10 @@ function roomTile(room, waiting) {
   const answers = newAnswers().filter((entry) => entry.room === id).length;
   const about = [...(all && !all.length ? ['No agent'] : counts), answers && plural(answers, 'new answer', 'new answers')].filter(Boolean).join(' · ') || onlineOf(room);
   const marks = [...(all || [])].sort((a, b) => WORDS.findIndex(([is]) => is === a.is) - WORDS.findIndex(([is]) => is === b.is));
-  return homeRow(id, { key: id, class: 'row bleed map-room', 'data-room': id, name: [`Room ${name}`, mark, about, onlineOf(room)].filter(Boolean).join(', '), tip: onlineOf(room) }, () => goTo({ room: id, view: 'Home' }),
+  const sign = [name, mark, about, onlineOf(room), whyNotGo(id), marks.map(({ to, is }) => `${to} ${is}`)].join('|');
+  return part('button', id, sign, () => homeRow(id, { key: id, class: 'row bleed map-room', 'data-room': id, name: [`Room ${name}`, mark, about, onlineOf(room)].filter(Boolean).join(', '), tip: onlineOf(room) }, () => goTo({ room: id, view: 'Home' }),
     icon('STACK', 20, mark ? 'guest' : 'plain'),
     h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(name, 'medium'), mark && word(mark, 'small guest whose-mark')), h('span', { class: 'small soft' }, about),
       marks.length > 0 && h('span', { class: 'map-marks', 'aria-hidden': 'true' }, marks.slice(0, MAX_MARKS).map(({ to, is }) => h('span', { key: to, class: `map-dot is-${is}` }, icon(WORDS.find(([other]) => other === is)[1], 12, 'own'))),
-        marks.length > MAX_MARKS && h('span', { class: 'small soft' }, `+${marks.length - MAX_MARKS}`))));
+        marks.length > MAX_MARKS && h('span', { class: 'small soft' }, `+${marks.length - MAX_MARKS}`)))));
 }
