@@ -117,7 +117,7 @@ async function shareFiles(files) {
 }
 
 // Files on their way to the computer, for the status line.
-const uploadingNow = () => [...talk.drafts.values()].flatMap((draft) => draft.files)
+const uploadingNow = () => [...talk.drafts.values(), unaddressed.draft || newDraft()].flatMap((draft) => draft.files)
   .concat([...pending.values()].flatMap((action) => (action.kind === 'share' ? action.files : [])))
   .find((file) => file.request);
 

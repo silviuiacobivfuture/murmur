@@ -35,15 +35,15 @@ function foundList(overlay, found) {
 // Says why there is no agent to choose, where one was looked for.
 function missingFrom({ purpose, query }, found) {
   const missing = whatIsMissing(query, found.filter(({ to }) => to).map(({ to }) => to));
-  const isNeeded = !found.length || (purpose !== 'go' && missing && !missing.name);
+  const isNeeded = !found.some(({ router }) => !router) || (purpose !== 'go' && missing && !missing.name);
   return isNeeded && missing && explainMissing(missing);
 }
 
 // Who is used to the former name of a view finds it by that.
 const formerly = (view) => [...FORMER].filter(([, name]) => name === view).map(([old]) => old);
 
-// Entries are { view }, { to }, { layout } or { clipboard }.
-function find({ purpose, query }) {
+// Entries are { view }, { to }, { layout }, { clipboard } or { router }.
+function find({ purpose, query, given }) {
   const found = [];
   if (purpose === 'go') {
     found.push(...VIEWS.filter(([view]) => contains(query, view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph })));
@@ -59,18 +59,23 @@ function find({ purpose, query }) {
   if (isNew && !known.includes(typed) && !isRemoved(typed)) known.push(typed);
   // What begins with the letters is the likely one.
   const begins = (to) => !typed || [to, titleOf(to)].some((text) => text.toLowerCase().startsWith(typed));
-  return [...found, ...known.filter(begins), ...known.filter((to) => !begins(to))].map((one) => (typeof one === 'string' ? { to: one } : one));
+  found.push(...known.filter(begins), ...known.filter((to) => !begins(to)));
+  // A name that was typed is meant, so whoever has it comes first then.
+  // The layout herdr has only the finder that goes somewhere.
+  if ((purpose !== 'go' || layout.isOpen) && !given) found.splice(typed ? found.length : 0, 0, { router: true });
+  return found.map((one) => (typeof one === 'string' ? { to: one } : one));
 }
 
 function foundRow(overlay, target, selected, css) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({
-    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: [name, target.to, about].filter((text, index, all) => text && all.indexOf(text) === index).join(', '), css,
+    key: `${target.view || target.to || target.layout || (target.router ? 'router' : 'clipboard')}`, height: FOUND_HEIGHT - 2, selected, name: [name, target.to, about].filter((text, index, all) => text && all.indexOf(text) === index).join(', '), css,
   }, () => choose(overlay, target), icon(glyph, 18, tone), target.to && agentAt(target.to) ? agentName(target.to, { full: true }) : word(name, 'medium'), faint(about),
   selected && !isTouch.matches && [h('span', { class: 'grow' }), keys('Enter')]);
 }
 
-function describeFound({ view, glyph, to, layout: other }) {
+function describeFound({ view, glyph, to, layout: other, router }) {
+  if (router) return ['TREE_STRUCTURE', 'accent', 'Let murmur choose', 'Finds the room and agent for your words'];
   if (other) return ['STACK', 'plain', `Layout: ${other}`, other === 'herdr' ? 'Several agents side by side' : 'The usual page'];
   if (view) return [glyph, 'plain', view, 'View'];
   if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the room can then save them'];
@@ -81,9 +86,20 @@ function describeFound({ view, glyph, to, layout: other }) {
   return [mark.icon, mark.tone, titleOf(to), [ofHuman(otherOf(found.machine)).trim(), mark.word].filter(Boolean).join(' · ')];
 }
 
-function choose(overlay, { view, to, layout: other }) {
-  const { files, purpose } = overlay;
+function choose(overlay, { view, to, layout: other, router }) {
+  const { files, purpose, given, query } = overlay;
   state.overlay = null;
+  if (router) {
+    withScript(lazy, ({ routeEdit }) => {
+      openOverlay(routeEdit());
+      // What was typed is the message if nobody has this name.
+      if (!unaddressed.draft.text && overlay.count === 1) unaddressed.draft.text = query.trim();
+      if (files.length) addFiles(unaddressed.draft, files);
+      draw();
+    });
+    return;
+  }
+  if (given) given(to);
   if (other) setLayout(other);
   else if (view) openView(view);
   else if (!to) shareFiles(files);

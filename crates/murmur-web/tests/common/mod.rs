@@ -11,6 +11,7 @@ pub mod inbox;
 pub mod managed;
 pub mod nets;
 pub mod people;
+pub mod router;
 pub mod steering;
 pub mod twins;
 pub mod work;
@@ -45,6 +46,7 @@ pub struct World {
     pub work: work::Work,
     /// The password and the PIN that new rooms can take.
     pub defaults: (Option<Secret>, Option<Secret>),
+    pub router: router::Router,
 }
 
 pub struct Daemon {
@@ -129,19 +131,7 @@ async fn client(
                 }
             }
         };
-        let changes = !matches!(
-            request,
-            Request::Status
-                | Request::History { .. }
-                | Request::SaveFile { .. }
-                | Request::Storage
-                | Request::Nets
-                | Request::Unlock { .. }
-                | Request::Select { .. }
-                | Request::Work(_)
-                | Request::Block(_)
-                | Request::Defaults(DefaultsAsk::Show)
-        );
+        let changes = guard::changes(&request);
         if lines.write(&reply).await.is_err() {
             return;
         }
@@ -184,6 +174,10 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 world.asked.push(request.clone());
             }
             return people::defaults(&mut world.defaults, ask);
+        }
+        Request::Route(ask) => {
+            world.asked.push(request.clone());
+            return router::answer(&mut world.router, ask);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),

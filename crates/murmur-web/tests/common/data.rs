@@ -385,6 +385,7 @@ pub fn world() -> World {
         elsewhere: Vec::new(),
         work: super::work::Work::default(),
         defaults: (None, None),
+        router: Default::default(),
     }
 }
 

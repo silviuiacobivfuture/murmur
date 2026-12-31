@@ -46,6 +46,7 @@ function loadFor(view) {
     withScript(roomScript, ({ loadTemplates }) => loadTemplates());
   }
   if (['Rooms', 'Settings'].includes(view)) loadDefaults();
+  if (view === 'Settings') withScript(lazy, ({ loadRouting }) => loadRouting());
 }
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
@@ -273,7 +274,7 @@ const uploadLine = () => isPhone() && uploadText() && line(icon('ARROWS_DOWN_UP'
 function statusLine() {
   if (isPhone()) {
     const { done } = notices;
-    return done && now() - done.at < SHOWN_DONE && [icon('CHECK', 16, 'good'), h('p', { class: 'medium' }, done.text)];
+    return done && now() - done.at < SHOWN_DONE && [icon('CHECK', 16, 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
   }
   const moving = state.transfers.find((transfer) => !isOver(transfer));
   const percent = (share) => `${Math.floor(share * 100)}%`;
@@ -286,11 +287,13 @@ function statusLine() {
   ];
 }
 
+const openDone = ({ open }) => open && button('Open', () => goTo(open), { look: 'bare', small: true, blocked: whyNotGo(open.room) });
+
 function lastResult() {
   if (pending.size) return [icon('HOURGLASS', 14), faint('Working on it')];
   const { done } = notices;
   return done
-    ? [icon('CHECK', 14, 'good'), word(`${done.text} · ${when(done.at)}`, 'small soft')]
+    ? [icon('CHECK', 14, 'good'), word(`${done.text} · ${when(done.at)}`, 'small soft'), openDone(done)]
     : faint('Ready');
 }
 

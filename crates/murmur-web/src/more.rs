@@ -1,4 +1,4 @@
-//! The list of rooms, and making and joining one, compiled into the binary. The page loads
+//! The list of rooms, making and joining one, and messages without an address, compiled into the binary. The page loads
 //! them once one of them is opened, see `lateView` in `page/shell.js`.
 
 use std::sync::LazyLock;
@@ -11,6 +11,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/more/rooms.js"),
     include_str!("../page/more/defaults.js"),
     include_str!("../page/more/members.js"),
+    include_str!("../page/more/route.js"),
+    include_str!("../page/more/settings.js"),
     include_str!("../page/more/start.js"),
 );
 

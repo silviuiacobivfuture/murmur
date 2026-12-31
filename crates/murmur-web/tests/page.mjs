@@ -110,7 +110,7 @@ const machine = (name, agents = []) => ({
 });
 const offered = (purpose, query) => {
   context.query = query;
-  return JSON.parse(run(`JSON.stringify(find({ ...finder('${purpose}'), query }))`)).map(({ to }) => to);
+  return JSON.parse(run(`JSON.stringify(find({ ...finder('${purpose}'), query }))`)).filter(({ router }) => !router).map(({ to }) => to);
 };
 const explains = (text) => {
   for (const part of ['1. Open a terminal and run `claude`.', '2. Type /murmur in it.', 'It then appears here.',

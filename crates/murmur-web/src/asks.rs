@@ -2,6 +2,8 @@
 //! group as JSON. It always speaks for the Human: a page that could name an agent as
 //! the sender would get around who may do what.
 
+use std::time::Duration;
+
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, DefaultsAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender,
     TaskAsk, UpdateAsk,
@@ -16,6 +18,9 @@ use crate::{
     phones::Paired,
     respond::{Response, done, json},
 };
+
+/// Claude is asked who gets a message, for which the daemon waits 45 seconds.
+const CHOOSING: Duration = Duration::from_secs(55);
 
 /// The paths below `/api/asks/`.
 pub(crate) const GROUPS: [&str; 8] = [
@@ -56,7 +61,18 @@ pub(crate) async fn handle(
         let checked = owners.check_managing(daemon, &status, paired, is_here);
         checked.await?;
     }
-    match owners.ask(daemon, &request).await? {
+    let reply = match &request {
+        // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
+        Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        // The PIN of another room is no way around that of the page.
+        Request::Route(RouteAsk::Set { .. }) => {
+            let status = daemon.status().await?;
+            owners.check_page(daemon, &status, paired).await?;
+            owners.ask(daemon, &request).await?
+        }
+        _ => owners.ask(daemon, &request).await?,
+    };
+    match reply {
         Reply::Done => Ok(done()),
         reply @ (Reply::ChangeWaits { .. }
         | Reply::Outcome(_)
