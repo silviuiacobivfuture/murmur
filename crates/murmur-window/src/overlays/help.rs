@@ -108,7 +108,7 @@ fn guide(app: &App, ui: &mut Ui) {
     let (here, others): (Vec<_>, Vec<_>) = PAGES
         .into_iter()
         .partition(|(.., views)| views.contains(&app.view));
-    let count = if ui.available_width() < 560.0 { 1 } else { 3 };
+    let count = if ui.available_width() < 560.0 { 1 } else { 2 };
     let all: Vec<_> = here.iter().chain(&others).enumerate().collect();
     let each = all.len().div_ceil(count);
     ui.columns(count, |columns| {
