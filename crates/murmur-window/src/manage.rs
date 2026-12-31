@@ -11,6 +11,7 @@ use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply, Req
 use crate::{
     action::{Action, PinChange},
     kit::Undo,
+    moving::request::Back,
 };
 
 /// Something the Human asked for on these screens.
@@ -189,6 +190,14 @@ impl From<Manage> for Action {
     }
 }
 
+/// What can be taken back.
+pub enum Taken {
+    /// The conversation with somebody.
+    Talk(Recipient),
+    /// An agent, which is in another room now.
+    Agent(Back),
+}
+
 /// What is open on these screens.
 #[derive(Default)]
 pub struct Managing {
@@ -200,7 +209,7 @@ pub struct Managing {
     pub(crate) is_new: bool,
     /// Claudes that join next, by name.
     pub(crate) adding: VecDeque<(String, Request)>,
-    pub undo: Option<(Undo, Recipient)>,
+    pub undo: Option<(Undo, Taken)>,
     /// Why messages wait, once the Human asked.
     pub verdicts: HashMap<EntryId, Verdict>,
     /// Why the project of this agent was not changed.

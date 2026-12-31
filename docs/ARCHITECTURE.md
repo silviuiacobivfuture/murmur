@@ -1818,6 +1818,13 @@ Each machine has its own setting, in Settings or with
 - `kit` holds the shared parts, in both programs under the same names. Space and type keep things
   apart, not frames. A surface of its own have only what floats, a field and quoted text, and none
   lies in another. The first thing that waits has the strong names and the one filled button.
+- The map on Home is `views/map` and `moving` in the window, and `page/map` on the page, which loads
+  it with Home. `layout` places the cells so that lines run only between them, and both programs have
+  the same numbers. The status has all of the shown room. For the others, `RoomInfo.members` says
+  only name, state and number of subagents of each agent, never what it does. The map draws nothing
+  by itself: a dot moves for about a second after a message that is new.
+- A view that shows an agent says so with `moving::agent_shown` (`data-drop`). It can then be dragged,
+  held and moved with `m`. The sheet `overlays/moving` (`map/move.js`) is the only way to a move.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
   `actionMenu`), and not on a row beside it.
 - The Human can write directly to any agent in the room. The sender is recorded as

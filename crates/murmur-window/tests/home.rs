@@ -193,7 +193,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     assert!(stage.holds("Half a thought"));
     stage.ctrl(Key::Num1);
     shows(&stage, &["Continue with Code reviewer on desk, Draft"]);
-    stage.click_on("Continue with Code reviewer");
+    stage.reach("Continue with Code reviewer");
     shows(&stage, &["Write to Code reviewer"]);
     // The work of an agent as well.
     stage.ctrl(Key::K);

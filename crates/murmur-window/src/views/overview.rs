@@ -11,7 +11,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Row, row},
-    look, model, names,
+    look, model, moving, names,
     overlays::{Overlay, finder::Finder},
     people, text,
     theme::{self, Actor, Palette, Tone},
@@ -338,7 +338,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         }
         kit::faint(ui, "Press Enter or click to open it");
     };
-    let response = match app.drag.active {
+    let response = match app.is_dragging() {
         true => response,
         false => response.on_hover_ui(hint),
     };
@@ -357,6 +357,9 @@ fn quiet(tone: Tone) -> Tone {
 
 /// Marks an area where files can be dropped for somebody.
 pub fn drop_target(app: &mut App, ui: &Ui, area: Rect, to: &Recipient) {
+    if let Recipient::Agent(who) = to {
+        moving::agent_shown(ui, area, who);
+    }
     let over = app
         .drag
         .position

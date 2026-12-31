@@ -1,0 +1,110 @@
+// The live map: where everybody is, what each does, who talks to whom, and what the
+// sheet says before an agent moves to another room.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(data) { Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
+  cloneNode() { return this; }
+  remove() {}
+  get text() { return this.data ?? this.kids.map((kid) => kid.text).join(' ').replace(/\s+/g, ' ').trim(); }
+  all(test) { return [...(test(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.all(test))]; }
+}
+const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout, queueMicrotask, draw() {},
+  document: {
+    hidden: false, createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
+    documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+});
+context.window = context;
+const read = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path).slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n');
+// The map is a module of its own, whose names do not reach the page.
+const inside = ['placeMap', 'wayBetween', 'talksNow', 'agentFacts', 'waitingAgents', 'openMove', 'moveRequest', 'moveLines'];
+vm.runInContext(`${read('src/assets.rs')}\n(() => { ${read('src/map.rs')}\nObject.assign(window, { ${inside.join(', ')} }); })()`, context);
+const run = (code) => vm.runInContext(code, context);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+// Where everybody is: nothing covers anything, and no line goes through a name.
+const crowd = Array.from({ length: 5 }, (_, group) => ({ id: `m${group}`, cells: Array.from({ length: group * 4 }, (__, at) => `${group}.${at}`) }));
+context.crowd = crowd;
+for (const width of [320, 390, 700, 1280, 1900]) {
+  const [cells, heads, height] = plain(run(`(() => { const { cells, heads, height } = placeMap(crowd, ${width}, 1); return [[...cells], heads, height]; })()`));
+  const all = [...cells.map(([, cell]) => cell), ...heads];
+  assert.equal(cells.length, 40);
+  for (const [index, one] of all.entries()) {
+    assert.ok(one.x >= 0 && one.x + one.w <= width + 1 && one.y + one.h <= height + 1, `${width}: ${JSON.stringify(one)}`);
+    for (const other of all.slice(index + 1)) {
+      const apart = one.x + one.w <= other.x || other.x + other.w <= one.x || one.y + one.h <= other.y || other.y + other.h <= one.y;
+      assert.ok(apart, `${width}: ${JSON.stringify([one, other])}`);
+    }
+  }
+  for (const [from, to] of [[0, 39], [39, 5], [7, 8], [12, 30]]) {
+    const way = plain(run(`wayBetween(${JSON.stringify(cells[from][1])}, ${JSON.stringify(cells[to][1])}, ${from})`));
+    for (let i = 1; i < way.length; i += 1) {
+      const [[ax, ay], [bx, by]] = [way[i - 1], way[i]];
+      const crossed = cells.find(([, { x, y, w, h }]) => Math.max(ax, bx) > x + 1 && Math.min(ax, bx) < x + w - 1 && Math.max(ay, by) > y + 1 && Math.min(ay, by) < y + h - 1);
+      assert.equal(crossed, undefined, `${width}: ${JSON.stringify(way)}`);
+    }
+  }
+}
+
+const HOME = 'a'.repeat(32);
+const SHOP = 'b'.repeat(32);
+const policy = { policy: 'ask', source: 'default' };
+const agent = (name, title, status) => ({ name, title, status, policy, folder: `~/code/${name}`, activity: 'Reads the tests', since: 0 });
+const machine = (id, name, agents, more = {}) => ({ id: [id], name, is_this: id === 1, online: true, is_foreign: false, agents, queued: 0, facts: null, ...more });
+const room = (id, name, more) => ({ id, name, is_own: true, is_shown: false, has_page: true, machines: 2, online: 1, waiting: 0, agents: [], pin_set: true, owner: 'dan', members: [], ...more });
+const message = (sequence, from, to, state = 'delivered') => ({
+  id: { author: [1], sequence }, machine: 'desk', timestamp: { millis: Date.now() - 1000, counter: sequence }, state,
+  event: { message: { from: { agent: from }, to: { agent: to, machine: 'desk' }, machine: [1], team: null, text: 'Ready', attachments: [], reply_to: null, hops: 0 } },
+});
+context.given = {
+  room: 'home', pin_set: true, lead: { agent: 'api', machine: 'desk' }, approvals: [], questions: [], dialogs: [], role_requests: [], transfers: [], humans: [], problems: [], phones: [], devices: [], visits: [], invitations: [], changes: [],
+  machines: [machine(1, 'desk', [agent('web', 'Website', 'working'), agent('api', 'API', 'idle')]), machine(2, 'laptop', [agent('texts', '', 'idle')], { online: false }), machine(3, 'bobs', [agent('lint', 'Lint', 'working')], { is_foreign: true, human: 'bob' })],
+  rooms: [room(HOME, 'home', { is_shown: true }), room(SHOP, 'shop', { members: [{ id: [1], name: 'desk', is_this: true, online: true, agents: [agent('web', 'Shop', 'working')] }] })],
+  settings: { agents: [{ agent: { agent: 'web', machine: 'desk' }, roles: ['worker'], project: 'SHOP', counts: true }], projects: [], lacks: [], approval: 'ask', tasks: false },
+  roles: { order: [], leading: { state: 'here' } }, waiting: [],
+};
+run('state.status = given; state.connection = "open"; state.unlocked = true; here.id = given.rooms[0].id');
+context.said = [message(1, 'web', 'api')];
+run('log.sorted = said');
+
+const facts = plain(run('(() => { const talks = talksNow(); return allAgents ? machines().flatMap((m) => m.agents.map((a) => agentFacts(m, a, waitingAgents(), talks))) : []; })()'));
+assert.deepEqual(facts.map(({ to, is }) => [to, is]), [['web@desk', 'works'], ['api@desk', 'idle'], ['texts@laptop', 'off'], ['lint@bobs', 'works']]);
+assert.equal(facts[0].words, 'To API · Reads the tests');
+// Whoever talks is not quiet, and the lead is always seen.
+assert.deepEqual(facts.map(({ isQuiet }) => isQuiet), [false, false, true, false]);
+
+const draw = (code) => run(`h('div', null, ${code})`);
+const has = (view, ...texts) => texts.forEach((text) => assert.ok(view.text.includes(text), `${text} in ${view.text}`));
+const sheet = (who, to) => {
+  run(`openMove(${JSON.stringify(who)}, ${JSON.stringify(to)})`);
+  return draw('state.overlay.view(state.overlay)');
+};
+has(sheet('web@desk', SHOP), 'Move Website to shop?', 'Project SHOP, role worker', 'They end here', 'They stay in home', 'shop has a web on desk already');
+has(sheet('api@desk', SHOP), 'home has no lead until you choose a new one.');
+has(sheet('texts@laptop', SHOP), 'laptop is offline', 'for up to 7 days');
+has(sheet('lint@bobs', SHOP), 'Only bob can move this agent.');
+assert.equal(draw('state.overlay.view(state.overlay)').all(({ tag, text }) => tag === 'button' && text === 'Move').length, 0);
+has(sheet(null, null), 'Which agent moves?', 'Website');
+has(sheet('web@desk', null), 'to which room?', 'shop');
+
+// What is asked: of this machine at once, of another one through it.
+const asked = (index, name) => plain(run(`moveRequest(given.machines[${index}], '${name}', '${SHOP}')`));
+assert.deepEqual(asked(0, 'web'), { path: 'asks/arrange', body: { ask: 'move_agent', agent: 'web', to: SHOP } });
+assert.deepEqual(asked(1, 'texts').body, { ask: 'do', machine: 'laptop', change: { request: 'arrange', ask: 'move_agent', agent: 'texts', to: SHOP } });
+
+// A move that waits is told on the map and below it.
+run(`given.waiting = [{ id: 'm1', machine: 'laptop', change: { request: 'arrange', ask: 'move_agent', agent: 'texts', to: '${SHOP}' }, since: Date.now(), needs_pin: false, problem: null }]`);
+has(draw('moveLines()'), 'Moves that wait', 'texts', 'moves to shop', 'laptop is offline', 'Take back');
+process.exit(0);

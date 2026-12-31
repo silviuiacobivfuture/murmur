@@ -16,7 +16,7 @@ function roomsView() {
       !rooms().length && roomCard({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
       reason && note(`${reason}: making, joining or leaving a room, its name and its password.`),
       note('Most people need one room. Make another one to keep work apart, or to work with a colleague.'),
-      note('An agent moves to another room with `/murmur move` in its Claude Code session.')),
+      rooms().length > 1 && note(isPhone() ? 'To move an agent, hold it for a moment and drag it to another room.' : 'To move an agent, drag it to another room, or press M.')),
   ];
 }
 
@@ -28,9 +28,16 @@ function briefOf({ brief, is_shown: isShown }) {
   return `Lead: ${who} · Approvals: ${policyWord(approval, 'not set')} · Tasks: ${tasks ? 'on' : 'off'} · ${net ? `only on ${net}` : 'any network'}`;
 }
 
+// All of them if they are known, or else those of this machine.
+function agentsOf({ members = [], agents, is_shown: isShown }) {
+  const all = isShown ? allAgents().length : members.reduce((sum, machine) => sum + machine.agents.length, 0);
+  if (isShown || members.length) return all ? plural(all, 'agent', 'agents') : 'No agent yet';
+  return agents.length ? `${plural(agents.length, 'agent', 'agents')} on this machine` : 'No agent on this machine';
+}
+
 function roomCard(room) {
   const mark = markOf(room);
-  const lines = [[onlineOf(room), room.agents.length ? `Agents here: ${oneLine(room.agents.join(', '), 120)}` : 'No agents of this machine'].join(' · '), briefOf(room)].filter(Boolean);
+  const lines = [[onlineOf(room), agentsOf(room)].join(' · '), briefOf(room)].filter(Boolean);
   const reason = whyNotGo(room.id);
   const states = [
     typeof room.is_ready === 'boolean' && (room.is_ready ? ['CHECK_CIRCLE', 'Ready', 'good'] : ['WARNING', 'Not ready', 'warn']),

@@ -28,6 +28,24 @@ pub struct LogIn {
     focused: bool,
 }
 
+/// Something was refused for want of a login. What had a secret in it is not kept, so it
+/// has to be done again.
+pub fn needed(
+    app: &mut App,
+    (room, action, request): (Option<String>, Action, Option<Request>),
+    failure: Failure,
+) {
+    let code = failure.code.clone();
+    let held = match request {
+        Some(request) => Some((room, action, request)),
+        None => {
+            app.refused(room.as_deref(), &action, failure);
+            None
+        }
+    };
+    hold(&mut app.overlay, held, &code);
+}
+
 /// Asks for the password, and then does what waits. Without that it only logs in.
 pub fn hold(overlay: &mut Option<Overlay>, held: Option<Held>, code: &str) {
     if let Some(Overlay::LogIn(open)) = overlay {

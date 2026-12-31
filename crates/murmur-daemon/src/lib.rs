@@ -38,6 +38,7 @@ mod link;
 mod login;
 mod machine;
 mod main_role;
+mod members;
 mod nets;
 mod network;
 mod news;

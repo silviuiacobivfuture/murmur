@@ -8,7 +8,7 @@ use super::{House, Room, hex};
 use crate::{
     DaemonError, guard,
     hub::{Hub, lock},
-    inbox, web,
+    inbox, members, web,
 };
 
 impl House {
@@ -45,12 +45,13 @@ impl House {
                 let engine = &active.engine;
                 let agents = engine.agents().into_iter().map(|agent| agent.name);
                 let is_own = !engine.is_foreign_room();
+                let is_shown = std::ptr::eq(Arc::as_ptr(hub), current);
                 Ok::<_, DaemonError>(RoomInfo {
                     id: hex(&active.enrolment.room),
                     name: active.room_name(),
                     owner: engine.human_name(None),
                     is_own,
-                    is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
+                    is_shown,
                     has_page: Arc::ptr_eq(hub, &page.hub),
                     machines: engine.machines().len(),
                     online: links + 1,
@@ -59,6 +60,7 @@ impl House {
                     pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
                     is_ready: is_own.then(|| engine.lacks().is_empty()),
                     brief: Some(engine.brief()),
+                    members: members::all(hub, engine, is_shown),
                 })
             });
             info.ok()

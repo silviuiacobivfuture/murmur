@@ -23,6 +23,15 @@ pub struct Pending {
 }
 
 impl App {
+    /// Tells the daemon which answers were read.
+    pub(crate) fn send_marks(&mut self) {
+        for mark in self.inbox.take_marks() {
+            if let Err(mark) = self.link.read(mark) {
+                self.inbox.keep_marks(vec![mark]);
+            }
+        }
+    }
+
     /// Starts an action. Its result is shown when it arrives.
     pub(crate) fn act(&mut self, action: Action, request: Request) -> bool {
         self.act_for(None, action, request)
@@ -58,6 +67,10 @@ impl App {
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
                 | Request::Control(ControlAsk::Permit {
+                    password: Some(_),
+                    ..
+                })
+                | Request::Control(ControlAsk::Do {
                     password: Some(_),
                     ..
                 })
@@ -136,11 +149,7 @@ impl App {
                 }
             }
             Err(failure) if control::NEEDS_LOGIN.contains(&failure.code.as_str()) => {
-                let held = repeat.map(|request| (room.clone(), action.clone(), request));
-                if held.is_none() {
-                    self.refused(room.as_deref(), &action, failure.clone());
-                }
-                login::hold(&mut self.overlay, held, &failure.code);
+                login::needed(self, (room, action, repeat), failure);
             }
             Err(failure)
                 if failure.code == control::NEEDS_PIN
@@ -219,6 +228,12 @@ impl App {
             }
             Action::Router(routing) => {
                 let Some(rest) = self.route_refused(routing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Move(moved) => {
+                let Some(rest) = self.move_refused(moved, failure) else {
                     return;
                 };
                 failure = rest;
@@ -329,6 +344,11 @@ impl App {
                     return;
                 }
             }
+            Action::Move(moved) => {
+                if !self.moved(moved, &reply) {
+                    return;
+                }
+            }
             Action::Starting(starting) => {
                 if !self.started(starting, reply) {
                     return;
@@ -345,6 +365,9 @@ impl App {
             Action::Permit { machine, .. } => {
                 if !permit::answered(self, &machine, Ok(&reply)) {
                     return;
+                }
+                if let Some(Overlay::Move(sheet)) = &mut self.overlay {
+                    sheet.allowed = true;
                 }
             }
             Action::Limits => self.loaded.want_storage(),

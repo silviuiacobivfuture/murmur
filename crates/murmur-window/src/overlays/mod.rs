@@ -14,6 +14,7 @@ pub mod invite;
 pub mod limits;
 pub mod login;
 pub mod members;
+pub mod moving;
 pub mod name;
 pub mod net;
 pub mod new_agent;
@@ -63,6 +64,7 @@ pub enum Overlay {
     Rename(rename::Rename),
     Room(Box<room::RoomEdit>),
     Members(members::Members),
+    Move(Box<moving::MoveSheet>),
     Default(defaults::DefaultEdit),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
@@ -100,6 +102,7 @@ impl Overlay {
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
             Self::Permit(sheet) => sheet.renamed(renames),
+            Self::Move(sheet) => sheet.renamed(renames),
             _ => {}
         }
     }
@@ -113,6 +116,7 @@ impl Overlay {
             Self::Pin(_)
                 | Self::LogIn(_)
                 | Self::Permit(_)
+                | Self::Move(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -269,6 +273,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
         Overlay::Members(members) => members.show(app, ui),
+        Overlay::Move(sheet) => sheet.show(app, ui),
         Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),

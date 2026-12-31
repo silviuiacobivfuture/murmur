@@ -123,7 +123,7 @@ pub use own::{
 };
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
-pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
+pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
 pub use permit::{Permit, Permits, Permitted, permit_terms};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,

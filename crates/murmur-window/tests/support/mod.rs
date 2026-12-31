@@ -5,6 +5,8 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -340,6 +342,10 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
+            _ if crowd::is_move(request) => {
+                let moved = crowd::answer(request, &mut self.status);
+                return moved.unwrap_or(Reply::Done);
+            }
             Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
@@ -365,12 +371,8 @@ impl State {
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
-                return Reply::Failed(Failure {
-                    code: "pair.rejected".into(),
-                    message: "that is not the password".into(),
-                    why: "it differs".into(),
-                    fix: "try again".into(),
-                });
+                let message = "that is not the password";
+                return failure("pair.rejected", message, "it differs", "try again");
             }
             Request::Invite { password, .. } => return people::invited(password.as_ref()),
             Request::SetWeb { enabled } => {

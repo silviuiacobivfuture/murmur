@@ -9,8 +9,8 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Entry},
-    look,
-    overlays::{Overlay, rename::Rename},
+    look, moving,
+    overlays::{Overlay, moving::MoveSheet, rename::Rename},
     people, text,
     theme::{self, Tone},
 };
@@ -97,6 +97,12 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
             [icons::PENCIL_SIMPLE, "Rename", about],
             own,
             Does::Open(Box::new(rename)),
+        );
+        let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
+        add(
+            [icons::STACK, moving::MOVE, moving::MOVE_ABOUT],
+            own.or(app.has_one_room()),
+            Does::Open(Box::new(moves)),
         );
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";

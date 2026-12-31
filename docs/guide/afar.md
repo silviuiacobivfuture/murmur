@@ -135,7 +135,8 @@ murmur machines waiting
 murmur machines waiting --take-back 3f9c2a7b
 ```
 
-The first command shows what waits. The second one forgets a change. The PIN is never on the disk.
+The first command shows what waits. The second one forgets a change. Home shows moves that wait, with
+"Take back". The PIN is never on the disk.
 If murmur starts again before the machine is back, run the command for the change once more.
 
 ## What works for all machines without this

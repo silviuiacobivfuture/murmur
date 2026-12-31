@@ -113,4 +113,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "Then try again, and change the network of your other machine directly after that.",
         ],
     ),
+    entry(
+        "window.move",
+        "An agent could not go back to the room where it was, because its new room does not show it yet.",
+        &["Open the new room. When the agent is there, move it from there."],
+    ),
 ];
