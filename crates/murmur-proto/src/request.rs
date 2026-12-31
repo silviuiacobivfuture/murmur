@@ -8,22 +8,21 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure,
     FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
-    RouteAsk, Scope, Secret, Sender, StartAsk, SubagentAsk, TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
+    RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, TurnEnd, UpdateAsk,
+    WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum Request {
     Status,
-    /// Which room this connection is about: its name, or the beginning of its ID.
-    /// Else it is the first one, or that of the Claude instance in a request.
+    /// The room of this connection, by name or beginning of ID. Else the first one.
     Select {
         #[serde(rename = "session")]
         room: String,
     },
     /// Keeps the connection open and sends `Reply::Activity` as things happen.
     Subscribe,
-    /// Creates a room with this machine as its first member.
     #[serde(rename = "create_session")]
     CreateRoom {
         #[serde(rename = "session")]
@@ -397,4 +396,5 @@ pub enum Request {
     App(AppAsk),
     Subagents(SubagentAsk),
     Start(StartAsk),
+    Ssh(SshAsk),
 }

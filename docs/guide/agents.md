@@ -207,4 +207,7 @@ versions. You can give a machine another name:
 murmur machines rename laptop travel
 ```
 
+To open a terminal on another machine, run `murmur ssh laptop`. An agent can ask you to run one
+command there. See `murmur docs ssh`.
+
 To remove a machine, see `murmur docs security`.

@@ -217,18 +217,24 @@ fn open(id: &str) -> Result<(), StartError> {
     if !is_number {
         return Err(StartError::Over);
     }
+    run(id, &[STARTED, id])
+}
+
+/// Runs murmur with these words in a new window. `name` is for the file on a Mac.
+pub(super) fn run(name: &str, words: &[&str]) -> Result<(), StartError> {
     let failed = |error: std::io::Error| StartError::Window(error.to_string());
     let murmur = std::env::current_exe().map_err(failed)?;
     if cfg!(target_os = "macos") {
-        return on_mac(&murmur, id).map_err(failed);
+        return on_mac(&murmur, name, words).map_err(failed);
     }
     if cfg!(windows) {
-        return on_windows(&murmur, id).map_err(failed);
+        return on_windows(&murmur, words).map_err(failed);
     }
     let terminal = here().ok_or(StartError::NoTerminal)?;
     let mut line: Vec<OsString> = vec![terminal.program.into()];
     line.extend(terminal.before.iter().map(OsString::from));
-    line.extend([murmur.into(), STARTED.into(), id.into()]);
+    line.push(murmur.into());
+    line.extend(words.iter().map(OsString::from));
     // systemd ends everything a service started when it restarts the service.
     if std::env::var_os("INVOCATION_ID").is_some()
         && let Some(systemd_run) = which("systemd-run")

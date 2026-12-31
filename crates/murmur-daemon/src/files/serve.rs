@@ -37,7 +37,7 @@ pub(crate) async fn answer_requests(
 }
 
 async fn answer(
-    hub: &Hub,
+    hub: &Arc<Hub>,
     peer: &Peer,
     protocol: u16,
     slots: &Semaphore,

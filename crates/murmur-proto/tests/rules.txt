@@ -107,6 +107,13 @@ start show: pin refused
 start stop: pin refused
 start take: nothing passes
 start wish: nothing refused
+ssh allow: nothing refused
+ssh allow: pin refused
+ssh close: nothing refused
+ssh connect: pin refused
+ssh look: nothing refused
+ssh result: nothing refused
+ssh window: pin refused
 start_orchestrator: human refused
 status: nothing passes
 storage: nothing passes

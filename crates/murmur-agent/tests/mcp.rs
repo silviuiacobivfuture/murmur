@@ -11,7 +11,7 @@ use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
-const TOOLS: [&str; 16] = [
+const TOOLS: [&str; 18] = [
     "status",
     "send",
     "ask_human",
@@ -22,6 +22,8 @@ const TOOLS: [&str; 16] = [
     "room",
     "room_change",
     "ask_change",
+    "run_on_machine",
+    "run_result",
     "templates",
     "template_use",
     "tasks",
@@ -215,6 +217,11 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         ("room", json!({})),
         ("room_change", json!({"purpose": "x"})),
         ("ask_change", json!({"why": "y", "tasks": true})),
+        (
+            "run_on_machine",
+            json!({"machine": "laptop", "command": "ls", "why": "y"}),
+        ),
+        ("run_result", json!({"id": "3f2a91c0-7"})),
         ("templates", json!({})),
         ("template_use", json!({"template": "build"})),
         ("tasks", json!({})),

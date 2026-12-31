@@ -89,7 +89,10 @@ impl Seen {
 
 pub fn activity(look: &Look, activity: &Activity) -> Option<String> {
     let text = match activity {
-        Activity::StatusChanged | Activity::HistoryChanged | Activity::ContinuePaste => {
+        Activity::StatusChanged
+        | Activity::HistoryChanged
+        | Activity::ContinuePaste
+        | Activity::OpenSsh { .. } => {
             return None;
         }
         Activity::ApprovalNeeded(item) => format!(

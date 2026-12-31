@@ -224,6 +224,12 @@ Asked on 2026-12-26.
 | 183 | Start a new agent on any machine from anywhere, in a terminal window there, on by default | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The mechanism and the terminal commands are there: `murmur agents start`, `stop`, `resume`, `window`, `folders` and `allow-start --on`. Window, page and phone do not have it yet |
 | 171 | "Rooms" as a view of its own, and a page of a room that shows all its states and the PIN | Done | For the version after 0.6.0. An overview comes first, and closed parts say how things are. A forgotten PIN can be reset in the window and on the page |
 
+## For the version after 0.6.0
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 185 | Open any own machine by SSH, from the command line and from the screens. Agents can ask for it too, and always need the Human's yes | In progress | `murmur ssh`, the requests for the screens and the tools for agents are built, and tested with whole daemons and a real SSH server on Linux. The screens follow. Not yet tried: a real Mac, Windows, Tailscale SSH and a phone |
+
 ## Waiting for a look on real machines
 
 | Request | What to look at |

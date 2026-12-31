@@ -96,6 +96,19 @@ pub enum Change<A = AgentRef, M = MachineId> {
     PlaneKey {
         machine: M,
     },
+    /// Runs one command on a machine, once. The daemon there does it, when it sees
+    /// the yes and was shown the PIN.
+    Run {
+        machine: M,
+        /// Exactly this goes to the shell of that user.
+        command: String,
+        /// `None` is the home folder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folder: Option<String>,
+        /// Who runs murmur there. The daemon fills it in.
+        #[serde(default)]
+        user: String,
+    },
 }
 
 /// As clients write and show it.
@@ -236,6 +249,17 @@ impl<A, M> Change<A, M> {
             },
             Self::PlaneKey { machine: one } => Change::PlaneKey {
                 machine: machine(one)?,
+            },
+            Self::Run {
+                machine: one,
+                command,
+                folder,
+                user,
+            } => Change::Run {
+                machine: machine(one)?,
+                command,
+                folder,
+                user,
             },
         })
     }

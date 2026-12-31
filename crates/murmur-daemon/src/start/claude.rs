@@ -320,7 +320,7 @@ impl Runner {
 }
 
 /// For names and keys that nobody can guess.
-pub(super) fn letters<const N: usize>() -> Result<String, DaemonError> {
+pub(crate) fn letters<const N: usize>() -> Result<String, DaemonError> {
     let bytes = random::<N>()?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }

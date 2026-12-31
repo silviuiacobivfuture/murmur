@@ -223,6 +223,13 @@ impl Engine {
     }
 
     /// Each Human decides about their own machines and agents.
+    /// Finds a machine of this Human by its name.
+    pub fn own_machine(&self, name: &Label) -> Result<MachineId, EngineError> {
+        let machine = self.require_machine(name)?;
+        self.require_same_human(machine)?;
+        Ok(machine)
+    }
+
     pub(crate) fn require_same_human(&self, machine: MachineId) -> Result<(), EngineError> {
         if self.is_same_human(machine) {
             Ok(())

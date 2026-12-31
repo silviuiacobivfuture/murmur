@@ -7,6 +7,7 @@ mod machines;
 mod plane;
 mod roles;
 mod room;
+mod ssh;
 mod starting;
 mod tasks;
 mod templates;
@@ -21,6 +22,7 @@ pub use machines::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
+pub use ssh::*;
 pub use starting::*;
 pub use tasks::*;
 pub use templates::*;
@@ -151,6 +153,9 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Machines>,
     },
+    /// Open a terminal on another machine of yours, or run a command there
+    #[command(after_help = SSH)]
+    Ssh(Ssh),
     /// See which machine serves the page, move that, or choose who stands in
     Main(Main),
     /// Choose the networks this room may use, and switch between them

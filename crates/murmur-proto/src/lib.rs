@@ -34,6 +34,8 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod ssh;
+mod ssh_problem;
 mod start;
 mod storage;
 mod subagents;
@@ -114,6 +116,11 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use ssh::{
+    PeerSsh, PeerSshReply, RUN_BYTES, RUN_SECONDS, RUN_WAIT_MILLIS, Ran, RunResult, SSH_SECONDS,
+    SshAccess, SshAsk, SshInfo,
+};
+pub use ssh_problem::{SshProblem, server_steps};
 pub use start::{
     MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
     StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,

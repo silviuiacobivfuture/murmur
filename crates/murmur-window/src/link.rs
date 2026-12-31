@@ -385,8 +385,8 @@ impl Worker {
             Activity::StatusChanged | Activity::ApprovalNeeded(_) => stale.status = true,
             Activity::HistoryChanged => stale.history = true,
             Activity::Moved(transfer) => self.out.send(Update::Moved(transfer))?,
-            // For the part that has the clipboard.
-            Activity::ContinuePaste => {}
+            // For the desktop part, which has the clipboard and opens terminals.
+            Activity::ContinuePaste | Activity::OpenSsh { .. } => {}
             Activity::Problem(failure) => self.out.send(Update::Problem(failure))?,
         }
         Ok(())

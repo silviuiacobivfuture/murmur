@@ -65,3 +65,11 @@
 {"reply":"start","start":"run","program":"/c","arguments":["--name","api"],"folder":"/a","key":"k","path":["/b"],"own":true}
 {"reply":"start","start":"end"}
 {"reply":"handover","text":"","joined":true}
+{"reply":"activity","activity":"open_ssh","machine":"laptop"}
+{"reply":"ssh","machine":"laptop","address":"100.64.0.2","user":"ana","port":22,"host_keys":["ssh-ed25519 AAAA"],"server":"OpenSSH_10.0","system":"linux","allowed":true,"is_paused":true,"problem":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}
+{"reply":"ssh_access","id":"0a","address":"100.64.0.2","user":"ana","port":22,"host_keys":["ssh-ed25519 AAAA"],"seconds":60}
+{"reply":"ran","state":"waiting"}
+{"reply":"ran","state":"refused"}
+{"reply":"ran","state":"running"}
+{"reply":"ran","state":"done","code":0,"output":"o","errors":"e","is_cut":true,"too_long":true,"millis":5}
+{"reply":"ran","state":"failed","failure":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}

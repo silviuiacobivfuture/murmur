@@ -46,6 +46,10 @@ mod setup;
 mod groups;
 mod guide;
 #[cfg(unix)]
+mod ssh;
+#[cfg(unix)]
+mod ssh_commands;
+#[cfg(unix)]
 mod start;
 #[cfg(unix)]
 mod start_agent;

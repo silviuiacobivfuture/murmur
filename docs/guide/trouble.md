@@ -142,6 +142,15 @@ If the machine that served the page is off, wait 2 minutes until another one sta
 3. If the old main machine is off, accept it on the page. No other answer counts then.
 4. If more than 10 minutes passed, ask again with `murmur main <machine>`.
 
+## I cannot open another machine by SSH
+
+1. Run `murmur ssh laptop --check`. It shows what is missing, and what to do.
+2. If no SSH server answers, turn it on there. `murmur docs ssh` has the steps for each system.
+3. If the server answers but this machine cannot reach it, allow its port in the firewall there.
+4. If the server refuses the key, look at the log of the SSH server there.
+
+Each error has a code that starts with `ssh.`. `murmur explain` tells you more about it.
+
 ## An agent does not react
 
 1. Run `murmur agents`. If the agent is not in the list, type `/murmur` in its Claude session.

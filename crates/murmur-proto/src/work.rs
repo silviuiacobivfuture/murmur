@@ -7,6 +7,7 @@ use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
 use crate::{MachineReply, MachineTopic};
+use crate::{PeerSsh, PeerSshReply};
 
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
@@ -152,6 +153,7 @@ pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
     Machine(MachineTopic),
+    Ssh(PeerSsh),
 }
 
 /// The answer to it, inside `WorkAnswer::Given`.
@@ -161,4 +163,5 @@ pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
     Machine(Box<MachineReply>),
+    Ssh(PeerSshReply),
 }

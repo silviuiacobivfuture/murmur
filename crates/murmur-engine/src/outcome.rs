@@ -290,7 +290,10 @@ impl Engine {
                 ),
                 _ => true,
             },
-            Change::StartLead { .. } | Change::Plane { .. } | Change::MoveAgent { .. } => true,
+            Change::StartLead { .. }
+            | Change::Plane { .. }
+            | Change::MoveAgent { .. }
+            | Change::Run { .. } => true,
             Change::You { person } => person.is_some(),
             Change::RoomTasks { on } => *on,
             Change::Work { project, .. } => project.is_some(),

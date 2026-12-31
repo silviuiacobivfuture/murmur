@@ -178,3 +178,10 @@
 {"request":"start","ask":"opened","id":"1a","locked":true,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
 {"request":"start","ask":"take","id":"1a"}
 {"request":"start","ask":"ran","id":"1a","failure":null}
+{"request":"ssh","ask":"look","machine":"laptop"}
+{"request":"ssh","ask":"connect","machine":"laptop","key":"ssh-ed25519 AAAA"}
+{"request":"ssh","ask":"close","machine":"laptop","id":"0a"}
+{"request":"ssh","ask":"allow","machine":"laptop","allowed":true,"port":2222,"before":"1234"}
+{"request":"ssh","ask":"allow","machine":"laptop","allowed":false,"port":null,"before":null}
+{"request":"ssh","ask":"result","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"wait_ms":5}
+{"request":"ssh","ask":"window","machine":"laptop","on":"desk"}

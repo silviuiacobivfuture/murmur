@@ -127,7 +127,7 @@ pub(crate) async fn unlock(
 }
 
 /// Counts an attempt before it is checked, so that a crash cannot hide it.
-fn attempt(hub: &Hub, name: &str) -> Result<(), DaemonError> {
+pub(crate) fn attempt(hub: &Hub, name: &str) -> Result<(), DaemonError> {
     hub.with(|active| {
         let stored = active.engine.setting(name)?;
         let state = stored.map(|bytes| decode(&bytes)).transpose();
@@ -143,7 +143,7 @@ fn save(engine: &Engine, name: &str, attempts: &Attempts) -> Result<(), DaemonEr
     Ok(engine.set_setting(name, &state)?)
 }
 
-fn keep(hub: &Hub, name: &str, attempts: &Attempts) -> Result<(), DaemonError> {
+pub(crate) fn keep(hub: &Hub, name: &str, attempts: &Attempts) -> Result<(), DaemonError> {
     hub.with(|active| save(&active.engine, name, attempts))
 }
 

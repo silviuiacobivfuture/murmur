@@ -17,7 +17,7 @@ use crate::{
     frame,
     history::{self, visible},
     identity::{Identity, identify},
-    ids, instances, overview,
+    ids, instances, overview, run_tools,
     task_tools::Refusals,
     text,
 };
@@ -103,6 +103,7 @@ pub(crate) async fn call(
     let session = instances::current_session(context).ok_or(AgentError::NoInstance);
     let limit = match name {
         "send" | "save_file" => FILE_LIMIT,
+        "run_result" => run_tools::LIMIT,
         _ => LIMIT,
     };
     within(limit, async {
@@ -133,6 +134,8 @@ pub(crate) async fn call(
             }
             "room_change" => caller.room_change(parse(arguments)?).await,
             "ask_change" => caller.ask_change(parse(arguments)?).await,
+            "run_on_machine" => caller.run_on_machine(parse(arguments)?).await,
+            "run_result" => caller.run_result(parse(arguments)?).await,
             "templates" => caller.templates(parse(arguments)?).await,
             "template_use" => caller.template_use(parse(arguments)?).await,
             "tasks" => caller.tasks(parse(arguments)?).await,

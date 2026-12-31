@@ -21,6 +21,8 @@ machine. Read the part about the PIN before you let agents work without your yes
   also when another agent asks it for something.
 - If you set no PIN, a program on the main machine can pair itself with the page, as a phone does.
   It can then accept in your name.
+- If an agent can use your own SSH keys, it can open your other machines without murmur.
+  `murmur docs ssh` tells you what helps.
 - What an agent says is only text. An agent can be wrong, or somebody can mislead it. Thus murmur
   shows who wrote each message.
 
@@ -43,6 +45,7 @@ You need the PIN also for these actions:
 - look at the work of an agent
 - move the main machine, or the machine where new leads start
 - start an agent or a lead, or allow that on a machine
+- open another machine with a key of murmur, or let an agent run a command there
 
 You never need the PIN to say no. You can always deny or refuse.
 
@@ -94,6 +97,8 @@ machine:
 murmur machines remove laptop
 murmur room password
 ```
+
+Do this at once. If you allowed SSH, somebody who has the machine can try to guess a short PIN.
 
 The lost machine keeps what it already had, but it gets nothing new. If it was the main machine,
 choose another one. `murmur docs main` shows how. If it had the key of Plane, make a new key:

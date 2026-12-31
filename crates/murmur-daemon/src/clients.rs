@@ -4,7 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::{ClientError, Stream};
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, StartAsk};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, Secret, StartAsk};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
@@ -30,6 +30,8 @@ pub(crate) struct By {
     pub(crate) is_proven: bool,
     /// It showed the PIN itself. The page alone is open to whoever holds the phone.
     pub(crate) gave_pin: bool,
+    /// That PIN, to show it to another machine. See `ssh::proof`.
+    pub(crate) pin: Option<Secret>,
     /// See `Asked`.
     pub(crate) reads: u16,
 }
@@ -37,6 +39,7 @@ pub(crate) struct By {
 pub(crate) struct Visitor {
     lines: Lines,
     unlocked: Unlocked,
+    pin: Option<Secret>,
     /// It showed the pass of this machine's page, whichever room it is with
     /// now. What the Human accepts there counts for both sides of a role.
     is_page: bool,
@@ -51,6 +54,7 @@ impl Visitor {
         Self {
             lines: Lines::new(stream),
             unlocked: Unlocked::No,
+            pin: None,
             is_page: false,
             chose: false,
             _place: place,
@@ -148,8 +152,12 @@ async fn serve(
             Request::Unlock { pin } => {
                 let page = web::room(&house);
                 visitor.is_page |= page.hub.web.issued(&pin);
+                let given = pin.clone();
                 let reply = match guard::unlock_client(&house, hub, &page.hub, pin).await {
                     Ok(shown) => {
+                        // The pass of the page is none.
+                        let is_pin = matches!(shown, Unlocked::With(_));
+                        visitor.pin = is_pin.then_some(given);
                         visitor.unlocked = shown;
                         Reply::Done
                     }
@@ -166,6 +174,7 @@ async fn serve(
                     is_page: visitor.is_page,
                     is_proven: guard::is_proven(hub, &visitor.unlocked),
                     gave_pin: guard::gave_pin(hub, &visitor.unlocked),
+                    pin: visitor.pin.clone(),
                     reads: lines.reads,
                 };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {

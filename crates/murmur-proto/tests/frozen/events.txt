@@ -114,3 +114,4 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"room_lead_begins\",\"allowed\":true}"}}
 {"task":"{\"by\":\"human\",\"saw\":null,\"act\":{\"act\":\"new\",\"project\":\"p1\",\"draft\":{\"title\":\"t\",\"why\":\"w\",\"done_when\":\"d\",\"not\":\"\"},\"module\":null,\"later\":false}}"}
 {"to_subagent":{"message":{"from":"user","to":{"agent":"api","machine":"desk"},"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"team":null,"text":"t","attachments":[],"reply_to":null,"hops":0},"subagent":"{\"id\":\"s1\",\"kind\":\"Explore\",\"task\":\"t\"}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"run\",\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"command\":\"ls\",\"folder\":\"/f\",\"user\":\"ana\"}"}}

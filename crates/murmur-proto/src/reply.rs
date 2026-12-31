@@ -8,10 +8,10 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, Failure,
     FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets, Outcome,
-    Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Reason, Release,
-    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, StartReply, Storage,
-    Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice, Versions, Visit,
-    WorkPage, room::is_false,
+    Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Ran, Reason, Release,
+    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo,
+    StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice,
+    Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +148,9 @@ pub enum Reply {
     Flows(TaskFlows),
     /// Answers `StartAsk`.
     Start(StartReply),
+    Ssh(SshInfo),
+    SshAccess(SshAccess),
+    Ran(Ran),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +271,10 @@ pub enum Activity {
     Moved(Transfer),
     /// The Human wants the interrupted paste to continue.
     ContinuePaste,
+    /// The Human wants a terminal here that connects to this machine.
+    OpenSsh {
+        machine: Label,
+    },
     /// A background task failed.
     Problem(Failure),
 }
