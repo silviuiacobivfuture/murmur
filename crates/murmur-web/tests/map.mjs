@@ -19,7 +19,7 @@ const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
 const context = vm.createContext({
   Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout, queueMicrotask, draw() {},
   document: {
-    hidden: false, createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
+    hidden: false, createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {}, removeEventListener() {}, querySelectorAll: () => [], elementsFromPoint: () => [],
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}),
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
@@ -29,7 +29,7 @@ const context = vm.createContext({
 context.window = context;
 const read = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path).slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n');
 // The map is a module of its own, whose names do not reach the page.
-const inside = ['placeMap', 'wayBetween', 'talksNow', 'agentFacts', 'waitingAgents', 'openMove', 'moveRequest', 'moveLines'];
+const inside = ['placeMap', 'wayBetween', 'talksNow', 'agentFacts', 'waitingAgents', 'openMove', 'moveRequest', 'moveLines', 'pressAgent', 'moveHeld', 'dropAgent'];
 vm.runInContext(`${read('src/assets.rs')}\n(() => { ${read('src/map.rs')}\nObject.assign(window, { ${inside.join(', ')} }); })()`, context);
 const run = (code) => vm.runInContext(code, context);
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -107,4 +107,24 @@ assert.deepEqual(asked(1, 'texts').body, { ask: 'do', machine: 'laptop', change:
 // A move that waits is told on the map and below it.
 run(`given.waiting = [{ id: 'm1', machine: 'laptop', change: { request: 'arrange', ask: 'move_agent', agent: 'texts', to: '${SHOP}' }, since: Date.now(), needs_pin: false, problem: null }]`);
 has(draw('moveLines()'), 'Moves that wait', 'texts', 'moves to shop', 'laptop is offline', 'Take back');
+
+// A long press counts by the clock of the screen. On a device that is busy its end can
+// come before the timer, and it is still no tap.
+Object.assign(context.document.body, { classList: { add() {}, remove() {} } });
+const from = { getAttribute: () => 'web@desk' };
+const finger = (timeStamp, x = 50, more = {}) => ({ button: 0, pointerId: 3, pointerType: 'touch', clientX: x, clientY: 50, timeStamp, preventDefault() {}, stopPropagation() {}, ...more });
+const pressed = (...moves) => {
+  run('state.overlay = null; state.menu = null');
+  context.pressAgent(finger(1000), from);
+  moves.forEach((move) => context.moveHeld(move));
+};
+for (const [ends, isLong] of [[1200, false], [1379, false], [1380, true], [2500, true]]) {
+  pressed();
+  context.dropAgent(finger(ends));
+  assert.equal(run('Boolean(state.menu)'), isLong, `${ends - 1000} ms`);
+}
+// Moves that come as one: this finger went away at once, and scrolls.
+pressed(finger(1900, 90, { getCoalescedEvents: () => [finger(1100, 70), finger(1900, 90)] }));
+context.dropAgent(finger(2000, 90));
+assert.equal(run('state.menu'), null);
 process.exit(0);

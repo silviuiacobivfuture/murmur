@@ -1,8 +1,6 @@
 //! The parts around every view: navigation, the line for what waits, and what was
 //! just done.
 
-use std::time::Duration;
-
 use eframe::egui::{self, CentralPanel, CornerRadius, Frame, Id, Margin, Panel, Ui};
 
 use crate::{
@@ -12,14 +10,10 @@ use crate::{
     manage::Taken,
     moving,
     navigation::{self, SIDE},
-    text,
     theme::{self, Palette, Tone},
     top, views,
     whose::Place,
 };
-
-/// How long a result is shown, in milliseconds.
-pub const SHOWN_DONE: u64 = 4_000;
 
 /// The navigation is at the side, and at the bottom of a narrow window. There it
 /// leaves when one conversation, agent or room fills the view.
@@ -133,25 +127,15 @@ fn at_side(app: &mut App, ui: &mut Ui) {
         });
 }
 
-/// Says for a moment what happened, over whatever is below. A saved file stays a
-/// little longer, to copy its path.
+/// Says for a moment what happened, over whatever is below.
 fn result(app: &mut App, ctx: &egui::Context) {
-    let Some(done) = &app.notices.done else {
-        return;
-    };
     // The line that takes something back has the same place.
     if app.view == View::Text && app.texts.undo.is_some() {
         return;
     }
-    let shown = match done.path {
-        Some(_) => 2 * SHOWN_DONE,
-        None => SHOWN_DONE,
-    };
-    let left = shown.saturating_sub(text::now().saturating_sub(done.at));
-    if left == 0 {
+    let Some(done) = app.notices.shown(ctx) else {
         return;
-    }
-    ctx.request_repaint_after(Duration::from_millis(left + 20));
+    };
     let screen = ctx.content_rect();
     // Above a sheet, which leaves room for it, and above the field of a conversation.
     let has_sheet = ctx.memory(|memory| memory.top_modal_layer().is_some());

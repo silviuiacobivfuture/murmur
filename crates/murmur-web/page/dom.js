@@ -37,7 +37,7 @@ let isDrawing = false;
 // tag and key.
 function part(tag, key, sign, make) {
   if (!isDrawing) return make();
-  const stub = document.createElement(tag);
+  const stub = tag === 'svg' ? svg(tag) : document.createElement(tag);
   stub.setAttribute('data-key', clean(key));
   stub.setAttribute('data-later', '');
   stub.later = { sign, make };
@@ -72,7 +72,8 @@ function morph(live, wanted) {
     return;
   }
   // Drawn before, and known to be the same.
-  if (wanted.later && live.sign === wanted.later.sign) return;
+  const { sign } = wanted.later || wanted;
+  if (sign !== undefined && live.sign === sign) return;
   const next = wanted.later ? build(wanted) : wanted;
   if (next.hasAttribute('data-kept')) return;
   if (live.sign !== next.sign) live.sign = next.sign;

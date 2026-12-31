@@ -1,6 +1,7 @@
 //! The live map on Home: the machines of the shown room, their agents and who talks to
 //! whom, and below it the other rooms. Nothing moves until something happens.
 
+mod below;
 mod facts;
 mod layout;
 mod paint;
@@ -31,7 +32,7 @@ use crate::{
     theme::{self, Palette},
 };
 
-pub use self::facts::told;
+pub use self::{below::way, facts::told};
 
 /// From this number of agents on, those that do nothing are together behind one line.
 const MANY: usize = 30;
@@ -99,6 +100,7 @@ fn here(app: &mut App, ui: &mut Ui, waiting: &WaitingAgents) {
             fold(app, group);
         }
     }
+    let title = ui.cursor().min;
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let open = Button::new("Open the room").blocked(app.model.blocked());
@@ -121,6 +123,7 @@ fn here(app: &mut App, ui: &mut Ui, waiting: &WaitingAgents) {
     });
     legend(ui, &counts);
     draw(app, ui, &groups, &talks);
+    below::reach(ui, title, app.home.map.marked);
     if count == 0 {
         joining::explain(ui, &Missing::Agents, &joining::command(&app.model));
     }
