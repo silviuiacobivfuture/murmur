@@ -192,6 +192,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return starts::answer(&mut world.starting, &mut world.status, request);
         }
+        Request::Find(ask) => return board::found::find(&world.status, world.history.iter(), ask),
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),

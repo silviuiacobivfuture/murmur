@@ -1,5 +1,5 @@
 // Plane, where tasks are kept: connecting it step by step, and what is
-// connected. Loaded with task.js, and before it.
+// connected. It is loaded once somebody opens it.
 
 const PLANE_STEPS = ['Give murmur an account of its own', 'Where is your Plane?', 'Make the account', 'Make a key', 'Look at what was found'];
 // The key is only here, and only until it was used or this page is left.
@@ -275,3 +275,5 @@ function disconnectSheet() {
     run: () => act({ kind: 'plane-off', path: 'asks/plane', body: { ask: 'disconnect' } }),
   });
 }
+
+planeScript.made = { view: planeView, leave: leavePlane };

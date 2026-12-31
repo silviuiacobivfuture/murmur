@@ -106,3 +106,6 @@ dialog::backdrop { background: var(--dim); }
 
 .welcome { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
 .welcome > .block { width: min(440px, 100%); }
+.guide-links { list-style: none; margin: 4px 0 8px; padding: 0; }
+.guide-links .button { white-space: normal; text-align: left; justify-content: flex-start; }
+.guide-links .button + .small { margin-left: 16px; }

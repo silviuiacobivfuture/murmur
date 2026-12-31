@@ -9,8 +9,9 @@ use hyper::{
 };
 
 use crate::{
-    agents, chat, context, extra, herdr, inside, machines, map, more,
+    agents, chat, context, extra, flow, herdr, inside, machines, map, more, plane,
     respond::{Response, bytes, cached},
+    seek,
     short::{short_style, without_comments},
     squeeze::Lasting,
 };
@@ -139,6 +140,10 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &context::SERVED_STYLE,
         &map::SERVED,
         &map::SERVED_STYLE,
+        &flow::SERVED,
+        &flow::SERVED_STYLE,
+        &plane::SERVED,
+        &seek::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -153,7 +158,10 @@ pub(crate) fn version() -> &'static str {
 /// those of two versions.
 static INDEX: LazyLock<String> = LazyLock::new(|| {
     let index = include_str!("../page/index.html");
-    index.replace("{version}", version())
+    let guide = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/guide");
+    index
+        .replace("{version}", version())
+        .replace("{guide}", guide)
 });
 
 /// Browsers open the page from what they kept, without asking. So it opens while
@@ -166,7 +174,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 21] = [
+static LASTING: [(&str, Part); 25] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -201,6 +209,22 @@ static LASTING: [(&str, Part); 21] = [
     (
         "/map.css",
         Part::new(|| Lasting::new(map::SERVED_STYLE.as_bytes())),
+    ),
+    (
+        "/flow.js",
+        Part::new(|| Lasting::new(flow::SERVED.as_bytes())),
+    ),
+    (
+        "/flow.css",
+        Part::new(|| Lasting::new(flow::SERVED_STYLE.as_bytes())),
+    ),
+    (
+        "/plane.js",
+        Part::new(|| Lasting::new(plane::SERVED.as_bytes())),
+    ),
+    (
+        "/seek.js",
+        Part::new(|| Lasting::new(seek::SERVED.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
     (
@@ -277,6 +301,10 @@ fn whole(path: &str) -> Option<Response> {
         "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/map.js" => bytes("text/javascript; charset=utf-8", map::SERVED.as_str()),
         "/map.css" => bytes("text/css; charset=utf-8", map::SERVED_STYLE.as_str()),
+        "/flow.js" => bytes("text/javascript; charset=utf-8", flow::SERVED.as_str()),
+        "/flow.css" => bytes("text/css; charset=utf-8", flow::SERVED_STYLE.as_str()),
+        "/plane.js" => bytes("text/javascript; charset=utf-8", plane::SERVED.as_str()),
+        "/seek.js" => bytes("text/javascript; charset=utf-8", seek::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -376,12 +404,22 @@ mod tests {
         let apart = ["agents", "app", "chat", "context", "herdr", "more", "room"]
             .map(|name| folder.join(name));
         let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
-        let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];
+        let late = [
+            extra::SCRIPT,
+            machines::SCRIPT,
+            agents::SCRIPT,
+            map::SCRIPT,
+            flow::SCRIPT,
+            plane::SCRIPT,
+            seek::SCRIPT,
+        ];
         for path in files(&folder).into_iter().filter(is_page) {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             let is_served = match path.extension().and_then(|kind| kind.to_str()) {
                 Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
-                Some("css") => STYLE.contains(&text) || map::STYLE == text,
+                Some("css") => {
+                    STYLE.contains(&text) || [map::STYLE, flow::STYLE].contains(&text.as_str())
+                }
                 _ => continue,
             };
             assert!(is_served, "{}", path.display());

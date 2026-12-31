@@ -111,7 +111,7 @@ a.button { text-decoration: none; }
 
 @media (max-width: 599.98px) {
   .task-acts { flex: none; padding: var(--s2) 0; }
-  .task-acts > .button:not(.only) { flex: 1; }
+  .task-acts > .button:not(.only) { flex: 1 1 auto; }
 }
 
 /* Starting an agent, and the tree of its subagents. */
@@ -140,3 +140,9 @@ a.button { text-decoration: none; }
 .tree > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 0; border-left: 1.5px solid var(--faint); }
 .tree .row { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; min-height: 56px; }
 .tree .row > .icon { margin-top: 2px; }
+mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; }
+.past-line { gap: var(--s3); padding: var(--s2) 0; }
+.past-text { gap: 2px; overflow-wrap: anywhere; }
+.past-text .agent-name { display: inline-flex; vertical-align: bottom; max-width: 100%; }
+.past-text .line.wraps { flex-wrap: wrap; gap: 0 var(--s2); }
+code { font: .875rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
