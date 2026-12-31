@@ -107,7 +107,10 @@ async fn command(arguments: &[String]) -> ExitCode {
         && env.more_follows
         && let Some(status) = env.entered.take()
     {
-        tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+        if goes_on && let Err(error) = murmur_cli::lead_on(&mut env).await {
+            env.report(&error);
+        }
     }
     ExitCode::from(code)
 }

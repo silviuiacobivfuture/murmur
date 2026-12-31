@@ -301,6 +301,10 @@ impl Messages {
         self.questions.iter().copied()
     }
 
+    pub(crate) fn has_one_of_an_agent(&self) -> bool {
+        self.tracked.values().any(|message| !message.from_user)
+    }
+
     pub(crate) fn is_from_user(&self, message: EntryId) -> bool {
         self.tracked.get(&message).is_some_and(|m| m.from_user)
     }

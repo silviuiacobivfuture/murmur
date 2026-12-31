@@ -4,7 +4,7 @@
 use std::time::{Duration, SystemTime};
 
 use murmur_core::{Address, Label, Policy, Popups, Recipient};
-use murmur_proto::{EntryId, Reply, Request, Scope, Sender, Status};
+use murmur_proto::{EntryId, Guide, Reply, Request, Scope, Sender, Status};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -276,6 +276,8 @@ struct Overview {
     /// Lets the page show correct durations when the phone's clock is wrong.
     now: u64,
     status: Status,
+    /// What the room still needs, in the words of the window and the terminal.
+    guide: Option<ShownGuide>,
     problems: Vec<Problem>,
     /// The name of the phone that asks.
     phone: Label,
@@ -283,6 +285,25 @@ struct Overview {
     unlocked: bool,
     /// Whether it is a browser on this machine itself, see `check_managing`.
     here: bool,
+}
+
+#[derive(Serialize)]
+struct ShownGuide {
+    #[serde(flatten)]
+    guide: Guide,
+    on_home: bool,
+    progress: String,
+}
+
+impl ShownGuide {
+    fn of(status: &Status) -> Option<Self> {
+        let guide = Guide::of(status)?;
+        Some(Self {
+            on_home: guide.is_on_home(),
+            progress: guide.progress(),
+            guide,
+        })
+    }
 }
 
 pub(crate) async fn status(
@@ -294,6 +315,7 @@ pub(crate) async fn status(
     let status = daemon.status().await?;
     json(&Overview {
         now: unix_millis(SystemTime::now()),
+        guide: ShownGuide::of(&status),
         status,
         problems: hub.problems(),
         phone: paired.name.clone(),

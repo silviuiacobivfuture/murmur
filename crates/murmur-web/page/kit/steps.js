@@ -17,10 +17,10 @@ const roleChoice = (id, who, names, chosen, change) => h('div', { class: 'chips'
     }, icon(isOn ? 'CHECK' : 'PLUS', 14, 'own'), word(name));
   }));
 
-const STEP_SIGNS = { done: ['CHECK_CIRCLE', 'good', 'Done'], failed: ['WARNING_CIRCLE', 'bad', 'Problem'] };
+const STEP_SIGNS = { done: ['CHECK_CIRCLE', 'good', 'Done'], failed: ['WARNING_CIRCLE', 'bad', 'Problem'], optional: ['CIRCLE_DASHED', 'plain'] };
 
-// Each step is { title, is, said, body }, where `is` is done, now, failed or
-// later, `said` a few words on how it went, and `body` its controls.
+// Each step is { title, is, said, body }, where `is` is done, now, failed, later, open
+// (not its turn, but it can be done already) or optional, `said` a few words on how it went, and `body` its controls.
 const steps = (name, list) => h('ol', { class: 'steps', 'aria-label': name }, list.map(({ title, is, said, body }, index) => {
   const [glyph, tone, state] = STEP_SIGNS[is] || [];
   const isNow = is === 'now' || is === 'failed';

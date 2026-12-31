@@ -43,6 +43,7 @@ mod secrets;
 mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
+mod guide;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]

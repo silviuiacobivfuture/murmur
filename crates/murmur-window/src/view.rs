@@ -27,6 +27,8 @@ pub enum View {
     Task,
     /// Where they are kept, reached through the settings.
     Plane,
+    /// What is left to do until the room works, reached through Home and the settings.
+    Guide,
 }
 
 impl View {
@@ -63,6 +65,7 @@ impl View {
             Self::Tasks => "Tasks",
             Self::Task => "Task",
             Self::Plane => "Plane",
+            Self::Guide => "Set up your room",
         }
     }
 
@@ -87,6 +90,7 @@ impl View {
             Self::Work | Self::Tasks | Self::Task => Self::Agents,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Rooms => Self::Settings,
+            Self::Guide => Self::Home,
             other => other,
         }
     }
@@ -101,7 +105,7 @@ impl View {
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
             Self::Work => icons::WRENCH,
-            Self::Tasks | Self::Task | Self::Plane => icons::CHECK_SQUARE,
+            Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
         }
     }
 }

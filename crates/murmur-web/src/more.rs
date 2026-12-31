@@ -11,6 +11,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/more/rooms.js"),
     include_str!("../page/more/defaults.js"),
     include_str!("../page/more/members.js"),
+    include_str!("../page/more/guide.js"),
     include_str!("../page/more/route.js"),
     include_str!("../page/more/settings.js"),
     include_str!("../page/more/start.js"),

@@ -1,4 +1,4 @@
-// Everybody in the room, as part of the settings.
+// Everybody in the room, on the page of a room.
 
 function humanSettings({ humans, invitations, pin_set: pinSet }) {
   const own = humans.find((human) => human.is_you);

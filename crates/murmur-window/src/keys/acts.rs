@@ -50,6 +50,7 @@ pub fn turn_view(app: &mut App, by: isize) -> bool {
         View::Work => View::Agents,
         View::Task => View::Tasks,
         View::Plane => View::Settings,
+        View::Guide => View::Home,
         view => view,
     };
     let count = View::ALL.len();

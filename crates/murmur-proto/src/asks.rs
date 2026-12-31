@@ -6,7 +6,7 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, TemplateFrom,
+    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, Step, TemplateFrom,
     UpdateAnswer,
 };
 
@@ -140,6 +140,8 @@ pub enum ArrangeAsk {
     },
     /// Which Claudes of this machine could join the room. `Reply::Claudes`.
     FindClaudes,
+    /// What the Human does not want to see in the guide of this room, on this machine.
+    SetGuide { hidden: bool, skipped: Vec<Step> },
 }
 
 /// About new versions. `Request::Update` installs one.

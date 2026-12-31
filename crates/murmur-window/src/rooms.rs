@@ -83,6 +83,8 @@ impl App {
             let done = self.notices.done.take();
             self.switch(ctx, &id);
             self.notices.done = done;
+            // What the room still needs is on Home.
+            self.go(View::Home);
             if std::mem::take(&mut self.managing.is_new) {
                 self.choose_members();
             }

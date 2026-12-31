@@ -11,6 +11,7 @@ Press the name of your room at the top left, or open "All rooms" under Settings.
 create a room, join one, or open one to change it. The page of a room has these parts:
 
 - **Ready to work.** It says if the room has a lead and a worker, and what to do if not.
+  After you create or join a room, Home shows the list "Set up your room" with all steps.
 - **Agents.** They are grouped by project, with what each one does now.
 - **What it is for, Approvals, Tasks and projects.** See `murmur docs work`.
 - **People and machines.** Its people, machines and phones. You invite colleagues here.

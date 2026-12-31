@@ -22,7 +22,7 @@ use crate::{
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
-    guard,
+    guard, guide,
     hub::{Hub, Net, lock, now},
     inbox, main_role, nets,
     news::{self, Checker},
@@ -66,6 +66,7 @@ pub(crate) struct House {
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) find_claude: Option<FindClaude>,
+    pub(crate) find_tools: Option<guide::FindTools>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
     pub(crate) main_role: main_role::State,
@@ -105,6 +106,7 @@ impl House {
             timing: config.timing,
             starter: config.starter.clone(),
             find_claude: config.find_claude.clone(),
+            find_tools: config.find_tools.clone(),
             news: config.news.clone(),
             main_role: main_role::State::default(),
             page: web::Kept::default(),
@@ -132,6 +134,7 @@ impl House {
         house.spawn(phones::run(house.clone()));
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
+        house.spawn(guide::run(house.clone()));
         house.spawn(plane::run(house.clone()));
         Ok(house)
     }

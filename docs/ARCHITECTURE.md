@@ -312,6 +312,14 @@ agents of other rooms of the machine. It needs the PIN, since it also names Clau
 never had to do with murmur. One that comes from another room follows the rules of
 `/murmur move`.
 
+**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` what a room
+still needs, and holds all texts. The window and the terminal call it, and the page gets it
+finished from its server, so all three say the same. Two facts are new: each machine tells
+the others whether Claude Code, the plugin and the shortcuts are there (`Facts::tools`),
+and `Status::guide` says if an agent ever answered. What the Human skipped or hid is kept
+on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so it needs no PIN. Every step
+opens the dialog or runs the request that exists for it, with the same rules.
+
 ## When machines come and go
 
 | Case | Result |

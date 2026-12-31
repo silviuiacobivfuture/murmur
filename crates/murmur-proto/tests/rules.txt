@@ -11,6 +11,7 @@ arrange find_claudes: pin passes
 arrange remove_conversation: pin passes
 arrange rename_agent: pin waits
 arrange rename_room: pin passes manages
+arrange set_guide: nothing passes
 ask_role: pin refused
 ask_user: nothing passes
 block: pin refused

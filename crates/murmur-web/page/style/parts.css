@@ -66,6 +66,8 @@ button.chip { height: 28px; border-color: var(--border); }
 .step:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 24px; bottom: 4px; width: 1px; background: var(--edge); }
 .step > .lines { gap: 8px; }
 .step-number { flex: none; width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 10px; font-size: 11.5px; line-height: 18px; text-align: center; color: var(--soft); }
+.command { padding: 2px 2px 2px 12px; border: 1px solid var(--edge); border-radius: 9px; background: var(--page); }
+.command code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
 .step.now .step-number { border-color: var(--accent); color: var(--accent); font-weight: 630; }
 
 #undo-line {

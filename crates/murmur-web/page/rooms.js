@@ -136,6 +136,8 @@ function showEntered() {
   switchRoom(here.entered);
   here.entered = null;
   notices.done = done;
+  // What the room still needs is on Home.
+  openView('Home');
   if (!here.isNew) return;
   here.isNew = false;
   withScript(lazy, ({ membersEdit }) => openOverlay(membersEdit()));

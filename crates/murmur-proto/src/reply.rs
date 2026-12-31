@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
-    HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
-    PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
+    GuideFacts, HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted,
+    Picture, PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
     RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
     Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
@@ -231,6 +231,9 @@ pub struct Status {
     /// What lists of conversations leave out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub removed_talks: Vec<RemovedTalk>,
+    /// For the list of what a new room still needs, see `Guide`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<GuideFacts>,
 }
 
 fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {

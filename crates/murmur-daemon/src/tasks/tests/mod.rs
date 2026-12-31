@@ -96,6 +96,7 @@ impl Machine {
             updater: None,
             starter: None,
             find_claude: None,
+            find_tools: None,
             timing,
             version: version.into(),
             news: None,

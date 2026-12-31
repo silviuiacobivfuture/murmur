@@ -69,6 +69,11 @@ impl Answers {
 }
 
 impl Engine {
+    /// Whether any agent answered, or wrote to another one.
+    pub fn has_talked(&self) -> bool {
+        !self.answers.0.is_empty() || self.messages.has_one_of_an_agent()
+    }
+
     /// The newest answer of each agent to the Human of this machine, unless it
     /// was read. Oldest first.
     pub fn unread(&self, now: u64) -> Vec<EntryId> {

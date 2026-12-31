@@ -149,6 +149,12 @@ async fn main() {
                 status.room = None;
                 status.machines.clear();
             }
+            stage if stage.starts_with("guide ") => {
+                assert!(common::guided::play(
+                    &stage[6..],
+                    &mut world.lock().unwrap().status
+                ));
+            }
             board if common::board::play(board, &mut world.lock().unwrap().status) => {}
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),

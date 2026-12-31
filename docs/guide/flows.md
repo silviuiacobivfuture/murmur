@@ -50,7 +50,7 @@ The room is there. This machine is now its main machine.
 I want to add my laptop, so that agents on both machines can work together.
 
 1. Install murmur on the laptop.
-2. Type the password of the room when setup finds it.
+2. Choose Join when setup finds the room, and type its password.
 
 ```
 murmur join home
@@ -58,6 +58,23 @@ murmur join home
 
 Both machines show each other in `murmur status`. In a script, setup needs no questions: see
 `murmur docs start`.
+
+### Finish the setup of my room
+
+I want to know what is left to do, so that my agents can work together.
+
+1. Open Home. The list "Set up your room" shows each step as done, now or later.
+2. Press the button of the step that is next.
+3. Press "Skip" if you do not need a step.
+
+```
+murmur setup
+```
+
+- Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
+- Screen: "Hide" removes the list. "Open the list" under Settings shows it again.
+
+The list leaves Home when an agent has answered. Details: `murmur docs start`.
 
 ### See how things are
 

@@ -1,0 +1,69 @@
+//! What the guide has to know: whether agents talked already, what the Human does not
+//! want to see, and what this machine has for agents. See `murmur_proto::Guide`.
+
+use std::{sync::Arc, time::Duration};
+
+use murmur_engine::Engine;
+use murmur_proto::{ClaudeThere, GuideFacts, Step, Tools};
+use tokio::time::sleep;
+
+use crate::{
+    DaemonError,
+    house::House,
+    hub::{Hub, lock},
+    shared::{self, GUIDE},
+};
+
+/// Looks at what is installed. It may take a moment.
+pub type FindTools = Arc<dyn Fn() -> Tools + Send + Sync>;
+
+/// The Human may be installing something now, and looks at the list.
+const SOON: Duration = Duration::from_secs(30);
+/// Everything is there, or only what many do without.
+const LATER: Duration = Duration::from_secs(5 * 60);
+
+pub(crate) fn facts(engine: &Engine) -> GuideFacts {
+    // Damage only shows the list again.
+    let kept = shared::load::<(bool, Vec<Step>)>(engine, GUIDE)
+        .ok()
+        .flatten();
+    let (hidden, skipped) = kept.map(|(_, kept)| kept).unwrap_or_default();
+    GuideFacts {
+        talked: engine.has_talked(),
+        hidden,
+        skipped,
+    }
+}
+
+pub(crate) fn set(hub: &Hub, hidden: bool, mut skipped: Vec<Step>) -> Result<(), DaemonError> {
+    skipped.retain(|step| step.can_skip());
+    skipped.sort_unstable();
+    skipped.dedup();
+    hub.with(|active| shared::save_here(&active.engine, GUIDE, &(hidden, skipped)))?;
+    hub.changed();
+    Ok(())
+}
+
+/// Keeps what this machine tells about its tools up to date.
+pub(crate) async fn run(house: Arc<House>) {
+    let Some(find) = house.find_tools.clone() else {
+        return;
+    };
+    loop {
+        let look = find.clone();
+        let Ok(found) = tokio::task::spawn_blocking(move || look()).await else {
+            return;
+        };
+        let before = lock(&house.first().hub.fleet.tools).replace(found);
+        if before != Some(found) {
+            for room in house.rooms() {
+                room.hub.changed();
+            }
+        }
+        sleep(match found.claude {
+            ClaudeThere::Ready => LATER,
+            _ => SOON,
+        })
+        .await;
+    }
+}

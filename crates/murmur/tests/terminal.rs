@@ -176,13 +176,17 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
          Set a PIN now?=<enter>\n\
          Keep this password as the default=y\n\
          Add murmur to Claude Code?=n";
-    let (shown, code) = typed(home, setup, &format!("{answers}{hotkeys}"));
+    // Then the list of what is left: skip the machines, and stop at the agents.
+    let list = "\nWhat do you want to do?=<down><enter>\nWhat do you want to do?=<esc>";
+    let (shown, code) = typed(home, setup, &format!("{answers}{hotkeys}{list}"));
     assert_eq!(code, 0, "{shown}");
     for part in [
         "Step 5 of 5",
         "Kept as the default",
         "murmur is ready",
-        "Three things to do next",
+        "Set up your room",
+        "No agent is in the room.",
+        "To go on, run",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }

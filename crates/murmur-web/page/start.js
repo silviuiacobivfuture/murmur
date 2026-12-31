@@ -81,6 +81,7 @@ function currentView() {
     Transfers: transfersView,
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
+    Guide: () => lateView(lazy, 'guideView'),
   }[state.view]();
 }
 

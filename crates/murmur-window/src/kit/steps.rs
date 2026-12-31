@@ -109,6 +109,10 @@ pub enum Went {
     Failed,
     /// Not yet to be filled in, so its controls are not shown.
     Later,
+    /// Not its turn, but it can be done already.
+    Open,
+    /// The same without a place in the order.
+    Optional,
 }
 
 pub struct Step<'a> {
@@ -144,14 +148,17 @@ impl Step<'_> {
         let state = match self.went {
             Went::Done => ", Done",
             Went::Failed => ", Problem",
-            Went::Now | Went::Later => "",
+            _ => "",
         };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             let sign = match self.went {
                 Went::Done => icon(ui, icons::CHECK_CIRCLE, theme::ICON_CARD, Tone::Good).rect,
                 Went::Failed => icon(ui, icons::WARNING_CIRCLE, theme::ICON_CARD, Tone::Bad).rect,
-                Went::Now | Went::Later => number(ui, index + 1, self.went == Went::Now),
+                Went::Optional => {
+                    icon(ui, icons::CIRCLE_DASHED, theme::ICON_CARD, Tone::Plain).rect
+                }
+                _ => number(ui, index + 1, self.went == Went::Now),
             };
             ui.spacing_mut().item_spacing.x = 8.0;
             let (font, tone) = match self.went {

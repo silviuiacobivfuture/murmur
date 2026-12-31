@@ -10,6 +10,7 @@ function settingsView() {
   return [
     header('Settings', ''),
     column('settings', null,
+      settingsPart(GUIDE, 'What is done, and what is left until your room works.', lateView(lazy, 'guideSettings')),
       settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
       settingsPart('Rooms', 'Name, people, password, PIN, networks, lead and storage.', placeSettings()),
       settingsPart('Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings()),

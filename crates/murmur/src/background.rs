@@ -1,12 +1,14 @@
 //! `murmur daemon`.
 
-use std::time::Duration;
+use std::{sync::OnceLock, time::Duration};
 
 use clap::{Arg, ArgMatches, Command};
 use murmur_cli::exit;
 use murmur_daemon::{Config, Network, PORT};
+use murmur_desktop::hotkeys::Place;
+use murmur_proto::{ClaudeThere, Tools};
 
-use crate::{Outcome, begin, companion, failure, spread, start_again};
+use crate::{Outcome, begin, companion, failure, hotkeys, spread, start_again};
 
 const RESTART: Duration = Duration::from_secs(5);
 /// Another one runs in this desktop session, started by i3 for example.
@@ -32,6 +34,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         updater: Some(std::sync::Arc::new(spread::start)),
         starter: begin::starter(),
         find_claude: Some(std::sync::Arc::new(murmur_agent::find_thoroughly)),
+        find_tools: Some(std::sync::Arc::new(tools)),
         timing: murmur_daemon::Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: crate::update::checker(),
@@ -40,6 +43,26 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     let result = murmur_daemon::run(config, stopped()).await;
     desktop.abort();
     result.map(|()| exit::OK).map_err(|error| failure(&error))
+}
+
+/// What this machine has for agents and for the Human. The Human's shell is asked for
+/// Claude Code only once, since that runs whatever is in its startup files.
+fn tools() -> Tools {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    let is_there = || {
+        murmur_agent::find_claude().is_some()
+            || *ASKED.get_or_init(|| murmur_agent::find_thoroughly().is_some())
+    };
+    let claude = match murmur_agent::is_plugin_installed() {
+        true => ClaudeThere::Ready,
+        false if is_there() => ClaudeThere::NoPlugin,
+        false => ClaudeThere::Missing,
+    };
+    let can_have = hotkeys::place() != Place::Nowhere;
+    Tools {
+        claude,
+        keys: can_have.then(hotkeys::are_installed),
+    }
 }
 
 async fn stopped() {

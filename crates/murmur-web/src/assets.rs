@@ -77,7 +77,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/updates.js"),
     include_str!("../page/views/settings.js"),
     include_str!("../page/views/defaults.js"),
-    include_str!("../page/views/humans.js"),
     include_str!("../page/views/joining.js"),
     include_str!("../page/views/places.js"),
     include_str!("../page/views/changes.js"),

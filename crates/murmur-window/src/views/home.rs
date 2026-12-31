@@ -9,8 +9,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, home_rows, lead, needs_look, overview, questions, task_card,
-    tasks, updates, waiting_line,
+    approvals, changes, dialogs, guide, home_rows, lead, needs_look, overview, questions,
+    task_card, tasks, updates, waiting_line,
 };
 use crate::{
     app::{App, View},
@@ -68,12 +68,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         if !wide {
             home_rows::places(app, ui, open.len());
             updates::running(app, ui);
-            waiting(app, ui, &open);
+            asked_first(app, ui, &open);
             needs_look::show(app, ui);
             updates::part(app, ui);
             new_answers(app, ui, &answers);
             tasks::part(app, ui);
             home_rows::rooms(app, ui);
+            guide::quiet(app, ui);
             return;
         }
         ui.horizontal_top(|ui| {
@@ -82,11 +83,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
             column(ui, all - aside - BETWEEN, |ui| {
                 updates::running(app, ui);
-                waiting(app, ui, &open);
+                asked_first(app, ui, &open);
                 needs_look::show(app, ui);
                 updates::part(app, ui);
                 new_answers(app, ui, &answers);
                 tasks::part(app, ui);
+                guide::quiet(app, ui);
             });
             column(ui, aside, |ui| {
                 home_rows::places(app, ui, open.len());
@@ -124,6 +126,16 @@ pub fn part(ui: &mut Ui, title: &str, action: impl FnOnce(&mut Ui)) {
 /// Returns whether more is wanted.
 fn more(ui: &mut Ui, left: usize) -> bool {
     left > 0 && ui.add(Button::new(&format!("Show {left} more"))).clicked()
+}
+
+/// What waits, and what the room still needs. If nothing waits, there is only the list.
+fn asked_first(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
+    let status = app.model.status.as_ref();
+    let starts = status.is_some_and(|one| matches!(one.roles.leading, Leading::Starting { .. }));
+    if !open.is_empty() || starts || !guide::is_on_home(app) {
+        waiting(app, ui, open);
+    }
+    guide::part(app, ui);
 }
 
 fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
