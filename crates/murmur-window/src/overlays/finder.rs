@@ -195,10 +195,6 @@ impl Finder {
         if matches!(self.purpose, Purpose::Files(_)) && has(&["shared clipboard"]) {
             found.insert(0, Found::Clipboard);
         }
-        // What was typed may be in a text, and not a name.
-        if is_palette && query.chars().count() >= MIN_FIND {
-            found.push(Found::Words(self.query.trim().to_owned()));
-        }
         let place = match has_nobody || query.is_empty() {
             true => 0,
             false => found.len(),
@@ -208,6 +204,10 @@ impl Finder {
             Purpose::Write | Purpose::Files(_) => found.insert(place, Found::Router),
             Purpose::GoTo if app.herdr.is_open || is_router(&query) => found.push(Found::Router),
             Purpose::GoTo | Purpose::HandOver => {}
+        }
+        // Last, since Enter takes the first: what was typed may be in a text, and not a name.
+        if is_palette && query.chars().count() >= MIN_FIND {
+            found.push(Found::Words(self.query.trim().to_owned()));
         }
         found
     }
