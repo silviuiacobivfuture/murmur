@@ -13,7 +13,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{ContextAsk, Reply, Request, RouteAsk, Secret};
+use murmur_proto::{ContextAsk, Reply, Request, RouteAsk, Secret, SshAsk};
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
@@ -38,14 +38,19 @@ pub struct Control {
     /// Another one, on which Claude writes texts for minutes. Away while it does.
     writer: Mutex<Option<Client>>,
     pub work: WorkLink,
+    /// For what machines say about themselves, which can take a while.
+    machines: WorkLink,
     /// The last input, in Unix milliseconds, so that sleep counts as well.
     touched: Arc<AtomicU64>,
 }
 
 impl Control {
     pub fn new(target: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
+        let machines = WorkLink::new(target.clone());
+        machines.show(true);
         Self {
             work: WorkLink::new(target.clone()),
+            machines,
             target,
             client: Mutex::new(None),
             writer: Mutex::new(None),
@@ -70,6 +75,9 @@ impl Control {
             | Request::Join { .. } => (self.target.enter(request).await, None),
             Request::Context(ContextAsk::Help(_)) => (self.write(request).await, None),
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
+            Request::Machine(_) | Request::Ssh(SshAsk::Look { .. }) => {
+                (self.machines.ask(request).await, None)
+            }
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
                 let mut kept = self.client.lock().await;
@@ -107,6 +115,7 @@ impl Control {
         *self.client.lock().await = Some(client);
         *self.writer.lock().await = self.target.unlocked(pin).await.ok();
         self.work.unlock(pin).await;
+        self.machines.unlock(pin).await;
         Ok(())
     }
 
@@ -142,6 +151,7 @@ impl Control {
 
     pub async fn lock(&self) {
         self.work.lock();
+        self.machines.lock();
         *self.client.lock().await = None;
         *self.writer.lock().await = None;
     }
@@ -149,6 +159,7 @@ impl Control {
     /// Forgets the connection after the daemon has gone. True if there was one.
     pub fn lost(&self) -> bool {
         self.work.lock();
+        self.machines.lock();
         if let Ok(mut writer) = self.writer.try_lock() {
             *writer = None;
         }

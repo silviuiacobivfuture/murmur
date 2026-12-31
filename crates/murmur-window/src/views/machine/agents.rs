@@ -1,0 +1,165 @@
+//! The agents on a machine with what they and their programs use, and the largest
+//! programs there.
+
+use std::collections::HashMap;
+
+use eframe::egui::{Align, Id, Layout, Ui, vec2};
+use murmur_proto::{AgentInfo, AgentLoad, Known, MachineInfo, Process};
+
+use crate::{
+    app::App,
+    icons,
+    kit::{self, Row},
+    look,
+    machines::words::{missing_words, percent},
+    model, names, text,
+    theme::{self, Palette, Tone},
+    views::{fleet, machines},
+};
+
+/// How many programs are listed.
+const PROGRAMS: usize = 10;
+
+pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    let known = app.gauges(machine.id);
+    let known = known.filter(|_| app.silent(machine).is_none());
+    let live = known.and_then(|known| known.live.as_ref());
+    let specs = known.and_then(|known| known.specs.as_ref());
+    let loads = live.and_then(|live| live.agents.value());
+    let loads: HashMap<_, AgentLoad> = loads
+        .into_iter()
+        .flatten()
+        .map(|load| (load.agent.clone(), load.clone()))
+        .collect();
+    let why = live.and_then(|live| match &live.agents {
+        Known::Missing(why) => Some(missing_words(*why, "the load of agents", specs)),
+        Known::Is(_) => None,
+    });
+    let programs = live.map(|live| match &live.processes {
+        Known::Is(all) => Ok(all.iter().take(PROGRAMS).cloned().collect::<Vec<_>>()),
+        Known::Missing(why) => Err(missing_words(*why, "the programs", specs)),
+    });
+    if machine.agents.is_empty() {
+        kit::note(ui, "No agent of this room is on this machine.");
+    }
+    let mut agents: Vec<_> = machine.agents.iter().collect();
+    agents.sort_by_key(|one| std::cmp::Reverse(loads.get(&one.name).map_or(0, |load| load.cpu)));
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for agent in agents {
+            line(app, ui, machine, agent, loads.get(&agent.name));
+        }
+    });
+    if let Some(why) = why {
+        kit::note(ui, why);
+    }
+    if let Some(programs) = programs {
+        ui.add_space(8.0);
+        super::title(ui, "Largest programs");
+        match programs {
+            Ok(all) => all.iter().for_each(|one| program(ui, one)),
+            Err(why) => {
+                kit::note(ui, why);
+            }
+        }
+    }
+}
+
+fn program(ui: &mut Ui, program: &Process) {
+    let amount = |ui: &mut Ui, word: String, font, tone| {
+        let end = Layout::right_to_left(Align::Center);
+        ui.allocate_ui_with_layout(vec2(72.0, 28.0), end, |ui| {
+            ui.set_width(72.0);
+            kit::text(ui, word, font, tone);
+        });
+    };
+    kit::line(ui, 28.0, |ui| {
+        kit::right(ui, |ui| {
+            let regular = theme::regular(theme::BODY);
+            amount(ui, text::size(program.memory), regular, Some(Tone::Plain));
+            amount(ui, percent(program.cpu), theme::medium(theme::BODY), None);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let name = text::one_line(&program.name, 60);
+                kit::text(ui, name, theme::regular(theme::BODY), None);
+                if let Some(agent) = &program.agent {
+                    let small = theme::regular(theme::SMALL);
+                    kit::text(ui, agent.as_str(), small, Some(Tone::Agent));
+                }
+            });
+        });
+    });
+}
+
+/// The way to the page of an agent, where everything is done to it.
+fn line(
+    app: &mut App,
+    ui: &mut Ui,
+    machine: &MachineInfo,
+    agent: &AgentInfo,
+    load: Option<&AgentLoad>,
+) {
+    let address = names::address(machine, agent);
+    let title = model::title(agent);
+    let state = look::agent(agent.status, machine.online);
+    let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
+    let named = Some(agent.name.to_string()).filter(|name| *name != title);
+    let uses = load.map(|load| {
+        let programs = text::plural(u64::from(load.processes), "program", "programs");
+        let memory = text::size(load.memory);
+        format!("{} of the processor, {memory}, {programs}", percent(load.cpu))
+    });
+    let about = named.into_iter().chain([state.word.to_string()]);
+    let about: Vec<_> = about.chain(uses).collect();
+    let row = Row {
+        id: Id::unique(("agent of machine", &address)),
+        height: if load.is_some() { 64.0 } else { 56.0 },
+        selected: false,
+        bleed: kit::PADDING,
+        name: &format!("Open {title}, {address}, {}", about.join(", ")),
+    };
+    let pressed = kit::row(ui, &row, |ui| {
+        kit::icon(ui, state.icon, theme::ICON_LIST, state.tone);
+        kit::right(ui, |ui| {
+            kit::leads(ui);
+            if is_leaving {
+                kit::badge(ui, icons::CLOCK, "Removal waiting", Tone::Warn);
+            }
+            if app.model.is_lead(&address) {
+                fleet::lead_badge(ui);
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    kit::text(ui, title, theme::medium(theme::BODY), None);
+                    let small = theme::regular(theme::SMALL);
+                    kit::text(ui, about.join(" · "), small, Some(Tone::Plain));
+                    if let Some(load) = load {
+                        ui.add_space(5.0);
+                        let share = f32::from(load.cpu) / 1000.0;
+                        let (width, color) = (ui.available_width(), Palette::of(ui).accent);
+                        machines::bar(ui, ui.cursor().min, width, (share, color));
+                        ui.add_space(5.0);
+                    }
+                });
+            });
+        });
+    });
+    if pressed.clicked() {
+        app.open_about(address);
+    }
+}
+
+/// Those of another Human, to look at only.
+pub(super) fn theirs(app: &App, ui: &mut Ui, machine: &MachineInfo) {
+    for agent in &machine.agents {
+        let address = names::address(machine, agent);
+        kit::controls(ui, |ui| {
+            kit::text(ui, model::title(agent), theme::medium(theme::BODY), None);
+            if app.model.is_lead(&address) {
+                fleet::lead_badge(ui);
+            }
+            let small = theme::medium(theme::SMALL);
+            kit::text(ui, address.to_string(), small, Some(Tone::Plain));
+        });
+    }
+}

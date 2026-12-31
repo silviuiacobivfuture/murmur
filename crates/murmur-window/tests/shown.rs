@@ -47,6 +47,7 @@ fn open(stage: &mut Stage, screen: &str) {
             stage.wait_for("What happened");
         }
         "machines" => stage.view("Machines"),
+        "machine" => stage.machine("laptop"),
         "settings" => stage.view("Settings"),
         other => panic!("no screen is called {other}"),
     }
@@ -57,7 +58,7 @@ fn open(stage: &mut Stage, screen: &str) {
 fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
     for screen in [
-        "home", "rooms", "room", "agent", "tasks", "task", "machines", "settings",
+        "home", "rooms", "room", "agent", "tasks", "task", "machines", "machine", "settings",
     ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");

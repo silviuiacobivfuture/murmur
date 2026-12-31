@@ -37,8 +37,8 @@ const troubleWords = ({ kind }, live) => {
 
 // What needs a look comes first, then the main machine, and the others by name.
 function inOrder(list) {
-  const { home } = rolesNow();
-  const rank = (machine) => (troubleOf(machine) ? 0 : home && home.machine === machine.name ? 1 : machine.online ? 2 : 3);
+  const { main } = rolesNow();
+  const rank = (machine) => (troubleOf(machine) ? 0 : main && main.machine === machine.name ? 1 : machine.online ? 2 : 3);
   return [...list].sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : 1));
 }
 
@@ -47,7 +47,7 @@ const LISTED_METRICS = ['cpu', 'memory', 'full'];
 function machineRow(machine) {
   const known = gaugesOf(hex(machine.id));
   const trouble = troubleOf(machine);
-  const isMain = rolesNow().home && rolesNow().home.machine === machine.name;
+  const isMain = rolesNow().main && rolesNow().main.machine === machine.name;
   const { name, agents } = machine;
   const about = [machine.online ? 'Online' : 'Offline', isMain && 'main machine', machine.is_this && 'serves this page', agents.length ? plural(agents.length, 'agent', 'agents') : 'no agents'].filter(Boolean).join(' · ');
   const isShown = isMine(machine) && machine.online && !isLocked() && state.status.pin_set;

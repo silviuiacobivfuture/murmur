@@ -93,6 +93,15 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// When this machine warns.
+    Warnings(Label),
+    /// Whether terminals may be opened on a machine.
+    Ssh {
+        machine: Label,
+        allowed: bool,
+    },
+    /// Opens a terminal, in a window on this machine.
+    SshWindow(Label),
     /// Rooms, names and what waits for a yes.
     Manage(Box<Manage>),
     /// A message for which murmur finds the agent.
@@ -164,6 +173,9 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Warnings(machine) => format!("The warnings of {machine} are unchanged"),
+            Self::Ssh { machine, .. } => format!("Terminals on {machine} are unchanged"),
+            Self::SshWindow(on) => format!("No terminal opened on {on}"),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
         }
@@ -261,6 +273,12 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Warnings(machine) => format!("The warnings of {machine} are changed"),
+            Self::Ssh { machine, allowed } => {
+                let word = if *allowed { "allowed" } else { "forbidden" };
+                format!("Terminals on {machine} are {word}")
+            }
+            Self::SshWindow(on) => format!("The terminal opens on {on}"),
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
         }

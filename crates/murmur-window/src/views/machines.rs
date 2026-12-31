@@ -1,26 +1,31 @@
-//! The machines of the room: whether each is there, its version, what other agents
-//! may do on it, and which of its agents run. What belongs to one agent is on the
-//! page of that agent.
+//! The machines of the room at a glance: whether each is there, how busy it is and what
+//! needs a look. Each opens its page, where all that can be done with it is.
 
-use eframe::egui::{Align, Context, Id, Layout, Rect, Role, Sense, Ui, WidgetInfo, vec2};
+use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::Label as Name;
-use murmur_proto::{AgentInfo, MachineInfo, Request};
+use murmur_proto::{MachineInfo, Request, Status, Update, Warning, WarningKind};
 
-use super::{fleet, home, overview::ALONE, policies, updates};
+use super::{fleet, home, overview::ALONE, updates};
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Entry, Row},
-    look, model, names,
+    kit::{self, Button, Entry, Row},
+    machines::{
+        Gauges,
+        values::{Metric, Now},
+        words,
+    },
     outbox::Change,
-    overlays::{Overlay, confirm::Confirm, rename::Rename},
+    overlays::{Overlay, confirm::Confirm, pin::PinPrompt, rename::Rename},
     people, text,
-    theme::{self, Tone},
+    theme::{self, Palette, Tone},
 };
 
 /// Below this the buttons would leave no room for the name.
 pub const NARROW: f32 = 560.0;
+/// The widest that a value of a machine gets.
+const VALUE: f32 = 200.0;
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
@@ -30,16 +35,35 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Machines", &about, |_, _| {});
     kit::column(ui, "machines", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        for machine in &status.machines {
-            let guess = 90.0 + 56.0 * (1 + machine.agents.len()) as f32;
-            kit::lazily(ui, ("machine", machine.id), guess, |ui| {
-                part(app, ui, machine);
+        if app.model.is_locked() {
+            kit::controls(ui, |ui| {
+                kit::right(ui, |ui| {
+                    let unlock = Button::new("Unlock").icon(icons::LOCK_OPEN);
+                    if ui.add(unlock.blocked(app.model.blocked())).clicked() {
+                        app.overlay = Some(Overlay::Pin(PinPrompt::unlock()));
+                    }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        kit::note(ui, "Unlock to see how busy your machines are.");
+                    });
+                });
             });
+        }
+        let (own, others): (Vec<_>, Vec<_>) = status.machines.iter().partition(|m| !m.is_foreign);
+        for machine in in_order(app, &status, own) {
+            line(app, ui, &status, machine);
         }
         if status.machines.len() == 1 {
             kit::note(ui, ALONE);
             ui.add_space(home::AFTER);
         }
+        if !others.is_empty() {
+            ui.add_space(8.0);
+            kit::heading(ui, "Of others");
+            for machine in others {
+                line(app, ui, &status, machine);
+            }
+        }
+        ui.add_space(8.0);
         kit::section(
             ui,
             "New versions",
@@ -50,6 +74,189 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             },
         );
     });
+}
+
+/// What needs a look comes first, then the main machine, and the others by name.
+fn in_order<'a>(app: &App, status: &Status, mut all: Vec<&'a MachineInfo>) -> Vec<&'a MachineInfo> {
+    let rank = |machine: &MachineInfo| {
+        if trouble(app, machine).is_some() {
+            0
+        } else if is_main(status, machine) {
+            1
+        } else if machine.online {
+            2
+        } else {
+            3
+        }
+    };
+    all.sort_by(|a, b| (rank(a), &a.name).cmp(&(rank(b), &b.name)));
+    all
+}
+
+fn is_main(status: &Status, machine: &MachineInfo) -> bool {
+    let main = status.roles.main.as_ref();
+    main.is_some_and(|main| main.machine == machine.name)
+}
+
+/// What is wrong with a machine now, in short.
+fn trouble(app: &App, machine: &MachineInfo) -> Option<String> {
+    let known = app.gauges(machine.id).filter(|_| machine.online);
+    if let Some(known) = known
+        && let Some(first) = known.warnings.first()
+    {
+        let words = warning(first, known);
+        return Some(match known.warnings.len() - 1 {
+            0 => words,
+            more => format!("{words} and {more} more"),
+        });
+    }
+    let update = machine.facts.as_ref()?.update.as_ref()?;
+    matches!(update, Update::Failed(_)).then(|| "The update failed".into())
+}
+
+fn warning(warning: &Warning, known: &Gauges) -> String {
+    let hot = known.live.as_ref().and_then(words::hottest);
+    match warning.kind {
+        WarningKind::DiskFull => "Disk almost full".into(),
+        WarningKind::TooHot => hot.map_or_else(
+            || "Too hot".into(),
+            |hot| format!("Hot, {}", words::degrees(hot.now)),
+        ),
+        WarningKind::MemoryShort => "Little memory left".into(),
+        WarningKind::Other => "Needs a look".into(),
+    }
+}
+
+/// One machine, which opens its page.
+fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
+    let name = machine.name.as_str();
+    let trouble = trouble(app, machine);
+    let about = about(status, machine);
+    let known = app.gauges(machine.id);
+    let known = known.filter(|_| app.silent(machine).is_none());
+    let values: Vec<(&str, Now)> = known
+        .and_then(|known| {
+            let live = known.live.as_ref()?;
+            let all = [
+                (Metric::Cpu, "CPU"),
+                (Metric::Memory, "Memory"),
+                (Metric::Full, "Disk"),
+            ];
+            Some(all.map(|(metric, name)| (name, metric.now(live, known))).into())
+        })
+        .unwrap_or_default();
+    let failure = known.filter(|known| known.live.is_none());
+    let failure = failure.and_then(|known| known.failure.as_ref());
+    let failure = failure.map(|failure| match failure.code.as_str() {
+        "machine.outdated" => "Needs a newer murmur".to_owned(),
+        _ => format!("No values: {}", text::one_line(&failure.message, 120)),
+    });
+    let whose = people::other(machine).map(|name| format!("of {name}"));
+    let said = values.iter().map(|(name, now)| match now.is_missing {
+        true => format!("{name}: {}", now.about),
+        false => format!("{name} {}", now.text),
+    });
+    let words = [Some(name.to_owned()), Some(about.clone()), whose];
+    let words = words.into_iter().chain([trouble.clone(), failure.clone()]);
+    let words: Vec<_> = words.flatten().chain(said).collect();
+    let height = match (values.is_empty(), &failure) {
+        (false, _) => 88.0,
+        (true, Some(_)) => 76.0,
+        (true, None) => 56.0,
+    };
+    let row = Row {
+        id: Id::unique(("machine", machine.id)),
+        height,
+        selected: false,
+        bleed: kit::PADDING,
+        name: &format!("Open {}", words.join(", ")),
+    };
+    let opened = kit::row(ui, &row, |ui| {
+        let glyph = match machine.online {
+            true => kit::machine_icon(machine.is_this),
+            false => icons::WIFI_SLASH,
+        };
+        kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
+        kit::right(ui, |ui| {
+            kit::leads(ui);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let rest = height - 40.0 - if values.is_empty() { 0.0 } else { 32.0 };
+                ui.add_space((rest - if failure.is_some() { 18.0 } else { 0.0 }) / 2.0);
+                kit::line(ui, 22.0, |ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    kit::text(ui, name, theme::medium(theme::BODY), None);
+                    people::badge(ui, machine);
+                    if let Some(trouble) = &trouble {
+                        kit::badge(ui, icons::WARNING, trouble, Tone::Warn);
+                    }
+                });
+                let small = theme::regular(theme::SMALL);
+                kit::text(ui, &about, small.clone(), Some(Tone::Plain));
+                if let Some(failure) = &failure {
+                    kit::text(ui, failure, small, Some(Tone::Warn));
+                }
+                if !values.is_empty() {
+                    ui.add_space(6.0);
+                    bars(ui, &values);
+                }
+            });
+        });
+    });
+    if opened.clicked() {
+        app.open_machine(&machine.name);
+    }
+}
+
+fn about(status: &Status, machine: &MachineInfo) -> String {
+    let state = if machine.online { "Online" } else { "Offline" };
+    let mut all = vec![state.to_owned()];
+    if is_main(status, machine) {
+        all.push("main machine".into());
+    }
+    if machine.is_this {
+        all.push("this machine".into());
+    }
+    all.push(match machine.agents.len() {
+        0 => "no agents".into(),
+        count => text::plural(count as u64, "agent", "agents"),
+    });
+    all.join(" · ")
+}
+
+/// Side by side: the name of a value, how much it is, and that as a bar.
+fn bars(ui: &mut Ui, values: &[(&str, Now)]) {
+    let p = Palette::of(ui);
+    let gap = 16.0;
+    let count = values.len() as f32;
+    let width = ((ui.available_width() - gap * (count - 1.0)) / count).min(VALUE);
+    let all = vec2(width * count + gap * (count - 1.0), 26.0);
+    let (rect, _) = ui.allocate_exact_size(all, Sense::hover());
+    let painter = ui.painter();
+    for (index, (name, now)) in values.iter().enumerate() {
+        let left = rect.min + vec2(index as f32 * (width + gap), 0.0);
+        let color = now.tone.map_or(p.accent, |tone| p.tone(tone));
+        let word = if now.is_missing { "none" } else { &now.text };
+        let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), p.text);
+        let name =
+            painter.layout_no_wrap((*name).into(), theme::regular(theme::SMALL), p.soft);
+        let at = left + vec2(width - word.size().x, 0.0);
+        painter.galley(left, name, p.soft);
+        painter.galley(at, word, p.text);
+        let share = f32::from(now.share.unwrap_or(0)) / 1000.0;
+        bar(ui, left + vec2(0.0, 20.0), width, (share, color));
+    }
+}
+
+/// How much of all something is, for where the words are beside it.
+pub fn bar(ui: &Ui, at: eframe::egui::Pos2, width: f32, (share, color): (f32, eframe::egui::Color32)) {
+    let p = Palette::of(ui);
+    let all = eframe::egui::Rect::from_min_size(at, vec2(width, 5.0));
+    let round = CornerRadius::same(3);
+    ui.painter().rect_filled(all, round, p.raised);
+    let mut part = all;
+    part.set_width(width * share.clamp(0.0, 1.0));
+    ui.painter().rect_filled(part, round, color);
 }
 
 /// How many there are, and how many of them are not there.
@@ -63,42 +270,8 @@ pub fn in_short(app: &App) -> String {
     }
 }
 
-fn wanted() -> Id {
-    Id::unique("wanted machine")
-}
-
-/// Shows this machine among the others as soon as they are drawn.
-pub fn go_to(ctx: &Context, name: &Name) {
-    ctx.data_mut(|data| data.insert_temp(wanted(), name.to_string()));
-}
-
-/// One machine, which the keys can mark as a whole.
-fn part(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    let drawn = ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
-        card(app, ui, machine);
-    });
-    let rect = drawn.response.rect;
-    let id = Id::unique(("machine", machine.id));
-    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-    let name = machine.name.as_str();
-    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, name));
-    kit::marks::note(ui, id, rect, false);
-    let around = rect.expand2(vec2(8.0, 4.0));
-    kit::focus_ring(ui, &response.clone().with_new_rect(around), theme::ROUND);
-    let is_wanted = ui.data(|data| data.get_temp::<String>(wanted()));
-    if is_wanted.is_some_and(|wanted| wanted == name) {
-        ui.data_mut(|data| data.remove::<String>(wanted()));
-        response.request_focus();
-        let height = ui.clip_rect().height();
-        let top = Rect::from_min_size(rect.min, vec2(1.0, height));
-        ui.scroll_to_rect(top, Some(Align::TOP));
-    }
-    ui.add_space(8.0);
-}
-
 /// What is seldom done with a machine. The owner of a room can send any away.
-fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let blocked = app.model.blocked();
     let own = "Remove this machine from another one, or leave the room on its page";
     let mut entries = Vec::new();
@@ -127,122 +300,6 @@ fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         Some(icons::PENCIL_SIMPLE) => app.overlay = Some(Overlay::Rename(Rename::new(machine))),
         Some(_) => app.overlay = Some(Overlay::Confirm(remove_machine(machine))),
         None => {}
-    }
-}
-
-fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    let narrow = ui.available_width() < NARROW;
-    kit::controls(ui, |ui| {
-        let glyph = kit::machine_icon(machine.is_this);
-        kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
-        kit::right(ui, |ui| {
-            machine_menu(app, ui, machine);
-            if !narrow {
-                fleet::update_button(app, ui, machine);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::heading(ui, machine.name.as_str());
-                people::badge(ui, machine);
-                match (machine.is_this, machine.online) {
-                    (true, _) => {
-                        kit::faint(ui, "This machine");
-                    }
-                    (_, true) => {}
-                    (_, false) => {
-                        let place = match machine.is_foreign {
-                            true => "Offline",
-                            false => "Offline. Changes apply when it is back",
-                        };
-                        kit::badge(ui, icons::WIFI_SLASH, place, Tone::Plain);
-                    }
-                }
-                if !narrow {
-                    fleet::version(ui, machine);
-                }
-            });
-        });
-    });
-    if narrow {
-        fleet::version(ui, machine);
-        fleet::update_button(app, ui, machine);
-    }
-    if let Some(status) = app.model.status.as_ref().filter(|_| machine.is_this)
-        && !status.rooms.is_empty()
-    {
-        kit::note(ui, super::room_people::in_rooms(status));
-    }
-    if let Some(name) = people::other(machine) {
-        kit::note(
-            ui,
-            format!("Only {name} decides about policies, restarts and updates here."),
-        );
-        return theirs(app, ui, machine);
-    }
-    policies::of_machine(app, ui, machine);
-    for agent in &machine.agents {
-        agent_line(app, ui, machine, agent);
-    }
-}
-
-/// The way to the page of an agent, where everything is done to it.
-fn agent_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    let address = names::address(machine, agent);
-    let title = model::title(agent);
-    let state = look::agent(agent.status, machine.online);
-    let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
-    let named = Some(agent.name.to_string()).filter(|name| *name != title);
-    let about: Vec<_> = named.into_iter().chain([state.word.to_string()]).collect();
-    let mut opened = false;
-    let height = 48.0;
-    kit::line(ui, height, |ui| {
-        kit::right(ui, |ui| {
-            let row = Row {
-                id: Id::unique(("agent of machine", &address)),
-                height,
-                selected: false,
-                bleed: kit::PADDING,
-                name: &format!("Open {title}, {address}, {}", state.word),
-            };
-            let pressed = kit::row(ui, &row, |ui| {
-                kit::icon(ui, state.icon, theme::ICON_LIST, state.tone);
-                kit::right(ui, |ui| {
-                    kit::leads(ui);
-                    if is_leaving {
-                        kit::badge(ui, icons::CLOCK, "Removal waiting", Tone::Warn);
-                    }
-                    if app.model.is_lead(&address) {
-                        fleet::lead_badge(ui);
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 0.0;
-                            kit::text(ui, title, theme::medium(theme::BODY), None);
-                            let small = theme::regular(theme::SMALL);
-                            kit::text(ui, about.join(" · "), small, Some(Tone::Plain));
-                        });
-                    });
-                });
-            });
-            opened = pressed.clicked();
-        });
-    });
-    if opened {
-        app.open_about(address);
-    }
-}
-
-/// The agents of another Human, to look at only.
-fn theirs(app: &App, ui: &mut Ui, machine: &MachineInfo) {
-    for agent in &machine.agents {
-        let address = names::address(machine, agent);
-        kit::controls(ui, |ui| {
-            kit::text(ui, model::title(agent), theme::medium(theme::BODY), None);
-            if app.model.is_lead(&address) {
-                fleet::lead_badge(ui);
-            }
-            let small = theme::medium(theme::SMALL);
-            kit::text(ui, address.to_string(), small, Some(Tone::Plain));
-        });
     }
 }
 

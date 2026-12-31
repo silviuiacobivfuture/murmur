@@ -20,6 +20,7 @@ pub mod home_rows;
 pub mod humans;
 pub mod joining;
 pub mod lead;
+pub mod machine;
 pub mod machines;
 pub mod message;
 pub mod messages;
@@ -109,6 +110,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Settings => settings::show(app, ui),
             View::Rooms => all_rooms::show(app, ui),
             View::Machines => machines::show(app, ui),
+            View::Machine => machine::show(app, ui),
             View::More => more::show(app, ui),
             View::Work => work::show(app, ui),
             View::Tasks => tasks::show(app, ui),

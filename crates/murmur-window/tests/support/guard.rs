@@ -1,7 +1,7 @@
 //! What needs the PIN, as with the real daemon.
 
 use murmur_core::Policy;
-use murmur_proto::{ChangeAsk, Request, RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk};
+use murmur_proto::{ChangeAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, TaskAsk, UpdateAsk};
 
 /// What a room without a PIN refuses.
 pub fn frees(request: &Request) -> bool {
@@ -30,7 +30,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::SetPin { .. }
             | Request::Work(_)
             | Request::Block(_)
-            | Request::Machine(_)
+            | Request::Ssh(SshAsk::Allow { .. } | SshAsk::Window { .. })
             | Request::Change(ChangeAsk::Answer { allow: true, .. })
             | Request::CreateRoom { .. }
             | Request::Leave

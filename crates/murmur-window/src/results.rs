@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request, SshAsk};
 
 use crate::{
     action::Action,
@@ -53,6 +53,10 @@ impl App {
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
+                | Request::Ssh(SshAsk::Allow {
+                    password: Some(_),
+                    ..
+                })
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
@@ -179,6 +183,12 @@ impl App {
                     return;
                 }
             }
+            Action::Ssh { allowed: true, .. } => {
+                if let Some(Overlay::AllowSsh(sheet)) = &mut self.overlay {
+                    sheet.refused(failure);
+                    return;
+                }
+            }
             Action::Accept => {
                 if let Some(Overlay::Accept(accept)) = &mut self.overlay {
                     accept.refused(failure);
@@ -288,6 +298,14 @@ impl App {
             Action::Router(routing) => {
                 if !self.routed(routing, reply) {
                     return;
+                }
+            }
+            Action::Warnings(machine) => self.machine_changed(&machine, reply),
+            Action::Ssh { machine, .. } => {
+                self.overlay
+                    .take_if(|open| matches!(open, Overlay::AllowSsh(_)));
+                if let Some(id) = self.machine_called(&machine) {
+                    self.look_ssh(id);
                 }
             }
             Action::Limits => self.loaded.want_storage(),

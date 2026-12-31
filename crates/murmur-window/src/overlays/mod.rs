@@ -2,6 +2,7 @@
 
 pub mod accept;
 mod address;
+pub mod allow_ssh;
 pub mod ask_first;
 pub mod change;
 pub mod confirm;
@@ -57,6 +58,7 @@ pub enum Overlay {
     Default(defaults::DefaultEdit),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
+    AllowSsh(Box<allow_ssh::AllowSsh>),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
@@ -101,6 +103,7 @@ impl Overlay {
                 | Self::Accept(_)
                 | Self::Room(_)
                 | Self::Default(_)
+                | Self::AllowSsh(_)
         )
     }
 
@@ -244,6 +247,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
+        Overlay::AllowSsh(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),

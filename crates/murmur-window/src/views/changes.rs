@@ -31,6 +31,8 @@ pub struct Facts {
     pub rest: Option<String>,
     /// Messages then pass without the Human.
     pub is_trust: bool,
+    /// What runs, in full.
+    pub command: Option<String>,
 }
 
 impl Facts {
@@ -42,6 +44,7 @@ impl Facts {
             means: None,
             rest: None,
             is_trust: false,
+            command: None,
         }
     }
 
@@ -64,10 +67,21 @@ pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
     }
 }
 
+fn wish(info: &ChangeInfo) -> &'static str {
+    match is_run(info) {
+        true => "wants to run a command",
+        false => "asks for a change",
+    }
+}
+
+pub fn is_run(info: &ChangeInfo) -> bool {
+    matches!(info.change, Some(Change::Run { .. }))
+}
+
 /// Such as "api on desk asks for a change".
 pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
     match (wisher_of(info), &info.by) {
-        (Some(who), _) => format!("{} asks for a change", app.words_in(room, &who)),
+        (Some(who), _) => format!("{} {}", app.words_in(room, &who), wish(info)),
         (_, Author::Human) => "You asked for a change".into(),
         _ => format!("Somebody on {} asks for a change", info.machine),
     }
@@ -189,8 +203,23 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                  the main machine, or to be it. If you did not choose that, say no."
             ))
         }
-        Change::Run { machine, .. } => {
-            Facts::new(machine.to_string(), None, "runs one command for an agent")
+        Change::Run {
+            machine,
+            command,
+            folder,
+            user,
+        } => {
+            let user = match user.is_empty() {
+                true => "the user that runs murmur".into(),
+                false => text::one_line(user, 60),
+            };
+            let folder = folder.as_deref().unwrap_or("the home folder");
+            let there = format!("as {user}, in {}", text::one_line(folder, 200));
+            let means = format!("{machine} runs exactly this, once. The agent gets what it says.");
+            Facts {
+                command: Some(command.clone()),
+                ..Facts::new(format!("One command on {machine}"), None, there).means(means)
+            }
         }
     }
 }
@@ -284,7 +313,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                     match &who {
                         Some(who) => {
                             let named = app.named_in(room, who);
-                            kit::agent_name(ui, &named, font, "asks for a change");
+                            kit::agent_name(ui, &named, font, wish(info));
                         }
                         None => {
                             kit::text(ui, wisher_in(app, room, info), font, None);
@@ -306,12 +335,19 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 kit::note(ui, words);
             }
         });
+        if let Some(command) = facts.as_ref().and_then(|facts| facts.command.as_ref()) {
+            kit::command(ui, command);
+        }
         waiting::reason(ui, "Why", &info.why);
         let on_its_way = "Your answer is on its way";
         let is_answering = app.is_answering_change(info.id);
         let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));
         kit::controls(ui, |ui| {
-            let see = Button::new("See what it does").primary().blocked(blocked);
+            let see = match is_run(info) {
+                true => "Look and allow",
+                false => "See what it does",
+            };
+            let see = Button::new(see).primary().blocked(blocked);
             is_opened = ui.add(see).clicked();
             let no = Button::new("No").danger().blocked(blocked);
             is_refused = ui.add(no).clicked();

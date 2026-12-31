@@ -21,6 +21,8 @@ pub enum View {
     /// All rooms of this machine, and a page for the one that is shown.
     Rooms,
     Machines,
+    /// One of them, reached through the list.
+    Machine,
     /// Those that have no place at the bottom of a narrow window.
     More,
     /// What one agent did. Reached through the agent, not in the navigation.
@@ -77,6 +79,7 @@ impl View {
             Self::Settings => "Settings",
             Self::Rooms => "Rooms",
             Self::Machines => "Machines",
+            Self::Machine => "Machine",
             Self::More => "More",
             Self::Work => "Work",
             Self::Tasks => "Tasks",
@@ -106,6 +109,7 @@ impl View {
         match self {
             Self::Work => Self::Agents,
             Self::Task => Self::Tasks,
+            Self::Machine => Self::Machines,
             Self::Transfers => Self::Clipboard,
             Self::Plane => Self::Settings,
             Self::Guide => Self::Home,
@@ -131,7 +135,7 @@ impl View {
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
-            Self::Machines => icons::DESKTOP,
+            Self::Machines | Self::Machine => icons::DESKTOP,
             Self::More => icons::DOTS_THREE_VERTICAL,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,

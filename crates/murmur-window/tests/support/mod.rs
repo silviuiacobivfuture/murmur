@@ -13,6 +13,8 @@ pub mod guided;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
+#[path = "../../../murmur-web/tests/common/machines.rs"]
+pub mod machines;
 #[path = "../../../murmur-web/tests/common/managed.rs"]
 pub mod managed;
 pub mod past;
@@ -36,7 +38,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
+    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, SshAsk,
+    Status,
     TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
@@ -62,6 +65,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
+    /// What the machines say about themselves.
+    pub gauges: machines::Gauges,
 }
 
 /// Runs until it is dropped.
@@ -196,6 +201,7 @@ impl Server {
                     | Request::Work(_)
                     | Request::Block(_)
                     | Request::Machine(_)
+                    | Request::Ssh(SshAsk::Look { .. })
                     | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
@@ -349,6 +355,8 @@ impl State {
                     picture: Some(data::picture()),
                 };
             }
+            Request::Machine(ask) => return machines::about(&mut self.gauges, ask),
+            Request::Ssh(ask) => return machines::ssh(&mut self.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
             Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),

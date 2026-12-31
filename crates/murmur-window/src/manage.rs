@@ -114,6 +114,10 @@ impl Manage {
 
     pub fn succeeded(&self, reply: &Reply) -> String {
         match self {
+            Self::Answer { info, allow, .. } if changes::is_run(info) => match allow {
+                true => "Allowed. It runs once".into(),
+                false => "Denied. Nothing ran".into(),
+            },
             Self::Answer { allow: false, .. } => "Refused. Nothing changed".into(),
             Self::Answer { .. } | Self::Ask { .. } => "Changed".into(),
             Self::Preview(_) | Self::Look { .. } | Self::Why(_) | Self::Find | Self::Claudes => {

@@ -272,6 +272,13 @@ impl Stage {
         self.settle();
     }
 
+    /// Shows the page of a machine.
+    pub fn machine(&mut self, name: &str) {
+        self.view("Machines");
+        self.reach(&format!("Open {name}, "));
+        self.settle();
+    }
+
     /// Shows Plane, which the settings lead to.
     pub fn open_plane(&mut self) {
         self.view("Settings");

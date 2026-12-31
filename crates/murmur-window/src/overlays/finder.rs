@@ -21,7 +21,6 @@ use crate::{
     text,
     views::{
         joining::{self, Missing},
-        machines,
     },
 };
 
@@ -246,8 +245,7 @@ impl Finder {
             }
             Found::Machine(name) => {
                 app.set_layout(Layout::Murmur);
-                app.go(View::Machines);
-                machines::go_to(ctx, &name);
+                app.open_machine(&name);
             }
             Found::Deed(deed) => (deed.run)(app, ctx),
             Found::Router => {

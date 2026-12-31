@@ -120,11 +120,14 @@ fn others_are_named_and_only_their_own_human_controls_their_machines() {
     stage.click("Code reviewer, reviewer@desk");
     assert!(stage.shows("Hello, bob here") && stage.shows("bob"));
     stage.view("Machines");
+    stage.reach("Open laptop, ");
     assert!(stage.shows("Only bob decides about policies"));
-    assert!(stage.shows("Receive policy for desk"));
-    for gone in ["Receive policy for laptop", "Open frontend"] {
+    assert!(stage.shows("Only bob sees how busy"));
+    for gone in ["Receive policy for", "Open frontend", "Terminal", "Load"] {
         assert!(!stage.shows(gone), "{gone}");
     }
+    stage.machine("desk");
+    assert!(stage.shows("Receive policy for desk"));
     // The owner of a room chooses who leads, and nobody else.
     stage.room("home");
     assert!(stage.shows("Choose the lead"));
