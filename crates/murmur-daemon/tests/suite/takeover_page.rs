@@ -33,6 +33,7 @@ async fn one_answer_on_the_page_is_enough() {
     }
     nothing_asked(&[&a, &b, &c]).await;
     // The old page is a signpost, where nothing can be answered.
+    until_signpost(&phone.host, "beta").await;
     let (status, answer) = phone.post("role", r#"{"role":"main","to":"alpha"}"#).await;
     assert_eq!(status, 409, "{answer}");
     assert!(answer.contains("main.elsewhere"), "{answer}");

@@ -230,27 +230,35 @@ async fn a_yes_counts_only_for_the_command_that_was_shown() {
         })
         .unwrap(),
     };
-    let harm = [asks(format!("touch '{}'", mark.display()))];
+    let dangerous = format!("touch '{}'", mark.display());
+    let harm = [asks(dangerous.clone())];
     let harmless = [asks("true".into())];
     let mut to_beta = Thief::takes(&mut a, &b).await;
     let mut to_gamma = Thief::connects(&a, &c).await;
     let after = to_beta.last().max(to_gamma.last());
-    tokio::join!(
-        to_beta.writes_after(&a, after, &harm),
-        to_gamma.writes_after(&a, after, &harmless)
-    );
-    let id = EntryId {
-        author: raw::Raw::id_of(&a),
-        sequence: after + 1,
-    };
     let command = |info: &ChangeInfo| match &info.change {
         Some(Change::Run { command, .. }) => command.clone(),
         other => panic!("unexpected {other:?}"),
     };
-    let at_beta = shown(&b, id).await;
-    let at_gamma = shown(&c, id).await;
-    assert_ne!(command(&at_beta), "true");
-    assert_eq!(command(&at_gamma), "true");
+    // One of the two can tell the other before the thief does. Then it needs another try.
+    let mut split = None;
+    for after in after..after + 10 {
+        tokio::join!(
+            to_beta.writes_after(&a, after, &harm),
+            to_gamma.writes_after(&a, after, &harmless)
+        );
+        let id = EntryId {
+            author: raw::Raw::id_of(&a),
+            sequence: after + 1,
+        };
+        let at_beta = shown(&b, id).await;
+        let at_gamma = shown(&c, id).await;
+        if command(&at_beta) == dangerous && command(&at_gamma) == "true" {
+            split = Some((id, at_gamma));
+            break;
+        }
+    }
+    let (id, at_gamma) = split.expect("both always had the same command");
     let yes = answer(id, true, seen(&at_gamma));
     assert_eq!(code(&mut human, yes).await, "ssh.other_request");
     tokio::time::sleep(Duration::from_secs(1)).await;

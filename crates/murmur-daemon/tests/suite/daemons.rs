@@ -1,6 +1,6 @@
 use std::{fs, time::Duration};
 
-use crate::common::{Addresses, Machine, PASSWORD, all_online, items, pair};
+use crate::common::{Addresses, Machine, PASSWORD, PATIENCE, all_online, items, pair};
 use murmur_core::Policy;
 use murmur_proto::{AgentStatus, Delivery, Event, Reply, Request, Scope, Secret, Sender, Status};
 use tokio::time::timeout;
@@ -269,7 +269,7 @@ async fn removed_and_departed_machines_are_cut_off() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    timeout(Duration::from_secs(5), refused).await.unwrap();
+    timeout(PATIENCE, refused).await.unwrap();
     assert_eq!(b.code(copy()).await, "room.removed");
 
     // It can come back only by leaving and giving the password again.
@@ -281,7 +281,7 @@ async fn removed_and_departed_machines_are_cut_off() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    timeout(Duration::from_secs(5), left).await.unwrap();
+    timeout(PATIENCE, left).await.unwrap();
     b.join("beta", PASSWORD).await.unwrap();
     a.until("beta back", all_online(2)).await;
 }

@@ -95,6 +95,6 @@ mod tests {
         assert!(all[0].0.starts_with("… "));
         assert!(all.last().is_some_and(|(last, _)| last.ends_with(" …")));
         // Letters that get longer in small, and those of several bytes.
-        assert!(!parts("İstanbul ÄÖ 😀 money", "money").is_empty());
+        assert!(!parts("İstanbul ÄÖ \u{1f600} money", "money").is_empty());
     }
 }

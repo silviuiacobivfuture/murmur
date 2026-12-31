@@ -40,7 +40,12 @@ async fn a_key_for_the_main_machine_leaves_nothing_where_it_was_typed() {
         folders: None,
         password: Some(Secret(PASSWORD.into())),
     };
-    human(&b, Request::Control(permit)).await.unwrap();
+    let Reply::Control(ControlReply::Permitted { parts }) =
+        human(&b, Request::Control(permit)).await.unwrap()
+    else {
+        panic!("no answer");
+    };
+    assert!(parts.iter().all(|part| part.problem.is_none()), "{parts:?}");
     let check = PlaneAsk::Check {
         address: fake.address.clone(),
         key: Secret(fake.key.clone()),

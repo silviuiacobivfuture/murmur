@@ -184,7 +184,7 @@ pub fn press(app: &mut App, ctx: &Context, how: Press) -> bool {
     let next = if is_on {
         fitting.next()
     } else {
-        fitting.last()
+        fitting.next_back()
     };
     let blocked = task_card::blocked(app, &app.here(), &task.key);
     let why = match (next, is_on) {

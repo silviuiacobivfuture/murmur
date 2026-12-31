@@ -22,6 +22,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Wait a moment. Then repeat the last action."],
     ),
     entry(
+        "window.checks",
+        "A check of the project stops this task. The message says which check.",
+        &[
+            "Open the task. Do what it says.",
+            "Or change the checks of the project: open Tasks, then the project, then Checks.",
+        ],
+    ),
+    entry(
         "window.lock",
         "The window could not check whether another one is open.",
         &["Check that you own the folder of the murmur socket."],
