@@ -324,7 +324,7 @@ fn the_overview_says_all_states_and_the_closed_parts_say_theirs() {
         ],
     );
     let meaning = [
-        "The password lets a machine into the room as yours.",
+        "Your murmur password is the same for all your rooms and machines.",
         "The PIN proves that you decide, and not a program.",
     ];
     hides(&stage, &["Leave this room", "Set, "]);
@@ -349,10 +349,13 @@ fn a_forgotten_pin_is_replaced_with_the_password() {
     stage.reach("Change or remove the PIN");
     shows(&stage, &["Change the PIN", "Remove the PIN"]);
     stage.reach("Forgot the PIN");
-    shows(&stage, &["The room password replaces the PIN"]);
+    shows(
+        &stage,
+        &["Your murmur password replaces the PIN that you forgot"],
+    );
     for text in ["a guess", data::PASSWORD] {
         for (field, typed) in [
-            ("Room password", text),
+            ("Murmur password", text),
             ("New PIN", "1234"),
             ("New PIN again", "1234"),
         ] {

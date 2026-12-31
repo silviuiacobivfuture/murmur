@@ -85,11 +85,6 @@ impl Unlocked {
         paired: &Paired,
     ) -> Result<(), WebError> {
         let mut client = connect(daemon).await?;
-        // The daemon has to know that this is the page, see `roles`. What the
-        // pass opens ends with the PIN, right or wrong.
-        if let Some(pin) = daemon.pass.clone() {
-            ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
-        }
         ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
         let open = Open {
             client: AsyncMutex::new(Some(client)),
@@ -111,9 +106,19 @@ impl Unlocked {
     }
 }
 
+/// Before the pass of the page, it only tells that this is the page and opens nothing.
+/// Else the daemon would take it for a program that is not logged in.
+pub const CLOSED: &str = "closed ";
+
+/// A connection on which nothing is open.
 pub(crate) async fn connect(daemon: &Daemon) -> Result<Client, WebError> {
     let client = tokio::time::timeout(PATIENCE, daemon.connect()).await;
-    Ok(client.map_err(|_| WebError::TooSlow)??)
+    let mut client = client.map_err(|_| WebError::TooSlow)??;
+    if let Some(Secret(pass)) = &daemon.pass {
+        let pin = Secret(format!("{CLOSED}{pass}"));
+        ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
+    }
+    Ok(client)
 }
 
 pub(crate) async fn ask(

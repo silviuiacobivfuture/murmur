@@ -8,20 +8,19 @@ use std::{
 
 use murmur_core::MachineId;
 use quinn::{
-    Connection, IdleTimeout, MtuDiscoveryConfig, TransportConfig, VarInt,
+    IdleTimeout, MtuDiscoveryConfig, TransportConfig, VarInt,
     congestion::BbrConfig,
     crypto::rustls::{HandshakeData, QuicClientConfig, QuicServerConfig},
 };
 use rustls::{
     client::{AlwaysResolvesClientRawPublicKeys, Resumption},
     crypto::CryptoProvider,
-    pki_types::CertificateDer,
     version::TLS13,
 };
 
 use crate::{
     MachineKey, NetError,
-    identity::machine_id,
+    peer::Peer,
     seats::{self, FIRST, Seats},
     verify::KeyVerifier,
 };
@@ -42,7 +41,7 @@ const TAILNET_PAYLOAD: u16 = 1232;
 pub const PARALLEL_FILES: u32 = 8;
 const STREAM_WINDOW: u32 = 4 * 1024 * 1024;
 /// Always leaves room for messages, even if no file is being read.
-const CONNECTION_WINDOW: u32 = (PARALLEL_FILES + 1) * STREAM_WINDOW;
+pub(crate) const CONNECTION_WINDOW: u32 = (PARALLEL_FILES + 1) * STREAM_WINDOW;
 /// What anyone may make this machine buffer. Members get more once known.
 const STRANGER_WINDOW: u32 = 2 * 1024 * 1024;
 /// Streams a peer may have open at once: one for messages, one for each file.
@@ -56,57 +55,6 @@ const REORDERED_ROUND_TRIPS: f32 = 2.0;
 /// Current room membership.
 pub trait Members: Send + Sync + 'static {
     fn contains(&self, machine: &MachineId) -> bool;
-}
-
-/// A connection to a machine that has proved it holds the key `id`.
-#[derive(Debug, Clone)]
-pub struct Peer {
-    pub id: MachineId,
-    pub connection: Connection,
-}
-
-impl Peer {
-    fn new(connection: Connection) -> Result<Self, NetError> {
-        let id = connection
-            .peer_identity()
-            .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())
-            .and_then(|chain| machine_id(chain.first()?))
-            .ok_or(NetError::WrongMachine)?;
-        Ok(Self { id, connection })
-    }
-
-    /// Lets a member send at full speed.
-    fn trusted(self) -> Self {
-        self.connection.set_receive_window(CONNECTION_WINDOW.into());
-        self
-    }
-
-    /// Closes the connection because the two versions share no protocol, and
-    /// tells the other machine which of them is too old.
-    pub fn close_outdated(&self, here: bool) {
-        let code = if here {
-            CLOSE_UPDATE_SENDER
-        } else {
-            CLOSE_UPDATE_RECEIVER
-        };
-        self.connection.close(code.into(), b"");
-    }
-
-    /// Why the connection ended, if it has. More exact than an error from one
-    /// of its streams.
-    pub fn end(&self) -> Option<NetError> {
-        self.connection.close_reason().map(NetError::from)
-    }
-
-    /// A value only the two ends of this connection know. It ties password
-    /// pairing to this connection.
-    pub fn channel_binding(&self) -> Result<[u8; 32], NetError> {
-        let mut binding = [0; 32];
-        self.connection
-            .export_keying_material(&mut binding, b"EXPORTER-murmur-pair", b"")
-            .map_err(|_| NetError::Lost("the secure channel is not ready".into()))?;
-        Ok(binding)
-    }
 }
 
 /// An authenticated incoming connection.
@@ -214,8 +162,22 @@ impl Port {
     /// Lets one more room use this port. The first one also gets the
     /// connections of machines that know only one.
     pub fn open(self: &Arc<Self>, key: MachineKey, members: Arc<dyn Members>) -> Endpoint {
+        self.seat(key, members, false)
+    }
+
+    /// As `open`, for a group that nobody finds who does not know its ID.
+    pub fn open_hidden(self: &Arc<Self>, key: MachineKey, members: Arc<dyn Members>) -> Endpoint {
+        self.seat(key, members, true)
+    }
+
+    fn seat(
+        self: &Arc<Self>,
+        key: MachineKey,
+        members: Arc<dyn Members>,
+        is_hidden: bool,
+    ) -> Endpoint {
         Endpoint {
-            number: self.seats.add(key.certified(), members),
+            number: self.seats.add(key.certified(), members, is_hidden),
             port: self.clone(),
             key,
         }

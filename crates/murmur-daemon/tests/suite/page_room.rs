@@ -10,7 +10,7 @@ use super::{
     rooms::with,
     takeover::{answer, ask, shown},
 };
-use crate::common::{claude::role_facts, pages::*, phone::Browser, *};
+use crate::common::{pages::*, phone::Browser, *};
 
 const PIN: &str = "4711";
 

@@ -11,7 +11,7 @@ async fn office_with_three(a: &Machine) -> Client {
     let create = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(crate::common::PASSWORD.into())),
         another: true,
         pin: FirstPin::New(Secret(PIN.into())),
     };

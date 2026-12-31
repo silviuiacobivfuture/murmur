@@ -4,7 +4,7 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
-use murmur_proto::{Area, ControlAsk, Request, StartAsk, StartStep, SubagentAsk};
+use murmur_proto::{Area, ControlAsk, Request, StartAsk, StartStep, SubagentAsk, WishAnswer};
 use support::{
     State, data, people,
     stage::Stage,
@@ -124,7 +124,7 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     stage.click("Change its settings");
     stage.click("Allow");
     stage.wait_for("Another machine wants it");
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write("secret of the room");
     stage.click("Allow");
     // Back in the sheet, which looks again.
@@ -150,7 +150,7 @@ fn sessions_of_another_machine_join_the_room() {
     stage.wait_for("It does not show its sessions to your other machines yet.");
     stage.click("Allow it on laptop");
     stage.wait_for("Allow your other machines to work on laptop?");
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write("secret of the room");
     stage.click("Allow");
     stage.wait_for("Price list");
@@ -193,6 +193,32 @@ fn another_human_is_asked_for_an_agent() {
     stage.wait_for("only if they say yes");
     let all = asked(&stage);
     assert!(matches!(all.last(), Some(StartAsk::Wish { why, .. }) if why.contains("French")));
+
+    // The sheet is still open when the answer comes.
+    stage.daemon.as_ref().unwrap().change(|state| {
+        starts::asked(&mut state.status);
+        for one in &mut state.status.machines {
+            let starts = one.facts.as_mut().and_then(|facts| facts.starts.as_mut());
+            if let Some(asked) = starts.and_then(|starts| starts.asked_for.first_mut()) {
+                asked.answer = Some(WishAnswer::No);
+            }
+        }
+    });
+    stage.wait_for(" said no");
+    assert!(stage.shows("You can ask again."));
+    assert!(!stage.shows("only if they say yes"));
+}
+
+#[test]
+fn the_answers_of_others_are_in_the_list() {
+    let mut state = people::shared();
+    starts::asked(&mut state.status);
+    let stage = stage(state);
+    for said in [" for an agent", " said yes", " said no", "Name: tests"] {
+        assert!(stage.shows(said), "{said}");
+    }
+    // Nobody can answer one's own question.
+    assert!(!stage.shows("Choose where"));
 }
 
 #[test]

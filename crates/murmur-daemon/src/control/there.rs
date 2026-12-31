@@ -18,6 +18,7 @@ use crate::{
     house::{House, Room},
     hub::Hub,
     human::{self, Shown},
+    join::Brought,
     requests::After,
     web,
 };
@@ -58,7 +59,11 @@ pub(crate) async fn answer(
             murmur_pair::Verifier::from_bytes(&verifier)?;
             let invitation: Invitation =
                 invitation.0.parse().map_err(|_| InvitationError::Invalid)?;
-            entering::accept(house, (invitation, Some(verifier)), name, true).await?;
+            let brought = Brought {
+                proven: Some(verifier),
+                before: None,
+            };
+            entering::accept(house, (invitation, Some(brought)), name, true).await?;
             Ok((done(Reply::Done), None))
         }
     }
@@ -166,6 +171,8 @@ async fn carry_out(
                 is_page: false,
                 is_proven: true,
                 gave_pin: true,
+                is_in: true,
+                is_agent: false,
                 pin: None::<Secret>,
                 reads: READS,
             };

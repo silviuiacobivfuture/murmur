@@ -218,7 +218,7 @@ impl Env {
                 .map_err(terminal_error)?
                 .ok_or(CliError::Interrupted),
             _ => Err(CliError::NeedsInput {
-                what: "the room password",
+                what: "the murmur password",
                 flag: "--password-stdin and pipe it in",
             }),
         }
@@ -250,6 +250,35 @@ impl Env {
             .ok_or(CliError::Interrupted)
     }
 
+    /// Whether somebody can type what nobody may see.
+    pub fn can_type(&self) -> bool {
+        self.pin_terminal.is_some() && !self.json && !self.inside_claude
+    }
+
+    /// The murmur password: from the script that pipes it in, or from a person at a
+    /// terminal. `None` if there is neither.
+    pub fn human_password(&mut self, prompt: &str) -> Result<Option<Secret>, CliError> {
+        match self.is_piped {
+            true => self.password(true).map(Some),
+            false => self.pin(prompt),
+        }
+    }
+
+    /// The PIN of the room, which a script writes on the line below the password.
+    pub fn human_pin(&mut self) -> Result<Option<Secret>, CliError> {
+        if !self.is_piped {
+            return self.pin("PIN: ");
+        }
+        self.password(true)?;
+        let pin = self.piped_line()?;
+        Ok((!pin.0.is_empty()).then_some(pin))
+    }
+
+    /// The next line that a script wrote.
+    pub fn piped_line(&mut self) -> Result<Secret, CliError> {
+        self.password_line().map(Secret)
+    }
+
     /// Asks for a key of Plane. It is never shown.
     pub fn plane_key(&mut self) -> Result<Secret, CliError> {
         let key = self.secret("Paste the key here, it is not shown: ", Rule::Known)?;
@@ -258,15 +287,20 @@ impl Env {
 
     /// Reads an existing password.
     pub fn password(&mut self, from_stdin: bool) -> Result<Secret, CliError> {
-        let password = if from_stdin {
-            self.password_line()?
-        } else {
-            self.secret("Room password: ", Rule::Known)?
-        };
-        if password.is_empty() {
+        if let Some(password) = self.piped.as_ref().filter(|_| from_stdin) {
+            return Ok(password.clone());
+        }
+        let password = Secret(match from_stdin {
+            true => self.password_line()?,
+            false => self.secret("Murmur password: ", Rule::Known)?,
+        });
+        if password.0.is_empty() {
             return Err(CliError::PasswordMissing);
         }
-        Ok(Secret(password))
+        if from_stdin {
+            self.piped = Some(password.clone());
+        }
+        Ok(password)
     }
 
     /// Reads a new password, twice if it is typed.
@@ -275,7 +309,7 @@ impl Env {
             return self.password(true);
         }
         for _ in 0..TRIES {
-            let password = self.secret("New room password: ", Rule::New(LEAST_PASSWORD))?;
+            let password = self.secret("New murmur password: ", Rule::New(LEAST_PASSWORD))?;
             if password.is_empty() {
                 self.note("The password cannot be empty.");
                 continue;

@@ -8,6 +8,7 @@ mod control;
 mod humans;
 mod keys;
 mod local;
+mod login;
 mod machines;
 mod names;
 mod nets;
@@ -23,6 +24,7 @@ mod starting;
 mod subagents;
 mod tailnet;
 mod update;
+mod window;
 
 use crate::{
     CliError, Env,
@@ -62,6 +64,7 @@ pub fn all() -> Vec<Explanation> {
         humans::ENTRIES,
         keys::ENTRIES,
         local::ENTRIES,
+        login::ENTRIES,
         machines::ENTRIES,
         names::ENTRIES,
         nets::ENTRIES,
@@ -74,6 +77,7 @@ pub fn all() -> Vec<Explanation> {
         roles::ENTRIES,
         starting::ENTRIES,
         screens::ENTRIES,
+        window::ENTRIES,
         subagents::ENTRIES,
         tailnet::ENTRIES,
         update::ENTRIES,

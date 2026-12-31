@@ -1,14 +1,15 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{Failure, Reply, Request};
 
 use crate::{
     action::Action,
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, permit, pin},
+    overlays::{Overlay, invite::Invite, login, permit, pin},
     people,
+    secrets::has_secret,
     views::cards,
 };
 
@@ -50,30 +51,7 @@ impl App {
         action: Action,
         request: Request,
     ) -> bool {
-        let secret = matches!(
-            request,
-            Request::Unlock { .. }
-                | Request::SetPin { .. }
-                | Request::ResetPin { .. }
-                | Request::ChangeNets { .. }
-                | Request::Invite { .. }
-                | Request::AcceptInvitation { .. }
-                | Request::CreateRoom { .. }
-                | Request::Join { .. }
-                | Request::ChangePassword { .. }
-                | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
-                | Request::Control(
-                    ControlAsk::Permit {
-                        password: Some(_),
-                        ..
-                    } | ControlAsk::Do {
-                        password: Some(_),
-                        ..
-                    } | ControlAsk::Bring { .. }
-                )
-                | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
-        );
-        let repeat = (!secret).then(|| request.clone());
+        let repeat = (!has_secret(&request)).then(|| request.clone());
         let pending = Pending {
             action,
             room,
@@ -84,7 +62,7 @@ impl App {
 
     /// Carries out an action again that was refused before unlocking.
     pub(crate) fn act_again(&mut self, room: Option<String>, action: Action, request: Request) {
-        if let Action::Send(to) = &action {
+        if let Action::Send(to) | Action::Reword(to) = &action {
             self.talk.sending(to);
         }
         let pending = Pending {
@@ -145,6 +123,9 @@ impl App {
                     pin::hold(&mut self.overlay, room, action, request);
                 }
             }
+            Err(failure) if control::NEEDS_LOGIN.contains(&failure.code.as_str()) => {
+                login::needed(self, (room, action, repeat), failure);
+            }
             Err(failure)
                 if failure.code == control::NEEDS_PIN
                     && room.is_none()
@@ -164,11 +145,28 @@ impl App {
     pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
+            Action::Reword(to) => {
+                self.talk.sent(to, false);
+                if failure.code == "message.arrived" {
+                    // It can only be a new message now.
+                    if let Some(draft) = self.talk.drafts.get_mut(to) {
+                        draft.edit = None;
+                    }
+                    let title = "The agent already has your message. Your new text is still \
+                                 here. Send it as a new message";
+                    return self.notices.problem(title.into(), failure);
+                }
+            }
             Action::Pair => {
                 if let Some(Overlay::Pair(pair)) = &mut self.overlay {
                     pair.answered(Err(failure));
                 }
                 return;
+            }
+            Action::LogIn => {
+                if let Some(Overlay::LogIn(open)) = &mut self.overlay {
+                    return open.refused(failure);
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::of(&mut self.overlay, room) {
@@ -239,6 +237,10 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Telling(telling) => match self.telling_refused(telling, failure) {
+                Some(rest) => failure = rest,
+                None => return,
+            },
             _ => {}
         }
         // This one names the room itself.
@@ -268,6 +270,7 @@ impl App {
         };
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, _) => {
                 let key = key(question);
                 self.inbox.notes.remove(&key);
@@ -278,6 +281,13 @@ impl App {
                     pair.answered(Ok(reply));
                 }
                 return;
+            }
+            Action::LogIn => {
+                self.model.logins += 1;
+                match self.overlay.take() {
+                    Some(Overlay::LogIn(open)) => open.accepted(self),
+                    other => self.overlay = other,
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::take(&mut self.overlay, room.as_deref()) {
@@ -342,22 +352,15 @@ impl App {
                     return;
                 }
             }
-            Action::Permits => {
-                if let Reply::Control(ControlReply::Permits { machines }) = reply
-                    && let Some(sheet) = permit::find(&mut self.overlay)
-                {
-                    sheet.learned(machines);
-                }
-                return;
-            }
-            Action::Permit { machine, .. } => {
-                let is_last = permit::answered(self, &machine, Ok(&reply));
-                self.permits_changed(&machine);
-                if !is_last {
+            Action::Telling(telling) => {
+                if !self.told_text(*telling, reply) {
                     return;
                 }
-                if let Some(Overlay::Move(sheet)) = &mut self.overlay {
-                    sheet.allowed = true;
+            }
+            Action::Permits => return self.learn_permits(reply),
+            Action::Permit { machine, .. } => {
+                if !self.permitted(&machine, &reply) {
+                    return;
                 }
             }
             Action::Afar { machine, again, .. } => {

@@ -1,6 +1,6 @@
 //! Things the Human asked for, and how their results are described.
 
-use std::borrow::Cow;
+mod sent;
 
 use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
@@ -14,13 +14,28 @@ use crate::{
     router::Routing,
     starting::Starting,
     text,
+    texts::Telling,
     views::{humans::invited, updates},
 };
+
+use sent::{again, sent};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
     Send(Recipient),
-    /// To a question of this agent.
+    /// A message that no agent has yet.
+    TakeBack(EntryId),
+    /// The same words once more.
+    Again(EntryId),
+    /// Other words in place of a message.
+    Reword(Recipient),
+    /// To this agent, which passes it on to a subagent.
+    Through(EntryId, Address),
+    /// A file on its way: whether it is fetched again. Else it stops.
+    Transfer {
+        name: String,
+        again: bool,
+    },
     Answer(EntryId, Address),
     /// Of this machine, or of all.
     Update(Option<Label>),
@@ -69,6 +84,7 @@ pub enum Action {
     NameHuman(Label),
     RemoveHuman(Label),
     Unlock,
+    LogIn,
     SetPin(PinChange),
     /// What Claude Code asked for this agent.
     Dialog {
@@ -121,6 +137,8 @@ pub enum Action {
     Router(Routing),
     /// Agents that start or stop, and words for a subagent.
     Starting(Starting),
+    /// About a text for agents.
+    Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
 }
@@ -130,7 +148,7 @@ pub enum PinChange {
     Set,
     Change,
     Remove,
-    /// A new one, with the room password in place of the old one.
+    /// A new one, with the murmur password in place of the old one.
     Forgot,
 }
 
@@ -139,6 +157,12 @@ impl Action {
     pub fn failed(&self) -> String {
         match self {
             Self::Send(to) => format!("The message to {to} was not sent. Your text is kept"),
+            Self::TakeBack(_) => "Your message was not taken back".into(),
+            Self::Again(_) => "Your message was not sent again".into(),
+            Self::Reword(_) => "Your message was not changed. Your text is kept".into(),
+            Self::Through(_, agent) => format!("{agent} did not get your message"),
+            Self::Transfer { name, again: true } => format!("{name} is not fetched again"),
+            Self::Transfer { name, .. } => format!("{name} was not stopped"),
             Self::Answer(_, agent) => format!("{agent} did not get your answer. Your text is kept"),
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
@@ -181,6 +205,7 @@ impl Action {
             Self::NameHuman(_) => "Your name is unchanged".into(),
             Self::RemoveHuman(human) => format!("{human} was not removed"),
             Self::Unlock => "The window stays locked".into(),
+            Self::LogIn => "You are not logged in".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
             Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
             Self::Role { to, role } => format!("{to} was not proposed as {role}"),
@@ -199,6 +224,7 @@ impl Action {
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
+            Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
         }
     }
@@ -206,6 +232,11 @@ impl Action {
     pub fn succeeded(&self, model: &Model, reply: &Reply) -> String {
         match self {
             Self::Send(to) => sent(model, to, reply),
+            Self::TakeBack(_) => "Taken back. The agent does not get it".into(),
+            Self::Again(_) | Self::Reword(_) => again(model, reply),
+            Self::Through(_, agent) => format!("Sent to {agent}, which passes it on"),
+            Self::Transfer { name, again: true } => format!("Fetching the rest of {name}"),
+            Self::Transfer { name, .. } => format!("Stopped {name}"),
             Self::Answer(_, agent) => format!("Answered {agent}"),
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
@@ -274,6 +305,7 @@ impl Action {
             Self::NameHuman(name) => format!("The others in this room see you as {name} now"),
             Self::RemoveHuman(human) => format!("Removed {human} from the room"),
             Self::Unlock => "Unlocked".into(),
+            Self::LogIn => "Logged in".into(),
             Self::SetPin(PinChange::Set) => "PIN set".into(),
             Self::SetPin(PinChange::Change | PinChange::Forgot) => "PIN changed".into(),
             Self::SetPin(PinChange::Remove) => "PIN removed".into(),
@@ -307,6 +339,7 @@ impl Action {
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
+            Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
         }
     }
@@ -330,60 +363,6 @@ fn net(change: &NetChange) -> String {
     }
 }
 
-fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
-    let Reply::Sent { messages } = reply else {
-        return format!("Sent to {to}");
-    };
-    match messages.as_slice() {
-        [] => format!("Nobody received it: no agent is in {to}"),
-        [one] => format!(
-            "To {}: {}",
-            one.to,
-            model.delivery(one.state, &one.to).0.word.to_lowercase()
-        ),
-        many => {
-            let mut counts: Vec<(Cow<'static, str>, u64)> = Vec::new();
-            for message in many {
-                let word = model.delivery(message.state, &message.to).0.word;
-                match counts.iter_mut().find(|(known, _)| *known == word) {
-                    Some((_, count)) => *count += 1,
-                    None => counts.push((word, 1)),
-                }
-            }
-            let parts: Vec<_> = counts
-                .iter()
-                .map(|(word, count)| format!("{count} {}", word.to_lowercase()))
-                .collect();
-            format!("To {to}: {}", parts.join(", "))
-        }
-    }
-}
-
 pub fn show_path(path: &std::path::Path) -> String {
     text::one_line(&path.display().to_string(), 200)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use murmur_core::MachineId;
-    use murmur_proto::{Delivery, EntryId, Sent};
-
-    #[test]
-    fn a_message_to_a_group_counts_each_state() {
-        let messages = [Delivery::Delivered, Delivery::Queued, Delivery::Delivered]
-            .into_iter()
-            .map(|state| Sent {
-                id: EntryId {
-                    author: MachineId([0; 32]),
-                    sequence: 1,
-                },
-                to: "a@b".parse().unwrap(),
-                state,
-            })
-            .collect();
-        let text = Action::Send("@web".parse().unwrap())
-            .succeeded(&Model::new(), &Reply::Sent { messages });
-        assert_eq!(text, "To @web: 2 delivered, 1 queued");
-    }
 }

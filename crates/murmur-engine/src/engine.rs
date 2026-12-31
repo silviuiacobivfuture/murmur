@@ -180,6 +180,10 @@ impl Engine {
         self.key.id()
     }
 
+    pub fn room(&self) -> &RoomId {
+        &self.room
+    }
+
     pub fn versions(&self) -> &VersionVector {
         &self.versions
     }
@@ -301,6 +305,7 @@ impl Engine {
         if matches!(
             event,
             Event::Reason { .. }
+                | Event::TakenBack { .. }
                 | Event::PhonePass { .. }
                 | Event::ConversationRemoved { .. }
                 | Event::UpdateAnswered { .. }
@@ -324,6 +329,7 @@ impl Engine {
                 name.map_or("another Human".into(), Into::into)
             }),
             by_murmur: false,
+            taken_back: self.messages.is_taken_back(id),
         })
     }
 

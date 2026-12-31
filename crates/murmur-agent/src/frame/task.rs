@@ -57,6 +57,10 @@ fn line(task: &TaskInfo, me: Option<&Address>) -> String {
     out += &match &task.worker {
         _ if is_me(&task.worker) => ", yours".into(),
         Some(worker) => format!(", {worker} has it"),
+        None if task.place.goal => {
+            let (done, all) = task.place.parts.unwrap_or_default();
+            format!(", a goal with {done} of {all} tasks done")
+        }
         None if task.state.is_open() => ", nobody has it".into(),
         None => String::new(),
     };
@@ -64,6 +68,17 @@ fn line(task: &TaskInfo, me: Option<&Address>) -> String {
         out += ", you review it";
     } else if let Some(reviewer) = &task.reviewer {
         out += &format!(", {reviewer} reviews it");
+    }
+    if let Some(goal) = &task.place.part_of {
+        out += &format!(", part of {}", key(goal));
+    }
+    if let Some(risk) = task.place.careful {
+        out += &format!(", careful: {}", risk.words());
+    }
+    if let Some(why) = &task.place.not_ready {
+        out += &format!(", nobody can begin it yet: {}", text::quoted(why, REASON));
+    } else if task.place.asks_first {
+        out += ", waits for the Human's yes";
     }
     for one in task.marks.iter().take(3) {
         out += &format!(", {}", mark(one));
@@ -105,6 +120,31 @@ pub(crate) fn task(task: &Task, me: Option<&Address>, max: usize) -> String {
     let (body, note) = (max / 2, max / 8);
     out += &labelled("Text", &task.text, body);
     out += &labelled("Result", &task.result, note);
+    for one in &task.answers {
+        let answer = one.answer.as_deref().unwrap_or("No answer yet.");
+        let said = format!("{}\n{answer}", one.ask);
+        out += &labelled("Asked the Human, with the answer", &said, STEP);
+    }
+    let tried = task
+        .proof
+        .points
+        .iter()
+        .map(|one| match one.point.as_str() {
+            "" => one.tried.clone(),
+            point => format!("{point}\n{}", one.tried),
+        });
+    let tried: Vec<_> = tried.collect();
+    out += &labelled("Tried by its reviewer", &tried.join("\n\n"), note);
+    if let Some(program) = &task.program {
+        let command = text::quoted(&program.command, REASON);
+        out += &match program.passed {
+            Some(at) => format!(
+                "murmur saw the command {command} pass at {}, before it was finished\n",
+                text::utc(at)
+            ),
+            None => format!("murmur could not see whether the command {command} passed\n"),
+        };
+    }
     if task.rounds > 0 {
         out += &format!("Given back so far: {}\n", task.rounds);
     }
@@ -139,6 +179,9 @@ mod tests {
 
     fn attacked() -> Task {
         Task {
+            program: None,
+            proof: Default::default(),
+            answers: Vec::new(),
             id: None,
             info: TaskInfo {
                 key: format!("SHOP-1{ATTACK}"),
@@ -158,6 +201,7 @@ mod tests {
                 since: 0,
                 sent: true,
                 seen: String::new(),
+                place: Default::default(),
             },
             text: ATTACK.into(),
             written_by: ATTACK.into(),

@@ -5,9 +5,13 @@
 mod false_plane;
 mod flow;
 mod in_plane;
+mod levels;
 mod page;
 mod picture;
+mod plan;
 mod plane;
+mod program;
+mod proof;
 mod refused;
 mod rewritten;
 mod shop;
@@ -91,6 +95,9 @@ impl Machine {
 
     async fn on(folder: TempDir, addresses: &Addresses, timing: Timing, version: &str) -> Self {
         let config = Config {
+            find_place: Some(std::sync::Arc::new(|_| {
+                murmur_client::place::Place::Terminal("tests".into())
+            })),
             folder: folder.path().join("data"),
             socket: socket(&folder),
             network: Network::Fixed(addresses.clone()),
@@ -275,6 +282,15 @@ fn give(task: &str) -> NamedAct {
         task: task.into(),
         to: "api@beta".parse().unwrap(),
         note: "Use the test shop.".into(),
+    }
+}
+
+fn proof(key: &str) -> NamedAct {
+    TaskAct::Proof {
+        task: key.into(),
+        tried: vec!["I paid with a card, and the order was paid.".into()],
+        points: Vec::new(),
+        text: None,
     }
 }
 

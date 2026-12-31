@@ -111,3 +111,8 @@ run("setThere(machines()[1], { request: 'set_popups', popups: 'off' }, 'Notifica
 await settled2();
 assert.equal(done().length, 4);
 assert.equal(run('state.overlay.kind'), 'permit');
+
+// The policy of a machine is for new agents only, if each of its agents has its own.
+const reach = (source) => run(`policyReach({ agents: [{ policy: { source: '${source}' } }] })`);
+assert.ok(reach('agent').includes('for new agents'));
+assert.equal(reach('machine'), 'for agents without their own');

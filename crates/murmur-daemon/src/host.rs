@@ -13,7 +13,7 @@ use crate::{
     door::Guest,
     house::House,
     hub::{Hub, now},
-    invite, nets,
+    invite, nets, own,
     shared::{self, PASSWORD},
 };
 
@@ -63,6 +63,10 @@ async fn answer(
                 _ => None,
             });
             say(send, &HostMessage::Offers(offers.collect())).await
+        }
+        JoinerMessage::DescribeOwn => {
+            let found = own::found_here(house, guest.own);
+            say(send, &found.unwrap_or(HostMessage::Nothing)).await
         }
         JoinerMessage::Join { request } => {
             admit(hub, peer, guest, (&request, By::Password), send, receive).await

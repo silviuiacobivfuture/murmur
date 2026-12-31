@@ -10,7 +10,7 @@ use crate::{
     DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, main_role, nets, news, phones, plane,
+    invite, main_role, nets, news, own, phones, plane,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, tasks, upkeep, versions, web,
 };
@@ -48,6 +48,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         update_check_off: hub.fleet.news.is_off(),
         plane: plane::info(hub),
         waiting: control::waiting(hub),
+        login: Some(own::info(house)),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };
@@ -94,6 +95,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                 // Which answers were read is long, and only for machines.
                 facts: facts.map(|facts| Facts {
                     read: Vec::new(),
+                    own: None,
                     ..facts
                 }),
             }
@@ -117,6 +119,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.role_requests = takeover::requests(house, hub, active);
         status.roles = main_role::roles(house, hub, active);
         status.roles.leading = start::leading(house, hub, active);
+        status.roles.ended = takeover::ended(active);
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
         status.humans = humans

@@ -21,7 +21,7 @@ const COLUMN: f32 = 420.0;
 const FIRST: &str = "An agent is a Claude that works in a folder of one of your machines. Start \
                      the first one from here, or from your phone.";
 pub const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
-    run `murmur setup`. It finds this room and asks for its password.";
+    run `murmur setup`. It finds this machine and asks for your murmur password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
@@ -32,11 +32,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .iter()
         .flat_map(|m| m.agents.iter().map(move |a| (m, a)))
         .collect();
-    let count = |tone| {
-        let looks = agents.iter().map(|(m, a)| look::agent_of(m, a).tone);
-        looks.filter(|one| *one == tone).count()
+    let count = |is: fn(&MachineInfo, &AgentInfo) -> bool| {
+        let all = agents.iter();
+        all.filter(|(machine, agent)| is(machine, agent)).count()
     };
-    let (working, stopped) = (count(Tone::Agent), count(Tone::Warn));
+    let working = count(|machine, agent| look::agent_of(machine, agent).tone == Tone::Agent);
+    let stopped = count(|machine, agent| look::stopped(machine, agent).is_some());
     let mut about = format!(
         "{}, {working} working",
         text::plural(agents.len() as u64, "agent", "agents"),
@@ -124,7 +125,7 @@ fn projects(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         let starts = status
             .machines
             .iter()
-            .any(|one| !starts::open(one).is_empty());
+            .any(|one| !starts::open(one).is_empty() || !starts::asked_for(one).is_empty());
         if !its.is_empty() || (key.is_none() && starts) {
             cards.push((key, name, its));
         }

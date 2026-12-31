@@ -5,7 +5,8 @@ use std::{path::Path, time::Duration};
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
 use murmur_proto::{
-    ChangeAsk, ContextAsk, ControlReply, HELP_SECONDS, Item, Reply, Request, Sender, Status,
+    ChangeAsk, ContextAsk, ControlReply, HELP_SECONDS, Item, LoginAsk, LoginInfo, LoginReply,
+    Reply, Request, Secret, Sender, Status,
 };
 use tokio::time::timeout;
 
@@ -22,6 +23,14 @@ const JOINING: Duration = Duration::from_secs(60 * 60);
 const PAGE: u16 = 200;
 /// Bounds how far back a filtered view searches.
 const MAX_PAGES: usize = 25;
+
+/// How every command asks for it.
+pub const PASSWORD: &str = "Murmur password: ";
+
+/// `once`: only for this command, since a script has no terminal of its own.
+pub fn log_in(password: Secret, once: bool) -> Request {
+    Request::Login(LoginAsk::In { password, once })
+}
 
 pub struct Daemon {
     client: Client,
@@ -73,45 +82,103 @@ impl Daemon {
         env: &mut Env,
         request: &Request,
     ) -> Result<Reply, CliError> {
-        let locked = match self.send(request).await {
-            Err(CliError::Client(ClientError::Refused(failure)))
-                if failure.code == "control.locked" =>
-            {
-                CliError::Client(ClientError::Refused(failure))
-            }
-            result => return result,
-        };
-        let Some(pin) = env.pin("PIN: ")? else {
-            // An agent, or a script. It can still ask the Human for the change.
-            let change = request.change().ok_or(locked)?;
-            let ask = ChangeAsk::Ask {
-                from: Sender::User,
-                change,
-                why: String::new(),
+        let mut shown: Vec<String> = Vec::new();
+        loop {
+            let refused = match self.send(request).await {
+                Err(CliError::Client(ClientError::Refused(failure))) => failure,
+                result => return result,
             };
-            return self.send(&Request::Change(ask)).await;
-        };
-        // This unlocks only the current connection, so it ends with the command.
-        self.send(&Request::Unlock { pin }).await?;
-        self.is_unlocked = true;
-        self.send(request).await
+            let proof = match refused.code.as_str() {
+                // Once each, so that a wrong answer of the daemon asks nobody for ever.
+                code if shown.iter().any(|one| one == code) => {
+                    return Err(CliError::Client(ClientError::Refused(refused)));
+                }
+                "control.locked" => env.human_pin()?.map(|pin| Request::Unlock { pin }),
+                "login.needed" => self.login(env).await?,
+                "login.password" => {
+                    let typed = env.human_password(PASSWORD)?;
+                    typed.map(|password| log_in(password, env.is_piped))
+                }
+                "login.agent" => None,
+                _ => return Err(CliError::Client(ClientError::Refused(refused))),
+            };
+            let Some(proof) = proof else {
+                // An agent, or a script. It can still ask the Human for the change.
+                let change = request.change();
+                let change = change.ok_or(CliError::Client(ClientError::Refused(refused)))?;
+                let ask = ChangeAsk::Ask {
+                    from: Sender::User,
+                    change,
+                    why: String::new(),
+                };
+                return self.send(&Request::Change(ask)).await;
+            };
+            self.send(&proof).await?;
+            self.is_unlocked |= refused.code == "control.locked";
+            shown.push(refused.code);
+        }
     }
 
-    /// Shows that the Human is here, if the room has a PIN. What follows then counts
-    /// as written by them.
+    /// What logs in here, once somebody typed it.
+    async fn login(&mut self, env: &mut Env) -> Result<Option<Request>, CliError> {
+        if env.is_piped {
+            let password = env.human_password(PASSWORD)?;
+            return Ok(password.map(|password| log_in(password, true)));
+        }
+        if !env.can_type() {
+            return Ok(None);
+        }
+        env.note("You are not logged in here. murmur asks once in each terminal.");
+        if let Some(room) = self.login_info().await?.from_room {
+            env.note(&format!(
+                "Your murmur password is the one that the room {room} had. It counts for all of \
+                 murmur now."
+            ));
+        }
+        // The PIN is the short way, if the Human is logged in elsewhere.
+        let typed = env.human_password(PASSWORD)?;
+        Ok(typed.map(|pin| Request::Unlock { pin }))
+    }
+
+    /// Shows that the Human is here: logged in, and with the PIN if the room has one.
+    /// What follows then counts as written by them.
     pub async fn unlock(&mut self, env: &mut Env, status: &Status) -> Result<(), CliError> {
+        let has_password = status.login.as_ref().is_some_and(|it| it.has_password);
+        if has_password && !self.login_info().await?.logged_in {
+            let proof = self.login(env).await?;
+            let proof = proof.ok_or(CliError::PasswordNeedsTerminal)?;
+            self.send(&proof).await?;
+        }
         if status.pin_set && !self.is_unlocked {
-            let pin = env.pin("PIN: ")?.ok_or(CliError::PinNeedsTerminal)?;
+            let pin = env.human_pin()?.ok_or(CliError::PinNeedsTerminal)?;
             self.send(&Request::Unlock { pin }).await?;
             self.is_unlocked = true;
         }
         Ok(())
     }
 
+    /// Whether there is a password, and whether the Human is logged in here.
+    pub async fn login_info(&mut self) -> Result<LoginInfo, CliError> {
+        match self.ask_login(LoginAsk::Show).await? {
+            LoginReply::State(info) => Ok(info),
+            _ => Err(CliError::UnexpectedReply),
+        }
+    }
+
+    /// For what needs nothing first.
+    pub async fn ask_login(&mut self, ask: LoginAsk) -> Result<LoginReply, CliError> {
+        match self.send(&Request::Login(ask)).await? {
+            Reply::Login(reply) => Ok(reply),
+            _ => Err(CliError::UnexpectedReply),
+        }
+    }
+
     async fn send(&mut self, request: &Request) -> Result<Reply, CliError> {
         let limit = match request {
             Request::Status | Request::History { .. } => QUICK,
-            Request::Join { .. } | Request::AcceptInvitation { .. } => JOINING,
+            Request::Join { .. }
+            | Request::AcceptInvitation { .. }
+            | Request::Login(LoginAsk::Join { .. } | LoginAsk::Enter { .. }) => JOINING,
             Request::Context(ContextAsk::Help(_)) => HELP,
             _ => SLOW,
         };

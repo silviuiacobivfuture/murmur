@@ -80,7 +80,7 @@ through, and nothing else. After an update, you may have to do this again.
 This happens when setup created a room on both computers. `murmur fix` tells you when a computer is
 alone in its room. Keep one room, here with the name `home`. On the computer that is not in it:
 
-1. Run `murmur join home` and type the password of `home`.
+1. Run `murmur join home` and type the murmur password of the other machine.
 2. If you do not need the other room any more, here `spare`, run `murmur --room spare leave`.
    **This deletes the history of that room on this machine.**
 
@@ -158,6 +158,19 @@ Each error has a code that starts with `ssh.`. `murmur explain` tells you more a
 3. Look at the policy of the agent. With `inbox`, it reads messages only on its next turn.
 4. If the agent is `offline`, its Claude is closed. Open the same Claude session again.
 5. If murmur was updated while the agent ran, start a new Claude session.
+
+## An agent stopped
+
+Home shows it at "Needs a look", and the conversation shows the reason. It does not say "Idle".
+
+- **The limit of the plan is reached:** wait until the limit ends, then write "Go on" to the agent.
+- **Another error of Claude Code:** look at the terminal of the agent, or write to it again.
+
+## I forgot the PIN
+
+Wherever murmur asks for the PIN, press "Forgot the PIN?". Type the password of the room and a new
+PIN. murmur then continues with what you wanted to do. Without the password, no machine of the room
+can set a new PIN.
 
 ## I see no notifications
 

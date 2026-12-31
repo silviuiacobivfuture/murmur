@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod address;
+mod apart;
 
 use std::{
     fs,
@@ -184,6 +185,9 @@ fn begin_at(home: &Path, display: &str, terminal: &str) -> (Client, [Running; 2]
     desktop.env("DISPLAY", display).env("TERMINAL", terminal);
     let desktop = Running(desktop.spawn().unwrap());
     let mut client = Client::new(home);
+    let login = json!({ "request": "login", "ask": "in", "password": PASSWORD, "once": true });
+    let reply = client.ask(&login);
+    assert_eq!(reply["reply"], "login", "{reply}");
     client.ask(&json!({ "request": "unlock", "pin": "4071" }));
     (client, [daemon, desktop])
 }
@@ -198,6 +202,9 @@ fn start(more: Value) -> Value {
 
 #[test]
 fn an_agent_starts_in_a_window_and_its_window_ends_with_it() {
+    if !apart::is_outside() {
+        return;
+    }
     let home = tempfile::tempdir().unwrap();
     let home = &home.path().canonicalize().unwrap();
     // No part of it may be taken for a command.
@@ -259,6 +266,9 @@ fn an_agent_starts_in_a_window_and_its_window_ends_with_it() {
 /// A number from nowhere gets nothing, and the window says so before it closes.
 #[test]
 fn a_window_without_a_start_says_why() {
+    if !apart::is_outside() {
+        return;
+    }
     let home = tempfile::tempdir().unwrap();
     let home = &home.path().canonicalize().unwrap();
     let (_client, _running) = begin(home);
@@ -285,6 +295,9 @@ fn process_with(words: &[&str]) -> Option<String> {
 /// As when the Human presses the cross of the window.
 #[test]
 fn a_real_terminal_opens_and_the_agent_ends_when_it_is_closed() {
+    if !apart::is_outside() {
+        return;
+    }
     let display = format!(":{}", 5000 + std::process::id() % 900);
     let server = Command::new("Xvfb")
         .args([&display, "-nolisten", "tcp", "-noreset"])

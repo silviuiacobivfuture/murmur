@@ -7,7 +7,8 @@ mod answers;
 use eframe::egui::{Key, ScrollArea, Ui};
 use murmur_core::Label;
 use murmur_proto::{
-    Allowed, Area, ControlAsk, Failure, Permits, Request, Secret, StartFolders, permit_terms,
+    Allowed, Area, ControlAsk, ControlReply, Failure, Permits, Reply, Request, Secret,
+    StartFolders, permit_terms,
 };
 
 pub use self::answers::answered;
@@ -191,7 +192,7 @@ impl Permit {
         let blocked = blocked.or(self.parts.is_empty().then_some("Choose at least one part"));
         let blocked = blocked.or(is_done.then_some("All of this is allowed already"));
         let missing = asks && self.password.is_empty();
-        let blocked = blocked.or(missing.then_some("Enter the room password first"));
+        let blocked = blocked.or(missing.then_some("Enter your murmur password first"));
         ui.add_space(4.0);
         let mut next = Next::Stay;
         let mut yes = false;
@@ -234,7 +235,7 @@ impl Permit {
                 .any(|(name, is_this)| !is_this && machines.contains(name) && !self.is_known(name));
         let mut entered = false;
         if asks {
-            let field = Field::new(("pin", "password"), "Room password").secret();
+            let field = Field::new(("pin", "password"), "Murmur password").secret();
             let field = field.show(ui, &mut self.password);
             if self.needs_password {
                 focus_once(&mut self.focused, &field);
@@ -337,4 +338,25 @@ fn own_machines(app: &App) -> Vec<(Label, bool)> {
     let machines = app.model.status.iter().flat_map(|one| &one.machines);
     let own = machines.filter(|one| !one.is_foreign);
     own.map(|one| (one.name.clone(), one.is_this)).collect()
+}
+
+impl App {
+    /// What is allowed already, for the sheet that is open.
+    pub(crate) fn learn_permits(&mut self, reply: Reply) {
+        if let Reply::Control(ControlReply::Permits { machines }) = reply
+            && let Some(sheet) = find(&mut self.overlay)
+        {
+            sheet.learned(machines);
+        }
+    }
+
+    /// Returns whether that was the last machine.
+    pub(crate) fn permitted(&mut self, machine: &Label, reply: &Reply) -> bool {
+        let is_last = answered(self, machine, Ok(reply));
+        self.permits_changed(machine);
+        if is_last && let Some(Overlay::Move(sheet)) = &mut self.overlay {
+            sheet.allowed = true;
+        }
+        is_last
+    }
 }

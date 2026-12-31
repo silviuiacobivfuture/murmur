@@ -82,6 +82,7 @@ impl Stage {
             preferences: Some(folder.path().join("window.json")),
             downloads: "/home/dev/Downloads".into(),
             hotkeys: vec![("Super+Alt+Shift+C".into(), "Share what you copied")],
+            key: Default::default(),
         };
         let wishes = Arc::new(Mutex::new(Wishes::default()));
         let noted = wishes.clone();
@@ -188,7 +189,12 @@ impl Stage {
     /// The window says nothing while it is connected.
     pub fn wait_until_connected(&mut self) {
         let start = Instant::now();
-        while self.shows(LOST) || self.shows("Connecting") {
+        // Before the first status, a window without a daemon says it in other words.
+        let is_away = |stage: &Self| {
+            let words = [LOST, "Connecting", "The murmur daemon is not answering"];
+            words.iter().any(|words| stage.shows(words))
+        };
+        while is_away(self) {
             assert!(start.elapsed() < Duration::from_secs(8), "not connected");
             std::thread::sleep(Duration::from_millis(10));
             self.window.step();
@@ -272,38 +278,6 @@ impl Stage {
         self.settle();
     }
 
-    /// Shows the page of a machine.
-    pub fn machine(&mut self, name: &str) {
-        self.view("Machines");
-        self.reach(&format!("Open {name}, "));
-        self.wait_until_steady();
-    }
-
-    /// The parts of a machine arrive one after the other, and each moves what is
-    /// below it. A press in between would hit something else.
-    fn wait_until_steady(&mut self) {
-        let parts = [
-            "Disk",
-            "Terminal",
-            "What it is",
-            "Settings",
-            "Check and repair",
-        ];
-        let (start, mut since, mut before) = (Instant::now(), Instant::now(), Vec::new());
-        while since.elapsed() < Duration::from_millis(300) {
-            assert!(start.elapsed() < Duration::from_secs(8), "it still moves");
-            std::thread::sleep(Duration::from_millis(10));
-            self.settle();
-            let all = parts
-                .iter()
-                .flat_map(|one| self.window.query_all_by_label(one));
-            let now: Vec<_> = all.map(|node| node.rect().top()).collect();
-            if now != before {
-                (since, before) = (Instant::now(), now);
-            }
-        }
-    }
-
     /// Shows Plane, which the settings lead to.
     pub fn open_plane(&mut self) {
         self.view("Settings");
@@ -365,7 +339,10 @@ impl Stage {
                 is_named && node.role() != Role::Label
             });
             let mut found = self.window.query_all(widget);
-            let first = found.next().expect(name);
+            let Some(first) = found.next() else {
+                drop(found);
+                panic!("{name:?} is not there, only {:?}", self.names(""));
+            };
             match is_click {
                 true => first.click(),
                 false => first.scroll_to_me(),

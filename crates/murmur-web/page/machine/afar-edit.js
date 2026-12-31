@@ -61,7 +61,7 @@ const AFAR_FORMS = {
     make: ([program]) => ({ change: localAsk('terminal', { program: program.trim() || null }), done: 'Program changed' }),
   }),
   net: ({ name, is_this: isThis }, { net }) => ({
-    title: `Move ${name} to ${net}?`, about: `All connections of ${name} end for a moment. If it cannot be reached there in 2 minutes, it goes back by itself.`, yes: 'Move', fields: isThis ? [['Room password', true]] : [],
+    title: `Move ${name} to ${net}?`, about: `All connections of ${name} end for a moment. If it cannot be reached there in 2 minutes, it goes back by itself.`, yes: 'Move', fields: isThis ? [['Murmur password', true]] : [],
     make: ([password]) => (isThis && !password && 'Enter the room password first') || { change: { request: 'change_nets', change: { change: 'use', net }, password }, sure: true, done: 'Network changed' },
   }),
 };

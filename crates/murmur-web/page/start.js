@@ -24,6 +24,7 @@ function drawPage() {
   // It is only for screens that have no room for the others.
   if (state.view === 'More' && !isNarrow()) state.view = 'Home';
   lockUnattended();
+  if (state.status) restoreDrafts();
   tendWork();
   if (machinesScript.made) machinesScript.made.tendMachines();
   // Nothing secret stays once Plane's page is left.
@@ -34,14 +35,16 @@ function drawPage() {
   const alone = isNarrow() && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
   if (drawLayout(inside)) return;
-  document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
+  document.body.className = inside ? `${alone ? 'alone' : ''} ${hasNote() ? 'telling' : ''}` : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
     ? [topLine(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
-  show(document.getElementById('status'), inside && statusLine());
+  show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
+  show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);
   fitComposer();
+  placeNote();
   keepScroll(before);
   loadPictures();
   drawOverlay();
@@ -55,6 +58,7 @@ function drawPage() {
   if (inside) {
     rememberPlace();
     noteRead();
+    noteSeen();
   }
 }
 
@@ -77,10 +81,11 @@ function currentView() {
     Work: () => workView(),
     Tasks: () => lateView(extra, 'list'),
     Task: () => taskView(),
+    Text: () => lateView(contextScript, 'contextView'),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Clipboard: clipboardView,
-    Transfers: transfersView,
+    Clipboard: () => lateView(chat, 'clipboardView'),
+    Transfers: () => lateView(chat, 'transfersView'),
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
     Machines: () => lateView(machinesScript, 'machinesView'),
@@ -127,7 +132,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && unsentDrafts()) event.preventDefault();
+  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved())) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
@@ -156,6 +161,7 @@ function measureBar() {
 
 measureBar();
 loadPrefs();
+recallTalks();
 recallPlace();
 recallPlaces();
 watchDrag();

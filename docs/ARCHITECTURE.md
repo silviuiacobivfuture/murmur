@@ -77,15 +77,13 @@ No client reads the store or opens a peer connection itself.
   who stand in, and starting a lead, waiting for one or allowing the start.
   Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
-  one, with the room password. It stops agents that use murmur's commands from
+  one, with the murmur password. It stops agents that use murmur's commands from
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
-- The first PIN needs the room password, since whoever chooses it can act as the
+- The first PIN needs the murmur password, since whoever chooses it can act as the
   Human from then on. The daemon checks it against the verifier that it has anyway.
-  Without a PIN, somebody who forgot the password can still replace it, for machines
-  that join. The machine where that happened does not accept the new one for a PIN;
-  the others do.
+  A forgotten password is replaced after 24 hours, see below.
 - Prompts stay with their Human. Other machines see that an agent works, what it
   reports itself with the `activity` tool, and its answers to messages the Human
   sent through murmur. Only when the Human looks at the work of an agent, with the
@@ -93,6 +91,58 @@ No client reads the store or opens a peer connection itself.
   keeps nothing of it. Guests and removed machines never get any of it.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
+
+## The Human's machines and their password
+
+The password belongs to the Human, and not to a room. `crates/murmur-daemon/src/own` has the group of
+their machines, and `src/login` says where they are logged in.
+
+**The group** is a room that no list shows: its own folder `own/<time>`, log, key and membership, with
+the same pairing and the same rule that a removal wins. Its seat at the port is hidden, so a version
+without it finds nothing. It holds the verifier of the password, the names of the machines, and which
+rooms each one is in. To be in the group opens no room.
+
+| What | How |
+|---|---|
+| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`) |
+| Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
+| A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
+| Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
+| Two groups with one password | The one with the lower ID stays, and the other one joins it |
+
+**A change** is signed with the key of the old password (`PasswordChange`), so a machine that was off
+believes it later. A verifier without that signature is not believed where a password was proven: the
+Human types the one from before once. **A forgotten password** (`Forgotten`) counts on each machine 24
+hours after it heard of it. All of them show it, and each one can stop it.
+
+**The first start after 0.6** copies a verifier that is there, and asks nothing: the default password
+if one of the Human's rooms has it, else that of the only room, else that of the room with the page,
+else that of the oldest one. A verifier that a program could have set keeps its mark (`password_unproven`):
+it logs in, and does not do what needs the password each time. Rooms keep their verifiers until the
+password changes, so 0.6 joins them, and going back loses no room and no message.
+
+**Logging in** counts for a place, which the daemon asks the system for and never the client
+(`murmur_client::place`):
+
+| System | Where a command sits | What is only believed |
+|---|---|---|
+| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
+| macOS | The same with `/bin/ps`. The environment is not looked at | The same |
+| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
+
+- A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
+  The daemon writes it into the group with a mark of that start (`login/boot.rs`).
+- A window holds a key. `murmur desktop` keeps it in memory for the next window and gives it through a
+  pipe. No file has it, since an agent could read that.
+- The page is let in by its pass, as before. It counts as logged in.
+- `LoginAsk::In { once }` counts for one connection. A script uses it with `--password-stdin`.
+- The PIN of a room is a second question (`guard.rs`). It logs in at a further place while the Human is
+  logged in somewhere on the machine.
+- `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
+
+What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
+So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
+a new one.
 
 ## Other machines by SSH
 
@@ -140,7 +190,7 @@ An open shell for an agent does not exist. A yes for a shell is a yes for comman
 starting agents. Today the PIN shows it. If that changes, nothing else does.
 
 The machine that is opened believes nothing that another one merely says. A stolen machine is a
-member until the Human removes it, and it can change the PIN and the password of the room for all.
+member until the Human removes it, and it can change the PIN and the password for all.
 So each machine keeps three things for itself, and takes none of them from a peer message:
 
 - **The password that was proven on it.** It is set when the room is made there, when the machine
@@ -530,7 +580,7 @@ murmur. What guards it:
 | It gives the yes in the Human's name, or changes the PIN | As for SSH: see "Who decides" |
 | A program makes a room with a PIN of its own | The yes does not count there. Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
 | Folders of an old yes come back | They end with the last yes |
-| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder. The machine that asked learns only its own wishes and a yes or no (`Starts::asked_for`), and nothing of the owner's folders or starts |
 | A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
 | A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
 | Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |
@@ -935,6 +985,17 @@ Nothing of it is in the log or in `Status`.
 - **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
   process ends without a connection to the daemon.
 
+## Messages that the Human takes back or changes
+
+- `Event::TakenBack` names one message. It counts only if a machine of the same Human wrote it.
+  The message then never reaches an agent. If the agent has it already, the event changes
+  nothing.
+- For a machine with an older murmur, the sender also writes that the message is `Expired`.
+- To change a message is to take it back and to write a new one, in one step. "Send again"
+  writes a new one with the same files, receiver and permission.
+- `Request::Messages` asks for this and needs the PIN, as sending does. An agent cannot ask for
+  it. The answer `message.arrived` says that the agent has the message already.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running
@@ -990,9 +1051,9 @@ answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` write
 from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
 an agent changes its room, both rooms must have a yes.
 
-**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default password or
-PIN, and those of a new room, go as a verifier or a hash. The password of a net change is dropped, since
-the proof replaces it. To replace a default that is set needs a proof of the password of the room.
+**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default PIN,
+and the PIN of a new room, go as a hash. The password of a net change is dropped, since
+the proof replaces it. To replace a default that is set needs a proof of the murmur password.
 
 Two secrets have to arrive as they are: an invitation, and the key of Plane. They are for the machine that
 gets them. They go only through the encrypted connection between the two machines, and never wait in
@@ -1059,9 +1120,9 @@ of the Human's own, and keeps the same hash in any case.
 
 ## Startup and persistence
 
-- The password is entered once per machine, when creating or joining a room.
-  It is not stored. The machine key is, so restarts, reboots and upgrades never
-  prompt for it.
+- The password is not stored. The machine key is, so after restarts, reboots and
+  upgrades the daemon goes on without the Human. They log in once after the computer
+  starts, when they want to decide something.
 - Autostart is on by default and set with `murmur service enable|disable`:
   systemd user unit on Linux, LaunchAgent on macOS, per-user logon task on
   Windows. None of them needs the UI to be open.
@@ -1155,6 +1216,10 @@ uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
 Files are content-addressed, sent in chunks on their own streams, verified on
 receipt and resumable. Messages have priority over bulk data.
 
+The machine that gets a file can stop it and fetch it again (`Request::Transfers`). It then goes
+on where it stopped. A file that the Human stopped does not come by itself any more. The sender can
+stop its side, but only the receiver can try again.
+
 ## Storage limits
 
 Every machine cleans up by itself, at start and every hour, oldest first.
@@ -1202,7 +1267,8 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/more.js`).
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
+  transfers are in `/chat.js`.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1229,6 +1295,16 @@ in the browser.
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.
+
+## Formats of a message
+
+A message is text from an agent, so it never becomes a part of the page or the window.
+`page/chat/format.js` and `murmur-window/src/format.rs` read the same small part of Markdown into
+blocks. `murmur-web/tests/formats.json` holds texts and what both must read. No HTML and no
+picture from an address is read. A link shows the host it leads to, if its words do not say it.
+
+What was read, and what is written but not sent, stays in the browser or beside the settings of the
+window. No other machine gets it.
 
 ## Files and pictures
 
@@ -1272,7 +1348,7 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **On another net** the daemon does not answer machines of the room. It says
   which net the room needs, which one is active, and how to switch.
 - **Password.** Registering, changing, removing and switching nets, and other settings of
-  this kind, ask for the room password every time, in the window, the page and the
+  this kind, ask for the murmur password every time, in the window, the page and the
   terminal. There is no unlocking for a while, unlike with the PIN. The daemon checks it
   against the OPAQUE verifier, with the same limits on wrong attempts as for joining.
   Inside Claude Code nobody can type it: what is typed there stays in the conversation.
@@ -1318,7 +1394,8 @@ words, so nobody loosens a line without noticing.
 |---|---|
 | Nothing | Anybody, agents and hooks too |
 | Proof | Its handler checks a password, a PIN or a code in it |
-| Pin | The PIN, or the page. It is the Human's |
+| Login | The Human is logged in where the client is, or it is the page. Also the PIN, if the room has one |
+| Password | The password each time, since it cannot be undone. The page shows the PIN instead |
 | Human | It loosens something. Only by a yes to a `Change` |
 | Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
 
@@ -1371,11 +1448,11 @@ into the state of a room, on each machine alike and without writing anything:
   `from_teams` compares all pairs before and after: nothing passes more easily.
 - With the first entry of a room of 0.5, later entries about teams count for nothing.
 
-### Default password and PIN
+### Default PIN
 
-`defaults.json` in the profile of the machine has the verifier of the password (OPAQUE) and
-the hash of the PIN, so neither can be read there. `CreateRoom` names them, and a new room
-copies them. Changing or removing one needs the one of now, with the same limits against
+`defaults.json` in the profile of the machine has the hash of the PIN, so nobody can read it there.
+A default password from 0.5 or 0.6 can only be removed. `CreateRoom` names the PIN, and a new room
+copies it. Changing or removing it needs the one of now, with the same limits against
 guessing as a PIN, since a program could otherwise choose the PIN of the next room. They are
 never sent anywhere, and a change touches no room that is there.
 
@@ -1488,9 +1565,14 @@ named by labels. All of them share one account of murmur's own, not one for each
 | To do | In work | murmur, when the worker begins |
 | In work | Review | worker, Human (finish) |
 | Review | In work | reviewer, Human (give back) |
+| Review | Review, with proof | reviewer (proof) |
 | Review | Done | reviewer, Human (accept) |
 | To do, In work | To do | worker, lead, Human, murmur (stop) |
 | Later, Done, Cancelled | To do | lead, Human (move) |
+| open | the same, with a place in a plan | lead, Human (plan) |
+| open | the same, with a risk | lead, worker, reviewer, Human (risk) |
+| In work | In work, with what murmur saw of the checks | murmur (checked) |
+| Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
@@ -1541,8 +1623,62 @@ entries of one task in the order of their time, so every machine comes to the sa
   `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
   medians of the last 14 days. It is worked out from the board when somebody asks, on any
   machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
-  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
-  says what counts in all of them. There is no number about an agent in it.
+  and the preset. There is no number about an agent in it.
+- How strictly a project is checked is a `Level` (`murmur_proto::level`): a preset, or each
+  check. It is a change of the room like others (`Change::Level`), so all machines agree.
+  `FlowRules::new` works out what counts, together with who finishes tasks in the room. A
+  project without a level is Light, as before there were levels. With the yes that brings a
+  project into the room for the first time, murmur also writes Normal, marked as `first`,
+  which counts only as long as nobody set anything. `TaskAsk::Levels` reads and sets it.
+  Fewer checks than before is a change that loosens, so it needs the PIN.
+- With the level Off, `due` finds nothing to do, no news is told, `Stop` holds nobody back,
+  and the text at the start has no word about tasks. An agent that uses a task there all the
+  same gets what it asks for in one go (`board/free.rs`). `TaskEntry::free` tells the other
+  machines not to look for a role. Only the machine that writes sets it, by the level, as it
+  checks roles. Approvals, the PIN, the list of projects for Plane and private texts are not
+  part of the level, and stay.
+- A reviewer accepts with `TaskAct::Proof`: one entry for each point of "done when"
+  (`murmur_proto::points` finds them in the text, `board/proof.rs` checks the entries). The
+  engine writes `Accept` in the same transaction, unless only the Human finishes the task.
+  Then the task stays in Review with its proof, and that is the stage "You finish it". A proof
+  names the text it is about (`text_mark`), so with another text it is void, and the reviewer
+  looks again. An `Accept` from before there were proofs counts as it did.
+- The hook of `PostToolUse` writes when a Claude used a tool, changed a file or ran a command
+  into a file beside the note of its process (`murmur_client::seen`). A command is only a
+  number there, since it can hold a key. With the check `proof`, the daemon refuses a reviewer
+  that did nothing since the task came (`tasks/tried.rs`). If the hooks never said anything, it
+  knows nothing, and refuses nothing.
+- An agent that owes a review begins no other task (`Engine::owes_review`), and its next
+  message waits as long. A review that waits for something holds nothing back.
+- **The plan of a task** (`murmur_proto::plan`, `board/plan.rs`): `TaskAct::Plan` says whether it
+  is a goal, which goal it is a part of, what comes before it, and which requests ask the Human
+  about it. `TaskAct::Risk` says what can go wrong. `TaskAsk::Plan` writes a new task with all of
+  that in one step (`Engine::plan_task`), so no machine ever sees it without its place.
+- **What is not ready is held.** The lead can give out all tasks at once. The message to the worker
+  is in the log, but no machine delivers it while `not_ready` has a reason: a task before it is
+  open, a question has no answer, or risky work has no yes. So nobody has to be awake when the
+  reason goes away. `Begin` is refused as long.
+- Two machines that were apart can make a circle of what comes before what. Then no link
+  inside the circle counts, on every machine, since else all its tasks would wait for ever. On one
+  machine such an order is refused.
+- **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
+  the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
+  Only the Human finishes a goal, and cancels its open tasks with it.
+- **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
+  Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
+  never less risky.
+- **The command that checks a project** (`Change::Program`, `tasks/program.rs`): the agent runs it,
+  and murmur only looks at what the hooks noted. Claude Code runs `PostToolUse` for a command that
+  ended well and `PostToolUseFailure` for one that did not (tried with 2.1.358). A command in
+  the background counts as nothing. murmur never runs it: an agent can change what the command
+  does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
+  one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
+  while another agent there works in the same copy, by the nearest folder with `.git`. Only that
+  machine knows, so other machines show the task as given and not yet begun. A task that waits, or
+  whose agent is off, holds nobody.
+- **Handover** (`tasks/handover.rs`): the message to a new worker says who had the task, and where
+  its files are. What agents said is in the marked lines.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
@@ -1663,6 +1799,12 @@ whole text and a note. Nothing is saved.
   without the yes is left out, and the Human reads which one that was.
 - 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
 
+**The editor** (`views/texts` in the window, `page/context` on the page). One for all three texts.
+It reads the text again every 15 seconds. What is not saved stays in `texts.json` while the window
+is hidden, and the page asks before it closes. If another text was saved meanwhile, both are
+compared line by line (`kit/diff.rs`, `context/diff.js`), and the Human keeps one. The text of
+Claude and those of others go into the editor or count only after the Human pressed a button.
+
 ### Removed conversations, templates and updates
 
 - A removed conversation is left out of lists on all machines of the Human, and comes
@@ -1697,13 +1839,13 @@ whole text and a note. Nothing is saved.
 - **Invitations.** A code that lets one machine in and ends after a day. If the answer is
   lost, that machine can use it again as long as nobody removed it; no other one can. It
   takes the place of the password in the same exchange, so it never crosses the network.
-  An invited Human never learns the room's password, and can add further machines of their
+  An invited Human never learns the owner's password, and can add further machines of their
   own. Such a code makes a machine theirs, so it says so, and is refused until the Human
   confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from
-  the room, and alone changes its password, its nets and its lead. A message
+  the room, and alone changes its nets and its lead. A message
   from a Human skips approval only for their own agents. For all others it is a message
   like any other, and so is a task that lets agents work together. A task reaches the
   agents of another Human only if one of its own Human's hands it to them.
@@ -1715,9 +1857,9 @@ whole text and a note. Nothing is saved.
 - **PIN.** Each Human has their own in each room. Its hash, and the password's verifier,
   are sent only to machines of the same Human. The page cannot set the first PIN in
   somebody else's room, nor accept an invitation without the PIN of the room that
-  keeps the page. A lost phone could otherwise bring machines in. An invited Human has
-  no password for their first PIN. It needs none while they have one machine there, and
-  is refused while they have several.
+  keeps the page. A lost phone could otherwise bring machines in. An invited Human
+  chooses a password of their own with `murmur password`. Without it, the first PIN needs none
+  while they have one machine there, and is refused while they have several.
 - **What others see.** Members, roles, the lead, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles

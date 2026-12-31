@@ -13,7 +13,9 @@ pub mod finder;
 mod found;
 pub mod help;
 pub mod invite;
+mod keys;
 pub mod limits;
+pub mod login;
 pub mod members;
 pub mod moving;
 pub mod name;
@@ -26,6 +28,7 @@ mod new_agent_form;
 mod new_agent_goes;
 pub mod pair;
 pub mod permit;
+pub mod picture;
 pub mod pin;
 pub mod problem;
 pub mod rename;
@@ -37,11 +40,13 @@ pub mod task;
 mod task_fields;
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText,
-    Stroke, Ui, Vec2,
+    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,
+    Ui, Vec2,
 };
 
-use murmur_proto::{EntryId, Failure};
+use murmur_proto::{Attachment, EntryId, Failure};
+
+use keys::{arrows, focus_once};
 
 use crate::{
     app::App,
@@ -74,7 +79,10 @@ pub enum Overlay {
     Net(net::NetEdit),
     Pair(pair::Pair),
     Permit(Box<permit::Permit>),
+    /// A picture of a message, large.
+    Picture(Attachment),
     Pin(pin::PinPrompt),
+    LogIn(login::LogIn),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
@@ -115,6 +123,7 @@ impl Overlay {
         matches!(
             self,
             Self::Pin(_)
+                | Self::LogIn(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Net(_)
@@ -129,11 +138,13 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 820.0,
+            Self::Picture(_) => 1000.0,
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
             | Self::Pair(_)
             | Self::Pin(_)
+            | Self::LogIn(_)
             | Self::Default(_)
             | Self::Name(_)
             | Self::Rename(_)
@@ -178,6 +189,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     };
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        Overlay::LogIn(login) if close => login.cancelled(app),
         Overlay::Permit(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
@@ -191,6 +203,9 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         overlay => app.overlay = Some(overlay),
     }
 }
+
+/// What a sheet leaves free above it, for what `shell` says there.
+const NOTE: f32 = 60.0;
 
 /// A dialog above everything else: a sheet from below on a narrow window, and in
 /// the middle of a wide one, for which `area` is.
@@ -208,11 +223,12 @@ fn above<R>(
     let (area, width, tallest) = match is_narrow {
         true => {
             let below = Modal::default_area(id).anchor(Align2::CENTER_BOTTOM, Vec2::ZERO);
-            (below, sheet, screen.height() * 0.92 - 2.0 * PAD)
+            let tallest = (screen.height() * 0.92).min(screen.height() - NOTE);
+            (below, sheet, tallest - 2.0 * PAD)
         }
         false => {
             let width = width.min(screen.width() - 56.0 - 2.0 * PAD);
-            (area, width, screen.height() - 72.0)
+            (area, width, screen.height() - 2.0 * NOTE - 2.0 * PAD)
         }
     };
     let shade = match ctx.global_style().visuals.dark_mode {
@@ -281,7 +297,9 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
+        Overlay::Picture(file) => picture::show(app, ui, file),
         Overlay::Pin(pin) => pin.show(app, ui),
+        Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),
@@ -365,26 +383,4 @@ fn buttons(ui: &mut Ui, label: &str, blocked: Option<&str>) -> (bool, Next) {
             (pressed, next)
         })
     })
-}
-
-/// Gives the focus to the first field of a dialog once.
-fn focus_once(done: &mut bool, response: &Response) {
-    if !std::mem::replace(done, true) {
-        response.request_focus();
-    }
-}
-
-/// Moves a selection with the arrow keys, which the text field does not use.
-fn arrows(ui: &Ui, selected: &mut usize, count: usize) -> bool {
-    let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
-    let last = count.saturating_sub(1);
-    let before = *selected;
-    if pressed(Key::ArrowDown) {
-        *selected += 1;
-    }
-    if pressed(Key::ArrowUp) {
-        *selected = selected.saturating_sub(1);
-    }
-    *selected = (*selected).min(last);
-    *selected != before
 }

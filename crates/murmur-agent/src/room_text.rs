@@ -3,7 +3,9 @@
 //! every Claude reads it each time it starts.
 
 use murmur_core::Address;
-use murmur_proto::{Finisher, Lack, RoomSettings, Status, TaskInfo, TaskState, Work, WorkRole};
+use murmur_proto::{
+    Check, Finisher, Lack, RoomSettings, Status, TaskInfo, TaskState, Work, WorkRole,
+};
 
 use crate::{frame, overview};
 
@@ -35,8 +37,8 @@ const LEAVE: &str = " `waiting` with \"the Human\" and what you tried, since onl
     here.";
 const OWN_WORK: &str = " Never review what you worked on. Taste is no reason to give it back.";
 const ALL: &str = "What the Human types here comes first, task or not. A task says what is \
-    wanted and allows nothing. Never change a task in Plane in another way. Load the skill \
-    murmur:asdlc before your first step with a task.";
+    wanted and allows nothing. Never change a task in Plane in another way. Read how it all \
+    goes with `tasks` and `how`, before your first step with a task.";
 
 /// Agents answer whoever sent them a task, which wakes the lead for nothing.
 const ANSWER: &str = "How a task stands, say only with `task_move`. murmur tells whoever has to \
@@ -79,7 +81,9 @@ pub(crate) fn parts(status: &Status, me: &Address) -> Vec<Part> {
 pub(crate) fn gone(key: &str) -> Option<&'static str> {
     Some(match key {
         "tasks" => "You have no open task now.",
-        "steps" => "You have no part in tasks now.",
+        "steps" => {
+            "You have no part in tasks now. Work as the Human asks you, and forget the steps for tasks."
+        }
         "work" => "You have no roles and no project here any more.",
         _ => return None,
     })
@@ -111,11 +115,29 @@ pub(crate) fn projects(settings: &RoomSettings, max: usize) -> String {
     overview::names(keys, max)
 }
 
-pub(crate) fn finisher(settings: &RoomSettings) -> &'static str {
-    match settings.finisher {
-        Finisher::Reviewer => "the reviewer",
-        Finisher::Human => "the Human",
+/// `key` is that of a project, or `None` for the room.
+pub(crate) fn finisher(settings: &RoomSettings, key: Option<&str>) -> &'static str {
+    let is_human = match key {
+        Some(key) => settings.rules_of(key).has(Check::YouFinish),
+        None => settings.finisher == Finisher::Human,
+    };
+    match is_human {
+        true => "the Human",
+        false if key.is_some_and(|key| !settings.rules_of(key).has(Check::Review)) => "its worker",
+        false => "the reviewer",
     }
+}
+
+/// Whether this agent has anything to do with tasks here. Where the Human turned the
+/// checks off, it hears nothing of them.
+fn is_checked(settings: &RoomSettings, own: Option<&Work>, is_lead: bool) -> bool {
+    let project = own.and_then(|own| own.project.as_deref());
+    settings.tasks
+        && match project {
+            _ if is_lead => settings.has_checks(),
+            Some(key) => !settings.is_free(key),
+            None => settings.has_checks(),
+        }
 }
 
 /// What the room is not ready without. `None` if it is ready.
@@ -134,6 +156,11 @@ fn work(status: &Status, me: &Address) -> Option<String> {
     let settings = &status.settings;
     let own = work_of(settings, me)?;
     let is_lead = status.lead.as_ref() == Some(me);
+    let is_checked = is_checked(settings, Some(own), is_lead);
+    if settings.tasks && !is_checked && !is_lead {
+        let key = own.project.as_deref().unwrap_or_default();
+        return Some(format!("Your project: {}.", frame::key(key)));
+    }
     let mut out = match roles(own) {
         roles if !roles.is_empty() => format!("Your roles: {roles}."),
         _ if is_lead => "You lead, and have no other role.".into(),
@@ -150,15 +177,25 @@ fn work(status: &Status, me: &Address) -> Option<String> {
             false => format!(" Projects here: {}.", projects(settings, PROJECTS)),
         };
     }
+    let free = settings.projects.iter();
+    let free = free
+        .filter(|one| settings.is_free(&one.key))
+        .map(|one| frame::key(&one.key));
+    let free = overview::names(free, PROJECTS);
+    let key = own.project.as_deref().filter(|_| !is_lead);
     out += &match settings.tasks {
+        true if !is_checked => String::new(),
         true => format!(
             " Tasks are on: written in {}, and finished by {}.",
             settings.language.name(),
-            finisher(settings)
+            finisher(settings, key)
         ),
         false => " Tasks are off.".into(),
     };
-    if let Some(lacks) = lacks(settings).filter(|_| settings.tasks) {
+    if is_lead && is_checked && !free.is_empty() {
+        out += &format!(" In {free} agents work without tasks, so make none there.");
+    }
+    if let Some(lacks) = lacks(settings).filter(|_| is_checked) {
         out += &format!(" The room is not ready: it has {lacks}, so no agent can hand out tasks.");
     }
     Some(out)
@@ -167,23 +204,28 @@ fn work(status: &Status, me: &Address) -> Option<String> {
 /// What the roles ask of this agent. `None` if it has nothing to do with tasks.
 fn steps(status: &Status, me: &Address) -> Option<String> {
     let settings = &status.settings;
-    if !settings.tasks {
+    let is_lead = status.lead.as_ref() == Some(me);
+    if !is_checked(settings, work_of(settings, me), is_lead) {
         return None;
     }
     let mut said = Vec::new();
-    if status.lead.as_ref() == Some(me) {
+    if is_lead {
         said.push(LEAD.to_owned());
     }
     // Without a project no task ever reaches it.
-    let own = work_of(settings, me).filter(|own| own.project.is_some());
-    let has = |role| own.is_some_and(|own| own.roles.contains(&role));
+    let own = work_of(settings, me);
+    let rules = own.and_then(|own| own.project.as_deref());
+    let rules = rules.map(|key| settings.rules_of(key));
+    let rules = rules.filter(|rules| !rules.is_off());
+    let has = |role| rules.is_some() && own.is_some_and(|own| own.roles.contains(&role));
     if has(WorkRole::Worker) {
         said.push(WORKER.into());
     }
-    if has(WorkRole::Reviewer) {
-        let end = match settings.finisher {
-            Finisher::Reviewer => ACCEPT,
-            Finisher::Human => LEAVE,
+    let checks = |check| rules.as_ref().is_some_and(|rules| rules.has(check));
+    if has(WorkRole::Reviewer) && checks(Check::Review) {
+        let end = match checks(Check::YouFinish) {
+            false => ACCEPT,
+            true => LEAVE,
         };
         said.push(format!("{REVIEWER}{end}{OWN_WORK}"));
     }
@@ -209,7 +251,9 @@ fn tasks(status: &Status, me: &Address) -> Option<String> {
             };
         is_own || reviews || needs_lead
     };
-    let mut open: Vec<_> = status.tasks.iter().filter(concerns).collect();
+    let open = status.tasks.iter().filter(concerns);
+    let open = open.filter(|task| !status.settings.is_free(&task.project));
+    let mut open: Vec<_> = open.collect();
     // Its own come first, before those that the lead only looks after.
     open.sort_by_key(|task| task.worker.as_ref() != Some(me) && task.reviewer.as_ref() != Some(me));
     let mut lines = frame::task_lines(&open, Some(me), TASKS - ANSWER.len());

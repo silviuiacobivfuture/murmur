@@ -22,6 +22,7 @@ mod question;
 mod room_text;
 mod room_tools;
 mod run_tools;
+mod seen;
 mod shown;
 mod skill;
 mod subagent;

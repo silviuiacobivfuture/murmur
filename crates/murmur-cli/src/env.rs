@@ -9,7 +9,7 @@ use std::{
 
 use jiff::tz::TimeZone;
 use murmur_core::Label;
-use murmur_proto::Failure;
+use murmur_proto::{Failure, Secret};
 use serde::Serialize;
 
 use crate::{
@@ -24,6 +24,7 @@ use crate::{
 };
 
 const PORT: u16 = 47800;
+pub(crate) const PASSWORD_STDIN: &str = "--password-stdin";
 
 pub struct Env {
     /// The daemon's socket.
@@ -49,6 +50,10 @@ pub struct Env {
     pub room: Option<String>,
     /// The other machine that the command is for, instead of this one.
     pub on: Option<Label>,
+    /// A script writes the murmur password on the first line of standard input.
+    pub is_piped: bool,
+    /// That line, once it was read.
+    pub piped: Option<Secret>,
     /// `--yes`: what another machine warns of is fine.
     pub sure: bool,
     /// Relative paths start here.
@@ -103,6 +108,7 @@ impl Env {
         let can_use_terminal = !set("MURMUR_NO_TERMINAL");
         let can_ask = can_use_terminal && io::stdin().is_terminal() && err_terminal;
         let hostname = gethostname::gethostname().to_string_lossy().into_owned();
+        let mut options = env::args_os().take_while(|option| option != "--");
         Self {
             socket: murmur_client::default_path(),
             out: Box::new(io::stdout()),
@@ -119,6 +125,9 @@ impl Env {
             json: false,
             room: None,
             on: None,
+            // For the commands that are not of this crate.
+            is_piped: options.any(|option| option == PASSWORD_STDIN),
+            piped: None,
             sure: false,
             folder: env::current_dir().unwrap_or_default(),
             hostname,

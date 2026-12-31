@@ -25,8 +25,8 @@
   .split, .clips { gap: var(--s4); }
   #status, #undo-line { bottom: calc(70px + env(safe-area-inset-bottom)); width: max-content; }
 
-  dialog { width: 100vw !important; max-width: 640px; max-height: 92dvh; margin: auto auto 0; border-radius: var(--r3) var(--r3) 0 0; }
-  dialog.finds { height: 92dvh; margin-top: auto; }
+  dialog { width: 100vw !important; max-width: 640px; max-height: min(92dvh, 100dvh - 60px); margin: auto auto 0; border-radius: var(--r3) var(--r3) 0 0; }
+  dialog.finds { height: min(92dvh, 100dvh - 60px); margin-top: auto; }
   .finds .found { height: auto; flex: 1; }
   dialog[open] { animation: rise 160ms ease-out; }
   #overlay-body { padding: 20px var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }
@@ -54,6 +54,17 @@
   .agent-name, .said-by > .grow, .message-title > .grow { flex-wrap: wrap; row-gap: 0; }
   .agent-name > .at { max-width: 100%; }
   .composer { margin-bottom: var(--s2); }
+  /* One line as in any chat: files, the text, and a round button to send it. */
+  .fills > .composer { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: end; gap: 4px 8px; padding: 0; border-radius: 0; background: none; outline: 0; }
+  .fills > .composer > * { grid-column: 1 / -1; }
+  .fills > .composer > .actions { display: contents; }
+  .fills > .composer .actions > .button { order: 1; margin: 0; }
+  .fills > .composer textarea { order: 2; grid-column: 2; padding: 10px 16px; border-radius: 22px; background: var(--card); }
+  .fills > .composer textarea:focus { outline: 2px solid var(--accent); }
+  .fills > .composer .actions > .primary { order: 3; display: inline-flex; width: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+  .fills > .composer .primary .cut { position: absolute; clip-path: inset(50%); }
+  .fills > .composer .noted { grid-column: 1 / -1; }
+  .fills > .composer .noted:not(:has(.warn)) { display: none; }
   .shortcuts dt { flex-wrap: wrap; width: 120px; padding: 4px 0; }
   .segments { gap: 0 clamp(12px, 5vw - 4px, 20px); }
 }
@@ -75,8 +86,12 @@
   .segment { min-height: 44px; min-width: 44px; }
   .topline { min-height: 44px; }
   .composer textarea { min-height: 44px; padding: 10px 0; }
-  .choice { padding: 10px; }
+  .choice { min-height: 44px; padding: 10px; }
   /* A sheet ends with its main button, where the thumb is. */
   .line.ends { flex-wrap: wrap; justify-content: space-between; }
   .line.ends > .primary:last-child { flex: 1 1 160px; }
 }
+.talk-state { gap: 10px; min-height: 20px; }
+/* Without room for the machine, the state is enough. */
+.talk-state:not(:has(.button)) { flex-wrap: wrap; max-height: 20px; overflow: hidden; }
+.talk-state .button { min-height: 32px; margin: -6px 0; }

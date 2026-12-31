@@ -55,6 +55,7 @@ fn kinds() -> Vec<(Event, bool, bool)> {
     };
     let team = || "shop".parse().unwrap();
     let act = TaskEntry {
+        free: false,
         by: Author::Human,
         saw: None,
         sure: false,
@@ -67,6 +68,7 @@ fn kinds() -> Vec<(Event, bool, bool)> {
     };
     let change = Change::Lead { agent: api.clone() };
     vec![
+        (Event::TakenBack { message: request }, false, false),
         (
             Event::TeamSet {
                 team: team(),

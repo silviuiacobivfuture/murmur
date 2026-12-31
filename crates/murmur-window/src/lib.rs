@@ -11,6 +11,7 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+mod format;
 #[doc(hidden)]
 pub mod gallery;
 mod going;
@@ -39,16 +40,19 @@ mod people;
 mod place;
 mod pointer;
 mod prefs;
+mod reads;
 mod results;
 mod rooms;
 mod router;
 mod screen;
+mod secrets;
 mod setup;
 mod shell;
 mod single;
 mod starting;
 mod target;
 mod text;
+mod texts;
 mod theme;
 mod threads;
 mod top;
@@ -68,6 +72,7 @@ pub use herdr::use_own_fonts_only;
 pub use i3::is_running as i3_is_running;
 pub use prefs::At;
 pub use single::Wish;
+pub use target::Key;
 pub use window::{CLASS, Outcome, is_possible, remember, run};
 
 /// Where the window finds and keeps things.
@@ -82,4 +87,6 @@ pub struct Options {
     /// Hotkeys that work outside the window, with what they do. Empty if they
     /// are not set up.
     pub hotkeys: Vec<(String, &'static str)>,
+    /// Whether the window is logged in from the start, and who else keeps that.
+    pub key: Key,
 }

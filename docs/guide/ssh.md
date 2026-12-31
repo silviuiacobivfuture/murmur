@@ -65,8 +65,8 @@ murmur ssh laptop --check
 murmur ssh laptop --forbid
 ```
 
-- `--allow` lets murmur open the machine. The first time, it asks for the PIN and for the password of
-  the room. On the machine itself, the PIN is enough. After an update from murmur 0.6 or older, the first
+- `--allow` lets murmur open the machine. The first time, it asks for the PIN and for your murmur
+  password. On the machine itself, the PIN is enough. After an update from murmur 0.6 or older, the first
   time is possible only there. If its SSH server uses another port, add
   `--port 2222`.
 - `murmur machines allow on` gives this yes together with those for new agents and settings. See

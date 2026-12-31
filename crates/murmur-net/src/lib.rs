@@ -7,12 +7,14 @@ mod endpoint;
 mod error;
 mod frame;
 mod identity;
+mod peer;
 mod seats;
 mod verify;
 
 pub use endpoint::{
-    Accepted, Arrival, Endpoint, Handshake, Members, PARALLEL_FILES, Peer, Port, Sending,
+    Accepted, Arrival, Endpoint, Handshake, Members, PARALLEL_FILES, Port, Sending,
 };
 pub use error::NetError;
 pub use frame::{MAX_FRAME, read_frame, write_frame};
 pub use identity::{MachineKey, verify_signature};
+pub use peer::Peer;

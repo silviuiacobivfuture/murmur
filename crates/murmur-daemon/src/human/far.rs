@@ -19,7 +19,7 @@ use murmur_proto::{
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
 
-use super::{Proven, Shown, mark, own_name, password, yes};
+use super::{Proven, Shown, mark, own_name, password, proven_for, yes};
 use crate::{
     DaemonError, StartError, clients,
     contexts::help,
@@ -27,7 +27,7 @@ use crate::{
     guard::{self, blocking},
     host::{hear, say},
     hub::{Hub, is_removed, lock},
-    link, ssh, start, versions,
+    link, own, ssh, start, versions,
 };
 
 /// The other machine may have to ask Claude Code for its login.
@@ -272,15 +272,21 @@ async fn prove(
         | PeerAsked::Help(_)
         | PeerAsked::Lead { .. }
         | PeerAsked::Wake { .. }
-        | PeerAsked::Password { .. } => Area::Starts,
+        | PeerAsked::Own(_) => Area::Starts,
     };
-    let verifier = hub.with(|active| yes::verifier(&active.engine, area, *knows))?;
+    let verifier = match knows {
+        Knows::Password => proven_for(hub)?,
+        knows => hub.with(|active| yes::verifier(&active.engine, area, *knows))?,
+    };
     let Some(verifier) = verifier else {
         return Ok(Proven::default());
     };
     // Before the answer, since that already tells whoever asks if they were right.
     let counter = password::counter(*knows, area);
-    guard::attempt(hub, counter).map_err(|error| match error {
+    // There is one password for all rooms, and so one counter for it.
+    let keeper = own::keeper(hub).filter(|_| *knows == Knows::Password);
+    let counts = keeper.as_deref().unwrap_or(hub);
+    guard::attempt(counts, counter).map_err(|error| match error {
         DaemonError::Pair(PairError::Throttled { retry_after_secs }) => {
             ProofProblem::Wait(retry_after_secs).into()
         }
@@ -300,7 +306,7 @@ async fn prove(
     if pending.finish(&last).is_err() {
         return Err(wrong(*knows, own_name(hub)).into());
     }
-    guard::keep(hub, counter, &murmur_pair::Attempts::default())?;
+    guard::keep(counts, counter, &murmur_pair::Attempts::default())?;
     Ok(Proven(Some(*knows)))
 }
 
@@ -358,7 +364,10 @@ async fn carry_out(
             Area::Ssh => ssh::allow(&house, hub, shown, pin, port).await?,
             Area::Control => super::allow(&house, hub, area, shown, pin).await?,
         },
-        PeerAsked::Password { verifier } => password::change(hub, proven, &verifier)?,
+        PeerAsked::Own(ask) => {
+            let answer = own::answer(hub, peer, ask, proven).await?;
+            return Ok(PeerAnswer::Own(answer));
+        }
     }
     Ok(PeerAnswer::Done)
 }

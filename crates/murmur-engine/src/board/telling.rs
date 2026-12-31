@@ -22,7 +22,7 @@ pub struct Telling {
 enum Place {
     /// It says something that is still so, or is about no task.
     Now,
-    /// Its agent works on another task.
+    /// Its agent works on another task, or has to review one first.
     Later,
     /// The task went on without it.
     Over,
@@ -103,15 +103,28 @@ impl Engine {
             TaskAct::GiveBack { .. } => view.state == TaskState::InWork,
             _ => view.state == TaskState::Review,
         };
+        // There nobody has to do one after the other.
+        let is_free = self.rules_of(view).is_off();
         let is_busy = |other: &View<'_>| {
             other.id != task
                 && other.state == TaskState::InWork
                 && other.fold.worker == view.fold.worker
         };
+        let has_first = |view: &View<'_>| {
+            let worker = view.fold.worker.as_ref();
+            worker.is_some_and(|worker| self.owes_review(worker, &views).is_some())
+        };
         match is_current {
             false => Place::Over,
             true if must_wait => Place::Later,
-            true if view.state == TaskState::ToDo && views.iter().any(is_busy) => Place::Later,
+            true if !is_free
+                && view.state == TaskState::ToDo
+                && (views.iter().any(is_busy)
+                    || has_first(view)
+                    || self.not_ready(view, &views).is_some()) =>
+            {
+                Place::Later
+            }
             true => Place::Now,
         }
     }
@@ -160,6 +173,12 @@ impl Engine {
             let Some(task) = subject(*act, &entry.act) else {
                 continue;
             };
+            let id = self.board.canonical(&task);
+            let views = self.board.views();
+            let view = views.iter().find(|view| view.id == id);
+            if view.is_some_and(|view| self.rules_of(view).is_off()) {
+                continue;
+            }
             // A yes to another text comes only to the one that has the task.
             if !matches!(entry.act, TaskAct::Give { .. } | TaskAct::Allow { .. }) {
                 continue;

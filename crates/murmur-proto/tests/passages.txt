@@ -44,6 +44,7 @@ session_moved: passes
 settled: passes
 settled: refused
 settled: waits
+taken_back: passes
 task: waits
 team_changed: passes
 team_set: passes

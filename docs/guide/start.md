@@ -71,8 +71,8 @@ machines. If it finds none, it gives you these choices:
 For a new room, do these steps:
 
 1. **Type a name for the room.**
-2. **Type a password** with at least 10 characters. You type it once on each machine that
-   joins.
+2. **Type a password** with at least 10 characters. It is for you, and the same for all your
+   machines and rooms. You type it once on each machine, and after each start of the computer.
 3. **Keep the password in a safe place.** murmur cannot show it again.
 4. **Choose if you want a PIN.** Say no for now, unless your agents run commands without
    asking you.
@@ -81,7 +81,7 @@ Setup then shows the list "Set up your room" and leads you through it. See step 
 
 Good to know:
 
-- The password and the PIN can be your default for later rooms. See `murmur docs rooms`.
+- `murmur docs login` says when murmur asks for the password, and what to do if you forget it.
 - Messages can pass without you only if the room has a PIN. You can set it later with
   `murmur pin set`. `murmur docs security` explains it.
 - A room needs a lead, which gives out the work, and at least one worker. Until then it
@@ -93,7 +93,7 @@ Good to know:
 ## 3. Join from the second machine
 
 1. Install murmur there in the same way. Setup finds the room by itself.
-2. Choose Join, and type the password of the room.
+2. Choose "Log in with your murmur password", and type the password. Then choose the rooms.
 3. Look at the first machine. The new machine appears there by itself.
 
 If setup finds no room, it says which computers did not answer. It then offers the same
@@ -202,7 +202,8 @@ cat password.txt | murmur join home --machine laptop --another --password-stdin
 - `--machine` gives this machine its name in the room. Without it, murmur takes the name in
   the network.
 - `--no-pin` offers no PIN, and `--no-autostart` does not start murmur at login.
-- `--default-password` and `--default-pin` take your defaults. See `murmur docs rooms`.
+- `--default-pin` takes your default PIN. See `murmur docs rooms`.
+- If murmur has a password already, a new room does not need one.
 - `--another` joins one more room without a question, if this machine is in a room already.
 
 Without a terminal, setup never installs Tailscale. It says what to do instead.

@@ -2,6 +2,8 @@
 //! each that waits. `overlays::change` shows what would happen. The page has the
 //! same words in `changes.js`.
 
+pub mod run;
+
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy, PolicySource};
 use murmur_proto::{
@@ -67,21 +69,10 @@ pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
     }
 }
 
-fn wish(info: &ChangeInfo) -> &'static str {
-    match is_run(info) {
-        true => "wants to run a command",
-        false => "asks for a change",
-    }
-}
-
-pub fn is_run(info: &ChangeInfo) -> bool {
-    matches!(info.change, Some(Change::Run { .. }))
-}
-
 /// Such as "api on desk asks for a change".
 pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
     match (wisher_of(info), &info.by) {
-        (Some(who), _) => format!("{} {}", app.words_in(room, &who), wish(info)),
+        (Some(who), _) => format!("{} {}", app.words_in(room, &who), run::wish(info)),
         (_, Author::Human) => "You asked for a change".into(),
         _ => format!("Somebody on {} asks for a change", info.machine),
     }
@@ -171,6 +162,41 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                 false => "murmur asks you before one begins.",
             })
         }
+        Change::Level {
+            project,
+            key,
+            level,
+            ..
+        } => {
+            let now = settings(app, room);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let before = before.map(|one| one.level.preset.word().to_owned());
+            let what = format!("How murmur checks {}", text::clean(key));
+            Facts::new(what, before, level.preset.word()).means(level.preset.about())
+        }
+        Change::Program {
+            project,
+            key,
+            command,
+        } => {
+            let now = settings(app, room);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let word = |command: &Option<String>| match command {
+                Some(command) => text::clean(command).to_string(),
+                None => "nothing".to_owned(),
+            };
+            let before = before.map(|one| word(&one.program));
+            let what = format!(
+                "What agents run before they finish a task of {}",
+                text::clean(key)
+            );
+            Facts::new(what, before, word(command)).means(match command {
+                Some(_) => "murmur looks whether it ended well, and does not run it itself.",
+                None => "Agents then finish tasks without it.",
+            })
+        }
         Change::Plane { address, workspace } => {
             Facts::new("Plane", None, format!("{address}, {workspace}"))
                 .means("Tasks are then read from there and written to it.")
@@ -208,19 +234,7 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
             command,
             folder,
             user,
-        } => {
-            let user = match user.is_empty() {
-                true => "the user that runs murmur".into(),
-                false => text::one_line(user, 60),
-            };
-            let folder = folder.as_deref().unwrap_or("the home folder");
-            let there = format!("as {user}, in {}", text::one_line(folder, 200));
-            let means = format!("{machine} runs exactly this, once. The agent gets what it says.");
-            Facts {
-                command: Some(command.clone()),
-                ..Facts::new(format!("One command on {machine}"), None, there).means(means)
-            }
-        }
+        } => run::facts(machine, command, folder.as_deref(), user),
     }
 }
 
@@ -313,7 +327,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                     match &who {
                         Some(who) => {
                             let named = app.named_in(room, who);
-                            kit::agent_name(ui, &named, font, wish(info));
+                            kit::agent_name(ui, &named, font, run::wish(info));
                         }
                         None => {
                             kit::text(ui, wisher_in(app, room, info), font, None);
@@ -343,7 +357,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
         let is_answering = app.is_answering_change(info.id);
         let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));
         kit::controls(ui, |ui| {
-            let see = match is_run(info) {
+            let see = match run::is_run(info) {
                 true => "Look and allow",
                 false => "See what it does",
             };

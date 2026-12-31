@@ -183,7 +183,7 @@ fn another_machine_is_set_once_it_allows_that() {
     stage.reach("With buttons");
     assert!(changes(&stage).is_empty(), "nobody allowed it yet");
     assert!(stage.shows("Allow your other machines to work on laptop?"));
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write("right");
     stage
         .window

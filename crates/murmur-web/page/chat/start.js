@@ -1,0 +1,5 @@
+// What the page may use of this script, see `chat` in shell.js.
+
+chat.made = {
+  messageList, jumpButton, findBar, openFind, closeFind, toNewest, withMarked, offerNames, nameKey, namesOffered, chipPicture, transfersView, clipboardView, stepClip, copyClip, readText, plainText, paintText, markOfAside,
+};

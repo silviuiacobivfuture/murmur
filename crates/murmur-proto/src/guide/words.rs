@@ -184,7 +184,7 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
                 ),
                 line(
                     format!(
-                        "Setup then starts there and finds the room {room}. Choose Join, and type the password of the room."
+                        "Setup then starts there and finds the room {room}. Choose Join, and type your murmur password."
                     ),
                     None,
                 ),

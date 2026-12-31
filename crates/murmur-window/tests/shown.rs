@@ -4,9 +4,10 @@
 
 mod support;
 
+use eframe::egui::Key;
 use murmur_core::PolicySource;
 use murmur_proto::Lack;
-use support::{board, managed, people, settings, stage::Stage};
+use support::{board, chat, managed, people, settings, stage::Stage};
 
 const LIST: &str = include_str!("shown.txt");
 
@@ -57,6 +58,11 @@ fn open(stage: &mut Stage, screen: &str) {
         "machines" => stage.view("Machines"),
         "machine" => stage.machine("build-box"),
         "settings" => stage.view("Settings"),
+        "talk" | "stopped" => {
+            stage.ctrl(Key::N);
+            stage.write(chat::WITH);
+            stage.key(Key::Enter);
+        }
         other => panic!("no screen is called {other}"),
     }
     stage.settle();
@@ -67,10 +73,15 @@ fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
     for screen in [
         "home", "rooms", "room", "agent", "tasks", "task", "machines", "machine", "settings",
+        "talk", "stopped",
     ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");
-        let mut stage = stage();
+        let mut stage = match screen {
+            "talk" => Stage::new(Some(chat::chat()), (1280.0, 6_000.0)),
+            "stopped" => Stage::new(Some(chat::stopped()), (1280.0, 6_000.0)),
+            _ => stage(),
+        };
         open(&mut stage, screen);
         let absent = texts.into_iter().filter(|text| !stage.shows(text));
         missing.extend(absent.map(|text| format!("{screen} | {text}")));

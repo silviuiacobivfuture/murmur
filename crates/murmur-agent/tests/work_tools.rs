@@ -7,7 +7,8 @@ mod common;
 
 use common::work::{shopping, work};
 use murmur_proto::{
-    ChangeAsk, Failure, NamedAct, Needs, Refused, Request, RoomAsk, Sender, TaskAct, TaskAsk,
+    ChangeAsk, Failure, NamedAct, Needs, Planned, Refused, Request, RoomAsk, Sender, TaskAct,
+    TaskAsk,
 };
 use serde_json::{Value, json};
 
@@ -17,15 +18,22 @@ fn act(request: &Request) -> (&NamedAct, bool) {
             assert_eq!(*from, Sender::Agent("builder".parse().unwrap()));
             (act, *sure)
         }
+        Request::Task(TaskAsk::Plan {
+            task: Planned::New(act),
+            sure,
+            ..
+        }) => (act, *sure),
         other => panic!("{other:?}"),
     }
 }
+
+const TRIED: &str = "Am plătit o comandă de probă și a apărut ca plătită.";
 
 fn good() -> Value {
     json!({
         "title": "Clienții pot plăti cu cardul direct din coș",
         "why": "Mulți renunță la comandă, pentru că pot plăti doar prin transfer.",
-        "done_when": "Un client plătește cu cardul și primește confirmarea.",
+        "done_when": ["Un client plătește cu cardul.", "Clientul primește confirmarea."],
     })
 }
 
@@ -41,6 +49,10 @@ async fn no_tool_can_do_what_needs_the_human() {
         ("tasks", json!({"task": "SHOP-1"})),
         ("task_new", good()),
         (
+            "task_plan",
+            json!({"task": "SHOP-1", "after": ["SHOP-2"], "can_go_wrong": "money"}),
+        ),
+        (
             "task_give",
             json!({"task": "SHOP-1", "to": "api@desk", "note": "x"}),
         ),
@@ -49,6 +61,10 @@ async fn no_tool_can_do_what_needs_the_human() {
             json!({"task": "SHOP-1", "to": "api@desk", "review": true}),
         ),
         ("task_move", json!({"task": "SHOP-1", "to": "accept"})),
+        (
+            "task_move",
+            json!({"task": "SHOP-1", "to": "accept", "tried": [TRIED]}),
+        ),
     ];
     for to in ["waiting", "cannot", "give_back", "later", "to_do", "cancel"] {
         let text = "Lipsesc prețurile de la furnizor.";
@@ -194,6 +210,42 @@ async fn tasks_are_moved_with_what_the_human_reads() {
     fake.state().work.tasks[0].sent = false;
     let (text, _) = client.call("task_move", finished).await;
     assert!(text.contains("not in Plane yet"), "{text}");
+}
+
+#[tokio::test]
+async fn a_reviewer_accepts_with_what_it_tried() {
+    let (fake, mut client) = shopping().await;
+    let accept = |tried: &[&str]| json!({"task": "SHOP-1", "to": "accept", "tried": tried});
+    let (text, failed) = client.call("task_move", accept(&[TRIED])).await;
+    assert!(!failed, "{text}");
+    let proof = TaskAct::Proof {
+        task: "SHOP-1".into(),
+        tried: vec![TRIED.into()],
+        points: Vec::new(),
+        text: None,
+    };
+    assert_eq!(act(&work(&fake)[0]), (&proof, false));
+    // Everybody reads it in Plane.
+    let secret = "Am folosit ghp_abcdefghijklmnopqrstuvwxyz0123456789 pentru plată.";
+    assert!(client.call("task_move", accept(&[secret])).await.1);
+    let mut wrong = accept(&[TRIED]);
+    wrong["to"] = "waiting".into();
+    wrong["text"] = "Magazinul de probă.".into();
+    assert!(client.call("task_move", wrong).await.1);
+    assert_eq!(work(&fake).len(), 1);
+}
+
+/// The points are a list in the text, so that everybody counts the same ones.
+#[tokio::test]
+async fn points_are_written_as_a_list() {
+    let (fake, mut client) = shopping().await;
+    assert!(!client.call("task_new", good()).await.1);
+    let requests = work(&fake);
+    let TaskAct::New { draft, .. } = act(&requests[0]).0 else {
+        panic!("{requests:?}");
+    };
+    let expected = "- Un client plătește cu cardul.\n- Clientul primește confirmarea.";
+    assert_eq!(draft.done_when, expected);
 }
 
 #[tokio::test]

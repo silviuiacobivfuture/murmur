@@ -10,10 +10,10 @@ use std::{
 };
 
 use murmur_client::Client;
-use murmur_proto::{OWN_PROMPT, Request, START_KEY, Secret};
+use murmur_proto::{LoginAsk, OWN_PROMPT, Request, START_KEY, Secret};
 use serde_json::json;
 
-use super::{Desk, PATIENCE, Process, claude, steps::stopped};
+use super::{Desk, PATIENCE, Process, apart, claude, steps::stopped};
 
 const PIN: &str = "4071";
 /// How the summary begins that a hook shows.
@@ -57,14 +57,23 @@ async fn desk() -> Desk {
         new: Some(Secret(PIN.into())),
         password: Some(Secret("correct horse battery".into())),
     };
-    let mut client = Client::connect(&desk.socket()).await.unwrap();
-    client.request(&set).await.unwrap();
+    logged_in(&desk).await.request(&set).await.unwrap();
     human(&desk, Request::AllowStart { allowed: true }).await;
     desk
 }
 
-async fn human(desk: &Desk, request: Request) {
+async fn logged_in(desk: &Desk) -> Client {
     let mut client = Client::connect(&desk.socket()).await.unwrap();
+    let login = Request::Login(LoginAsk::In {
+        password: Secret("correct horse battery".into()),
+        once: true,
+    });
+    client.request(&login).await.unwrap();
+    client
+}
+
+async fn human(desk: &Desk, request: Request) {
+    let mut client = logged_in(desk).await;
     let pin = Secret(PIN.into());
     client.request(&Request::Unlock { pin }).await.unwrap();
     client.request(&request).await.unwrap();
@@ -109,6 +118,9 @@ fn hook(desk: &Desk, claude: &Process, event: &str, key: Option<&str>) -> Comman
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_lead_gets_its_summary_wherever_its_hook_is_stopped() {
+    if !apart::is_outside() {
+        return;
+    }
     if !Path::new("/run/systemd/system").is_dir() {
         // murmur starts none here.
         return;

@@ -20,7 +20,7 @@
 
 .rows .row[aria-disabled] { opacity: .6; }
 .rows .row > .faint { flex-shrink: 9999; }
-.rows .lines > .faint { white-space: normal; }
+.rows .lines > :is(.faint, .medium) { white-space: normal; }
 .two-lines, .cut-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cut-text { -webkit-line-clamp: 6; }
 .section .said { max-height: none; }

@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use common::{shop::*, sync};
 use murmur_engine::{Engine, FlowRoom, LEAD_AWAY, flow};
 use murmur_proto::{
-    Check, Finisher, FlowAgent, FlowRules, Mark, Preset, ProjectFlow, ProjectInfo, RoomSettings,
-    Stage, StuckWhy, Task, TaskAct, TaskPart, TaskState, TaskStep, Turn, Wanted, WorkRole,
+    Check, Finisher, FlowAgent, FlowRules, Level, Mark, Preset, ProjectFlow, ProjectInfo,
+    RoomSettings, Stage, StuckWhy, Task, TaskAct, TaskPart, TaskState, TaskStep, Turn, Wanted,
+    WorkRole,
 };
 
 const HOUR: u64 = 60 * 60 * 1000;
@@ -18,6 +19,8 @@ const NOW: u64 = 100 * DAY;
 
 fn info() -> ProjectInfo {
     ProjectInfo {
+        program: None,
+        level: murmur_proto::Level::default(),
         id: project(),
         key: "SHOP".into(),
         name: "Shop".into(),
@@ -36,7 +39,7 @@ fn room() -> FlowRoom {
     };
     FlowRoom {
         project: info(),
-        rules: FlowRules::of_room(&RoomSettings::default()),
+        rules: FlowRules::default(),
         people: vec![
             person("two@beta", WorkRole::Worker),
             person("eye@beta", WorkRole::Reviewer),
@@ -187,19 +190,24 @@ fn each_task_is_in_one_stage_with_whose_turn_it_is() {
 }
 
 #[test]
-fn the_human_as_finisher_takes_the_place_of_the_review() {
+fn the_human_as_finisher_comes_after_the_review() {
     let settings = RoomSettings {
         finisher: Finisher::Human,
         ..RoomSettings::default()
     };
     let room = FlowRoom {
-        rules: FlowRules::of_room(&settings),
+        rules: FlowRules::new(&Level::default(), settings.finisher, settings.lead_begins),
         ..room()
     };
     assert!(room.rules.has(Check::YouFinish));
-    let flow = flow(room, &[task(1, TaskState::Review, HOUR)], NOW);
+    let mut tried = task(1, TaskState::Review, HOUR);
+    tried.proof.points = vec![murmur_proto::TriedPoint {
+        point: String::new(),
+        tried: "I paid with a card.".into(),
+    }];
+    let flow = flow(room, &[tried, task(2, TaskState::Review, HOUR)], NOW);
     assert_eq!(stage(&flow, Stage::You), ["SHOP-1"]);
-    assert!(flow.stages.iter().all(|one| one.stage != Stage::Review));
+    assert_eq!(stage(&flow, Stage::Review), ["SHOP-2"]);
 }
 
 #[test]

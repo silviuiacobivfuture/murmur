@@ -1,6 +1,10 @@
 //! Asks for the PIN, and sets, changes or removes it. The PIN is held
 //! only while this is open.
 
+mod held;
+
+pub use self::held::{before, hold, of, set_first, take};
+
 use eframe::egui::{Id, Key, TextEdit, Ui};
 use murmur_proto::{EntryId, Failure, NamedChange, Request, Secret};
 
@@ -33,11 +37,13 @@ pub struct PinPrompt {
     current: String,
     new: String,
     repeated: String,
-    /// The room password, for the first PIN.
+    /// The murmur password, for the first PIN.
     password: String,
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
+    /// The password of the room takes the place of the PIN, and sets a new one.
+    is_forgotten: bool,
 }
 
 /// What goes on once the PIN was given or set.
@@ -47,71 +53,6 @@ pub enum Then {
     Propose(NamedChange),
     /// The same for one that waits, in the room with this ID.
     Look(EntryId, String),
-}
-
-/// Asks for the first PIN of the shown room, without which this cannot be done.
-pub fn set_first(overlay: &mut Option<Overlay>, action: Action, request: Request) {
-    if let Some(Overlay::Pin(prompt)) = overlay
-        && let Purpose::First(held) = &mut prompt.purpose
-    {
-        held.push((action, request));
-        return;
-    }
-    let prompt = PinPrompt::new(Purpose::First(vec![(action, request)]));
-    *overlay = Some(Overlay::Pin(prompt));
-}
-
-/// Keeps an action until the PIN is given, and asks for it.
-pub fn hold(overlay: &mut Option<Overlay>, room: Option<String>, action: Action, request: Request) {
-    if let Some(prompt) = of(overlay, room.as_deref())
-        && let Purpose::Unlock(held) = &mut prompt.purpose
-    {
-        held.push((action, request));
-        return;
-    }
-    let mut prompt = PinPrompt::new(Purpose::Unlock(vec![(action, request)]));
-    prompt.room = room;
-    prompt.under = overlay.take().map(Box::new);
-    *overlay = Some(Overlay::Pin(prompt));
-}
-
-/// The open question for the PIN of a room. That of another one can be above
-/// it.
-pub fn of<'a>(overlay: &'a mut Option<Overlay>, room: Option<&str>) -> Option<&'a mut PinPrompt> {
-    let mut next = overlay.as_mut();
-    while let Some(Overlay::Pin(prompt)) = next {
-        if prompt.room.as_deref() == room {
-            return Some(prompt);
-        }
-        next = prompt.under.as_deref_mut();
-    }
-    None
-}
-
-/// Takes that question away. What is above and below it stays.
-pub fn take(overlay: &mut Option<Overlay>, room: Option<&str>) -> Option<PinPrompt> {
-    let Some(Overlay::Pin(mut prompt)) = overlay.take_if(|open| matches!(open, Overlay::Pin(_)))
-    else {
-        return None;
-    };
-    let mut under = prompt.under.take().map(|under| *under);
-    if prompt.room.as_deref() == room {
-        *overlay = under;
-        return Some(prompt);
-    }
-    let found = take(&mut under, room);
-    prompt.under = under.map(Box::new);
-    *overlay = Some(Overlay::Pin(prompt));
-    found
-}
-
-/// Opens a dialog for something that needs the PIN, after asking for it.
-pub fn before(app: &mut App, dialog: Overlay) {
-    app.overlay = Some(if app.model.is_locked() {
-        Overlay::Pin(PinPrompt::unlock().and_then(Then::Open(Box::new(dialog))))
-    } else {
-        dialog
-    });
 }
 
 impl PinPrompt {
@@ -128,6 +69,7 @@ impl PinPrompt {
             failure: None,
             waiting: false,
             focused: false,
+            is_forgotten: false,
         }
     }
 
@@ -221,6 +163,18 @@ impl PinPrompt {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, about, button) = match &self.purpose {
+            Purpose::Unlock(held) if self.is_forgotten && !held.is_empty() => (
+                "Set a new PIN",
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
+                 whole room. What you asked for then happens.",
+                "Set new PIN and go on",
+            ),
+            _ if self.is_forgotten => (
+                "Set a new PIN",
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
+                 whole room.",
+                "Set new PIN",
+            ),
             Purpose::Unlock(held) if held.is_empty() => (
                 "Unlock",
                 "Your own actions then work until the window locks again.",
@@ -234,14 +188,14 @@ impl PinPrompt {
             Purpose::First(_) => (
                 "This needs a PIN first",
                 "More would pass without asking you. Without a PIN, any program that runs on your \
-                 machines could allow that too. Set one, and what you asked for then happens. The \
-                 room password shows that it is you.",
+                 machines could allow that too. Set one, and what you asked for then happens. Your \
+                 murmur password shows that it is you.",
                 "Set PIN and go on",
             ),
             Purpose::Edit(PinChange::Set) => (
                 "Set a PIN",
                 "It applies to the whole room. The window never stores it, so keep it \
-                 somewhere safe. The room password shows that you set it and not a program.",
+                 somewhere safe. Your murmur password shows that you set it and not a program.",
                 "Set PIN",
             ),
             Purpose::Edit(PinChange::Change) => (
@@ -251,7 +205,7 @@ impl PinPrompt {
             ),
             Purpose::Edit(PinChange::Forgot) => (
                 "Set a new PIN",
-                "The room password replaces the PIN that you forgot. The new PIN applies to the \
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
                  whole room.",
                 "Set new PIN",
             ),
@@ -265,7 +219,10 @@ impl PinPrompt {
         let other = self.room.as_deref();
         let title = other.map_or_else(
             || title.to_owned(),
-            |id| format!("Enter the PIN of {}", app.room_called(id)),
+            |id| match self.is_forgotten {
+                true => format!("Set a new PIN for {}", app.room_called(id)),
+                false => format!("Enter the PIN of {}", app.room_called(id)),
+            },
         );
         if super::title(ui, &title) {
             return Next::Close;
@@ -275,14 +232,24 @@ impl PinPrompt {
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
         let (asks_current, asks_new) = match self.purpose {
+            _ if self.is_forgotten => (false, true),
             Purpose::Unlock(_) | Purpose::Edit(PinChange::Remove) => (true, false),
             Purpose::Edit(PinChange::Change) => (true, true),
             Purpose::First(_) | Purpose::Edit(PinChange::Set | PinChange::Forgot) => (false, true),
         };
-        // Who was invited to this room has none.
-        let mut rooms = app.model.status.iter().flat_map(|status| &status.rooms);
-        let asks_password =
-            asks_new && !asks_current && !rooms.any(|one| one.is_shown && !one.is_own);
+        // Who was only invited may have none.
+        let status = app.model.status.as_ref();
+        let mut rooms = status.iter().flat_map(|status| &status.rooms);
+        let is_theirs = rooms.any(|one| {
+            let is_meant = match other {
+                Some(id) => one.id == id,
+                None => one.is_shown,
+            };
+            is_meant && !one.is_own
+        });
+        let login = status.and_then(|status| status.login.as_ref());
+        let has_password = !is_theirs || login.is_some_and(|login| login.has_password);
+        let asks_password = asks_new && !asks_current && has_password;
         for (shown, name, hint, value) in [
             (
                 asks_current,
@@ -293,7 +260,7 @@ impl PinPrompt {
             (
                 asks_password,
                 "password",
-                "Room password",
+                "Murmur password",
                 &mut self.password,
             ),
             (asks_new, "new", "New PIN", &mut self.new),
@@ -310,7 +277,7 @@ impl PinPrompt {
         let missing = if self.waiting {
             Some("Checking the PIN")
         } else if asks_password && self.password.is_empty() {
-            Some("Enter the room password first")
+            Some("Enter your murmur password first")
         } else if (asks_current && self.current.is_empty()) || (asks_new && self.new.is_empty()) {
             Some("Enter the PIN first")
         } else if asks_new && self.new != self.repeated {
@@ -321,6 +288,16 @@ impl PinPrompt {
         if asks_new && !self.repeated.is_empty() && self.new != self.repeated {
             let differ = "The two new PINs differ";
             kit::text(ui, differ, theme::regular(theme::SMALL), Some(Tone::Warn));
+        }
+        if asks_current {
+            let guest = is_theirs
+                .then_some("Only the owner of a room knows its password, which this needs");
+            let forgot = Button::new("Forgot the PIN?").small();
+            let blocked = guest.or(self.waiting.then_some("Checking the PIN"));
+            if ui.add(forgot.blocked(blocked)).clicked() {
+                (self.is_forgotten, self.failure, self.focused) = (true, None, false);
+                self.current.clear();
+            }
         }
         ui.add_space(4.0);
         let mut next = Next::Stay;
@@ -347,9 +324,12 @@ impl PinPrompt {
         self.repeated.clear();
         self.failure = None;
         let (action, request) = match self.purpose {
-            Purpose::Unlock(_) => (Action::Unlock, Request::Unlock { pin: current }),
-            Purpose::First(_) | Purpose::Edit(_) => {
+            Purpose::Unlock(_) if !self.is_forgotten => {
+                (Action::Unlock, Request::Unlock { pin: current })
+            }
+            _ => {
                 let change = match self.purpose {
+                    _ if self.is_forgotten => PinChange::Forgot,
                     Purpose::Edit(change) => change,
                     _ => PinChange::Set,
                 };
@@ -375,7 +355,9 @@ impl PinPrompt {
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    let fields = ["current", "new", "repeated", "password", "room", "code"];
+    let fields = [
+        "current", "new", "repeated", "password", "room", "code", "login",
+    ];
     let start = Id::unique((
         "field",
         Id::unique(("checked", super::new_agent_allow::SECRET)),

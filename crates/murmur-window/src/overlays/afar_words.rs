@@ -93,7 +93,7 @@ impl AfarEdit {
                 plain("Largest file that comes by itself, in MB"),
             ],
             What::Terminal => vec![plain("Program, such as kitty")],
-            What::Net(_) if self.is_this => vec![secret("Room password")],
+            What::Net(_) if self.is_this => vec![secret("Murmur password")],
             What::Net(_) => Vec::new(),
         }
     }

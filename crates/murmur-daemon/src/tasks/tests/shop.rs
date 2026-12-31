@@ -1,6 +1,6 @@
 //! Two machines with agents and a project.
 
-use super::{super::give, *};
+use super::{super::agent_ref, *};
 
 pub(super) fn project() -> PlaneId {
     PlaneId("11111111-0000-4000-8000-000000000001".into())
@@ -25,7 +25,7 @@ pub(super) fn change(machine: &Machine, change: Change) {
 fn set_up(machine: &Machine, agents: &[(&str, &[WorkRole])], project: &PlaneId) {
     for (agent, roles) in agents {
         let address = agent.parse().unwrap();
-        let agent = |engine: &mut Engine| give::agent_ref(engine, &address);
+        let agent = |engine: &mut Engine| agent_ref(engine, &address);
         let agent = machine.hub.update(agent).unwrap();
         let patch = RoomPatch {
             roles: vec![AgentRoles {

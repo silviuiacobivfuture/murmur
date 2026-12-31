@@ -378,7 +378,8 @@ async fn the_suggested_name_avoids_names_in_the_room() {
     world.stdin("right one\n");
     let line = ["join", "--password-stdin", "--through", "100.64.0.9:47800"];
     assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 0);
-    assert!(matches!(&world.changes()[0],
+    // It asked for the group of the machines first, which this one is too old for.
+    assert!(matches!(&world.changes()[1],
         Request::Join { machine, .. } if machine.as_str() == "desk"));
 }
 
@@ -389,6 +390,6 @@ async fn an_address_without_a_port_uses_the_usual_one() {
     world.stdin("right one\n");
     let line = ["join", "--password-stdin", "--through", "100.64.0.9"];
     assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 0);
-    assert!(matches!(&world.changes()[0],
+    assert!(matches!(&world.changes()[1],
         Request::Join { through, .. } if through.to_string() == "100.64.0.9:47800"));
 }

@@ -8,12 +8,14 @@
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, Task, TaskAct, TaskDraft, TaskEntry,
-    TaskPart, TaskState,
+    AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, TaskAct, TaskDraft, TaskEntry, TaskPart,
+    TaskProgram, TaskState, TriedPoint,
 };
 
 use super::{
     people::People,
+    plan::Plan,
+    proof::paired,
     text::{Did, note, task_text, text_mark},
 };
 use crate::members::Moment;
@@ -61,17 +63,32 @@ pub(super) struct Fold {
     pub(super) begun: BTreeSet<EntryId>,
     pub(super) rounds: u8,
     pub(super) result: String,
+    /// What its worker said about its own check.
+    pub(super) checked: String,
+    /// What its reviewer tried since it came into review, and for which text.
+    pub(super) tried: Vec<TriedPoint>,
+    pub(super) tried_for: Option<String>,
     pub(super) waits: Option<String>,
     /// The text it has now, as `text_mark` tells it.
     pub(super) seen: String,
     /// The Human let agents work by these texts, whoever wrote them.
     pub(super) allowed: BTreeSet<String>,
+    /// The same for risky work, knowing what can go wrong.
+    pub(super) cared: BTreeSet<String>,
+    /// Goals, order, and what can go wrong.
+    pub(super) plan: Plan,
+    /// When somebody made it with murmur, as far as that is known.
+    pub(super) made: Option<u64>,
     /// An agent created it, and may change its text and cancel it.
     pub(super) by_agent: bool,
     /// The last `Give`, which its message replies to.
     pub(super) given: Option<EntryId>,
     pub(super) steps: Vec<Step>,
     pub(super) since: u64,
+    /// The last act that counted, in the order of all entries.
+    pub(super) latest: Option<Moment>,
+    /// What murmur saw of the command of the project before it was finished.
+    pub(super) program: Option<TaskProgram>,
     /// When it was last opened again after it was done. Only for display, since some
     /// machines may have deleted what was before.
     pub(super) reopened: Option<u64>,
@@ -144,6 +161,7 @@ impl Fold {
         self.last = Some(id);
         self.counted.insert(id);
         self.since = at.0.millis;
+        self.latest = Some(at);
         self.steps.push(Step {
             at: at.0.millis,
             by: actor,
@@ -172,8 +190,13 @@ impl Fold {
         }
         let is_worker = self.worker.as_ref() == Some(actor);
         // Only the machine of its worker can know that a task reached it.
-        if is_worker && matches!(entry.act, TaskAct::Begin { .. }) {
+        if is_worker && matches!(entry.act, TaskAct::Begin { .. } | TaskAct::Checked { .. }) {
             parts.push(TaskPart::Murmur);
+        }
+        if entry.free {
+            use TaskPart::{Lead, Murmur, Reviewer, Worker};
+            parts.extend([Worker, Reviewer, Lead, Murmur]);
+            return parts;
         }
         // What murmur does in the name of an agent is never its work or review.
         if !entry.murmur {
@@ -191,9 +214,10 @@ impl Fold {
     fn fits(&self, entry: &TaskEntry, at: Moment, part: Option<TaskPart>, people: &People) -> bool {
         let is_human = part == Some(TaskPart::Human);
         match &entry.act {
-            TaskAct::Review { by, .. } => !self.has_worked(&people.present(by, at)),
+            TaskAct::Review { by, .. } => entry.free || !self.has_worked(&people.present(by, at)),
             TaskAct::Accept { .. } => {
                 is_human
+                    || entry.free
                     || (self.rounds < REVIEW_ROUNDS
                         && self
                             .reviewer
@@ -202,12 +226,15 @@ impl Fold {
             }
             TaskAct::GiveBack { .. } => {
                 is_human
+                    || entry.free
                     || self
                         .reviewer
                         .as_ref()
                         .is_some_and(|one| !self.has_worked(one))
             }
             TaskAct::Cancel { .. } | TaskAct::Edit { .. } => is_human || self.by_agent,
+            TaskAct::Follow { .. } => self.plan.is_goal,
+            TaskAct::Risk { risk, .. } => is_human || !self.plan.is_lowered_by(*risk),
             _ => true,
         }
     }
@@ -236,18 +263,32 @@ impl Fold {
         // Anything but a remark about it ends what it waited for.
         let is_remark = matches!(
             entry.act,
-            TaskAct::Review { .. } | TaskAct::Allow { .. } | TaskAct::Carried { .. }
+            TaskAct::Review { .. }
+                | TaskAct::Allow { .. }
+                | TaskAct::Carried { .. }
+                | TaskAct::Plan { .. }
+                | TaskAct::Risk { .. }
+                | TaskAct::Checked { .. }
         );
         if !is_remark {
             self.waits = None;
+        }
+        // Whoever looks at a finished one still sees why it is.
+        if to != TaskState::Done && (to != TaskState::Review || from != to) {
+            self.tried.clear();
         }
         match &entry.act {
             TaskAct::New { project, draft, .. } => {
                 self.write(draft);
                 self.project.clone_from(project);
                 self.by_agent = matches!(entry.by, Author::Agent(_));
+                self.made = Some(at.0.millis);
+                self.care_for_own(is_human);
             }
-            TaskAct::Edit { draft, .. } => self.write(draft),
+            TaskAct::Edit { draft, .. } => {
+                self.write(draft);
+                self.care_for_own(is_human);
+            }
             TaskAct::Give { to, .. } => {
                 let worker = people.present(to, at);
                 if self.reviewer.as_ref() == Some(&worker) {
@@ -257,7 +298,17 @@ impl Fold {
                 self.given = Some(id);
                 self.allow(entry, is_human);
             }
+            TaskAct::Checked {
+                command, passed, ..
+            } => {
+                self.program = Some(TaskProgram {
+                    command: command.clone(),
+                    passed: *passed,
+                    at: at.0.millis,
+                });
+            }
             TaskAct::Begin { .. } => {
+                self.program = None;
                 self.worked.extend(self.worker.clone());
                 self.begun.insert(id);
             }
@@ -266,12 +317,16 @@ impl Fold {
             } => {
                 // The Human can finish what never was begun by murmur.
                 self.worked.extend(self.worker.clone());
+                checked.trim().clone_into(&mut self.checked);
                 self.result = match checked.trim() {
                     "" => result.trim().to_owned(),
                     checked => format!("{}\n\nChecked: {checked}", result.trim()),
                 };
             }
-            TaskAct::GiveBack { .. } => self.rounds = self.rounds.saturating_add(1),
+            TaskAct::GiveBack { .. } => {
+                self.program = None;
+                self.rounds = self.rounds.saturating_add(1);
+            }
             TaskAct::Wait { what, .. } => {
                 self.waits = Some(what.trim().to_owned()).filter(|what| !what.is_empty());
             }
@@ -293,7 +348,26 @@ impl Fold {
                 self.waits = Some(format!("{CLEARER}{}", what.trim()));
             }
             TaskAct::Allow { .. } => self.allow(entry, true),
+            TaskAct::Proof {
+                tried,
+                points,
+                text,
+                ..
+            } => {
+                self.tried = paired(tried, points);
+                self.tried_for.clone_from(text);
+            }
+            TaskAct::Plan { .. } => self.plan.take(&entry.act),
+            TaskAct::Risk { risk, .. } => {
+                // What the Human allowed before, they allowed without knowing this.
+                if !is_human && self.plan.risk != Some(*risk) && risk.is_risky() {
+                    self.cared.clear();
+                }
+                self.plan.take(&entry.act);
+                self.care_for_own(is_human);
+            }
             TaskAct::Accept { .. }
+            | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }
             | TaskAct::PutAway { .. } => {}
@@ -306,72 +380,16 @@ impl Fold {
         self.seen = text_mark(&self.title, &self.text);
     }
 
-    /// An entry that does not say for which text allows none.
-    fn allow(&mut self, entry: &TaskEntry, is_human: bool) {
-        self.allowed.extend(entry.text.clone().filter(|_| is_human));
+    /// Everybody who worked on it, or has it now.
+    pub(super) fn workers(&self) -> impl Iterator<Item = &AgentRef> {
+        self.worked.iter().chain(&self.worker)
     }
 
-    /// The Human allowed another text than it has now.
-    pub(super) fn is_rewritten(&self) -> bool {
-        !self.allowed.is_empty() && !self.allowed.contains(&self.seen)
-    }
-
-    /// A task that was closed begins anew. What was before may be deleted by now
-    /// on some machines, so nothing may depend on it.
-    fn reopen(&mut self, from: TaskState, at: u64) {
-        let is_back = from == TaskState::Done;
-        *self = Self {
-            reopened: is_back.then_some(at).or(self.reopened),
-            state: self.state,
-            last: self.last,
-            title: std::mem::take(&mut self.title),
-            text: std::mem::take(&mut self.text),
-            seen: std::mem::take(&mut self.seen),
-            project: self.project.take(),
-            counted: std::mem::take(&mut self.counted),
-            ..Self::default()
-        };
-    }
-
-    /// Somebody moved it in Plane.
-    fn moved(&mut self, to: TaskState, at: u64) {
-        if let Some(from) = self.state.filter(|from| !from.is_open() && to.is_open()) {
-            self.reopen(from, at);
+    /// What its reviewer tried, if the text is still the same.
+    pub(super) fn proof(&self) -> &[TriedPoint] {
+        match self.tried_for.as_ref() == Some(&self.seen) {
+            true => &self.tried,
+            false => &[],
         }
-        if matches!(to, TaskState::ToDo | TaskState::Later) {
-            self.worker = None;
-            self.given = None;
-        }
-        self.waits = None;
-        self.state = Some(to);
-        self.since = at;
-        self.steps.push(Step {
-            at,
-            by: None,
-            part: TaskPart::Human,
-            state: to,
-            note: "In Plane".into(),
-            did: Did::Moved,
-        });
-    }
-
-    /// Takes over what Plane says. It counts for everything but the agents.
-    pub(super) fn meet(&mut self, plane: &Task) {
-        let state = plane.info.state;
-        match self.state {
-            Some(known) if known != state => self.moved(state, plane.info.since),
-            Some(_) => {}
-            None => {
-                self.state = Some(state);
-                self.since = plane.info.since;
-            }
-        }
-        self.title.clone_from(&plane.info.title);
-        self.text.clone_from(&plane.text);
-        // A long text is cut here, but not for whoever asked Plane.
-        self.seen = match plane.info.seen.as_str() {
-            "" => text_mark(&self.title, &self.text),
-            seen => seen.to_owned(),
-        };
     }
 }

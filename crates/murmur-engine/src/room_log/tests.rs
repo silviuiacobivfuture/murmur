@@ -138,3 +138,57 @@ fn a_thousand_orders_end_the_same() {
         dice = order;
     }
 }
+
+/// Logs from before the levels have no word about them, and their projects stay as they
+/// were.
+#[test]
+fn a_project_from_before_the_levels_is_light() {
+    use murmur_proto::{Level, PlaneId, Preset, ProjectRef};
+    let shop = PlaneId("p1".into());
+    let mut log = RoomLog::default();
+    let mut at = 0;
+    let mut allow = |log: &mut RoomLog, change: Change| {
+        let author = MachineId([1; 32]);
+        let mut learn = |step| {
+            at += 1;
+            let time = Timestamp {
+                millis: at,
+                counter: 0,
+            };
+            log.learn((time, author, at), at, step);
+            EntryId {
+                author,
+                sequence: at,
+            }
+        };
+        let request = learn(Step::Asked {
+            by: Author::Human,
+            why: String::new(),
+            change: Wish::Now(change),
+        });
+        learn(Step::Answered {
+            request,
+            allow: true,
+            members: Vec::new(),
+        });
+    };
+    let project = Some(ProjectRef {
+        id: shop.clone(),
+        key: "SHOP".into(),
+        review: None,
+    });
+    let agent = agent(&mut 5);
+    allow(&mut log, Change::Work { agent, project });
+    assert_eq!(log.state().level_of(&shop), Level::of(Preset::Light));
+    assert!(!log.state().is_new_project(&shop));
+    let set = |preset, first| Change::Level {
+        project: shop.clone(),
+        key: "SHOP".into(),
+        level: Level::of(preset),
+        first,
+    };
+    // Another machine that did not know the first word of the Human yet.
+    allow(&mut log, set(Preset::Off, false));
+    allow(&mut log, set(Preset::Normal, true));
+    assert_eq!(log.state().level_of(&shop), Level::of(Preset::Off));
+}

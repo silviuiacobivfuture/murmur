@@ -69,10 +69,10 @@ fn a_room_is_created_after_everything_is_right() {
     fill(&mut stage, "Name of the room", "office");
     shows(&stage, &["Another room is already called office"]);
     stage.reach("Use office-2");
-    fill(&mut stage, "New password", "short");
+    fill(&mut stage, "New murmur password", "short");
     shows(&stage, &["At least 10 characters"]);
     assert!(!enabled(&stage, "Create"));
-    fill(&mut stage, "New password", "short enough");
+    fill(&mut stage, "New murmur password", "short enough");
     fill(&mut stage, "The same again", "short enough");
     stage.click("Create");
     let expected = Request::CreateRoom {
@@ -132,7 +132,7 @@ fn a_found_room_is_joined_with_its_password() {
     stage.wait_for("workshop");
     shows(&stage, &["on attic", "I have an invitation"]);
     assert!(!enabled(&stage, "Join"));
-    fill(&mut stage, "Password of the room", "the password");
+    fill(&mut stage, "Murmur password there", "the password");
     stage.click("Join");
     let joined = stage.seen().into_iter().find_map(|one| match one {
         Request::Join { through, room, .. } => Some((through.to_string(), room)),
@@ -239,7 +239,7 @@ fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
             .count()
     };
     assert_eq!(policies(&stage), 1);
-    fill(&mut stage, "Room password", support::data::PASSWORD);
+    fill(&mut stage, "Murmur password", support::data::PASSWORD);
     fill(&mut stage, "New PIN", "1234");
     fill(&mut stage, "New PIN again", "1234");
     stage.reach("Set PIN and go on");

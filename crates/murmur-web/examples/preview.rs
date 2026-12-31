@@ -86,6 +86,9 @@ async fn main() {
                 common::twins::twins(&mut world.lock().unwrap());
                 activity = Activity::HistoryChanged;
             }
+            chat if common::chat::play(chat, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "work" => {
                 let mut world = world.lock().unwrap();
@@ -107,7 +110,7 @@ async fn main() {
                 world.lock().unwrap().work.refuse = Some(failure);
             }
             "work-answer" => world.lock().unwrap().work.refuse = None,
-            "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
+            "progress" => activity = Activity::Moved(common::chat::transfer(41_000_000)),
             "problem" => {
                 activity = Activity::Problem(Failure {
                     code: "net.unreachable".into(),

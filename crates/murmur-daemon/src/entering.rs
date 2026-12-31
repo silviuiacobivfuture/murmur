@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use murmur_core::Label;
-use murmur_proto::Invitation;
+use murmur_proto::{Invitation, Secret};
 
 use crate::{
     DaemonError, asks,
     defaults::Protection,
     house::{House, Room},
-    join, main_role,
+    join, main_role, own,
 };
 
 pub(crate) async fn create(
@@ -27,13 +27,14 @@ pub(crate) async fn create(
     let entered = house.enter(another, create).await?;
     // The room is there. If the page cannot start, the Human is told.
     let _ = main_role::begin(house, &entered.hub).await;
+    own::entered(house).await?;
     Ok(entered)
 }
 
-/// With what checks the password of the room, if a machine of this Human brings this one.
+/// With what it takes along, if it goes into a room of this Human.
 pub(crate) async fn accept(
     house: &House,
-    invitation: (Invitation, Option<Vec<u8>>),
+    invitation: (Invitation, Option<join::Brought>),
     machine: Label,
     another: bool,
 ) -> Result<Arc<Room>, DaemonError> {
@@ -41,5 +42,24 @@ pub(crate) async fn accept(
         let known = known.into_iter().map(|(id, _)| id).collect();
         join::accept(&room.hub, &room.net, invitation, machine, known).await
     };
-    house.enter(another, accept).await
+    let entered = house.enter(another, accept).await?;
+    own::entered(house).await?;
+    Ok(entered)
+}
+
+/// Joins a room of the same Human.
+pub(crate) async fn join(
+    house: &House,
+    to: join::Destination,
+    machine: Label,
+    password: Secret,
+    another: bool,
+) -> Result<Arc<Room>, DaemonError> {
+    let join = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
+        let known = known.into_iter().map(|(id, _)| id).collect();
+        join::join(&room.hub, &room.net, to, machine, password, known).await
+    };
+    let entered = house.enter(another, join).await?;
+    own::entered(house).await?;
+    Ok(entered)
 }

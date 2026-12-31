@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, main_role, nets, phones, preview, route,
+    invite, join, login, main_role, messages, nets, own, phones, preview, route,
     shared::{self, POPUPS},
     ssh, start,
     status::status,
@@ -49,7 +49,7 @@ pub(crate) async fn handle(
 ) -> Result<(Reply, After), DaemonError> {
     let Room { hub, net, .. } = &**room;
     let reply = match request {
-        Request::Status => Reply::Status(status(house, hub)?),
+        Request::Status => Reply::Status(login::seen(status(house, hub)?, &by)),
         Request::CreateRoom {
             room: name,
             machine,
@@ -77,18 +77,14 @@ pub(crate) async fn handle(
             another,
         } => {
             let to = join::Destination { through, room };
-            let join = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
-                let known = known.into_iter().map(|(id, _)| id).collect();
-                join::join(&room.hub, &room.net, to, machine, password, known).await
-            };
-            let entered = house.enter(another, join).await?;
+            let entered = entering::join(house, to, machine, password, another).await?;
             return Ok((Reply::Done, After::Entered(entered)));
         }
         Request::Invite {
             human,
             owner,
             password,
-        } => invite::create(room, human, owner, password).await?,
+        } => invite::create(house, room, human, owner, password).await?,
         Request::CancelInvitation { human } => {
             invite::cancel(hub, &human)?;
             Reply::Done
@@ -114,9 +110,11 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.remove_human(&human, now()))?;
             Reply::Done
         }
-        secret @ (Request::ChangePassword { .. }
-        | Request::SetPin { .. }
-        | Request::ResetPin { .. }) => {
+        Request::ChangePassword { password, current } => {
+            own::password::change(&house.shared()?, current, password).await?;
+            Reply::Done
+        }
+        secret @ (Request::SetPin { .. } | Request::ResetPin { .. }) => {
             guard::change(house, hub, secret).await?;
             Reply::Done
         }
@@ -380,9 +378,12 @@ pub(crate) async fn handle(
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),
+        Request::Messages(ask) => messages::handle(hub, ask)?,
+        Request::Transfers(ask) => messages::transfers(hub, &ask)?,
         Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
+        Request::Login(ask) => own::handle(&house.shared()?, ask).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

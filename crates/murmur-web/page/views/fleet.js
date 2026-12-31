@@ -20,20 +20,6 @@ function updateButton(machine) {
   });
 }
 
-// The version of a machine, and how its update went.
-function versionOf(machine) {
-  if (!machine.facts) return machine.online ? word('murmur 0.1.1 or older', 'small warn') : null;
-  const version = `murmur ${oneLine(machine.facts.version, 40)}`;
-  const update = updateOf(machine);
-  if (update === 'running') return word(`${version}, updating`, 'small accent');
-  if (update === 'current') return word(`${version}, the newest`, 'small good');
-  if (update && update.failed) {
-    const { message, why, fix } = update.failed;
-    return word(`${version}. Update failed: ${oneLine(message, 120)}`, 'small bad', clean(`${message}\n${why}\n${fix}`));
-  }
-  return word(version, 'small soft');
-}
-
 const subagentsOf = (machine, agent) => {
   const facts = factsOf(machine);
   return (facts && facts.subagents[agent]) || [];
@@ -47,7 +33,7 @@ const startAgent = () => withScript(agentScript, ({ openNewAgent }) => openNewAg
 const subagentSummary = (list) => countBy(list.map((one) => oneLine(one.kind, 40)))
   .map(([kind, count]) => `${count} ${kind}`).join(', ');
 
-const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
+const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this machine and asks for your murmur password.';
 
 const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
   icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',

@@ -7,6 +7,7 @@ pub mod afar;
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+pub mod chat;
 #[path = "../../../murmur-web/tests/common/crowd.rs"]
 pub mod crowd;
 pub mod data;
@@ -17,6 +18,7 @@ pub mod guided;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
+mod machine_page;
 #[path = "../../../murmur-web/tests/common/machines.rs"]
 pub mod machines;
 #[path = "../../../murmur-web/tests/common/managed.rs"]
@@ -44,10 +46,8 @@ use std::{
 };
 
 use murmur_client::{Lines, Listener, Stream};
-use murmur_core::Policy;
 use murmur_proto::{
-    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, SshAsk,
-    Status, TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SshAsk, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -68,6 +68,7 @@ pub struct State {
     pub work: work::Work,
     /// What new rooms can begin with.
     pub defaults: defaults::Kept,
+    pub login: guard::Login,
     /// How often a task was given back.
     pub rounds: u8,
     /// Who gets a message without an address.
@@ -245,6 +246,9 @@ impl State {
             Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
         }
+        if let Some(reply) = self.login.answer(request) {
+            return reply;
+        }
         if let Request::Unlock { pin } = request {
             *unlocked = self.pin.as_ref() == Some(&pin.0);
             return if *unlocked {
@@ -316,24 +320,8 @@ impl State {
             Request::Decide { message, .. } => {
                 self.status.approvals.retain(|item| item.id != *message);
             }
-            Request::SetPolicy {
-                scope: Scope::Agent(address),
-                policy,
-            } => {
-                for machine in self.status.machines.iter_mut().filter(|m| m.online) {
-                    let here = machine.name == address.machine;
-                    for agent in &mut machine.agents {
-                        if here && agent.name == address.agent {
-                            agent.policy = Policy::resolve(*policy, None);
-                        }
-                    }
-                }
-            }
-            Request::RenameMachine { machine, name } => {
-                let mut machines = self.status.machines.iter_mut();
-                if let Some(known) = machines.find(|one| one.name == *machine) {
-                    known.name = name.clone();
-                }
+            Request::SetPolicy { .. } | Request::RenameMachine { .. } => {
+                machine_page::change(request, &mut self.status);
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
                 if let Some(guide) = &mut self.status.guide {
@@ -343,7 +331,11 @@ impl State {
             _ if crowd::is_move(request) => {
                 return crowd::answer(request, &mut self.status).unwrap_or(Reply::Done);
             }
-            Request::Start(_) | Request::Subagents(_) | Request::Control(_) | Request::Ssh(_) => {
+            Request::Start(_)
+            | Request::Subagents(_)
+            | Request::Control(_)
+            | Request::Context(_)
+            | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
@@ -383,6 +375,9 @@ impl State {
                 };
             }
             _ => {
+                if let Some(reply) = chat::answer(request, self) {
+                    return reply;
+                }
                 if let Some(reply) = managed::answer(request, &mut self.status) {
                     return reply;
                 }
@@ -391,8 +386,4 @@ impl State {
         }
         Reply::Done
     }
-}
-
-pub fn attachment(name: &str) -> Attachment {
-    data::file(name, 1_000)
 }

@@ -93,7 +93,7 @@ function permitView(sheet) {
   const asks = sheet.needsPassword || own.some((machine) => !machine.is_this && names.includes(machine.name) && isNew(machine));
   const isDone = !sheet.anyFolder && names.every((name) => sheet.parts.every((part) => isPermitted(sheet, name, part)));
   const reason = blocked() || (guest() && 'Only possible in a room of yours') || (sheet.asking && 'Wait a moment') || (!sheet.known && 'What it opens is not shown yet')
-    || (!sheet.parts.length && 'Choose at least one part') || (isDone && 'All of this is allowed already') || (asks && !sheet.password && 'Enter the room password first') || null;
+    || (!sheet.parts.length && 'Choose at least one part') || (isDone && 'All of this is allowed already') || (asks && !sheet.password && 'Enter your murmur password first') || null;
   sheet.submit = () => { if (!reason) sendPermit(sheet, names); };
   const set = (change) => {
     Object.assign(sheet, change);
@@ -116,7 +116,7 @@ function permitView(sheet) {
       sheet.known && h('div', { key: 'parts', class: 'lines', role: 'group', 'aria-label': 'What they may do' }, PERMIT_PARTS.map(offer)),
       sheet.parts.includes('starts') && [h('p', { key: 'where', class: 'medium' }, 'Where new agents can start'),
         segmented('Where new agents can start', [[false, null, 'Where they worked before'], [true, null, 'In every folder']], sheet.anyFolder, (anyFolder) => set({ anyFolder }))],
-      asks && checkedField('permit-password', 'Room password', sheet.password, (value) => { sheet.password = value; },
+      asks && checkedField('permit-password', 'Murmur password', sheet.password, (value) => { sheet.password = value; },
         { type: 'password', autocomplete: 'off', help: 'Another machine wants it, because only you know it.' }),
       sheet.closed.map(({ name, what, failure }) => h('div', { key: `${name} ${what}`, class: 'lines', role: 'alert' },
         h('p', { class: 'medium warn' }, `${what} is not open on ${name}`), failureLines(failure))),

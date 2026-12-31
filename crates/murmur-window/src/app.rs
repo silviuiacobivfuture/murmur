@@ -28,9 +28,12 @@ use crate::{
     overlays::Overlay,
     place::{Place, Spot},
     prefs::Prefs,
+    reads::Reads,
     results::Pending,
     router::Router,
-    shell, text, theme,
+    shell, text,
+    texts::Texts,
+    theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
     work::Work,
 };
@@ -64,6 +67,8 @@ pub struct App {
     pub(crate) width: f32,
     /// What was noted last for the next time the window opens.
     pub(crate) place: Place,
+    /// What was read in each conversation, in every room.
+    pub(crate) reads: Reads,
     pub(crate) overlay: Option<Overlay>,
     pub(crate) prefs: Prefs,
     pub(crate) options: Options,
@@ -73,6 +78,7 @@ pub struct App {
     pub(crate) work: Work,
     pub(crate) machines: Machines,
     pub(crate) board: Board,
+    pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
     pub(crate) moving: Moving,
@@ -98,9 +104,10 @@ impl App {
         let place = Place::load(kept);
         let talk = place.open(&mut elsewhere);
         let router = kept.map(Router::load).unwrap_or_default();
+        let texts = kept.map(Texts::take).unwrap_or_default();
         let room = place.room.clone();
         Ok(Self {
-            link: Link::start(options.socket.clone(), room.clone(), ctx.clone())?,
+            link: Link::start(&options, room.clone(), ctx.clone())?,
             room,
             entered: None,
             elsewhere,
@@ -123,6 +130,7 @@ impl App {
             managing: Managing::default(),
             width: 0.0,
             place,
+            reads: Reads::load(kept),
             overlay: None,
             prefs,
             options,
@@ -132,6 +140,7 @@ impl App {
             work: Work::default(),
             machines: Machines::default(),
             board: Board::default(),
+            texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
             moving: Moving::default(),
@@ -180,6 +189,7 @@ impl App {
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
             self.note_room();
+            self.note_visit();
             cards::settle(self);
         }
         self.guard_work();
@@ -228,6 +238,7 @@ impl App {
     /// new name.
     fn renamed(&mut self, renames: &Renames) {
         self.talk.renamed(renames);
+        self.reads.renamed(&self.here(), renames);
         self.work_renamed(renames);
         let here = self.here();
         for spot in self.recent.iter_mut().filter(|spot| spot.room == here) {
@@ -237,7 +248,7 @@ impl App {
             overlay.renamed(renames);
         }
         for action in self.pending.values_mut() {
-            if let Action::Send(recipient) = &mut action.action {
+            if let Action::Send(recipient) | Action::Reword(recipient) = &mut action.action {
                 *recipient = renames.recipient(recipient);
             }
         }
@@ -271,6 +282,9 @@ impl App {
         }
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
+        if let Some(copy) = self.talk.copy.take() {
+            ui.ctx().copy_text(copy);
+        }
         self.typing = ui.ctx().text_edit_focused();
         self.note_recent();
         self.note_place();
@@ -333,16 +347,6 @@ impl App {
                     ),
                 },
             );
-        }
-    }
-
-    /// Closes the window, unless that would lose a message.
-    pub(crate) fn close(&mut self, ctx: &egui::Context) {
-        match self.unsent() {
-            // A floating window comes and goes with one key. It keeps them.
-            _ if self.chrome.is_floating() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            0 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            count => self.overlay = Some(Overlay::discard(count)),
         }
     }
 }

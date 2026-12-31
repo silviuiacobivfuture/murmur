@@ -156,7 +156,12 @@ async fn decide(Decision { subject, allow }: Decision, rooms: Rooms) {
     };
     let answer = async { connect(&room).await?.request(&request).await };
     if let Err::<_, ClientError>(error) = answer.await {
+        let failure = error.failure();
+        if failure.code == "login.needed" {
+            // The window asks for the password, and then this one is logged in too.
+            super::again(&["ui", "--notify"]);
+        }
         // With a PIN the notification cannot allow anything, and says so.
-        tokio::task::spawn_blocking(move || show_problem(error.failure()));
+        tokio::task::spawn_blocking(move || show_problem(failure));
     }
 }

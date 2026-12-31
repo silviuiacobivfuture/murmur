@@ -7,7 +7,7 @@ mod common;
 use common::{memory::Memory, shop::*, *};
 use murmur_core::{Entry, VersionVector};
 use murmur_engine::{Engine, Retention};
-use murmur_proto::{Author, TaskAct, TaskId, TaskState};
+use murmur_proto::{Author, Level, Preset, Risk, TaskAct, TaskId, TaskState};
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
 
@@ -22,15 +22,37 @@ impl Dice {
     }
 }
 
-fn any_act(dice: &mut Dice, task: TaskId) -> TaskAct {
+fn any_act(dice: &mut Dice, task: TaskId, other: TaskId) -> TaskAct {
     let why = || "x".to_owned();
     let to = agent(2, ["two", "eye"][dice.roll(2)]);
-    match dice.roll(13) {
+    match dice.roll(20) {
         0..=2 => give(&task, to),
         3 | 4 => TaskAct::Begin { task },
         5 | 6 => finish(&task),
         7 => give_back(&task),
         8 => TaskAct::Accept { task },
+        12 => proof(&task, &[TRIED]),
+        14 => TaskAct::Risk {
+            task,
+            risk: Risk::ALL[dice.roll(Risk::ALL.len())],
+        },
+        15 | 16 => TaskAct::Plan {
+            task,
+            goal: dice.roll(3) == 0,
+            part_of: (dice.roll(2) == 0).then(|| other.clone()),
+            after: (dice.roll(2) == 0).then(|| vec![other]),
+            asks: Vec::new(),
+            note: String::new(),
+        },
+        18 => TaskAct::Checked {
+            task,
+            command: "make check".into(),
+            passed: (dice.roll(2) == 0).then_some(1),
+        },
+        17 => TaskAct::Follow {
+            task,
+            to: [TaskState::InWork, TaskState::Review][dice.roll(2)],
+        },
         9 => TaskAct::Stop { task, why: why() },
         10 => TaskAct::Review { task, by: to },
         11 => TaskAct::Cancel { task, why: why() },
@@ -49,7 +71,7 @@ fn play(seed: u64, a: &mut Engine, b: &mut Engine) -> usize {
     // For the one that joins later. Nobody else is told of tasks.
     a.admit(key(3).id(), "gamma".parse().unwrap(), 1_000)
         .unwrap();
-    for step in 0..150_u64 {
+    for step in 0..180_u64 {
         let now = 2_000 + step * 10;
         if dice.roll(5) == 0 {
             sync_at(a, b, now);
@@ -73,7 +95,8 @@ fn play(seed: u64, a: &mut Engine, b: &mut Engine) -> usize {
             )
         } else {
             let task = tasks[dice.roll(tasks.len())].id.clone().unwrap();
-            let what = any_act(&mut dice, task);
+            let other = tasks[dice.roll(tasks.len())].id.clone().unwrap();
+            let what = any_act(&mut dice, task, other);
             engine.act(who, what, None, false, now)
         };
         done += usize::from(acted.is_ok());
@@ -120,8 +143,13 @@ fn shuffled(engine: &Engine, dice: &mut Dice) -> Vec<Entry> {
 #[test]
 fn any_order_of_entries_leads_to_the_same_tasks() {
     let mut states = std::collections::BTreeSet::new();
-    for seed in 1..=6 {
+    for seed in 1..=9 {
         let (mut a, mut b) = shop();
+        // In the last three the Human turned the checks off.
+        if seed > 6 {
+            change(&mut a.engine, level(Level::of(Preset::Off)));
+            sync(&mut a.engine, &mut b.engine);
+        }
         let done = play(seed, &mut a.engine, &mut b.engine);
         assert!(done > 30, "seed {seed}: only {done} things happened");
         let agreed = a.engine.tasks();

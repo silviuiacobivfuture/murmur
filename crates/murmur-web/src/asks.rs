@@ -50,7 +50,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
     match &mut request {
         Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. })
         | Request::Change(ChangeAsk::Ask { from, .. })
-        | Request::Task(TaskAsk::Act { from, .. })
+        | Request::Task(TaskAsk::Act { from, .. } | TaskAsk::Plan { from, .. })
         | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {
             *from = Sender::User
         }
@@ -139,6 +139,7 @@ pub(crate) async fn handle(
         | Reply::Tasks(_)
         | Reply::Task(_)
         | Reply::Flows(_)
+        | Reply::Levels(_)
         | Reply::PlaneCheck(_)
         | Reply::PlaneProjects { .. }
         | Reply::Templates { .. }

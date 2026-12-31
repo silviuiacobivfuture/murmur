@@ -5,6 +5,7 @@
 pub mod afar;
 pub mod board;
 pub mod cards;
+pub mod chat;
 pub mod crowd;
 pub mod data;
 mod guard;
@@ -188,7 +189,11 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
         }
-        Request::Control(_) | Request::Start(_) | Request::Subagents(_) | Request::Ssh(_) => {
+        Request::Control(_)
+        | Request::Start(_)
+        | Request::Subagents(_)
+        | Request::Context(_)
+        | Request::Ssh(_) => {
             world.asked.push(request.clone());
             return starts::answer(&mut world.starting, &mut world.status, request);
         }
@@ -204,6 +209,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             }
         }
         _ => world.asked.push(request.clone()),
+    }
+    if let Some(reply) = chat::answer(request, world) {
+        return reply;
     }
     let status = &mut world.status;
     // An offline machine applies changes when it returns, so nothing changes.
@@ -315,23 +323,14 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetWeb { enabled } => {
             status.web = enabled.then(|| "http://station.example.ts.net:47801/".into());
         }
-        Request::PairPhone => {
-            let url = format!("http://127.0.0.1:1/#pair={}", "7".repeat(32));
-            let expires = data::now() + 300_000;
-            return Reply::PairCode { url, expires };
-        }
+        Request::PairPhone => return people::code(),
         Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
             world.pin = new.as_ref().map(|pin| pin.0.clone());
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
-        Request::Preview { hash, .. } => {
-            // Only what starts with this is a picture.
-            return Reply::Preview {
-                picture: (hash[0] == 7).then(data::picture),
-            };
-        }
+        Request::Preview { hash, .. } => return chat::preview(hash),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }

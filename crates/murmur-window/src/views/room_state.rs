@@ -37,7 +37,7 @@ fn what_is_this(ui: &mut Ui, has_pin: bool) {
         "A room is ready if it has a lead and at least one worker.",
         "The PIN proves that you decide, and not a program. You type it when you decide \
          something. If you forget the PIN, set a new one with the password.",
-        "The password lets a machine into the room as yours. You type it when you add a machine.",
+        "Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.",
         "Approvals are only for messages between your agents. More freedom needs your PIN, and \
          you see first what would pass.",
     ];
@@ -141,7 +141,7 @@ fn lead(app: &mut App, ui: &mut Ui, status: &Status) {
     let lead = status.lead.as_ref();
     let named = lead.map(|lead| app.model.named_fully(lead));
     let found = lead.and_then(|lead| app.model.agent(lead));
-    let found = found.map(|(machine, agent)| (machine.clone(), agent.status));
+    let found = found.map(|(machine, agent)| (machine.clone(), look::agent_of(machine, agent)));
     line(
         ui,
         "Lead",
@@ -151,8 +151,7 @@ fn lead(app: &mut App, ui: &mut Ui, status: &Status) {
                 return;
             };
             kit::agent_name(ui, named, theme::bold(theme::BODY), "");
-            if let Some((machine, status)) = &found {
-                let look = look::agent(*status, machine.online);
+            if let Some((machine, look)) = &found {
                 kit::badge(ui, look.icon, &look.word, look.tone);
                 people::badge(ui, machine);
             }

@@ -100,6 +100,7 @@ impl Engine {
             Event::Message(message) | Event::ToSubagent { message, .. } => shown_if(same(&message.machine)),
             Event::Reason { message, .. }
             | Event::Progress { message, .. }
+            | Event::TakenBack { message }
             | Event::Decision { message, .. } => self.sight_of_message(*message, reader),
             Event::Answer(answer) => shown_if(same(&answer.to.author)),
             Event::PolicySet { machine, .. }

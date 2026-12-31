@@ -175,7 +175,9 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
     out += &format!(" Groups you can write to: {}.", groups(status));
     out += &match &status.lead {
         // What it does with tasks is told apart.
-        Some(chosen) if chosen == me && status.settings.tasks => " You are the lead.".to_owned(),
+        Some(chosen) if chosen == me && status.settings.has_checks() => {
+            " You are the lead.".to_owned()
+        }
         Some(chosen) if chosen == me => " You are the lead: when the Human's task \
             involves several agents, plan it, hand out the parts, keep track of them and report \
             the result. That gives you no say over what the Human decides."
@@ -288,6 +290,8 @@ mod tests {
 
     fn project(key: &str) -> murmur_proto::ProjectInfo {
         murmur_proto::ProjectInfo {
+            program: None,
+            level: murmur_proto::Level::default(),
             id: murmur_proto::PlaneId(key.into()),
             key: key.into(),
             name: key.into(),

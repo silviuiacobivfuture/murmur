@@ -4,6 +4,8 @@ use murmur_proto::{Lack, PlaneId, ProjectInfo, RoomSettings, Status, Work, WorkR
 
 fn project(id: &str, key: &str, name: &str) -> ProjectInfo {
     ProjectInfo {
+        program: None,
+        level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
         key: key.into(),
         name: name.into(),

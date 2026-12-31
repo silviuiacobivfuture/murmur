@@ -1,5 +1,5 @@
-//! `murmur defaults`: the password and the PIN that new rooms on this machine can
-//! take. Both are typed by a person at a terminal, and never shown.
+//! `murmur defaults`: the PIN that new rooms on this machine can take, and the password
+//! that they could take until 0.6. Both are typed by a person at a terminal, and never shown.
 
 use murmur_client::ClientError;
 use murmur_proto::{DefaultsAsk, Reply, Request, Secret};
@@ -39,7 +39,11 @@ impl Kind {
 pub async fn run(env: &mut Env, command: Option<Defaults>) -> Outcome {
     match command.unwrap_or(Defaults::Show) {
         Defaults::Show => show(env).await,
-        Defaults::Password { clear } => change(env, Kind::Password, clear).await,
+        Defaults::Password { clear: true } => change(env, Kind::Password, true).await,
+        Defaults::Password { clear: false } => Err(CliError::Usage {
+            message: "there is no default password any more".into(),
+            fix: "your murmur password counts for every room; `murmur password` changes it".into(),
+        }),
         Defaults::Pin { clear } => change(env, Kind::Pin, clear).await,
     }
 }
@@ -59,16 +63,14 @@ async fn show(env: &mut Env) -> Outcome {
         env.print_json(&serde_json::json!({ "password": set.password, "pin": set.pin }))?;
         return Ok(exit::OK);
     }
-    let word = |is_set| if is_set { "set" } else { "not set" };
     let text = format!(
-        "Default password: {}\nDefault PIN: {}\n\nNew rooms on this machine can take them, so \
-         that you do not type them each time. Nobody can read them again, not even you. Rooms \
-         that are there already stay as they are.\n{}",
-        word(set.password),
-        word(set.pin),
+        "Default PIN: {}\n\nNew rooms on this machine can take it, so that you do not type it \
+         each time. Nobody can read it again, not even you. Rooms that are there already stay as \
+         they are.\n{}",
+        if set.pin { "set" } else { "not set" },
         env.look().hint(
-            "`murmur defaults password` and `murmur defaults pin` set or change one, and \
-             `--clear` removes it."
+            "`murmur defaults pin` sets or changes it, and `--clear` removes it. A new room needs \
+             no password of its own: your murmur password counts for all."
         )
     );
     env.print(&text)?;
@@ -104,27 +106,16 @@ async fn change(env: &mut Env, kind: Kind, clear: bool) -> Outcome {
         let done = format!("The default {word} is removed. Your rooms keep theirs.");
         return finish(env, &reply, &done);
     }
-    let least = match kind {
-        Kind::Password => {
-            env.note(
-                "New rooms can take this password. It needs at least 10 characters. Keep it \
-                 somewhere safe: you type it on each machine that joins, and murmur cannot show \
-                 it again.",
-            );
-            10
-        }
-        Kind::Pin => pin::LEAST,
-    };
     let first = format!("New default {word}: ");
     let again = format!("Repeat the default {word}: ");
     let mut left = pin::TRIES;
     let reply = loop {
         left -= 1;
-        let new = pin::twice(env, (&first, &again), Rule::New(least))?;
+        let new = pin::twice(env, (&first, &again), Rule::New(pin::LEAST))?;
         let ask = kind.ask(Some(new), current.clone());
         match daemon.perform(env, &ask).await {
             Err(CliError::Client(ClientError::Refused(failure)))
-                if is_too_short(&failure.code) && left > 0 =>
+                if failure.code == "pin.too_short" && left > 0 =>
             {
                 env.warn(&failure);
             }
@@ -133,10 +124,6 @@ async fn change(env: &mut Env, kind: Kind, clear: bool) -> Outcome {
     };
     let done = format!("The default {word} is set. Rooms that are there already keep theirs.");
     finish(env, &reply, &done)
-}
-
-pub fn is_too_short(code: &str) -> bool {
-    matches!(code, "pair.password_too_short" | "pin.too_short")
 }
 
 fn typed(env: &mut Env, prompt: &str, rule: Rule) -> Result<Secret, CliError> {

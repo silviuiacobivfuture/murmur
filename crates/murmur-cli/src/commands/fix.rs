@@ -145,7 +145,7 @@ async fn alone(env: &mut Env, status: &Status) -> Vec<String> {
     let step = |choice: room::Choice| {
         format!(
             "Two separate rooms: this machine is alone in {own}, and there is also {}.\n   \
-             They do not see each other. To bring this machine into {other}, run `murmur join {other}` here. Type the password of {other}. The next command deletes the history of {own} here. If you do not need {own} any more, run `murmur --room {own} leave` after that.",
+             They do not see each other. To bring this machine into {other}, run `murmur join {other}` here. Type the murmur password that counts there. The next command deletes the history of {own} here. If you do not need {own} any more, run `murmur --room {own} leave` after that.",
             room::describe(&choice),
             other = choice.name,
         )

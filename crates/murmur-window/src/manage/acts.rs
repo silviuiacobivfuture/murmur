@@ -225,9 +225,9 @@ impl App {
                 self.managing.verdicts.insert(id, verdict);
                 return false;
             }
-            (Manage::Find, Reply::Rooms { rooms, .. }) => {
+            (Manage::Find, Reply::Rooms { rooms, silent }) => {
                 if let Some(Overlay::Room(edit)) = &mut self.overlay {
-                    edit.found(rooms, self.model.status.as_deref());
+                    edit.found(rooms, silent.len(), self.model.status.as_deref());
                 }
                 return false;
             }

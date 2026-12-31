@@ -18,19 +18,25 @@ mod facts;
 mod failure;
 mod flow;
 mod guide;
+mod held;
 mod help;
 mod holds;
 mod inbox;
 mod invitation;
+mod level;
 mod local;
 mod machine;
+mod messages;
 mod net;
 mod old;
+mod own;
 mod packed;
 mod paste;
 mod people;
 mod permit;
+mod plan;
 mod plane;
+mod points;
 mod proof;
 mod refused;
 mod reply;
@@ -47,6 +53,7 @@ mod storage;
 mod subagents;
 mod talk;
 mod task;
+mod task_shown;
 mod template;
 mod terminal;
 mod transfer;
@@ -64,8 +71,8 @@ pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
 pub use change::{
-    ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
-    Outcome, REFUSED_MILLIS,
+    ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_PROGRAM, MAX_ROOM_CHANGES, MAX_WHY,
+    NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use codes::Codes;
@@ -94,19 +101,21 @@ pub use event::{
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
 pub use flow::{
-    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
-    MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+    FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
+    ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
 };
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,
 };
+pub use held::Held;
 pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use local::{LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
@@ -114,15 +123,29 @@ pub use machine::{
     Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
     SwapPlace,
 };
+pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
+pub use own::{
+    FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, LoginAsk, LoginInfo, LoginReply,
+    MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
+    PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
+};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
 pub use permit::{Permit, Permits, Permitted, permit_terms};
+pub use plan::{
+    LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
+    TaskPlace, TaskPlan, TaskQuestion,
+};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
+};
+pub use points::{
+    DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
+    points,
 };
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use refused::Refused;
@@ -131,7 +154,7 @@ pub use reply::{
 };
 pub use request::Request;
 pub use roles::{
-    CONTEXT_MARKS, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
+    CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
     ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
 };
 pub use room::{
@@ -147,8 +170,9 @@ pub use ssh::{
 };
 pub use ssh_problem::{SshProblem, server_steps};
 pub use start::{
-    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
-    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+    AskedFor, MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo,
+    StartList, StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts,
+    WishAnswer, start_terms,
 };
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{
@@ -157,10 +181,10 @@ pub use subagents::{
 };
 pub use talk::{RemovedTalk, Talk};
 pub use task::{
-    MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, Mark, NamedAct, REVIEW_ROUNDS,
-    TASKS_PER_HOUR, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo, TaskList, TaskPart,
-    TaskState, TaskStep, TaskWish,
+    MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, NamedAct, REVIEW_ROUNDS,
+    TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState,
 };
+pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, TaskWish};
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
@@ -168,7 +192,7 @@ pub use terminal::{
     TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
     TerminalReply, TerminalSaid,
 };
-pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{

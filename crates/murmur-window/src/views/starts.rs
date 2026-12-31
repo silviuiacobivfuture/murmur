@@ -4,7 +4,8 @@
 use eframe::egui::{Id, Label as Words, RichText, Ui};
 use murmur_core::{Address, Label};
 use murmur_proto::{
-    AgentInfo, AgentStatus, MachineInfo, StartAsk, StartInfo, StartStep, StartedAgent, Starts,
+    AgentInfo, AgentStatus, AskedFor, MachineInfo, StartAsk, StartInfo, StartStep, StartedAgent,
+    Starts, WishAnswer,
 };
 
 use super::fields::setting;
@@ -14,6 +15,7 @@ use crate::{
     kit::{self, Button, Row, row},
     names,
     overlays::{Overlay, new_agent::NewAgent},
+    people,
     starting::{self, Starting},
     text::{self, one_line},
     theme::{self, Tone},
@@ -60,6 +62,64 @@ pub fn wishes(machines: &[MachineInfo]) -> Vec<(String, Label)> {
     wishes
 }
 
+/// What this Human asked the owner of a machine for, and still wants to know about.
+pub fn asked_for(machine: &MachineInfo) -> Vec<&AskedFor> {
+    let all = all(machine).filter(|_| machine.is_foreign);
+    let is_there = |one: &&AskedFor| {
+        let mut agents = machine.agents.iter();
+        one.name.is_some() && agents.any(|agent| Some(&agent.name) == one.name.as_ref())
+    };
+    let all = all.into_iter().flat_map(|starts| &starts.asked_for);
+    all.filter(|one| one.answer != Some(WishAnswer::Yes) || !is_there(one))
+        .collect()
+}
+
+/// What became of a wish: a picture, its colour, and words.
+pub fn answer(asked: Option<WishAnswer>, owner: &str) -> (&'static str, Tone, String, String) {
+    let (glyph, tone, title, help) = match asked {
+        None => (
+            icons::HOURGLASS,
+            Tone::Plain,
+            format!("You asked {owner} for an agent"),
+            "It waits for their answer for 24 hours.",
+        ),
+        Some(WishAnswer::Yes) => (
+            icons::CHECK_CIRCLE,
+            Tone::Good,
+            format!("{owner} said yes"),
+            "The agent appears here when it is in the room.",
+        ),
+        Some(WishAnswer::No) => (
+            icons::X_CIRCLE,
+            Tone::Plain,
+            format!("{owner} said no"),
+            "No agent starts. You can ask again.",
+        ),
+    };
+    (glyph, tone, title, help.into())
+}
+
+fn answered(ui: &mut Ui, machine: &MachineInfo, asked: &AskedFor) {
+    let owner = one_line(people::other(machine).unwrap_or_default(), 64);
+    let (glyph, tone, title, help) = answer(asked.answer, &owner);
+    let name = asked.name.as_ref();
+    let name = name.map_or(String::new(), |name| format!("Name: {name} · "));
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 12.0;
+        kit::icon(ui, glyph, theme::ICON_LIST, tone);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let title = RichText::new(title).font(theme::medium(theme::BODY));
+            ui.add(Words::new(title).wrap());
+            kit::faint(
+                ui,
+                format!("{name}{}", text::when(asked.since, text::now())),
+            );
+            kit::note(ui, help);
+        });
+    });
+}
+
 /// What goes on, before the agents of its machine.
 pub fn rows(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     for info in open(machine) {
@@ -67,6 +127,10 @@ pub fn rows(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             StartStep::Wished => wish(app, ui, machine, &info),
             _ => start(app, ui, machine, &info),
         }
+        ui.add_space(8.0);
+    }
+    for asked in asked_for(machine) {
+        answered(ui, machine, asked);
         ui.add_space(8.0);
     }
 }

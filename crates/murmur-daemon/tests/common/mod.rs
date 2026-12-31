@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 
-use murmur_client::{Client, ClientError};
+use murmur_client::{Client, ClientError, place::Place};
 use murmur_daemon::{
     Checker, Config, DaemonError, Network, Starter, Timing, Updater, VERSION, run,
 };
@@ -23,11 +23,14 @@ use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 pub const PASSWORD: &str = "correct horse battery";
+/// Of somebody who was invited.
+pub const GUESTS: &str = "guest horse battery";
 
 /// Shows that it is the Human who sets the first PIN.
 pub fn password() -> Option<Secret> {
     Some(Secret(PASSWORD.into()))
 }
+pub mod asking;
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;
@@ -69,6 +72,13 @@ pub struct Machine {
     pub news: Option<Checker>,
     /// Only tests about its part have a stand-in for the program.
     pub program: Option<murmur_daemon::Program>,
+    /// Where its clients sit: in one terminal, except in tests about that.
+    pub place: Arc<Mutex<Place>>,
+    /// Not at all, since most tests want to see where a PIN is asked for.
+    pub pin_kept: Duration,
+    /// Whether `raw` looks at its place in the group of the Human's machines, and not at
+    /// its first room.
+    pub as_own: bool,
     running: Option<Running>,
 }
 
@@ -108,6 +118,9 @@ impl Machine {
             version: VERSION.into(),
             news: None,
             program: None,
+            place: Arc::new(Mutex::new(Place::Terminal("tests".into()))),
+            pin_kept: Duration::ZERO,
+            as_own: false,
             running: None,
         };
         machine.resume().await;
@@ -131,7 +144,9 @@ impl Machine {
             updates.fetch_add(1, Ordering::Relaxed);
             Ok(())
         });
+        let place = self.place.clone();
         let config = Config {
+            find_place: Some(Arc::new(move |_| place.lock().unwrap().clone())),
             folder: self.folder.path().join("data"),
             socket: self.socket(),
             network: match &self.tailscale {
@@ -143,7 +158,10 @@ impl Machine {
             find_claude: self.starter.as_ref().map(|starter| starter.find.clone()),
             starter: self.starter.clone(),
             terminal: self.terminal.clone(),
-            timing: self.timing,
+            timing: Timing {
+                pin_kept: self.pin_kept,
+                ..self.timing
+            },
             version: self.version.clone(),
             news: self.news.clone(),
             program: self.program.clone(),
@@ -181,57 +199,6 @@ impl Machine {
 
     pub async fn client(&self) -> Client {
         Client::connect(&self.socket()).await.unwrap()
-    }
-
-    pub async fn ask(&self, request: Request) -> Result<Reply, ClientError> {
-        let mut client = self.client().await;
-        let Ok(reply) = timeout(PATIENCE, client.request(&request)).await else {
-            show_stacks();
-            panic!("no reply to {request:?}");
-        };
-        reply
-    }
-
-    /// A client that showed the PIN.
-    pub async fn unlocked(&self, pin: &str) -> Client {
-        let mut client = self.client().await;
-        let pin = Secret(pin.into());
-        client.request(&Request::Unlock { pin }).await.unwrap();
-        client
-    }
-
-    pub async fn set_pin(&self, current: Option<&str>, new: Option<&str>) {
-        let secret = |pin: &str| Secret(pin.into());
-        let request = Request::SetPin {
-            current: current.map(secret),
-            new: new.map(secret),
-            password: password(),
-        };
-        self.ask(request).await.unwrap();
-    }
-
-    /// Makes changes that let more pass, which needs a PIN. Afterwards there is none
-    /// again, here and on the `others`. For the machine that made the room, since
-    /// another one may not know its password yet.
-    pub async fn loosen(&self, others: &[&Self], changes: &[Request]) {
-        const PIN: &str = "8642";
-        self.set_pin(None, Some(PIN)).await;
-        for other in others {
-            other.until("the PIN", |status| status.pin_set).await;
-        }
-        let mut client = self.unlocked(PIN).await;
-        for change in changes {
-            client.request(change).await.unwrap();
-        }
-        self.set_pin(Some(PIN), None).await;
-        for other in others {
-            other.until("no PIN", |status| !status.pin_set).await;
-        }
-    }
-
-    /// Fails with the daemon's error code.
-    pub async fn code(&self, request: Request) -> String {
-        self.ask(request).await.unwrap_err().failure().code
     }
 
     pub async fn status(&self) -> Status {

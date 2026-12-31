@@ -4,11 +4,14 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::Status;
 
-use super::{Outcome, background, create, doctor, look, members, network, permits, room, welcome};
+use super::{
+    Outcome, background, create, doctor, login, look, members, network, permits, room, welcome,
+};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
     daemon::{Daemon, this_machine},
+    prompt::Offer,
     text::clean,
 };
 
@@ -235,6 +238,44 @@ fn check_same(args: &args::Setup, current: &Label) -> Result<(), CliError> {
     }
 }
 
+/// Looks for the Human's other machines, and offers to log in there. Whether this one is
+/// in a room then, or will be.
+async fn log_in(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Result<bool, CliError> {
+    if daemon.login_info().await?.has_password {
+        return Ok(false);
+    }
+    let Some(way) = login::find(env, daemon, None).await? else {
+        return Ok(false);
+    };
+    env.note(&format!(
+        "\nmurmur runs on other machines of yours already: {}.",
+        login::names(&way.machines)
+    ));
+    let offers = [
+        Offer::new(
+            "Log in with your murmur password",
+            "This machine becomes one of yours, and you choose its rooms.",
+        ),
+        Offer::new(
+            "Stay apart",
+            "With another password. The machines above do not see this one.",
+        ),
+    ];
+    if env.choose("What would you like?", &offers, FLAG)? == 1 {
+        return Ok(false);
+    }
+    let password = login::become_own(env, daemon, &way, args.entry.machine.as_deref()).await?;
+    let count = login::rooms(env, daemon, &password, None).await?;
+    if count > 0 && daemon.status().await?.room.is_none() {
+        // It comes in later, and setup has no room to go on with.
+        env.note("Run `murmur setup` again once one of those machines is on.");
+        return Err(CliError::Declined);
+    }
+    Ok(count > 0)
+}
+
+const FLAG: &str = "--create <name>, or --join <name>";
+
 /// Whether the room is a new one.
 async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Result<bool, CliError> {
     // As before, `--yes` means no PIN unless a flag asks for one.
@@ -250,6 +291,9 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
     }
     if args.join.is_some() || args.through.is_some() {
         let (name, through) = (args.join.as_deref(), args.through.as_deref());
+        if let Some(true) = room::own(env, daemon, (name, through), &args.entry).await? {
+            return Ok(false);
+        }
         let choice = room::find(env, daemon, name, through).await?;
         room::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(false);
@@ -262,9 +306,12 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
     }
     env.concept(
         "Room",
-        "the private group of your machines. The first machine creates it with a name and a \
-         password, and the others join it with that password.",
+        "where your agents work together, on one machine or several. The first machine creates \
+         it. The others see it once you log in on them.",
     );
+    if log_in(env, daemon, args).await? {
+        return Ok(false);
+    }
     if let Some(choice) = look::choose(env, daemon).await? {
         room::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(false);

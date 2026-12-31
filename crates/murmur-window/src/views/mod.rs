@@ -9,10 +9,12 @@ pub mod changes;
 pub mod choices;
 pub mod clipboard;
 pub mod composer;
+mod composer_phone;
 pub mod conversations;
 pub mod defaults;
 pub mod dialogs;
 pub mod fields;
+pub mod find_here;
 pub mod fleet;
 pub mod guide;
 pub mod home;
@@ -24,15 +26,20 @@ pub mod machine;
 pub mod machines;
 pub mod map;
 pub mod message;
+pub mod message_foot;
+pub mod message_lines;
 pub mod messages;
 pub mod mobile;
 pub mod more;
+pub mod names_offered;
 pub mod needs_look;
 pub mod nets;
 pub mod no_tasks;
 mod offer;
 pub mod other_side;
 pub mod overview;
+pub mod painted;
+mod pasted;
 pub mod pasting;
 pub mod places;
 pub mod plane;
@@ -65,9 +72,11 @@ pub mod task;
 pub mod task_acts;
 pub mod task_card;
 pub mod tasks;
+pub mod texts;
 pub mod transfers;
 pub mod updates;
 pub mod waiting;
+pub mod ways;
 pub mod why;
 pub mod work;
 pub mod work_entry;
@@ -122,6 +131,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Task => task::show(app, ui),
             View::Plane => plane::show(app, ui),
             View::Guide => guide::show(app, ui),
+            View::Text => texts::show(app, ui),
         },
     });
 }

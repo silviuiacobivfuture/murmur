@@ -10,7 +10,7 @@ use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
     approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, offer, overview, places,
-    questions, task_card, tasks, updates,
+    questions, task_card, tasks, texts, updates,
 };
 use crate::{
     app::{App, View},
@@ -341,14 +341,7 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         }
         Waiting::Change { change } => changes::card(app, ui, room, change),
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
-        // It has no card yet.
-        Waiting::Context { .. } => {
-            kit::text(ui, top::title(app, entry), theme::medium(theme::BODY), None);
-            kit::note(
-                ui,
-                "Run `murmur requests` in a terminal to read it and to answer.",
-            );
-        }
+        Waiting::Context { proposal } => texts::card(app, ui, entry, proposal),
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
         Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }

@@ -5,7 +5,7 @@ use super::{Explanation, entry};
 const AGAIN: &str = "Try again.";
 const DOCTOR: &str = "Run `murmur doctor` on both machines.";
 const UPDATE: &str = "Run `murmur update` on both machines. Then run `murmur service restart`.";
-pub(super) const NEW_PASSWORD: &str = "If it is forgotten, set a new one with `murmur room password` on a machine in the room. If the room has a PIN, that needs it.";
+pub(super) const NEW_PASSWORD: &str = "If you forgot your murmur password, run `murmur password forgot` on one of your machines. The new one counts after 24 hours.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
@@ -75,12 +75,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "pair.password_too_short",
-        "The room password is too short to be safe.",
-        &["Use several unrelated words. You need to type it only once per machine."],
+        "The password is too short to be safe.",
+        &["Use several unrelated words."],
     ),
     entry(
         "pair.rejected",
-        "The password does not belong to this room. For safety, murmur cannot tell a wrong password from tampering.",
+        "That is not the password of murmur there. For safety, murmur cannot tell a wrong password from tampering.",
         &[
             "Type it again, and check Caps Lock and the keyboard layout.",
             NEW_PASSWORD,
@@ -104,7 +104,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "password.missing",
         "No password was entered.",
         &[
-            "Type the room password, or pipe it to --password-stdin.",
+            "Type your murmur password, or pipe it to --password-stdin.",
             NEW_PASSWORD,
         ],
     ),
@@ -315,6 +315,16 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "Check that you may read it.",
             "If a program was just changing it, try again.",
         ],
+    ),
+    entry(
+        "file.cancelled",
+        "You stopped this file on its way. murmur keeps the part that arrived, and does not fetch the rest by itself.",
+        &["To get the rest, use \"Try again\" in Transfers, or save the file."],
+    ),
+    entry(
+        "file.transfer_over",
+        "You wanted to stop a file or to fetch the rest of it. It is not on its way any more, or murmur started again since then.",
+        &["Look if the file is there. If not, save it from the message or the clipboard."],
     ),
     entry(
         "file.unavailable",

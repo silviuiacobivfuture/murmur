@@ -2,9 +2,11 @@
 
 use std::time::Duration;
 
-use murmur_proto::{Delivery, Event, Reply, Request, Scope, Secret, Sender, Status};
+use murmur_proto::{Delivery, Event, LoginAsk, Reply, Request, Scope, Secret, Sender, Status};
 
-use crate::common::{Machine, PASSWORD, all_online, items, pair};
+use murmur_client::place::Place;
+
+use crate::common::{GUESTS, Machine, PASSWORD, all_online, items, pair};
 
 pub fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> Request {
     Request::Invite {
@@ -21,7 +23,7 @@ pub async fn code(machine: &Machine, request: Request) -> Secret {
     }
 }
 
-fn accept(code: &Secret, machine: &str) -> Request {
+pub fn accept(code: &Secret, machine: &str) -> Request {
     Request::AcceptInvitation {
         code: code.clone(),
         machine: machine.parse().unwrap(),
@@ -153,7 +155,9 @@ async fn each_human_approves_what_reaches_their_agents() {
     assert_eq!(a.code(policy("gamma")).await, "human.not_yours");
     assert_eq!(c.code(policy("alpha")).await, "human.not_yours");
     // Bo may choose not to be asked. Then what the Human writes arrives too.
-    assert_eq!(c.code(policy("gamma")).await, "change.needs_pin");
+    *c.place.lock().unwrap() = Place::Agent;
+    assert_eq!(c.code(policy("gamma")).await, "login.agent");
+    *c.place.lock().unwrap() = Place::Terminal("tests".into());
     c.loosen(&[], &[policy("gamma")]).await;
     let Reply::Sent { messages } = a
         .ask(send(Sender::User, "three@gamma", "hi"))
@@ -202,17 +206,17 @@ async fn what_is_copied_stays_with_its_human() {
 #[tokio::test(flavor = "multi_thread")]
 async fn pins_and_the_password_are_not_shared() {
     let (a, b, c) = office().await;
-    let pin = |new: &str| Request::SetPin {
+    let pin = |new: &str, password: &str| Request::SetPin {
         current: None,
         new: Some(Secret(new.into())),
-        password: crate::common::password(),
+        password: Some(Secret(password.into())),
     };
-    a.ask(pin("1111")).await.unwrap();
+    a.ask(pin("1111", PASSWORD)).await.unwrap();
     b.until("the owner's machines share it", |status| status.pin_set)
         .await;
     copy(&a, "later").await;
     assert!(!c.status().await.pin_set);
-    c.ask(pin("2222")).await.unwrap();
+    c.ask(pin("2222", GUESTS)).await.unwrap();
     let unlock = Request::Unlock {
         pin: Secret("1111".into()),
     };
@@ -230,7 +234,9 @@ async fn pins_and_the_password_are_not_shared() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     let (a, _b, c) = office().await;
-    assert_eq!(c.code(invite(None, None, None)).await, "invite.pin_needed");
+    *c.place.lock().unwrap() = Place::Agent;
+    assert_eq!(c.code(invite(None, None, None)).await, "login.agent");
+    *c.place.lock().unwrap() = Place::Terminal("tests".into());
     assert_eq!(
         c.code(invite(Some("cy"), None, None)).await,
         "human.owner_only"
@@ -241,7 +247,7 @@ async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     let set = Request::SetPin {
         current: None,
         new: Some(pin.clone()),
-        password: crate::common::password(),
+        password: Some(Secret(GUESTS.into())),
     };
     client.request(&set).await.unwrap();
     assert_eq!(c.code(invite(None, None, None)).await, "control.locked");
@@ -267,8 +273,7 @@ async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     until_text(&d, "between mine").await;
     assert!(!texts(&a).await.contains(&"between mine".into()));
 
-    // They have no password that would show who sets a first PIN, so it must not
-    // open another machine.
+    // Their password shows who sets a first PIN, which would open another machine.
     let set = |current: Option<&str>, new: Option<&str>| Request::SetPin {
         current: current.map(|text| Secret(text.into())),
         new: new.map(|text| Secret(text.into())),
@@ -277,10 +282,16 @@ async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     c.ask(set(Some("2222"), None)).await.unwrap();
     d.until("no PIN", |status| !status.pin_set).await;
     let first = set(None, Some("3333"));
-    assert_eq!(d.code(first.clone()).await, "pin.several_machines");
+    assert_eq!(d.code(first.clone()).await, "pin.password_needed");
     let machine = "delta".parse().unwrap();
-    c.ask(Request::RemoveMachine { machine }).await.unwrap();
-    c.ask(first).await.unwrap();
+    let typed = Request::Login(LoginAsk::In {
+        password: Secret(GUESTS.into()),
+        once: false,
+    });
+    c.ask_once(&[&typed, &Request::RemoveMachine { machine }])
+        .await
+        .unwrap();
+    c.set_pin(None, Some("3333")).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -334,7 +345,7 @@ async fn a_removed_human_is_out_with_all_their_machines() {
     let own = Request::CreateRoom {
         room: "mine".parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: Some(Secret(PASSWORD.into())),
+        password: Some(Secret(GUESTS.into())),
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
@@ -343,7 +354,12 @@ async fn a_removed_human_is_out_with_all_their_machines() {
     let remove = |human: &str| Request::RemoveHuman {
         human: human.parse().unwrap(),
     };
-    assert_eq!(c.code(remove("bo")).await, "human.owner_only");
+    let typed = Request::Login(LoginAsk::In {
+        password: Secret(GUESTS.into()),
+        once: false,
+    });
+    let refused = c.ask_once(&[&typed, &remove("bo")]).await.unwrap_err();
+    assert_eq!(refused.failure().code, "human.owner_only");
     a.ask(remove("bo")).await.unwrap();
     for machine in [&a, &b] {
         machine.until("only Ann's", all_online(2)).await;

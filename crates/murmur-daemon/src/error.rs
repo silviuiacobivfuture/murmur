@@ -1,7 +1,9 @@
 mod control;
 mod defaults;
+mod files;
 mod help;
 mod machine;
+mod own;
 mod role;
 mod route;
 mod start;
@@ -22,9 +24,9 @@ use murmur_web::WebError;
 
 pub use self::{
     control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
-    role::RoleError, route::RouteError, start::StartError, work::WorkError,
+    own::OwnError, role::RoleError, route::RouteError, start::StartError, work::WorkError,
 };
-use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
+use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonError {
@@ -38,6 +40,10 @@ pub enum DaemonError {
     NotOffered,
     JoinIncomplete,
     FileUnavailable,
+    /// The Human stopped a file on its way.
+    Cancelled,
+    /// It is not on its way any more, or nothing is left to fetch.
+    TransferOver,
     NotAFile(PathBuf),
     PageOff,
     Io(String),
@@ -53,6 +59,8 @@ pub enum DaemonError {
     Role(RoleError),
     Defaults(DefaultsError),
     Control(ControlError),
+    Own(OwnError),
+    Login(LoginError),
     Route(RouteError),
     Help(HelpError),
     Start(StartError),
@@ -134,6 +142,8 @@ wrap!(
     Invitation(InvitationError),
     Role(RoleError),
     Defaults(DefaultsError),
+    Own(OwnError),
+    Login(LoginError),
     Route(RouteError),
     Start(StartError),
     Ssh(SshProblem),
@@ -187,21 +197,21 @@ impl DaemonError {
             ),
             Self::PasswordNeeded => (
                 "pin.password_needed",
-                "the first PIN needs the room password",
+                "the first PIN needs your murmur password",
                 "it shows that you set the PIN, and not a program",
-                "enter the room password as well",
+                "enter the murmur password as well",
             ),
             Self::PasswordReplaced => (
                 "pin.password_replaced",
-                "the PIN cannot be set or reset here",
-                "the room password was changed on this machine without the old one",
-                "set the PIN on another machine of this room",
+                "this password cannot show here that it is you",
+                "the password was changed on this machine without the old one",
+                "do this on another machine of yours, or run `murmur password forgot`",
             ),
             Self::NothingToProve => (
                 "pin.several_machines",
                 "the first PIN cannot be set while you have several machines in this room",
-                "you were invited, so no password shows that it is you and not a program",
-                "remove your other machines from the room, set the PIN and invite them again",
+                "murmur has no password yet that shows that it is you and not a program",
+                "run `murmur password` to choose one, then try again",
             ),
             Self::NotOffered => (
                 "room.not_offered",
@@ -227,12 +237,6 @@ impl DaemonError {
                     "set the time automatically on both machines, then try again",
                 );
             }
-            Self::FileUnavailable => (
-                "file.unavailable",
-                "the file is not here yet",
-                "no machine that has it is online",
-                "switch on the machine that sent it, then try again",
-            ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());
                 let why = "it is no file or folder, or its path is not absolute";
@@ -253,20 +257,15 @@ impl DaemonError {
                 );
             }
             Self::AgentElsewhere(name) => {
-                return (
-                    "agent.elsewhere",
-                    format!("this agent is in the room {name}"),
-                    "an agent can be in only one room at a time".into(),
-                    "run `/murmur move <room>` to move it",
-                );
+                let message = format!("this agent is in the room {name}");
+                let why = "an agent can be in only one room at a time";
+                let fix = "run `/murmur move <room>` to move it";
+                return ("agent.elsewhere", message, why.into(), fix);
             }
             Self::PageElsewhere(name) => {
-                return (
-                    "web.elsewhere",
-                    format!("the PIN of the room {name} protects the web page"),
-                    "all rooms of a machine share one page".into(),
-                    "do this in that room",
-                );
+                let message = format!("the PIN of the room {name} protects the web page");
+                let why = "all rooms of a machine share one page";
+                return ("web.elsewhere", message, why.into(), "do this in that room");
             }
             Self::Busy => (
                 "daemon.busy",
@@ -275,12 +274,9 @@ impl DaemonError {
                 "close some, then try again",
             ),
             Self::UpdateStart(detail) => {
-                return (
-                    "update.start",
-                    "the update could not be started".into(),
-                    detail.clone(),
-                    "run `murmur update` in a terminal on that machine",
-                );
+                let message = "the update could not be started";
+                let fix = "run `murmur update` in a terminal on that machine";
+                return ("update.start", message.into(), detail.clone(), fix);
             }
             Self::UpdateSilent => (
                 "update.silent",
@@ -349,12 +345,7 @@ impl DaemonError {
                     "check the folder's permissions and free space",
                 );
             }
-            _ => (
-                "daemon.internal",
-                "murmur failed",
-                "",
-                "run `murmur doctor`",
-            ),
+            other => files::parts(other),
         };
         (code, message.into(), why.into(), fix)
     }

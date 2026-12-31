@@ -85,6 +85,62 @@ async fn a_subagent_gets_what_the_human_wrote_with_its_next_tool() {
     assert_eq!(output, Output::default(), "it came twice");
 }
 
+/// The daemon asks for it when a reviewer says that it tried something.
+#[tokio::test]
+async fn murmur_knows_whether_an_agent_used_a_tool() {
+    use murmur_client::seen::{Tool, mark, used};
+    let fake = Fake::start().await;
+    let known = || used(&fake.context.socket, "s1").map(|all| all.last().unwrap().what.clone());
+    let uses = |name: &str, input: Value| {
+        let mut event = tool(None);
+        event["tool_name"] = name.into();
+        event["tool_input"] = input;
+        event
+    };
+    // Whoever is in no room leaves no trace.
+    hook(HookEvent::ToolUsed, &fake, &uses("Read", json!({}))).await;
+    assert_eq!(known(), None);
+    fake.enable("s1", "builder");
+    let start = json!({"session_id": "s1", "hook_event_name": "SessionStart"});
+    hook(HookEvent::SessionStart, &fake, &start).await;
+    assert_eq!(known(), Some(Tool::None));
+    let command = |more: Value| {
+        let mut input = json!({"command": " scripts/check.sh "});
+        if let Some(more) = more.as_object() {
+            input.as_object_mut().unwrap().extend(more.clone());
+        }
+        input
+    };
+    for (name, input, expected) in [
+        ("mcp__plugin_murmur_murmur__tasks", json!({}), Tool::None),
+        ("ToolSearch", json!({}), Tool::None),
+        ("Read", json!({}), Tool::Other),
+        ("Edit", json!({}), Tool::Edit),
+        (
+            "Bash",
+            command(json!({})),
+            Tool::Ran(mark("scripts/check.sh")),
+        ),
+        (
+            "Bash",
+            command(json!({"run_in_background": true})),
+            Tool::Other,
+        ),
+    ] {
+        hook(HookEvent::ToolUsed, &fake, &uses(name, input)).await;
+        assert_eq!(known(), Some(expected), "{name}");
+    }
+    // As Claude Code 2 reports a command that ended with an error.
+    let failed = json!({"session_id": "s1", "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash", "tool_input": command(json!({})), "error": "Exit code 3"});
+    let output = hook(HookEvent::ToolFailed, &fake, &failed).await;
+    assert_eq!(output, Output::default());
+    assert_eq!(known(), Some(Tool::Failed(mark("scripts/check.sh"))));
+    let end = json!({"session_id": "s1", "hook_event_name": "SessionEnd", "reason": "exit"});
+    hook(HookEvent::SessionEnd, &fake, &end).await;
+    assert_eq!(known(), None);
+}
+
 #[tokio::test]
 async fn a_subagent_that_wants_to_end_goes_on_only_once() {
     let fake = Fake::start().await;

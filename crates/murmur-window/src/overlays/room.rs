@@ -1,4 +1,4 @@
-//! Creates and joins rooms, and changes the password of the shown one.
+//! Creates and joins rooms, and changes the murmur password.
 
 use eframe::egui::{Id, Key, Response, ScrollArea, Ui};
 use murmur_core::{Label, NameCheck, NameProblem, Named};
@@ -36,6 +36,8 @@ pub struct RoomEdit {
     pub(super) address: String,
     /// `None` while murmur looks for them.
     pub(super) found: Option<Vec<FoundRoom>>,
+    /// How many computers were asked and did not answer.
+    pub(super) silent: usize,
     pub(super) chosen: usize,
     pub(super) asked: bool,
     pub(super) failure: Option<Failure>,
@@ -61,6 +63,12 @@ fn defaults(app: &App) -> Defaults {
     known.copied().unwrap_or_default()
 }
 
+fn has_password(app: &App) -> bool {
+    let status = app.model.status.as_ref();
+    let login = status.and_then(|status| status.login.as_ref());
+    login.is_some_and(|login| login.has_password)
+}
+
 fn plain(what: &str) -> Refused {
     Refused {
         what: what.into(),
@@ -83,6 +91,7 @@ impl RoomEdit {
             first: First::default(),
             address: String::new(),
             found: None,
+            silent: 0,
             chosen: 0,
             asked: false,
             failure: None,
@@ -92,7 +101,8 @@ impl RoomEdit {
     }
 
     /// Those that this machine is not in yet.
-    pub fn found(&mut self, mut rooms: Vec<FoundRoom>, status: Option<&Status>) {
+    pub fn found(&mut self, mut rooms: Vec<FoundRoom>, silent: usize, status: Option<&Status>) {
+        self.silent = silent;
         let known = status.map_or(&[][..], |status| &status.rooms);
         let hex = |id: &[u8]| {
             id.iter()
@@ -144,8 +154,9 @@ impl RoomEdit {
                 let room = names.check(&self.name).map_err(|error| error.to_string())?;
                 let machine = machine()?;
                 let now = defaults(app);
-                let is_default = self.first.takes_default(now);
-                if !is_default {
+                // The login shows then who it is.
+                let is_first = !has_password(app);
+                if is_first {
                     check_new()?;
                 }
                 let pin = self.first.pin(now)?;
@@ -154,7 +165,7 @@ impl RoomEdit {
                     request: Request::CreateRoom {
                         room,
                         machine,
-                        password: (!is_default).then_some(password),
+                        password: is_first.then_some(password),
                         another: true,
                         pin,
                     },
@@ -170,7 +181,7 @@ impl RoomEdit {
                 let through = through.ok_or("Choose a room or type an address")?;
                 let machine = machine()?;
                 if self.password.is_empty() {
-                    return Err("Enter the room password".into());
+                    return Err("Enter your murmur password".into());
                 }
                 Ok(Ready {
                     manage: Manage::Join,
@@ -184,6 +195,9 @@ impl RoomEdit {
                 })
             }
             What::Password => {
+                if has_password(app) && self.current.is_empty() {
+                    return Err("Enter the password until now".into());
+                }
                 check_new()?;
                 let current = Some(self.current.clone()).filter(|current| !current.is_empty());
                 Ok(Ready {
@@ -201,7 +215,7 @@ impl RoomEdit {
         let (title, label) = match self.what {
             What::Create => ("New room", "Create"),
             What::Join => ("Join a room", "Join"),
-            What::Password => ("Change the password", "Change password"),
+            What::Password => ("Change your murmur password", "Change password"),
         };
         if self.what == What::Join && !std::mem::replace(&mut self.asked, true) {
             app.act(Manage::Find.into(), Request::FindRooms);
@@ -296,10 +310,8 @@ impl RoomEdit {
             .refused(wrong.as_ref())
             .show(ui, &mut self.address);
         }
-        let status = app.model.status.as_deref();
-        if self.what == What::Password && !status.is_some_and(|status| status.pin_set) {
-            let help = "If you forgot it, leave this empty. You then cannot set a PIN with the \
-                 new one.";
+        if self.what == What::Password && has_password(app) {
+            let help = "If you forgot it, run `murmur password forgot` in a terminal.";
             let field = Checked::new(("room edit", "current"), "Password until now")
                 .help(Some(help))
                 .secret()
@@ -315,12 +327,7 @@ impl RoomEdit {
                 .refused(refused.as_ref())
                 .show(ui, &mut self.machine);
         }
-        let is_default = self.what == What::Create && {
-            let now = defaults(app);
-            self.first.choose_password(ui, now);
-            self.first.takes_default(now)
-        };
-        if !is_default {
+        if self.what != What::Create || !has_password(app) {
             let field = self.password_fields(ui, is_new);
             first = first.or(Some(field));
         }
@@ -328,7 +335,7 @@ impl RoomEdit {
             self.first.choose_pin(ui, defaults(app));
         }
         if self.what == What::Password {
-            kit::note(ui, "Machines that are in the room stay in it.");
+            kit::note(ui, "It counts for all your machines and rooms.");
         }
         if let Some(failure) = &self.failure {
             super::failure_lines(ui, failure);
@@ -341,12 +348,12 @@ impl RoomEdit {
     /// The password, and once more if it is a new one. Returns the first field.
     fn password_fields(&mut self, ui: &mut Ui, is_new: bool) -> Response {
         let label = match is_new {
-            true => "New password",
-            false => "Password of the room",
+            true => "New murmur password",
+            false => "Murmur password there",
         };
         let help = format!(
-            "At least {SHORTEST} characters. Your other machines join with it, and murmur cannot \
-             show it again."
+            "At least {SHORTEST} characters. You type it to log in, and once on each new machine. \
+             murmur cannot show it again."
         );
         let count = self.password.chars().count();
         let short = (is_new && count > 0 && count < SHORTEST)

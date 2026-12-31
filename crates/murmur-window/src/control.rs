@@ -4,7 +4,6 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
     sync::{
         Arc, Mutex as Shared, PoisonError,
         atomic::{AtomicU64, Ordering},
@@ -13,7 +12,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{ContextAsk, Reply, Request, RouteAsk, Secret, SshAsk};
+use murmur_proto::{ContextAsk, LoginAsk, Reply, Request, RouteAsk, Secret, SshAsk};
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
@@ -26,6 +25,8 @@ use crate::{
 pub const LOCKED: &str = "control.locked";
 /// It would let more pass without the Human, and the room has no PIN yet.
 pub const NEEDS_PIN: &str = "change.needs_pin";
+/// The Human is not logged in here, or this wants the password each time.
+pub const NEEDS_LOGIN: [&str; 2] = ["login.needed", "login.password"];
 /// Without input for this long, the window locks itself.
 pub const IDLE_MILLIS: u64 = 10 * 60 * 1000;
 
@@ -67,6 +68,17 @@ impl Control {
                 Ok(()) => (Ok(Reply::Done), Some(true)),
                 Err(error) => (Err(error), None),
             },
+            Request::Login(LoginAsk::In { password, .. }) => {
+                match self.target.log_in(password).await {
+                    Ok(client) => {
+                        self.touched.store(text::now(), Ordering::Relaxed);
+                        *self.client.lock().await = Some(client);
+                        // A PIN that was given before is gone with its connection.
+                        (Ok(Reply::Done), Some(false))
+                    }
+                    Err(error) => (Err(error), None),
+                }
+            }
             Request::SetPin { current, new, .. } => {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
@@ -174,7 +186,7 @@ impl Control {
 /// One for each room in which the Human answered something, since each has a
 /// PIN of its own.
 pub struct Controls {
-    socket: PathBuf,
+    target: Arc<Target>,
     shown: Arc<Control>,
     /// Of the rooms that are not shown, by ID.
     others: Shared<HashMap<String, Arc<Control>>>,
@@ -182,9 +194,9 @@ pub struct Controls {
 }
 
 impl Controls {
-    pub fn new(socket: PathBuf, shown: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
+    pub fn new(shown: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
         Self {
-            socket,
+            target: shown.clone(),
             shown: Arc::new(Control::new(shown, touched.clone())),
             others: Shared::default(),
             touched,
@@ -198,7 +210,7 @@ impl Controls {
         };
         let mut others = self.others.lock().unwrap_or_else(PoisonError::into_inner);
         let new = || {
-            let target = Target::new(self.socket.clone(), Some(room.clone()));
+            let target = self.target.beside(room.clone());
             Arc::new(Control::new(Arc::new(target), self.touched.clone()))
         };
         others.entry(room.clone()).or_insert_with(new).clone()
@@ -249,7 +261,7 @@ fn is_controlled(request: &Request) -> bool {
             | Request::Preview { .. }
             | Request::Storage
             | Request::Nets
-            // Needs the room password instead, and can take a while.
+            // Needs the murmur password instead, and can take a while.
             | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
             | Request::Inbox

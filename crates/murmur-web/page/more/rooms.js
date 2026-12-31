@@ -57,7 +57,7 @@ function roomCard(room) {
 // Creating, joining and the password. `what` is one of these.
 function roomEdit(what) {
   const edit = {
-    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
+    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, silent: 0, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
   };
   if (what === 'join') findRooms(edit);
   if (what === 'create') loadDefaults();
@@ -68,7 +68,9 @@ async function findRooms(edit) {
   Object.assign(edit, { found: null, failure: null });
   try {
     const known = rooms().map(({ id }) => id);
-    edit.found = (await call('find', {}, 60000)).rooms.filter(({ id }) => !known.includes(hex(id)));
+    const { rooms: all, silent = [] } = await call('find', {}, 60000);
+    edit.silent = silent.length;
+    edit.found = all.filter(({ id }) => !known.includes(hex(id)));
     [edit.chosen] = edit.found;
   } catch (failure) {
     Object.assign(edit, { found: [], failure });
@@ -83,7 +85,7 @@ function throughOf(text) {
 }
 
 const ROOM_EDITS = {
-  create: ['New room', 'Create'], join: ['Join a room', 'Join'], password: ['Change the password', 'Change password'],
+  create: ['New room', 'Create'], join: ['Join a room', 'Join'], password: ['Change your murmur password', 'Change password'],
 };
 
 function roomEditView(edit) {
@@ -91,7 +93,7 @@ function roomEditView(edit) {
   const [title, label] = ROOM_EDITS[what];
   const isCreate = what === 'create';
   // What a new room begins with can be there already.
-  const isNew = what === 'password' || (isCreate && firstFrom(edit, 'password') === 'new');
+  const isNew = what === 'password' || (isCreate && !hasPassword());
   const pin = firstFrom(edit, 'pin');
   const isNewPin = isCreate && pin === 'new';
   const wrong = {
@@ -104,7 +106,7 @@ function roomEditView(edit) {
   };
   const through = typed.trim() ? throughOf(typed) : chosen && chosen.address;
   const missing = (edit.waiting && 'Working on it') || (what === 'join' && !through && 'Choose a room or type an address')
-    || Object.values(wrong).filter(Boolean).map((one) => one.what)[0] || (what === 'join' && !edit.password && 'Enter the room password');
+    || Object.values(wrong).filter(Boolean).map((one) => one.what)[0] || (what === 'password' && hasPassword() && !edit.current && 'Enter the password until now') || (what === 'join' && !edit.password && 'Enter your murmur password');
   const reason = blocked() || missing || null;
   edit.submit = () => {
     if (reason) return;
@@ -120,18 +122,18 @@ function roomEditView(edit) {
   };
   const text = (key, name, options) => checkedField(`room-edit-${key}`, name, edit[key], (value) => { edit[key] = value; }, { wrong: (edit[key].trim() && wrong[key]) || null, ...options });
   const secret = (key, name, options) => text(key, name, { type: 'password', autocomplete: 'off', ...options });
-  const newPassword = [secret('password', 'New password', { help: `At least ${SHORTEST} characters. Your other machines join with it, and murmur cannot show it again.` }), secret('repeated', 'The same again')];
+  const newPassword = [secret('password', 'New murmur password', { help: `At least ${SHORTEST} characters. You type it to log in, and once on each new machine. murmur cannot show it again.` }), secret('repeated', 'The same again')];
   return [
     overlayTitle(title),
     h('div', { key: 'fields', class: 'scroll ask-about' },
       what === 'create' && text('name', 'Name of the room', { hint: 'home', help: 'Such as home, or the name of a client.' }),
       what === 'join' && [foundRooms(edit, found, chosen, typed),
         text('address', 'Or the address of a machine that is in it', { hint: '100.64.0.7', wrong: typed.trim() && !through ? { what: 'This is no address', why: 'It looks like 100.64.0.7. `tailscale ip` on that machine shows it.' } : null })],
-      what === 'password' && !state.status.pin_set && secret('current', 'Password until now', { help: 'If you forgot it, leave this empty. You then cannot set a PIN with the new one.' }),
+      what === 'password' && hasPassword() && secret('current', 'Password until now', { help: 'If you forgot it, run `murmur password forgot` in a terminal.' }),
       what !== 'password' && text('machine', `Name of ${thisMachine()} in that room`),
-      isCreate ? [firstChoice(edit, 'password', newPassword), firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
-        : what === 'join' ? secret('password', 'Password of the room') : newPassword,
-      what === 'password' && note('Machines that are in the room stay in it.'),
+      isCreate ? [isNew && newPassword, firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
+        : what === 'join' ? secret('password', 'Murmur password there') : newPassword,
+      what === 'password' && note('It counts for all your machines and rooms.'),
       edit.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(edit.failure))),
     h('p', { key: 'on', class: 'line soft' }, icon('DESKTOP'), h('span', null, edit.waiting ? 'Working on it. This can take half a minute.' : `This is done on ${thisMachine()}.`)),
     overlayButtons(what === 'join' && button('I have an invitation', () => openOverlay(acceptEdit())), button(label, edit.submit, { look: 'primary', blocked: reason })),
@@ -146,10 +148,11 @@ const foundRooms = (edit, found, chosen, typed) => h('div', { key: 'found', clas
     Object.assign(edit, { chosen: room, address: '' });
     draw();
   }, icon('STACK', 18), word(room.name, 'medium'), faint(`on ${room.machine}`))),
+  found && edit.silent > 0 && note(`${plural(edit.silent, 'machine', 'machines')} did not answer. Turn on the one with your room, then look again.`),
   found && line(button('Look again', () => { findRooms(edit); draw(); }, { icon: 'ARROWS_CLOCKWISE', look: 'bare', small: true })));
 
 Object.assign(CARD_TEXTS, {
-  create: [({ name }) => `The room ${name} was not created`, ({ name }) => `The room ${name} is there. Other machines join it with its password`],
+  create: [({ name }) => `The room ${name} was not created`, ({ name }) => `The room ${name} is there. Your other machines find it when you join a room there`],
   join: [() => `${thisMachine()} did not join the room`, (_, reply) => `${thisMachine()} is in the room ${reply.name} now`],
-  password: [() => 'The password is unchanged', () => 'The password is changed. Machines in the room stay in it'],
+  password: [() => 'The password is unchanged', () => 'Your murmur password is changed, for all your machines'],
 });

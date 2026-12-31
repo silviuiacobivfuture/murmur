@@ -2,16 +2,24 @@
 //! table in `TaskAct::allowed`. What only the Human or murmur may do is not
 //! offered here, so that no text can talk an agent into it.
 
+mod arguments;
+mod free;
+mod plan;
 mod refusals;
+mod way;
 
 use murmur_core::Address;
 use murmur_proto::{
-    NamedAct, PlaneId, Reply, Request, RoomSettings, Sender, Task, TaskAct, TaskAsk, TaskDraft,
-    TaskState,
+    NamedAct, PlaneId, Planned, Reply, Request, Risk, RoomSettings, Sender, Task, TaskAct, TaskAsk,
+    TaskDraft, TaskPlan, TaskState, as_done_when,
 };
-use rmcp::schemars::{self, JsonSchema};
-use serde::Deserialize;
 
+use arguments::Step;
+pub(crate) use arguments::{
+    TaskGiveArguments, TaskMoveArguments, TaskNewArguments, TaskPlanArguments, TasksArguments,
+};
+use free::{is_free, is_free_project, let_pass};
+use plan::{doubt, is_careful, plan_of};
 pub(crate) use refusals::Refusals;
 use refusals::number;
 
@@ -24,101 +32,6 @@ use crate::{
     tools::Caller,
 };
 
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TasksArguments {
-    /// Show this one in full, such as SHOP-12
-    #[serde(default)]
-    task: Option<String>,
-    /// Only those of this project, by its key, such as SHOP
-    #[serde(default)]
-    project: Option<String>,
-    /// Also those that are done or cancelled
-    #[serde(default)]
-    closed: bool,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TaskNewArguments {
-    /// 10 to 80 characters: what somebody can do or gets afterwards. No code, no "how"
-    title: String,
-    /// What it is good for, in one or two sentences
-    why: String,
-    /// How anybody can tell that it is done, without knowing the code
-    done_when: String,
-    /// What is not part of it. Leave it out if that is clear
-    #[serde(default)]
-    not: String,
-    /// The key of its project, such as SHOP. Only needed if the agents of the room have several
-    #[serde(default)]
-    project: Option<String>,
-    /// Only an idea for later, which nobody begins now
-    #[serde(default)]
-    later: bool,
-    /// The key of a task to write again with these texts, instead of a new one. Only by the lead
-    #[serde(default)]
-    rewrite: Option<String>,
-    /// Repeats exactly the same after it was refused, because the refusal is wrong here
-    #[serde(default)]
-    sure: bool,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TaskGiveArguments {
-    /// Such as SHOP-12
-    task: String,
-    /// agent@machine: a worker with the task's project, or for a review a reviewer with it, or the lead
-    to: String,
-    /// What helps this agent, such as the folder, the branch or technical hints. Only it reads this
-    #[serde(default)]
-    note: String,
-    /// It reviews the task instead of doing it. Only for one that is in work or in review
-    #[serde(default)]
-    review: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-enum Step {
-    /// By its worker: it is done, and somebody else should look at it
-    Finished,
-    /// Something else has to happen first
-    Waiting,
-    /// What it waited for is there, and you go on
-    GoesOn,
-    /// You cannot do it, or the lead takes it back. It goes to "To do"
-    Cannot,
-    /// By its reviewer: something is missing
-    GiveBack,
-    /// By its reviewer: you tried it, and it does what it should
-    Accept,
-    /// By the lead: not now
-    Later,
-    /// By the lead: open it again, or take it out of "Later"
-    ToDo,
-    /// By the lead: nobody needs it any more
-    Cancel,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TaskMoveArguments {
-    /// Such as SHOP-12
-    task: String,
-    to: Step,
-    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not for accept and goes_on
-    #[serde(default)]
-    text: String,
-    /// Only for finished: how you checked it yourself, and what the reviewer should look at. No paths and no agent@machine, since this is in Plane too: send those to the reviewer with `send`, before you finish
-    #[serde(default)]
-    checked: String,
-    /// Repeats exactly the same after it was refused, because the refusal is wrong here
-    #[serde(default)]
-    sure: bool,
-}
-
 /// The project that is meant, among those of the room.
 fn project(settings: &RoomSettings, typed: Option<&str>) -> Result<Option<PlaneId>, AgentError> {
     let typed = typed.filter(|typed| !typed.trim().is_empty());
@@ -128,6 +41,9 @@ fn project(settings: &RoomSettings, typed: Option<&str>) -> Result<Option<PlaneI
 
 impl Caller<'_> {
     pub(crate) async fn tasks(&mut self, asked: TasksArguments) -> Result<String, AgentError> {
+        if asked.how {
+            return Ok(way::text().to_owned());
+        }
         let me = self.identify().await?;
         if let Some(task) = asked.task {
             let task = task.trim().to_owned();
@@ -170,12 +86,36 @@ impl Caller<'_> {
         let draft = TaskDraft {
             title: asked.title.trim().into(),
             why: asked.why.trim().into(),
-            done_when: asked.done_when.trim().into(),
+            done_when: as_done_when(&asked.done_when),
             not: asked.not.trim().into(),
         };
         let texts = [&draft.title, &draft.why, &draft.done_when, &draft.not];
         let texts = number(&texts.map(String::as_str));
-        let sure = refusals.judge(texts, check_draft(&draft, language), asked.sure, language)?;
+        let project = project(&me.status.settings, asked.project.as_deref())?;
+        let is_free = match &asked.rewrite {
+            Some(task) => is_free(&me, task),
+            None => is_free_project(&me.status.settings, project.as_ref()),
+        };
+        let checked = let_pass(check_draft(&draft, language), is_free);
+        let sure = refusals.judge(texts, checked, asked.sure, language)?;
+        let is_lead = me.status.lead.as_ref() == Some(&me.address);
+        let is_goal = asked.goal;
+        let place = (asked.part_of, asked.after);
+        let plan = plan_of(is_goal, place, asked.can_go_wrong, asked.questions);
+        let is_new = asked.rewrite.is_none();
+        let needs_risk = is_new && is_lead && !is_free && !is_goal;
+        if needs_risk && is_careful(&me.status.settings, project.as_ref()) {
+            if plan.risk.is_none() {
+                return Err(AgentError::Arguments(
+                    "`can_go_wrong` is missing: say the worst that can happen if this is done \
+                     wrong, or \"nothing\""
+                        .into(),
+                ));
+            }
+            let doubted = number(&["risk", &draft.title]);
+            let result = doubt(plan.risk, &[&draft.title, &draft.why, &draft.done_when]);
+            refusals.judge(doubted, result, asked.sure, language)?;
+        }
         let act = match asked.rewrite {
             Some(task) => TaskAct::Edit {
                 task: task.trim().into(),
@@ -183,14 +123,23 @@ impl Caller<'_> {
             },
             None => TaskAct::New {
                 team: None,
-                project: project(&me.status.settings, asked.project.as_deref())?,
+                project,
                 draft,
                 module: None,
                 later: asked.later,
             },
         };
-        let is_lead = me.status.lead.as_ref() == Some(&me.address);
+        let is_risky = plan.risk.is_some_and(Risk::is_risky);
         let next = match (&act, is_lead) {
+            _ if is_free => "",
+            (TaskAct::New { .. }, true) if is_goal => {
+                "Create its tasks now, each with this key in `part_of`. Then tell the Human in \
+                 simple words what the plan is. Do not wait for a yes."
+            }
+            (TaskAct::New { later: false, .. }, true) if is_risky => {
+                "murmur asks the Human first. Give it with task_give all the same: its worker gets \
+                 it after the yes."
+            }
             (TaskAct::New { later: true, .. }, true) => "Nobody begins it now.",
             (TaskAct::New { .. }, true) => "Give it with task_give to a worker of its project.",
             (TaskAct::New { .. }, false) => {
@@ -198,7 +147,15 @@ impl Caller<'_> {
             }
             _ => "Its worker is told what changed.",
         };
-        let answer = self.act(&me, act, sure, next).await;
+        let answer = match (is_new, &act) {
+            (true, _) => self.plan_new(&me, act, plan, sure, next).await,
+            (false, TaskAct::Edit { task, .. }) if plan != TaskPlan::default() => {
+                let task = Planned::Known(task.clone());
+                self.act(&me, act, sure, "").await?;
+                self.plan(&me, task, plan, sure, next).await
+            }
+            _ => self.act(&me, act, sure, next).await,
+        };
         refusals.note(texts, &answer);
         answer
     }
@@ -242,22 +199,34 @@ impl Caller<'_> {
                 "checked is only for finished: put everything else into text".into(),
             ));
         }
+        let is_accept = asked.to == Step::Accept;
+        if !asked.tried.is_empty() && !is_accept {
+            return Err(AgentError::Arguments("tried is only for accept".into()));
+        }
         let has_text = !matches!(asked.to, Step::Accept | Step::GoesOn);
         if !has_text && !text.is_empty() {
             return Err(AgentError::Arguments(
-                "accept and goes_on take no text: if something is missing, give the task back, \
-                 or say what it waits for"
+                "accept and goes_on take no text: say in `tried` what you tried. If something is \
+                 missing, give the task back, or say what it waits for"
                     .into(),
             ));
         }
-        let texts = number(&[&task, text, checked]);
+        let is_free = is_free(&me, &task);
+        let all_tried = asked.tried.join("\n");
+        let texts = number(&[&task, text, checked, &all_tried]);
         let mut sure = false;
         if has_text {
-            let mut result = check_note("text", text, language, is_finished);
-            if is_finished {
+            let result = check_note("text", text, language, is_finished);
+            let mut result = let_pass(result, is_free);
+            if is_finished && !(is_free && checked.is_empty()) {
                 result = result.and_then(|()| check_note("checked", checked, language, false));
             }
             sure = refusals.judge(texts, result, asked.sure, language)?;
+        }
+        if is_accept {
+            let mut checked = asked.tried.iter();
+            let result = checked.try_for_each(|one| check_note("tried", one, language, true));
+            sure = refusals.judge(texts, let_pass(result, is_free), asked.sure, language)?;
         }
         let said = text.to_owned();
         let (act, next) = match asked.to {
@@ -302,9 +271,18 @@ impl Caller<'_> {
                 )
             }
             Step::Accept => (
-                TaskAct::Accept { task },
-                "murmur tells the lead, so send nobody a message about it. There is nothing more \
-                 to do.",
+                // The machine accepts it with that, or leaves it for the Human to finish.
+                match is_free || asked.tried.is_empty() {
+                    true => TaskAct::Accept { task },
+                    false => TaskAct::Proof {
+                        task,
+                        tried: asked.tried,
+                        points: Vec::new(),
+                        text: None,
+                    },
+                },
+                "If it is still in \"Review\", the Human finishes it. murmur tells whoever has to \
+                 know, so send nobody a message about it. There is nothing more to do.",
             ),
             Step::Later | Step::ToDo => {
                 let to = match asked.to {
@@ -323,6 +301,7 @@ impl Caller<'_> {
                 (act, "Its worker is told to stop.")
             }
         };
+        let next = if is_free { "" } else { next };
         let answer = self.act(&me, act, sure, next).await;
         refusals.note(texts, &answer);
         answer
@@ -336,7 +315,11 @@ impl Caller<'_> {
         next: &str,
     ) -> Result<String, AgentError> {
         let from = Sender::Agent(me.address.agent.clone());
-        match self.request(TaskAsk::Act { from, act, sure }).await? {
+        self.done(TaskAsk::Act { from, act, sure }, next).await
+    }
+
+    async fn done(&mut self, ask: TaskAsk, next: &str) -> Result<String, AgentError> {
+        match self.request(ask).await? {
             Reply::Task(task) => {
                 let info = &task.info;
                 let (key, state) = (frame::key(&info.key), info.state.word());
@@ -344,7 +327,14 @@ impl Caller<'_> {
                     true => "",
                     false => " It is not in Plane yet; murmur takes care of that.",
                 };
-                Ok(format!("{key} is now in \"{state}\".{plane} {next}\n"))
+                let held = match &info.place.not_ready {
+                    Some(why) => format!(" Nobody can begin it yet: {why}."),
+                    None => String::new(),
+                };
+                Ok(format!("{key} is now in \"{state}\".{plane}{held} {next}")
+                    .trim_end()
+                    .to_owned()
+                    + "\n")
             }
             Reply::Done => Ok(format!("Done. {next}\n")),
             _ => Err(AgentError::UnexpectedReply),

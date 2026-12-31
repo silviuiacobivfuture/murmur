@@ -8,11 +8,11 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
     Event, Facts, Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck,
-    PlaneInfo, PlaneProject, Ran, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo,
-    RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
-    TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit,
-    WaitingChange, WorkPage, room::is_false,
+    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted,
+    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reason, Release, RemovedTalk,
+    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply,
+    Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer,
+    UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +148,8 @@ pub enum Reply {
     Machine(MachineReply),
     /// Answers `TaskAsk::Flow`.
     Flows(TaskFlows),
+    /// Answers `TaskAsk::Levels`.
+    Levels(ProjectLevels),
     /// Answers `StartAsk`.
     Start(StartReply),
     Ssh(SshInfo),
@@ -157,6 +159,8 @@ pub enum Reply {
     Control(ControlReply),
     /// Answers `Local`.
     Local(LocalReply),
+    /// Answers `Login`.
+    Login(LoginReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -259,6 +263,9 @@ pub struct Status {
     /// For the list of what a new room still needs, see `Guide`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<GuideFacts>,
+    /// About the password and the machines of the Human. `None` from an older version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login: Option<LoginInfo>,
 }
 
 fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
@@ -375,6 +382,9 @@ pub struct Item {
     /// nothing in the log can set it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_murmur: bool,
+    /// The Human took this message back before its agent had it. Its state is `Expired`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub taken_back: bool,
 }
 
 #[cfg(test)]

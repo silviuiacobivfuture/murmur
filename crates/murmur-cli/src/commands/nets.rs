@@ -1,5 +1,5 @@
 //! `murmur net`: the networks this room may live on. Every change needs the
-//! room password, typed by the Human at a terminal.
+//! murmur password, typed by the Human at a terminal.
 
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{NetChange, Nets, Reply, Request, Secret};
@@ -8,7 +8,7 @@ use super::{NO_ROOM, Outcome, finish, there};
 use crate::{
     CliError, Env,
     args::Net,
-    daemon::Daemon,
+    daemon::{Daemon, PASSWORD},
     error::exit,
     look::{Look, Tone},
     table::{cell, column, table},
@@ -98,11 +98,7 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
     if env.on.is_some() {
         return Err(there::not_there());
     }
-    let password = env.pin("Room password: ")?;
-    let password = password.ok_or(CliError::PasswordNeedsTerminal)?;
-    if password.0.is_empty() {
-        return Err(CliError::PasswordMissing);
-    }
+    let password = super::password::typed(env, PASSWORD)?;
     let request = Request::ChangeNets { change, password };
     let reply = daemon.perform(env, &request).await?;
     finish(env, &reply, &done)

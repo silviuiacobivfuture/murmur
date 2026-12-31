@@ -42,7 +42,8 @@ word.
 | window | murmur's own program window on a computer |
 | page | the same in a browser or on a phone |
 | to open a machine | to get a terminal on another machine by SSH |
-| password | lets a machine join a room |
+| password | the one password of the Human, for all machines and rooms |
+| to log in | to show with the password, once in each terminal, that the Human is there |
 | PIN | proves that the Human decides, and not a program |
 | context text | what you write for agents about how they work: global, for a room, or for one agent |
 | policy | what happens when a message arrives for an agent |

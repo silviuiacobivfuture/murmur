@@ -1,23 +1,37 @@
 //! The messages of one conversation. Only the visible ones are laid out.
 
+mod edges;
+
+use self::edges::{jump, none};
+
 use std::{collections::HashMap, path::Path};
 
-use eframe::egui::{Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2};
+use eframe::egui::{Align, Frame, Layout, Margin, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2};
 use murmur_core::Recipient;
-use murmur_proto::{Attachment, EntryId, Request};
+use murmur_proto::{Attachment, EntryId, Failure, Request};
 
-use super::message::{Wish, draw};
+use super::{
+    message::{Wish, draw},
+    message_lines::{self, Above},
+    painted,
+};
 
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, marks::Place},
-    text, theme,
+    kit::{self, Button, marks::Place},
+    overlays::Overlay,
+    text,
+    theme::{self, Palette},
     threads::{self, Entry},
 };
 
-const BETWEEN: f32 = 8.0;
+const BETWEEN: f32 = 4.0;
+/// Below the last message, where its agent says what it does.
+const BELOW: f32 = 12.0;
+/// So far from the end the button to the newest shows.
+const AWAY: f32 = 160.0;
 /// Room above the first message while there are older ones.
 const EARLIER: f32 = 40.0;
 
@@ -32,9 +46,23 @@ pub struct Heights {
     /// The first message on screen, and how far below the upper edge it began.
     /// It stays there, whatever changes above it.
     anchor: Option<(EntryId, f32)>,
+    /// What stands above each message, and for which history that is.
+    above: (Option<(u64, usize)>, Vec<Above>),
+    /// The height of what the agent does now.
+    tail: f32,
+    pub is_away: bool,
 }
 
 impl Heights {
+    /// Shows this message next, with some room above it.
+    fn go_to(&mut self, id: EntryId, below: f32) {
+        (self.is_reading, self.anchor) = (true, Some((id, below)));
+    }
+
+    fn above(&self, index: usize) -> f32 {
+        self.above.1.get(index).map_or(0.0, Above::height)
+    }
+
     pub fn forget(&mut self, id: EntryId) {
         self.known.remove(&id);
     }
@@ -46,7 +74,7 @@ impl Heights {
             let text = entry.message().map_or("", |message| message.text.as_str());
             let letters = (self.width.min(theme::TEXT) / 7.0).max(20.0);
             let lines = (text.len() as f32 / letters).ceil().clamp(1.0, 60.0);
-            76.0 + lines * theme::LINE
+            48.0 + lines * theme::LINE
         })
     }
 }
@@ -75,40 +103,42 @@ fn arrange(
     match anchor {
         Some((place, below)) => {
             let mut left = view + around - below;
-            for entry in &entries[place..] {
+            for (index, entry) in entries.iter().enumerate().skip(place) {
                 if left <= 0.0 {
                     break;
                 }
-                left -= measured(layout, entry);
+                left -= measured(layout, entry) + layout.above(index);
             }
             let mut left = around + below;
-            for entry in entries[..place].iter().rev() {
+            for (index, entry) in entries.iter().enumerate().take(place).rev() {
                 if left <= 0.0 {
                     break;
                 }
-                left -= measured(layout, entry);
+                left -= measured(layout, entry) + layout.above(index);
             }
         }
         None => {
             let mut left = view + around;
-            for entry in entries.iter().rev() {
+            for (index, entry) in entries.iter().enumerate().rev() {
                 if left <= 0.0 {
                     break;
                 }
-                left -= measured(layout, entry);
+                left -= measured(layout, entry) + layout.above(index);
             }
         }
     }
     let mut at = top;
     let mut places = Vec::with_capacity(entries.len() + 1);
-    for entry in entries {
+    for (index, entry) in entries.iter().enumerate() {
+        at += layout.above(index);
         places.push(at);
         at += layout.of(entry) + BETWEEN;
     }
     places.push(at);
+    let last = at + layout.tail + BELOW - view;
     let offset = match anchor {
-        Some((place, below)) => places[place] - below,
-        None => at - view,
+        Some((place, below)) => (places[place] - below).min(last),
+        None => last,
     };
     (places, offset.max(0.0))
 }
@@ -123,13 +153,65 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         return;
     }
     let mut layout = std::mem::take(&mut app.talk.layout);
+    begin(app, with, &mut layout);
+    seek(app, with, &mut layout, ui.available_height());
     let is_older = kit::marks::within(ui, Place::Messages, |ui| {
         kit::to_edge(ui, |ui, width| list(app, ui, with, &mut layout, width))
     });
+    if !layout.is_away && ui.input(|input| input.focused) {
+        app.note_seen(with);
+    }
     app.talk.layout = layout;
+    app.talk.more = None;
     if is_older {
         load_older(app);
     }
+}
+
+/// What was new when a conversation was opened keeps its line until it is left. The
+/// first of them is at the top, if not all fit.
+fn begin(app: &mut App, with: &Recipient, layout: &mut Heights) {
+    if app.talk.fresh.is_some() || !app.model.history.loaded {
+        return;
+    }
+    let (first, count) = app.unread(with);
+    app.talk.fresh = Some((first, count));
+    if let Some(first) = first.filter(|_| app.talk.seek.is_none()) {
+        layout.go_to(first, 72.0);
+    }
+}
+
+/// Goes to a message, also if it is not loaded yet.
+fn seek(app: &mut App, with: &Recipient, layout: &mut Heights, view: f32) {
+    let Some(id) = app.talk.seek else { return };
+    let thread = app.model.sorted.thread(with);
+    let mut entries = thread.iter().flat_map(|thread| &thread.entries);
+    let found = entries.find(|entry| entry.copies.iter().any(|copy| copy.id == id));
+    if let Some(found) = found.map(Entry::id) {
+        layout.go_to(found, view * 0.3);
+        (app.talk.found, app.talk.seek) = (Some(found), None);
+        return;
+    }
+    if app.model.history.has_older() && app.model.history.failure.is_none() {
+        load_older(app);
+        return;
+    }
+    app.talk.seek = None;
+    app.notices.problem(
+        "This message was not found".into(),
+        Failure {
+            code: "window.message".into(),
+            message: "it is not in this conversation".into(),
+            why: "its time to be kept is over, or it was to somebody else".into(),
+            fix: "look for it in the other conversations".into(),
+        },
+    );
+}
+
+/// Down to the newest message.
+pub fn to_newest(app: &mut App) -> bool {
+    (app.talk.layout.is_reading, app.talk.layout.is_away) = (false, false);
+    true
 }
 
 /// Returns whether the start of what is loaded comes near.
@@ -142,10 +224,15 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         layout.width = width;
         layout.known.clear();
     }
+    let sign = (shown.model.history.version, entries.len());
+    if layout.above.0 != Some(sign) {
+        layout.above = (Some(sign), message_lines::above(entries, shown.talk.fresh));
+    }
     let top = if more { EARLIER } else { 0.0 };
     let view = ui.available_height();
     let (places, offset) = arrange(shown, ui, with, entries, layout, (top, view));
-    let height = places.last().copied().unwrap_or(top);
+    let end = places.last().copied().unwrap_or(top);
+    let height = end + layout.tail + BELOW;
     let mut area = ScrollArea::vertical()
         .id_salt(("messages", with))
         .auto_shrink(false);
@@ -153,6 +240,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         area = area.vertical_scroll_offset(offset);
     }
     let (mut wish, mut scrolled) = (None, offset);
+    let mut is_asked_again = false;
     let output = area.show_viewport(ui, |ui, viewport| {
         kit::marks::follow(ui);
         ui.set_height(height);
@@ -162,16 +250,35 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         if more && viewport.min.y < top {
             let place = Rect::from_min_size(origin, Vec2::new(width, 28.0));
             ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
-                ui.vertical_centered(|ui| kit::faint(ui, "Loading earlier messages"));
+                ui.vertical_centered(|ui| match shown.model.history.failure.is_some() {
+                    true => {
+                        let button = Button::new("Load earlier messages").small();
+                        let button = button.blocked(shown.model.blocked());
+                        is_asked_again = ui.add(button).clicked();
+                    }
+                    false => {
+                        kit::faint(ui, "Loading earlier messages");
+                    }
+                });
             });
         }
         // One more at each side, where the keys can go.
         let first = places.partition_point(|at| *at <= viewport.min.y);
         let last = places.partition_point(|at| *at < viewport.max.y);
         let range = first.saturating_sub(2)..(last + 1).min(entries.len());
-        for (entry, at) in entries[range.clone()].iter().zip(&places[range]) {
+        for index in range {
+            let (entry, at) = (&entries[index], places[index]);
             let tall = layout.of(entry);
             let corner = pos2(origin.x, origin.y + at);
+            if let Some(above) = layout.above.1.get(index) {
+                let tall = above.height();
+                let place = corner - Vec2::new(0.0, tall);
+                message_lines::draw(
+                    ui,
+                    above,
+                    Rect::from_min_size(place, Vec2::new(width, tall)),
+                );
+            }
             let place = Rect::from_min_size(corner, Vec2::new(width, tall));
             let builder = UiBuilder::new().id_salt(entry.id()).max_rect(place);
             let drawn = ui.scope_builder(builder, |ui| {
@@ -183,25 +290,46 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
                 ui.ctx().request_repaint();
             }
         }
+        let place = Rect::from_min_size(pos2(origin.x, origin.y + end), Vec2::new(width, 0.0));
+        let builder = UiBuilder::new().id_salt("now").max_rect(place);
+        let tail = ui.scope_builder(builder, |ui| message_lines::now(shown, ui, with));
+        let tail = tail.response.rect.height();
+        if (layout.tail - tail).abs() > 0.5 {
+            layout.tail = tail;
+            ui.ctx().request_repaint();
+        }
     });
     let offset = scrolled;
     layout.offset = offset;
-    layout.is_reading = offset < height - output.inner_rect.height() - 1.0;
+    let left = height - output.inner_rect.height() - offset;
+    (layout.is_reading, layout.is_away) = (left > 1.0, left > AWAY);
+    if layout.is_away {
+        jump(shown, ui, with, layout, output.inner_rect);
+    }
     let first = places.partition_point(|at| *at < offset);
     let first = first.min(entries.len() - 1);
     layout.anchor = Some((entries[first].id(), places[first] - offset));
     if let Some(wish) = wish {
-        grant(app, with, layout, wish);
+        grant(app, ui, with, layout, wish);
+    }
+    if is_asked_again {
+        app.model.history.failure = None;
     }
     more && offset < top + 200.0
 }
 
-fn grant(app: &mut App, with: &Recipient, layout: &mut Heights, wish: Wish) {
+fn grant(app: &mut App, ui: &Ui, with: &Recipient, layout: &mut Heights, wish: Wish) {
     match wish {
-        Wish::Reply(id, start) => {
-            app.talk.drafts.entry(with.clone()).or_default().reply = Some((id, start));
-            app.talk.focus = true;
+        Wish::Way(id, way) => {
+            let thread = app.model.sorted.thread(with);
+            let mut entries = thread.iter().flat_map(|thread| &thread.entries);
+            if let Some(entry) = entries.find(|entry| entry.id() == id).cloned() {
+                app.go_way(with, &entry, way);
+            }
         }
+        Wish::Jump(id) => app.talk.seek = Some(id),
+        Wish::Go(goes) => painted::go(app, ui, goes),
+        Wish::See(file) => app.overlay = Some(Overlay::Picture(file)),
         Wish::Expand(id) => {
             if !app.talk.expanded.remove(&id) {
                 app.talk.expanded.insert(id);
@@ -232,26 +360,6 @@ pub fn load_older(app: &mut App) {
     if let Some(before) = app.model.history.oldest() {
         app.model.history.loading = app.link.older(before);
     }
-}
-
-fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
-    if !app.model.history.loaded {
-        kit::loading(ui, "Loading messages");
-        return;
-    }
-    if app.model.history.has_older() {
-        load_older(app);
-        kit::loading(ui, "Looking for earlier messages");
-        return;
-    }
-    let title = format!("No messages with {} yet", app.model.words_of(with));
-    kit::empty(
-        ui,
-        icons::CHAT_TEXT,
-        &title,
-        "Write below. Your own messages are delivered without approval, unless the agent's \
-         policy is Inbox or Block.",
-    );
 }
 
 /// Draws without showing anything, to learn the height.

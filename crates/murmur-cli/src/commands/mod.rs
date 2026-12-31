@@ -20,6 +20,7 @@ mod humans;
 mod keys;
 mod leading;
 mod live;
+mod login;
 mod look;
 mod machines;
 mod members;
@@ -27,6 +28,7 @@ mod messages;
 mod nets;
 mod network;
 mod overview;
+mod password;
 mod permits;
 mod pin;
 mod plane;
@@ -83,6 +85,9 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
     use args::Command;
     match command {
         Command::Setup(args) => setup::run(env, args).await,
+        Command::Login(args) => login::run(env, args).await,
+        Command::Logout(args) => login::out(env, args.everywhere).await,
+        Command::Password { command } => password::run(env, command).await,
         Command::Join(args) => room::join(env, args).await,
         Command::Leave(args) => {
             there::set(env, args.on.on).await?;

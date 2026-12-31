@@ -13,7 +13,7 @@ use murmur_engine::{
 use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
-use super::{around::Around, chosen, give};
+use super::{around::Around, chosen, give, resolve::agent_ref, tried};
 use crate::{
     DaemonError,
     house::House,
@@ -70,6 +70,10 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         return Ok(());
     }
     chosen::gather(hub)?;
+    tried::note(
+        hub,
+        &hub.with(|active| Ok::<_, DaemonError>(active.engine.tasks()))?,
+    );
     let around = Around::look(hub)?;
     let (marks, steps, is_outdated) = hub.with(|active| {
         let engine = &active.engine;
@@ -79,7 +83,15 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         let lead = engine.last_lead().map(|lead| lead.machine);
         let has_no_lead = lead.is_some_and(|lead| around.is_gone(lead, missing));
         for (task, seats) in engine.open_tasks() {
+            // Agents are free there, so nothing follows.
+            if seats.rules.is_off() {
+                continue;
+            }
             let has_key = seats.has_key;
+            let follow = seats.parts.as_ref().and_then(|parts| parts.follow);
+            if let Some(to) = follow.filter(|_| acts) {
+                steps.extend(followed(engine, &task, to));
+            }
             let seen = seen(hub, engine, &around, &task, seats);
             let all = due(&task, now(), &seen);
             let is_back = is_back(&task, &seen);
@@ -150,7 +162,8 @@ fn seen(hub: &Hub, engine: &Engine, around: &Around, task: &Task, seats: Seats) 
         worker: agent(&task.info.worker, seats.worker),
         reviewer: agent(&task.info.reviewer, seats.reviewer),
         reviewers,
-        finisher: seats.finisher,
+        barred: seats.parts.map(|parts| parts.worked).unwrap_or_default(),
+        rules: seats.rules,
         language: engine.room_settings().language,
         is_sure: around.is_sure,
         refused: seats.refused,
@@ -165,6 +178,18 @@ fn own_lead(engine: &Engine) -> Option<Label> {
     let lead = engine.lead()?;
     let is_own = engine.last_name(engine.id()).as_ref() == Some(&lead.machine);
     is_own.then_some(lead.agent)
+}
+
+/// A goal goes where its tasks are.
+fn followed(engine: &Engine, task: &Task, to: TaskState) -> Option<Step> {
+    Some(Step {
+        act: TaskAct::Follow {
+            task: task.id.clone()?,
+            to,
+        },
+        by: own_lead(engine).map_or(Author::Somebody, Author::Agent),
+        tell: Vec::new(),
+    })
 }
 
 fn step(engine: &Engine, task: &Task, due: Due) -> Option<Step> {
@@ -182,7 +207,7 @@ fn step(engine: &Engine, task: &Task, due: Due) -> Option<Step> {
             let lead = lead.clone()?;
             let act = TaskAct::Review {
                 task: id,
-                by: give::agent_ref(engine, &reviewer).ok()?,
+                by: agent_ref(engine, &reviewer).ok()?,
             };
             Step {
                 tell: give::telling(engine, &Sender::Agent(lead.clone()), &act, task),
@@ -208,7 +233,7 @@ fn give_again(engine: &Engine, task: &Task) -> Option<Step> {
     let lead = own_lead(engine)?;
     let act = TaskAct::Give {
         task: task.id.clone()?,
-        to: give::agent_ref(engine, task.info.worker.as_ref()?).ok()?,
+        to: agent_ref(engine, task.info.worker.as_ref()?).ok()?,
         note: "You had this before you were away. Look how far it is, and go on.".into(),
     };
     Some(Step {

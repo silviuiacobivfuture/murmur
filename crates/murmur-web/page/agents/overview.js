@@ -3,8 +3,9 @@
 const COLUMN = 420;
 function overviewView() {
   const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
-  const count = (tone) => agents.filter(({ machine, agent }) => agentLook(machine, agent).tone === tone).length;
-  const about = [plural(agents.length, 'agent', 'agents'), `${count('agent')} working`, count('warn') && `${count('warn')} stopped`].filter(Boolean).join(', ');
+  const count = (is) => agents.filter(({ machine, agent }) => is(machine, agent)).length;
+  const [working, stopped] = [count((machine, agent) => agentLook(machine, agent).tone === 'agent'), count(stoppedOf)];
+  const about = [plural(agents.length, 'agent', 'agents'), `${working} working`, stopped && `${stopped} stopped`].filter(Boolean).join(', ');
   const { projects } = roomNow();
   const isByProject = projects.length > 0 && prefs.agentsBy === 'project';
   const order = (by) => {
@@ -21,12 +22,14 @@ function overviewView() {
   ];
 }
 
+const hasStarts = (machine) => startsOf(machine).now.length > 0 || (startsOf(machine).asked_for || []).length > 0;
+
 const firstAgent = () => h('div', { key: 'first', class: 'lines first-agent' }, note('An agent is a Claude that works in a folder of one of your machines. Start the first one from here, or from your phone.'));
 
 // The agents of each project, and those without one at the end.
 function projectCards(agents) {
   const whose = ({ machine, agent }) => (workOf(`${agent.name}@${machine.name}`) || {}).project || null;
-  const starting = machines().flatMap((machine) => startsOf(machine).now.length > 0 && latePart(agentScript, 'startRows', machine)).filter(Boolean);
+  const starting = machines().flatMap((machine) => hasStarts(machine) && latePart(agentScript, 'startRows', machine)).filter(Boolean);
   return [...roomNow().projects.map(({ key, name }) => [key, name]), [null, '']].map(([key, name]) => {
     const its = agents.filter((one) => whose(one) === key);
     if (!its.length && (key || !starting.length)) return null;
@@ -56,7 +59,7 @@ function machineCard(machine) {
       humanBadge(machine),
       !machine.online && badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
-    startsOf(machine).now.length > 0 && latePart(agentScript, 'startRows', machine),
+    hasStarts(machine) && latePart(agentScript, 'startRows', machine),
     machine.agents.length
       ? machine.agents.map((agent) => agentPart(machine, agent))
       : note(joiningHint(machine)));

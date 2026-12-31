@@ -43,7 +43,7 @@ pub enum SshAsk {
         /// The PIN before the present one, see `SshInfo::is_paused`.
         #[serde(default)]
         before: Option<Secret>,
-        /// The password of the room, for the first yes from another machine. It also
+        /// The murmur password, for the first yes from another machine. It also
         /// does instead of `before`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<Secret>,

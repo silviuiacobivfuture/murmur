@@ -1,6 +1,25 @@
 // The page of one machine: how busy it is, what fills its disks, which agents load it,
 // its terminals and its settings. One of another Human shows only its agents.
 
+// Which agents the policy of a machine is for.
+const policyReach = ({ agents }) => (agents.length && agents.every((agent) => agent.policy.source === 'agent')
+  ? 'for new agents. Each one below has its own, which counts instead'
+  : 'for agents without their own');
+
+// The version of a machine, and how its update went.
+function versionOf(machine) {
+  if (!machine.facts) return machine.online ? word('murmur 0.1.1 or older', 'small warn') : null;
+  const version = `murmur ${oneLine(machine.facts.version, 40)}`;
+  const update = updateOf(machine);
+  if (update === 'running') return word(`${version}, updating`, 'small accent');
+  if (update === 'current') return word(`${version}, the newest`, 'small good');
+  if (update && update.failed) {
+    const { message, why, fix } = update.failed;
+    return word(`${version}. Update failed: ${oneLine(message, 120)}`, 'small bad', clean(`${message}\n${why}\n${fix}`));
+  }
+  return word(version, 'small soft');
+}
+
 function machinePage() {
   const machine = shownMachine();
   if (!machine) return [backHead('Machine'), empty('DESKTOP', 'This machine left the room', 'Its agents and messages are in the history.', button('All machines', () => openView('Machines')))];

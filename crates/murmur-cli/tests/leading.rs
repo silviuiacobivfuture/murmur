@@ -39,7 +39,7 @@ fn starts(mut status: Status) -> impl FnMut(&Request) -> Reply + Send {
         let facts = machine.facts.get_or_insert_default();
         facts.starts = Some(Starts {
             now: vec![info],
-            agents: Vec::new(),
+            ..Starts::default()
         });
     }
     let mut other = daemon(status, vec![]);

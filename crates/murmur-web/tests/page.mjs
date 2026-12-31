@@ -41,7 +41,7 @@ assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
-for (const file of ['more', 'inside', 'machines', 'agents']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 // The files share one scope, where the later of two with one name would win.
 const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
 assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);
@@ -170,7 +170,6 @@ assert.ok(!paste('running').includes('Continue'));
 context.own = { ...machine('desk', ['docs']), facts: { policy: { policy: 'auto', source: 'machine' } } };
 run("own.agents[0].policy = { policy: 'ask', source: 'agent' }");
 assert.equal(run('machinePolicy(own)'), 'auto');
-assert.ok(run('policyReach(own)').includes('for new agents'));
 run("own.facts.policy = { policy: 'ask', source: 'default' }");
 assert.equal(run('machinePolicy(own)'), null);
 

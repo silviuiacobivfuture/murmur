@@ -15,6 +15,13 @@ use super::{
 pub const HOME: &str = "00112233445566778899aabbccddeeff";
 pub const OFFICE: &str = "ffeeddccbbaa99887766554433221100";
 
+pub fn code() -> Reply {
+    Reply::PairCode {
+        url: format!("http://127.0.0.1:1/#pair={}", "7".repeat(32)),
+        expires: data::now() + 300_000,
+    }
+}
+
 fn rooms(shown: &str) -> Vec<RoomInfo> {
     let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| RoomInfo {
         id: id.into(),
@@ -212,7 +219,12 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
         {
             return failure("pair.rejected", "that is not the password");
         }
-        Request::Leave | Request::ChangePassword { .. } | Request::Context(_) => {}
+        Request::Leave
+        | Request::ChangePassword { .. }
+        | Request::Context(_)
+        | Request::Messages(_)
+        | Request::Subagents(_)
+        | Request::Transfers(_) => {}
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done

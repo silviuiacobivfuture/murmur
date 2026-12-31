@@ -44,11 +44,28 @@ pub(super) async fn handle(
             let id = active.engine.task_id(&task);
             let all = tasks::all(hub, active).into_iter();
             let mut found = all.filter(|task| id.is_some() && task.id == id);
-            let found = found.next();
+            let mut found = found.next();
+            if let (Some(found), Some(id)) = (&mut found, &id) {
+                found.answers = active.engine.task_answers(id);
+            }
             let found = found.ok_or_else(|| Refused::TaskUnknown(task.trim().to_owned()))?;
             Ok(Reply::Task(found))
         }),
         TaskAsk::Act { from, act, sure } => tasks::act(hub, from, act, sure, by),
+        TaskAsk::Plan {
+            from,
+            task,
+            plan,
+            sure,
+        } => tasks::plan(hub, &from, task, plan, sure, by),
+        TaskAsk::Levels {
+            project,
+            set,
+            program,
+        } => {
+            let levels = tasks::levels(hub, project.as_deref(), (set, program), by)?;
+            Ok(Reply::Levels(levels))
+        }
         TaskAsk::Refresh => plane::refresh(hub).await.map(|()| Reply::Done),
         TaskAsk::Flow { project } => {
             let plane = plane::info(hub);

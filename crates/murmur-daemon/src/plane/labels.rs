@@ -11,6 +11,8 @@ const BEGIN: &str = "murmur/";
 /// For projects in which no state stands for Review. It has a space, so it can
 /// never be the label of an agent.
 pub(super) const REVIEW: &str = "murmur review";
+/// For a result that takes several tasks. Not an agent's either.
+pub(super) const GOAL: &str = "murmur goal";
 pub(super) const COLOR: &str = "#3f76ff";
 
 /// The label of each agent. Machines are never named in Plane, so two agents with

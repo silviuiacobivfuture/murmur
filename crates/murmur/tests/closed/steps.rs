@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{Desk, PATIENCE};
+use super::{Desk, PATIENCE, apart};
 
 /// Longer than a hook that is only slow ever needs to show something.
 const STILL: Duration = Duration::from_millis(900);
@@ -118,13 +118,16 @@ pub fn stopped(
 
 #[test]
 fn no_message_is_lost_wherever_a_hook_is_stopped() {
+    if !apart::is_outside() {
+        return;
+    }
     let desk = Desk::new();
     let claude = desk.agent();
     for event in ["user-prompt-submit", "wait"] {
         for arrives in [false, true] {
             for at in 0.. {
                 let text = format!("{event} {arrives} {at}.");
-                desk.ok(&["send", "builder@desk", &text], "");
+                desk.human(&["send", "builder@desk", &text]);
                 let input = r#"{"session_id":"s1","prompt":"go on"}"#;
                 let hook = desk.command_of(&claude, &["hook", event]);
                 let (first, was_stopped) = stopped(&desk, hook, input, at, arrives);

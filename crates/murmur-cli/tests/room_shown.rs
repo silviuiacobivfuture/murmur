@@ -38,11 +38,10 @@ async fn a_room_is_shown_in_full() {
         "Language of tasks: English",
         "Who finishes tasks: a reviewer",
         "Tasks that others write: you are asked before one begins",
-        "SHOP, The shop: 3 open tasks, “Checking” means Review",
+        "SHOP, The shop: 3 open tasks, light checks, “Checking” means Review",
         "Machines\n  desk, ",
         "ann, which is you, owns the room",
         "PIN of this room: not set",
-        "Default password for new rooms here: not set",
         "Default PIN for new rooms here: not set",
     ] {
         let next = text[at..].find(part);

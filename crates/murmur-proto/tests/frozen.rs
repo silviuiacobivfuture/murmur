@@ -9,9 +9,9 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
-    DefaultsAsk, Event, Facts, Invitation, LocalAsk, OldChange, Packed, PlaneAsk, Reply, Request,
-    RoomAsk, RoomPatch, RouteAsk, SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk, UpdateAsk,
-    decode, encode,
+    DefaultsAsk, Event, Facts, Invitation, LocalAsk, LoginAsk, MessageAsk, OldChange, Packed,
+    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, SshAsk, StartAsk, SubagentAsk, TaskAct,
+    TaskAsk, TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -159,10 +159,13 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<ContextAsk>(unknown), asks("context"));
     assert_eq!(kinds::<AppAsk>(unknown), asks("app"));
     assert_eq!(kinds::<SubagentAsk>(unknown), asks("subagents"));
+    assert_eq!(kinds::<MessageAsk>(unknown), asks("messages"));
+    assert_eq!(kinds::<TransferAsk>(unknown), asks("transfers"));
     assert_eq!(kinds::<StartAsk>(unknown), asks("start"));
     assert_eq!(kinds::<SshAsk>(unknown), asks("ssh"));
     assert_eq!(kinds::<ControlAsk>(unknown), asks("control"));
     assert_eq!(kinds::<LocalAsk>(unknown), asks("local"));
+    assert_eq!(kinds::<LoginAsk>(unknown), asks("login"));
 }
 
 /// Somebody has to see what they allow.

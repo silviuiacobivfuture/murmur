@@ -13,6 +13,9 @@ async fn main() {
         std::process::exit(2);
     };
     let config = Config {
+        find_place: Some(std::sync::Arc::new(|_| {
+            murmur_client::place::Place::Terminal("tests".into())
+        })),
         socket: folder.join("daemon.sock"),
         folder: folder.join("data"),
         network: Network::tailnet(PORT),

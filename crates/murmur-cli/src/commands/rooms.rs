@@ -1,5 +1,6 @@
 //! `murmur room`: all about a room, and what changes it.
 
+mod level;
 mod show;
 mod work;
 
@@ -10,8 +11,8 @@ pub use show::{agents_in, tasks};
 pub use work::{project_ref, role, unlock};
 
 use super::{
-    NO_ROOM, Outcome, changes, create, defaults, finish, members, perform, settings, templates,
-    there, welcome,
+    NO_ROOM, Outcome, changes, create, defaults, finish, members, settings, templates, there,
+    welcome,
 };
 use crate::{
     Env,
@@ -84,6 +85,17 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         } => work::project(env, &agent, project, review.as_deref(), &asker).await,
         Room::Tasks { switch, asker } => work::tasks(env, switch, &asker).await,
         Room::Finisher { who, asker } => work::finisher(env, who, &asker).await,
+        Room::Level { project, level } => level::level(env, project, level).await,
+        Room::Check {
+            project,
+            check,
+            switch,
+        } => level::check(env, &project, check, switch).await,
+        Room::Program {
+            project,
+            command,
+            none,
+        } => level::program(env, &project, command, none).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename {
@@ -95,7 +107,7 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
             there::set(env, on.on).await?;
             rename(env, room, &name, &asker).await
         }
-        Room::Password { password_stdin } => password(env, password_stdin).await,
+        Room::Password { .. } => password(env).await,
     }
 }
 
@@ -214,34 +226,8 @@ pub fn view(look: &Look, status: &Status) -> String {
     text
 }
 
-async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
-    // Fail before asking for a password that could not be used.
-    let status = Daemon::connect(env).await?.status().await?;
-    let mut current = None;
-    if !from_stdin && status.room.is_some() {
-        env.note(match status.pin_set {
-            true => {
-                "Enter the current password first. Then your other machines take the new one too. \
-                 If you forgot it, press Enter. Machines can then join with the new one, but the \
-                 old one still counts to reset the PIN or to allow something from afar."
-            }
-            false => {
-                "Enter the current password first. If you forgot it, press Enter: machines can \
-                 then join with the new one, but this machine cannot set or reset a PIN with it."
-            }
-        });
-        current = env
-            .pin("Current room password: ")?
-            .filter(|password| !password.0.is_empty());
-    }
-    if !from_stdin {
-        env.note("The new password needs at least 10 characters.");
-    }
-    let password = env.new_password(from_stdin)?;
-    perform(
-        env,
-        &Request::ChangePassword { password, current },
-        "The password is changed. Machines already in the room stay in it.",
-    )
-    .await
+/// Works one more version, for whoever still types it.
+async fn password(env: &mut Env) -> Outcome {
+    env.note("A room has no password of its own any more. This changes your murmur password.");
+    super::password::run(env, None).await
 }

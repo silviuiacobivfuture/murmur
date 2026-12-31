@@ -60,7 +60,7 @@ pub(super) async fn begin(
     }
     let back = nets::can_use(hub, net).await?;
     let trial = Trial {
-        id: hex(&random()?),
+        id: hex(&random::<16>()?),
         asker,
         net: net.clone(),
         back,

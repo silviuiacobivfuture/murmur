@@ -98,6 +98,8 @@ fn settings() -> RoomSettings {
             work("reviewer@laptop", &[WorkRole::Reviewer], Some("SHOP")),
         ],
         projects: vec![ProjectInfo {
+            program: None,
+            level: murmur_proto::Level::default(),
             id: PlaneId("id of SHOP".into()),
             key: "SHOP".into(),
             name: "The shop".into(),
@@ -178,6 +180,7 @@ pub fn item(sequence: u64, event: Event, state: Option<Delivery>) -> Item {
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 

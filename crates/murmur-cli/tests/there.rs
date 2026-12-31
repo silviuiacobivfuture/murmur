@@ -164,15 +164,7 @@ async fn another_net_is_only_tried_and_the_password_is_not_asked() {
 #[tokio::test]
 async fn a_new_room_there_takes_its_defaults() {
     let mut world = World::new();
-    let line = [
-        "room",
-        "new",
-        "shop",
-        "--on",
-        OTHER,
-        "--default-password",
-        "--default-pin",
-    ];
+    let line = ["room", "new", "shop", "--on", OTHER, "--default-pin"];
     assert_eq!(world.run(&line, there).await, 0, "{}", world.err.text());
     let asked = asked(&world);
     let is_it = |done: &Done| {

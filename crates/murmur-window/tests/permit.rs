@@ -70,7 +70,7 @@ fn allow(stage: &mut Stage) {
 }
 
 fn password(stage: &mut Stage, text: &str) {
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write(text);
 }
 

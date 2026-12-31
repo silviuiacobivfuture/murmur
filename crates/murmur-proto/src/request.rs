@@ -1,5 +1,4 @@
 //! Requests to the local daemon, the same for all of its clients.
-
 use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
@@ -7,9 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, MachineAsk, NetChange, PhoneId,
-    PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk, SubagentAsk,
-    TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
+    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk, MessageAsk,
+    NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
+    SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,7 +27,7 @@ pub enum Request {
         #[serde(rename = "session")]
         room: Label,
         machine: Label,
-        /// `None` takes the default one of this machine.
+        /// Only if there is none yet.
         password: Option<Secret>,
         /// Also if it is in one already. The connection is then about the new one.
         #[serde(default)]
@@ -38,7 +37,7 @@ pub enum Request {
     },
     /// The trusted nets, and the networks this machine could use.
     Nets,
-    /// Always needs the room password, whatever the connection has shown.
+    /// Always needs the murmur password, whatever the connection has shown.
     ChangeNets {
         change: NetChange,
         password: Secret,
@@ -83,7 +82,6 @@ pub enum Request {
     NameHuman {
         name: Label,
     },
-    /// Removes an invited Human with all of their machines.
     RemoveHuman {
         human: Label,
     },
@@ -271,7 +269,6 @@ pub enum Request {
         /// At most this many pixels for the longer side.
         side: u16,
     },
-    /// Turns the web page on or off.
     SetWeb {
         enabled: bool,
     },
@@ -393,8 +390,11 @@ pub enum Request {
     Machine(MachineAsk),
     App(AppAsk),
     Subagents(SubagentAsk),
+    Messages(MessageAsk),
+    Transfers(TransferAsk),
     Start(StartAsk),
     Ssh(SshAsk),
     Control(ControlAsk),
     Local(LocalAsk),
+    Login(LoginAsk),
 }

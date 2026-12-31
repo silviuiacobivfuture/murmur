@@ -2,7 +2,7 @@
 //! its page, see `room_page.rs`, and what belongs to a machine in `machines.rs`.
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_proto::{GUIDE, Status};
+use murmur_proto::{ContextOf, GUIDE, Status};
 
 use crate::{
     action::show_path,
@@ -29,7 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn parts() -> [Part<'static>; 9] {
+fn parts() -> [Part<'static>; 10] {
     let part = |id, glyph, title, folded: Option<&str>| Part {
         id,
         glyph,
@@ -42,6 +42,7 @@ fn parts() -> [Part<'static>; 9] {
         part("window", icons::SUN, "This window", None),
         part("popups", icons::BELL_RINGING, "Notifications", None),
         part("web", icons::DEVICE_MOBILE, "Web page", None),
+        part("texts", icons::FILE, "Text for all agents", None),
         part("plane", icons::CHECK_SQUARE, "Tasks and Plane", None),
         part(
             "router",
@@ -65,6 +66,7 @@ fn about(app: &App, id: &str) -> Option<String> {
         "web" => {
             format!("For {own}. Check on your agents from a phone in the same tailnet.")
         }
+        "texts" => "What each of your agents has to know.".into(),
         "plane" => {
             "For all of your rooms: what your agents work on, in a list that you see too.".into()
         }
@@ -81,6 +83,15 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
         "window" => window(app, ui),
         "popups" => super::popups::show(app, ui, status.popups),
         "web" => super::mobile::show(app, ui, status),
+        "texts" => {
+            let about = "All of your agents read it, in all of your rooms.";
+            let open = super::fields::setting(ui, "How your agents work", about, |ui| {
+                ui.add(Button::new("Open the text")).clicked()
+            });
+            if open {
+                app.open_text(ContextOf::Global, None);
+            }
+        }
         "plane" => super::updates::plane(app, ui, status),
         "router" => super::router::show(app, ui),
         "defaults" => super::defaults::show(app, ui),

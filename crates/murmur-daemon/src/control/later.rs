@@ -181,7 +181,7 @@ pub(super) fn keep(
     pin: Secret,
 ) -> Result<ControlReply, DaemonError> {
     let new = Waits {
-        id: hex(&random()?),
+        id: hex(&random::<16>()?),
         via: hub.room_id().ok_or(DaemonError::NoRoom)?,
         machine: target.id,
         name: target.name,

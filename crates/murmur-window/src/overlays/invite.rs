@@ -1,5 +1,5 @@
 //! Invites another Human, or a further machine of one who was invited, and
-//! shows the code. The room password is held only while this is open.
+//! shows the code. The murmur password is held only while this is open.
 
 use eframe::egui::{Key, Label as Text, RichText, ScrollArea, Ui};
 use murmur_core::{Label, Named, check_name};
@@ -113,12 +113,12 @@ impl Invite {
             if self.is_unnamed {
                 Field::new("own name", "Your name, as they will see it").show(ui, &mut self.own);
             }
-            let field = Field::new(("pin", "room"), "Room password").secret();
+            let field = Field::new(("pin", "room"), "Murmur password").secret();
             field.show(ui, &mut self.password);
         } else {
             kit::note(
                 ui,
-                "It takes part in this room as yours, and gets neither the room password \
+                "It takes part in this room as yours, and gets neither your murmur password \
                  nor access to your other rooms.",
             );
         }
@@ -134,7 +134,7 @@ impl Invite {
             }
             Err(reason) => Some(reason.as_str()),
             Ok(_) if self.is_human && self.password.is_empty() => {
-                Some("Enter the room password first")
+                Some("Enter your murmur password first")
             }
             Ok(_) => None,
         };

@@ -4,6 +4,9 @@
 
 mod language;
 mod looks;
+mod risk;
+
+pub(crate) use risk::risky_word;
 
 use murmur_proto::{
     Language, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, MIN_TITLE, Refused, TaskDraft,

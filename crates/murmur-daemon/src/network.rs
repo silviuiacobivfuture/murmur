@@ -4,7 +4,6 @@ use std::{
     collections::HashSet,
     net::{Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex, PoisonError},
-    time::Duration,
 };
 
 use murmur_tailnet::Client;
@@ -92,15 +91,6 @@ impl Network {
             Self::Tailnet { port, .. } => own.contains(&(address.ip(), *port).into()),
             // Here all machines share one IP address.
             Self::Fixed(_) | Self::FixedNet(..) => own.contains(&address),
-        }
-    }
-
-    /// Time for a stranger to complete everything it may do. Joining includes
-    /// stretching the password, which a slow machine needs seconds for.
-    pub(crate) fn guest_time(&self) -> Duration {
-        match self {
-            Self::Tailnet { .. } => Duration::from_secs(10),
-            Self::Fixed(_) | Self::FixedNet(..) => Duration::from_secs(4),
         }
     }
 }

@@ -58,7 +58,7 @@ impl TerminalAsk {
 
     pub(crate) const fn needs(&self) -> Needs {
         if self.needs_pin() {
-            Needs::Pin
+            Needs::Login
         } else {
             Needs::Proof
         }

@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use crate::assets::without_comments;
+use crate::short::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
 pub(crate) const SCRIPT: &str = concat!(
