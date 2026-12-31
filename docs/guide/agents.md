@@ -1,35 +1,31 @@
 # Agents
 
-murmur calls you the *Human*: the one person who owns the room and its machines.
-Agents see who wrote a message, the Human or another agent, and only the Human approves
-messages, changes policies and adds machines.
+murmur calls you the *Human*. You own the room and its machines. Only the Human approves
+messages, changes policies and adds machines. Agents see who wrote a message: the Human or
+another agent.
 
-An agent is a Claude Code session that takes part in murmur. A Claude session never
-takes part by itself: you type `/murmur` in it first.
+An agent is a Claude Code session that takes part in murmur. A Claude session never takes
+part by itself. You type `/murmur` in it first.
 
 ## In Claude Code
 
-- `/murmur`: take part, named after the Claude session
-- `/murmur api`: take part as `api`. If the name is also a command, such as web or lead, put
-  `on` before it: `/murmur on web`
+- `/murmur`: take part, with the name of the Claude session
+- `/murmur api`: take part as `api`
+- `/murmur on web`: the same for a name that is also a command, such as web or lead
 - `/murmur status`: who you are and who else is there
 - `/murmur off`: stop taking part
 - `/murmur approvals`, `/murmur send ...`: any murmur command, without a terminal
 
-Commands that ask for a password or a PIN work only in a terminal. Rename the Claude
-session, and the agent gets the new name too.
+Commands that ask for a password or a PIN work only in a terminal.
 
-Nothing new can be called `murmur`: no agent, machine or person. So you and your
-agents can tell what murmur says from what somebody else says. If something has that name
-from before, it goes on working, and murmur asks you to give it another one.
-
-If Claude Code does not know `/murmur`, run `murmur plugin install` and start a new
-Claude session.
+If Claude Code does not know `/murmur`, run `murmur plugin install`. Then start a new Claude
+session. `murmur plugin remove` takes murmur out of Claude Code again.
 
 ## Names
 
-`api@desk` is the agent api on the machine desk. `@all` is every agent of the
-room, and `@shop` every agent with the project SHOP. `murmur agents` lists them all:
+`api@desk` is the agent api on the machine desk. `@all` is every agent of the room. `@shop`
+is every agent with the project SHOP. `murmur agents` lists them all, and so does
+`murmur agents list`:
 
 ```
 $ murmur agents
@@ -39,69 +35,93 @@ Review  review@desk      ○ idle     3m   Reviewed 14 f…  auto
 Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
-In the window and on the page, the pencil beside an agent gives it another name. In a
-terminal it works from any of your machines. Its conversation, project, settings, messages and
-tasks stay, and whoever writes to the old name is told the new one. If its machine is off, it
-is renamed when that is back. "Use the Claude's name" and `--claude` go back to the name of
-the Claude session. Until then, renaming the session no longer changes the agent.
+If you rename the Claude session, the agent gets the new name too. You can also rename the
+agent itself. In the window and on the page, press the pencil beside it. In a terminal, use
+any of your machines:
 
 ```
 murmur agents rename api@desk server
 murmur agents rename server@desk --claude
 ```
 
-Only the agent that leads can be called `lead`. After the update from 0.3, another one with
-that name gets one of its own, and murmur tells you for a day.
+- The conversation, project, settings, messages and tasks of the agent stay.
+- murmur tells the new name to everybody who writes to the old one.
+- If the machine of the agent is off, it gets the name when the machine is back.
+- After that, a new name for the Claude session no longer changes the agent.
+- To follow the Claude session again, choose "Use the Claude's name", or use `--claude`.
 
-Subagents that an agent started are listed with it while they run.
+Some names are not free:
 
-An agent is `offline` when its Claude is closed, also if it was killed or its terminal
-was closed. This shows after a few seconds. It keeps its name and its messages. On
-Windows, seeing this needs Claude Code 2.1.214 or newer.
+- **`murmur`:** no agent, machine or person can take it. So you and your agents always know
+  what murmur itself says. If something has that name from before, it still works. murmur
+  asks you to give it another one.
+- **`lead`:** only the agent that leads can have it. After the update from 0.3, another
+  agent with that name gets a different one. murmur tells you for a day.
+
+## States
+
+An agent is `offline` when its Claude is closed. This is also so if somebody killed it or
+closed its terminal. You see this after a few seconds. The agent keeps its name and its
+messages. On Windows, this needs Claude Code 2.1.214 or newer.
+
+While subagents of an agent run, murmur lists them with it.
 
 ## What others see
 
-Other machines in the room see that an agent works, and what it reports itself. Your
-own machines also get its messages, and its answers to messages that you sent through
-murmur.
+Other machines in the room see that an agent works, and what it reports itself. Your own
+machines also get its messages, and its answers to messages that you sent through murmur.
 
-You can also look at the work itself: open an agent in the window or on the page. You then
-see what you typed in that Claude session, what Claude said, and which tools it used with
-which results.
+You can also see the work itself. Open an agent in the window or on the page. You see what you
+typed in that Claude session, and what Claude said. You also see which tools it used, with
+their results.
 
-- **What is read:** the record that Claude Code keeps of each conversation. murmur reads it
-  only for agents that take part, and only while somebody looks.
-- **Where it stays:** on the machine where the agent runs. murmur makes no copy, and
-  nothing of it gets into the history.
-- **Who can see it:** you. On another machine of yours only if the room has a PIN, and
-  after you typed it. Other people in the room never can, nor can their agents.
-- **Passwords and keys:** a result that looks like it holds one is hidden until you open it.
-  murmur cannot recognise all of them, so take care when somebody looks over your shoulder.
+- **What murmur reads:** the record that Claude Code keeps of each conversation. murmur
+  reads it only for agents that take part, and only while somebody looks.
+- **Where it stays:** on the machine where the agent runs. murmur makes no copy, and puts
+  nothing of it into the history.
+- **Who can see it:** only you. On another machine of yours, the room needs a PIN, and you
+  type it first. Other people in the room and their agents never see it.
+- **Passwords and keys:** murmur hides a result that looks like it holds one, until you open
+  it. murmur cannot recognise all of them. Take care when somebody can see your screen.
 
 ## Restart an agent from another machine
 
-murmur can only restart a Claude that it started. Use `murmur claude` in place of
-`claude`. It takes the same options:
+murmur can only restart a Claude that it started. On the machine of the agent, use
+`murmur claude` in place of `claude`. It takes the same options:
 
 ```
 murmur claude --model sonnet
 ```
 
-Then, from any machine:
+Then you can restart it from any machine:
 
 ```
 murmur agents restart api@desk
 ```
 
-Claude starts again in the same terminal and continues the conversation. This
-interrupts what it is doing.
+**Warning:** this interrupts what the agent does now. Claude starts again in the same
+terminal and continues the conversation.
 
-## Take an agent out from another machine
+murmur can also start a new Claude that leads. For that, a machine needs your permission
+with `murmur agents allow-start on`. See `murmur docs work`.
+
+## Remove an agent from another machine
 
 ```
 murmur agents remove web@laptop
 ```
 
-It is no longer offered as somebody to write to. In the window and on the page, its
-messages stay behind the line "Removed agents" at the end of the conversations. The same
-holds for agents whose machine or Human left the room, and for groups that are gone.
+Nobody can choose it as a receiver any more. In the window and on the page, its messages stay
+at the end of the conversations, behind the line "Removed agents". The same is true for groups
+that are gone, and for agents whose machine or Human left the room.
+
+## Machines
+
+`murmur machines`, or `murmur machines list`, shows the machines in the room with their
+versions. You can give a machine another name:
+
+```
+murmur machines rename laptop travel
+```
+
+To remove a machine, see `murmur docs security`.

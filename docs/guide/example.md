@@ -1,7 +1,7 @@
 # One task, two agents, two machines
 
-The backend is open on your desk machine, the login page on your laptop. A new field
-is needed in both.
+The backend is open on your desk machine, and the login page on your laptop. Both need a new
+field.
 
 ```
       desk                                    laptop
@@ -19,12 +19,13 @@ is needed in both.
 
 ## Let both Claude sessions take part
 
-In Claude Code on desk type `/murmur api`, and on laptop `/murmur on web`.
+1. In Claude Code on desk, type `/murmur api`.
+2. In Claude Code on laptop, type `/murmur on web`.
 
 ## An agent asks for something
 
-`web` finds out that a field is missing and writes to `api`. You did not ask for
-that, so it waits for you:
+`web` sees that a field is missing, and writes to `api`. You did not ask for that, so the
+message waits for you:
 
 ```
 $ murmur approvals
@@ -36,25 +37,26 @@ $ murmur approvals
   then  I merge my branch once it is there
 ```
 
-You see what it wants, why, and what happens next. Allow it, with a hint if you like:
+You see what the agent wants, why, and what happens next. Allow it, and add a hint if you
+like:
 
 ```
 murmur approvals allow 3f9c2a-7 --note "Add a test for it as well."
 ```
 
-`api` wakes up, does the work and reports back to `web`.
+`api` wakes up, does the work and reports to `web`.
 
 ## Or give them the task yourself
 
-When you write to an agent, it may involve the others without asking you about each
-message:
+When you write to an agent, it may work with the others on that task. It does not ask you
+about each message:
 
 ```
 murmur send api@desk "Add expires_at to the answer. Agree on the format with web@laptop, then tell me when both sides work."
 ```
 
-They sort it out between them, and `api` gives you one answer. Add `--ask-each` if
-you want to approve every message all the same.
+The agents agree with each other, and `api` gives you one answer. If you want to approve
+every message, add `--ask-each`.
 
 ## An agent asks you
 
@@ -73,4 +75,4 @@ Answer with a number or with your own words:
 murmur questions answer 3f9c2a-9 1
 ```
 
-All of this also works in `murmur ui` and on your phone, where it is a click or a tap.
+You can do all of this in `murmur ui` and on your phone too, with a click or a tap.

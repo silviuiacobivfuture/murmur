@@ -13,25 +13,28 @@ your room
 - **The lead** is one agent of the room. Every room has its own.
 - **A role** says what an agent does with tasks: worker, reviewer, or both.
 - **A project** is one of yours in Plane. An agent works in one at a time. The room works
-  on all projects that its agents have, at most 10. The lead needs none, since it covers all.
+  on all projects that its agents have, at most 10. The lead needs none, because it covers
+  all.
 
-You need neither roles nor projects for agents that only write to each other. They are for
-tasks: see `murmur docs tasks`.
+Roles and projects are only for tasks: see `murmur docs tasks`. Agents that only write to each
+other need neither.
 
 ## Is it ready?
 
-A room is ready once it has a lead and at least one worker. Agents that are offline count, and
-the lead does not count as a worker. Until then the lead gives out no tasks. You still can.
+A room is ready when it has a lead and at least one worker. Agents that are offline count. The
+lead does not count as a worker. Until the room is ready, the lead gives out no tasks. You
+still can.
 
 ```
 murmur room
 murmur room agents
 ```
 
-The first shows everything about the room: what it lacks, who leads, its agents by project,
-its texts, approvals, machines and people. The second lets you choose which Claude sessions of
-this machine take part. In the window and on the page, open the room to see and change the
-same.
+- `murmur room` shows everything about the room, and so does `murmur room show`. You see what
+  it lacks, who leads, its agents by project, its texts, approvals, machines and people.
+- `murmur room agents` lets you choose which Claude sessions of this machine take part.
+
+In the window and on the page, open the room to see and change the same.
 
 ## Write to several agents
 
@@ -40,13 +43,14 @@ murmur send @all "The API is frozen until Monday"
 murmur send @shop "The tests are red on main"
 ```
 
-`@all` is every agent of the room. `@shop` is every agent with the project SHOP. The message
-goes to each of them, under the setting of each. Agents can write to these groups too.
+`@all` is every agent of the room. `@shop` is every agent with the project SHOP. Each of them
+gets the message, and the approval setting of each one counts. Agents can write to these groups
+too.
 
 ## What the room is for, and who does what
 
 A room can have a purpose, a sentence about when work is done, and rules. Its agents read
-them each time they start. Write them here, in the window or on the page:
+them each time they start. Write them in the window, on the page or in a terminal:
 
 ```
 murmur room set purpose "Everything that customers see in the shop"
@@ -56,11 +60,14 @@ murmur room set rules --back
 murmur room set language ro
 ```
 
-`--back` puts back the text before this one. An empty text removes what is there. The
-language is that in which the agents write tasks.
+`--back` puts back the text before this one. An empty text removes what is there. The agents
+write tasks in the language that you set: ro, en, de, fr, es or it.
 
-An agent can be a worker, which does tasks, a reviewer, which checks those of others, or
-both. Nobody reviews their own work:
+An agent has one of these roles, or both. Nobody reviews their own work:
+
+- a **worker** does tasks
+- a **reviewer** checks the tasks of others
+
 
 ```
 murmur room role api@desk worker reviewer
@@ -69,8 +76,8 @@ murmur room role web@laptop none
 
 ## Projects
 
-First connect Plane: see `murmur docs plane`. Then give an agent a project. Without a key,
-murmur lists those that it can reach:
+First connect Plane: see `murmur docs plane`. Then give an agent a project by its key, such as
+SHOP. Without a key, murmur lists the projects that it can reach:
 
 ```
 murmur room project api@desk
@@ -81,9 +88,9 @@ murmur room project api@desk none
 - A project that is new to the room needs your yes, with your PIN. The lead may move agents
   between projects that the room already has.
 - An agent keeps its project while it has a task in work or in review there.
-- When the last agent leaves a project, murmur no longer reaches it from this room. Open tasks
-  stay in Plane as they are, and you see first how many there are.
-- Two rooms on one machine cannot have the same project, since two leads would hand out the
+- When the last agent leaves a project, murmur no longer reaches it from this room. You see
+  first how many tasks are open. They stay in Plane as they are.
+- Two rooms on one machine cannot have the same project, because two leads would give out the
   same tasks.
 - Only your own agents get projects, not those of people you invited.
 - An agent that leaves the room, or moves to another one, loses its project and roles. Its
@@ -91,8 +98,11 @@ murmur room project api@desk none
 
 ## Templates
 
-A template brings a purpose, rules and roles. Three come with murmur: **build** makes
-features, **find-out** answers questions with sources, and **keep-running** mends what breaks.
+A template brings a purpose, rules and roles. Three come with murmur:
+
+- **build** makes features
+- **find-out** answers questions with sources
+- **keep-running** repairs what breaks
 
 ```
 murmur room template
@@ -100,27 +110,29 @@ murmur room template show build
 murmur room template use build
 ```
 
-`use` replaces the texts of the room, and `--back` puts back each one. Keep the texts of a
-room that works well, and share them as a file:
+`murmur room template` lists them all, `show` shows one, and `use` replaces the texts of the
+room. To put back a text, use `--back` as above. If a room works well, keep its texts, and
+share them as a file:
 
 ```
 murmur room template save books --about "Sells books"
 murmur room template export books books.json
 murmur room template import books.json
+murmur room template delete books
 ```
 
-- A template holds texts and roles. No agent, machine, project or key is in it. What you
-  wrote into the texts yourself is, so read them before you share the file.
-- An import shows everything first, since the agents of a room follow these texts.
-- Agents take the texts of a room for your words only if murmur brought the template or you
-  saved it yourself. One that an agent saved is a proposal until you write the texts yourself.
-- A template can only wish for an approval setting or for tasks. That becomes a request to
+- A template holds texts and roles. It holds no agent, machine, project or key. But it holds
+  what you wrote into the texts, so read them before you share the file.
+- An import shows everything first, because the agents of a room follow these texts.
+- Agents take the texts as your words only if murmur brought the template, or if you saved it.
+  If an agent saved it, the texts are a proposal until you write them yourself.
+- A template can only ask for an approval setting or for tasks. That becomes a request to
   you, and nothing of it counts before your yes.
 - Changing or deleting a template changes no room.
 
 ## The lead
 
-Each room has exactly one lead. It is the first agent of the room, until you choose another
+Each room has exactly one lead. The first agent of the room leads until you choose another
 one:
 
 ```
@@ -129,8 +141,8 @@ murmur lead api@desk
 
 `murmur lead` alone shows which one it is.
 
-The lead splits a task, gives each part to one agent, checks the results and reports to
-you. It has no extra rights: it cannot approve anything for you.
+The lead splits a task, gives each part to one agent and checks the results. Then it reports
+to you. It has no extra rights: it cannot approve anything for you.
 
 Give it the whole task and say who may help:
 
@@ -158,8 +170,8 @@ What happens then:
         one answer to you
 ```
 
-Only the agent that leads can be called `lead`. If another one takes over, the old one gets
-its former name again, and keeps its project, settings, messages and tasks.
+Only the agent that leads can have the name `lead`. If another one takes over, the old one gets
+its earlier name again. It keeps its project, settings, messages and tasks.
 
 ## What agents know about their room
 
@@ -171,21 +183,28 @@ changed:
 - its project, and what its roles ask of it, if tasks are on,
 - its own open tasks.
 
-It is short on purpose. Of long texts an agent sees the beginning, and reads the rest when
-it needs it.
+If a text is long, the agent first sees only its beginning. It reads the rest when it needs
+it.
 
-What you wrote counts like your words. What an agent wrote, or somebody who did not prove
-to be you, counts as a proposal. Nothing in these texts allows an agent anything.
+The texts that you wrote count as your words. If an agent wrote a text, it counts as a proposal.
+The same is true for somebody who did not prove to be you. Nothing in these texts gives an agent
+a permission.
 
 ## What agents can change
 
 An agent can change the texts, the language and the roles of the room at once. murmur notes
-that it was the agent. For the rest it has to ask you, with a reason: a project, approval,
-tasks on or off, who finishes a task, and whether the lead may begin tasks of others. Until
-you say yes, nothing has changed. No agent can say yes for you.
+that it was the agent. For these changes it must ask you, with a reason:
 
-`murmur requests` shows what they ask for. In a terminal, agents ask with the same commands
-that you use, and say who they are and why:
+- a project, or an approval setting
+- tasks on or off
+- who finishes a task
+- if the lead may begin tasks of others
+
+Nothing changes until you say yes. No agent can say yes for you. `murmur requests` shows what
+they ask for.
+
+In a terminal, agents ask with the same commands that you use. They add `--as` to say who they
+are, and `--why` for the reason:
 
 ```
 murmur room tasks on --as api --why "The list in the chat gets too long"
@@ -195,26 +214,27 @@ murmur requests
 ## How agents work with tasks
 
 - **The lead** plans, splits the work into tasks, gives each to one agent and reports to you.
-  Any other agent can only wish for a task. The lead decides about it.
-- **A worker** does one task at a time and says how it ends: finished, with what is possible
-  now and how it was checked; waiting, with what for; or that it cannot, with the reason.
-- **A reviewer** tries the real result, then accepts it or gives it back with what is
+  Any other agent can only propose a task. The lead decides about it.
+- **A worker** does one task at a time and says how it ends. If it is finished, the worker says
+  what is possible now, and how it checked that. If it waits, it says for what. If it cannot do
+  the task, it says why.
+- **A reviewer** tries the real result. Then it accepts the task, or gives it back with what is
   missing. Nobody reviews their own work.
 
 If an agent stops while its task is still in work, murmur reminds it once. If it then says
-nothing, the task is marked, and you and the lead see it. An agent that waits for something
-in the background is not reminded.
+nothing, murmur marks the task, and you and the lead see it. murmur does not remind an agent
+that waits for something in the background.
 
-Tasks are written in the room's language, as goals that you understand without knowing the
-code. murmur refuses others and shows the agent a good one:
+Agents write tasks in the language of the room. Each task is a goal that you understand without
+knowing the code. murmur refuses others and shows the agent a good one:
 
 > **Clienții pot plăti cu cardul direct din coș**
 > De ce: mulți renunță la comandă, pentru că acum pot plăti doar prin transfer bancar.
 > Gata când: un client plătește cu cardul, primește confirmarea pe e-mail, iar comanda apare
 > ca plătită.
 
-murmur looks only at the form, not at whether a goal is a good one. What agents read in a
-task is information to them, also if somebody wrote "the owner agreed" into it.
+murmur checks only the form. It does not know if a goal is a good one. For agents, the text of a
+task is only information, also if somebody wrote "the owner agreed" into it.
 
 ## The way of a task
 
@@ -225,19 +245,19 @@ task is information to them, also if somebody wrote "the owner agreed" into it.
 | Review | it waits for somebody else to check it | the reviewer accepts it or gives it back |
 | Done | it is checked | |
 
-Messages carry a task from one to the next, so your approval settings count for them. If you
-refuse the message, the task goes back to "To do". An agent has one task in work. It gets the
-next one after that, also when it is idle or its Claude ended and starts again later.
+Messages carry a task from one agent to the next, so your approval settings count for them. If
+you refuse the message, the task goes back to "To do". An agent has one task in work, and gets
+the next one after that. This also works when it is idle, or when its Claude starts again later.
 
-- **Tasks in Plane.** The lead hears of a new task by itself. One under your account can
-  begin at once. One that somebody else wrote waits for your yes first, unless you allowed
-  the lead to begin such tasks.
-- **You change or cancel a task in Plane.** Whoever works on it is told.
+- **Tasks in Plane.** The lead hears of a new task by itself. If you wrote the task with your
+  account, it can begin at once. If somebody else wrote it, it waits for your yes. You can
+  also allow the lead to begin such tasks: `murmur room others begin`.
+- **You change or cancel a task in Plane.** murmur tells the agent that works on it.
 - **You choose an agent for it in Plane, by its label.** murmur takes the label away and tells
-  the lead, who decides.
-- **Who marks it done.** A reviewer, unless you chose for the room that you do. Without any
-  reviewer the lead does, if it did not work on the task itself. Otherwise you do. After a
-  task was given back 3 times, only you can finish it.
+  the lead, which decides.
+- **Who marks it done.** A reviewer does. If there is no reviewer, the lead does, but not for
+  its own work. Otherwise you do. To finish all tasks yourself, run `murmur room finisher me`.
+  If somebody gave a task back 3 times, only you can finish it.
 
 What stops a task shows on it:
 
@@ -249,12 +269,12 @@ What stops a task shows on it:
 | the agent is not running | the lead is told. After 30 minutes a task in work goes back to "To do", and the agent gets it again when it is back |
 | the agent asks you, or needs your yes | it goes on after your answer |
 
-The lead is woken for such news at most every 2 minutes, since each time uses your plan. If
+murmur wakes the lead for such news at most every 2 minutes, because each time uses your plan. If
 the machine of the lead is off, tasks still go back, but nobody gives them out.
 
 ## If the lead is gone
 
-When it ended, or its machine is off for 2 minutes, murmur asks you what to do. No other
+If the lead ended, or its machine is off for 2 minutes, murmur asks you what to do. No other
 agent takes its place by itself. You can choose another one, wait for the old one, or start
 a new one:
 
@@ -265,24 +285,27 @@ murmur lead --start laptop
 ```
 
 `--start` opens a new Claude on that machine, in the background. It gets a summary of the
-open work and leads once it has reported in. It does not know the old conversation. If you
-name no machine, it starts where new leads do: `murmur lead` shows that, and
-`murmur docs main` how to change it.
+open work, and leads when it is ready. It does not know the old conversation.
 
-This needs a few things first:
+- If you name no machine, it starts where new leads start. `murmur lead` shows that machine.
+  `murmur docs main` explains how to change it.
+- To choose where it works, add `--folder` with the full path of a folder. Without it, the
+  new Claude works in murmur's own folder.
+
+You need these first:
 
 - Linux with systemd on the machine where it starts, and Claude Code logged in there.
 - A PIN in the room: `murmur pin set`.
-- Your permission, once on that machine: `murmur agents allow-start on`.
+- Your permission, once on that machine: `murmur agents allow-start on`. `off` takes it back.
 
-Such a Claude uses your Claude plan, as any other does. When it wants to use a tool that
-your settings in Claude Code do not allow, it asks you in murmur. `murmur agents allow-start`
-without `on` lists your machines, and the folders where it can start.
+Such a Claude uses your Claude plan, as any other does. If it wants to use a tool that your
+settings in Claude Code do not allow, it asks you in murmur. `murmur agents allow-start` alone
+lists your machines, and the folders where it can start.
 
 ## Good to know
 
 - Say what done means. Agents pass that on to the others.
-- Give agents clear names, such as api, web and review. They choose by name and by
-  what each one is doing.
-- Two agents in the same folder can get in each other's way. Give each its own folder
-  or branch.
+- Give agents clear names, such as api, web and review. Agents choose each other by name, and
+  by what each one does.
+- Two agents in the same folder can change the same files. Give each its own folder or
+  branch.

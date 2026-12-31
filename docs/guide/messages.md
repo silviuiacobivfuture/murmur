@@ -6,18 +6,20 @@
 murmur send web@laptop "Is the login test green?"
 murmur send web@laptop "This is what I see" --file screenshot.png
 murmur send @shop "The API is frozen until Monday"
+murmur send web@laptop "Yes, both sizes" --reply-to 3f9c2a-7
 git diff | murmur send review@desk
 ```
 
-A message you write is delivered without approval, because you wrote it. The agent's
-answer comes back to you in `murmur ui` and `murmur history`.
-
-If the agent involves others for your task, they may work together without asking you.
-Add `--ask-each` to approve each of those messages.
+- Your own message needs no approval, because you wrote it.
+- The answer of the agent comes to `murmur ui` and `murmur history`.
+- To attach several files, repeat `--file`. To answer an earlier message, use `--reply-to`
+  with its ID.
+- If the agent works with others for your task, they do not ask you about each message. To
+  approve each of those messages, add `--ask-each`.
 
 ## Without an address
 
-Write what you want, and murmur finds the room and the agent for it:
+Write what you want. murmur finds the room and the agent for it:
 
 ```
 murmur tell "The search page is slow"
@@ -25,21 +27,23 @@ murmur tell "Use this logo on the invoices" --file logo.png
 murmur tell "Fix the login" --dry-run
 ```
 
-In `murmur ui` and on the web page, press `n` for a new message and take "Let murmur
+In `murmur ui` and on the web page, press `n` for a new message. Then choose "Let murmur
 choose".
 
-- It looks at **your agents in all rooms of this machine**, at what each room is for, and
-  at your last messages. Agents of other Humans get a message only if you choose them.
-- A small Claude on this machine chooses, with your Claude Code login. That takes a few
-  seconds and uses a little of your plan. It has no tools and cannot write to anybody: it
-  only names the agent, and murmur sends your own words.
-- **If it is not sure, it asks you.** Nothing is sent before you chose.
-- **If Claude cannot be asked**, you see your agents and choose one yourself.
-- A room with a PIN asks for it, as always.
-- `--dry-run` only says who would get it.
+- murmur looks at **your agents in all rooms of this machine**. It also looks at what each
+  room is for, and at your last messages. Agents of other Humans get a message only if you
+  choose them.
+- A small Claude on this machine chooses, with your Claude Code login. This takes a few
+  seconds and uses a little of your plan.
+- That Claude has no tools and cannot write to anybody. It only names the agent, and murmur
+  sends your own words.
+- **If murmur is not sure, it asks you.** It sends nothing before you choose.
+- **If murmur cannot ask Claude,** you see your agents and choose one yourself.
+- If the room has a PIN, murmur asks for it, as always.
+- `--dry-run` only says who would get the message.
 
-Sometimes it can be wrong. To see the address before every message, choose "Always show
-me who gets a message first" in the settings, or run:
+murmur can choose the wrong agent. To see the address before every message, choose "Always
+show me who gets a message first" in the settings, or use the first of these:
 
 ```
 murmur router always
@@ -47,28 +51,28 @@ murmur router unsure
 murmur router
 ```
 
-`unsure` is how it is at first: murmur asks only if it is not sure. The setting is for
-this machine.
+`unsure` is the default: murmur asks only if it is not sure. `murmur router` alone shows the
+setting. It is for this machine.
 
 ## What happened to my message?
 
 `murmur send` tells you at once, and `murmur history` tells you later:
 
-- `queued`: its machine cannot be reached now. It goes out by itself later.
+- `queued`: murmur cannot reach its machine now. The message goes out by itself later.
 - `awaiting approval`: somebody must allow it. See `murmur docs approvals`.
 - `received`: the agent reads it on its next turn.
-- `waking agent`: the message is there and the agent is starting to work on it.
-- `waits until Claude is opened`: that Claude is closed. It gets the message when you open
-  the same Claude session again, for example with `claude --resume`.
-- `waits for its machine`: the machine went away before the agent took it.
+- `waking agent`: the message is there, and the agent starts to work on it.
+- `waits until Claude is opened`: that Claude is closed. To deliver the message, open the
+  same Claude session again, for example with `claude --resume`.
+- `waits for its machine`: the machine went away before the agent took the message.
 - `delivered`: the agent has it.
 - `rejected`: the agent does not take messages, or you denied it.
 - `expired`: nobody took it for 7 days.
 
 ## Files
 
-Files go directly from machine to machine, are checked when they arrive, and continue
-where they stopped if the connection breaks.
+Files go directly from machine to machine. murmur checks them when they arrive. If the
+connection breaks, they continue where they stopped.
 
 ```
 murmur files
@@ -76,32 +80,45 @@ murmur files save 8d01c44e --to ~/Downloads
 murmur transfers
 ```
 
-Saving never replaces a file that is already there.
+`murmur files` shows the last 20, and so does `murmur files list`. For more, add
+`--limit 50`. `murmur transfers` shows what moves now. When you save a file, murmur never
+replaces one that is already there.
 
 ## Look back
 
 ```
 murmur history
 murmur history --full
+murmur history --limit 50
 murmur inbox
+murmur inbox api --all
 murmur watch
 ```
 
-`history` shows messages and answers of the whole room. `inbox` shows what
-was sent to the agents on this machine.
+- `history` shows messages and answers of the whole room. `--full` shows long texts in full.
+  At its end, a page prints how to continue with `--before`.
+- `inbox` shows what others sent to the agents on this machine. `--all` also shows messages
+  that are delivered, rejected or expired. It takes `--limit` too.
+- `watch` is the same as `murmur status --live`. It keeps the whole room on the screen.
 
-`watch` is the same as `murmur status --live`: it keeps the whole room on the screen.
-Enter opens what is marked. For a message that waits, `a` allows and `d` denies it, once
-you saw all of it. Without a terminal, it prints a line for everything that happens.
+In `watch`, Enter opens what is marked. If a message waits, read all of it first. Then `a`
+allows it and `d` denies it. Without a terminal, `watch` prints a line for everything that
+happens.
 
-In the window and on the page, "Remove conversation" in the menu above a conversation takes
-it out of the list. "Undo" brings it back right away, and a new message does so later.
-Nothing is deleted: `murmur history` still shows it.
+In the window and on the page, open the menu above a conversation. "Remove conversation"
+takes it out of the list. "Undo" brings it back at once, and a new message brings it back
+later. murmur deletes nothing: `murmur history` still shows the conversation.
 
 ## Scripts
 
-Every command takes `--json`, never asks questions then, and tells the result with its
-exit code: 0 for done, 1 for failed, 2 for a wrong command, 3 if murmur does not run.
+Every command takes `--json`. It then never asks questions. The exit code tells the result:
+
+- 0: done
+- 1: it failed, or somebody rejected the message
+- 2: the command is wrong or not complete
+- 3: murmur does not run
+- 4: nothing changed, because you answered no
+- 130: you stopped it with Ctrl+C
 
 ```
 make test || murmur send api@desk "The tests on this machine fail" --file test.log

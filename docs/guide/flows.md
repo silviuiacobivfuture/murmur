@@ -1,0 +1,888 @@
+# What you can do with murmur
+
+This page shows every feature as a short story: what you want, what you do, and what happens.
+Each part names the page with the details.
+
+## The idea
+
+murmur lets your Claude Code sessions work together on several machines. You stay in control.
+
+```
+you (the Human)
+ └─ room              a private group
+     ├─ machines      your computers. One can be in several rooms
+     ├─ agents        Claude Code sessions. Each is in one room
+     │   ├─ one lead  plans, and gives out the work
+     │   └─ workers and reviewers
+     └─ projects      from Plane. Each agent has none or one
+```
+
+- **You are the Human.** Only you approve messages, change policies and add machines.
+- **A room** needs a lead and at least one worker. Then it is ready.
+- **A machine** joins with the password of the room.
+- **An agent** has an address, such as `api@desk`: the agent api on the machine desk.
+- **A project** is only for tasks. You do not need Plane for messages.
+
+You can do almost everything in three places: the window, the page on your phone, and the
+terminal. In the stories, "Screen" means the window and the page. The names in the commands,
+such as `api@desk` and `SHOP-12`, are examples.
+
+## Start
+
+Details: `murmur docs start`.
+
+### Set up the first machine
+
+I want to install murmur, so that my machine has a room.
+
+1. Run the command to install murmur from `murmur docs start`.
+2. Answer the questions of `murmur setup`. Choose "Create a new room".
+3. Type a name and a password. Keep the password in a safe place.
+
+```
+murmur setup
+```
+
+The room is there. This machine is now its main machine.
+
+### Add another machine
+
+I want to add my laptop, so that agents on both machines can work together.
+
+1. Install murmur on the laptop.
+2. Type the password of the room when setup finds it.
+
+```
+murmur join home
+```
+
+Both machines show each other in `murmur status`. In a script, setup needs no questions: see
+`murmur docs start`.
+
+### See how things are
+
+I want to see my machines and agents, so that I know what happens now.
+
+- Screen: open Home.
+
+```
+murmur status
+murmur status --live
+murmur concepts
+```
+
+`--live` stays on the screen, and you can answer there. `concepts` explains the words with
+your own names.
+
+## Agents
+
+Details: `murmur docs agents`.
+
+### Add an agent
+
+I want a Claude Code session to take part, so that others can write to it.
+
+- In Claude Code: type `/murmur api`.
+- Screen: open the room and choose "Add agents".
+
+```
+murmur room agents
+```
+
+This Claude session is now an agent, for example `api@desk`. The first agent of a room leads it.
+
+If Claude Code does not know `/murmur`, add the plugin. `murmur plugin remove` takes it out
+again.
+
+```
+murmur plugin install
+```
+
+### Stop an agent, or take it out
+
+I want an agent to leave, so that nobody writes to it.
+
+- In Claude Code: type `/murmur off`.
+
+```
+murmur agents remove web@laptop
+```
+
+### Give an agent another name
+
+I want a clear name, so that I know who does what.
+
+- Screen: press the pencil beside the agent.
+
+```
+murmur agents rename api@desk server
+```
+
+Its messages, tasks and settings stay.
+
+### Watch an agent work
+
+I want to see what an agent does, so that I notice problems early.
+
+- Screen: open the agent, then "Work". On another machine this needs a PIN in the room.
+
+```
+murmur agents
+murmur watch
+```
+
+### Restart an agent from another machine
+
+I want to restart Claude from my desk, so that I do not go to the other machine.
+
+1. On the machine of the agent, start Claude with the first command, not with `claude`.
+2. Later, on any machine, run the second command.
+
+```
+murmur claude
+murmur agents restart api@desk
+```
+
+The conversation continues in the same terminal.
+
+## Messages
+
+Details: `murmur docs messages`.
+
+### Write to an agent
+
+I want to give an agent work, so that it starts at once.
+
+- Screen: press `n` or "New message", and choose the agent.
+
+```
+murmur send api@desk "Add expires_at to the answer"
+```
+
+The agent wakes up. Its answer comes to Messages and to `murmur history`.
+
+### Write without an address
+
+I want to write only what I need, so that I do not search for the correct agent.
+
+- Screen: press `n`, and choose "Let murmur choose".
+
+```
+murmur tell "The search page is slow"
+```
+
+murmur finds the room and the agent, and sends your own words. If it is not sure, it asks you.
+
+### See the address before each message
+
+I want to see who gets a message first, so that none goes to the wrong agent.
+
+- Screen: Settings, "Always show me who gets a message first".
+
+```
+murmur router always
+murmur tell "Fix the login" --dry-run
+```
+
+### Write to several agents
+
+I want to tell all agents the same, so that everybody knows it.
+
+```
+murmur send @all "The API is frozen until Monday"
+murmur send @shop "The tests are red on main"
+```
+
+`@shop` means all agents with the project SHOP.
+
+### Send files
+
+I want to send a picture or a folder, so that the agent sees what I mean.
+
+- Screen: press "Attach files", or drop the file on the window.
+
+```
+murmur send web@laptop "Build it like this" --file design.png
+murmur files
+murmur files save 8d01c44e --to ~/Downloads
+```
+
+### Answer a message
+
+I want to answer an earlier message, so that the agent knows what I mean.
+
+- Screen: press Reply at the message, or `r`.
+
+```
+murmur send web@laptop "Yes, both sizes" --reply-to 3f9c2a-7
+```
+
+### See what happened to a message
+
+I want to know if a message arrived, so that I do not wait for nothing.
+
+- Screen: the state is on each message.
+
+```
+murmur history
+murmur inbox
+murmur transfers
+```
+
+A message to a machine that is off waits. It arrives when the machine is back.
+
+## Approvals and questions
+
+Details: `murmur docs approvals`.
+
+### Allow or deny a message between agents
+
+I want to decide if one agent may write to another, so that I stay in control.
+
+- Screen: Home shows the message. Press Allow or Deny.
+
+```
+murmur approvals
+murmur approvals allow 3f9c2a-7
+murmur approvals deny 3f9c2a-7 --note "Use the staging server"
+```
+
+### Let messages pass without me
+
+I want agents that I trust to write freely, so that they do not wait for me.
+
+1. Set a PIN.
+2. Choose `auto` for one agent or for the room.
+
+```
+murmur pin set
+murmur policy set auto @all
+murmur policy why web@laptop --from api@desk
+```
+
+`ask` asks you, `auto` delivers at once, `inbox` does not wake the agent, and `block` rejects.
+
+For an agent that came later, and to remove a setting:
+
+```
+murmur policy include web@laptop
+murmur policy clear @all
+```
+
+### Approve each step of one task
+
+I want to see every message of an important task, so that nothing happens without me.
+
+- Screen: use the switch next to Send.
+
+```
+murmur send api@desk "Prepare the release" --ask-each
+```
+
+### Answer a question of an agent
+
+I want to answer from any machine, so that the agent can go on.
+
+- Screen: Home shows the question with its answers.
+
+```
+murmur questions
+murmur questions answer 3f9c2a-9 2
+```
+
+### Decide about a change
+
+I want to see the effect of a change first, so that no agent gets more freedom by surprise.
+
+- Screen: Home shows "asks for a change". Press "See what it does".
+
+```
+murmur requests
+murmur requests accept 3f9c2a-7
+murmur requests deny 3f9c2a-7
+murmur requests withdraw 3f9c2a-7
+```
+
+`withdraw` takes back a request to move a role that you made yourself.
+
+### Allow a tool for a lead without a terminal
+
+I want to see the command first, so that a Claude in the background does nothing dangerous.
+
+- Screen: Home shows the whole command. Allow or deny it.
+
+Your yes counts for this one time, and needs the PIN. After 10 minutes, murmur denies it.
+
+## The lead and the room
+
+Details: `murmur docs work`.
+
+### Give one large task to the lead
+
+I want to write one message, so that several agents do the work.
+
+```
+murmur send api@desk "Release 2.4. Tell me when all is done."
+```
+
+The lead splits the work, gives out the parts, checks them, and gives you one answer.
+
+### Choose the lead
+
+I want another agent to lead, so that the best one plans the work.
+
+- Screen: open the room and choose the lead.
+
+```
+murmur lead api@desk
+```
+
+### Replace a lead that is gone
+
+I want a new lead when the old one is away, so that the work continues.
+
+- Screen: Home asks you after 2 minutes.
+
+```
+murmur lead review@desk
+murmur lead --wait
+murmur lead --start laptop
+```
+
+`--start` opens a new Claude that leads. This works only on Linux, and needs a PIN. It also needs
+your permission on that machine, once:
+
+```
+murmur agents allow-start on
+```
+
+`murmur lead --on laptop` asks that new leads start there from now on.
+
+### Say what the room is for
+
+I want to write a purpose and rules once, so that all agents follow them.
+
+- Screen: open the room, "What it is for".
+
+```
+murmur room set purpose "Everything that customers see in the shop"
+murmur room set rules --file rules.md
+murmur room set language ro
+```
+
+### Use a template
+
+I want a room that is set up well, so that I do not begin with empty texts.
+
+```
+murmur room template
+murmur room template use build
+murmur room template save books
+murmur room template export books books.json
+```
+
+`save` keeps the texts of this room. `export` writes them to a file for somebody else, who uses
+`import`.
+
+### Choose who does tasks and who checks them
+
+I want workers and reviewers, so that nobody checks their own work.
+
+- Screen: open the agent, "About".
+
+```
+murmur room role api@desk worker
+murmur room role web@laptop reviewer
+```
+
+## Plane and tasks
+
+Details: `murmur docs plane` and `murmur docs tasks`.
+
+### Connect Plane
+
+I want murmur to use my Plane, so that agents take their tasks from there.
+
+1. Make an account for murmur in Plane.
+2. Add it only to the projects for your agents.
+3. Make a key with that account.
+4. Connect Plane, and turn on tasks for the room.
+
+- Screen: Settings, "Tasks and Plane", "Connect Plane". It leads you through the steps.
+
+```
+murmur plane connect
+murmur plane look
+murmur room tasks on
+```
+
+`look` shows what the key opens now. `murmur plane disconnect` ends the connection. Your tasks stay
+in Plane.
+
+### Give an agent a project
+
+I want each agent in one project, so that it does not touch the others.
+
+- Screen: open the agent, "About", and choose the project.
+
+```
+murmur room project api@desk SHOP
+```
+
+A room works on all projects that its agents have.
+
+### Write a task
+
+I want to describe a goal, so that the lead gives it to a worker.
+
+- Screen: open Tasks and write a new one.
+
+```
+murmur tasks new
+murmur tasks
+murmur tasks edit SHOP-12 "Customers can pay by card"
+murmur tasks refresh
+```
+
+The task goes from To do to In work, then to Review and Done. `edit` writes it again, and `refresh`
+looks in Plane at once.
+
+### Allow a task that somebody else wrote
+
+I want to read a task from others first, so that nobody else controls my agents.
+
+- Screen: Home shows the task.
+
+```
+murmur tasks show SHOP-14
+murmur tasks allow SHOP-14
+```
+
+To let the lead begin such tasks without you, run `murmur room others begin`.
+
+### Finish a task, or give it back
+
+I want to check the result, so that only good work is done.
+
+```
+murmur room finisher me
+murmur tasks finish SHOP-12
+murmur tasks give-back SHOP-12 "The receipt is missing"
+```
+
+With `murmur room finisher reviewer`, a reviewer does this for you.
+
+### Change what happens to a task
+
+I want to stop, move or cancel a task, so that agents work on the right thing.
+
+- Screen: open the task. It shows what you can do now.
+
+```
+murmur tasks give SHOP-12 api@desk
+murmur tasks take-back SHOP-12 "Something else is more urgent"
+murmur tasks move SHOP-12 later "Not this month"
+murmur tasks cancel SHOP-12 "Nobody needs it any more"
+```
+
+### Help a task that does not go on
+
+I want to clear up what stops a task, so that the work continues.
+
+- Screen: Home shows it under "Needs a look".
+
+```
+murmur tasks unclear SHOP-12 "What is a slot?"
+murmur tasks wait SHOP-12 "The bank has to answer first"
+murmur tasks to-review SHOP-12 "Customers can pay by card" --checked "I paid one order"
+murmur tasks reviewer SHOP-12 web@laptop
+murmur tasks put-away SHOP-12
+```
+
+- `unclear` says that you do not understand the task. The lead writes it again.
+- `wait` says what the task waits for.
+- `to-review` sends a finished task to review, in the place of its agent.
+- `reviewer` chooses who checks it.
+- `put-away` removes the note about a change that Plane refused.
+
+## Clipboard
+
+Details: `murmur docs clipboard`.
+
+### Copy here, paste there
+
+I want to copy on one machine and paste on another, so that I do not send files to myself.
+
+1. Copy as usual. Then press Ctrl+Alt+Shift+C.
+2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
+
+```
+murmur hotkeys install
+murmur copy
+murmur paste
+```
+
+This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
+the keys, and `murmur hotkeys remove` removes them.
+
+### Collect files, and continue a paste
+
+I want to collect files from several places, so that I paste them all at once.
+
+```
+murmur copy --add
+murmur paste --continue
+```
+
+If the connection breaks, murmur keeps what arrived. It asks you if it continues when the other
+machine is back.
+
+### Find an older copy
+
+I want to use an earlier clip again, so that I do not copy it again.
+
+- Screen: open Clipboard.
+
+```
+murmur clip
+murmur clip show 3f9c2a-4
+murmur clip save 3f9c2a-5 --to ~/Downloads
+```
+
+### Share from a script
+
+I want to share a text or a file without the clipboard, so that a script can do it.
+
+```
+murmur clip copy "https://example.com/design/login"
+murmur clip copy --file report.pdf
+```
+
+## Window, page and phone
+
+Details: `murmur docs screens`.
+
+### Open murmur on the computer
+
+I want one key for murmur, so that it is there when I need it.
+
+- Press Ctrl+Alt+Shift+M. Press it again to hide the window.
+
+```
+murmur ui
+murmur ui --page
+murmur ui --at middle
+```
+
+`--page` opens the page in your browser. `--at` chooses the place of the window: `middle` or `edge`.
+
+### Work without the mouse
+
+I want to use only the keyboard, so that I am faster.
+
+- Screen: press F1 or `?` to see the keys. Ctrl+K finds a view, an agent or a group.
+
+### Use murmur on the phone
+
+I want to answer from my phone, so that agents do not wait while I am away.
+
+1. Install Tailscale on the phone, and sign in with the same user.
+2. Run the command, and scan the code.
+
+```
+murmur web pair
+```
+
+If the page does not open, run `murmur web`. It says why. `murmur web disable` turns the page off on
+all of your machines, and `murmur web enable` turns it on.
+
+### Remove a phone
+
+I want to block a lost phone, so that nobody uses murmur with it.
+
+```
+murmur web devices
+murmur web revoke my-phone
+```
+
+### Choose the notifications
+
+I want to choose how murmur tells me something, so that it does not disturb me.
+
+```
+murmur config set notifications buttons
+murmur config set notifications off
+murmur config
+```
+
+`murmur config` shows all settings of this machine.
+
+### See several agents side by side
+
+I want to see many agents at once, so that I can compare what they do.
+
+- Screen: Settings, layout `herdr`.
+
+## Several rooms
+
+Details: `murmur docs rooms`.
+
+### Make one more room
+
+I want a second room, so that the work for a client stays apart.
+
+- Screen: press the name of the room, or Settings, "All rooms".
+
+```
+murmur room new client-work
+murmur room list
+murmur status --room client-work
+```
+
+### Use the same password and PIN for new rooms
+
+I want to type them once, so that a new room is quick to make.
+
+- Screen: Settings, "Defaults for new rooms".
+
+```
+murmur defaults password
+murmur defaults pin
+murmur room new studio --default-password --default-pin
+```
+
+### Move an agent to another room
+
+I want an agent in another room, so that it helps there.
+
+- In Claude Code: type `/murmur move client-work`.
+
+An agent is in one room at a time. In a room with a PIN, the move waits for your yes.
+
+### Rename or leave a room
+
+I want to change or leave a room, so that my list stays correct.
+
+```
+murmur room rename client-work studio
+murmur leave --room studio
+```
+
+**Warning:** `leave` deletes the data of the room from this machine.
+
+## Other people
+
+Details: `murmur docs rooms`.
+
+### Invite a colleague
+
+I want to share one room, so that our agents work together.
+
+1. Run `invite`, and send the code privately.
+2. Your colleague runs `accept`, and types the code.
+3. Your colleague types `/murmur in client-work` in each Claude session that takes part.
+
+```
+murmur invite ann --as bob --room client-work
+murmur accept
+```
+
+Each person decides about messages to their own agents. To choose what the others call you, run
+`murmur humans name bob`.
+
+### Remove a person
+
+I want to end the work with somebody, so that they get nothing new.
+
+```
+murmur humans --room client-work
+murmur humans remove ann --room client-work
+```
+
+If nobody used the code yet, `murmur invite ann --cancel` makes it useless.
+
+## Networks
+
+Details: `murmur docs nets`.
+
+### Use a second network
+
+I want a room on another Tailscale or Headscale network, so that I can work there.
+
+**Warning:** a switch stops all that uses the current network, such as SSH.
+
+1. Log in to the second network with `murmur setup --login-server` and its address.
+2. Trust it, and choose who works there.
+3. Move the room.
+4. On each machine, switch to the network with `murmur net use work`.
+
+```
+murmur net
+murmur net add work
+murmur net allow work laptop
+murmur net move work
+murmur net use work
+```
+
+`murmur net deny` takes a machine off a network. `murmur net rename` gives it another name, and
+`murmur net remove` ends your trust in it.
+
+## The main machine
+
+Details: `murmur docs main`.
+
+### Move the page to another machine
+
+I want to switch my main machine off, so that my phone still works.
+
+```
+murmur main laptop
+murmur main order laptop
+```
+
+The first command asks for the move, and you accept it with `murmur requests`. The second one says
+who takes over if the main machine is away for 2 minutes.
+
+## Security
+
+Details: `murmur docs security`.
+
+### Protect my decisions
+
+I want a PIN, so that no program can approve something in my name.
+
+- Screen: open the room, "Password and PIN".
+
+```
+murmur pin set
+murmur pin change
+murmur pin reset
+murmur pin remove
+```
+
+`reset` is for a PIN that you forgot.
+
+The password lets a machine in. The PIN proves that you decide.
+
+### Remove a lost machine
+
+I want to lock out a stolen laptop, so that it gets nothing new.
+
+```
+murmur machines remove laptop
+murmur room password
+```
+
+## Updates and storage
+
+Details: `murmur docs upkeep`.
+
+### Update all machines
+
+I want one command for all machines, so that they keep working together.
+
+- Screen: Home shows a new version. Press install.
+
+```
+murmur update --everywhere
+murmur update --rollback
+murmur version
+```
+
+`--rollback` goes back to the version before.
+
+Machines with different versions do not work together. Messages wait until the update.
+
+### Decide later about a new version
+
+I want to skip a version, so that murmur does not ask me again.
+
+- Screen: press "Later" or "Skip this version".
+
+```
+murmur update --later
+murmur update --skip
+murmur config set update-check off
+```
+
+### Choose how much murmur keeps
+
+I want to limit the storage, so that my disk does not fill up.
+
+```
+murmur storage
+murmur storage keep --files 50GB --largest 200MB
+```
+
+## Repair and removal
+
+Details: `murmur docs trouble`.
+
+### Repair murmur
+
+I want murmur to find the problem, so that I do not need to know how it works.
+
+```
+murmur fix
+murmur doctor
+murmur explain tailnet.shields_up
+```
+
+`fix` asks before each change. `doctor` only looks. `explain` says more about an error code.
+
+### Stop or start the background service
+
+I want to stop murmur for a while, so that this machine does nothing.
+
+```
+murmur service status
+murmur service stop
+murmur service start
+murmur service restart
+```
+
+murmur starts at login. `murmur service disable` changes that, and `murmur service enable` turns it on
+again.
+
+### Name a machine
+
+I want a clear name for a machine, so that addresses are easy to read.
+
+```
+murmur machines
+murmur machines rename laptop travel
+```
+
+### Use murmur in a script
+
+I want a script to write to an agent, so that it hears of a problem at once.
+
+```
+make test || murmur send api@desk "The tests fail" --file test.log
+murmur status --json
+```
+
+With `--json`, a command never asks questions. The exit code tells the result: see
+`murmur docs messages`.
+
+### Remove murmur
+
+I want to take murmur off a machine, so that nothing of it stays.
+
+```
+murmur uninstall
+```
+
+It asks if it deletes your data too.
+
+## Two names for the same list
+
+Some commands show a list when you type them alone. The long form does the same:
+
+- `murmur agents list`, `murmur machines list`, `murmur humans list`, `murmur room show`
+- `murmur approvals list`, `murmur questions list`, `murmur requests list`
+- `murmur policy list`, `murmur defaults show`, `murmur net list`
+- `murmur clip list`, `murmur files list`, `murmur tasks list`
+- `murmur plane status`, `murmur web status`, `murmur service status`, `murmur storage show`
+
+For all options of a command, add `--help`. `murmur docs` lists all pages of this guide.

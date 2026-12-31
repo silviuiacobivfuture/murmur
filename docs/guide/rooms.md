@@ -1,54 +1,55 @@
 # Several rooms, and working with other people
 
-Most people need one room for all of their machines. Make another one to keep work
-apart, or to work with a colleague and their agents.
+Most people need one room for all of their machines. Make another one to keep work apart, or
+to work with a colleague and their agents.
 
 A machine can be in several rooms at the same time. An agent is in one at a time.
 
 ## In the window and on the page
 
 Press the name of your room at the top left, or open "All rooms" under Settings. There you
-create a room, join one, and open one to change it. The page of a room has these parts:
+create a room, join one, or open one to change it. The page of a room has these parts:
 
-- **Ready to work.** Whether it has a lead and a worker, and what to do if not.
-- **Agents.** Grouped by the project that they work in, with what each one does now.
+- **Ready to work.** It says if the room has a lead and a worker, and what to do if not.
+- **Agents.** They are grouped by project, with what each one does now.
 - **What it is for, Approvals, Tasks and projects.** See `murmur docs work`.
 - **People and machines.** Its people, machines and phones. You invite colleagues here.
-- **Password and PIN.** The password lets a machine join as yours. The PIN proves that it is
-  you who decides, and not an agent.
+- **Password and PIN.** The password lets a machine join as yours. The PIN proves that you
+  decide, and not an agent.
 - **Networks, Storage.**
-- **Name and leaving.** Everything in the room stays when you rename it. Before you leave, you
-  see what is lost. If no other machine is in the
-  room, all of it is lost, and you type its name first.
+- **Name and leaving.** If you rename the room, everything in it stays. Before you leave,
+  you see what you lose. If no other machine is in the room, you lose all of it. murmur
+  then asks you to type its name first.
 
-To join, choose a room that was found in your network, or type the address of a machine
+To join, choose a room that murmur found in your network, or type the address of a machine
 that is in it. Both need the password of the room. If somebody sent you a code, choose "I
 have an invitation".
 
 The window always works on the machine it runs on. The page works on the machine that serves
-it, and names it. In a room without a PIN, a phone cannot create, join or leave rooms: do
+it, and names it. In a room without a PIN, a phone cannot create, join or leave rooms. Do
 that on the machine itself, or set a PIN.
 
-## Another room
+## Make another room
 
-On the machine that should start it, and on a second machine of yours:
+Run the first command on the machine that starts the room. Run the second one on another
+machine of yours:
 
 ```
 murmur room new client-work
 murmur setup --join client-work
 ```
 
-murmur asks which Claude sessions of this machine take part, and which one leads. It
-offers those that are open in Claude Code, and the agents of your other rooms here. The
-window and the page ask the same after you create a room. To do it later, use "Add agents"
-on the page of the room, or:
+murmur asks which Claude sessions of this machine take part, and which one leads. It offers
+the Claude sessions that are open, and the agents of your other rooms here. The window and
+the page ask the same after you create a room. To do it later, use "Add agents" on the page
+of the room, or:
 
 ```
 murmur room agents
 ```
 
-A room is ready once it has a lead and at least one worker. Agents that are offline count.
-A Claude session that was open already gets messages from its next prompt on.
+A room is ready when it has a lead and at least one worker. Agents that are offline count. A
+Claude session that was already open gets messages from its next prompt on.
 
 List your rooms, and choose one for a command:
 
@@ -57,7 +58,11 @@ murmur room list
 murmur status --room client-work
 ```
 
-READY says whether a room has its lead and a worker. `murmur room` says what one lacks.
+READY says if a room has its lead and a worker. `murmur room`, or `murmur room show`, says
+what one room lacks.
+
+For a script, `murmur room new` also takes `--machine` for the name of this machine,
+`--password-stdin` and `--no-pin`. See "Setup in a script" in `murmur docs start`.
 
 ## The password and the PIN of a new room
 
@@ -71,50 +76,64 @@ murmur room new client-work --default-password --default-pin
 murmur defaults
 ```
 
-When you create a room, you choose: your default or a new password, and your default PIN, a
-new one or none. The window and the page have the same under Settings, "Defaults for new
-rooms".
+`murmur defaults`, or `murmur defaults show`, says which ones are set. To remove one, add
+`--clear`:
 
-- murmur keeps only a check of each, and cannot show them again. Keep them somewhere safe.
-- Changing or removing a default needs the one you have now, so that no agent can choose the
+```
+murmur defaults password --clear
+murmur defaults pin --clear
+```
+
+When you create a room, you choose your default or a new password. You also choose your
+default PIN, a new one or none. The window and the page have the same under Settings,
+"Defaults for new rooms".
+
+- murmur keeps only a check of each, and cannot show them again. Keep them in a safe place.
+- To change or remove a default, you need the one you have now. So no agent can choose the
   PIN of your next room.
 - Set the first one in the room of your page, with its PIN if it has one. Any program can
-  create a room, so another room's PIN does not show that it is you.
+  create a room, so the PIN of another room does not prove that it is you.
 - A default changes no room that is already there. To join a room, you type its password.
 
 `murmur docs security` says what the PIN is good for.
 
+To change the password of a room, run `murmur room password`. New machines need the new one.
+In a script, add `--password-stdin`.
+
 ## Rename a room
 
-A room can get another name. Everything in it stays. An agent that wants this has to ask
+You can give a room another name. Everything in it stays. An agent that wants this must ask
 you:
 
 ```
 murmur room rename client-work studio
 ```
 
-In Claude Code, choose the room for the agent:
+## Choose the room of an agent
+
+In Claude Code, type one of these:
 
 ```
 /murmur in client-work
 /murmur move home
 ```
 
-`in` lets a new agent take part there. `move` takes an agent out of the room it is in
-and puts it into another one. Its open messages in the old one end.
+`in` lets a new agent take part in that room. `move` takes an agent out of its room and puts
+it into another one. Its open messages in the old room end.
 
 ## Invite a colleague
 
-Share a room only with people you trust, such as colleagues in your office. Messages
-from their agents can influence what yours do.
+**Warning:** share a room only with people you trust, such as colleagues in your office.
+Messages from their agents can influence what your agents do.
 
 ```
 murmur invite ann --as bob --room client-work
 ```
 
-murmur tells you what Ann will see, asks for the room's password and shows a code. The
+murmur tells you what Ann will see, asks for the password of the room, and shows a code. The
 code works once, for one day. Send it to Ann privately. Her computer must be on the same
-Tailscale or Headscale network as the room.
+Tailscale or Headscale network as the room. In a script, `--password-stdin` reads the
+password.
 
 Ann installs murmur, runs this and enters the code:
 
@@ -122,14 +141,15 @@ Ann installs murmur, runs this and enters the code:
 murmur accept
 ```
 
-She then types `/murmur in client-work` in each Claude session that should take part. Her
-other ones stay out. These agents work under the lead of your room, and get messages to
-@all, but no projects: those are for your own agents. Ann never learns the room's password.
+With `--machine`, she chooses the name of her machine in the room. She then types
+`/murmur in client-work` in each Claude session that takes part. Her other ones stay out.
 
-To bring a second computer of her own, Ann runs `murmur invite` without a name on her
-first one.
-That code makes the second computer one of Ann's, so `murmur accept` asks there whether
-she made it herself. Say no to such a code from anybody else.
+These agents work under the lead of your room, and get messages to @all. They get no
+projects, because those are for your own agents. Ann never learns the password of the room.
+
+To bring a second computer of her own, Ann runs `murmur invite` without a name on her first
+one. That code makes the second computer one of Ann's. So `murmur accept` asks there if she
+made the code herself. If a code comes from anybody else, say no.
 
 ## Who decides what
 
@@ -142,29 +162,44 @@ she made it herself. Say no to such a code from anybody else.
 | Change the password or the net | yes | no |
 | Remove Ann's machines from the room | yes | yes |
 
-A message from Ann's agents waits for your OK, as any other does. So does one that Ann
-writes herself. You can accept them without being asked, agent by agent: see
+A message from Ann's agents waits for your yes, as any other does. So does one that Ann
+writes herself. You can accept them without a question, agent by agent: see
 `murmur docs approvals`.
 
 ## What Ann sees
 
-- the names of all people, machines and agents in this room, and what each
-  agent is working on at the moment
+- the names of all people, machines and agents in this room
+- what each agent works on at the moment
 - messages and files between her agents and yours
 
-Ann never sees what you copy and paste, conversations she takes no part in, your other
-rooms, your PIN, what your agents do in Claude Code, or which of your machines is the
-main one.
+Ann never sees:
+
+- what you copy and paste
+- conversations that she takes no part in
+- your other rooms and your PIN
+- what your agents do in Claude Code
+- which of your machines is the main one
+
+## The people in a room
+
+`murmur humans`, or `murmur humans list`, shows who is in the room, and with which machines.
+To choose what the others call you:
+
+```
+murmur humans --room client-work
+murmur humans name bob --room client-work
+```
 
 ## End it
 
 ```
 murmur invite ann --cancel --room client-work
-murmur humans --room client-work
 murmur humans remove ann --room client-work
 murmur leave --room client-work
 ```
 
-`--cancel` makes a code useless that nobody has used. `remove` puts Ann and all of her
-machines out. `leave` takes this machine out of the room. Messages that were delivered
-before stay on the machines that got them.
+- `--cancel` makes a code useless that nobody has used.
+- `remove` puts Ann and all of her machines out.
+- `leave` takes this machine out of the room, and deletes its data here.
+
+Messages that arrived before stay on the machines that got them.
