@@ -101,8 +101,7 @@ pub(crate) async fn handle(
             another,
             own,
         } => {
-            let invitation = code.0.parse::<Invitation>();
-            let invitation = invitation.map_err(|_| InvitationError::Invalid)?;
+            let invitation: Invitation = code.0.parse().map_err(|_| InvitationError::Invalid)?;
             if invitation.is_own && !own {
                 return Err(InvitationError::JoinsInviter.into());
             }
@@ -382,7 +381,8 @@ pub(crate) async fn handle(
         | Request::Task(_)
         | Request::Plane(_)
         | Request::Arrange(_)
-        | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
+        | Request::Updates(_)
+        | Request::Context(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),

@@ -27,6 +27,10 @@ pub(crate) const FILES: &str = "files";
 pub(crate) const DEFAULTS: &str = "defaults.json";
 /// As `DEFAULTS`.
 pub(crate) const ROUTER: &str = "router.json";
+/// The text for all agents, see `contexts::spread`. As `DEFAULTS`.
+pub(crate) const CONTEXTS: &str = "contexts.json";
+/// The texts that Claudes which murmur starts have in their system prompt.
+pub(crate) const PROMPT: &str = "start_context.md";
 /// As `DEFAULTS`: when this machine warns, and of what it does now.
 pub(crate) const WARNINGS: &str = "warnings.json";
 /// As `DEFAULTS`: where agents may be started.
@@ -41,7 +45,7 @@ pub(crate) const PAGE_OFF: &str = "page_off.json";
 /// Files on their way to a paired phone.
 pub(crate) const DOWNLOADS: &str = "downloads";
 /// What belongs to one room, apart from its own file and the key.
-const CONTENTS: [&str; 5] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS];
+const CONTENTS: [&str; 6] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS, PROMPT];
 
 /// Everything needed to reopen the room after a restart.
 #[derive(Clone, Serialize, Deserialize)]
@@ -116,6 +120,11 @@ impl Profile {
             .map(Zeroizing::new)
             .map_err(|error| DaemonError::Io(error.to_string()))?;
         self.write(name, &json)
+    }
+
+    /// A file that is not JSON. Only this account can read it.
+    pub(crate) fn save_text(&self, name: &str, text: &str) -> Result<(), DaemonError> {
+        self.write(name, text.as_bytes())
     }
 
     /// Deletes the room and this machine's key. A machine that joins again

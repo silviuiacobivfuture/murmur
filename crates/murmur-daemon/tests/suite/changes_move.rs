@@ -21,6 +21,7 @@ fn context(machine: &Machine) -> Context {
         launcher: None,
         start_key: None,
         has_terminal: true,
+        texts: Default::default(),
     }
 }
 

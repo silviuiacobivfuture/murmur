@@ -164,7 +164,10 @@ async fn the_password_from_before_still_lets_a_machine_in() {
         loop {
             human = new.unlocked("4711").await;
             match human.request(&allow(PASSWORD)).await {
-                Err(error) if error.failure().code == "proof.behind" => {}
+                // Or it heard of it just after it was opened.
+                Err(error)
+                    if ["proof.behind", "control.locked"]
+                        .contains(&error.failure().code.as_str()) => {}
                 done => return done.unwrap(),
             }
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;

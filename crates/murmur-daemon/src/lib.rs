@@ -9,6 +9,7 @@ mod asks;
 mod changes;
 mod clients;
 mod clipboard;
+mod contexts;
 mod defaults;
 mod dial;
 mod dialogs;
@@ -64,7 +65,8 @@ mod work;
 
 pub use clipboard::ClipboardError;
 pub use error::{
-    DaemonError, DefaultsError, MachineError, RoleError, RouteError, StartError, WorkError,
+    DaemonError, DefaultsError, HelpError, MachineError, RoleError, RouteError, StartError,
+    WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;

@@ -44,12 +44,20 @@ async fn it_needs_the_password() {
         new: Some(Secret("9999".into())),
     };
     a.ask(change(None, NEW)).await.unwrap();
-    assert_eq!(a.code(choose(Some(NEW))).await, "pin.password_replaced");
-    assert_eq!(a.code(reset(NEW)).await, "pin.password_replaced");
-    // Changing it once more does not make it better, also after a restart.
+    assert_eq!(a.code(choose(Some(NEW))).await, "proof.wrong_password");
+    assert_eq!(a.code(reset(NEW)).await, "proof.wrong_password");
+    let again = a.code(change(Some(NEW), "even newer words")).await;
+    assert_eq!(again, "proof.wrong_password");
+    // Without a password that was proven here, and after a restart.
     let mut a = a;
     a.stop().await;
+    raw::set(&a, "password_proven", &(0_u64, None::<Vec<u8>>));
     a.resume().await;
+    assert_eq!(a.code(choose(Some(NEW))).await, "pin.password_replaced");
+    assert_eq!(a.code(reset(NEW)).await, "pin.password_replaced");
+    // The wrong attempts from before slow this one down.
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    // Changing it once more does not make it better.
     a.ask(change(Some(NEW), PASSWORD)).await.unwrap();
     let code = a.code(choose(Some(PASSWORD))).await;
     assert_eq!(code, "pin.password_replaced");

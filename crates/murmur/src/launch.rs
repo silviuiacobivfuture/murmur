@@ -11,7 +11,7 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_agent::LAUNCHER;
 use murmur_client::Client;
 use murmur_daemon::NOT_INHERITED;
-use murmur_proto::{Failure, Reply, Request, START_KEY, StartReply};
+use murmur_proto::{CONTEXT_MARKS, Failure, Reply, Request, START_KEY, StartReply};
 use tokio::{process::Child, time::timeout};
 
 use crate::{Outcome, arguments};
@@ -57,6 +57,8 @@ pub struct Begin {
     pub path: Option<OsString>,
     /// Shows the daemon that it is the one that it started. For the first run only.
     pub key: Option<String>,
+    /// See `CONTEXT_MARKS`. For every run, since each reads the same file.
+    pub marks: Option<String>,
     /// Whether it can be restarted, and is an agent of its own.
     pub restarts: bool,
     /// The window was opened by another program, maybe one that Claude Code runs.
@@ -74,6 +76,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         program: "claude".into(),
         path: None,
         key: None,
+        marks: None,
         restarts: true,
         is_new: false,
     };
@@ -108,6 +111,9 @@ pub async fn keep(
         }
         if let Some(key) = begin.key.take() {
             claude.env(START_KEY, key);
+        }
+        if let Some(marks) = &begin.marks {
+            claude.env(CONTEXT_MARKS, marks);
         }
         if begin.restarts {
             claude.env(LAUNCHER, &launcher);

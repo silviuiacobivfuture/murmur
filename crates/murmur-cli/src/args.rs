@@ -2,6 +2,7 @@
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
 mod aside;
+mod context;
 mod groups;
 mod machines;
 mod plane;
@@ -17,6 +18,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub use aside::*;
+pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
 pub use machines::*;
 pub use plane::*;
@@ -60,6 +62,12 @@ pub enum Command {
     Room {
         #[command(subcommand)]
         command: Option<Room>,
+    },
+    /// Tell your agents how to work: all of them, those of a room, or one
+    #[command(after_help = CONTEXT)]
+    Context {
+        #[command(subcommand)]
+        command: Option<Context>,
     },
     /// Keep a password and a PIN that new rooms on this machine can take
     Defaults {

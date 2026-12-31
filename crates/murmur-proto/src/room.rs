@@ -130,6 +130,13 @@ pub struct RoomPatch<A = AgentRef> {
     pub rules: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<Language>,
+    /// `ContextInfo::version` of the rules that the writer saw. In a request: if those
+    /// are not the rules any more, nothing changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<String>,
+    /// Who proposed the rules, if the Human accepted a proposal. Nothing in a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
     /// All roles of these agents from now on.
     #[serde(default = "Vec::new", skip_serializing_if = "Vec::is_empty")]
     pub roles: Vec<AgentRoles<A>>,
@@ -148,6 +155,8 @@ impl<A> Default for RoomPatch<A> {
             done: None,
             rules: None,
             language: None,
+            over: None,
+            from: None,
             roles: Vec::new(),
         }
     }
@@ -185,6 +194,8 @@ impl<A> RoomPatch<A> {
             done: self.done,
             rules: self.rules,
             language: self.language,
+            over: self.over,
+            from: self.from,
         })
     }
 }

@@ -9,12 +9,15 @@ use tokio::time::{Instant, sleep_until};
 
 use super::{
     claude::Runner,
+    known,
     open::Listed,
     places,
     state::{Wanted, What},
 };
 use crate::{
-    DaemonError, RoleError, StartError, guard,
+    DaemonError, RoleError, StartError,
+    contexts::prompt::{self, Prompt},
+    guard,
     house::{House, Room},
     hub::Hub,
     human,
@@ -157,6 +160,17 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         What::Lead { .. } | What::New(_) => None,
     };
 
+    let texts = match &what {
+        What::Lead { .. } | What::New(_) => prompt::write(hub)?,
+        What::Again { claude_session, .. } => Prompt {
+            file: None,
+            marks: hub.with(|active| {
+                Ok::<_, DaemonError>(known::marks_of(&active.engine, claude_session))
+            })?,
+        },
+        What::Show { .. } => Prompt::default(),
+    };
+    starts.with(id, |one| one.marks = texts.marks.clone());
     let mut in_window = false;
     if window {
         // What it asks in the window comes before a lock, which only hides it.
@@ -166,7 +180,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         } else if !is_trusted {
             note(&StartError::TrustThere.into());
         }
-        let run = runner.in_window(&what, &folder, &key, shown.as_deref())?;
+        let run = runner.in_window(&what, &folder, &key, shown.as_deref(), &texts)?;
         starts.offer(id, Some(run));
         match starts.desk.open(id).await {
             Ok(locked) => {
@@ -195,7 +209,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
         if !is_logged_in {
             return Err(RoleError::NotLoggedIn.into());
         }
-        short = Some(runner.begin(&what, &folder, &key).await?);
+        short = Some(runner.begin(&what, &folder, &key, &texts).await?);
         starts.step(id, StartStep::Running);
         hub.changed();
     }

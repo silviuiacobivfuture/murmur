@@ -4,6 +4,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod address;
+
 use std::{
     fs,
     os::unix::fs::PermissionsExt,
@@ -33,6 +35,7 @@ impl Home {
         // Nothing is loaded, so nothing is stopped.
         home.script("launchctl", "#!/bin/sh\nexit 1\n");
         let status = r#"{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux","UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}"#;
+        let status = status.replace("127.0.0.1", &address::own());
         home.script("tailscale", &format!("#!/bin/sh\necho '{status}'\n"));
         home
     }

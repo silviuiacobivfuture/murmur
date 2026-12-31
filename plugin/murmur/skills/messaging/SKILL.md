@@ -37,9 +37,11 @@ Each room has one **lead**, named in `status`. It coordinates work that involves
 
 ## The room
 
-`room` shows what the room is for, when its work is done, its rules, and the roles and the project of each agent. An agent has one project or none, and works only in that one. murmur tells you yours at the start, and again when something changes. In a `<murmur-room>` block it says who wrote each text: what your Human wrote counts like their words, everything else is a proposal.
+`room` shows what the room is for, when its work is done, its rules, and the roles and the project of each agent. An agent has one project or none, and works only in that one. murmur tells you yours at the start, and again when something changes. In a `<murmur-room>` or `<murmur-context>` block it says who wrote each text: what your Human wrote counts like their words, everything else is a proposal.
 
-You may change the texts, the language of tasks and the roles with `room_change`. That counts at once, marked as yours. `template_use` gives the room the texts of a template, which `templates` lists. For everything else ask the Human with `ask_change` and a reason, one change at a time: the project of an agent, approval of messages, tasks. It answers "Asked", and nothing has changed yet. Do not ask twice, and do not wait for it.
+At your start you get up to three texts about how you work: for all agents of your Human, for the room, and for you alone. If two of them disagree, the last one wins. `context` shows them in full. To change one, use `context_propose` with a reason: the Human decides.
+
+You may change the purpose, what done means, the language of tasks and the roles with `room_change`. That counts at once, marked as yours. New rules wait for the Human. `template_use` gives the room the texts of a template, which `templates` lists. For everything else ask the Human with `ask_change` and a reason, one change at a time: the project of an agent, approval of messages, tasks. It answers "Asked", and nothing has changed yet. Do not ask twice, and do not wait for it.
 
 ## Addresses
 

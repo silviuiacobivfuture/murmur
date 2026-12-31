@@ -9,6 +9,7 @@ mod board;
 mod change_check;
 mod changes;
 mod clean;
+mod contexts;
 mod control;
 mod conversation;
 mod deliver;

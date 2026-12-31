@@ -17,9 +17,10 @@ use murmur_proto::{
 use super::{
     allowing::allow_by,
     begin::{self, address, begin, check},
-    claude::{Runner, check_model},
+    claude::Runner,
     known::{self, Place},
     open::Listed,
+    options::check_model,
     places,
     state::{Wanted, What},
 };

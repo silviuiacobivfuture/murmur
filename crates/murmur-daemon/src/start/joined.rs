@@ -11,8 +11,9 @@ use murmur_proto::{
 
 use super::{
     State,
-    claude::{LEAD, is_id},
+    claude::is_id,
     known::{self, Place, Started},
+    options::LEAD,
     state::{Attempt, What},
     summary,
 };
@@ -102,13 +103,13 @@ fn take(
     // Held to the end, so that it cannot be given up meanwhile.
     let taken = starts.with(id, |one| {
         let folder = one.folder.clone();
-        let place = Place::of(one.window);
+        let (place, marks) = (Place::of(one.window), one.marks.clone());
         let taken = match one.what.clone() {
             What::Lead { replaces, .. } => {
                 if engine.last_lead().map(|lead| lead.chosen) != replaces {
                     return Err(RoleError::StartOutdated.into());
                 }
-                take_over(engine, claude_session, &folder, place).map(Taken::Lead)
+                take_over(engine, claude_session, &folder, place, &marks).map(Taken::Lead)
             }
             What::New(agent) => join(engine, claude_session, &folder, place, &agent, one),
             // Its other hook tells it who it is, as at every start.
@@ -116,7 +117,7 @@ fn take(
                 claude_session: own,
                 ..
             } if own == claude_session => {
-                add(engine, claude_session, &folder, place).map(|()| Taken::Nothing)
+                add(engine, claude_session, &folder, place, &marks).map(|()| Taken::Nothing)
             }
             What::Again { .. } | What::Show { .. } => return Ok(Taken::Nothing),
         }?;
@@ -128,11 +129,18 @@ fn take(
     taken.unwrap_or(Ok(Taken::Nothing))
 }
 
-fn add(engine: &Engine, session: &str, folder: &Path, place: Place) -> Result<(), DaemonError> {
+fn add(
+    engine: &Engine,
+    session: &str,
+    folder: &Path,
+    place: Place,
+    marks: &str,
+) -> Result<(), DaemonError> {
     let one = Started {
         claude_session: session.to_owned(),
         folder: folder.to_string_lossy().into_owned(),
         ended: false,
+        marks: marks.to_owned(),
     };
     known::add(engine, place, one)
 }
@@ -157,7 +165,7 @@ fn join(
         Err(EngineError::Name(_)) => engine.enable_agent(session, None, title, folder, now())?,
         named => named?,
     };
-    if let Err(error) = add(engine, session, folder, place) {
+    if let Err(error) = add(engine, session, folder, place, &attempt.marks) {
         let _ = engine.disable_agent(session, now());
         return Err(error);
     }
@@ -174,7 +182,7 @@ fn join(
             }],
             ..RoomPatch::default()
         };
-        set = engine.set_room(Author::Human, patch, now());
+        set = engine.set_room(Author::Human, patch, now()).map(|_| ());
     }
     if let Some(project) = &wanted.project {
         let change = Change::Work {
@@ -201,12 +209,13 @@ fn take_over(
     session: &str,
     folder: &Path,
     place: Place,
+    marks: &str,
 ) -> Result<String, DaemonError> {
     let text = engine.handover(HANDOVER)?;
     summary::save(engine, session, &text)?;
     let old = engine.lead();
     let new = engine.enable_lead(session, LEAD, folder, now())?;
-    if let Err(error) = add(engine, session, folder, place) {
+    if let Err(error) = add(engine, session, folder, place, marks) {
         let _ = engine.disable_agent(session, now());
         return Err(error);
     }

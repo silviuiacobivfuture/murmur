@@ -60,6 +60,9 @@ murmur room set rules --back
 murmur room set language ro
 ```
 
+The rules are the context text of the room. You can also give a text to one agent, or to all of
+your agents. Claude can help you to write it: see `murmur docs context`.
+
 `--back` puts back the text before this one. An empty text removes what is there. The agents
 write tasks in the language that you set: ro, en, de, fr, es or it.
 
@@ -179,7 +182,7 @@ Each agent reads this when its Claude starts, and again on its next turn when so
 changed:
 
 - its own address, its room and who leads,
-- the purpose of the room, what done means and the rules, and who wrote each of them,
+- the global text, the texts of the room and its own text, and who wrote each of them,
 - its project, and what its roles ask of it, if tasks are on,
 - its own open tasks.
 
@@ -192,9 +195,10 @@ a permission.
 
 ## What agents can change
 
-An agent can change the texts, the language and the roles of the room at once. murmur notes
+An agent can change the purpose, what done means, the language and the roles of the room at once. murmur notes
 that it was the agent. For these changes it must ask you, with a reason:
 
+- the rules, and every other context text
 - a project, or an approval setting
 - tasks on or off
 - who finishes a task

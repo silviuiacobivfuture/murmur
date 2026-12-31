@@ -3,6 +3,7 @@
 
 mod data;
 mod tailnet;
+pub mod texts;
 mod work;
 
 pub use data::*;
@@ -21,7 +22,7 @@ use std::{
 use jiff::tz::TimeZone;
 use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, Talk, run_with};
 use murmur_client::{Lines, Listener};
-use murmur_proto::{DefaultsAsk, Reply, Request, RouteAsk};
+use murmur_proto::{ContextAsk, DefaultsAsk, Reply, Request, RouteAsk};
 use tempfile::TempDir;
 
 #[derive(Clone, Default)]
@@ -171,6 +172,7 @@ impl World {
             x11: true,
             wayland: false,
             claude: "claude".into(),
+            editor: "false".into(),
             has_plugin: true,
             hotkeys: |_| None,
             more_follows: false,
@@ -244,6 +246,7 @@ impl World {
                 Request::Status
                     | Request::History { .. }
                     | Request::FindRooms
+                    | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)

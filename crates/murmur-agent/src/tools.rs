@@ -132,6 +132,11 @@ pub(crate) async fn call(
                 let NoArguments {} = parse(arguments)?;
                 caller.room().await
             }
+            "context" => {
+                let NoArguments {} = parse(arguments)?;
+                caller.context().await
+            }
+            "context_propose" => caller.context_propose(parse(arguments)?).await,
             "room_change" => caller.room_change(parse(arguments)?).await,
             "ask_change" => caller.ask_change(parse(arguments)?).await,
             "run_on_machine" => caller.run_on_machine(parse(arguments)?).await,

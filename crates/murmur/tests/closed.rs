@@ -9,6 +9,8 @@ mod lead;
 #[path = "closed/steps.rs"]
 mod steps;
 
+mod address;
+
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -52,7 +54,7 @@ impl Desk {
             "BackendState": "Running",
             "Self": {
                 "HostName": "desk", "OS": "linux", "UserID": 1, "Online": true,
-                "TailscaleIPs": ["127.0.0.1"]
+                "TailscaleIPs": [address::own()]
             }
         });
         install_tailscale(folder.path(), &status.to_string());

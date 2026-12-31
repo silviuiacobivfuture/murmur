@@ -17,7 +17,7 @@ use rmcp::{
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
-    AgentError, Context, room_tools, run_tools,
+    AgentError, Context, how, room_tools, run_tools,
     shown::{Unwritten, Watched},
     task_tools::{self, Refusals},
     template_tools, tools,
@@ -188,9 +188,25 @@ fn list() -> Vec<Tool> {
         )
         .with_annotations(reads()),
         Tool::new(
+            "context",
+            "Read in full how you work: the texts of your Human for all agents, of the room, and \
+             for you alone. You get them at your start. Use it when one was cut.",
+            schema_for_type::<tools::NoArguments>(),
+        )
+        .with_annotations(reads()),
+        Tool::new(
+            "context_propose",
+            "Propose a better text about how you, the agents of the room, or all agents of your \
+             Human work, such as something you learned that will be true next time as well. The \
+             Human decides, and nothing changes before their yes.",
+            schema_for_type::<how::ContextProposeArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
             "room_change",
-            "Change the texts of the room, the language of its tasks, or the roles of its \
-             agents. It counts at once, marked as yours.",
+            "Change the purpose of the room, what done means, the language of its tasks, or the \
+             roles of its agents. It counts at once, marked as yours. New rules wait for the \
+             Human's yes.",
             schema_for_type::<room_tools::RoomChangeArguments>(),
         )
         .with_annotations(adds().destructive(true)),

@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use murmur_core::MachineId;
+use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Asking, Joiner, PairError, Verifier};
@@ -306,7 +306,7 @@ async fn carry_out(
         PeerAsked::Lead { folder, replaces } => {
             start::ordered(hub, folder, replaces, shown).await?
         }
-        PeerAsked::Wake { agent } => fleet::wake(hub, &agent, shown).await?,
+        PeerAsked::Wake { agent } => wake(hub, &agent, shown).await?,
         PeerAsked::Allow {
             area, pin: None, ..
         } => match area {
@@ -335,4 +335,14 @@ impl Unheard {
             Self::Other(error) => error,
         }
     }
+}
+
+/// Wakes one that ended here.
+async fn wake(hub: &Hub, agent: &Label, shown: Shown<'_>) -> Result<(), DaemonError> {
+    super::decides(hub, Area::Starts, &shown).await?;
+    super::require(hub, Area::Starts)?;
+    if let Some(ended) = fleet::restart_here(hub, agent) {
+        start::wake(hub, ended);
+    }
+    Ok(())
 }

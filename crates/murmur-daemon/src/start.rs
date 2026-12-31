@@ -15,6 +15,7 @@ mod desk;
 mod joined;
 mod known;
 mod open;
+mod options;
 mod places;
 mod run;
 mod state;
@@ -39,7 +40,7 @@ pub(crate) use self::{
     joined::handover,
     open::{Open, claude_with, open_ones},
     places::forget as forget_folders,
-    run::run_with,
+    run::{run_with, run_within},
     state::State,
     watch::leading,
 };

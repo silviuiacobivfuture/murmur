@@ -58,6 +58,16 @@ Some names are not free:
 - **`lead`:** only the agent that leads can have it. After the update from 0.3, another
   agent with that name gets a different one. murmur tells you for a day.
 
+## Make an agent a specialist
+
+Give the agent a text of its own. It reads the text at each start, and a change on its next turn:
+
+```
+murmur context edit review@desk
+```
+
+Claude can write the text with you. See `murmur docs context`.
+
 ## States
 
 An agent is `offline` when its Claude is closed. This is also so if somebody killed it or

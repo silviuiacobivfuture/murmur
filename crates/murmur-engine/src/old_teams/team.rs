@@ -7,7 +7,7 @@ use murmur_proto::{
     AgentRef, EntryId, Finisher, Language, OldChange, PlaneId, TeamPatch, WorkRole,
 };
 
-use crate::room_state::{By, Setting, Text, between};
+use crate::room_state::{By, Setting, Stamp, Text, between};
 
 #[derive(Debug, Clone)]
 pub(crate) struct Project {
@@ -40,9 +40,18 @@ pub(crate) struct Team {
 impl Team {
     pub(super) fn write(&mut self, patch: &TeamPatch, by: &By) {
         self.is_made = true;
-        self.purpose.write(patch.purpose.as_ref(), by);
-        self.done.write(patch.done.as_ref(), by);
-        self.rules.write(patch.rules.as_ref(), by);
+        let texts = [
+            (&mut self.purpose, &patch.purpose),
+            (&mut self.done, &patch.done),
+            (&mut self.rules, &patch.rules),
+        ];
+        for (held, new) in texts {
+            let stamp = Stamp {
+                id: format!("old-{}", by.2),
+                ..Stamp::default()
+            };
+            held.write(new.as_ref(), by, stamp);
+        }
         if let Some(language) = patch.language {
             self.language = language;
         }

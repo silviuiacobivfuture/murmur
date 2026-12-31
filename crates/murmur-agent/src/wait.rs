@@ -175,7 +175,7 @@ async fn start_turn(input: &Input, context: &Context, items: &[Item]) -> String 
         Ok(client)
     });
     match connected.await {
-        Ok(mut client) => news(&mut client, input, context).await,
+        Ok(mut client) => news(&mut client, input, context, true).await,
         Err(_) => String::new(),
     }
 }

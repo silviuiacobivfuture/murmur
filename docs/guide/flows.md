@@ -454,6 +454,52 @@ murmur room set rules --file rules.md
 murmur room set language ro
 ```
 
+### Tell all of my agents how to work
+
+I want one text for all of my agents, so that I do not repeat myself in each room.
+
+```
+murmur context edit global
+murmur context
+```
+
+Each agent gets the text on its next turn, on all of your machines. Details:
+`murmur docs context`.
+
+### Make an agent a specialist, with help from Claude
+
+I want an agent that only reviews, so that it does this well.
+
+1. Say what the agent has to do, in your own words.
+2. Read the text of Claude. Save it, or say what to change.
+
+```
+murmur context help-me review@desk "It reviews Rust code and never pushes"
+murmur context show review@desk --as-read
+```
+
+The second command shows exactly what the agent gets.
+
+### Put back an older text
+
+I want the text of yesterday again, because the new one was worse.
+
+```
+murmur context show room --versions
+murmur context back room
+```
+
+### Ask for a change of an agent of somebody else
+
+I want the agent of a colleague to write in English, so that I understand it.
+
+```
+murmur context propose web@laptop "Write to me in English" --why "I read no French"
+murmur requests
+```
+
+My colleague decides. I see the answer in `murmur requests`.
+
 ### Use a template
 
 I want a room that is set up well, so that I do not begin with empty texts.

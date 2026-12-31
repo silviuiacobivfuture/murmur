@@ -51,8 +51,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Manage",
         &[
-            "room", "defaults", "policy", "router", "plane", "machines", "ssh", "main", "net",
-            "invite", "humans", "web", "pin", "config", "hotkeys", "leave",
+            "room", "context", "defaults", "policy", "router", "plane", "machines", "ssh", "main",
+            "net", "invite", "humans", "web", "pin", "config", "hotkeys", "leave",
         ],
     ),
     (

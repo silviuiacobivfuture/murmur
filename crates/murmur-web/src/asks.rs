@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, DefaultsAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender,
-    TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply, Request,
+    RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -22,9 +22,12 @@ use crate::{
 /// Claude is asked who gets a message, for which the daemon waits 45 seconds.
 const CHOOSING: Duration = Duration::from_secs(55);
 
+/// Claude writes a text, perhaps on another machine, which gives up first.
+const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
+
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 8] = [
-    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route",
+pub(crate) const GROUPS: [&str; 9] = [
+    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route", "context",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -32,7 +35,10 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
     match &mut request {
         Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. })
         | Request::Change(ChangeAsk::Ask { from, .. })
-        | Request::Task(TaskAsk::Act { from, .. }) => *from = Sender::User,
+        | Request::Task(TaskAsk::Act { from, .. })
+        | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {
+            *from = Sender::User
+        }
         _ => {}
     }
     Ok(request)
@@ -53,6 +59,7 @@ pub(crate) async fn handle(
         "arrange" => read::<ArrangeAsk>(body, Request::Arrange),
         "updates" => read::<UpdateAsk>(body, Request::Updates),
         "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
+        "context" => read::<ContextAsk>(body, Request::Context),
         "route" => read::<RouteAsk>(body, Request::Route),
         _ => Err(WebError::NotOffered),
     }?;
@@ -64,6 +71,7 @@ pub(crate) async fn handle(
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
         // The PIN of another room is no way around that of the page.
         Request::Route(RouteAsk::Set { .. }) => {
             let status = daemon.status().await?;
@@ -86,6 +94,7 @@ pub(crate) async fn handle(
         | Reply::Claudes { .. }
         | Reply::Defaults { .. }
         | Reply::Release { .. }
+        | Reply::Context(_)
         | Reply::Routed(_)
         | Reply::Router { .. }) => json(&reply),
         _ => Err(unexpected()),

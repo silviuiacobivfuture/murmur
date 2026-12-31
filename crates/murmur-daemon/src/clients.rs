@@ -8,7 +8,7 @@ use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, Secret, S
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
-    DaemonError, dialogs,
+    DaemonError, contexts, dialogs,
     dispatch::instance,
     fleet,
     guard::{self, Unlocked},
@@ -177,8 +177,12 @@ async fn serve(
                     pin: visitor.pin.clone(),
                     reads: lines.reads,
                 };
+                let help = contexts::help::id_of(&request);
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
-                    Ok(()) => handle(&house, &room, request, by).await,
+                    Ok(()) => {
+                        let done = handle(&house, &room, request, by);
+                        contexts::help::attended(hub, lines, help, done).await
+                    }
                     Err(error) => Err(error),
                 };
                 let (reply, after) = match result {

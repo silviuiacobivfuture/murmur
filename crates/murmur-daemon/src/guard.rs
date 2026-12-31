@@ -125,7 +125,7 @@ pub(crate) async fn unlock_client(
             let proven = hub.with(|active| human::proven(&active.engine))?;
             // One that is too short was meant as a PIN.
             match proven.filter(|_| pin.0.chars().count() >= MIN_PASSWORD_CHARS) {
-                Some(proven) if check_password(hub, pin).await.is_ok() => {
+                Some(proven) if check_proven(hub, pin).await.is_ok() => {
                     Ok(Unlocked::Password(proven))
                 }
                 _ => Err(wrong),
@@ -247,16 +247,17 @@ async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonEr
     if !is_owner {
         return is_alone.then_some(()).ok_or(DaemonError::NothingToProve);
     }
-    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?).await
+    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?, true).await
 }
 
-/// Shows with the password that the Human asks.
-async fn prove(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+/// Shows with the password that the Human asks. `shared_too`: see `compare`.
+async fn prove(hub: &Hub, password: Secret, shared_too: bool) -> Result<(), DaemonError> {
     let is_known = hub.with(|active| human::proven(&active.engine))?.is_some();
-    if !is_known && is_unproven(hub)? {
+    let is_unproven = is_unproven(hub)?;
+    if !is_known && is_unproven {
         return Err(DaemonError::PasswordReplaced);
     }
-    check_password(hub, password).await
+    compare(hub, password, shared_too && !is_unproven).await
 }
 
 /// Whether the password of now is one that anybody could have chosen here.
@@ -287,10 +288,10 @@ async fn change_password(
     })?;
     let is_proven = match &current {
         Some(current) => {
-            check_password(hub, current.clone()).await?;
+            check_proven(hub, current.clone()).await?;
             has_pin || is_known || !is_unproven(hub)?
         }
-        None if is_known => return join::change_password(hub, new).await.map(|_| ()),
+        None if is_known && has_pin => return join::change_password(hub, new).await.map(|_| ()),
         None => has_pin,
     };
     let verifier = join::change_password(hub, new).await?;
@@ -311,27 +312,46 @@ async fn change_password(
 /// For a forgotten PIN. The room password is a stronger secret, which only
 /// the Human knows.
 async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
-    prove(hub, password).await?;
+    prove(hub, password, false).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
     let before = hub.with(|active| stored_pin(&active.engine))?;
     store_new(hub, new, &before).await
 }
 
-/// Whether this is the room password. Attempts are limited. The one that was proven here
-/// counts, if there is one, since any machine of the Human can replace the shared one.
+/// Whether this is the room password.
 pub(crate) async fn check_password(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+    compare(hub, password, true).await
+}
+
+/// Whether this is the password that was proven here, or the shared one if none was. Any
+/// machine of the Human can replace the shared one, also one that somebody took.
+async fn check_proven(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+    compare(hub, password, false).await
+}
+
+/// Attempts are limited. `shared_too`: the shared password counts also if another one was
+/// proven here, for a Human who forgot that one.
+async fn compare(hub: &Hub, password: Secret, shared_too: bool) -> Result<(), DaemonError> {
     let (proven, shared) = hub.with(|active| {
         let engine = &active.engine;
         let shared = shared::load::<Vec<u8>>(engine, PASSWORD)?;
         Ok::<_, DaemonError>((human::proven(engine)?, shared.map(|(_, shared)| shared)))
     })?;
     let shared = shared.ok_or(DaemonError::NoRoom)?;
-    let is_same = proven.as_ref().is_none_or(|proven| *proven == shared);
-    let verifier = proven.clone().unwrap_or_else(|| shared.clone());
+    let first = proven.clone().unwrap_or_else(|| shared.clone());
+    let other = (first != shared).then(|| shared.clone());
+    let is_replaced = other.is_some();
+    let second = other.filter(|_| shared_too);
     attempt(hub, RESET_ATTEMPTS)?;
-    let checked = blocking(move || Verifier::from_bytes(&verifier)?.check(&password.0)).await;
-    checked.map_err(|error| match error {
-        DaemonError::Pair(PairError::Rejected) if !is_same => {
+    let checked = blocking(move || {
+        let is = |verifier: &[u8]| Verifier::from_bytes(verifier)?.check(&password.0);
+        match (is(&first), second) {
+            (Err(PairError::Rejected), Some(second)) => is(&second),
+            (checked, _) => checked,
+        }
+    });
+    checked.await.map_err(|error| match error {
+        DaemonError::Pair(PairError::Rejected) if is_replaced => {
             ProofProblem::WrongPassword(human::own_name(hub)).into()
         }
         error => error,

@@ -6,6 +6,7 @@ change_answered: passes
 change_asked: passes
 clip_files: waits
 clip_text: waits
+context: passes
 conversation_removed: passes
 decision: waits
 dialog: waits

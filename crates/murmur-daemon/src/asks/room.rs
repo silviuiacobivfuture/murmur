@@ -5,6 +5,7 @@ use murmur_proto::{Reply, RoomAsk, Template, TemplateFrom};
 use crate::{
     DaemonError, changes,
     clients::By,
+    contexts,
     hub::{Hub, now},
     tasks,
 };
@@ -19,12 +20,16 @@ pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonEr
             templates: hub.with(|active| Ok::<_, DaemonError>(active.engine.templates()))?,
         }),
         RoomAsk::Change { from, patch } => {
+            let reads = by.reads;
             let by = changes::sender(from, by);
-            hub.update(|engine| {
-                let patch = patch.map(|agent| tasks::agent_ref(engine, &agent))?;
+            let asked = hub.update(|engine| {
+                let mut patch = patch.map(|agent| tasks::agent_ref(engine, &agent))?;
+                // Only an accepted proposal says this.
+                patch.from = None;
                 engine.set_room(by, patch, now())
             })?;
-            Ok(Reply::Done)
+            // Older clients expect no more.
+            contexts::waits(hub, asked.filter(|_| reads >= 3))
         }
         RoomAsk::UseTemplate { from, template } => {
             let by = changes::sender(from, by);

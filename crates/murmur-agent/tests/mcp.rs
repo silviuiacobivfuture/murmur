@@ -11,7 +11,7 @@ use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
-const TOOLS: [&str; 18] = [
+const TOOLS: [&str; 20] = [
     "status",
     "send",
     "ask_human",
@@ -20,6 +20,8 @@ const TOOLS: [&str; 18] = [
     "save_file",
     "activity",
     "room",
+    "context",
+    "context_propose",
     "room_change",
     "ask_change",
     "run_on_machine",

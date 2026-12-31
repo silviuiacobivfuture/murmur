@@ -4,6 +4,8 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod address;
+
 use std::{
     fs,
     net::UdpSocket,
@@ -87,6 +89,7 @@ fn prepare(home: &Path, program: &str) -> Command {
 fn start(home: &Path) -> Daemon {
     fs::create_dir(home.join("bin")).unwrap();
     let status = r#"{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux","UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}"#;
+    let status = status.replace("127.0.0.1", &address::own());
     let programs = [
         ("tailscale", format!("echo '{status}'")),
         ("claude", "echo '2.1.357 (Claude Code)'".into()),

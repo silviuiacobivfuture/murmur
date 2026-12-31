@@ -4,7 +4,7 @@ use std::{path::Path, time::Duration};
 
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
-use murmur_proto::{ChangeAsk, Item, Reply, Request, Sender, Status};
+use murmur_proto::{ChangeAsk, ContextAsk, HELP_SECONDS, Item, Reply, Request, Sender, Status};
 use tokio::time::timeout;
 
 use crate::{CliError, Env};
@@ -12,6 +12,8 @@ use crate::{CliError, Env};
 const QUICK: Duration = Duration::from_secs(15);
 /// May derive keys or wait for a slow connection.
 const SLOW: Duration = Duration::from_secs(120);
+/// Claude writes a text, perhaps on another machine, which gives up first.
+const HELP: Duration = Duration::from_secs(HELP_SECONDS + 60);
 /// Joining a room with a long history takes as long as it needs. The daemon
 /// gives up when nothing more arrives.
 const JOINING: Duration = Duration::from_secs(60 * 60);
@@ -92,6 +94,7 @@ impl Daemon {
         let limit = match request {
             Request::Status | Request::History { .. } => QUICK,
             Request::Join { .. } | Request::AcceptInvitation { .. } => JOINING,
+            Request::Context(ContextAsk::Help(_)) => HELP,
             _ => SLOW,
         };
         timeout(limit, self.client.request(request))

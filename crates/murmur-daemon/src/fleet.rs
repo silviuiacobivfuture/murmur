@@ -16,11 +16,12 @@ use murmur_proto::{
 use tokio::sync::watch;
 
 use crate::{
-    DaemonError, StartError,
+    DaemonError, FindClaude, StartError,
     clients::By,
+    contexts::help,
     house::House,
     hub::{Hub, lock, now},
-    human::{self, Shown},
+    human,
     lines::Lines,
     machine, news, ssh, start, tasks,
     versions::{self, compare},
@@ -80,14 +81,20 @@ pub(crate) struct Fleet {
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
+    pub(crate) helps: help::State,
     pub(crate) gauges: machine::State,
     pub(crate) ssh: ssh::State,
     pub(crate) human: human::State,
 }
 
 impl Fleet {
-    pub(crate) fn new(updater: Option<Updater>, version: String) -> Self {
+    pub(crate) fn new(
+        updater: Option<Updater>,
+        version: String,
+        claude: Option<FindClaude>,
+    ) -> Self {
         Self {
+            helps: help::State::new(claude),
             updater,
             version,
             ..Self::default()
@@ -276,19 +283,9 @@ pub(crate) async fn restart(hub: &Hub, agent: &Address, by: &By) -> Result<(), D
     Ok(())
 }
 
-/// For another machine: wakes one that ended here.
-pub(crate) async fn wake(hub: &Hub, agent: &Label, shown: Shown<'_>) -> Result<(), DaemonError> {
-    human::decides(hub, Area::Starts, &shown).await?;
-    human::require(hub, Area::Starts)?;
-    if let Some(ended) = restart_here(hub, agent) {
-        start::wake(hub, ended);
-    }
-    Ok(())
-}
-
 /// Tells the program around a Claude to start it again. Returns its session if there
 /// is no such program.
-fn restart_here(hub: &Hub, agent: &Label) -> Option<String> {
+pub(crate) fn restart_here(hub: &Hub, agent: &Label) -> Option<String> {
     let session = hub.with(|active| Ok::<_, DaemonError>(active.engine.session_named(agent)));
     let session = session.ok().flatten()?;
     let launcher = lock(&hub.fleet.launched).get(&session).cloned();

@@ -26,8 +26,8 @@ use murmur_core::{Address, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_net::Peer;
 use murmur_proto::{
-    At, BlockAsk, BlockText, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer, WorkAsk,
-    WorkPage, WorkRefusal, WorkState, decode, encode,
+    At, BlockAsk, BlockText, Failure, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer,
+    WorkAsk, WorkPage, WorkRefusal, WorkState, decode, encode,
 };
 use tokio::{
     task::block_in_place,
@@ -35,9 +35,11 @@ use tokio::{
 };
 
 pub(crate) use self::glance::follow;
+pub(crate) use self::remote::ask_machine;
 use self::{local::Reading, open::Found};
 use crate::{
     DaemonError, WorkError,
+    contexts::help,
     guard::stored_pin,
     hub::{Hub, is_removed},
     machine,
@@ -175,7 +177,7 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 }
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
-/// machines of this Human. What an agent did needs a room with a PIN.
+/// machines of this Human. What an agent did or has needs a room with a PIN.
 pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
     let may = may_ask(hub, peer.id);
@@ -186,7 +188,12 @@ pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer
     if let Ok(PeerWork::Machine(topic)) = ask {
         return machine::answer(hub, peer, topic).await;
     }
-    if let Err(refusal) = may {
+    let reads = ask.as_ref().map_or(true, PeerWork::reads);
+    let allowed = || match may_ask(hub, peer.id) {
+        Err(WorkRefusal::PinNeeded) if !reads => Ok(()),
+        allowed => allowed,
+    };
+    if let Err(refusal) = allowed() {
         return WorkAnswer::Refused(refusal);
     }
     let Ok(ask) = ask else {
@@ -203,7 +210,7 @@ pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer
         _ = peer.connection.closed() => return WorkAnswer::Refused(WorkRefusal::Unknown),
     };
     // It may have been removed in this very moment.
-    if let Err(refusal) = may_ask(hub, peer.id) {
+    if let Err(refusal) = allowed() {
         return WorkAnswer::Refused(refusal);
     }
     match read {
@@ -262,6 +269,14 @@ async fn read_here(
                 },
             };
             Ok(PeerWorkReply::Block(text))
+        }
+        PeerWork::Help(help) => Ok(match help::for_peer(hub, help).await {
+            Ok(text) => PeerWorkReply::Help(text),
+            Err(error) => PeerWorkReply::Failed(Failure::from(&error)),
+        }),
+        PeerWork::StopHelp(id) => {
+            hub.fleet.helps.stop(id);
+            Ok(PeerWorkReply::Stopped)
         }
         // `answer` gives it to `machine`, and `reply` is only about agents.
         PeerWork::Machine(_) => Err(EngineError::Internal.into()),
