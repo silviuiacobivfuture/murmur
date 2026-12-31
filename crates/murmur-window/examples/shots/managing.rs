@@ -133,7 +133,7 @@ fn choose(stage: &mut Stage, name: &str) {
 }
 
 fn unlock(stage: &mut Stage) {
-    stage.reach("Locked");
+    stage.key(Key::L);
     stage.write("4711");
     stage.key(Key::Enter);
 }

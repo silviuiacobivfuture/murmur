@@ -85,7 +85,7 @@ impl Goto {
         .list(ui, list, is_moved);
         goes = clicked.or(goes);
         if let Some(agent) = found.get(next) {
-            kit::divider(ui);
+            super::look::divider(ui);
             let activity = match one_line(&agent.activity, 200) {
                 text if text.is_empty() => agent.state.word().to_owned(),
                 text => text,

@@ -10,7 +10,7 @@ use super::{fleet, joining};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button, icon_button_if, row},
+    kit::{self, Button, Row, icon_button_if, row},
     look, model, names,
     overlays::{Overlay, finder::Finder, rename::Rename},
     people, text,
@@ -39,14 +39,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         text::plural(agents.len() as u64, "agent", "agents"),
         text::plural(status.machines.len() as u64, "machine", "machines"),
     );
-    let small = theme::is_small(ui);
+    let small = theme::is_narrow(ui.ctx());
     super::header(app, ui, "Agents", &about, |app, ui| {
         new_message(app, ui, small);
     });
-    // Who never used tasks finds them in the settings.
-    if status.plane.is_some() {
-        super::parts(app, ui, false);
-    }
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -58,7 +54,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// The button is the same wherever a message can be started.
 pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
-    let write = Button::new("New message").icon(icons::PLUS).primary();
+    let write = Button::new("New message").icon(icons::PENCIL_SIMPLE);
     let write = match icon_only {
         true => write.icon_only().tip("New message (N)"),
         false => write.tip("N"),
@@ -89,7 +85,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         );
         let used = ui.scope_builder(
             UiBuilder::new().id_salt(machine.id.0).max_rect(place),
-            |ui| kit::card_of_rows(ui, |ui| card(app, ui, machine)),
+            |ui| kit::block(ui, |ui| card(app, ui, machine)),
         );
         bottoms[shortest] = used.response.rect.bottom() + gap;
     }
@@ -106,16 +102,11 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
-            match machine.online {
-                true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
-            };
-            people::badge(ui, machine);
-            if !machine.is_foreign
-                && icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked()
-            {
-                app.overlay = Some(Overlay::Rename(Rename::new(machine)));
+            // Its name is changed in Machines.
+            if !machine.online {
+                kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain);
             }
+            people::badge(ui, machine);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str()).on_hover_text(machine.name.as_str());
             });
@@ -125,12 +116,10 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     kit::faint(ui, facts(machine));
     ui.add_space(12.0);
     if machine.agents.is_empty() {
-        kit::divider(ui);
         ui.add_space(12.0);
         kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
     }
     for agent in &machine.agents {
-        kit::divider(ui);
         ui.add_space(4.0);
         with_pencil(app, ui, machine, agent);
         ui.add_space(4.0);
@@ -296,7 +285,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
 /// Only work stands out, since being idle needs nobody.
 fn quiet(tone: Tone) -> Tone {
     match tone {
-        Tone::Accent => Tone::Accent,
+        Tone::Agent => Tone::Agent,
         _ => Tone::Plain,
     }
 }

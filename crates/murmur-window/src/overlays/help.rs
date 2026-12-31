@@ -8,7 +8,7 @@ use eframe::egui::{
 use super::Next;
 use crate::{
     app::App,
-    keys::{Group, KEYS},
+    keys::{self, Group},
     kit,
     theme::{self, Palette},
 };
@@ -54,7 +54,7 @@ pub fn show(app: &App, ui: &mut Ui) -> Next {
         });
     });
     if !letters {
-        let off = "Keys of one letter are off. Turn them on under Settings, This window.";
+        let off = "Keys of one letter are off. Turn them on under Settings, Rarely needed.";
         kit::note(ui, off);
     }
     let again = ui.input(|input| {
@@ -78,8 +78,7 @@ fn parts(app: &App, letters: bool) -> Vec<(String, Lines)> {
     let mut parts: Vec<_> = groups
         .into_iter()
         .map(|(group, title)| {
-            let told = KEYS.iter();
-            let told = told.filter(|key| key.group == group && key.is_told(app));
+            let told = keys::all().filter(|key| key.group == group && key.is_told(app));
             let lines = told.map(|key| {
                 let presses = key.shown(letters).map(label).collect();
                 (presses, key.about.to_owned())
@@ -116,7 +115,7 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
         kit::note(ui, missing);
     }
     let keys = if theme::is_small(ui) { 120.0 } else { 132.0 };
-    for (index, (presses, about)) in lines.iter().enumerate() {
+    for (presses, about) in lines {
         let color = Palette::of(ui).text;
         let mut job = LayoutJob::simple(
             about.clone(),
@@ -132,10 +131,6 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
         let size = Vec2::new(ui.available_width(), tall);
         let (place, response) = ui.allocate_exact_size(size, Sense::hover());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, about));
-        if index > 0 {
-            let line = (1.0, Palette::of(ui).line);
-            ui.painter().hline(place.x_range(), place.top(), line);
-        }
         let across = Layout::left_to_right(Align::Center);
         let mut line = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
         line.spacing_mut().item_spacing.x = theme::GAP;
@@ -151,7 +146,7 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
 }
 
 /// `ctrl+k` as it is on the keyboard, with a space between two keys.
-fn label(press: &str) -> String {
+pub(super) fn label(press: &str) -> String {
     let mut words = Vec::new();
     let mut rest = press;
     // `ctrl++` is Ctrl with +.

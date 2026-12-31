@@ -54,7 +54,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         TaskWish::Refused => (Act::PutAway, None),
     };
     let refusal = board::refusal(task);
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;

@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Policy};
 use murmur_proto::{Status, TaskInfo, TaskState};
 
-use super::{home, home_rows, reach};
+use super::{home_rows, reach};
 use crate::{
     app::App,
     icons,
@@ -22,7 +22,7 @@ const PADDING: f32 = 9.0;
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let now = &status.settings;
     if now.agents.is_empty() {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(ui, "No agent of yours is in this room yet.");
         });
     }
@@ -53,12 +53,9 @@ fn group(app: &mut App, ui: &mut Ui, title: &str, agents: &[Address]) {
     }
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        home::part(ui, title, |_| {});
+        kit::section_title(ui, title, |_| {});
         home_rows::list(ui, |ui| {
-            for (index, who) in agents.iter().enumerate() {
-                if index > 0 {
-                    kit::divider(ui);
-                }
+            for who in agents {
                 line(app, ui, who);
             }
         });

@@ -41,7 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui, is_set: bool) {
             }
             true => {
                 "murmur asks for it once before you write messages, allow messages or change \
-                 settings. The window locks again after 10 minutes without input, or with Ctrl+L. \
+                 settings. The window locks again after 10 minutes without input, or with the key L. \
                  Notifications cannot allow a message."
             }
         },

@@ -102,21 +102,21 @@ fn a_jump_leads_to_its_part_and_takes_the_keyboard_along() {
         let mut stage = Stage::new(size);
         let chosen = |stage: &Stage| {
             let marked = By::new().predicate(|node| {
-                node.role() == Role::ListItem && node.toggled() == Some(Toggled::True)
+                node.role() == Role::Tab && node.toggled() == Some(Toggled::True)
             });
             stage.0.get(marked).accesskit_node().label().unwrap()
         };
         assert_eq!(chosen(&stage), "About");
         // The last one is too short to reach the top, and is marked all the same.
         for part in ["Name", "Versions", "Tasks", "About"] {
-            stage.press(Role::ListItem, part);
+            stage.press(Role::Tab, part);
             assert_eq!(chosen(&stage), part, "{size:?}");
             assert_eq!(stage.focused(), part, "{size:?}");
             let title = stage.0.get_by_role_and_label(Role::Heading, part).rect();
             let window = stage.0.ctx.content_rect();
             assert!(window.contains_rect(title), "{part} {title:?} {size:?}");
         }
-        stage.press(Role::ListItem, "Name");
+        stage.press(Role::Tab, "Name");
         stage.key(Modifiers::NONE, Key::Tab);
         assert_eq!(stage.focused(), "Name of the agent");
     }
@@ -236,7 +236,7 @@ fn roles_and_steps_do_not_need_their_colours() {
     stage.press(Role::CheckBox, "tester");
     stage.press(Role::CheckBox, "worker");
     assert_eq!(stage.gallery().roles, ["tester"]);
-    stage.press(Role::ListItem, "Tasks");
+    stage.press(Role::Tab, "Tasks");
     let now = stage.0.get_by_role_and_label(Role::Heading, "Key, Problem");
     let current = now.accesskit_node().data().aria_current();
     assert_eq!(current, Some(AriaCurrent::Step));
@@ -293,12 +293,7 @@ fn what_was_removed_comes_back() {
 fn no_two_controls_have_the_same_name() {
     let stage = Stage::new((1280.0, 2600.0));
     let used = By::new().predicate(|node| {
-        let roles = [
-            Role::Button,
-            Role::TextInput,
-            Role::CheckBox,
-            Role::ListItem,
-        ];
+        let roles = [Role::Button, Role::TextInput, Role::CheckBox, Role::Tab];
         roles.contains(&node.role())
     });
     let mut names: Vec<_> = stage

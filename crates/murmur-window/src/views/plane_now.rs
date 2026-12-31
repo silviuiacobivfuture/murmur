@@ -4,7 +4,6 @@ use eframe::egui::{Label, RichText, Ui};
 use murmur_proto::{PlaneAsk, PlaneInfo, PlaneProject, Request};
 
 use super::{
-    home,
     plane::{ask, in_words},
     plane_steps::what_is_sent,
     task::outside,
@@ -17,7 +16,7 @@ use crate::{
     overlays::{self, Next, Overlay},
     setup::{self, KEY_STEP, Wish},
     text::{self, one_line, plural},
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
 };
 
 /// The width of the names of facts.
@@ -25,13 +24,13 @@ const NAME: f32 = 128.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
     if let Some(problem) = &plane.problem {
-        kit::notice(ui, Palette::of(ui).bad, |ui| {
+        kit::block(ui, |ui| {
             let title = "Plane does not answer";
             kit::text(ui, title, theme::bold(theme::BODY), None);
             overlays::failure_lines(ui, problem);
         });
     }
-    kit::card(ui, |ui| facts(ui, plane));
+    kit::block(ui, |ui| facts(ui, plane));
     part(ui, "Projects of your agents", |ui| used(app, ui));
     part(ui, "The key", |ui| key(app, ui, plane));
     what_is_sent(ui);
@@ -40,8 +39,8 @@ pub fn show(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
 fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        home::part(ui, title, |_| {});
-        kit::card(ui, |ui| {
+        kit::section_title(ui, title, |_| {});
+        kit::block(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             contents(ui);
         });

@@ -55,9 +55,9 @@ pub fn all(shots: &Shots) {
             press(&mut stage, Role::Button, "Edit Rules");
             save(&mut stage, "edit");
             press(&mut stage, Role::Button, "Cancel");
-            for part in ["Members", "Name", "Tasks", "Versions"] {
-                press(&mut stage, Role::ListItem, part);
-                save(&mut stage, &part.to_lowercase());
+            for part in ["Agents of a project", "Name", "Tasks", "Versions"] {
+                press(&mut stage, Role::Tab, part);
+                save(&mut stage, &part.to_lowercase().replace(' ', "-"));
             }
             for (button, name) in [("Change", "ask"), ("Leave", "leave")] {
                 press(&mut stage, Role::Button, button);

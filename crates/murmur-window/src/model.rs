@@ -28,6 +28,8 @@ pub enum Connection {
 
 pub struct Model {
     pub connection: Connection,
+    /// When it was there last.
+    pub seen: u64,
     /// The last known state. It is kept while disconnected.
     pub status: Option<Arc<Status>>,
     pub history: History,
@@ -51,6 +53,7 @@ impl Model {
     pub fn new() -> Self {
         Self {
             connection: Connection::Connecting,
+            seen: 0,
             status: None,
             history: History::default(),
             sorted: Sorted::default(),
@@ -64,6 +67,9 @@ impl Model {
     pub fn apply(&mut self, update: Update) -> Follow {
         match update {
             Update::Offline(failure) => {
+                if self.is_online() {
+                    self.seen = crate::text::now();
+                }
                 self.connection = Connection::Offline(failure);
                 self.history.loading = false;
             }

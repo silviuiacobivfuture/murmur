@@ -1,19 +1,19 @@
 //! Machines with different versions, and new versions of murmur.
 
-use eframe::egui::Ui;
+use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_proto::{
     MachineVersion, Reply, Request, Update, UpdateAnswer, UpdateAsk, UpdateNotice, Versions,
     Waiting,
 };
 
-use super::{home, waiting_line};
+use super::home;
 use crate::{
     action::Action,
     app::{App, View},
     icons,
-    kit::{self, Button, Chosen, Updating, Versioned},
+    kit::{self, Button, Chosen, Row, Updating, Versioned},
     text::{self, clean, one_line, plural},
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
 };
 
 /// Whether the Human still has to say what to do about them.
@@ -164,33 +164,6 @@ fn ask_owner(app: &mut App, ui: &Ui, machine: &MachineVersion, target: &str) {
     app.board.asked_owners.insert(key);
 }
 
-/// Above every other view, because it holds up the rest.
-pub fn bar(app: &mut App, ui: &mut Ui) -> bool {
-    let open = app.inbox.open();
-    let Some(Waiting::Versions { versions }) = open.first().map(|entry| &entry.what) else {
-        return false;
-    };
-    let color = Palette::of(ui).update;
-    kit::notice(ui, color, |ui| {
-        kit::controls(ui, |ui| {
-            kit::icon_in(ui, icons::ARROWS_CLOCKWISE, theme::ICON_LIST, color);
-            kit::right(ui, |ui| {
-                if ui
-                    .add(Button::new("Look at it").primary().tip("O"))
-                    .clicked()
-                {
-                    crate::keys::open_waiting(app, ui.ctx());
-                }
-                let across = eframe::egui::Layout::left_to_right(eframe::egui::Align::Center);
-                ui.with_layout(across, |ui| {
-                    kit::text(ui, title(versions), theme::bold(theme::BODY), None);
-                });
-            });
-        });
-    });
-    true
-}
-
 /// On Home, where the card was from which the updates were started.
 pub fn running(app: &mut App, ui: &mut Ui) {
     for entry in app.inbox.quiet().iter() {
@@ -214,11 +187,7 @@ pub fn part(app: &mut App, ui: &mut Ui) {
                 versions(app, ui, room, one);
             }
             Waiting::Versions { versions } => {
-                let color = Palette::of(ui).update;
-                let line = title(versions);
-                if waiting_line::row(ui, icons::ARROWS_CLOCKWISE, color, &line, None) {
-                    app.board.shows_versions = true;
-                }
+                app.board.shows_versions = quiet(ui, &title(versions));
             }
             Waiting::Update { notice } => new_version(app, ui, room, notice),
             _ => continue,
@@ -227,10 +196,32 @@ pub fn part(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// One line for what can wait. Returns whether it was opened.
+fn quiet(ui: &mut Ui, line: &str) -> bool {
+    let row = Row {
+        id: Id::unique("quiet versions"),
+        height: theme::pressable(ui, 48.0),
+        selected: false,
+        bleed: kit::PADDING,
+        name: line,
+    };
+    let opened = kit::row(ui, &row, |ui| {
+        kit::icon(ui, icons::ARROWS_CLOCKWISE, theme::ICON_LIST, Tone::Plain);
+        kit::right(ui, |ui| {
+            kit::leads(ui);
+            let across = Layout::left_to_right(Align::Center);
+            ui.with_layout(across, |ui| {
+                kit::text(ui, line, theme::medium(theme::BODY), None);
+            });
+        });
+    });
+    opened.clicked()
+}
+
 fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
     let version = &notice.release.version;
     let names: Vec<_> = notice.machines.iter().map(|name| name.as_str()).collect();
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
@@ -245,8 +236,7 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
         });
         let notes = clean(&notice.release.notes);
         if !notes.trim().is_empty() {
-            kit::well(ui).inner_margin(12.0).show(ui, |ui| {
-                ui.set_width(ui.available_width());
+            kit::well(ui, |ui| {
                 eframe::egui::ScrollArea::vertical()
                     .id_salt("release notes")
                     .min_scrolled_height(200.0)
@@ -269,7 +259,7 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
             if ui.add(later.blocked(blocked)).clicked() {
                 answer(app, room, version, UpdateAnswer::Later, true);
             }
-            let skip = Button::new("Skip this version").bare();
+            let skip = Button::new("Skip this version");
             let skip = skip.tip("murmur tells you about the one after it");
             if ui.add(skip.blocked(blocked)).clicked() {
                 answer(app, room, version, UpdateAnswer::Skip, true);
@@ -306,7 +296,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
             theme::medium(theme::BODY),
             None,
         );
-        let choices = [(true, icons::CHECK, "On"), (false, icons::PROHIBIT, "Off")];
+        let choices = [(true, "On"), (false, "Off")];
         let now = !status.update_check_off;
         let chosen = kit::segmented(ui, &choices, Some(now));
         if let Some(enabled) = chosen.filter(|on| *on != now && blocked.is_none()) {

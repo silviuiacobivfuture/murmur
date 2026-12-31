@@ -45,17 +45,10 @@ pub fn search(app: &mut App, _: &Context) -> bool {
 }
 
 pub fn turn_view(app: &mut App, by: isize) -> bool {
-    // The work of an agent belongs to the agents.
-    let now = match app.view {
-        View::Work => View::Agents,
-        View::Task => View::Tasks,
-        View::Plane => View::Settings,
-        View::Guide => View::Home,
-        view => view,
-    };
-    let count = View::ALL.len();
-    let now = View::ALL.iter().position(|view| *view == now).unwrap_or(0);
-    app.go(View::ALL[(now + count).saturating_add_signed(by) % count]);
+    let all = View::TABS;
+    let now = app.view.tab();
+    let now = all.iter().position(|view| *view == now).unwrap_or(0);
+    app.go(all[(now + all.len()).saturating_add_signed(by) % all.len()]);
     true
 }
 

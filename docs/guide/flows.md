@@ -72,7 +72,7 @@ murmur setup
 ```
 
 - Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
-- Screen: "Hide" removes the list. "Open the list" under Settings shows it again.
+- Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
 The list leaves Home when an agent has answered. Details: `murmur docs start`.
 

@@ -105,7 +105,7 @@ fn step(ui: &mut Ui, text: &str, command: &str) {
 /// A command in a field, with a button that copies it. Returns whether that was pressed.
 pub fn command_line(ui: &mut Ui, command: &str) -> bool {
     let mut is_pressed = false;
-    kit::well(ui).show(ui, |ui| {
+    kit::well(ui, |ui| {
         kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let copy = icon_button(ui, icons::COPY, &format!("Copy {command}"));

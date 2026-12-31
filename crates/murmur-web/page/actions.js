@@ -30,7 +30,7 @@ const ACTIONS = [
   ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
   ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
   ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],
-  ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), null],
+  ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), () => !isOnline()],
   ['Use the dark theme', 'colours', 'MOON', '', useTheme('dark'), () => prefs.theme !== 'dark'],
   ['Use the light theme', 'colours', 'SUN', '', useTheme('light'), () => prefs.theme !== 'light'],
   ['Keyboard shortcuts', 'help keys', 'KEYBOARD', '? f1', () => openOverlay({ kind: 'help' }), null],

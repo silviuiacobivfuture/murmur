@@ -1,11 +1,14 @@
 use eframe::egui::{
-    self, Align, CornerRadius, Id, Layout, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+    Align, CornerRadius, Id, Layout, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 
-use crate::theme::{Palette, RADIUS};
+use crate::{
+    icons,
+    theme::{self, Palette, RADIUS},
+};
 
 /// Between the edge of a row and its contents.
-pub const PADDING: f32 = 12.0;
+pub const PADDING: f32 = 8.0;
 
 /// A clickable line in a list. Buttons inside it keep working.
 pub struct Row<'a> {
@@ -32,26 +35,11 @@ pub fn row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> Respon
     }
     let p = Palette::of(ui);
     let radius = CornerRadius::same(RADIUS);
-    let pressed = response.is_pointer_button_down_on();
-    if row.selected {
-        ui.painter().rect_filled(rect, radius, p.selected);
-        // A bar as well as a colour marks the selection.
-        let bar = egui::Rect::from_min_size(
-            rect.min + Vec2::new(0.0, 8.0),
-            Vec2::new(3.0, rect.height() - 16.0),
-        );
-        ui.painter()
-            .rect_filled(bar, CornerRadius::same(2), p.accent);
-    } else if pressed {
-        let fill = p.raised.lerp_to_gamma(p.text, 0.14);
-        ui.painter().rect_filled(rect, radius, fill);
-    } else {
-        let share = super::button::warmth(ui, &response) / super::button::HOVERED;
-        if share > 0.0 {
-            let fill = p.raised.gamma_multiply(share);
-            ui.painter().rect_filled(rect, radius, fill);
-        }
-    }
+    let fill = match (row.selected, super::button::warmth(ui, &response)) {
+        (true, _) => p.selected,
+        (false, share) => super::button::raised(ui).gamma_multiply(share),
+    };
+    ui.painter().rect_filled(rect, radius, fill);
     let inner = rect.shrink2(Vec2::new(PADDING, 0.0));
     let mut child = ui.new_child(
         UiBuilder::new()
@@ -59,9 +47,14 @@ pub fn row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> Respon
             .max_rect(inner)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    child.spacing_mut().item_spacing.x = 10.0;
+    child.spacing_mut().item_spacing.x = 12.0;
     child.shrink_clip_rect(rect);
     contents(&mut child);
     super::focus_ring(ui, &response, RADIUS);
     response
+}
+
+/// Says at the right end of a row that it leads somewhere.
+pub fn leads(ui: &mut Ui) {
+    super::icon_in(ui, icons::CARET_RIGHT, theme::ICON, Palette::of(ui).faint);
 }

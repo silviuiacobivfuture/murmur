@@ -108,7 +108,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
 #[test]
 fn a_change_in_the_room_appears_by_itself() {
     let mut stage = busy();
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     stage.daemon.as_ref().unwrap().change(|state| {
         state.status.machines[0].agents[0].activity = "Writing the migration".into();
     });
@@ -144,7 +144,7 @@ fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) {
 #[test]
 fn files_dropped_on_an_agent_are_attached_for_it() {
     let mut stage = busy();
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     let agent = stage
         .window
         .get_all_by_label_contains("Code reviewer, reviewer@desk")
@@ -176,7 +176,7 @@ fn files_dropped_elsewhere_ask_who_gets_them() {
 #[test]
 fn the_clipboard_search_finds_old_items_and_copies() {
     let mut stage = busy();
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     stage.ctrl(Key::F);
     stage.write("journalctl");
     stage.settle();
@@ -223,7 +223,7 @@ fn thousands_of_items_stay_quick() {
         SIZE,
     );
     let mut many = Stage::new(Some(many), SIZE);
-    for key in [Key::Num1, Key::Num4, Key::Num5] {
+    for key in [Key::Num1, Key::Num4, Key::Num7] {
         few.ctrl(key);
         many.ctrl(key);
         let (few, many) = (quickest(&mut few), quickest(&mut many));

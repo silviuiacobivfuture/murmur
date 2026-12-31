@@ -1,8 +1,6 @@
 //! The rows of the first screen, each of which leads to a place in a room.
 
-use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Label, Layout, Margin, RichText, Stroke, Ui, text::LayoutJob,
-};
+use eframe::egui::{Align, Id, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{AgentInfo, AgentStatus, Event, InboxItem, RoomInfo, Waiting};
 
@@ -32,23 +30,13 @@ const MAX_WORKING: usize = 5;
 const SMALL_LINE: f32 = 16.0;
 const LINE: f32 = 18.0;
 
-/// A card that holds rows.
+/// Rows one below the other, without anything between them.
 pub fn list(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    let p = Palette::of(ui);
-    let margin = match theme::is_small(ui) {
-        true => Margin::symmetric(14, 4),
-        false => Margin::symmetric(16, 6),
-    };
-    Frame::new()
-        .fill(p.card)
-        .stroke(Stroke::new(1.0, p.line))
-        .corner_radius(CornerRadius::same(theme::ROUND))
-        .inner_margin(margin)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 0.0;
-            contents(ui);
-        });
+    ui.vertical(|ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        contents(ui);
+    });
 }
 
 /// Returns whether it was chosen. It says why if its room cannot be shown
@@ -71,7 +59,7 @@ fn row(app: &App, ui: &mut Ui, room: &str, line: &Row<'_>, contents: impl FnOnce
     });
     match reason {
         Some(reason) => {
-            response.on_hover_text(reason);
+            kit::tip(response, reason);
             false
         }
         None => response.clicked(),
@@ -104,7 +92,7 @@ pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
         true => 1,
         false => MAX_RECENT,
     };
-    home::part(ui, "Continue", |_| {});
+    kit::section_title(ui, "Continue", |_| {});
     let mut chosen = None;
     list(ui, |ui| {
         for spot in known.into_iter().take(most) {
@@ -232,10 +220,10 @@ pub fn working(app: &mut App, ui: &mut Ui) {
         return;
     }
     let mut wants_all = false;
-    home::part(ui, "Working now", |ui| {
+    kit::section_title(ui, "Working now", |ui| {
         if all.len() > MAX_WORKING {
             let name = format!("All {}", all.len());
-            wants_all = ui.add(Button::new(&name).bare().small()).clicked();
+            wants_all = ui.add(Button::new(&name).small()).clicked();
         }
     });
     let mut chosen = None;
@@ -274,7 +262,7 @@ fn works(app: &App, ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
         name: &format!("{}, {address}, {about}", named.title),
     };
     let response = kit::row(ui, &line, |ui| {
-        kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Accent);
+        kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Agent);
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space((ui.available_height() - LINE - SMALL_LINE - 2.0) / 2.0);
@@ -282,7 +270,7 @@ fn works(app: &App, ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
                 kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
             });
             let small = theme::regular(theme::SMALL);
-            kit::text(ui, about, small, Some(Tone::Plain));
+            kit::text(ui, about, small, Some(Tone::Agent));
         });
     });
     let since = text::lasting("Working", agent.since, text::now());
@@ -298,7 +286,7 @@ pub fn rooms(app: &mut App, ui: &mut Ui) {
     }
     let several = all.len() > 1;
     let title = if several { "Rooms" } else { "Room" };
-    home::part(ui, title, |_| {});
+    kit::section_title(ui, title, |_| {});
     let mut chosen = None;
     list(ui, |ui| {
         for one in &all {

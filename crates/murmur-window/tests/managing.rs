@@ -230,7 +230,7 @@ fn without_a_pin_a_yes_offers_to_set_one_and_a_no_needs_none() {
 #[test]
 fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
     let mut stage = managing(None);
-    stage.view("Settings");
+    stage.view("Machines");
     stage.pick("Receive policy for ", "Auto");
     shows(&stage, &["This needs a PIN first"]);
     let policies = |stage: &Stage| {

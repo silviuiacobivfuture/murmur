@@ -2,22 +2,24 @@
 
 use eframe::egui::{self, Color32, FontFamily, FontId};
 
-/// Corners of controls, of cards, and of dialogs.
-pub const RADIUS: u8 = 8;
-pub const ROUND: u8 = 12;
-pub const DIALOG: u8 = 14;
+/// How round the tone of what is pressed is, a quoted code or field, what waits,
+/// and a dialog.
+pub const RADIUS: u8 = 10;
+pub const ROUND: u8 = 14;
+pub const SURFACE: u8 = 20;
+pub const DIALOG: u8 = 24;
 pub const GAP: f32 = 8.0;
 /// Height of buttons and fields where there is room. `control` gives the one to
 /// use.
-pub const CONTROL: f32 = 32.0;
+pub const CONTROL: f32 = 36.0;
 /// Height of everything that can be pressed on a small window, as on a phone.
 const TOUCH: f32 = 44.0;
 /// Below this width a window is small.
 const SMALL_WINDOW: f32 = 600.0;
 /// Room for a short word before what it is about, such as "Why".
 pub const LABEL: f32 = 40.0;
-/// Below this width the navigation shows only icons.
-const NARROW_WINDOW: f32 = 820.0;
+/// Below this width the navigation is at the bottom, and dialogs come from there.
+pub const NARROW_WINDOW: f32 = 900.0;
 /// The widest that a view gets.
 pub const FRAME: f32 = 1360.0;
 /// The widest a column gets, so that its lines stay readable.
@@ -26,24 +28,23 @@ pub const WIDEST: f32 = 860.0;
 pub const TEXT: f32 = 760.0;
 
 /// Icons in badges and small lines.
-pub const ICON_SMALL: f32 = 14.0;
+pub const ICON_SMALL: f32 = 15.0;
 /// Icons in controls and texts.
 pub const ICON: f32 = 16.0;
 /// Icons in lists.
-pub const ICON_LIST: f32 = 18.0;
+pub const ICON_LIST: f32 = 20.0;
 /// Icons at the title of a card.
 pub const ICON_CARD: f32 = 20.0;
 
-/// Text sizes: of a view, of a name or dialog, of a part, of texts, and of what
-/// is said about them.
-pub const TITLE: f32 = 20.0;
-pub const NAME: f32 = 16.0;
-pub const HEADING: f32 = 15.0;
-pub const BODY: f32 = 14.0;
-pub const SMALL: f32 = 12.5;
-pub const COUNT: f32 = 11.5;
+/// Text sizes: of a view, of a page or dialog, of a part, of texts, and of what
+/// is said about them. Nothing is smaller.
+pub const TITLE: f32 = 26.0;
+pub const PAGE: f32 = 21.0;
+pub const HEADING: f32 = 17.0;
+pub const BODY: f32 = 15.0;
+pub const SMALL: f32 = 13.0;
 /// How far apart the lines of a text of the size `BODY` are.
-pub const LINE: f32 = 20.0;
+pub const LINE: f32 = 21.0;
 /// The same for code of the size `SMALL`.
 pub const MONO_LINE: f32 = 19.0;
 
@@ -55,8 +56,7 @@ pub struct Palette {
     pub raised: Color32,
     pub selected: Color32,
     pub line: Color32,
-    /// Around what can be pressed or written in. Clearer than `line`, because
-    /// it alone shows where that is.
+    /// Around a box to tick, which nothing else shows.
     pub border: Color32,
     pub text: Color32,
     pub soft: Color32,
@@ -71,13 +71,8 @@ pub struct Palette {
     pub bad: Color32,
     pub human: Color32,
     pub agent: Color32,
-    pub peer: Color32,
     pub guest: Color32,
     pub tool: Color32,
-    /// Requests to move a role from one machine to another, and nothing else.
-    pub takeover: Color32,
-    /// Machines with different versions, and nothing else.
-    pub update: Color32,
 }
 
 /// What a colour means. The meaning is always also given as an icon or a word.
@@ -88,8 +83,8 @@ pub enum Tone {
     Good,
     Warn,
     Bad,
-    /// Only for machines with different versions.
-    Update,
+    /// An agent works now.
+    Agent,
 }
 
 /// Who did something. Not the same as a tone, which says how it is going. The
@@ -114,9 +109,9 @@ const fn rgb(hex: u32) -> Color32 {
 
 const DARK: Palette = Palette {
     page: rgb(0x131418),
-    side: rgb(0x0d0e11),
-    card: rgb(0x1a1c21),
-    raised: rgb(0x25282f),
+    side: rgb(0x0f1013),
+    card: rgb(0x1c1e24),
+    raised: rgb(0x262930),
     selected: rgb(0x2b2f38),
     line: rgb(0x282b33),
     border: rgb(0x757b88),
@@ -132,18 +127,15 @@ const DARK: Palette = Palette {
     bad: rgb(0xf58a8f),
     human: rgb(0x82aaf5),
     agent: rgb(0x5fc9c4),
-    peer: rgb(0xc3a0f5),
     guest: rgb(0xf09ac8),
     tool: rgb(0xb3b8c3),
-    takeover: rgb(0xd3ee6a),
-    update: rgb(0x62cbea),
 };
 
 const LIGHT: Palette = Palette {
     page: rgb(0xf7f7f9),
-    side: rgb(0xeeeff2),
+    side: rgb(0xf0f1f4),
     card: rgb(0xffffff),
-    raised: rgb(0xeeeff3),
+    raised: rgb(0xeceef2),
     selected: rgb(0xe3e6ec),
     line: rgb(0xdfe1e7),
     border: rgb(0x7b818d),
@@ -159,11 +151,8 @@ const LIGHT: Palette = Palette {
     bad: rgb(0xb3263a),
     human: rgb(0x2a5cc9),
     agent: rgb(0x0b6b68),
-    peer: rgb(0x6f3fb8),
     guest: rgb(0xa32a6d),
     tool: rgb(0x474d59),
-    takeover: rgb(0x4f6b00),
-    update: rgb(0x0a6379),
 };
 
 impl Palette {
@@ -183,7 +172,7 @@ impl Palette {
             Tone::Good => self.good,
             Tone::Warn => self.warn,
             Tone::Bad => self.bad,
-            Tone::Update => self.update,
+            Tone::Agent => self.agent,
         }
     }
 
@@ -191,34 +180,9 @@ impl Palette {
         match actor {
             Actor::Human => self.human,
             Actor::Agent | Actor::Subagent => self.agent,
-            Actor::Peer => self.peer,
             Actor::Guest => self.guest,
-            Actor::Tool => self.tool,
+            Actor::Peer | Actor::Tool => self.tool,
         }
-    }
-
-    /// A quiet background in the colour of a tone.
-    pub fn wash(&self, tone: Tone) -> Color32 {
-        match tone {
-            Tone::Plain => self.raised,
-            _ => self.tint(self.tone(tone)),
-        }
-    }
-
-    /// A quiet background in any colour.
-    pub fn tint(&self, color: Color32) -> Color32 {
-        self.card.lerp_to_gamma(color, 0.12)
-    }
-
-    /// The same behind more than a word, with the colour of its edge.
-    pub fn notice(&self, color: Color32) -> (Color32, Color32) {
-        let mixed = |share| self.card.lerp_to_gamma(color, share);
-        (mixed(0.07), mixed(0.55))
-    }
-
-    /// Something under the pointer, over what has no fill of its own.
-    pub fn over(&self, share: f32) -> Color32 {
-        self.text.gamma_multiply(share)
     }
 }
 
@@ -231,7 +195,7 @@ fn small(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() < SMALL_WINDOW
 }
 
-/// Whether there is no room for more than the icons of the navigation.
+/// Whether the navigation is at the bottom.
 pub fn is_narrow(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() < NARROW_WINDOW
 }
@@ -239,11 +203,6 @@ pub fn is_narrow(ctx: &egui::Context) -> bool {
 /// The size of a text that is written. A finger covers more of it.
 pub fn written(ui: &egui::Ui) -> f32 {
     if is_small(ui) { 16.0 } else { BODY }
-}
-
-/// Height of the status line, which holds a small button.
-pub fn status(ctx: &egui::Context) -> f32 {
-    if small(ctx) { TOUCH } else { 30.0 }
 }
 
 /// Height of buttons, fields and the lines that hold them.

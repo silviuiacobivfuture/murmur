@@ -1,11 +1,12 @@
 //! The list of all keys, for what they do and for the help.
 
 use super::{
-    Binding,
+    Binding, Does,
     Group::{self, Everywhere, Here, Writing},
     Run, acts, answer, marks,
 };
 use crate::{
+    actions::ACTIONS,
     app::{App, View},
     inbox::{self, Kind},
     overlays::{Overlay, finder::Finder},
@@ -23,7 +24,7 @@ const fn key(
         presses,
         about,
         works,
-        run: Some(run),
+        run: Does::Run(run),
     }
 }
 
@@ -39,7 +40,7 @@ const fn told(
         presses,
         about,
         works,
-        run: None,
+        run: Does::Nothing,
     }
 }
 
@@ -83,12 +84,21 @@ fn open_finder(app: &mut App, finder: Finder) -> bool {
     true
 }
 
-fn open_help(app: &mut App) -> bool {
-    app.overlay = Some(Overlay::Help);
-    true
+/// All of them, in the order in which the help tells them.
+pub fn all() -> impl Iterator<Item = Binding> {
+    let actions = ACTIONS.iter().filter(|deed| !deed.keys.is_empty());
+    let actions = actions.map(|deed| Binding {
+        group: Everywhere,
+        presses: deed.keys,
+        about: deed.name,
+        works: deed.may,
+        run: Does::Deed(deed.run),
+    });
+    let first = FIRST.iter().copied();
+    first.chain(actions).chain(LAST.iter().copied())
 }
 
-pub const KEYS: &[Binding] = &[
+const FIRST: &[Binding] = &[
     key(Here, "j down", "Next in the list", always, |_, ctx| {
         marks::step(ctx, 1)
     }),
@@ -157,7 +167,7 @@ pub const KEYS: &[Binding] = &[
     key(
         Here,
         "/",
-        "Find a view, agent or group",
+        "Find anything",
         |app| !searches(app),
         |app, _| open_finder(app, Finder::go_to()),
     ),
@@ -175,7 +185,8 @@ pub const KEYS: &[Binding] = &[
         |app| app.view == View::Messages,
         |app, _| acts::next_talk(app, -1),
     ),
-    key(Here, "ctrl+o", "Attach files", is_talking, acts::attach),
+    key(Here, "alt+o", "Attach files", is_talking, acts::attach),
+    key(Here, "ctrl+o", "", is_talking, acts::attach),
     // It comes as an event of its own, which the view takes.
     told(Here, "ctrl+c", "Copy the chosen item", |app| {
         app.view == View::Clipboard
@@ -184,14 +195,7 @@ pub const KEYS: &[Binding] = &[
         app.go_back();
         true
     }),
-    key(
-        Everywhere,
-        "o",
-        "Go to what waits for you",
-        |app| !app.inbox.open().is_empty(),
-        answer::open,
-    ),
-    told(Everywhere, "1–6 ctrl+1–6", "Open a view", always),
+    told(Everywhere, "1–8 ctrl+1–8", "Open a view", always),
     key(Everywhere, "alt+pagedown", "Next view", always, |app, _| {
         acts::turn_view(app, 1)
     }),
@@ -219,27 +223,21 @@ pub const KEYS: &[Binding] = &[
     key(
         Everywhere,
         "ctrl+k",
-        "Go to a view, agent or group",
+        "Find anything, and do it",
         always,
         |app, _| open_finder(app, Finder::go_to()),
     ),
-    key(Everywhere, "n alt+n", "New message", always, |app, _| {
-        open_finder(app, Finder::write())
-    }),
+];
+
+const LAST: &[Binding] = &[
+    // Those of earlier versions. The browser needs them, so the page has them not.
     key(Everywhere, "ctrl+n", "", always, |app, _| {
         open_finder(app, Finder::write())
-    }),
-    key(Everywhere, "s", "Choose a room", always, |app, _| {
-        match app.rooms().len() > 1 {
-            true => app.asked.rooms = true,
-            false => app.go(View::Rooms),
-        }
-        true
     }),
     key(
         Everywhere,
         "ctrl+d",
-        "Dismiss the shown problem",
+        "",
         |app| !app.notices.problems.is_empty(),
         |app, _| {
             app.notices.problems.remove(0);
@@ -249,21 +247,25 @@ pub const KEYS: &[Binding] = &[
     key(
         Everywhere,
         "ctrl+l",
-        "Lock or unlock",
+        "",
         |app| app.model.status.as_ref().is_some_and(|s| s.pin_set),
         |app, _| {
             app.toggle_lock();
             true
         },
     ),
-    key(Everywhere, "ctrl+r", "Reconnect now", always, |app, _| {
+    key(Everywhere, "ctrl+r", "", always, |app, _| {
         app.link.retry();
         true
     }),
-    told(Everywhere, "ctrl++ ctrl+-", "Larger or smaller", always),
-    key(Everywhere, "? f1", "This list", always, |app, _| {
-        open_help(app)
+    key(Everywhere, "s", "Choose a room", always, |app, _| {
+        match app.rooms().len() > 1 {
+            true => app.asked.rooms = true,
+            false => app.go(View::Rooms),
+        }
+        true
     }),
+    told(Everywhere, "ctrl++ ctrl+-", "Larger or smaller", always),
     key(
         Everywhere,
         "escape",

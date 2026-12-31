@@ -32,7 +32,7 @@ function topLine() {
   const [glyph, tone, text, open, label] = first;
   const count = more.length + 1 + (inbox.more ? '+' : '');
   return h('button', {
-    key: 'top line', type: 'button', class: 'topline', 'data-tip': text, 'aria-label': more.length ? `${text}. ${label}. ${count} in all` : `${text}. ${label}`, onclick: open,
+    key: 'top line', type: 'button', class: 'topline', 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${label}${more.length ? `. ${count} in all` : ''}`, onclick: open,
   }, icon(glyph, 18, tone), word(text, 'medium grow'),
   more.length > 0 && h('span', { class: `count ${tone === 'bad' ? 'bad' : 'urgent'}` }, count), h('span', { class: 'accent medium' }, label));
 }

@@ -49,7 +49,6 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         ui.push_id(net.name.as_str(), |ui| {
             one(ui, &nets, net, status, blocked, &mut edit)
         });
-        kit::divider(ui);
     }
     if let Some(active) = &nets.active
         && !nets.trusted.iter().any(|net| net.id == *active)
@@ -195,7 +194,7 @@ fn one(
             } else {
                 format!("{verb} {machine} work on {name}")
             };
-            let button = Button::new(machine.as_str()).icon(glyph).bare();
+            let button = Button::new(machine.as_str()).icon(glyph);
             if ui.add(button.named(&what).blocked(blocked)).clicked() {
                 *edit = Some(Edit::Allow {
                     net: name.clone(),

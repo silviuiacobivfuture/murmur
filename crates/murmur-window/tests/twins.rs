@@ -68,8 +68,9 @@ fn a_long_title_never_pushes_the_machine_out() {
 fn the_window_says_which_machine_it_belongs_to() {
     let stage = Stage::new(Some(twins()), WIDE);
     shows(&stage, &["This is desk"]);
-    let stage = Stage::new(Some(twins()), PHONE);
-    assert_eq!(places(&stage, "desk").len(), 1, "beside the room");
+    let mut stage = Stage::new(Some(twins()), PHONE);
+    stage.view("Machines");
+    shows(&stage, &["This machine"]);
     let stage = herdr::opened(herdr::state());
     shows(&stage, &["This is desk"]);
 }

@@ -265,7 +265,7 @@ impl<'a> ValueRow<'a> {
                 }
                 if let Some(back) = self.back {
                     let name = format!("{back}: {}", self.name);
-                    let button = Button::new(back).bare().small().named(&name);
+                    let button = Button::new(back).small().named(&name);
                     if ui.add(button.blocked(self.blocked)).clicked() {
                         done = Some(Edited::Back);
                     }

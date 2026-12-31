@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod action;
+mod actions;
 mod app;
 mod board;
 mod chrome;
@@ -46,6 +47,7 @@ mod target;
 mod text;
 mod theme;
 mod threads;
+mod top;
 mod view;
 mod views;
 mod whose;

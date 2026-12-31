@@ -22,7 +22,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     let key = (room.to_owned(), Some(item.id));
     let mut written = app.inbox.notes.remove(&key).unwrap_or_default();
     let mut answer = None;
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.push_id(item.id, |ui| {
             answer = contents(app, ui, room, item, question, &mut written);
         });

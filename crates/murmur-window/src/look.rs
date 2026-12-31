@@ -60,7 +60,7 @@ pub fn versions(machine: &str, target: &str) -> (Look, &'static str) {
         Look {
             icon: icons::ARROWS_CLOCKWISE,
             word: format!("Waits until {machine} has {target}").into(),
-            tone: Tone::Update,
+            tone: Tone::Agent,
         },
         "Machines with different versions of murmur do not work together. It goes out after the \
          update",
@@ -95,7 +95,7 @@ pub fn explain_delivery(state: Delivery) -> &'static str {
 pub fn agent(status: AgentStatus, machine_online: bool) -> Look {
     match (machine_online, status) {
         (false, _) => look(icons::WIFI_SLASH, "Unreachable", Tone::Plain),
-        (true, AgentStatus::Working) => look(icons::LIGHTNING, "Working", Tone::Accent),
+        (true, AgentStatus::Working) => look(icons::LIGHTNING, "Working", Tone::Agent),
         (true, AgentStatus::Idle) => look(icons::CHECK_CIRCLE, "Idle", Tone::Good),
         (true, AgentStatus::Offline) => look(icons::CIRCLE_DASHED, "Offline", Tone::Plain),
     }

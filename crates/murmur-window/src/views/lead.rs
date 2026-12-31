@@ -1,6 +1,6 @@
 //! What to do when the lead is away.
 
-use eframe::egui::{CornerRadius, Frame, Margin, Ui};
+use eframe::egui::Ui;
 use murmur_core::Address;
 use murmur_proto::{AgentStatus, Failure, Leading, Request, Status};
 
@@ -33,7 +33,7 @@ struct Gone<'a> {
 pub fn card(app: &mut App, ui: &mut Ui, status: &Status) {
     match &status.roles.leading {
         Leading::None | Leading::Here => {}
-        Leading::Starting { machine } => kit::card(ui, |ui| {
+        Leading::Starting { machine } => kit::block(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             let title = format!("A new lead is starting on {machine}");
             let accent = Palette::of(ui).accent;
@@ -80,7 +80,7 @@ fn gone_for(agent: &Address, since: u64) -> String {
 /// The card of a room that is not shown. Its machines and agents are not
 /// known here, so choosing one leads there.
 pub fn elsewhere(app: &mut App, ui: &mut Ui, room: &str, agent: &Address, since: u64) {
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         let color = Palette::of(ui).warn;
         let about = gone_for(agent, since);
@@ -125,7 +125,7 @@ fn missing(
     failure: Option<&Failure>,
 ) {
     ui.push_id("lead", |ui| {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             let (title, tone) = match gone.waits {
                 true => ("You are waiting for the lead", Tone::Plain),
@@ -143,16 +143,11 @@ fn missing(
 }
 
 fn failed(ui: &mut Ui, failure: &Failure) {
-    Frame::new()
-        .fill(Palette::of(ui).wash(Tone::Bad))
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(14, 10))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 4.0;
-            cards::strong(ui, "The last start did not work");
-            overlays::failure_lines(ui, failure);
-        });
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        cards::strong(ui, "The last start did not work");
+        overlays::failure_lines(ui, failure);
+    });
 }
 
 fn choices(app: &mut App, ui: &mut Ui, status: &Status, gone: &Gone) {
@@ -195,9 +190,7 @@ fn choices(app: &mut App, ui: &mut Ui, status: &Status, gone: &Gone) {
         }
     }
     another(app, ui, status, gone.agent, blocked);
-    ui.add_space(2.0);
-    kit::divider(ui);
-    ui.add_space(2.0);
+    ui.add_space(12.0);
     begin::show(app, ui, status, gone.agent, !gone.restartable, blocked);
 }
 
@@ -227,7 +220,6 @@ fn another(app: &mut App, ui: &mut Ui, status: &Status, gone: &Address, blocked:
             id: "new leader",
             name: "Choose another agent as lead",
             word: "Choose another",
-            width: ui.available_width(),
             blocked,
         };
         menu.show(ui, &options, None)

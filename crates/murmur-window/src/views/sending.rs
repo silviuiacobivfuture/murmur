@@ -6,7 +6,6 @@ use murmur_proto::Request;
 use crate::{
     action::Action,
     app::App,
-    icons,
     kit::{self, segmented},
     theme,
 };
@@ -15,10 +14,7 @@ pub fn show(app: &mut App, ui: &mut Ui, current: bool) {
     kit::controls(ui, |ui| {
         let name = "Faster sending on poor connections";
         kit::text(ui, name, theme::medium(theme::BODY), None);
-        let options = [
-            (false, icons::PROHIBIT, "Standard"),
-            (true, icons::ARROW_UP, "Faster"),
-        ];
+        let options = [(false, "Standard"), (true, "Faster")];
         if let Some(enabled) = segmented(ui, &options, Some(current))
             && enabled != current
             && app.model.is_online()

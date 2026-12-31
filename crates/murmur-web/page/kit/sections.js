@@ -102,6 +102,6 @@ function sections(name, title, parts) {
           folded === undefined ? h('h2', { id: `title-${id}`, class: 'heading', tabindex: '-1' }, label)
             : row({ id: `title-${id}`, height: null, class: 'row bleed fold', 'aria-expanded': String(isOpen), name: `${label}: ${folded}` }, () => turnPart(name, id),
               icon('CARET_RIGHT'), h('span', { class: 'lines grow' }, word(label, 'heading'), h('span', { class: 'small soft' }, folded))),
-          isOpen && [about && note(about), make()]);
+          isOpen && [about && h('p', { class: 'small soft' }, about), make()]);
       }))));
 }

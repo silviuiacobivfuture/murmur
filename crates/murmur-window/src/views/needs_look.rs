@@ -94,11 +94,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if stuck.is_empty() && lines.is_empty() {
         return;
     }
-    home::part(ui, "Needs a look", |ui| {
+    kit::section_title(ui, "Needs a look", |ui| {
         if stuck.len() > MAX_TASKS {
             let word = format!("All {}", stuck.len());
             let name = format!("{word} tasks that do not go on");
-            let all = Button::new(&word).named(&name).bare().small();
+            let all = Button::new(&word).named(&name).small();
             if ui.add(all).clicked() {
                 app.board.listed = crate::board::Listed::Only(Group::Stuck);
                 app.board.project = None;

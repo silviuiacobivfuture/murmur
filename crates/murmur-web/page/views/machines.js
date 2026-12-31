@@ -38,7 +38,7 @@ function machineSettings(machine) {
         blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
       })),
     machine.is_this && rooms().length > 0 && note(inRooms()),
-    machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint(policyReach(machine))),
+    machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line' }, h('div', { class: 'lines grow' }, word('Receive policy', 'medium'), h('span', { class: 'small soft' }, policyReach(machine))),
       policyWaiting(machine, null), policyButton(machine, null, current, label)),
     machine.agents.map((agent) => agentSettings(machine, agent))]);
 }

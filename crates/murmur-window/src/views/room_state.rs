@@ -30,24 +30,16 @@ fn password_or_pin(ui: &mut Ui) {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ready(app, ui, status);
-        kit::divider(ui);
         lead(app, ui, status);
-        kit::divider(ui);
         agents(app, ui, status);
-        kit::divider(ui);
         machines(ui, status);
-        kit::divider(ui);
         room_pin::show(app, ui, status.pin_set);
-        kit::divider(ui);
         password(app, ui);
         password_or_pin(ui);
-        kit::divider(ui);
         room_tasks::approvals(app, ui, &status.settings);
-        kit::divider(ui);
         tasks(ui, status);
-        kit::divider(ui);
         net(ui, status);
     });
 }

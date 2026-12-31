@@ -18,6 +18,6 @@ function helpView() {
       h('dl', null, KEYS.filter((one) => one[0] === group && worksNow(one)).map(([, pressed, what]) => h('div', null,
         h('dt', { class: 'line' }, pressed.split(' ').filter((press) => prefs.letters || press.length > 1 || press === '?').map((press) => keys(...partsOfPress(press)))),
         h('dd', null, what))))))),
-    !prefs.letters && note('Single letters are off. Turn them on under Settings, This page.'),
+    !prefs.letters && note('Single letters are off. Turn them on under Settings, Rarely needed.'),
   ];
 }

@@ -49,7 +49,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         &format!("Keeps {}{total}", kept(&used.limits)),
         Some(LimitsEdit::history(used.limits)),
     );
-    kit::divider(ui);
     fact(
         app,
         ui,
@@ -58,7 +57,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         &automatic(&used),
         Some(LimitsEdit::files(used.files)),
     );
-    kit::divider(ui);
     let (free, all) = (text::size(used.disk_free), text::size(used.disk_total));
     fact(app, ui, "Disk", &format!("{free} free of {all}"), "", None);
     kit::note(

@@ -18,7 +18,7 @@ pub fn all(shots: &Shots) {
                 shots.save(stage, &format!("twins-{name}-{}-{look}", size.0));
             };
             save(&mut stage, "home");
-            stage.ctrl(Key::Num3);
+            stage.ctrl(Key::Num2);
             save(&mut stage, "agents");
             stage.ctrl(Key::Num4);
             save(&mut stage, "messages");
@@ -33,7 +33,7 @@ pub fn all(shots: &Shots) {
             }
             stage.open_work("nightly@laptop");
             save(&mut stage, "work");
-            stage.ctrl(Key::Num6);
+            stage.ctrl(Key::Num8);
             save(&mut stage, "settings");
             in_herdr(shots, size, look);
         }

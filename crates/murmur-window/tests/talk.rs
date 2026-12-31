@@ -71,11 +71,13 @@ fn a_refused_message_stays_in_the_field_with_the_reason_and_fix() {
     stage.write("Keep me");
     stage.key(Key::Enter);
     assert!(stage.holds("Keep me"));
+    stage.click_on("Look at it");
     for part in ["no route [x.y]", "it is off", "turn it on"] {
         assert!(stage.shows(part), "{part}");
     }
-    stage.ctrl(Key::D);
-    assert!(!stage.shows("turn it on"));
+    stage.click("Dismiss");
+    assert!(!stage.shows("turn it on") && !stage.shows("Look at it"));
+    assert!(stage.holds("Keep me"));
 }
 
 #[test]

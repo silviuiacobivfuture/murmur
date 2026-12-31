@@ -37,8 +37,10 @@ fn to_office(stage: &mut Stage) {
 fn what_is_done_after_switching_happens_in_the_other_room() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
+    stage.view("Messages");
+    stage.click_on("Monthly reports");
     stage.click("Allow");
     stage.settle();
     let decided = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
@@ -60,7 +62,7 @@ fn drafts_stay_with_their_room_and_are_not_lost_when_closing() {
     assert!(stage.shows("1 message that is not sent yet"));
     stage.click("Cancel");
     choose(&mut stage, "Choose a room, 2 waiting in others", "home");
-    stage.wait_for("Connected");
+    stage.wait_until_connected();
     assert!(stage.holds("Half a thought for home"));
     stage.key(Key::Enter);
     stage.settle();
@@ -73,7 +75,7 @@ fn a_room_that_is_gone_gives_way_to_the_usual_one() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     let state = stage.daemon.take().unwrap().state.clone();
-    stage.wait_for("Disconnected");
+    stage.wait_for("Not connected");
     {
         let mut state = state.lock().unwrap();
         state.elsewhere.clear();
@@ -92,7 +94,7 @@ fn a_small_window_says_whose_room_it_is() {
     let named =
         |stage: &Stage| stage.shows("office. Choose a room") && stage.shows("of ann, not yours");
     assert!(named(&stage));
-    for key in [Key::Num4, Key::Num1, Key::Num6] {
+    for key in [Key::Num4, Key::Num1, Key::Num8] {
         stage.ctrl(key);
         assert!(named(&stage));
     }
@@ -101,26 +103,27 @@ fn a_small_window_says_whose_room_it_is() {
 #[test]
 fn others_are_named_and_only_their_own_human_controls_their_machines() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("frontend@laptop of bob"));
     stage.ctrl(Key::Num4);
     stage.click("Code reviewer, reviewer@desk");
     assert!(stage.shows("Hello, bob here") && stage.shows("bob"));
-    stage.ctrl(Key::Num6);
-    stage.settle();
+    stage.view("Machines");
     assert!(stage.shows("Only bob decides about policies"));
     assert!(stage.shows("Receive policy for desk"));
     for gone in [
         "Receive policy for laptop",
         "Remove frontend@laptop from the room",
-        "Make frontend@laptop the lead",
+        "Restart frontend@laptop",
     ] {
         assert!(!stage.shows(gone), "{gone}");
     }
-    assert!(stage.shows("Make reviewer@desk the lead"));
-
+    // The owner of a room chooses who leads, and nobody else.
+    stage.room("home");
+    assert!(stage.shows("Change the lead"));
     to_office(&mut stage);
-    assert!(!stage.shows("Make reports@desk the lead"));
+    stage.room("office");
+    assert!(!stage.shows("Change the lead") && !stage.shows("Choose the lead"));
     stage.room("office");
     assert!(stage.shows("This room belongs to ann"));
     assert!(!stage.shows("Invite somebody"));
@@ -229,7 +232,7 @@ fn humans_and_invitations_can_be_taken_away() {
 fn the_window_opens_again_where_it_was_left() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     assert!(stage.shows("Receive policy"));
     stage.reopen();
     stage.wait_for("of ann, not yours");

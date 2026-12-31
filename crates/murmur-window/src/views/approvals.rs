@@ -1,6 +1,6 @@
 //! Messages that wait for the Human's answer, as Home shows them.
 
-use eframe::egui::{Align, Color32, Label, Layout, Margin, RichText, Ui, text::LayoutJob};
+use eframe::egui::{Align, Color32, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_core::Address;
 use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
 
@@ -41,7 +41,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item, first: bool) {
     };
     let key = (room.to_owned(), Some(item.id));
     let mut note = app.inbox.notes.remove(&key).unwrap_or_default();
-    let answer = kit::card(ui, |ui| {
+    let answer = kit::block(ui, |ui| {
         request(app, ui, room, item, message, first, &mut note)
     });
     if !note.is_empty() {
@@ -85,9 +85,7 @@ fn is_long(text: &str) -> bool {
 fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
     let long = is_long(&message.text);
     let cut = long && !app.home.whole.contains(key);
-    let margin = Margin::symmetric(14, 12);
-    kit::well(ui).inner_margin(margin).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    kit::well(ui, |ui| {
         let body = match text::clean(&message.text) {
             body if body.trim().is_empty() => "(no text)".into(),
             body => body,

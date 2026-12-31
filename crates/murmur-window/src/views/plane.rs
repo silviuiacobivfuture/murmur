@@ -11,7 +11,7 @@ use crate::{
     kit::{self, Button, Step, Went, icon_button},
     overlays::{self, Overlay, pin::PinPrompt},
     setup::{self, KEY_STEP, Wish},
-    theme::{self, Palette},
+    theme,
 };
 
 const STEPS: [&str; 5] = [
@@ -44,7 +44,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         } else {
             "Connect Plane"
         };
-        kit::text(ui, title, theme::bold(theme::TITLE), None);
+        kit::text(ui, title, theme::bold(theme::PAGE), None);
     });
     kit::column(ui, "plane", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
@@ -111,7 +111,7 @@ fn guide(app: &mut App, ui: &mut Ui) {
             _ => plane_steps::found(app, ui),
         }
         if let Some(failure) = &app.board.setup.failure {
-            kit::notice(ui, Palette::of(ui).bad, |ui| {
+            kit::block(ui, |ui| {
                 overlays::failure_lines(ui, failure);
             });
         }

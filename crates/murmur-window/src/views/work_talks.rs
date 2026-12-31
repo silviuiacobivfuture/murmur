@@ -5,7 +5,8 @@ use murmur_core::Address;
 use murmur_proto::Delivery;
 
 use super::{
-    work_entry::{Wish, said, title},
+    message,
+    work_entry::{Wish, title},
     work_lines::{Line, Lines, What, secret, stamp, stamp_of},
 };
 use crate::{
@@ -116,7 +117,8 @@ pub fn talk(
         Some(author) => app.model.words(author),
         None => human.clone().unwrap_or_else(|| "You".into()),
     };
-    said(ui, actor, false, |ui| {
+    let mine = (actor == Actor::Human).then_some(message.text.as_str());
+    message::said(ui, mine, |ui| {
         title(ui, actor, &name, Some(item.timestamp.millis), |ui| {
             if let (Some(human), Some(_)) = (&human, &talk.author) {
                 kit::guest_badge(ui, &format!("of {human}"));

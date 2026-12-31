@@ -27,8 +27,8 @@ pub fn in_short(status: &Status) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| humans::show(app, ui, status));
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| humans::show(app, ui, status));
+    kit::block(ui, |ui| {
         for machine in &status.machines {
             machine_line(ui, machine);
             if machine.is_this && !status.rooms.is_empty() {
@@ -55,7 +55,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             kit::note(ui, overview::ALONE);
         }
     });
-    kit::card(ui, |ui| roles::main(app, ui, status));
+    kit::block(ui, |ui| roles::main(app, ui, status));
 }
 
 fn machine_line(ui: &mut Ui, machine: &MachineInfo) {

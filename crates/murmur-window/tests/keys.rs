@@ -193,7 +193,7 @@ fn letters_can_be_turned_off() {
     std::fs::write(prefs, r#"{"letters":false}"#).unwrap();
     stage.reopen();
     steady(&mut stage);
-    for key in [Key::A, Key::D, Key::J, Key::Num3, Key::N] {
+    for key in [Key::A, Key::D, Key::J, Key::Num2, Key::N] {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
@@ -265,16 +265,17 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
 #[test]
 fn escape_closes_a_menu_and_chooses_nothing() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num6);
+    stage.about("docs@desk");
     stage.click("Receive policy for docs@desk: Inbox");
     let option = Role::MenuItemRadio;
     let is_open = |stage: &Stage| stage.window.query_all_by_role(option).next().is_some();
     assert!(is_open(&stage));
     stage.key(Key::Escape);
     assert!(!is_open(&stage));
-    shows(&stage, &["Settings"]);
+    shows(&stage, &["Who reaches it"]);
     assert!(!stage.wishes.lock().unwrap().close);
-    stage.click("Rename");
+    stage.view("Machines");
+    stage.click("Rename desk");
     let sets = |request: &Request| matches!(request, Request::SetPolicy { .. });
     assert!(!stage.seen().iter().any(sets));
 }

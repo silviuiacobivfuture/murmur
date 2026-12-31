@@ -1,12 +1,11 @@
-//! Machines with different versions: one entry for all, in a colour that neither
-//! approvals nor problems have, with an icon and words.
+//! Machines with different versions: one entry for all.
 
-use eframe::egui::{Align, Color32, Label, Layout, RichText, Sense, Ui, vec2};
+use eframe::egui::{Align, Color32, Label, Layout, RichText, Ui};
 use murmur_proto::Failure;
 
 use super::{
-    Button, badge, controls, faint, guest_badge, heading, icon_in, indented, machine_icon, note,
-    notice, progress, right, text,
+    Button, badge, block, controls, faint, guest_badge, heading, icon, icon_in, indented,
+    machine_icon, note, progress, right, text,
 };
 use crate::{
     icons, overlays,
@@ -57,11 +56,10 @@ pub fn versions(
     newest: &str,
     blocked: Option<&str>,
 ) -> Option<Chosen> {
-    let p = Palette::of(ui);
     let mut chosen = None;
-    notice(ui, p.update, |ui| {
+    block(ui, |ui| {
         ui.horizontal(|ui| {
-            icon_in(ui, icons::ARROWS_CLOCKWISE, theme::ICON_CARD, p.update);
+            icon(ui, icons::ARROWS_CLOCKWISE, theme::ICON_CARD, Tone::Warn);
             heading(ui, "Different versions");
         });
         note(
@@ -69,7 +67,6 @@ pub fn versions(
             format!("The newest is {newest}. Some things wait until every machine has it."),
         );
         for (index, machine) in machines.iter().enumerate() {
-            divider(ui);
             chosen = chosen.or(machine.show(ui, index, newest, blocked));
         }
         ui.add_space(4.0);
@@ -82,21 +79,13 @@ pub fn versions(
                 if ui.add(all.blocked(blocked.or(none))).clicked() {
                     chosen = Some(Chosen::All);
                 }
-                if ui.add(Button::new("Not now").outlined()).clicked() {
+                if ui.add(Button::new("Not now")).clicked() {
                     chosen = Some(Chosen::Later);
                 }
             });
         });
     });
     chosen
-}
-
-/// The usual line would vanish on this fill.
-fn divider(ui: &mut Ui) {
-    let p = Palette::of(ui);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter()
-        .rect_filled(rect, 0.0, p.card.lerp_to_gamma(p.update, 0.22));
 }
 
 impl Versioned<'_> {
@@ -197,7 +186,7 @@ impl Versioned<'_> {
         };
         let human = self.human.unwrap_or_default();
         let press = |ui: &mut Ui, word: &str, name: &str, chosen| {
-            let button = Button::new(word).small().outlined().named(name);
+            let button = Button::new(word).small().named(name);
             let pressed = ui.add(button.blocked(blocked)).clicked();
             pressed.then_some(chosen)
         };

@@ -2,7 +2,7 @@
 
 use eframe::egui::{
     Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, Margin, Modifiers, Order, Popup,
-    Role, Stroke, Ui, accesskit, vec2,
+    Role, Ui, accesskit, vec2,
 };
 
 use super::{Button, icon, icon_button, menu};
@@ -82,7 +82,10 @@ impl Undo {
         let is_new = self.until.is_none();
         let until = *self.until.get_or_insert(now + LASTS);
         let screen = ctx.content_rect();
-        let up = if screen.width() < 600.0 { 72.0 } else { 44.0 };
+        let up = match screen.width() < theme::NARROW_WINDOW {
+            true => 72.0,
+            false => 24.0,
+        };
         let mut done = None;
         let area = Area::new(Id::unique("undo"))
             .order(Order::Foreground)
@@ -91,8 +94,7 @@ impl Undo {
                 ui.set_max_width(screen.width() - 24.0);
                 let p = Palette::of(ui);
                 let frame = Frame::new()
-                    .fill(p.card)
-                    .stroke(Stroke::new(1.0, p.line))
+                    .fill(p.raised)
                     .corner_radius(CornerRadius::same(theme::ROUND))
                     .shadow(ui.visuals().popup_shadow)
                     .inner_margin(Margin {

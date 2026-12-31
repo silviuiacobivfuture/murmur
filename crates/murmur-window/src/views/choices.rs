@@ -91,9 +91,7 @@ pub fn show(
     let count = questions.len();
     for (index, (choice, draft)) in questions.iter().zip(&mut drafts).enumerate() {
         if index > 0 {
-            ui.add_space(4.0);
-            kit::divider(ui);
-            ui.add_space(4.0);
+            ui.add_space(12.0);
         }
         let place = (count > 1).then(|| format!("Question {} of {count}", index + 1));
         ui.push_id(index, |ui| {
@@ -232,7 +230,7 @@ fn question(
     if !draft.noted {
         let add = Button::new("Add a note").icon(icons::PENCIL_SIMPLE);
         let blocked = (!enabled).then_some("It cannot be changed now");
-        if !ui.add(add.bare().small().blocked(blocked)).clicked() {
+        if !ui.add(add.small().blocked(blocked)).clicked() {
             return;
         }
         draft.noted = true;

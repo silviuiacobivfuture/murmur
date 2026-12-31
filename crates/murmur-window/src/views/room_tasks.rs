@@ -8,7 +8,7 @@ use murmur_proto::{
 
 use super::{
     changes,
-    fields::{SELECT, approval_menu, setting},
+    fields::{approval_menu, setting},
     home_rows, task, tasks,
 };
 use crate::{
@@ -32,14 +32,7 @@ pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
     setting(ui, "Approvals", about, |ui| {
         let name = "Approvals between the agents of this room";
         let none = ("Not set", "Each agent's own setting counts.");
-        approval_menu(
-            app,
-            ui,
-            (name, SELECT),
-            now.approval,
-            none,
-            ApprovalOf::Room,
-        );
+        approval_menu(app, ui, name, now.approval, none, ApprovalOf::Room);
     });
     let late = now.agents.iter().filter(|one| !one.counts);
     let late: Vec<_> = late.filter(|_| now.approval.is_some()).collect();
@@ -90,7 +83,7 @@ fn include(app: &mut App, ui: &mut Ui, agent: &murmur_core::Address) {
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let now = &status.settings;
     let Some(plane) = &status.plane else {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(
                 ui,
                 "Tasks come from Plane, which is not connected. Once it is, your agents can work \
@@ -104,12 +97,12 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         });
         return;
     };
-    kit::card(ui, |ui| settings(app, ui, now));
+    kit::block(ui, |ui| settings(app, ui, now));
     for one in &now.projects {
         ui.push_id(&one.key, |ui| project(app, ui, now, plane, one));
     }
     if now.projects.is_empty() {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(
                 ui,
                 "No agent has a project yet. Open an agent and choose one.",
@@ -154,7 +147,6 @@ fn settings(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
             id: "finisher",
             name: "Who finishes a task",
             word: changes::finisher(now.finisher),
-            width: SELECT,
             blocked,
         };
         let current = all.iter().position(|one| *one == now.finisher);
@@ -210,7 +202,7 @@ fn project(
     let agents = now.agents.iter();
     let agents = agents.filter(|one| one.project.as_ref() == Some(&project.key));
     let names: Vec<_> = agents.map(|one| app.model.words(&one.agent)).collect();
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let page = format!("{}/projects/{}/issues", plane.workspace, project.id.0);

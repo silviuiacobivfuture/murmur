@@ -2,7 +2,7 @@
 //! the whole screen. No letter says yes, and Enter does what has the focus,
 //! which is at first the choice that changes nothing.
 
-use eframe::egui::{Label, RichText, ScrollArea, Ui, vec2};
+use eframe::egui::{Label, RichText, ScrollArea, Ui};
 
 use murmur_proto::Failure;
 
@@ -75,13 +75,12 @@ impl Ask<'_> {
         if overlays::whole_title(ui, self.title) {
             return Some(Answer::Later);
         }
-        let is_whole = theme::is_small(ui);
         let on = if self.on.is_some() { 32.0 } else { 0.0 };
         let below = on + theme::control(ui) + 24.0;
         let offered = ScrollArea::vertical()
             .id_salt("ask")
             .max_height((ui.available_height() - below).max(80.0))
-            .auto_shrink([false, !is_whole])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 self.about(ui, asking)
@@ -102,8 +101,7 @@ impl Ask<'_> {
             note(ui, first);
         }
         if !self.changes.is_empty() {
-            well(ui).inner_margin(vec2(12.0, 10.0)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
+            well(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 for change in self.changes {
                     change.show(ui);

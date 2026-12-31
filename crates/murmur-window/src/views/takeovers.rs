@@ -2,17 +2,17 @@
 //! not approvals: they have a colour, an icon and a place of their own, and only the
 //! Human can accept them. An answer given here counts for this machine alone.
 
-use eframe::egui::{Align, Label, Layout, Margin, RichText, ScrollArea, Stroke, Ui, Vec2};
+use eframe::egui::{Align, Label, Layout, Margin, RichText, ScrollArea, Ui, Vec2};
 use murmur_core::Label as Name;
 use murmur_proto::{EntryId, ROLE_REQUEST_MILLIS, Request, Role, RoleRequest, Waiting};
 
-use super::{cards, roles::role_name, waiting, waiting_line};
+use super::{cards, roles::role_name};
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button},
-    overlays::{self, Next, Overlay},
+    overlays::{self, Next},
     text,
     theme::{self, Palette},
 };
@@ -94,7 +94,7 @@ fn card(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
     let request = &takeover.request;
     let p = Palette::of(ui);
     ui.push_id(request.id, |ui| {
-        kit::card_in(ui, Stroke::new(2.0, p.takeover), |ui| {
+        kit::block(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             let now = text::now();
             let end = request.at.saturating_add(ROLE_REQUEST_MILLIS);
@@ -105,7 +105,7 @@ fn card(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
             let asked = text::when(request.at, now);
             let about = format!("Asked for on {}, {asked} · {left}", request.from);
             let name = title(takeover);
-            cards::title(ui, icons::ARROWS_LEFT_RIGHT, p.takeover, &name, &about);
+            cards::title(ui, icons::ARROWS_LEFT_RIGHT, p.warn, &name, &about);
             sides(ui, request);
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
@@ -127,7 +127,7 @@ fn card(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
 fn sides(ui: &mut Ui, request: &RoleRequest) {
     const ARROWS: f32 = 28.0;
     const GAP: f32 = 12.0;
-    let color = Palette::of(ui).takeover;
+    let color = Palette::of(ui).warn;
     let width = ((ui.available_width() - ARROWS - 2.0 * GAP) / 2.0).max(60.0);
     let name_height = |name: &Name| {
         let font = theme::bold(theme::BODY);
@@ -212,7 +212,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
     let (given, taken) = (request.holder_accepted, request.receiver_accepted);
     if given && taken {
         ui.horizontal_top(|ui| {
-            kit::icon_in(ui, icons::HOURGLASS, theme::ICON, p.takeover);
+            kit::icon_in(ui, icons::HOURGLASS, theme::ICON, p.warn);
             kit::note(
                 ui,
                 "Both machines accepted. It is moving now, which takes up to a minute.",
@@ -264,7 +264,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
         let label = format!("Accept for {own}");
         let accept = Button::new(&label)
             .icon(icons::ARROWS_LEFT_RIGHT)
-            .primary_in(p.takeover)
+            .primary()
             .blocked(blocked);
         let about = match other_accepted {
             true => format!("{other} accepted already, so it moves at once.{pin}"),
@@ -321,38 +321,10 @@ fn elsewhere(request: &RoleRequest, own: Option<&Name>) -> String {
     }
 }
 
-/// Above every view, since it is open for a short time only.
-pub fn bar(app: &mut App, ui: &mut Ui) {
+/// Those that are open, with their titles, for the line above every view.
+pub fn open(app: &App) -> Vec<(EntryId, String)> {
     let all = all(app);
-    let Some(first) = all.first() else {
-        return;
-    };
-    let request = &first.request;
-    let color = Palette::of(ui).takeover;
-    let (glyph, more) = (icons::ARROWS_LEFT_RIGHT, all.len() - 1);
-    let opened = if theme::is_narrow(ui.ctx()) {
-        let count = (more > 0).then(|| all.len().to_string());
-        waiting_line::row(ui, glyph, color, &title(first), count.as_deref())
-    } else {
-        let about = match request.holder_accepted && request.receiver_accepted {
-            true => "It is moving now.".into(),
-            false => format!(
-                "It would move there from {}. Nothing moves until you accept it.",
-                request.holder
-            ),
-        };
-        let label = match more {
-            0 => "Look at it".to_owned(),
-            more => format!("Look at it, {more} more"),
-        };
-        let about = |ui: &mut Ui| waiting::said_shortly(ui, about);
-        waiting::asking(ui, (glyph, color), &title(first), about, |ui| {
-            ui.add(Button::new(&label).primary_in(color)).clicked()
-        })
-    };
-    if opened {
-        app.overlay = Some(Overlay::Takeover(request.id));
-    }
+    all.iter().map(|one| (one.request.id, title(one))).collect()
 }
 
 /// Closes by itself once the request has ended.

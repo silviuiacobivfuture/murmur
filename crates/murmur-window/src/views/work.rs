@@ -19,15 +19,15 @@ use crate::{
     work::{STEP, Tab, talks::Filter},
 };
 
-const TABS: [(Tab, &str, &str); 3] = [
-    (Tab::Work, icons::WRENCH, "Work"),
-    (Tab::With, icons::CHAT_TEXT, "With others"),
-    (Tab::About, icons::ROBOT, "About"),
+const TABS: [(Tab, &str); 3] = [
+    (Tab::Work, "Work"),
+    (Tab::With, "With others"),
+    (Tab::About, "About"),
 ];
-const FILTERS: [(Filter, &str, &str); 3] = [
-    (Filter::All, icons::STACK, "Everybody"),
-    (Filter::Human, icons::USER, "Human"),
-    (Filter::Agents, icons::CHAT_TEXT, "Agents"),
+const FILTERS: [(Filter, &str); 3] = [
+    (Filter::All, "Everybody"),
+    (Filter::Human, "Human"),
+    (Filter::Agents, "Agents"),
 ];
 
 /// Shows the agent that `App::open_work` was called for.
@@ -53,7 +53,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             other_side::about(app, ui, &with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::agent_name(ui, &named, theme::bold(theme::TITLE), "").on_hover_text(&title);
+                kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
             });
         });
     });
@@ -61,15 +61,18 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if !beside {
         tabs(app, ui, filter);
     }
-    Panel::bottom("composer")
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(Frame::new().inner_margin(Margin {
-            top: 12,
-            bottom: if theme::is_small(ui) { 8 } else { 16 },
-            ..Margin::ZERO
-        }))
-        .show(ui, |ui| composer::show(app, ui, &with));
+    // What it may do is no conversation.
+    if app.work.tab != Tab::About {
+        Panel::bottom("composer")
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::new().inner_margin(Margin {
+                top: 12,
+                bottom: if theme::is_small(ui) { 8 } else { 16 },
+                ..Margin::ZERO
+            }))
+            .show(ui, |ui| composer::show(app, ui, &with));
+    }
     match app.work.tab {
         Tab::About => agent_about::show(app, ui, &who),
         Tab::Work => {
@@ -107,7 +110,7 @@ fn tabs(app: &mut App, ui: &mut Ui, filter: Filter) {
 fn choice<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
-    options: &[(T, &str, &str)],
+    options: &[(T, &str)],
     current: T,
 ) -> Option<T> {
     // Changes the spacing, which is not for what comes after it.

@@ -7,7 +7,6 @@ use murmur_proto::Request;
 use crate::{
     action::Action,
     app::App,
-    icons,
     kit::{self, segmented},
     theme,
 };
@@ -16,9 +15,9 @@ pub fn show(app: &mut App, ui: &mut Ui, current: Popups) {
     kit::controls(ui, |ui| {
         kit::text(ui, "Show them", theme::medium(theme::BODY), None);
         let options = [
-            (Popups::Simple, icons::BELL_RINGING, "Simple"),
-            (Popups::Buttons, icons::SHIELD_CHECK, "With buttons"),
-            (Popups::Off, icons::PROHIBIT, "Off"),
+            (Popups::Simple, "Simple"),
+            (Popups::Buttons, "With buttons"),
+            (Popups::Off, "Off"),
         ];
         if let Some(popups) = segmented(ui, &options, Some(current))
             && popups != current

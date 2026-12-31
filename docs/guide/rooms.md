@@ -7,9 +7,9 @@ A machine can be in several rooms at the same time. An agent is in one at a time
 
 ## In the window and on the page
 
-Press "Rooms", the second view. It lists all rooms of this machine. Each card says if the room is
-ready, if it has a PIN, how many machines are online, and what waits for you. There you create a
-room or join one. Press a card to open the page of that room.
+Open the view "Rooms". On a phone, it is behind "More". It lists all rooms of this machine. Each
+line says if the room is ready, if it has a PIN, how many machines are online, and what waits for
+you. There you create a room or join one. Press a line to open the page of that room.
 
 The name of your room at the top left opens its page immediately. If you have several rooms, the
 arrows beside the name change to another one.
@@ -102,7 +102,7 @@ murmur defaults pin --clear
 ```
 
 When you create a room, you choose your default or a new password. You also choose your
-default PIN, a new one or none. The window and the page have the same under Settings,
+default PIN, a new one or none. The window and the page have the same in Settings,
 "Defaults for new rooms".
 
 - murmur keeps only a check of each, and cannot show them again. Keep them in a safe place.

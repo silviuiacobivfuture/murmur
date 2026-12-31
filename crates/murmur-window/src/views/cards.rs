@@ -188,18 +188,11 @@ pub fn strong(ui: &mut Ui, text: &str) {
 
 /// What the Human has to know before pressing a button.
 pub fn caution(ui: &mut Ui, text: &str) {
-    let p = Palette::of(ui);
-    eframe::egui::Frame::new()
-        .fill(p.wash(Tone::Warn))
-        .corner_radius(theme::RADIUS)
-        .inner_margin(eframe::egui::Margin::symmetric(12, 10))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal_top(|ui| {
-                kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
-                ui.add(Label::new(look::lined(RichText::new(text).color(p.text))).wrap());
-            });
-        });
+    let color = Palette::of(ui).warn;
+    ui.horizontal_top(|ui| {
+        kit::icon(ui, icons::WARNING, theme::ICON_LIST, Tone::Warn);
+        ui.add(Label::new(look::lined(RichText::new(text).color(color))).wrap());
+    });
 }
 
 /// A button and what follows from it: beside it, or below on a small window.
