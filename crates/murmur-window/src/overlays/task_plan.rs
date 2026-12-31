@@ -8,8 +8,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Select, icon_button},
-    text::one_line,
-    theme,
+    text, theme,
 };
 
 /// What the Human writes about a task, besides what they do with it.
@@ -175,7 +174,7 @@ impl Plan {
         let mut gone = None;
         for key in &self.after {
             let title = others.iter().find(|one| one.key == *key);
-            let title = title.map_or_else(String::new, |one| one_line(&one.title, 80));
+            let title = title.map_or_else(String::new, |one| text::plain_line(&one.title, 80));
             kit::controls(ui, |ui| {
                 kit::right(ui, |ui| {
                     let name = format!("{key} does not have to come before it");
@@ -196,7 +195,7 @@ impl Plan {
 }
 
 fn named(task: &TaskInfo) -> (String, String) {
-    (task.key.clone(), one_line(&task.title, 80))
+    (task.key.clone(), text::plain_line(&task.title, 80))
 }
 
 /// A name with its control at the right, or below it if there is no room.

@@ -18,6 +18,9 @@ function clean(text) {
 const unmarked = (text) => clean(text).split('\n').filter((line) => !line.trimStart().startsWith('```'))
   .map((line) => line.replace(/^#{1,6} /, '').split('`').map((part, index) => (index % 2 ? part : part.replaceAll('**', ''))).join('')).join('\n');
 
+// `oneLine` of what an agent wrote, such as the title of a task.
+const plainLine = (text, limit) => oneLine(unmarked(text), limit);
+
 // The start of a text on one line, for lists and tooltips.
 function oneLine(text, limit) {
   // Reading only the start keeps this cheap for very long texts.

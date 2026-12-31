@@ -37,8 +37,6 @@ mod tasks;
 mod texts;
 #[path = "shots/twins.rs"]
 mod twins;
-#[path = "shots/way.rs"]
-mod way;
 #[path = "shots/widths.rs"]
 mod widths;
 #[path = "shots/work.rs"]
@@ -101,7 +99,7 @@ fn main() {
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
         Some("tasks") => return tasks::all(&shots),
-        Some("way") => return way::all(&shots),
+        Some("way") => return tasks::way::all(&shots),
         Some("texts") => return texts::all(&shots),
         Some("twins") => return twins::all(&shots),
         Some("widths") => return widths::all(&shots),

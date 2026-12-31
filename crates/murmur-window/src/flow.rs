@@ -13,7 +13,7 @@ use crate::{
     board::Asked,
     icons,
     look::Look,
-    text::{self, one_line, plural},
+    text::{self, plural},
     theme::Tone,
 };
 
@@ -78,7 +78,7 @@ pub fn tasks(flow: &ProjectFlow) -> impl Iterator<Item = &FlowTask> {
 pub fn title(app: &App, flow: &ProjectFlow, key: &str) -> String {
     let known = tasks(flow).map(|task| &task.info).chain(app.tasks());
     let found = known.into_iter().find(|task| task.key == key);
-    found.map_or_else(|| key.to_owned(), |task| one_line(&task.title, 100))
+    found.map_or_else(|| key.to_owned(), |task| text::plain_line(&task.title, 100))
 }
 
 pub fn look(stage: Stage) -> Look {
@@ -145,7 +145,7 @@ pub fn stuck(why: &StuckWhy) -> (String, &'static str) {
             "Ask the agent what is in the way.",
         ),
         StuckWhy::Outside { what } => {
-            let word = format!("Waits for {}", one_line(what, 90));
+            let word = format!("Waits for {}", text::plain_line(what, 90));
             return (word, "Nobody in the room can do that.");
         }
         StuckWhy::Rounds { times } => {

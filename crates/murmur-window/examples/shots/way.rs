@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Key};
 
-use super::{
+use super::super::{
     Shots, Stage, open,
     support::{State, board, data, look::choose},
 };

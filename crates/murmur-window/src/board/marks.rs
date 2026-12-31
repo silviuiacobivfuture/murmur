@@ -206,9 +206,10 @@ impl Kind {
         let kind = self;
         let own = kind.word.to_owned();
         let (word, more) = match &why {
-            Why::Mark(Mark::Waits { what }) => {
-                (format!("Waits: {}", text::one_line(what, 80)), what.trim())
-            }
+            Why::Mark(Mark::Waits { what }) => (
+                format!("Waits: {}", text::plain_line(what, 80)),
+                what.trim(),
+            ),
             Why::Mark(Mark::Error { kind: error }) => (own, error.trim()),
             _ => (own, ""),
         };

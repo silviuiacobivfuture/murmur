@@ -131,7 +131,7 @@ function agentLine(who) {
   const { roles } = workOf(who) || {};
   const seen = found ? agentLook(found.machine, found.agent) : { icon: 'WARNING', word: 'Not enabled now', tone: 'warn' };
   const task = taskOf(who);
-  const doing = task ? `${task.key} ${oneLine(task.title, 80)}` : found && oneLine(found.agent.activity, 120);
+  const doing = task ? `${task.key} ${plainLine(task.title, 80)}` : found && oneLine(found.agent.activity, 120);
   const about = [found ? lasting(seen.word, found.agent.since) : seen.word, doing].filter(Boolean).join(' · ');
   const whose = found && otherOf(found.machine);
   const where = [`${address(who).machine}${found && !found.machine.online ? ', offline' : ''}`, isLead(who) && 'Covers all projects', found && !whose && REACHES[reachOf(found.machine, found.agent)[0]]].filter(Boolean).join(' · ');

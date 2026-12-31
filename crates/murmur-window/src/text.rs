@@ -40,6 +40,11 @@ pub fn unmarked(text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+/// `one_line` of what an agent wrote, such as the title of a task.
+pub fn plain_line(text: &str, limit: usize) -> String {
+    one_line(&unmarked(text), limit)
+}
+
 /// The start of a text on one line, for lists and tooltips.
 pub fn one_line(text: &str, limit: usize) -> String {
     // Reading only the start keeps this cheap for very long texts.
@@ -192,6 +197,19 @@ pub fn plural(count: u64, one: &str, many: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `way.mjs` of the page tries the same.
+    #[test]
+    fn a_text_of_an_agent_loses_its_marks_but_not_what_is_in_code() {
+        for (written, shown) in [
+            ("Run `a**b` and **wait**", "Run a**b and wait"),
+            ("# Why\n```sh\nls\n```", "Why\nls"),
+            ("#12 is `ready`", "#12 is ready"),
+            ("2 * 3", "2 * 3"),
+        ] {
+            assert_eq!(unmarked(written), shown);
+        }
+    }
 
     #[test]
     fn hidden_and_control_characters_are_removed() {

@@ -108,7 +108,7 @@ function oneTask(id = board.key) {
   return [
     top(grow(word(id, 'strong'), faint(task.project)), task.url && outside('Open in Plane', task.url)),
     column('task', WIDEST,
-      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, oneLine(task.title, 200)),
+      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, plainLine(task.title, 200)),
         h('div', { class: 'line wraps' }, badge(...taskState(task.state)), isRead && roundOf(read), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers')),
         (task.place || {}).part_of && h('p', { key: 'goal', class: 'line wraps' }, faint('Part of'), button(`the goal ${task.place.part_of}`, () => openTask(task.place.part_of))),
         !isGoal(task) && whoOf(task)),

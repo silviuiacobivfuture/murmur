@@ -9,7 +9,7 @@ use crate::{
     app::App,
     board, flow, icons,
     kit::{self, Tall},
-    text::{one_line, plural},
+    text::{self, plural},
     theme::{self, Tone},
 };
 
@@ -52,7 +52,7 @@ fn line(app: &mut App, ui: &mut Ui, flow: &ProjectFlow, goal: &FlowGoal) {
     let info = &goal.info;
     let (share, said) = far(goal);
     let mark = board::marked(info);
-    let title = one_line(&info.title, 100);
+    let title = text::plain_line(&info.title, 100);
     let mut name = vec![title.clone(), info.key.clone(), said.clone()];
     name.extend(mark.as_ref().map(|mark| mark.word.clone()));
     let asks = goal.tasks.iter().filter_map(|key| found(flow, key));
@@ -169,7 +169,7 @@ fn step(app: &mut App, ui: &mut Ui, flow: &ProjectFlow, number: usize, task: &Fl
         |one: &&murmur_proto::FlowStage| one.tasks.iter().any(|other| other.info.key == info.key);
     let stage = flow.stages.iter().find(is_in).map(|one| one.stage);
     let look = flow::look(stage.unwrap_or_else(|| flow::stage_of(info)));
-    let title = format!("{number}. {}", one_line(&info.title, 100));
+    let title = format!("{number}. {}", text::plain_line(&info.title, 100));
     let row = Tall {
         id: Id::unique(("step of a plan", &info.key)),
         name: &format!("{title}, {}", look.word),

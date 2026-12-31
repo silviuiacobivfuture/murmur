@@ -75,9 +75,9 @@ fn what_needs_the_human_is_first_and_only_the_possible_is_offered() {
     let mut stage = stage(&["tasks"]);
     stage.view("Tasks");
     shows(&stage, &["Needs you (", "Does not go on (", "Later ("]);
-    choose(&mut stage, "Project: All projects", "WEB");
+    stage.click("Website");
     hides(&stage, &["SHOP-9, "]);
-    choose(&mut stage, "Project: WEB", "All projects");
+    stage.click("All tasks");
     stage.click_on("SHOP-9, ");
     stage.wait_for("What happened");
     // Always with the machine.

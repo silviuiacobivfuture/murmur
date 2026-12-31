@@ -127,7 +127,28 @@ Enter. It finds:
 - actions, for example "New room", "Join a room", "Pair a phone", "Look for new versions" or
   "Use the light theme".
 
+If the word is not a name, choose "Look for" at the end of the list. See the next part.
+
 An action shows its key, if it has one. The search shows only the actions that you can do now.
+
+## Search in everything, and see what was decided
+
+Press Alt+F, or choose "Search messages, tasks and files" with Ctrl+K. Type two letters or more.
+murmur looks in the room that you see: in agents, tasks, messages, texts of the clipboard and names of
+files. All of your words must be in the text, in any order.
+
+- Press a message to open its conversation at that place.
+- Press the arrow beside a file to save it.
+- "Look further back" goes on with older messages.
+
+"What was decided" shows what somebody allowed, answered or changed, with the newest first. Each line
+says who did it, when, on which machine and why. You can choose "Decisions", "Tasks", "Agents" or
+"Room". If a decision came without the PIN, the line says that a program could have made it.
+
+## Help
+
+Press F1 or `?`. The help has the pages of this guide, with the one for the open view first. Below them
+are the keys that you can use at that place.
 
 ## Your agents
 
@@ -224,6 +245,8 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `/` | search here. Ctrl+K finds places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
 | `m` | move the marked or open agent to another room |
+| `m`, Alt+Right, Alt+Left | on a task in the way of work: open its menu, move it on, move it back |
+| Alt+F | search messages, tasks and files |
 | `s` | choose a room, or open "Rooms" if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 

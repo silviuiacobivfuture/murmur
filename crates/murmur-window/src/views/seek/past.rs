@@ -118,7 +118,7 @@ fn line(app: &mut App, ui: &mut Ui, one: &PastLine) {
             name => name,
         },
     };
-    let what = one_line(&one.what, 240);
+    let what = text::plain_line(&one.what, 240);
     let mut said = vec![format!("{who} {what}")];
     let when = text::when(one.at.millis, text::now());
     let mut where_ = format!("{when} · on {}", one.machine);

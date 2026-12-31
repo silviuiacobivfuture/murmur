@@ -111,7 +111,7 @@ pub fn outside(ui: &mut Ui, word: &str, url: &str) {
 fn title(app: &mut App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        let words = one_line(&task.title, 200);
+        let words = text::plain_line(&task.title, 200);
         let words = RichText::new(words).font(theme::bold(theme::PAGE));
         ui.add(Label::new(words).wrap());
         ui.horizontal_wrapped(|ui| {

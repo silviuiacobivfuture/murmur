@@ -17,7 +17,7 @@ const MOVE_SAID = { to_do: 'Move to To do', later: 'Move to Later', give: 'Give 
 
 function runMove(task, what) {
   if (what === 'accept') {
-    openOverlay(askChange({ title: 'Is this task finished?', changes: [[oneLine(task.title, 100), stageLook(task.state)[1], 'Done']], rest: 'the result and the talk about it. You can open the task again.', yes: 'Finish', run: () => withScript(extra, ({ act: start }) => start('accept', task)) }));
+    openOverlay(askChange({ title: 'Is this task finished?', changes: [[plainLine(task.title, 100), stageLook(task.state)[1], 'Done']], rest: 'the result and the talk about it. You can open the task again.', yes: 'Finish', run: () => withScript(extra, ({ act: start }) => start('accept', task)) }));
     return;
   }
   withScript(extra, ({ act: start }) => start(what, task));
