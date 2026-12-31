@@ -9,6 +9,7 @@ use eframe::egui::{
 use murmur_core::{Policy, Recipient};
 use murmur_proto::{Request, Sender};
 
+pub use super::pasted::chips as files;
 use super::{composer_phone, names_offered, pasted};
 use crate::{
     action::Action,
@@ -194,6 +195,9 @@ pub(super) fn write(
     if app.talk.focus && app.overlay.is_none() {
         app.talk.focus = false;
         response.request_focus();
+        if draft.edit.is_some() {
+            place_cursor(ui, id, draft.text.chars().count());
+        }
     }
 }
 
@@ -308,33 +312,6 @@ pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
                those messages, as the receiving agent's policy says.";
     kit::tip(kit::check(ui, &mut together, label), tip);
     *ask_each = !together;
-}
-
-pub fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
-    if files.is_empty() {
-        return;
-    }
-    let mut removed = None;
-    ui.horizontal_wrapped(|ui| {
-        for (index, file) in files.iter().enumerate() {
-            let name = file
-                .file_name()
-                .unwrap_or(file.as_os_str())
-                .to_string_lossy();
-            let name = text::one_line(&name, 40);
-            ui.push_id(index, |ui| {
-                let label = format!("{name}  ×");
-                let chip = Button::new(&label).icon(icons::PAPERCLIP).small();
-                let tip = format!("Remove {}", text::one_line(&file.to_string_lossy(), 200));
-                if ui.add(chip.tip(&tip)).clicked() {
-                    removed = Some(index);
-                }
-            });
-        }
-    });
-    if let Some(index) = removed {
-        files.remove(index);
-    }
 }
 
 pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'static str> {

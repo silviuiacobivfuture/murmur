@@ -63,7 +63,7 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .newest .button { position: absolute; right: 0; bottom: 8px; padding: 0 14px; border-radius: 22px; background: var(--raised); box-shadow: var(--shadow); }
 .find { flex: none; display: flex; flex-direction: column; gap: 2px; margin-right: var(--pad); }
 .find .field { flex: 1; min-width: 0; }
-.names { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
+.names { display: flex; flex-direction: column; max-height: min(240px, 28dvh); overflow-y: auto; }
 .names .row { min-height: 44px; }
 .chip-picture { width: 44px; height: 44px; border-radius: 8px; }
 .chip { gap: 6px; }

@@ -1,10 +1,11 @@
-//! Files that are pasted while the Human writes.
+//! The files of a message that the Human writes: pasted ones, and how they are shown.
 
 use std::path::PathBuf;
 
 use eframe::egui::{Event, Ui};
 
 use super::talk::Draft;
+use crate::{icons, kit::Button, text};
 
 /// Files that were copied in a file manager arrive as their paths. They are attached.
 pub fn files(ui: &Ui, draft: &mut Draft) {
@@ -57,6 +58,34 @@ fn unescaped(text: &str) -> Option<String> {
         bytes.push(u8::from_str_radix(digits, 16).ok()?);
     }
     String::from_utf8(bytes).ok()
+}
+
+/// The files of a message that is not sent yet. A press takes one away.
+pub fn chips(ui: &mut Ui, files: &mut Vec<PathBuf>) {
+    if files.is_empty() {
+        return;
+    }
+    let mut removed = None;
+    ui.horizontal_wrapped(|ui| {
+        for (index, file) in files.iter().enumerate() {
+            let name = file
+                .file_name()
+                .unwrap_or(file.as_os_str())
+                .to_string_lossy();
+            let name = text::one_line(&name, 40);
+            ui.push_id(index, |ui| {
+                let label = format!("{name}  ×");
+                let chip = Button::new(&label).icon(icons::PAPERCLIP).small();
+                let tip = format!("Remove {}", text::one_line(&file.to_string_lossy(), 200));
+                if ui.add(chip.tip(&tip)).clicked() {
+                    removed = Some(index);
+                }
+            });
+        }
+    });
+    if let Some(index) = removed {
+        files.remove(index);
+    }
 }
 
 #[cfg(test)]

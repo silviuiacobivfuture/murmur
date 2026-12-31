@@ -136,8 +136,10 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     }
     if app.talk.found == Some(entry.id()) {
         let tone = Palette::of(ui).accent.gamma_multiply(0.12);
-        let rect = rect.expand2(Vec2::new(6.0, 0.0));
-        ui.painter().rect_filled(rect, theme::ROUND, tone);
+        let over = Vec2::new(8.0, 0.0);
+        // The list ends where the words do.
+        let painter = ui.painter().with_clip_rect(ui.clip_rect().expand2(over));
+        painter.rect_filled(rect.expand2(over), theme::ROUND, tone);
     }
     let response = ui.interact(rect, id, Sense::focusable_noninteractive());
     kit::marks::note(ui, id, rect, false);
