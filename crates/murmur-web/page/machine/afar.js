@@ -114,7 +114,7 @@ function afarPart(machine) {
   const press = (key, name, label, run) => button(label, run, { id: `set-${key}`, 'aria-label': `${label}: ${name}`, blocked: blocked() });
   const { limits, files, received } = now.storage;
   const of = (limit, what) => (limit === null || limit === undefined ? `all ${what}` : `the newest ${limit} ${what}`);
-  return h('div', { key: 'afar', class: 'lines afar' },
+  return h('div', { key: 'afar', class: 'block afar' },
     permitLines(machine, now),
     !maySet(machine) && note('You see its settings. To change one, allow your other machines first.'),
     choose('popups', 'Notifications', POPUP_WORDS[now.popups], [['simple', null, 'Simple'], ['buttons', null, 'With buttons'], ['off', null, 'Off']], now.popups, (popups) => set({ request: 'set_popups', popups }, 'Notifications changed')),
@@ -122,7 +122,7 @@ function afarPart(machine) {
     choose('ask', 'Always show me who gets it', 'For a message without an address. Off: only if murmur is not sure.', ON_OFF, now.always_ask, (always_ask) => set({ request: 'route', ask: 'set', always_ask }, 'Setting changed')),
     choose('fast', 'Faster sending', 'Better on poor connections, and not proven yet.', ON_OFF, now.fast_sending, (enabled) => set({ request: 'set_fast_sending', enabled }, 'Setting changed')),
     choose('web', 'Web page', now.page ? 'Served there' : 'Not served', ON_OFF, Boolean(now.page), (enabled) => set({ request: 'set_web', enabled }, 'Web page changed')),
-    settingLine('Keeps', `${of(limits.messages, 'messages')} for each agent, and ${of(limits.clips, 'clips')}`, press('limits', 'Keeps', 'Change', () => edit('history', { old: limits }))),
+    settingLine('History', `Keeps ${of(limits.messages, 'messages')} for each agent, and ${of(limits.clips, 'clips')}`, press('limits', 'History', 'Change', () => edit('history', { old: limits }))),
     settingLine('Files of other machines', `${size(received)} of ${size(files.space)} used for files`, press('files', 'Files of other machines', 'Change', () => edit('files', { old: files }))),
     [['password', now.default_password], ['pin', now.default_pin]].map(([kept, isSet]) => {
       const name = `Default ${SHOWN_PIN[kept]} for new rooms`;
@@ -140,8 +140,12 @@ function afarPart(machine) {
       badge(...({ ok: ['CHECK_CIRCLE', one.name, 'good'], warning: ['WARNING', one.name, 'warn'] }[one.level] || ['WARNING_CIRCLE', one.name, 'bad'])),
       note([one.found, one.lost, one.fix && `Fix: ${one.fix}`].filter(Boolean).join('. ')))));
 }
-// In short, as in murmur-core.
-const POPUP_WORDS = { simple: 'They close by themselves, and a click opens murmur.', buttons: 'With Allow and Deny. Quicker, but easier to press by mistake.', off: 'None. Agents wait until you open murmur.' };
+// As in murmur-core.
+const POPUP_WORDS = {
+  simple: 'A notification closes by itself, and a click opens murmur. You see the reason there before you decide.',
+  buttons: 'Notifications have Allow and Deny. Quicker, but easier to press by mistake, and with dunst they open a menu that takes the keyboard.',
+  off: 'No notifications. Agents wait until you open murmur or look at its status bar.',
+};
 
 function desktopLines(local, set, edit, press, choose) {
   const { keys } = local;

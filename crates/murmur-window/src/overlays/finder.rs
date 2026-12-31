@@ -19,9 +19,7 @@ use crate::{
     kit::Field,
     prefs::Layout,
     text,
-    views::{
-        joining::{self, Missing},
-    },
+    views::joining::{self, Missing},
 };
 
 /// The entry with which murmur finds who gets a message.

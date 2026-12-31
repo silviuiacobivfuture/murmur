@@ -106,7 +106,10 @@ fn line(
     let uses = load.map(|load| {
         let programs = text::plural(u64::from(load.processes), "program", "programs");
         let memory = text::size(load.memory);
-        format!("{} of the processor, {memory}, {programs}", percent(load.cpu))
+        format!(
+            "{} of the processor, {memory}, {programs}",
+            percent(load.cpu)
+        )
     });
     let about = named.into_iter().chain([state.word.to_string()]);
     let about: Vec<_> = about.chain(uses).collect();
@@ -130,6 +133,7 @@ fn line(
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add_space(8.0);
                     kit::text(ui, title, theme::medium(theme::BODY), None);
                     let small = theme::regular(theme::SMALL);
                     kit::text(ui, about.join(" · "), small, Some(Tone::Plain));

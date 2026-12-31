@@ -30,8 +30,7 @@ pub(crate) const TERMINAL: &str = concat!(
 );
 
 pub(crate) static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
-pub(crate) static SERVED_TERMINAL: LazyLock<String> =
-    LazyLock::new(|| without_comments(TERMINAL));
+pub(crate) static SERVED_TERMINAL: LazyLock<String> = LazyLock::new(|| without_comments(TERMINAL));
 
 #[cfg(test)]
 mod tests {

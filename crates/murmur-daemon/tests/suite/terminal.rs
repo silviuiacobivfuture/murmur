@@ -134,7 +134,9 @@ async fn the_page_opens_a_shell_on_another_machine() {
         .unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
     act(&phone, "beta", write("\u{3}")).await.unwrap();
-    act(&phone, "beta", write("echo af$((1+1))ter\r")).await.unwrap();
+    act(&phone, "beta", write("echo af$((1+1))ter\r"))
+        .await
+        .unwrap();
     let at = until(&phone, "beta", id, at, "af2ter").await;
 
     // No other machine and no other program can use it, even with the ID.

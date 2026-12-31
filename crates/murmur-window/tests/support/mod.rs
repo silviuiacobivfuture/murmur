@@ -2,14 +2,14 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+#[path = "../../../murmur-web/tests/common/afar.rs"]
+pub mod afar;
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
 pub mod data;
 pub mod defaults;
 mod guard;
-#[path = "../../../murmur-web/tests/common/afar.rs"]
-pub mod afar;
 #[path = "../../../murmur-web/tests/common/guided.rs"]
 pub mod guided;
 pub mod herdr;
@@ -43,8 +43,7 @@ use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
     Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, SshAsk,
-    Status,
-    TaskAsk,
+    Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -69,8 +68,6 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
-    /// What the machines say about themselves.
-    pub gauges: machines::Gauges,
     /// What the machines are open for.
     pub permits: permits::Open,
 }
@@ -347,8 +344,7 @@ impl State {
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::Control(_) | Request::Ssh(_) => {
-                let (permits, gauges) = (&mut self.permits, &mut self.gauges);
-                return permits::reply(permits, gauges, &mut self.status, request);
+                return permits::reply(&mut self.permits, &mut self.status, request);
             }
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
@@ -365,7 +361,7 @@ impl State {
                     picture: Some(data::picture()),
                 };
             }
-            Request::Machine(ask) => return machines::about(&mut self.gauges, ask),
+            Request::Machine(ask) => return machines::about(&mut self.permits.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
             Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),

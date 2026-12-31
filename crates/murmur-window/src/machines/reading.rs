@@ -146,7 +146,10 @@ impl App {
             _ => false,
         });
         let mut soonest: Option<Instant> = None;
-        for machine in looked.filter(|one| self.silent(one).is_none()).collect::<Vec<_>>() {
+        for machine in looked
+            .filter(|one| self.silent(one).is_none())
+            .collect::<Vec<_>>()
+        {
             let next = self.follow(machine, open.is_some(), now);
             soonest = [soonest, next].into_iter().flatten().min();
         }
@@ -182,7 +185,10 @@ impl App {
         }
         let known = self.machines.of(id);
         let (disk, ssh, afar) = (&known.disk, &known.ssh, &known.afar);
-        let is_running = disk.scan.as_ref().is_some_and(|scan| scan.running.is_some());
+        let is_running = disk
+            .scan
+            .as_ref()
+            .is_some_and(|scan| scan.running.is_some());
         let wants_scan = disk.failure.is_none()
             && !disk.is_busy
             && match &disk.scan {

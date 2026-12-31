@@ -3,7 +3,9 @@
 use std::time::Instant;
 
 use murmur_core::MachineId;
-use murmur_proto::{ControlReply, DiskScan, Failure, Live, MachineReply, POINT_EVERY_MILLIS, Reply, SshInfo};
+use murmur_proto::{
+    ControlReply, DiskScan, Failure, Live, MachineReply, POINT_EVERY_MILLIS, Reply, SshInfo,
+};
 
 use super::{Gauges, reading::Asked, words};
 use crate::app::{App, View};
@@ -15,7 +17,11 @@ const NO_RESULT: &str = "disk.no_result";
 
 impl Gauges {
     fn take_live(&mut self, live: Live) {
-        if self.live.as_ref().is_some_and(|one| one.number == live.number) {
+        if self
+            .live
+            .as_ref()
+            .is_some_and(|one| one.number == live.number)
+        {
             return;
         }
         let point = words::point_of(&live);

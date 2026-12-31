@@ -14,26 +14,29 @@ mod terminal;
 
 use std::{
     net::IpAddr,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
     time::Duration,
 };
 
-use murmur_core::{Diagnostic, Label, MachineId, command_problem};
+use murmur_core::{Diagnostic, Label, MachineId};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{
-    Activity, Area, Change, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
-    PeerSshReply, PeerWork, PeerWorkReply, ProofProblem, RUN_WAIT_MILLIS, Ran, Refused, Reply,
-    SshAsk, SshInfo, SshProblem, TerminalAsk, TerminalReply, WorkAnswer, WorkRefusal,
+    Activity, Area, Change, EntryId, Knows, PeerAnswer, PeerAsked, PeerSsh, PeerSshReply, PeerWork,
+    PeerWorkReply, RUN_WAIT_MILLIS, Ran, Reply, SshAsk, SshInfo, SshProblem, WorkAnswer,
+    WorkRefusal,
 };
 use tokio::time::{Instant, timeout_at};
 
-pub(crate) use self::access::{allow, forbid};
 #[cfg(unix)]
 pub use self::pty::enter;
 use self::server::Place;
+pub(crate) use self::{
+    access::{allow, forbid},
+    run::{announce, complete},
+};
 use crate::{
-    DaemonError, Network, WorkError, changes,
+    Config, DaemonError, Network, WorkError,
     clients::By,
     house::House,
     hub::{Hub, lock},
@@ -71,8 +74,9 @@ impl State {
     }
 
     /// Which program begins a terminal, and how long one waits for a page that is away.
-    pub(crate) fn offer_terminals(&self, helper: Option<PathBuf>, away: Duration) {
-        self.terminals.set(helper, away);
+    pub(crate) fn offer_terminals(&self, config: &Config) {
+        let away = config.timing.terminal_away;
+        self.terminals.set(config.terminal.clone(), away);
     }
 
     fn place(&self) -> Option<Place> {
@@ -245,30 +249,9 @@ pub(crate) async fn handle(
                 return Err(SshProblem::NotThePage.into());
             }
             let there = find(hub, &machine)?;
-            let reply = show_terminal(hub, &there, act, by).await?;
+            let reply = terminal::show(hub, &there, act, by).await?;
             Ok(Reply::Terminal(reply))
         }
-    }
-}
-
-async fn show_terminal(
-    hub: &Arc<Hub>,
-    there: &There,
-    act: TerminalAsk,
-    by: &By,
-) -> Result<TerminalReply, DaemonError> {
-    if there.is_here(hub) {
-        return terminal::carry_out(hub, hub.key.id(), act, Shown::Here(by)).await;
-    }
-    let needs_pin = act.needs_pin();
-    let ask = PeerSsh::Terminal(act);
-    let reply = match needs_pin {
-        true => there.prove(hub, ask, by).await?,
-        false => there.ask(hub, ask).await?,
-    };
-    match reply {
-        PeerSshReply::Terminal(reply) => Ok(reply),
-        _ => Err(NetError::Incompatible.into()),
     }
 }
 
@@ -326,78 +309,6 @@ pub(crate) async fn carry_out(
         }
     }
     Ok(PeerSshReply::Done)
-}
-
-/// Adds to a wish what only the other machine knows, before the Human is asked. Every
-/// other change stays as it is.
-pub(crate) async fn complete(hub: &Hub, change: NamedChange) -> Result<NamedChange, DaemonError> {
-    let Change::Run {
-        machine,
-        command,
-        folder,
-        ..
-    } = change
-    else {
-        return Ok(change);
-    };
-    let texts = [Some(&command), folder.as_ref()];
-    if let Some(why) = texts
-        .into_iter()
-        .flatten()
-        .find_map(|text| command_problem(text))
-    {
-        return Err(SshProblem::Command(why.into()).into());
-    }
-    let info = find(hub, &machine)?.look(hub).await?;
-    let name = machine.to_string();
-    if !info.allowed {
-        return Err(SshProblem::NotAllowed(name).into());
-    }
-    if info.is_paused {
-        return Err(ProofProblem::Paused(name).into());
-    }
-    Ok(Change::Run {
-        machine,
-        command,
-        folder,
-        user: info.user,
-    })
-}
-
-/// Before the Human's yes is written down: the machine that is to run the command
-/// checks the PIN and waits for that yes. Nothing happens for any other change.
-pub(crate) async fn announce(
-    hub: &Arc<Hub>,
-    by: &By,
-    id: EntryId,
-    seen: &str,
-) -> Result<(), DaemonError> {
-    let found = hub.with(|active| {
-        let engine = &active.engine;
-        let Ok(change) = engine.change_asked(id) else {
-            // `changes` says why.
-            return Ok(None);
-        };
-        let Change::Run { machine, .. } = &change else {
-            return Ok(None);
-        };
-        let outcome = engine.preview(&change)?;
-        changes::check_yes(engine, by, &outcome)?;
-        if outcome.seen != seen {
-            return Err(Refused::ChangeOutdated.into());
-        }
-        Ok::<_, DaemonError>(Some((*machine, change.clone())))
-    })?;
-    let Some((machine, change)) = found else {
-        return Ok(());
-    };
-    let name = hub.machine_name(machine).ok_or(DaemonError::NoRoom)?;
-    let there = There { id: machine, name };
-    if there.is_here(hub) {
-        return run::prepare(hub, (id, change), Shown::Here(by)).await;
-    }
-    let ask = PeerSsh::Run { id, change };
-    there.prove(hub, ask, by).await.map(|_| ())
 }
 
 /// What came of a command that an agent of this machine asked for.

@@ -2,11 +2,11 @@
 //! pieces needed to run the page against it.
 #![allow(dead_code)]
 
+pub mod afar;
 pub mod board;
 pub mod cards;
 pub mod data;
 mod guard;
-pub mod afar;
 pub mod guided;
 pub mod http;
 pub mod inbox;
@@ -51,7 +51,6 @@ pub struct World {
     /// The other rooms of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
     pub work: work::Work,
-    pub gauges: machines::Gauges,
     /// The password and the PIN that new rooms can take.
     pub defaults: (Option<Secret>, Option<Secret>),
     pub router: router::Router,
@@ -189,12 +188,12 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::Control(_) | Request::Start(_) | Request::Ssh(_) => {
             world.asked.push(request.clone());
-            return permits::reply(&mut world.permits, &mut world.gauges, &mut world.status, request);
+            return permits::reply(&mut world.permits, &mut world.status, request);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
-        Request::Machine(ask) => return machines::about(&mut world.gauges, ask),
+        Request::Machine(ask) => return machines::about(&mut world.permits.gauges, ask),
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());

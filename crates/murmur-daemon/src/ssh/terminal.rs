@@ -13,18 +13,20 @@ use std::{
 };
 
 use murmur_core::MachineId;
+use murmur_net::NetError;
 use murmur_proto::{
-    Area, SshProblem, TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS,
-    TerminalAsk, TerminalReply, TerminalSaid,
+    Area, PeerSsh, PeerSshReply, SshProblem, TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED,
+    TERMINAL_WAIT_MILLIS, TerminalAsk, TerminalReply, TerminalSaid,
 };
 use tokio::{
     sync::watch,
     time::{Instant, sleep, timeout},
 };
 
-use super::{pty::Pty, server};
+use super::{There, pty::Pty, server};
 use crate::{
     DaemonError,
+    clients::By,
     hub::{Hub, lock},
     human::{self, Shown},
     start::letters,
@@ -160,6 +162,28 @@ impl Terminals {
         let mut open = lock(&self.open);
         open.retain(|_, one| lock(&one.seen).elapsed() < away && one.began.elapsed() < LONGEST);
         !open.is_empty()
+    }
+}
+
+/// What the page asks, on its way to the machine of the terminal.
+pub(super) async fn show(
+    hub: &Arc<Hub>,
+    there: &There,
+    act: TerminalAsk,
+    by: &By,
+) -> Result<TerminalReply, DaemonError> {
+    if there.is_here(hub) {
+        return carry_out(hub, hub.key.id(), act, Shown::Here(by)).await;
+    }
+    let needs_pin = act.needs_pin();
+    let ask = PeerSsh::Terminal(act);
+    let reply = match needs_pin {
+        true => there.prove(hub, ask, by).await?,
+        false => there.ask(hub, ask).await?,
+    };
+    match reply {
+        PeerSshReply::Terminal(reply) => Ok(reply),
+        _ => Err(NetError::Incompatible.into()),
     }
 }
 

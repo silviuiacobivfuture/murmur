@@ -147,7 +147,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
 #[test]
 fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.act("More for desk", "Rename");
     stage.ctrl(Key::A);
     stage.write("laptop");

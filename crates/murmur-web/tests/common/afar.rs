@@ -77,7 +77,8 @@ impl Settings {
     fn of(&mut self, name: &Label, open: impl Fn(Area) -> Allowed) -> &mut MachineSettings {
         let new = fresh(name, &open);
         let now = self.0.entry(name.clone()).or_insert(new);
-        (now.control, now.starts, now.ssh) = (open(Area::Control), open(Area::Starts), open(Area::Ssh));
+        (now.control, now.starts, now.ssh) =
+            (open(Area::Control), open(Area::Starts), open(Area::Ssh));
         now
     }
 }

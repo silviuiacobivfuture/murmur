@@ -1,13 +1,13 @@
 //! What can be set for one machine, and when it warns.
 
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{Align, Label, Layout, RichText, Ui, vec2};
 use murmur_proto::{MachineAsk, MachineInfo, MachineTopic, Request, WarningLimits};
 
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, segmented},
+    kit::{self, Button, segmented},
     machines::words::percent,
     text,
     theme::{self, Tone},
@@ -42,13 +42,13 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     {
         kit::note(ui, room_people::in_rooms(status));
     }
+    super::afar_more::waiting(app, ui, machine);
     let known = app.gauges(machine.id).filter(|one| one.failure.is_none());
     if app.silent(machine).is_none()
         && let Some(limits) = known.and_then(|known| known.limits.clone())
     {
         warn(app, ui, machine, &limits);
     }
-    super::afar_more::waiting(app, ui, machine);
     if app.silent(machine).is_none() {
         super::afar::show(app, ui, machine);
     }
@@ -107,17 +107,22 @@ pub(super) fn choice<T: Copy + PartialEq>(
     options: &[(T, impl AsRef<str>)],
     now: T,
 ) -> Option<T> {
-    let options: Vec<_> = options.iter().map(|(one, name)| (*one, name.as_ref())).collect();
+    let options: Vec<_> = options
+        .iter()
+        .map(|(one, name)| (*one, name.as_ref()))
+        .collect();
     let words = |ui: &mut Ui| words(ui, name, about);
     ui.push_id(name, |ui| {
         if ui.available_width() < NARROW {
             words(ui);
-            return segmented(ui, &options, Some(now));
+            let chosen = segmented(ui, &options, Some(now));
+            ui.add_space(8.0);
+            return chosen;
         }
         kit::line(ui, 56.0, |ui| {
             let width = ui.available_width();
             let down = Layout::left_to_right(Align::Center);
-            let left = eframe::egui::vec2(width - 280.0, 40.0);
+            let left = vec2(width - 280.0, 40.0);
             ui.allocate_ui_with_layout(left, down, |ui| {
                 ui.set_width(left.x);
                 words(ui);
@@ -133,27 +138,76 @@ fn words(ui: &mut Ui, name: &str, about: &str) {
         ui.spacing_mut().item_spacing.y = 0.0;
         kit::text(ui, name, theme::medium(theme::BODY), None);
         let soft = theme::Palette::of(ui).soft;
-        let about = RichText::new(about).font(theme::regular(theme::SMALL)).color(soft);
+        let about = RichText::new(about)
+            .font(theme::regular(theme::SMALL))
+            .color(soft);
         ui.add(Label::new(about).wrap());
     });
 }
 
-/// A setting with what can be done to it at the right, or below on a phone.
+/// The room for one short button on a phone.
+const BUTTON: f32 = 100.0;
+
+/// A setting with a short button at the right.
 pub(super) fn row<T>(ui: &mut Ui, name: &str, about: &str, end: impl FnOnce(&mut Ui) -> T) -> T {
+    if ui.available_width() >= NARROW {
+        return ui.push_id(name, |ui| wide(ui, name, about, end)).inner;
+    }
     ui.push_id(name, |ui| {
-        if ui.available_width() < NARROW {
-            words(ui, name, about);
-            return ui.horizontal(end).inner;
-        }
-        kit::line(ui, 56.0, |ui| {
-            kit::right(ui, |ui| {
-                let made = end(ui);
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    words(ui, name, about);
-                });
-                made
-            })
+        ui.horizontal(|ui| {
+            let size = vec2(ui.available_width() - BUTTON, theme::control(ui));
+            let down = Layout::top_down(Align::Min);
+            ui.allocate_ui_with_layout(size, down, |ui| {
+                ui.set_width(size.x);
+                words(ui, name, about);
+            });
+            kit::right(ui, end)
         })
     })
     .inner
+    .inner
+}
+
+/// A setting with several buttons at the right, or below it on a phone. The first is
+/// the last in the line, where the eye ends. Each has its word and its full name.
+pub(super) fn buttons(
+    ui: &mut Ui,
+    name: &str,
+    about: &str,
+    all: &[(&str, String)],
+) -> Option<usize> {
+    let mut pressed = None;
+    let mut add = |ui: &mut Ui, index: usize| {
+        let (word, named) = &all[index];
+        let button = Button::new(word).named(named).tip(named);
+        if ui.add(button).clicked() {
+            pressed = Some(index);
+        }
+    };
+    ui.push_id(name, |ui| {
+        if ui.available_width() < NARROW {
+            words(ui, name, about);
+            ui.horizontal(|ui| (0..all.len()).rev().for_each(|index| add(ui, index)));
+            ui.add_space(8.0);
+            return;
+        }
+        wide(ui, name, about, |ui| {
+            (0..all.len()).for_each(|index| add(ui, index));
+        });
+    });
+    pressed
+}
+
+fn wide<T>(ui: &mut Ui, name: &str, about: &str, end: impl FnOnce(&mut Ui) -> T) -> T {
+    kit::line(ui, 56.0, |ui| {
+        kit::right(ui, |ui| {
+            let made = end(ui);
+            let left = vec2(ui.available_width(), 40.0);
+            ui.allocate_ui_with_layout(left, Layout::left_to_right(Align::Center), |ui| {
+                ui.set_width(left.x);
+                words(ui, name, about);
+            });
+            made
+        })
+    })
 }

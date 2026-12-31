@@ -1,9 +1,7 @@
 //! The machines, the page of one with a scan and its settings, and what is asked before
 //! something changes, for a comparison with the page.
 
-use eframe::egui;
-use egui_kittest::kittest::Queryable;
-use murmur_proto::{Request, WaitingChange};
+use eframe::egui::{self, Key};
 
 use super::{
     Shots, open,
@@ -37,19 +35,10 @@ pub fn all(shots: &Shots) {
 fn state() -> State {
     let mut state = data::busy();
     assert!(board::play("tasks", &mut state.status));
-    state.status.offers_permits = true;
+    assert!(board::play("afar", &mut state.status));
     for machine in &mut state.status.machines {
         machine.online = machine.name.as_str() != "laptop";
     }
-    state.status.waiting = vec![WaitingChange {
-        id: "0a".into(),
-        machine: "desk".parse().unwrap(),
-        room: None,
-        change: Request::SetFastSending { enabled: true },
-        since: data::now() - 7_200_000,
-        needs_pin: false,
-        problem: None,
-    }];
     state
 }
 
@@ -65,6 +54,7 @@ fn page(shots: &Shots, stage: &mut Stage, end: &str) {
     shots.save(stage, &format!("page-{end}"));
     stage.machine("build-box");
     stage.wait_for("What your other machines may do here");
+    stage.wait_for("0 to 100 %");
     shots.save(stage, &format!("other-{end}"));
     stage.machine("laptop");
     shots.save(stage, &format!("offline-{end}"));
@@ -75,12 +65,11 @@ fn sheets(shots: &Shots, stage: &mut Stage, end: &str) {
     stage.wait_for("Check and repair");
     for (name, title, picture) in [
         ("Restart murmur", "Restart murmur on desk?", "sure"),
-        ("Change: Keeps", "What desk keeps", "edit"),
+        ("Change: History", "What desk keeps", "edit"),
     ] {
         stage.reach(name);
         stage.wait_for(title);
         shots.save(stage, &format!("{picture}-{end}"));
-        stage.window.get_all_by_label("Cancel").last().unwrap().click();
-        stage.settle();
+        stage.key(Key::Escape);
     }
 }

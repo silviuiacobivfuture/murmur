@@ -133,7 +133,7 @@ function wayTo(id, known, found) {
   const go = (under) => showDisk(id, found.place, under);
   const steps = [found.place, ...known.under];
   return h('nav', { key: 'way', class: 'line wraps disk-way', 'aria-label': 'Where you are on the disk' }, steps.map((name, index) => (index === steps.length - 1
-    ? h('span', { class: 'medium cut', 'aria-current': 'location' }, oneLine(name, 60))
+    ? h('span', { class: 'medium cut', 'aria-current': 'location' }, index ? oneLine(name, 60) : `What is on ${oneLine(name, 60)}`)
     : [button(oneLine(name, 40), () => go(known.under.slice(0, index)), { id: `way-${index}`, class: 'button', blocked: blocked() }), icon('CARET_RIGHT', 14)])));
 }
 
@@ -145,7 +145,7 @@ function partRow(id, known, found, part, index, all) {
     h('span', { class: 'lines grow' }, word(oneLine(part.name, 120), 'medium'), h('span', { class: 'small soft cut' }, about),
       h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { css: { width: `${(share * 100).toFixed(1)}%` } }))),
     h('span', { class: 'lines ends-at' }, h('span', { class: 'medium' }, size(part.size)), h('span', { class: 'small soft' }, share < 0.01 ? 'under 1 %' : `${Math.round(share * 100)} %`))];
-  if (!canOpen(part)) return h('div', { key: part.name, class: 'row bleed' }, inside);
+  if (!canOpen(part)) return h('div', { key: part.name, class: 'row bleed' }, inside, h('span', { css: { width: '20px' }, 'aria-hidden': 'true' }));
   return row({ key: part.name, height: null, bleed: true, leads: true, 'data-item': '', name: `Open ${oneLine(part.name, 120)}, ${size(part.size)}, ${about}` }, open, inside);
 }
 
@@ -200,7 +200,7 @@ function diskPart(machine) {
       known.diskFailure = null;
       showDisk(id);
     }, { id: 'disk-again' }))),
-    found ? foundParts(id, known, found) : !running && !diskFailure && h('div', { key: 'none', class: 'lines' }, note('A scan shows what fills the disk. It reads names and sizes only, and can take some minutes.'),
+    found ? foundParts(id, known, found) : !running && !diskFailure && h('div', { key: 'none', class: 'block' }, note('A scan shows what fills the disk. It reads names and sizes only, and can take some minutes.'),
       line(button('Scan the disk with your files', scan(null), { id: 'scan', icon: 'MAGNIFYING_GLASS', look: 'primary', blocked: blocked() || (known.diskBusy ? 'Wait a moment' : null) }))),
     found && !running && line(button('Scan again', scan(found.place), { id: 'scan-again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })),
   ];

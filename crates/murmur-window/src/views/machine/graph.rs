@@ -2,8 +2,8 @@
 //! what it was at each moment.
 
 use eframe::egui::{
-    Align, Color32, EventFilter, Key, Layout, Mesh, Pos2, Rect, Sense, Shape,
-    Stroke, Ui, WidgetInfo, epaint::PathShape, pos2, vec2,
+    Align, Color32, EventFilter, Key, Layout, Mesh, Pos2, Rect, Sense, Shape, Stroke, Ui,
+    WidgetInfo, epaint::PathShape, pos2, vec2,
 };
 use jiff::{Timestamp, tz::TimeZone};
 use murmur_proto::{Live, Point};
@@ -41,12 +41,7 @@ pub(super) fn exact(millis: u64) -> String {
     time(millis, "%H:%M:%S")
 }
 
-pub(super) fn show(
-    ui: &mut Ui,
-    (live, known): (&Live, &Gauges),
-    is_old: bool,
-    look: &mut Look,
-) {
+pub(super) fn show(ui: &mut Ui, (live, known): (&Live, &Gauges), is_old: bool, look: &mut Look) {
     let metric = look.metric;
     let name = metric.name(Some(live));
     let choose = |ui: &mut Ui, look: &mut Look| {
@@ -89,17 +84,28 @@ pub(super) fn show(
     let mut seen: Vec<Seen> = told.collect();
     let (Some(first), Some(last)) = (seen.first().copied(), seen.last().copied()) else {
         let now = metric.now(live, known);
-        let words = "There is no history yet. murmur adds a value each minute.";
-        kit::note(ui, if now.is_missing { &now.about } else { words });
+        if now.is_missing {
+            kit::note(ui, &now.about);
+        } else if is_day && known.points.is_none() {
+            kit::loading(ui, "Asking the machine");
+        } else {
+            let words = "There is no history yet. murmur adds a value each minute.";
+            kit::note(ui, words);
+        }
         return;
     };
     let to = last.0;
     let from = match is_day {
         true => first.0.min(to.saturating_sub(HOUR)),
-        false => first.0.min(to.saturating_sub(MINUTE / 2)).max(to.saturating_sub(5 * MINUTE)),
+        false => first
+            .0
+            .min(to.saturating_sub(MINUTE / 2))
+            .max(to.saturating_sub(5 * MINUTE)),
     };
     seen.retain(|(at, ..)| *at >= from);
-    let most = seen.iter().map(|(_, one, other)| one.max(other.unwrap_or(0.0)));
+    let most = seen
+        .iter()
+        .map(|(_, one, other)| one.max(other.unwrap_or(0.0)));
     let top = metric.top(Some(live), most.fold(0.0, f64::max));
     let limit = metric.limit(known);
     let words = |(_, first, second): &Seen| match (metric.lines(), second) {
@@ -112,12 +118,21 @@ pub(super) fn show(
         _ => metric.word(*first),
     };
     let clock = |at| time(at, if is_day { "%H:%M" } else { "%H:%M:%S" });
-    let index = look.chosen.and_then(|at| seen.iter().position(|one| one.0 == at));
+    let index = look
+        .chosen
+        .and_then(|at| seen.iter().position(|one| one.0 == at));
     let read = index.unwrap_or(seen.len() - 1);
     kit::line(ui, 24.0, |ui| {
         kit::text(ui, words(&seen[read]), theme::bold(theme::HEADING), None);
         let when = clock(seen[read].0);
-        kit::faint(ui, if index.is_some() { when } else { format!("Now, {when}") });
+        kit::faint(
+            ui,
+            if index.is_some() {
+                when
+            } else {
+                format!("Now, {when}")
+            },
+        );
     });
     if let Some(names) = metric.lines() {
         legend(ui, names);
@@ -147,7 +162,9 @@ pub(super) fn show(
         ui.painter().vline(x, rect.y_range(), stroke);
     }
     let pointer = response.hover_pos().or(response.interact_pointer_pos());
-    if let Some(at) = pointer.filter(|_| response.hovered() || response.dragged() || response.clicked()) {
+    if let Some(at) =
+        pointer.filter(|_| response.hovered() || response.dragged() || response.clicked())
+    {
         let share = f64::from(((at.x - rect.left()) / rect.width()).clamp(0.0, 1.0));
         let at = from + ((field.to - from) as f64 * share) as u64;
         let near = seen.iter().min_by_key(|one| one.0.abs_diff(at));
@@ -159,7 +176,14 @@ pub(super) fn show(
     }
     let around = response.clone().with_new_rect(rect.expand(4.0));
     kit::focus_ring(ui, &around, 4);
-    ends(ui, [&clock(from), &format!("0 to {}", metric.word(top)), &clock(to)]);
+    ends(
+        ui,
+        [
+            &clock(from),
+            &format!("0 to {}", metric.word(top)),
+            &clock(to),
+        ],
+    );
     if let Some((_, words)) = limit {
         kit::line(ui, 18.0, |ui| {
             mark(ui, Palette::of(ui).soft, true);
@@ -287,7 +311,12 @@ impl Field {
         if let Some(limit) = limit {
             let y = self.place(self.from, limit).y;
             let ends = [pos2(self.rect.left(), y), pos2(self.rect.right(), y)];
-            painter.extend(Shape::dashed_line(&ends, Stroke::new(1.5, p.soft), 3.0, 5.0));
+            painter.extend(Shape::dashed_line(
+                &ends,
+                Stroke::new(1.5, p.soft),
+                3.0,
+                5.0,
+            ));
         }
         let second = seen.iter().filter_map(|one| Some((one.0, one.2?)));
         for part in self.parts(second) {

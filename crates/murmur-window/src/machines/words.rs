@@ -23,7 +23,9 @@ pub fn speed(bytes: u64) -> String {
 pub fn per_mille(part: u64, all: u64) -> u16 {
     match all {
         0 => 0,
-        _ => (part as f64 / all as f64 * 1000.0).round().clamp(0.0, 1000.0) as u16,
+        _ => (part as f64 / all as f64 * 1000.0)
+            .round()
+            .clamp(0.0, 1000.0) as u16,
     }
 }
 

@@ -5,13 +5,12 @@
 use eframe::egui::Ui;
 use murmur_core::Popups;
 use murmur_proto::{
-    Allowed, Area, ControlAsk, LocalAsk, MachineInfo, MachineSettings, Request, RouteAsk,
-    UpdateAsk,
+    Allowed, Area, ControlAsk, LocalAsk, MachineInfo, MachineSettings, Request, RouteAsk, UpdateAsk,
 };
 
 use super::{
     afar_more::{desktop, nets, rooms},
-    settings::{choice, row},
+    settings::{buttons, choice, row},
     title,
 };
 use crate::{
@@ -29,6 +28,7 @@ use crate::{
     },
     text,
     theme::Tone,
+    views::machines::NARROW,
 };
 
 /// What the Human pressed.
@@ -240,11 +240,11 @@ fn kept(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
         None => format!("all {what}"),
     };
     let about = format!(
-        "{} for each agent, and {}",
+        "Keeps {} for each agent, and {}",
         of(limits.messages, "messages"),
         of(limits.clips, "clips")
     );
-    if change(ui, "Keeps", &about, "Change") {
+    if change(ui, "History", &about, "Change") {
         wish = Some(Wish::Edit(What::History(limits)));
     }
     let used = text::size(now.storage.received);
@@ -258,34 +258,42 @@ fn kept(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
     ] {
         let name = format!("Default {} for new rooms", kept.word());
         let about = if is_set { "Set" } else { "Not set" };
-        row(ui, &name, about, |ui| {
-            let word = if is_set { "Change" } else { "Set" };
-            let named = format!("{word}: {name}");
-            if ui.add(Button::new(word).named(&named)).clicked() {
-                wish = Some(Wish::Edit(What::Default(kept, is_set)));
-            }
-            let named = format!("Remove: {name}");
-            if is_set && ui.add(Button::new("Remove").named(&named)).clicked() {
-                wish = Some(Wish::Edit(What::RemoveDefault(kept)));
-            }
-        });
+        let word = if is_set { "Change" } else { "Set" };
+        let all = [
+            (word, format!("{word}: {name}")),
+            ("Remove", format!("Remove: {name}")),
+        ];
+        let shown = if is_set { &all[..] } else { &all[..1] };
+        match buttons(ui, &name, about, shown) {
+            Some(0) => wish = Some(Wish::Edit(What::Default(kept, is_set))),
+            Some(_) => wish = Some(Wish::Edit(What::RemoveDefault(kept))),
+            None => {}
+        }
     }
     wish
 }
 
 fn repair(ui: &mut Ui) -> Option<Wish> {
     let mut wish = None;
-    ui.horizontal_wrapped(|ui| {
-        for (word, ask, done) in [
-            ("Look for problems", LocalAsk::Check, "Checked"),
-            ("Repair", LocalAsk::Repair, "Repaired what needs no answer"),
-            ("Restart murmur", LocalAsk::Restart, "murmur starts again"),
-            ("Version before", LocalAsk::Rollback, "Going back"),
-        ] {
-            if ui.add(Button::new(word)).clicked() {
-                wish = Some(Wish::Set(Request::Local(ask), done));
+    let all = [
+        ("Look for problems", LocalAsk::Check, "Checked"),
+        ("Repair", LocalAsk::Repair, "Repaired what needs no answer"),
+        ("Restart murmur", LocalAsk::Restart, "murmur starts again"),
+        ("Version before", LocalAsk::Rollback, "Going back"),
+    ];
+    let beside = if ui.available_width() < NARROW {
+        2
+    } else {
+        all.len()
+    };
+    for some in all.chunks(beside) {
+        ui.horizontal(|ui| {
+            for (word, ask, done) in some {
+                if ui.add(Button::new(word)).clicked() {
+                    wish = Some(Wish::Set(Request::Local(ask.clone()), done));
+                }
             }
-        }
-    });
+        });
+    }
     wish
 }

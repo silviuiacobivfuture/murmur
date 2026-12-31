@@ -1,7 +1,7 @@
 //! Once, when it is time: may the other machines of the Human work on this one? The one yes
 //! is on the sheet, and "Not now" ends the question for good.
 
-use eframe::egui::Ui;
+use eframe::egui::{Label, RichText, Ui};
 use murmur_proto::{Area, ControlAsk, Request};
 
 use super::home;
@@ -23,8 +23,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let blocked = app.model.blocked();
     kit::line(ui, 24.0, |ui| {
         kit::icon(ui, icons::LOCK_OPEN, theme::ICON_LIST, Tone::Accent);
-        let title = "Work on this machine from your other ones?";
-        kit::text(ui, title, theme::medium(theme::BODY), None);
+        let title = RichText::new("Work here from your other machines?");
+        ui.add(Label::new(title.font(theme::medium(theme::BODY))).wrap());
     });
     kit::note(
         ui,

@@ -13,6 +13,8 @@
 .ends-at { text-align: right; }
 .lines.ends-at { flex: none; min-width: 5.5em; }
 .setting { min-height: 56px; }
+.afar { margin-top: var(--s4); }
+.afar > h3 { margin-top: var(--s4); }
 
 .gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s2); margin: 0 -8px; }
 .gauge-tab { position: relative; display: flex; align-items: center; gap: var(--s3); min-width: 0; min-height: 84px; padding: var(--s2); border-radius: var(--r1); }

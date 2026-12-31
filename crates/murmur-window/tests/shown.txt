@@ -88,7 +88,6 @@ machines | Offline
 machine | More for 
 machine | Offline
 machine | Agents and programs
-machine | What it is
 machine | Receive policy
 machine | for agents without their own
 machine | Offline. Changes apply when it is back

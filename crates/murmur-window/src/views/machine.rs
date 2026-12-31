@@ -45,6 +45,20 @@ const fn part(id: &'static str, glyph: &'static str, title: &'static str) -> Par
     }
 }
 
+/// Those that a machine has which tells nothing now. Why is said once, in the first one.
+const QUIET: [Part<'static>; 3] = [
+    part("load", icons::LIGHTNING, "Load"),
+    part("agents", icons::ROBOT, "Agents and programs"),
+    part("settings", icons::GEAR, "Settings"),
+];
+
+fn tells(app: &App, machine: &MachineInfo) -> bool {
+    let known = app.gauges(machine.id);
+    let is_failed = known.is_some_and(|known| known.failure.is_some());
+    let has_values = known.is_some_and(|known| known.live.is_some());
+    has_values || app.silent(machine).is_none() && !is_failed
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let open = app.machines.open.and_then(|id| app.model.machine(id));
     let Some(machine) = open.cloned() else {
@@ -73,7 +87,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     }
     let name = page_name(&machine);
-    kit::sections(ui, &name, &PARTS, |ui, part| {
+    let is_told = tells(app, &machine);
+    let parts: &[Part] = if is_told { &PARTS } else { &QUIET };
+    kit::sections(ui, &name, parts, |ui, part| {
         ui.spacing_mut().item_spacing.y = 8.0;
         match part {
             "load" => load::show(app, ui, &machine),
@@ -104,7 +120,7 @@ fn head(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
         };
         kit::right(ui, |ui| {
             machines::machine_menu(app, ui, machine);
-            if machine.online && !machine.is_foreign {
+            if machine.online && !machine.is_foreign && tells(app, machine) {
                 let mut button = Button::new("Terminal").icon(icons::KEYBOARD);
                 if theme::is_small(ui) {
                     button = button.icon_only().tip("Terminal");
@@ -172,7 +188,10 @@ fn silent(app: &mut App, ui: &mut Ui, machine: &MachineInfo) -> bool {
     };
     if failure.code == "machine.outdated" {
         kit::badge(ui, icons::WARNING, "Needs a newer murmur", Tone::Warn);
-        let words = format!("murmur on {} is too old to tell about itself.", machine.name);
+        let words = format!(
+            "murmur on {} is too old to tell about itself.",
+            machine.name
+        );
         kit::note(ui, words);
         fleet::update_button(app, ui, machine);
         return true;

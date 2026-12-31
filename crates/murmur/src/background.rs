@@ -152,6 +152,20 @@ fn shown(environment: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Before there is any thread: a terminal of the page needs a program that takes it and
+/// becomes the shell. Returns if this murmur was started for something else.
+#[cfg(unix)]
+pub fn become_shell(arguments: &[String]) {
+    let [_, helper, shell] = arguments else {
+        return;
+    };
+    if helper == murmur_daemon::TERMINAL_HELPER {
+        let error = murmur_daemon::enter_terminal(shell.as_ref());
+        eprintln!("murmur could not start {shell}: {error}");
+        std::process::exit(exit::FAILED.into());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

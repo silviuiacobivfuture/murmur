@@ -4,18 +4,18 @@
 use murmur_core::Label;
 use murmur_proto::{
     Allowed, Area, ControlAsk, ControlReply, Failure, Permit, Permits, Permitted, Reply, Request,
-    Status,
+    SshAsk, SshInfo, Status, TerminalAsk, TerminalReply, TerminalSaid,
 };
 
-use super::{
-    afar,
-    machines::{self, Gauges},
-};
+use super::{afar, machines::Gauges};
 
 /// What the Human allowed, by the name of the machine.
 pub struct Open {
     parts: Vec<(String, Area)>,
     settings: afar::Settings,
+    /// What the machines say about themselves.
+    pub gauges: Gauges,
+    terminal: String,
 }
 
 impl Default for Open {
@@ -23,6 +23,8 @@ impl Default for Open {
         Self {
             parts: vec![("build-box".into(), Area::Ssh)],
             settings: Default::default(),
+            gauges: Default::default(),
+            terminal: String::new(),
         }
     }
 }
@@ -42,15 +44,10 @@ fn failed(code: &str, message: &str) -> Reply {
     })
 }
 
-pub fn reply(
-    open: &mut Open,
-    gauges: &mut Gauges,
-    status: &mut Status,
-    request: &Request,
-) -> Reply {
+pub fn reply(open: &mut Open, status: &mut Status, request: &Request) -> Reply {
     match request {
         Request::Control(ask) => answer(open, status, ask),
-        Request::Ssh(ask) => machines::ssh(gauges, open, ask),
+        Request::Ssh(ask) => ssh(open, ask),
         _ => Reply::Control(ControlReply::Warns { lines: vec![] }),
     }
 }
@@ -130,4 +127,57 @@ pub fn answer(open: &mut Open, status: &mut Status, ask: &ControlAsk) -> Reply {
         }
     };
     Reply::Control(reply)
+}
+
+const HELLO: &str = "\x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m$ ls --color\r\n\
+    \x1b[1;34mcrates\x1b[0m  \x1b[1;34mdocs\x1b[0m  Cargo.toml  \x1b[1;32mbuild.sh\x1b[0m  README.md\r\n\
+    \x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m$ git status -sb\r\n\
+    ## \x1b[32mnext\x1b[m...\x1b[31morigin/next\x1b[m\r\n \x1b[31mM\x1b[m crates/api/src/routes.rs\r\n\
+    \x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m$ ";
+
+fn ssh(open: &mut Open, ask: &SshAsk) -> Reply {
+    match ask {
+        SshAsk::Look { machine } => {
+            let is_mac = machine.as_str() == "laptop";
+            Reply::Ssh(SshInfo {
+                machine: machine.clone(),
+                address: None,
+                user: "ann".into(),
+                port: 22,
+                host_keys: Vec::new(),
+                server: (!is_mac).then(|| "OpenSSH_10.2".into()),
+                system: if is_mac { "macos" } else { "linux" }.into(),
+                allowed: open.is_open(machine, Area::Ssh),
+                is_paused: false,
+                problem: None,
+            })
+        }
+        SshAsk::Terminal { act, .. } => Reply::Terminal(terminal(&mut open.terminal, act)),
+        _ => Reply::Done,
+    }
+}
+
+/// It writes back what is typed, as a shell does.
+fn terminal(said: &mut String, act: &TerminalAsk) -> TerminalReply {
+    match act {
+        TerminalAsk::Open { .. } => {
+            *said = HELLO.into();
+            return TerminalReply::Opened {
+                id: "t".repeat(32),
+                user: "ann".into(),
+            };
+        }
+        TerminalAsk::Read { after, .. } => {
+            let from = (*after as usize).min(said.len());
+            return TerminalReply::Said(TerminalSaid {
+                text: said[from..].into(),
+                next: said.len() as u64,
+                ended: said.ends_with("exit\r\n$ "),
+                locked: false,
+            });
+        }
+        TerminalAsk::Write { text, .. } => *said += &text.replace('\r', "\r\n$ "),
+        _ => {}
+    }
+    TerminalReply::Done
 }

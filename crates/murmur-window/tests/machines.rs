@@ -20,6 +20,20 @@ fn state() -> State {
     state
 }
 
+/// With a PIN, which another machine wants to see.
+fn unlocked() -> Stage {
+    let mut state = state();
+    state.pin = Some("1234".into());
+    state.status.pin_set = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Machines");
+    stage.reach("Unlock");
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("Disk almost full");
+    stage
+}
+
 fn topics(stage: &Stage) -> Vec<MachineTopic> {
     let seen = stage.seen().into_iter();
     seen.filter_map(|one| match one {
@@ -67,8 +81,8 @@ fn changes(stage: &Stage) -> Vec<(Request, bool)> {
 fn the_list_says_what_needs_a_look_and_how_busy_each_is() {
     let mut stage = Stage::new(Some(state()), TALL);
     stage.view("Machines");
-    stage.wait_for("The disk / is almost full");
-    for one in ["CPU", "Memory", "Disk", "This machine"] {
+    stage.wait_for("Disk almost full");
+    for one in ["CPU", "Memory", "Disk", "this machine"] {
         assert!(stage.shows(one), "{one}");
     }
 }
@@ -106,7 +120,7 @@ fn the_page_shows_values_and_says_what_is_not_known() {
     }
     stage.machine("laptop");
     stage.wait_for("Processor");
-    assert!(stage.shows("none"));
+    assert!(stage.shows("macOS does not give"));
 }
 
 #[test]
@@ -140,7 +154,7 @@ fn a_disk_is_scanned_and_opened_level_by_level() {
 
 #[test]
 fn a_terminal_opens_there_and_is_forbidden_after_a_question() {
-    let mut stage = Stage::new(Some(state()), TALL);
+    let mut stage = unlocked();
     stage.machine("build-box");
     stage.wait_for("Open a terminal");
     stage.click("Open a terminal");
@@ -152,14 +166,17 @@ fn a_terminal_opens_there_and_is_forbidden_after_a_question() {
     assert!(permits(&stage).is_empty(), "it asks first");
     stage.click("Forbid");
     stage.wait_for("Not allowed yet");
-    assert_eq!(permits(&stage), [("build-box".into(), false, vec![Area::Ssh])]);
-    stage.reach("Allow");
+    assert_eq!(
+        permits(&stage),
+        [("build-box".into(), false, vec![Area::Ssh])]
+    );
+    stage.reach("Allow terminals");
     assert!(stage.shows("Allow your other machines to work on build-box?"));
 }
 
 #[test]
 fn another_machine_is_set_once_it_allows_that() {
-    let mut stage = Stage::new(Some(state()), TALL);
+    let mut stage = unlocked();
     stage.machine("laptop");
     stage.wait_for("What your other machines may do here");
     assert!(stage.shows("Default password for new rooms") && stage.shows("side-project"));
@@ -168,7 +185,12 @@ fn another_machine_is_set_once_it_allows_that() {
     assert!(stage.shows("Allow your other machines to work on laptop?"));
     stage.reach("Room password");
     stage.write("right");
-    stage.window.get_all_by_label("Allow").last().unwrap().click();
+    stage
+        .window
+        .get_all_by_label("Allow")
+        .last()
+        .unwrap()
+        .click();
     stage.wait_for("Your other machines can work on laptop");
     stage.wait_for("Forbid: Change its settings");
     stage.reach("With buttons");
@@ -199,13 +221,18 @@ fn what_ends_something_is_asked_twice() {
 fn a_limit_is_checked_before_it_is_sent() {
     let mut stage = Stage::new(Some(state()), TALL);
     stage.machine("desk");
-    stage.wait_for("Change: Keeps");
-    stage.reach("Change: Keeps");
+    stage.wait_for("Change: History");
+    stage.reach("Change: History");
     assert!(stage.shows("What desk keeps") && !enabled(&stage, "Change"));
     stage.reach("Newest clips");
     stage.ctrl(Key::A);
     stage.write("50");
-    stage.window.get_all_by_label("Change").last().unwrap().click();
+    stage
+        .window
+        .get_all_by_label("Change")
+        .last()
+        .unwrap()
+        .click();
     stage.wait_for("Limits changed on desk");
     assert!(stage.shows("the newest 50 clips"));
 }
@@ -216,10 +243,10 @@ fn the_offer_is_made_once() {
     state.status.offers_permits = true;
     let mut stage = Stage::new(Some(state), TALL);
     stage.view("Home");
-    assert!(stage.shows("Work on this machine from your other ones?"));
+    assert!(stage.shows("Work here from your other machines?"));
     stage.reach("Not now");
     stage.wait_for("Not asked again");
-    assert!(!stage.shows("Work on this machine from your other ones?"));
+    assert!(!stage.shows("Work here from your other machines?"));
     assert!(permits(&stage).is_empty());
 }
 

@@ -259,7 +259,7 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);

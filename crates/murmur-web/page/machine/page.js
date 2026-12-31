@@ -11,8 +11,10 @@ function machinePage() {
       column('machine', WIDEST, note(`Only ${otherOf(machine)} sees how busy this machine is.`), theirAgents(machine))];
   }
   const warned = known.warnings || [];
+  // Why most parts are empty is said once, in the first one.
+  const isQuiet = !known.live && noGauges(machine);
   return [
-    backHead(name, stateWords(machine), machine.online && button('Terminal', () => jumpTo('machine', 'terminal'), { icon: 'KEYBOARD', bareIcon: isPhone() }), machineMenu(machine)),
+    backHead(name, stateWords(machine), machine.online && !isQuiet && button('Terminal', () => jumpTo('machine', 'terminal'), { icon: 'KEYBOARD', bareIcon: isPhone() }), machineMenu(machine)),
     sections('machine', name, [
       ['load', 'LIGHTNING', 'Load', () => loadPart(machine, known, warned)],
       ['disk', 'STACK', 'Disk', () => gated(machine, () => diskPart(machine))],
@@ -20,7 +22,7 @@ function machinePage() {
       ['terminal', 'KEYBOARD', 'Terminal', () => gated(machine, () => terminalPart(machine))],
       ['about', 'DESKTOP', 'What it is', () => specsPart(machine, known)],
       ['settings', 'GEAR', 'Settings', () => settingsPart(machine, known)],
-    ]),
+    ].filter(([id]) => !isQuiet || ['load', 'agents', 'settings'].includes(id))),
   ];
 }
 
@@ -34,15 +36,15 @@ function noGauges(machine) {
   const { failure } = gaugesOf(hex(machine.id));
   const { name } = machine;
   switch (whyNoGauges(machine)) {
-    case 'locked': return h('div', { class: 'lines' }, badge('LOCK', 'Locked', 'plain'), note('Names of files and programs can say much, so this needs your PIN.'), line(button('Unlock', () => openOverlay(pinPrompt('unlock')), { icon: 'LOCK_OPEN', look: 'primary', blocked: blocked() })));
-    case 'no pin': return h('div', { class: 'lines' }, badge('LOCK_OPEN', 'No PIN', 'warn'), note('This page shows how busy a machine is only in a room with a PIN. In murmur on that machine you see it without one.'),
+    case 'locked': return h('div', { class: 'block' }, badge('LOCK', 'Locked', 'plain'), note('Names of files and programs can say much, so this needs your PIN.'), line(button('Unlock', () => openOverlay(pinPrompt('unlock')), { icon: 'LOCK_OPEN', look: 'primary', blocked: blocked() })));
+    case 'no pin': return h('div', { class: 'block' }, badge('LOCK_OPEN', 'No PIN', 'warn'), note('This page shows how busy a machine is only in a room with a PIN. In murmur on that machine you see it without one.'),
       line(button('Set a PIN', () => openOverlay(pinPrompt('set')), { icon: 'LOCK', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })));
-    case 'offline': return h('div', { class: 'lines' }, badge('WIFI_SLASH', 'Offline', 'plain'), note(`${name} cannot be reached now. Switch it on, and this page goes on by itself.`));
+    case 'offline': return h('div', { class: 'block' }, badge('WIFI_SLASH', 'Offline', 'plain'), note(`${name} cannot be reached now. Switch it on, and this page goes on by itself.`));
     default:
   }
   if (!failure) return null;
-  if (failure.code === 'machine.outdated') return h('div', { class: 'lines' }, badge('WARNING', 'Needs a newer murmur', 'warn'), note(`murmur on ${name} is too old to tell about itself.`), line(updateButton(machine)));
-  return h('div', { class: 'lines', role: 'alert' }, failureLines(failure), line(button('Try again', () => retryMachine(hex(machine.id)), { id: 'gauges-again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })));
+  if (failure.code === 'machine.outdated') return h('div', { class: 'block' }, badge('WARNING', 'Needs a newer murmur', 'warn'), note(`murmur on ${name} is too old to tell about itself.`), line(updateButton(machine)));
+  return h('div', { class: 'block', role: 'alert' }, failureLines(failure), line(button('Try again', () => retryMachine(hex(machine.id)), { id: 'gauges-again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })));
 }
 const gated = (machine, make) => noGauges(machine) || make();
 

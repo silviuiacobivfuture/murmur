@@ -95,7 +95,11 @@ fn act(app: &mut App, id: MachineId, place: Option<String>, wish: Wish) {
 fn bar(ui: &mut Ui, disk: &murmur_proto::Disk, scan: Option<Option<&str>>) -> bool {
     let mut is_pressed = false;
     let place = text::one_line(&disk.place, 80);
-    let height = if scan.is_some() { theme::control(ui) } else { 24.0 };
+    let height = if scan.is_some() {
+        theme::control(ui)
+    } else {
+        24.0
+    };
     ui.spacing_mut().item_spacing.y = 4.0;
     kit::line(ui, height, |ui| {
         kit::right(ui, |ui| {
@@ -131,7 +135,10 @@ fn scanning(ui: &mut Ui, running: &Progress, blocked: Option<&str>) -> Option<Wi
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    title(ui, &format!("Scanning {}", text::one_line(&running.place, 60)));
+                    title(
+                        ui,
+                        &format!("Scanning {}", text::one_line(&running.place, 60)),
+                    );
                     let of = running.of.map(|of| format!(" of {}", text::size(of)));
                     let words = format!(
                         "{} files, {}{} so far",

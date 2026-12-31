@@ -81,7 +81,7 @@ function graphOf(known, isOld) {
   const head = h('div', { class: 'line wraps graph-head' }, grow(h('h3', { class: 'medium' }, name)), metric.point && ranges);
   if (!metric.point) return h('div', { key: 'graph', class: 'graph' }, head, note('murmur keeps no history of this value.'));
   const told = points.filter((point) => metric.point(point) !== null && metric.point(point) !== undefined);
-  if (!told.length) return h('div', { key: 'graph', class: 'graph' }, head, note(metric.now(known).missing || 'There is no history yet. murmur adds a value each minute.'));
+  if (!told.length) return h('div', { key: 'graph', class: 'graph' }, head, note(metric.now(known).missing || (isDay && !known.points ? 'Asking the machine' : 'There is no history yet. murmur adds a value each minute.')));
   const from = isDay ? Math.min(told[0].at, told.at(-1).at - HOUR) : Math.max(told.at(-1).at - 5 * MINUTE, Math.min(told[0].at, told.at(-1).at - MINUTE / 2));
   const to = told.at(-1).at;
   const seen = told.filter(({ at: time }) => time >= from);

@@ -25,7 +25,7 @@ fn state(pin: Option<&str>) -> State {
 
 fn opened(state: State, machine: &str) -> Stage {
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Machines");
+    stage.machine(machine);
     stage.act(&format!("More for {machine}"), MENU);
     stage
 }

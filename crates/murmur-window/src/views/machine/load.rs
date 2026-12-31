@@ -4,8 +4,8 @@
 use std::f32::consts::PI;
 
 use eframe::egui::{
-    Color32, CornerRadius, Galley, Rect, Response, Role, Sense, Shape, Stroke, Ui,
-    WidgetInfo, epaint::PathShape, pos2, text::LayoutJob, vec2,
+    Color32, CornerRadius, Galley, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
+    epaint::PathShape, pos2, text::LayoutJob, vec2,
 };
 use murmur_proto::{Known, Live, MachineInfo};
 
@@ -128,10 +128,7 @@ fn gauge(
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(theme::RADIUS), fill);
     let side = if theme::is_small(ui) { 60.0 } else { 68.0 };
-    let middle = pos2(
-        rect.left() + kit::PADDING + side / 2.0,
-        rect.center().y,
-    );
+    let middle = pos2(rect.left() + kit::PADDING + side / 2.0, rect.center().y);
     let color = match (is_old || now.is_missing, now.tone) {
         (true, _) => p.faint,
         (_, Some(tone)) => p.tone(tone),
@@ -283,8 +280,7 @@ fn details(ui: &mut Ui, metric: Metric, live: &Live) {
 
 fn cores(ui: &mut Ui, cores: &[u16]) {
     const HIGH: f32 = 48.0;
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), HIGH), Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), HIGH), Sense::hover());
     let most = cores.iter().copied().max().unwrap_or(0);
     let name = format!(
         "The busiest of {} threads is at {}",

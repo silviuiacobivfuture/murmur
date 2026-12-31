@@ -4,6 +4,7 @@
 //! takes part. Whoever shows it asks for what is new, again and again, and says how
 //! much of it has arrived, so nothing is lost if a connection breaks.
 
+use crate::rules::Needs;
 use serde::{Deserialize, Serialize};
 
 /// The longest that `TerminalAsk::Read` waits.
@@ -53,6 +54,14 @@ impl TerminalAsk {
     /// Whether the machine wants to see the PIN for it.
     pub const fn needs_pin(&self) -> bool {
         matches!(self, Self::Open { .. } | Self::Renew { .. })
+    }
+
+    pub(crate) const fn needs(&self) -> Needs {
+        if self.needs_pin() {
+            Needs::Pin
+        } else {
+            Needs::Proof
+        }
     }
 }
 

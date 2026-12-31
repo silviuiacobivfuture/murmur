@@ -15,8 +15,7 @@ use crate::{
     kit::{self, Button, Field},
     machines::afar::Change,
     manage::Kept,
-    text,
-    theme,
+    text, theme,
 };
 
 const GB: f64 = 1e9;
@@ -55,7 +54,7 @@ pub fn secrets() -> [Id; 3] {
 }
 
 enum Ready {
-    Do(Request, Option<String>, Option<Secret>, &'static str),
+    Do(Box<Request>, Option<String>, Option<Secret>, &'static str),
     Bring(Label),
 }
 
@@ -107,7 +106,12 @@ impl AfarEdit {
                 Kept::Password => DefaultsAsk::Password { new, current: own },
                 Kept::Pin => DefaultsAsk::Pin { new, current: own },
             };
-            Ready::Do(Request::Defaults(ask), None, afar, "Defaults changed")
+            Ready::Do(
+                Box::new(Request::Defaults(ask)),
+                None,
+                afar,
+                "Defaults changed",
+            )
         };
         Ok(match &self.what {
             What::NewRoom(has_default) => {
@@ -125,7 +129,7 @@ impl AfarEdit {
                         false => FirstPin::New(Secret(third.clone())),
                     },
                 };
-                Ready::Do(request, None, None, "Room created")
+                Ready::Do(Box::new(request), None, None, "Room created")
             }
             What::RenameRoom(id, old) => {
                 let name = named(first)?;
@@ -133,7 +137,7 @@ impl AfarEdit {
                     return Err("Nothing was changed".into());
                 }
                 let request = Request::Arrange(ArrangeAsk::RenameRoom { name });
-                Ready::Do(request, Some(id.clone()), None, "Room renamed")
+                Ready::Do(Box::new(request), Some(id.clone()), None, "Room renamed")
             }
             What::Bring(..) => {
                 let name = named(first)?;
@@ -178,7 +182,12 @@ impl AfarEdit {
                 if limits == *old {
                     return Err("Nothing was changed".into());
                 }
-                Ready::Do(Request::SetLimits { limits }, None, None, "Limits changed")
+                Ready::Do(
+                    Box::new(Request::SetLimits { limits }),
+                    None,
+                    None,
+                    "Limits changed",
+                )
             }
             What::Files(old) => {
                 let number = |text: &str, unit: f64| {
@@ -193,12 +202,12 @@ impl AfarEdit {
                     return Err("Nothing was changed".into());
                 }
                 let request = Request::SetFileLimits { limits };
-                Ready::Do(request, None, None, "Limits changed")
+                Ready::Do(Box::new(request), None, None, "Limits changed")
             }
             What::Terminal => {
                 let program = Some(first.trim().to_owned()).filter(|one| !one.is_empty());
                 let request = Request::Local(LocalAsk::Terminal { program });
-                Ready::Do(request, None, None, "Program changed")
+                Ready::Do(Box::new(request), None, None, "Program changed")
             }
             What::Net(net) => {
                 if self.is_this && first.is_empty() {
@@ -208,7 +217,7 @@ impl AfarEdit {
                     change: NetChange::Use { net: net.clone() },
                     password: Secret(first.clone()),
                 };
-                Ready::Do(request, None, None, "Network changed")
+                Ready::Do(Box::new(request), None, None, "Network changed")
             }
         })
     }
@@ -223,8 +232,7 @@ impl AfarEdit {
         self.focused &= !enter;
         let fields = self.fields();
         let has_fields = !fields.is_empty();
-        for (index, ((label, is_secret), value)) in
-            fields.iter().zip(&mut self.values).enumerate()
+        for (index, ((label, is_secret), value)) in fields.iter().zip(&mut self.values).enumerate()
         {
             kit::text(ui, label.as_str(), theme::medium(theme::BODY), None);
             let field = Field::new(("afar", index), label);
@@ -282,7 +290,7 @@ impl AfarEdit {
                 let change = Change {
                     machine: self.machine.clone(),
                     room,
-                    request,
+                    request: *request,
                     done,
                 };
                 // This sheet said already what a move to another net means.

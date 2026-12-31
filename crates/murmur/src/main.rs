@@ -39,14 +39,7 @@ fn main() -> ExitCode {
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
     #[cfg(unix)]
-    if let [_, helper, shell] = &arguments[..]
-        && helper == murmur_daemon::TERMINAL_HELPER
-    {
-        // Before there is any thread, since it becomes the shell.
-        let error = murmur_daemon::enter_terminal(shell.as_ref());
-        eprintln!("murmur could not start {shell}: {error}");
-        return ExitCode::from(exit::FAILED);
-    }
+    background::become_shell(&arguments);
     let started = runtime(&arguments).enable_all().build();
     let runtime = match started {
         Ok(runtime) => runtime,

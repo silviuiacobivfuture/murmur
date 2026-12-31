@@ -88,11 +88,21 @@ pub(super) fn picture(ui: &mut Ui, parts: &[&Part], all: u64, under: &[String]) 
     let mut wish = None;
     for (index, place) in lay_out(&sizes, field).into_iter().enumerate() {
         let part = parts.get(index);
-        let name = part.map_or("Smaller things".into(), |part| text::one_line(&part.name, 80));
+        let name = part.map_or("Smaller things".into(), |part| {
+            text::one_line(&part.name, 80)
+        });
         let size = text::size(part.map_or(rest, |part| part.size));
         let id = ui.scope_id().with(("block", index));
         let opens = part.filter(|part| can_open(part));
-        let pressed = ui.interact(place, id, if opens.is_some() { Sense::CLICK } else { Sense::hover() });
+        let pressed = ui.interact(
+            place,
+            id,
+            if opens.is_some() {
+                Sense::CLICK
+            } else {
+                Sense::hover()
+            },
+        );
         let inner = place.shrink(1.0);
         let round = CornerRadius::same(4);
         let color = part.map_or(p.raised, |_| tone(&p, index));
@@ -102,7 +112,8 @@ pub(super) fn picture(ui: &mut Ui, parts: &[&Part], all: u64, under: &[String]) 
         }
         if pressed.hovered() && opens.is_some() {
             let stroke = Stroke::new(2.0, p.text);
-            ui.painter().rect_stroke(inner, round, stroke, StrokeKind::Inside);
+            ui.painter()
+                .rect_stroke(inner, round, stroke, StrokeKind::Inside);
         }
         if inner.width() > 76.0 && inner.height() > 44.0 {
             let painter = ui.painter().with_clip_rect(inner.shrink2(vec2(6.0, 0.0)));
@@ -132,7 +143,11 @@ fn inside(ui: &Ui, part: &Part, place: Rect, color: Color32) {
     }
     sizes.sort_unstable_by_key(|size| std::cmp::Reverse(*size));
     let rest = part.size.saturating_sub(sizes.iter().sum()).max(1);
-    let sizes: Vec<_> = sizes.into_iter().chain([rest]).map(|size| size as f64).collect();
+    let sizes: Vec<_> = sizes
+        .into_iter()
+        .chain([rest])
+        .map(|size| size as f64)
+        .collect();
     for one in lay_out(&sizes, place) {
         let stroke = Stroke::new(1.0, color);
         ui.painter()
@@ -159,7 +174,10 @@ mod tests {
         assert!(places[0].aspect_ratio() < 2.0 && places[0].aspect_ratio() > 0.5);
         for (index, one) in places.iter().enumerate() {
             let over = places[index + 1..].iter().map(|two| one.intersect(*two));
-            assert!(over.into_iter().all(|both| both.width().min(both.height()) < 0.1));
+            assert!(
+                over.into_iter()
+                    .all(|both| both.width().min(both.height()) < 0.1)
+            );
         }
     }
 

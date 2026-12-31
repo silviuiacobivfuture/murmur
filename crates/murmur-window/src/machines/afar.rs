@@ -133,7 +133,7 @@ impl App {
                 true
             }
             _ => {
-                self.look_settings(id);
+                self.permits_changed(machine);
                 true
             }
         }
@@ -144,11 +144,14 @@ impl App {
         let (title, yes) = match &change.request {
             Request::Leave => (format!("Take {machine} out of the room?"), "Leave"),
             Request::SetWeb { .. } => ("Turn the web page off?".into(), "Turn off"),
-            Request::Local(LocalAsk::Restart) => (format!("Restart murmur on {machine}?"), "Restart"),
-            Request::Local(LocalAsk::Repair) => (format!("Repair murmur on {machine}?"), "Repair"),
-            Request::Local(LocalAsk::Rollback) => {
-                (format!("Go back to the version before on {machine}?"), "Go back")
+            Request::Local(LocalAsk::Restart) => {
+                (format!("Restart murmur on {machine}?"), "Restart")
             }
+            Request::Local(LocalAsk::Repair) => (format!("Repair murmur on {machine}?"), "Repair"),
+            Request::Local(LocalAsk::Rollback) => (
+                format!("Go back to the version before on {machine}?"),
+                "Go back",
+            ),
             _ => (format!("Change this on {machine}?"), "Go on"),
         };
         let ask = ControlAsk::Do {

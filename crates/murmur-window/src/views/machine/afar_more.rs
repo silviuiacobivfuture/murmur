@@ -8,7 +8,7 @@ use murmur_proto::{
 
 use super::{
     afar::Wish,
-    settings::{choice, row},
+    settings::{buttons, choice, row},
     title,
 };
 use crate::{
@@ -52,7 +52,10 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
         (false, _) => "Not set up".to_owned(),
         (true, Some(false)) => "Set up, but the desktop does not use them".into(),
         (true, _) => {
-            let all = keys.keys.iter().map(|one| format!("{} {}", one.action, one.keys));
+            let all = keys
+                .keys
+                .iter()
+                .map(|one| format!("{} {}", one.action, one.keys));
             text::one_line(&all.collect::<Vec<_>>().join(", "), 200)
         }
     };
@@ -62,22 +65,20 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
         paste: None,
         window: None,
     };
-    row(ui, "Hotkeys", &about, |ui| {
-        let word = if keys.installed { "Repair" } else { "Set up" };
-        let named = format!("{word} the hotkeys");
-        if ui.add(Button::new(word).named(&named)).clicked() {
-            wish = local(set_up, "Hotkeys set up");
-        }
-        if keys.installed {
-            let named = "Test the hotkeys: somebody presses them there in the next 20 seconds";
-            if ui.add(Button::new("Test").named(named).tip(named)).clicked() {
-                wish = local(LocalAsk::TestKeys { seconds: 20 }, "Hotkeys tested");
-            }
-            if ui.add(Button::new("Remove").named("Remove the hotkeys")).clicked() {
-                wish = local(LocalAsk::RemoveKeys, "Hotkeys removed");
-            }
-        }
-    });
+    let word = if keys.installed { "Repair" } else { "Set up" };
+    let test = "Test the hotkeys: somebody presses them there in the next 20 seconds";
+    let all = [
+        (word, format!("{word} the hotkeys")),
+        ("Test", test.to_owned()),
+        ("Remove", "Remove the hotkeys".to_owned()),
+    ];
+    let shown = if keys.installed { &all[..] } else { &all[..1] };
+    match buttons(ui, "Hotkeys", &about, shown) {
+        Some(0) => wish = local(set_up, "Hotkeys set up"),
+        Some(1) => wish = local(LocalAsk::TestKeys { seconds: 20 }, "Hotkeys tested"),
+        Some(_) => wish = local(LocalAsk::RemoveKeys, "Hotkeys removed"),
+        None => {}
+    }
     if let Some(problem) = &keys.problem {
         failure_lines(ui, problem);
     }
@@ -105,7 +106,12 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
             entry(icons::X, "Leave", "You see first what is lost."),
         ];
         let chosen = row(ui, room.name.as_str(), &about, |ui| {
-            kit::action_menu(ui, &room.id, &format!("More for the room {}", room.name), &entries)
+            kit::action_menu(
+                ui,
+                &room.id,
+                &format!("More for the room {}", room.name),
+                &entries,
+            )
         });
         match chosen {
             Some(0) => {
@@ -151,11 +157,17 @@ pub(super) fn nets(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
     ui.add_space(8.0);
     title(ui, "Network");
     if nets.trusted.is_empty() {
-        kit::note(ui, "No net is trusted yet, so this machine stays where it is.");
+        kit::note(
+            ui,
+            "No net is trusted yet, so this machine stays where it is.",
+        );
     }
     for net in &nets.trusted {
         let is_active = nets.active.as_ref() == Some(&net.id);
-        let is_found = nets.found.iter().any(|one| one.trusted.as_ref() == Some(&net.name));
+        let is_found = nets
+            .found
+            .iter()
+            .any(|one| one.trusted.as_ref() == Some(&net.name));
         let about = match (is_active, is_found) {
             (true, _) => "In use",
             (_, true) => "It can move there",

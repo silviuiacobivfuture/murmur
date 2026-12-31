@@ -93,7 +93,15 @@ fn not_allowed(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo
     let guest = app.model.guest();
     let blocked = app.model.blocked();
     let blocked = blocked.or(guest.as_ref().map(|_| "Only possible in a room of yours"));
-    if ui.add(Button::new(yes).primary().blocked(blocked)).clicked() {
+    if ui
+        .add(
+            Button::new(yes)
+                .named("Allow terminals")
+                .primary()
+                .blocked(blocked),
+        )
+        .clicked()
+    {
         permit::open(app, &machine.name, Area::Ssh);
     }
 }
@@ -172,7 +180,11 @@ fn server(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo, is_
         let mark = (icons::CHECK_CIRCLE, "Ready", Tone::Good);
         return state(ui, "SSH server", mark, &about);
     }
-    let word = if is_there { "Not ready" } else { "No SSH server" };
+    let word = if is_there {
+        "Not ready"
+    } else {
+        "No SSH server"
+    };
     let about = "A terminal window needs it. A terminal in the page works without.";
     let mark = (icons::WARNING, word, Tone::Warn);
     state(ui, "SSH server", mark, about);

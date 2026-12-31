@@ -82,7 +82,7 @@ function terminalPart(machine) {
     return [
       stateLineOf('Terminals', badge('LOCK', ssh.is_paused ? 'Paused' : 'Not allowed yet', 'warn'), ssh.is_paused
         ? 'The PIN of the room changed. Allow it again to go on.' : `Nobody can open a terminal on ${machine.name} through murmur. You allow it once.`),
-      line(button(ssh.is_paused ? 'Allow again' : 'Allow', () => permitSheet(machine.name, ['ssh'], () => permitsChanged(hex(machine.id))), { id: 'ssh-allow', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
+      line(button(ssh.is_paused ? 'Allow again' : 'Allow', () => permitSheet(machine.name, ['ssh'], () => permitsChanged(hex(machine.id))), { id: 'ssh-allow', 'aria-label': 'Allow terminals', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
     ];
   }
   return [

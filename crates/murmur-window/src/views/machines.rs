@@ -143,7 +143,10 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
                 (Metric::Memory, "Memory"),
                 (Metric::Full, "Disk"),
             ];
-            Some(all.map(|(metric, name)| (name, metric.now(live, known))).into())
+            Some(
+                all.map(|(metric, name)| (name, metric.now(live, known)))
+                    .into(),
+            )
         })
         .unwrap_or_default();
     let failure = known.filter(|known| known.live.is_none());
@@ -239,8 +242,12 @@ fn bars(ui: &mut Ui, values: &[(&str, Now)]) {
         let color = now.tone.map_or(p.accent, |tone| p.tone(tone));
         let word = if now.is_missing { "none" } else { &now.text };
         let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), p.text);
-        let name =
-            painter.layout_no_wrap((*name).into(), theme::regular(theme::SMALL), p.soft);
+        let small =
+            |name: &str| painter.layout_no_wrap(name.into(), theme::regular(theme::SMALL), p.soft);
+        let long = small(name);
+        // The smallest phone has no room for "Memory".
+        let is_short = *name == "Memory" && long.size().x + word.size().x + 6.0 > width;
+        let name = if is_short { small("RAM") } else { long };
         let at = left + vec2(width - word.size().x, 0.0);
         painter.galley(left, name, p.soft);
         painter.galley(at, word, p.text);
@@ -250,7 +257,12 @@ fn bars(ui: &mut Ui, values: &[(&str, Now)]) {
 }
 
 /// How much of all something is, for where the words are beside it.
-pub fn bar(ui: &Ui, at: eframe::egui::Pos2, width: f32, (share, color): (f32, eframe::egui::Color32)) {
+pub fn bar(
+    ui: &Ui,
+    at: eframe::egui::Pos2,
+    width: f32,
+    (share, color): (f32, eframe::egui::Color32),
+) {
     let p = Palette::of(ui);
     let all = eframe::egui::Rect::from_min_size(at, vec2(width, 5.0));
     let round = CornerRadius::same(3);

@@ -13,16 +13,20 @@ use std::{
 };
 
 use murmur_core::{MachineId, command_problem};
-use murmur_proto::{Area, Change, EntryId, Failure, RUN_WAIT_MILLIS, Ran, SshProblem};
+use murmur_proto::{
+    Area, Change, EntryId, Failure, NamedChange, PeerSsh, ProofProblem, RUN_WAIT_MILLIS, Ran,
+    Refused, SshProblem,
+};
 use tokio::{
     sync::watch,
     task::JoinSet,
     time::{timeout, timeout_at},
 };
 
-use super::{server, shell};
+use super::{There, find, server, shell};
 use crate::{
-    DaemonError,
+    DaemonError, changes,
+    clients::By,
     hub::{Hub, lock},
     human::{self, Shown},
 };
@@ -221,4 +225,76 @@ pub(super) async fn result(
     let _ = timeout(wait, state.wait_for(|state| !is_open(state))).await;
     let state = state.borrow().clone();
     Ok(state)
+}
+
+/// Adds to a wish what only the other machine knows, before the Human is asked. Every
+/// other change stays as it is.
+pub(crate) async fn complete(hub: &Hub, change: NamedChange) -> Result<NamedChange, DaemonError> {
+    let Change::Run {
+        machine,
+        command,
+        folder,
+        ..
+    } = change
+    else {
+        return Ok(change);
+    };
+    let texts = [Some(&command), folder.as_ref()];
+    if let Some(why) = texts
+        .into_iter()
+        .flatten()
+        .find_map(|text| command_problem(text))
+    {
+        return Err(SshProblem::Command(why.into()).into());
+    }
+    let info = find(hub, &machine)?.look(hub).await?;
+    let name = machine.to_string();
+    if !info.allowed {
+        return Err(SshProblem::NotAllowed(name).into());
+    }
+    if info.is_paused {
+        return Err(ProofProblem::Paused(name).into());
+    }
+    Ok(Change::Run {
+        machine,
+        command,
+        folder,
+        user: info.user,
+    })
+}
+
+/// Before the Human's yes is written down: the machine that is to run the command
+/// checks the PIN and waits for that yes. Nothing happens for any other change.
+pub(crate) async fn announce(
+    hub: &Arc<Hub>,
+    by: &By,
+    id: EntryId,
+    seen: &str,
+) -> Result<(), DaemonError> {
+    let found = hub.with(|active| {
+        let engine = &active.engine;
+        let Ok(change) = engine.change_asked(id) else {
+            // `changes` says why.
+            return Ok(None);
+        };
+        let Change::Run { machine, .. } = &change else {
+            return Ok(None);
+        };
+        let outcome = engine.preview(&change)?;
+        changes::check_yes(engine, by, &outcome)?;
+        if outcome.seen != seen {
+            return Err(Refused::ChangeOutdated.into());
+        }
+        Ok::<_, DaemonError>(Some((*machine, change.clone())))
+    })?;
+    let Some((machine, change)) = found else {
+        return Ok(());
+    };
+    let name = hub.machine_name(machine).ok_or(DaemonError::NoRoom)?;
+    let there = There { id: machine, name };
+    if there.is_here(hub) {
+        return prepare(hub, (id, change), Shown::Here(by)).await;
+    }
+    let ask = PeerSsh::Run { id, change };
+    there.prove(hub, ask, by).await.map(|_| ())
 }

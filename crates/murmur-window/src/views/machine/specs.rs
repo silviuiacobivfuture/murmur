@@ -43,7 +43,11 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let system = format!("{}{version}", line(&specs.system, "the system"));
     let built = text::one_line(&specs.architecture, 40);
     let kernel = format!("{}, {built}", line(&specs.kernel, "the kernel"));
-    let cpu = format!("{}, {}", line(&specs.cpu, "the processor"), cores.join(", "));
+    let cpu = format!(
+        "{}, {}",
+        line(&specs.cpu, "the processor"),
+        cores.join(", ")
+    );
     fact(ui, "System", &system);
     fact(ui, "Kernel", &kernel);
     fact(ui, "Model", &line(&specs.model, "the model"));

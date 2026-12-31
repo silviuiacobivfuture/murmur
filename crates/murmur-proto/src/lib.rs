@@ -47,8 +47,8 @@ mod storage;
 mod subagents;
 mod talk;
 mod task;
-mod terminal;
 mod template;
+mod terminal;
 mod transfer;
 mod trust;
 mod turn;
@@ -146,10 +146,6 @@ pub use ssh::{
     SshAccess, SshAsk, SshInfo,
 };
 pub use ssh_problem::{SshProblem, server_steps};
-pub use terminal::{
-    TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
-    TerminalReply, TerminalSaid,
-};
 pub use start::{
     MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
     StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
@@ -167,6 +163,10 @@ pub use task::{
 };
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
+};
+pub use terminal::{
+    TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
+    TerminalReply, TerminalSaid,
 };
 pub use transfer::{Device, Direction, Moving, Transfer, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};

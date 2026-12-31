@@ -97,6 +97,10 @@ fn way(ui: &mut Ui, found: &Found, under: &[String], blocked: Option<&str>) -> O
         for (index, name) in steps.enumerate() {
             let name = text::one_line(name, 40);
             if index == under.len() {
+                let name = match index {
+                    0 => format!("What is on {name}"),
+                    _ => name,
+                };
                 kit::text(ui, name, theme::medium(theme::BODY), None);
                 continue;
             }
@@ -166,7 +170,8 @@ fn groups(ui: &mut Ui, groups: &[Group]) {
             });
         });
     }
-    let words = "murmur deletes nothing here. An agent on this machine can help you, if you ask it.";
+    let words =
+        "murmur deletes nothing here. An agent on this machine can help you, if you ask it.";
     kit::note(ui, words);
 }
 
@@ -184,6 +189,7 @@ fn line(ui: &mut Ui, part: &Part, index: usize, all: u64) -> bool {
     let share = part.size as f64 / all.max(1) as f64;
     let opens = can_open(part);
     let inside = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.x = 12.0;
         let p = Palette::of(ui);
         let (mark, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
         let round = CornerRadius::same(4);
@@ -191,7 +197,7 @@ fn line(ui: &mut Ui, part: &Part, index: usize, all: u64) -> bool {
         kit::right(ui, |ui| {
             match opens {
                 true => kit::leads(ui),
-                false => ui.add_space(theme::ICON),
+                false => ui.add_space(theme::ICON + ui.spacing().item_spacing.x),
             }
             let end = Layout::top_down(Align::Max);
             ui.allocate_ui_with_layout(vec2(72.0, 38.0), end, |ui| {
@@ -208,6 +214,7 @@ fn line(ui: &mut Ui, part: &Part, index: usize, all: u64) -> bool {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add_space(5.0);
                     title(ui, &name);
                     let small = theme::regular(theme::SMALL);
                     kit::text(ui, &about, small, Some(Tone::Plain));
