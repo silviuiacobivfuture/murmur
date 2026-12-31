@@ -173,10 +173,10 @@ fn stopped(task: &Task, reviewer: &AgentSeen) -> Option<Mark> {
 }
 
 fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
-    // Only the Human can finish it.
+    // Only the Human can finish it. The reviewer looks at it first.
     let rules = &seen.rules;
-    if rules.has(Check::YouFinish) || !rules.has(Check::Review) || task.rounds >= rules.most_rounds
-    {
+    let is_yours = rules.has(Check::YouFinish) && !task.proof.points.is_empty();
+    if is_yours || !rules.has(Check::Review) || task.rounds >= rules.most_rounds {
         return vec![Due::Mark(Mark::NeedsFinish)];
     }
     let present = task.info.reviewer.as_ref().zip(seen.reviewer.as_ref());

@@ -1406,6 +1406,7 @@ named by labels. All of them share one account of murmur's own, not one for each
 | To do | In work | murmur, when the worker begins |
 | In work | Review | worker, Human (finish) |
 | Review | In work | reviewer, Human (give back) |
+| Review | Review, with proof | reviewer (proof) |
 | Review | Done | reviewer, Human (accept) |
 | To do, In work | To do | worker, lead, Human, murmur (stop) |
 | Later, Done, Cancelled | To do | lead, Human (move) |
@@ -1473,6 +1474,19 @@ entries of one task in the order of their time, so every machine comes to the sa
   machines not to look for a role. Only the machine that writes sets it, by the level, as it
   checks roles. Approvals, the PIN, the list of projects for Plane and private texts are not
   part of the level, and stay.
+- A reviewer accepts with `TaskAct::Proof`: one entry for each point of "done when"
+  (`murmur_proto::points` finds them in the text, `board/proof.rs` checks the entries). The
+  engine writes `Accept` in the same transaction, unless only the Human finishes the task.
+  Then the task stays in Review with its proof, and that is the stage "You finish it". A proof
+  names the text it is about (`text_mark`), so with another text it is void, and the reviewer
+  looks again. An `Accept` from before there were proofs counts as it did.
+- The hook of `PostToolUse` writes when a Claude used a tool, changed a file or ran a command
+  into a file beside the note of its process (`murmur_client::seen`). A command is only a
+  number there, since it can hold a key. With the check `proof`, the daemon refuses a reviewer
+  that did nothing since the task came (`tasks/tried.rs`). If the hooks never said anything, it
+  knows nothing, and refuses nothing.
+- An agent that owes a review begins no other task (`Engine::owes_review`), and its next
+  message waits as long. A review that waits for something holds nothing back.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

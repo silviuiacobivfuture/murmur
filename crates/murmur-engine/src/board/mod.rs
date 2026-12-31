@@ -7,14 +7,18 @@
 //!
 //! `state` folds the acts of one task, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, `free` is for projects without checks, `refusals` knows what Plane did not take, and `review` says what follows as time goes by.
+//! after messages about tasks, `free` is for projects without checks, `proof` for what a
+//! reviewer has to say, `refusals` knows what Plane did not take, and `review` says what
+//! follows as time goes by.
 
 mod acts;
 mod checks;
 mod flow;
 mod free;
+mod moved;
 mod notes;
 mod people;
+mod proof;
 mod refusals;
 mod review;
 mod seats;
@@ -76,6 +80,7 @@ fn subject(id: EntryId, act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Finish { task, .. }
         | TaskAct::GiveBack { task, .. }
         | TaskAct::Accept { task }
+        | TaskAct::Proof { task, .. }
         | TaskAct::Wait { task, .. }
         | TaskAct::Stop { task, .. }
         | TaskAct::Review { task, .. }
@@ -97,6 +102,7 @@ fn subject_mut(act: &mut TaskAct) -> Option<&mut TaskId> {
         | TaskAct::Finish { task, .. }
         | TaskAct::GiveBack { task, .. }
         | TaskAct::Accept { task }
+        | TaskAct::Proof { task, .. }
         | TaskAct::Wait { task, .. }
         | TaskAct::Stop { task, .. }
         | TaskAct::Review { task, .. }

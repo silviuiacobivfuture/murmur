@@ -18,13 +18,6 @@ use crate::{
 /// Claude waits for these hooks, one after every tool.
 const LIMIT: Duration = Duration::from_secs(1);
 
-/// Whether the input can be from a subagent. The input of a tool can be large, and
-/// most tools are used by agents, so it is not read for that.
-pub(crate) fn may_be_in_one(input: &[u8]) -> bool {
-    const FIELD: &[u8] = b"\"agent_id\"";
-    input.windows(FIELD.len()).any(|part| part == FIELD)
-}
-
 /// `PostToolUse`: shows what waits together with the result of the tool.
 pub(crate) async fn used_tool(input: &Input, context: &Context) -> Answer {
     if input.agent_id.is_empty() {

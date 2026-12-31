@@ -93,6 +93,7 @@ impl FalsePlane {
 
 fn item(number: usize, title: &str, written_by: &str) -> Task {
     Task {
+        proof: Default::default(),
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: title.into(),

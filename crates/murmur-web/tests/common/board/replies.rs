@@ -255,6 +255,7 @@ pub fn task(status: &Status, key: &str) -> Option<Task> {
     }
     let is_reviewed = info.state == TaskState::Review;
     Some(Task {
+proof: Default::default(),
         text: "Why: we get about 20 letters a week that ask for this, and answering them takes a morning.\n\nDone when: a customer opens an old order, presses one button, and has the money within three days.\n\nNot part of it: orders that were paid in cash.".into(),
         written_by: "Ann".into(),
         module: None,

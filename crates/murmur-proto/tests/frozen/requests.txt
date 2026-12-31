@@ -204,3 +204,4 @@
 {"request":"task","ask":"levels","project":null}
 {"request":"task","ask":"levels","project":"SHOP","set":{"preset":"normal"}}
 {"request":"task","ask":"levels","project":"SHOP","set":{"preset":"own","checks":["ready","you_finish"]}}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"proof","task":"SHOP-12","tried":["t"]},"sure":false}

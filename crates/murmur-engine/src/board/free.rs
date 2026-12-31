@@ -7,7 +7,7 @@ use murmur_proto::{
     AgentRef, Author, Check, EntryId, FlowRules, PlaneId, TaskAct, TaskEntry, TaskId, TaskState,
 };
 
-use super::{subject, view::View};
+use super::{proof::is_for_human, subject, view::View};
 use crate::Engine;
 
 /// What murmur writes around the act of an agent, so that all of it happens or none.
@@ -15,6 +15,8 @@ use crate::Engine;
 pub(super) struct Around {
     pub(super) before: Vec<TaskAct>,
     pub(super) after: Vec<TaskAct>,
+    /// Those after it are the agent's own word too, and not only what murmur adds.
+    pub(super) is_own: bool,
 }
 
 impl Engine {
@@ -63,6 +65,10 @@ impl Engine {
         let rules = self.rules_of(view);
         let is_finish = matches!(act, TaskAct::Finish { .. });
         if is_finish && !rules.has(Check::Review) && !rules.has(Check::YouFinish) {
+            around.after.push(TaskAct::Accept { task: task.clone() });
+        }
+        if matches!(act, TaskAct::Proof { .. }) && !is_for_human(&rules, view) {
+            around.is_own = true;
             around.after.push(TaskAct::Accept { task: task.clone() });
         }
         if rules.is_off() {

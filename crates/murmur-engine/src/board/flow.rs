@@ -132,14 +132,10 @@ fn stages(room: &FlowRoom, all: &[&Task], done: &[&Task]) -> Vec<FlowStage> {
         if wanted == Stage::Done {
             tasks.reverse();
         }
-        // Without a task it is there only if every task goes through it. The same
-        // for the reviewers, if every task goes to the Human.
+        // Without a task it is there only if every task goes through it.
         let is_there = match wanted {
             Stage::You => room.rules.has(Check::YouFinish) || !tasks.is_empty(),
-            Stage::Review => {
-                let is_checked = room.rules.has(Check::Review) && !room.rules.has(Check::YouFinish);
-                is_checked || !tasks.is_empty()
-            }
+            Stage::Review => room.rules.has(Check::Review) || !tasks.is_empty(),
             _ => true,
         };
         let count = tasks.len();
@@ -180,7 +176,8 @@ fn stage(task: &Task, rules: &FlowRules) -> Option<Stage> {
 /// Whether nobody but the Human can finish what is in review.
 fn is_yours(task: &Task, rules: &FlowRules) -> bool {
     rules.preset != Preset::Off
-        && (rules.has(Check::YouFinish)
+        && (!rules.has(Check::Review)
+            || (rules.has(Check::YouFinish) && !task.proof.points.is_empty())
             || task.rounds >= rules.most_rounds
             || task.info.marks.contains(&Mark::NeedsFinish))
 }

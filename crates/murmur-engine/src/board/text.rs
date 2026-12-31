@@ -2,14 +2,14 @@
 //! left of what somebody said about it.
 
 use murmur_core::Address;
-use murmur_proto::{AgentRef, TaskAct, TaskDraft};
+use murmur_proto::{AgentRef, DONE_WHEN, NOT_PART, TaskAct, TaskDraft};
 
 /// A task's text, as it is shown and as Plane gets it.
 pub fn task_text(draft: &TaskDraft) -> String {
     let parts = [
         ("", &draft.why),
-        ("Done when: ", &draft.done_when),
-        ("Not part of it: ", &draft.not),
+        (DONE_WHEN, &draft.done_when),
+        (NOT_PART, &draft.not),
     ];
     let parts = parts.iter().filter(|(_, text)| !text.trim().is_empty());
     let parts: Vec<_> = parts
@@ -62,6 +62,7 @@ impl Did {
             TaskAct::Give { to, .. } => Self::Given(to.clone()),
             TaskAct::Review { by, .. } => Self::ToReviewer(by.clone()),
             TaskAct::Edit { .. } => Self::Other("Written again"),
+            TaskAct::Proof { .. } => Self::Other("Reviewed"),
             TaskAct::Allow { .. } => Self::Other("Allowed"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
             TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),

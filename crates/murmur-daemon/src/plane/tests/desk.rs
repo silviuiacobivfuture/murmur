@@ -28,6 +28,18 @@ fn a_task_goes_all_the_way() {
             entry(7),
             act(
                 Some(TaskState::Review),
+                TaskAct::Proof {
+                    task: task.clone(),
+                    tried: vec!["I logged in <as Ana>".into(), "I logged out".into()],
+                    points: vec!["One can log in".into(), "One can log out".into()],
+                    text: None,
+                },
+            ),
+        ),
+        (
+            entry(8),
+            act(
+                Some(TaskState::Review),
                 TaskAct::Accept { task: task.clone() },
             ),
         ),
@@ -52,6 +64,8 @@ fn a_task_goes_all_the_way() {
         "<p>api: One can log in</p><p>tried it</p>",
         "<p>api: a test</p>",
         "<p>api: One can log in</p><p>tried it</p>",
+        "<p>api: ✓ One can log in<br>I logged in &lt;as Ana&gt;</p>\
+         <p>✓ One can log out<br>I logged out</p>",
     ];
     assert_eq!(texts.collect::<Vec<_>>(), expected);
 }

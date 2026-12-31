@@ -189,7 +189,7 @@ fn each_task_is_in_one_stage_with_whose_turn_it_is() {
 }
 
 #[test]
-fn the_human_as_finisher_takes_the_place_of_the_review() {
+fn the_human_as_finisher_comes_after_the_review() {
     let settings = RoomSettings {
         finisher: Finisher::Human,
         ..RoomSettings::default()
@@ -199,9 +199,14 @@ fn the_human_as_finisher_takes_the_place_of_the_review() {
         ..room()
     };
     assert!(room.rules.has(Check::YouFinish));
-    let flow = flow(room, &[task(1, TaskState::Review, HOUR)], NOW);
+    let mut tried = task(1, TaskState::Review, HOUR);
+    tried.proof.points = vec![murmur_proto::TriedPoint {
+        point: String::new(),
+        tried: "I paid with a card.".into(),
+    }];
+    let flow = flow(room, &[tried, task(2, TaskState::Review, HOUR)], NOW);
     assert_eq!(stage(&flow, Stage::You), ["SHOP-1"]);
-    assert!(flow.stages.iter().all(|one| one.stage != Stage::Review));
+    assert_eq!(stage(&flow, Stage::Review), ["SHOP-2"]);
 }
 
 #[test]

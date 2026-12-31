@@ -6,6 +6,7 @@
 //! - `around`: who is there, for that.
 //! - `tell`: what happened to tasks, for the agents here, and `lead` for the lead.
 //! - `unmet`: what Plane did not take, for whoever did it.
+//! - `tried`: whether a reviewer tried anything.
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
 //! - `flow`: the way of work of each project, for a picture.
@@ -21,6 +22,7 @@ mod give;
 mod lead;
 mod levels;
 mod tell;
+mod tried;
 pub(crate) mod turns;
 mod unmet;
 mod watch;
@@ -67,6 +69,8 @@ pub(crate) struct State {
     off: Mutex<BTreeMap<(MachineId, Label), u64>>,
     /// Since when this machine is on its network.
     on_net: Mutex<Option<Instant>>,
+    /// Since when tasks are in review, as seen from here.
+    reached: Mutex<BTreeMap<TaskId, u64>>,
     /// When each agent here was last woken only for news.
     woken: Mutex<HashMap<String, Instant>>,
 }

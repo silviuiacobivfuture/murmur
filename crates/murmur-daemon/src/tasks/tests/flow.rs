@@ -54,9 +54,7 @@ async fn a_task_goes_through_work_and_review_by_messages_alone() {
     b.act(agent("api"), finish(&key)).await.unwrap();
     let told = b.woken("s-eye").await;
     assert!(told.contains("Checked: Paid with one."), "{told}");
-    b.act(agent("eye"), TaskAct::Accept { task: key.clone() })
-        .await
-        .unwrap();
+    b.act(agent("eye"), proof(&key)).await.unwrap();
     let told = a.woken("s-one").await;
     assert!(told.contains(&format!("{key} is done")), "{told}");
     a.until("no open task", |status| status.tasks.is_empty())
@@ -186,6 +184,11 @@ async fn the_human_finishes_if_the_room_says_so() {
     change(&a, Change::RoomFinisher { finisher });
     let key = begun(&a, &b).await;
     b.act(agent("api"), finish(&key)).await.unwrap();
+    // A reviewer tries it first, so that the Human sees what it found.
+    b.until("the reviewer", |s| s.tasks[0].reviewer.is_some())
+        .await;
+    assert!(wishes(&a).await.is_empty());
+    b.act(agent("eye"), proof(&key)).await.unwrap();
     a.until("the mark", |s| s.tasks[0].marks == [Mark::NeedsFinish])
         .await;
     assert_eq!(wishes(&a).await, [(key.clone(), TaskWish::Finish)]);

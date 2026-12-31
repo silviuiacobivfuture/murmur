@@ -133,6 +133,18 @@ pub fn give(task: &TaskId, to: AgentRef) -> TaskAct {
     }
 }
 
+/// A reviewer accepts with this.
+pub fn proof(task: &TaskId, tried: &[&str]) -> TaskAct {
+    TaskAct::Proof {
+        task: task.clone(),
+        tried: tried.iter().map(|one| (*one).to_owned()).collect(),
+        points: Vec::new(),
+        text: None,
+    }
+}
+
+pub const TRIED: &str = "I paid with a card, and the order was paid.";
+
 pub fn finish(task: &TaskId) -> TaskAct {
     TaskAct::Finish {
         task: task.clone(),
@@ -213,6 +225,7 @@ pub fn in_plane(number: u32) -> TaskId {
 /// A task as Plane lists it.
 pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
     Task {
+        proof: Default::default(),
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: format!("Thing number {number}"),

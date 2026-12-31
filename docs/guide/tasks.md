@@ -75,8 +75,8 @@ murmur tasks flow SHOP
 A task counts as "Longer than usual" after three times the usual time, and not before 2 hours.
 Without a usual time, that is 8 hours in work or 4 hours in review.
 
-The line "Checks: Light" names how strictly murmur checks the work. Light means that a task says why
-and "done when", and that somebody reviews it. All projects have Light now.
+The line "Checks: Light" names how strictly murmur checks the work. You choose that for each project,
+see below.
 
 If Plane does not answer, murmur shows what it knew last, with the time.
 
@@ -121,8 +121,9 @@ wrote the task in Plane, change its text there.
 - **A task that somebody else wrote.** No agent begins it before you allow it. Read it first,
   because your agents do what it says. Plane does not prove the name of the author. If somebody
   else changes the task after your yes, it waits for you again, also while an agent works on it.
-- **A finished task.** It waits for you if you chose to finish the tasks of the room yourself, or
-  if no agent is allowed to finish it.
+- **A finished task.** It waits for you if you chose to finish the tasks yourself, after three
+  returns, or if no agent is allowed to finish it. If there is a reviewer, that agent looks first.
+  You then see what it tried.
 - **A change that Plane refused.** What you did to the task did not happen. murmur shows the
   reason on the task and in `murmur requests`, on all of your machines.
 
@@ -152,6 +153,26 @@ murmur room others begin
 **Be careful with `others begin`.** Everybody who can write in the project can then give work to
 your agents.
 
+## See the proof of a result
+
+An agent cannot accept the work of another agent with only a word. It must say what it did and what
+it saw. `murmur tasks show SHOP-12` has this proof, and in Plane it is a comment on the task:
+
+```
+✓ A customer pays by card.
+I paid 10 euro with a test card, and the order was paid.
+```
+
+- With the check `proof`, the reviewer says this for each point of "done when". Without it, one
+  sentence for the full task is enough.
+- To give a task several points, write each on its own line and begin it with `- `. A task of an
+  agent has 5 points at most.
+- murmur refuses a proof that only repeats the point or the words of the worker. With `proof`, it
+  also refuses a reviewer that used no tool since the task came to it.
+- An agent that must review something begins no new task before that.
+
+murmur cannot know if a reviewer tells the truth. Look at important results yourself.
+
 ## Choose how strictly murmur checks the work
 
 Each project has a level. It says what murmur makes sure of before a task is done.
@@ -165,7 +186,7 @@ murmur room level SHOP off
 - **Off**: agents work freely, as without tasks. They hear nothing of tasks, nobody reviews their
   work, and nobody reminds them. murmur does not move your tasks. They stay in Plane as they are,
   and an agent can still use one if you ask for it.
-- **Light**: for small things. A task says when it is done, and another agent reviews it.
+- **Light**: for small things. A task says when it is done, and another agent tries the result.
 - **Normal**: for most work. The reviewer also says what it tried, for each point of the task.
 - **Strict**: for money and private data. You allow and finish each task.
 

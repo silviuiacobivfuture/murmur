@@ -80,3 +80,4 @@
 {"reply":"ran","state":"done","code":0,"output":"o","errors":"e","is_cut":true,"too_long":true,"millis":5}
 {"reply":"ran","state":"failed","failure":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}
 {"reply":"levels","projects":[{"id":"p1","project":"SHOP","name":"Shop","level":{"preset":"own","checks":["ready"]},"rules":{"preset":"own","checks":[{"check":"ready","on":true}],"lead_begins":false,"most_rounds":3}}]}
+{"reply":"task","key":"SHOP-12","title":"t","project":"SHOP","state":"to_do","marks":[],"worker":null,"reviewer":null,"since":5,"sent":true,"text":"x","written_by":"","module":null,"url":null,"result":"","rounds":0,"steps":[{"at":5,"by":null,"part":"human","state":"to_do","note":"n","what":"Given to api@desk"}],"proof":{"points":[{"point":"p","tried":"t"},{"tried":"u"}]}}

@@ -17,6 +17,7 @@ mod facts;
 mod failure;
 mod flow;
 mod guide;
+mod held;
 mod help;
 mod holds;
 mod inbox;
@@ -29,6 +30,7 @@ mod packed;
 mod paste;
 mod people;
 mod plane;
+mod points;
 mod proof;
 mod refused;
 mod reply;
@@ -95,6 +97,7 @@ pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,
 };
+pub use held::Held;
 pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
@@ -116,6 +119,10 @@ pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
+};
+pub use points::{
+    DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
+    points,
 };
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use refused::Refused;

@@ -6,7 +6,7 @@ use murmur_proto::{
     AgentRef, Author, NamedAct, Refused, Reply, Sender, Task, TaskAct, TaskId, TaskPart, TaskState,
 };
 
-use super::turns;
+use super::{tried, turns};
 use crate::{
     DaemonError,
     clients::By,
@@ -67,6 +67,12 @@ fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineError> {
             missing,
         },
         TaskAct::Accept { task } => TaskAct::Accept { task: id(task)? },
+        TaskAct::Proof { task, tried, .. } => TaskAct::Proof {
+            task: id(task)?,
+            tried,
+            points: Vec::new(),
+            text: None,
+        },
         TaskAct::Wait { task, what } => TaskAct::Wait {
             task: id(task)?,
             what,
@@ -152,6 +158,9 @@ pub(crate) fn act(
             .tasks()
             .into_iter()
             .find(|task| task.id == id_of(&act));
+        if let (TaskAct::Proof { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &task) {
+            tried::check(hub, engine, agent, task)?;
+        }
         let tell = task.map(|task| telling(engine, &from, &act, &task));
         let entry = engine.act_telling(
             author.clone(),
@@ -203,6 +212,7 @@ fn id_of(act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Finish { task, .. }
         | TaskAct::GiveBack { task, .. }
         | TaskAct::Accept { task }
+        | TaskAct::Proof { task, .. }
         | TaskAct::Wait { task, .. }
         | TaskAct::Stop { task, .. }
         | TaskAct::Review { task, .. }
@@ -279,14 +289,16 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
         }
         TaskAct::Review { by, .. } if task.info.state == TaskState::Review => {
             let about = theirs(&[("", about), ("Result: ", &task.result)]);
-            (address(by), format!("Please review this task.{about}"))
+            let how = tried::how(engine, task);
+            (address(by), format!("Please review this task.{how}{about}"))
         }
         TaskAct::Finish {
             result, checked, ..
         } => {
             let result = part("Result: ", result) + &part("Checked: ", checked);
             let about = theirs(&[("", about)]);
-            let text = format!("This task is finished. Please review it.{result}{about}");
+            let how = tried::how(engine, task);
+            let text = format!("This task is finished. Please review it.{how}{result}{about}");
             (task.info.reviewer.clone(), text)
         }
         TaskAct::GiveBack { missing, .. } => {

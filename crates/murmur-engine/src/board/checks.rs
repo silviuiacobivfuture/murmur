@@ -4,13 +4,14 @@
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AgentRef, Author, Check, FlowRules, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, ProjectRef,
-    REVIEW_ROUNDS, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskPart, TaskState,
-    WorkRole,
+    AgentRef, Author, Check, FlowRules, Held, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE,
+    MOST_POINTS, ProjectRef, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskPart,
+    TaskState, WorkRole, points,
 };
 
 use super::{
     acts::{SESSIONS, Sessions, not_allowed},
+    proof::is_for_human,
     text::task_text,
     view::View,
 };
@@ -59,6 +60,9 @@ impl Engine {
         let rules = project.as_ref().map(|id| self.room_state().rules_for(id));
         let rules = rules.unwrap_or_default();
         check_draft(draft, rules.has(Check::Ready))?;
+        if by_agent.is_some() && rules.has(Check::Ready) {
+            check_size(draft)?;
+        }
         if !is_sure && !rules.is_off() {
             self.check_alike(&draft.title)?;
         }
@@ -144,6 +148,9 @@ impl Engine {
                 return Err(only_human.into());
             }
             _ if entry.free => {}
+            TaskAct::Edit { draft, .. } if actor.is_some() && rules.has(Check::Ready) => {
+                check_size(draft)?;
+            }
             TaskAct::Give { to, .. } => {
                 // In the state it has, nobody could give it.
                 if entry.act.allowed(view.state).is_none() {
@@ -171,7 +178,10 @@ impl Engine {
                     return Err(rewritten("somebody wrote its text anew").into());
                 }
             }
-            TaskAct::Begin { .. } | TaskAct::Finish { .. } | TaskAct::Accept { .. }
+            TaskAct::Begin { .. }
+            | TaskAct::Finish { .. }
+            | TaskAct::Accept { .. }
+            | TaskAct::Proof { .. }
                 if actor.is_some() && self.is_foreign_task(view) =>
             {
                 let what = "somebody else wrote its text anew after the Human allowed it. It \
@@ -188,15 +198,25 @@ impl Engine {
                 if let Some(busy) = busy {
                     return Err(Refused::TaskBusy(busy.key()).into());
                 }
+                let owed = actor
+                    .as_ref()
+                    .and_then(|agent| self.owes_review(agent, all));
+                if let Some(owed) = owed {
+                    return Err(Refused::Held(Held::ReviewFirst(owed)).into());
+                }
             }
-            TaskAct::Accept { .. } | TaskAct::GiveBack { .. } => {
+            TaskAct::Accept { .. } | TaskAct::Proof { .. } | TaskAct::GiveBack { .. } => {
                 let Some(actor) = &actor else { return Ok(()) };
                 if view.fold.has_worked(actor) || self.has_begun(actor, view) {
                     return Err(Refused::TaskOwnWork.into());
                 }
-                let is_humans = rules.has(Check::YouFinish) || view.fold.rounds >= REVIEW_ROUNDS;
-                if is_humans && matches!(entry.act, TaskAct::Accept { .. }) {
+                let is_accept = matches!(entry.act, TaskAct::Accept { .. });
+                if is_accept && is_for_human(&rules, view) {
                     return Err(only_human.into());
+                }
+                // Before the state says so better, nothing has to be proven.
+                if view.state == TaskState::Review && view.fold.reviewer.as_ref() == Some(actor) {
+                    self.check_proof(view, entry).map_err(Refused::Held)?;
                 }
             }
             _ => {}
@@ -260,6 +280,14 @@ fn rewritten(what: &str) -> Refused {
 
 fn form(what: impl Into<String>) -> Result<(), Refused> {
     Err(Refused::TaskForm(what.into()))
+}
+
+/// Somebody has to check it in one go.
+fn check_size(draft: &TaskDraft) -> Result<(), Refused> {
+    match points(&draft.done_when).len() {
+        count if count > MOST_POINTS => Err(Refused::Held(Held::TooBig(count))),
+        _ => Ok(()),
+    }
 }
 
 /// Only what no list could show. The tools check how it is written.

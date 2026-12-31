@@ -61,6 +61,7 @@ fn participle(act: &TaskAct) -> &'static str {
         TaskAct::Finish { .. } => "sent to review",
         TaskAct::GiveBack { .. } => "given back",
         TaskAct::Accept { .. } => "finished",
+        TaskAct::Proof { .. } => "reviewed",
         TaskAct::Wait { .. } => "marked as waiting",
         TaskAct::Stop { .. } => "taken back",
         TaskAct::Review { .. } => "given to a reviewer",

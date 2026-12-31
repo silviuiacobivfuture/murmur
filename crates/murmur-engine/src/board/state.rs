@@ -8,12 +8,13 @@
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, Task, TaskAct, TaskDraft, TaskEntry,
-    TaskPart, TaskState,
+    AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, TaskAct, TaskDraft, TaskEntry, TaskPart,
+    TaskState, TriedPoint,
 };
 
 use super::{
     people::People,
+    proof::paired,
     text::{Did, note, task_text, text_mark},
 };
 use crate::members::Moment;
@@ -61,6 +62,11 @@ pub(super) struct Fold {
     pub(super) begun: BTreeSet<EntryId>,
     pub(super) rounds: u8,
     pub(super) result: String,
+    /// What its worker said about its own check.
+    pub(super) checked: String,
+    /// What its reviewer tried since it came into review, and for which text.
+    pub(super) tried: Vec<TriedPoint>,
+    pub(super) tried_for: Option<String>,
     pub(super) waits: Option<String>,
     /// The text it has now, as `text_mark` tells it.
     pub(super) seen: String,
@@ -248,6 +254,10 @@ impl Fold {
         if !is_remark {
             self.waits = None;
         }
+        // Whoever looks at a finished one still sees why it is.
+        if to != TaskState::Done && (to != TaskState::Review || from != to) {
+            self.tried.clear();
+        }
         match &entry.act {
             TaskAct::New { project, draft, .. } => {
                 self.write(draft);
@@ -273,6 +283,7 @@ impl Fold {
             } => {
                 // The Human can finish what never was begun by murmur.
                 self.worked.extend(self.worker.clone());
+                checked.trim().clone_into(&mut self.checked);
                 self.result = match checked.trim() {
                     "" => result.trim().to_owned(),
                     checked => format!("{}\n\nChecked: {checked}", result.trim()),
@@ -300,6 +311,15 @@ impl Fold {
                 self.waits = Some(format!("{CLEARER}{}", what.trim()));
             }
             TaskAct::Allow { .. } => self.allow(entry, true),
+            TaskAct::Proof {
+                tried,
+                points,
+                text,
+                ..
+            } => {
+                self.tried = paired(tried, points);
+                self.tried_for.clone_from(text);
+            }
             TaskAct::Accept { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }
@@ -318,67 +338,16 @@ impl Fold {
         self.allowed.extend(entry.text.clone().filter(|_| is_human));
     }
 
+    /// What its reviewer tried, if the text is still the same.
+    pub(super) fn proof(&self) -> &[TriedPoint] {
+        match self.tried_for.as_ref() == Some(&self.seen) {
+            true => &self.tried,
+            false => &[],
+        }
+    }
+
     /// The Human allowed another text than it has now.
     pub(super) fn is_rewritten(&self) -> bool {
         !self.allowed.is_empty() && !self.allowed.contains(&self.seen)
-    }
-
-    /// A task that was closed begins anew. What was before may be deleted by now
-    /// on some machines, so nothing may depend on it.
-    fn reopen(&mut self, from: TaskState, at: u64) {
-        let is_back = from == TaskState::Done;
-        *self = Self {
-            reopened: is_back.then_some(at).or(self.reopened),
-            state: self.state,
-            last: self.last,
-            title: std::mem::take(&mut self.title),
-            text: std::mem::take(&mut self.text),
-            seen: std::mem::take(&mut self.seen),
-            project: self.project.take(),
-            counted: std::mem::take(&mut self.counted),
-            ..Self::default()
-        };
-    }
-
-    /// Somebody moved it in Plane.
-    fn moved(&mut self, to: TaskState, at: u64) {
-        if let Some(from) = self.state.filter(|from| !from.is_open() && to.is_open()) {
-            self.reopen(from, at);
-        }
-        if matches!(to, TaskState::ToDo | TaskState::Later) {
-            self.worker = None;
-            self.given = None;
-        }
-        self.waits = None;
-        self.state = Some(to);
-        self.since = at;
-        self.steps.push(Step {
-            at,
-            by: None,
-            part: TaskPart::Human,
-            state: to,
-            note: "In Plane".into(),
-            did: Did::Moved,
-        });
-    }
-
-    /// Takes over what Plane says. It counts for everything but the agents.
-    pub(super) fn meet(&mut self, plane: &Task) {
-        let state = plane.info.state;
-        match self.state {
-            Some(known) if known != state => self.moved(state, plane.info.since),
-            Some(_) => {}
-            None => {
-                self.state = Some(state);
-                self.since = plane.info.since;
-            }
-        }
-        self.title.clone_from(&plane.info.title);
-        self.text.clone_from(&plane.text);
-        // A long text is cut here, but not for whoever asked Plane.
-        self.seen = match plane.info.seen.as_str() {
-            "" => text_mark(&self.title, &self.text),
-            seen => seen.to_owned(),
-        };
     }
 }

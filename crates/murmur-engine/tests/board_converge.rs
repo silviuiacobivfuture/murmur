@@ -25,12 +25,13 @@ impl Dice {
 fn any_act(dice: &mut Dice, task: TaskId) -> TaskAct {
     let why = || "x".to_owned();
     let to = agent(2, ["two", "eye"][dice.roll(2)]);
-    match dice.roll(13) {
+    match dice.roll(14) {
         0..=2 => give(&task, to),
         3 | 4 => TaskAct::Begin { task },
         5 | 6 => finish(&task),
         7 => give_back(&task),
         8 => TaskAct::Accept { task },
+        12 => proof(&task, &[TRIED]),
         9 => TaskAct::Stop { task, why: why() },
         10 => TaskAct::Review { task, by: to },
         11 => TaskAct::Cancel { task, why: why() },
@@ -49,7 +50,7 @@ fn play(seed: u64, a: &mut Engine, b: &mut Engine) -> usize {
     // For the one that joins later. Nobody else is told of tasks.
     a.admit(key(3).id(), "gamma".parse().unwrap(), 1_000)
         .unwrap();
-    for step in 0..150_u64 {
+    for step in 0..180_u64 {
         let now = 2_000 + step * 10;
         if dice.roll(5) == 0 {
             sync_at(a, b, now);

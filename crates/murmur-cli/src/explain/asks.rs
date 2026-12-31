@@ -143,6 +143,33 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.no_proof",
+        "An agent accepts the result of another one only with proof. It says for each point of the task what it did and what it saw.",
+        &[
+            "The reviewer tries each point and says so.",
+            "You can finish a task yourself without that.",
+            "To ask for less, choose another level for the project: `murmur room level`.",
+        ],
+    ),
+    entry(
+        "task.nothing_tried",
+        "The reviewer used no tool since the task came for review. So it only read what the worker said, and that is no proof.",
+        &["The reviewer tries the result, and decides after that."],
+    ),
+    entry(
+        "task.review_first",
+        "Work that is nearly done comes before new work. So an agent that has a result to review begins no other task.",
+        &[
+            "The agent accepts the result, gives it back, or says what the review waits for.",
+            "murmur gives it the next task after that.",
+        ],
+    ),
+    entry(
+        "task.too_big",
+        "A task has 5 points at most, because somebody has to check all of them in one go.",
+        &["The lead makes several tasks out of it."],
+    ),
+    entry(
         "task.own_work",
         "Whoever worked on a task cannot review it, also under another name.",
         &["The lead names another reviewer. If there is none, the Human finishes the task."],

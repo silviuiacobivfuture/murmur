@@ -22,7 +22,7 @@ pub struct Telling {
 enum Place {
     /// It says something that is still so, or is about no task.
     Now,
-    /// Its agent works on another task.
+    /// Its agent works on another task, or has to review one first.
     Later,
     /// The task went on without it.
     Over,
@@ -110,10 +110,17 @@ impl Engine {
                 && other.state == TaskState::InWork
                 && other.fold.worker == view.fold.worker
         };
+        let has_first = |view: &View<'_>| {
+            let worker = view.fold.worker.as_ref();
+            worker.is_some_and(|worker| self.owes_review(worker, &views).is_some())
+        };
         match is_current {
             false => Place::Over,
             true if must_wait => Place::Later,
-            true if !is_free && view.state == TaskState::ToDo && views.iter().any(is_busy) => {
+            true if !is_free
+                && view.state == TaskState::ToDo
+                && (views.iter().any(is_busy) || has_first(view)) =>
+            {
                 Place::Later
             }
             true => Place::Now,

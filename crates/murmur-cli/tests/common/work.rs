@@ -222,6 +222,7 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
         let info = known.iter().find(|task| task.key == key);
         let info = info.unwrap_or(&known[0]);
         Task {
+            proof: Default::default(),
             info: info.clone(),
             text: "It says \x1b[31mthis".into(),
             written_by: "Mallory".into(),

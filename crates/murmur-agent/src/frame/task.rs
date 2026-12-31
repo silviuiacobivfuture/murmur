@@ -105,6 +105,16 @@ pub(crate) fn task(task: &Task, me: Option<&Address>, max: usize) -> String {
     let (body, note) = (max / 2, max / 8);
     out += &labelled("Text", &task.text, body);
     out += &labelled("Result", &task.result, note);
+    let tried = task
+        .proof
+        .points
+        .iter()
+        .map(|one| match one.point.as_str() {
+            "" => one.tried.clone(),
+            point => format!("{point}\n{}", one.tried),
+        });
+    let tried: Vec<_> = tried.collect();
+    out += &labelled("Tried by its reviewer", &tried.join("\n\n"), note);
     if task.rounds > 0 {
         out += &format!("Given back so far: {}\n", task.rounds);
     }
@@ -139,6 +149,7 @@ mod tests {
 
     fn attacked() -> Task {
         Task {
+            proof: Default::default(),
             id: None,
             info: TaskInfo {
                 key: format!("SHOP-1{ATTACK}"),

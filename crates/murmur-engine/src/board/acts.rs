@@ -66,7 +66,9 @@ impl Engine {
             }
             let id = engine.write_act(entry, tell, now)?;
             for act in around.after {
-                engine.act_alone(by.clone(), act, Vec::new(), now)?;
+                let mut entry = alone(by.clone(), act);
+                entry.murmur = !around.is_own;
+                engine.write_act(entry, Vec::new(), now)?;
             }
             Ok(id)
         })
@@ -81,17 +83,7 @@ impl Engine {
         tell: Vec<Telling>,
         now: u64,
     ) -> Result<EntryId, EngineError> {
-        let entry = TaskEntry {
-            by,
-            saw: None,
-            sure: false,
-            after: None,
-            murmur: true,
-            text: None,
-            free: false,
-            act,
-        };
-        self.write_act(entry, tell, now)
+        self.write_act(alone(by, act), tell, now)
     }
 
     /// The Human wrote these tasks anew in Plane, before that is in the list. If
@@ -175,6 +167,7 @@ impl Engine {
                 return Err(Refused::TaskChanged(never).into());
             }
             entry.free = self.is_free_act(view, &entry);
+            self.complete_proof(view, &mut entry.act);
             self.check_act(view, &entry, &views)?;
             let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
             if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {
@@ -240,6 +233,20 @@ impl Engine {
             TaskId::New(entry) => crate::handover::short(*entry),
             TaskId::Plane { item, .. } => item.0.clone(),
         }
+    }
+}
+
+/// What murmur writes by itself.
+fn alone(by: Author, act: TaskAct) -> TaskEntry {
+    TaskEntry {
+        by,
+        saw: None,
+        sure: false,
+        after: None,
+        murmur: true,
+        text: None,
+        free: false,
+        act,
     }
 }
 

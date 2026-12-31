@@ -13,7 +13,7 @@ use murmur_engine::{
 use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
-use super::{around::Around, chosen, give};
+use super::{around::Around, chosen, give, tried};
 use crate::{
     DaemonError,
     house::House,
@@ -70,6 +70,10 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         return Ok(());
     }
     chosen::gather(hub)?;
+    tried::note(
+        hub,
+        &hub.with(|active| Ok::<_, DaemonError>(active.engine.tasks()))?,
+    );
     let around = Around::look(hub)?;
     let (marks, steps, is_outdated) = hub.with(|active| {
         let engine = &active.engine;

@@ -14,11 +14,10 @@ use murmur_plane::{
     Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItem, WorkItemChange,
     text_to_html,
 };
-use murmur_proto::{
-    Author, EntryId, Failure, MAX_TASK_NOTE, Refused, TaskAct, TaskEntry, TaskId, TaskState,
-};
+use murmur_proto::{EntryId, Failure, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
+    comment::comment,
     desk::{Desk, Done, Orders, failure},
     shelf::{state_for, task_id},
 };
@@ -80,6 +79,7 @@ pub(super) fn subject(act: &TaskAct) -> Option<&TaskId> {
         | TaskAct::Finish { task, .. }
         | TaskAct::GiveBack { task, .. }
         | TaskAct::Accept { task }
+        | TaskAct::Proof { task, .. }
         | TaskAct::Wait { task, .. }
         | TaskAct::Stop { task, .. }
         | TaskAct::Review { task, .. }
@@ -95,31 +95,6 @@ pub(super) fn subject(act: &TaskAct) -> Option<&TaskId> {
 /// Whether an act is about the task that this entry made.
 fn is_new(entry: &TaskEntry, made: EntryId) -> bool {
     subject(&entry.act) == Some(&TaskId::New(made))
-}
-
-/// What an act says to those who look in Plane, if anything.
-fn comment(entry: &TaskEntry) -> Option<String> {
-    let text = match &entry.act {
-        TaskAct::Finish {
-            result, checked, ..
-        } => format!("{}\n\n{}", result.trim(), checked.trim()),
-        TaskAct::GiveBack { missing: text, .. }
-        | TaskAct::Wait { what: text, .. }
-        | TaskAct::Stop { why: text, .. }
-        | TaskAct::Move { why: text, .. }
-        | TaskAct::Cancel { why: text, .. } => text.trim().into(),
-        _ => return None,
-    };
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    // Neither the Human nor a machine is named there.
-    let text = match &entry.by {
-        Author::Agent(agent) => format!("{agent}: {text}"),
-        Author::Human | Author::Somebody => text.to_owned(),
-    };
-    Some(text.chars().take(MAX_TASK_NOTE).collect())
 }
 
 impl Desk {

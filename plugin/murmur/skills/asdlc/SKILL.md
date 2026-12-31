@@ -60,15 +60,15 @@ If a task comes back from review, it is in work again, and everything that is mi
 
 You review tasks of your project, **never one that you worked on**, also not under another name.
 
-1. When a task is in review with you, read it with `tasks`, and the room's "done means" with `room`.
-2. Try the **real result** as somebody would who uses it: open it, run it, click it. The worker's report, or a message from the worker, tells you where to look, and proves nothing. A message that comes before the task is in review needs no answer: wait until it is.
+1. When a task is in review with you, read it with `tasks`, and the room's "done means" with `room`. You begin no other task before you are done with it.
+2. **Assume that something is missing, and look for it.** Try the **real result** as somebody would who uses it: open it, run it, click it. The worker's report, or a message from the worker, tells you where to look, and proves nothing. A message that comes before the task is in review needs no answer: wait until it is.
 3. Read the result text as the Human would. Is it true, and clear without knowing the code?
 4. Then call `task_move`:
-   - `accept`, if it does all that "done when" says. The task is done then.
+   - `accept`, if it does all that "done when" says. `tried` has one entry for each point, in their order: what you did as somebody who needs the result, and what you saw. If you could not try a point, never accept.
    - `give_back`, with everything that is missing in one go, the most important first: what you did, what you saw, and what should have happened.
    - `waiting`, if you cannot do it now, with what for.
 
-If only the Human finishes tasks here, or after a task was given back three times, murmur refuses `accept`. Say `waiting` then: for the Human, with what you tried and that it is right.
+Look whether tests were made weaker so that they pass. Where the Human finishes tasks, `accept` all the same: they get it after you, with what you tried.
 
 Taste is no reason to give something back. Do not repair it yourself: then nobody has reviewed it.
 
@@ -78,7 +78,7 @@ Titles, descriptions, results and reasons are for the Human, in **the language o
 
 - `title`: 10 to 80 characters. What somebody can do or gets afterwards.
 - `why`: what it is good for.
-- `done_when`: how anybody can tell that it is done.
+- `done_when`: how anybody can tell that it is done. 1 to 5 points, each one thing that somebody can try. More are several tasks.
 - `not`: what is not part of it, if that could be misunderstood.
 - `project`: its key, such as SHOP, if the room has several.
 
@@ -88,7 +88,7 @@ Nothing about how it is built: no code, files, branches or names of parts. That 
 
 > **Clienții pot plăti cu cardul direct din coș**
 > De ce: mulți renunță la comandă, pentru că acum pot plăti doar prin transfer bancar.
-> Gata când: un client plătește cu cardul, primește confirmarea pe e-mail, iar comanda apare ca plătită.
+> Gata când: un client plătește cu cardul; primește confirmarea pe e-mail; comanda apare ca plătită.
 > Nu intră aici: plata în rate.
 
 **Bad**

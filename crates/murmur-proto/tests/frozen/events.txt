@@ -128,3 +128,4 @@
 {"altered":{"request":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"answer":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"own\",\"checks\":[\"ready\",\"order\",\"review\",\"proof\",\"program\",\"careful\",\"you_finish\",\"reminders\"]}}"}}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"normal\"},\"first\":true}"}}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"review\",\"act\":{\"act\":\"proof\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"tried\":[\"t\"],\"points\":[\"p\"],\"text\":\"ab12\"}}"}

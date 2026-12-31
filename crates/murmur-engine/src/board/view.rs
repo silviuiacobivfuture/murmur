@@ -2,7 +2,7 @@
 
 use murmur_proto::{
     AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
-    TaskId, TaskInfo, TaskState, TaskStep,
+    TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
 };
 
 use super::{Acts, Board, id_at, refusals::Refusal, state::Fate, state::Fold};
@@ -280,6 +280,13 @@ impl Engine {
             rounds: fold.rounds,
             steps: steps.collect(),
             id: Some(view.id.clone()),
+            proof: TaskProof {
+                points: match view.state {
+                    // Of a closed one everybody may see why.
+                    TaskState::Review | TaskState::Done => fold.proof().to_vec(),
+                    _ => Vec::new(),
+                },
+            },
         })
     }
 
@@ -306,7 +313,7 @@ impl Engine {
     }
 
     /// Whether a message about the task waits for the Human.
-    fn needs_yes(&self, fold: &Fold) -> bool {
+    pub(super) fn needs_yes(&self, fold: &Fold) -> bool {
         self.messages.open().any(|(_, message, state)| {
             state == Delivery::AwaitingApproval
                 && message.reply_to.is_some_and(|act| fold.last_told(act))

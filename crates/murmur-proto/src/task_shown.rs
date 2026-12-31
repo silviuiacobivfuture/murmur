@@ -3,7 +3,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, TaskId, TaskPart, TaskState, room::is_false};
+use crate::{Failure, TaskId, TaskPart, TaskProof, TaskState, room::is_false};
 
 /// Why a task does not go on at the moment. It keeps its state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +98,8 @@ pub struct Task {
     /// What entries call it. `None` only from a machine that does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "TaskProof::is_empty")]
+    pub proof: TaskProof,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

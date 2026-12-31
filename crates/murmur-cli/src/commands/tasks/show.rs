@@ -246,6 +246,16 @@ pub fn full(look: &Look, task: &Task) -> String {
         text += &format!("\n{}", look.heading("Result"));
         text += &indent(clean_lines(&task.result).trim(), 2, look.width);
     }
+    if !task.proof.points.is_empty() {
+        text += &format!("\n{}", look.heading("What its reviewer tried"));
+        for one in &task.proof.points {
+            let point = clean(&one.point);
+            if !point.trim().is_empty() {
+                text += &indent(&format!("✓ {}", point.trim()), 2, look.width);
+            }
+            text += &indent(clean_lines(&one.tried).trim(), 4, look.width);
+        }
+    }
     text += &format!("\n{}", look.heading("What it says"));
     text += &match clean_lines(&task.text).trim() {
         "" => "  Nothing more than its title.\n".into(),

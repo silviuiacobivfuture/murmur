@@ -200,6 +200,7 @@ impl Shelf {
         let mut text = item.description.text.clone();
         text.truncate(text.floor_char_boundary(MAX_TASK_TEXT));
         Task {
+            proof: Default::default(),
             info: TaskInfo {
                 key: key(&given.key, item.number),
                 title: item.title.clone(),

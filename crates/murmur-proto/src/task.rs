@@ -130,6 +130,19 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
     Accept {
         task: T,
     },
+    /// By its reviewer, before `Accept`: what it did for each point, and what it saw.
+    /// Where only the Human finishes a task, it waits for them after this.
+    Proof {
+        task: T,
+        tried: Vec<String>,
+        /// The points in the same order. The engine fills them in, unless there is only
+        /// one entry for all of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        points: Vec<String>,
+        /// `TaskInfo::seen` of the text that it is about. For no other. By the engine.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
     Wait {
         task: T,
         what: String,
@@ -245,6 +258,7 @@ impl<A, T> TaskAct<A, T> {
             (Self::Finish { .. }, InWork) => (&[Human, Worker], Review),
             (Self::GiveBack { .. }, Review) => (&[Human, Reviewer], InWork),
             (Self::Accept { .. }, Review) => (&[Human, Reviewer], Done),
+            (Self::Proof { .. }, Review) => (&[Reviewer], Review),
             // The Human can also finish what never was in review.
             (Self::Accept { .. }, Later | ToDo | InWork) => (&[Human], Done),
             (Self::Wait { .. }, ToDo | InWork) => (&[Human, Lead, Worker], from),

@@ -107,6 +107,7 @@ fn task(act: &TaskAct) -> String {
         TaskAct::Finish { .. } => "sent a task to review",
         TaskAct::GiveBack { .. } => "gave a task back",
         TaskAct::Accept { .. } => "finished a task",
+        TaskAct::Proof { .. } => "reviewed a task",
         TaskAct::Wait { .. } => "said what a task waits for",
         TaskAct::Stop { .. } => "put a task back to To do",
         TaskAct::Review { .. } => "chose who reviews a task",
