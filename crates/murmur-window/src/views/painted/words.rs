@@ -1,5 +1,7 @@
 //! The words of a message, with its links, names and what was looked for.
 
+use eframe::egui::WidgetInfo;
+
 use super::*;
 
 /// How the words of a block look.
@@ -135,11 +137,13 @@ pub(super) fn words(app: &App, ui: &mut Ui, spans: &[Span], ink: Ink, find: &str
         painting.add(&span.text[rest..], &format, None);
     }
     let Painting { job, places, .. } = painting;
+    let said = job.text.clone();
     let label = Label::new(job).wrap().selectable(true);
     let (corner, galley, response) = label.layout_in_ui(ui);
     if !ui.is_rect_visible(response.rect) {
         return None;
     }
+    response.widget_info(|| WidgetInfo::labeled(egui::Role::Label, true, &said));
     let under = |at: Pos2| {
         let cursor = galley.cursor_from_pos(at - corner);
         let near = galley.pos_from_cursor(cursor).translate(corner.to_vec2());

@@ -54,8 +54,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft, fie
         .scope_builder(UiBuilder::new().max_rect(middle), |ui| {
             let round = (size.y / 2.0) as u8;
             let entry = kit::entry(ui, field.focused).corner_radius(round);
-            let inside =
-                ui.fonts_mut(|fonts| fonts.row_height(&theme::regular(theme::written(ui))));
+            // Asked for before, since the fonts are locked while they answer.
+            let font = theme::regular(theme::written(ui));
+            let inside = ui.fonts_mut(|fonts| fonts.row_height(&font));
             let above = ((size.y - inside) / 2.0).floor() as i8;
             let entry = entry.fill(Palette::of(ui).card);
             let shown = entry

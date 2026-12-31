@@ -7,7 +7,7 @@ const LISTED = 4;
 
 // All that decides how a message looks. What was written never changes.
 const messageSign = (who, { key, item, message, copies }) => [
-  who, namesNow(), noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)}`), blocked(), isMenuOpen(`more ${key}`),
+  who, namesNow(), isTouch.matches, noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)}`), blocked(), isMenuOpen(`more ${key}`),
   message.reply_to && log.items.has(idOf(message.reply_to)), sorted.answered.has(key), isPhone(), hasTask(message) && openTasks().length,
   findNow(), talk.found === key, talk.busy.has(key), message.subagent && wayToSubagent({ message, copies }),
   openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),

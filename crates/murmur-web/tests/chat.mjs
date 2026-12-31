@@ -181,6 +181,7 @@ assert.equal(stored.has('murmur-talks'), false);
 // Names while one writes.
 run("talk.names = null; globalThis.field = { value: 'Ask @we', selectionStart: 7, selectionEnd: 7, focus() {}, setSelectionRange() {} }; chat.made.offerNames('api@desk', field)");
 assert.deepEqual(JSON.parse(run('JSON.stringify(talk.names.offered.map(({ put }) => put))')), ['web@desk']);
+run('isWriting = true');
 assert.match(run("chat.made.namesOffered('api@desk', 'composer', () => {})").text, /web/);
 run("chat.made.nameKey({ key: 'Enter', target: field, preventDefault() {}, stopPropagation() {} }, (text) => { globalThis.written = text; })");
 assert.equal(context.written, 'Ask web@desk ');

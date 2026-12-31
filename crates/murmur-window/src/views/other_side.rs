@@ -47,7 +47,8 @@ pub fn title(app: &mut App, ui: &mut Ui, with: &Recipient, named: &Named) {
         kit::text(ui, &named.title, font, None).on_hover_text(&named.title);
         kit::line(ui, 18.0, |ui| {
             about(app, ui, with);
-            if let Some(place) = &named.place {
+            let is_room = ui.available_width() > 64.0;
+            if let Some(place) = named.place.as_ref().filter(|_| is_room) {
                 kit::place_mark(ui, place);
             }
         });

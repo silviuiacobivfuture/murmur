@@ -58,6 +58,7 @@ function replyTo(who, { item, message }) {
   const draft = draftFor(who);
   draft.reply = { id: item.id, start: oneLine(message.text, 80) || plural(message.attachments.length, 'file', 'files') };
   draft.edit = null;
+  talk.names = null;
   talk.drafts.set(who, draft);
   wantFocus('composer');
 }
@@ -97,6 +98,7 @@ async function editMessage(entry) {
   const draft = draftFor(who);
   const copies = waitingCopies(entry).length ? waitingCopies(entry) : failedCopies(entry);
   const before = draft.edit ? draft.edit.before : draft.text;
+  talk.names = null;
   Object.assign(draft, { text, reply: null, edit: { messages: idsOf(copies), before, files: entry.message.attachments.length } });
   talk.drafts.set(who, draft);
   wantFocus('composer');

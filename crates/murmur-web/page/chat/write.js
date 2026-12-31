@@ -49,7 +49,7 @@ function nameKey(event, change) {
   return true;
 }
 
-const namesOffered = (to, id, change) => talk.names && talk.names.to === to && h('div', { key: 'names', class: 'names', role: 'listbox', 'aria-label': 'Names' },
+const namesOffered = (to, id, change) => isWriting && talk.names && talk.names.to === to && h('div', { key: 'names', class: 'names', role: 'listbox', 'aria-label': 'Names' },
   talk.names.offered.map((one, index) => h('button', {
     key: one.put, type: 'button', role: 'option', 'aria-selected': String(index === talk.names.chosen), class: `row ${index === talk.names.chosen ? 'selected' : ''}`,
     onclick: () => putName(one, document.getElementById(id), change),

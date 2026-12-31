@@ -332,10 +332,6 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
         }
         kit::right(ui, |ui| {
             other_side::menu(app, ui, with);
-            let find = Button::new("Search in this conversation").icon(icons::MAGNIFYING_GLASS);
-            if ui.add(find.tip("Search here (F)").icon_only()).clicked() {
-                find_here::open(app);
-            }
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
@@ -348,6 +344,10 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                 if ui.add(work).clicked() {
                     app.open_agent(agent.clone());
                 }
+            }
+            let find = Button::new("Search in this conversation").icon(icons::MAGNIFYING_GLASS);
+            if ui.add(find.tip("Search here (F)").icon_only()).clicked() {
+                find_here::open(app);
             }
             let is_small = theme::is_small(ui);
             if !is_small {

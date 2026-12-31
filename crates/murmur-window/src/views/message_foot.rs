@@ -1,7 +1,9 @@
 //! What stands below a message: when it was, how far it got, and what can be done
 //! about that.
 
-use eframe::egui::{Align, Layout, Popup, Role, Sense, Ui, Vec2, WidgetInfo, pos2};
+use eframe::egui::{
+    Align, Label, Layout, Popup, RichText, Role, Sense, Ui, Vec2, WidgetInfo, pos2,
+};
 use murmur_proto::EntryId;
 
 use super::{
@@ -94,7 +96,10 @@ pub fn show(
         false => Layout::top_down(Align::Min),
     };
     if let Some(why) = why {
-        ui.with_layout(side, |ui| kit::note(ui, why));
+        ui.with_layout(side, |ui| {
+            let words = RichText::new(why).font(theme::regular(theme::SMALL));
+            ui.add(Label::new(words.color(Palette::of(ui).soft)).wrap());
+        });
     }
     open_ways(app, ui, entry, is_mine, wish);
 }
@@ -239,16 +244,21 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
         // An open menu keeps its button.
         let menu = ui.scope_id().with("open");
         let was_open = ui.data(|data| data.get_temp(menu)).unwrap_or(false);
-        if !is_here && !was_open {
+        // A finger never rests on a message, so it is always there. Reply is in it.
+        let is_small = theme::is_small(ui);
+        if !is_here && !was_open && !is_small {
             ui.set_opacity(0.0);
         }
         let more = open(ui);
-        let reply = Button::new("Reply").tip("Reply (R)").small().icon_only();
-        let reply = ui.add(reply.icon(icons::ARROW_BEND_UP_LEFT));
-        if reply.clicked() {
-            *wish = Some(Wish::Way(id, Way::Reply));
+        has_focus = more.has_focus();
+        if !is_small {
+            let reply = Button::new("Reply").tip("Reply (R)").small().icon_only();
+            let reply = ui.add(reply.icon(icons::ARROW_BEND_UP_LEFT));
+            if reply.clicked() {
+                *wish = Some(Wish::Way(id, Way::Reply));
+            }
+            has_focus |= reply.has_focus();
         }
-        has_focus = reply.has_focus() || more.has_focus();
         if !ui.is_visible() {
             return;
         }

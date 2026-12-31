@@ -46,6 +46,11 @@ pub fn open(app: &mut App) -> bool {
     true
 }
 
+/// Where one types what is looked for.
+pub fn field() -> Id {
+    Id::unique(("field", "find here"))
+}
+
 /// Returns whether it was open.
 pub fn close(app: &mut App) -> bool {
     app.talk.found = None;

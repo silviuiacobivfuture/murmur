@@ -172,7 +172,11 @@ pub(super) fn write(
         .id(id)
         .frame(Frame::NONE)
         .margin(Margin::ZERO)
-        .hint_text(RichText::new(hint).color(Palette::of(ui).faint))
+        // The name is above it, and a small window has one line for this.
+        .hint_text(
+            RichText::new(if theme::is_small(ui) { "Message" } else { hint })
+                .color(Palette::of(ui).faint),
+        )
         .font(theme::regular(theme::written(ui)))
         .desired_width(f32::INFINITY)
         .desired_rows(rows)

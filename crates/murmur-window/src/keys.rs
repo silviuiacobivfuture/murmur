@@ -17,6 +17,7 @@ use crate::{
     app::{App, View},
     inbox,
     kit::marks::{self, Place, Scroll},
+    views::find_here,
 };
 
 /// Where a key is told.
@@ -267,6 +268,10 @@ fn leave_field(app: &mut App, ctx: &Context) -> bool {
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
     match app.asked.wrote_in.take() {
         Some((id, _)) if id == Id::unique("composer") => marks::ask(ctx, Place::Messages),
+        Some((id, _)) if id == find_here::field() => {
+            find_here::close(app);
+            marks::ask(ctx, Place::Messages);
+        }
         Some((_, rect)) => {
             if let Some(card) = marks::around(ctx, rect) {
                 marks::mark(ctx, card.id);

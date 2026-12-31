@@ -7,8 +7,8 @@
 .spoken.mine { align-self: flex-end; align-items: flex-end; max-width: 84%; }
 .bubble { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-width: min(760px, 100%); }
 .mine > .bubble { padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--page)); }
-.found-one > .bubble { background: color-mix(in srgb, var(--accent) 14%, var(--page)); border-radius: var(--r1); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 14%, var(--page)); }
-.mine.found-one > .bubble { background: color-mix(in srgb, var(--accent) 34%, var(--page)); box-shadow: none; }
+.found-one > .bubble { background: color-mix(in srgb, var(--accent) 14%, var(--page)); border-radius: var(--r1); padding: 8px 12px; }
+.mine.found-one > .bubble { background: color-mix(in srgb, var(--accent) 34%, var(--page)); }
 
 .day { flex: none; align-self: center; padding: 12px 0 4px; }
 .first-new { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--accent); font-size: .8125rem; font-weight: 560; }

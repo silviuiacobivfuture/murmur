@@ -101,7 +101,7 @@ function composer(to, id = 'composer') {
       iconButton('X', 'Leave the message as it is', () => stopEdit(to))),
     more && more.namesOffered(to, id, write),
     h('textarea', {
-      id, rows: resting || isPhone() ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      id, rows: resting || isPhone() ? 1 : 2, placeholder: isPhone() && !layout.isOpen ? 'Message' : hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
         if (isWriting) return;
         isWriting = true;
