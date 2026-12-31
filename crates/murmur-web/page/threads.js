@@ -9,6 +9,8 @@ const sorted = {
   // Most recent first: who it is with, and its entries, oldest first.
   threads: [],
   byName: new Map(),
+  // Messages of the Human that an agent answered.
+  answered: new Set(),
   // Newest first.
   clips: [],
 };
@@ -20,6 +22,7 @@ function sortThreads(again) {
   sorted.version = log.version;
   sorted.clips = log.sorted.filter((item) => item.event.clip_text !== undefined || item.event.clip_files).reverse();
   sorted.byName = new Map();
+  sorted.answered = new Set();
   for (const stored of log.sorted) {
     const item = asMessage(stored);
     const message = messageOf(item);
@@ -32,7 +35,8 @@ function sortThreads(again) {
 
 function sortMessage(item, message) {
   const to = receiverOf(message);
-  const copy = { key: item.key, to, state: item.state };
+  const copy = { key: item.key, to, state: item.state, taken: item.taken_back };
+  if (message.reply_to && message.from !== 'user') sorted.answered.add(idOf(message.reply_to));
   const entry = { key: item.key, item, message, copies: [copy] };
   if (message.team) {
     const last = entriesWith(`@${message.team}`).at(-1);
@@ -52,6 +56,9 @@ function entriesWith(who) {
 
 // What an agent tells or asks the Human is shown like any message of that agent.
 function asMessage(item) {
+  // A message to a subagent belongs to the conversation with its agent.
+  const aside = item.event.to_subagent;
+  if (aside) return { ...item, event: { message: { ...aside.message, subagent: whichSubagent(aside.subagent) } } };
   const { question } = item.event;
   const answer = question ? { ...question, team: null, to: null } : item.event.answer;
   if (!answer) return item;
@@ -67,6 +74,16 @@ function asMessage(item) {
     hops: 0,
   };
   return { ...item, event: { message } };
+}
+
+function whichSubagent(text) {
+  let read = {};
+  try {
+    read = JSON.parse(text) || {};
+  } catch {
+    // Written by a later version.
+  }
+  return { id: String(read.id || ''), kind: String(read.kind || ''), task: String(read.task || '') };
 }
 
 function isSameSend(last, item, message, to) {

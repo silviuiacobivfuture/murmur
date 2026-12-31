@@ -91,6 +91,8 @@ local terminal: pin passes manages
 local test_keys: pin passes manages
 machine: pin refused
 mark_read: nothing passes
+messages again: pin waits
+messages take_back: pin passes
 name_human: pin passes
 nets: nothing passes
 open_dialog: nothing passes
@@ -167,6 +169,8 @@ task list: nothing passes
 task refresh: nothing passes
 task show: nothing passes
 transcript: nothing passes
+transfers again: nothing passes
+transfers cancel: nothing passes
 turn: nothing passes
 unlock: proof passes
 update: pin passes

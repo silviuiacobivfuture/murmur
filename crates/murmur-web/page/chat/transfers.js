@@ -20,6 +20,19 @@ function transfersView() {
   ];
 }
 
+CARD_TEXTS.transfer = [({ name, body }) => (body.again ? `${name} is not fetched again` : `${name} was not stopped`), ({ name, body }) => (body.again ? `Fetching the rest of ${name}` : `Stopped ${name}`)];
+const askTransfer = ({ id }, title, again) => act({ kind: 'transfer', name: title, path: 'transfer', body: { id, again } });
+
+// A file that is fetched again is a new line, the newest first.
+const isFetchedAgain = (transfer) => state.transfers.slice(0, state.transfers.indexOf(transfer))
+  .some((newer) => newer.what === 'file' && newer.name === transfer.name && newer.machine === transfer.machine && newer.direction === transfer.direction);
+
+function whyStopped({ cancelled }, sending, mayRetry) {
+  if (cancelled) return mayRetry ? 'You stopped it. The parts that arrived are kept.' : 'You stopped it.';
+  if (sending) return 'It stopped before it was complete. The other machine fetches the rest when it is connected again.';
+  return `It stopped before it was complete. Check that the other machine is online.${mayRetry ? ' Then try again. murmur skips the parts that arrived.' : ''}`;
+}
+
 function transferLine(transfer, index) {
   const sending = transfer.direction === 'sending';
   const share = transfer.done / Math.max(transfer.total, 1);
@@ -28,7 +41,9 @@ function transferLine(transfer, index) {
   const doing = transfer.failed ? 'Stopped going' : (finished ? done : verb);
   const amount = finished ? size(transfer.total) : `${size(transfer.done)} of ${size(transfer.total)}`;
   let mark = h('span', { class: 'medium' }, `${Math.floor(share * 100)}%`);
-  if (transfer.failed) mark = badge('X_CIRCLE', 'Failed', 'bad');
+  const isFile = transfer.what === 'file';
+  const mayRetry = transfer.failed && isFile && !sending && !isFetchedAgain(transfer);
+  if (transfer.failed) mark = transfer.cancelled ? badge('X_CIRCLE', 'Stopped', 'plain') : badge('X_CIRCLE', 'Failed', 'bad');
   else if (finished) mark = badge('CHECK_CIRCLE', 'Done', 'good');
   const title = transferTitle(transfer);
   return h('div', { key: `transfer ${transfer.id}`, class: 'transfer' },
@@ -36,7 +51,9 @@ function transferLine(transfer, index) {
       finished && transfer.picture && pictureView(transfer.picture, transfer.name, 'tiny'),
       h('div', { class: 'lines grow' }, word(title, 'medium', oneLine(transfer.name, 400) || null),
         faint(`${doing} ${sending ? 'to' : 'from'} ${transfer.machine} · ${amount}`)),
-      mark),
-    transfer.failed && note('It stopped before it was complete. Check that the other machine is online. Then send it again. murmur skips the parts that arrived.'),
+      mark,
+      isFile && !isOver(transfer) && iconButton('X', `Stop ${oneLine(transfer.name, 60)}`, () => askTransfer(transfer, transferTitle(transfer), false), { blocked: blocked() })),
+    transfer.failed && note(whyStopped(transfer, sending, mayRetry)),
+    mayRetry && h('div', { class: 'line' }, button('Try again', () => askTransfer(transfer, title, true), { icon: 'ARROWS_CLOCKWISE', small: true, blocked: blocked(), 'aria-label': `Try again: ${title}` })),
     !transfer.failed && !finished && progress(share, title));
 }

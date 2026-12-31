@@ -24,6 +24,7 @@ mod inbox;
 mod invitation;
 mod local;
 mod machine;
+mod messages;
 mod net;
 mod old;
 mod packed;
@@ -113,6 +114,7 @@ pub use machine::{
     Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
     SwapPlace,
 };
+pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
@@ -130,7 +132,7 @@ pub use reply::{
 };
 pub use request::Request;
 pub use roles::{
-    CONTEXT_MARKS, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
+    CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
     ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
 };
 pub use room::{
@@ -163,7 +165,7 @@ pub use task::{
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
-pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{

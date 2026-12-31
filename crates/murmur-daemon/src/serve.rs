@@ -22,6 +22,10 @@ use crate::{
     slots::Slots,
 };
 
+/// Time for a stranger to complete everything it may do. Joining includes stretching the
+/// password, which a slow or busy machine needs seconds for. Tests have the same limit:
+/// a shorter one ended their joins as soon as the computer was busy.
+const GUEST_TIME: Duration = Duration::from_secs(10);
 const CLOSE_TIMEOUT: Duration = Duration::from_millis(250);
 /// Local clients served at once. Each agent, window and phone needs a few.
 const MAX_CLIENTS: usize = 256;
@@ -157,8 +161,7 @@ async fn accept_machines(house: &Arc<House>) {
 }
 
 async fn receive<S>(house: Arc<House>, handshake: Handshake, slot: S) {
-    let limit = house.network.guest_time();
-    let arrived = timeout(limit, handshake.complete()).await;
+    let arrived = timeout(GUEST_TIME, handshake.complete()).await;
     drop(slot);
     // Otherwise refused or abandoned; the other side was told.
     let Ok(Ok(arrival)) = arrived else { return };
@@ -171,7 +174,7 @@ async fn receive<S>(house: Arc<House>, handshake: Handshake, slot: S) {
             let connection = peer.connection.clone();
             // One limit for everything, so that nobody can stay by being slow
             // at each step.
-            let _ = timeout(limit, host::serve(&house, &room.hub, peer)).await;
+            let _ = timeout(GUEST_TIME, host::serve(&house, &room.hub, peer)).await;
             connection.close(0_u32.into(), b"");
         }
     }

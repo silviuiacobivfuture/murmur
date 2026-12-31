@@ -10,6 +10,7 @@ use crate::{
     app::{App, View},
     inbox::{self, Kind},
     overlays::{Overlay, finder::Finder},
+    views::{find_here, messages, ways::Way},
 };
 
 const fn key(
@@ -154,8 +155,29 @@ const FIRST: &[Binding] = &[
         "r",
         "Reply to the marked message, or the last one",
         is_talking,
-        acts::reply,
+        |app, ctx| acts::on_message(app, ctx, Way::Reply),
     ),
+    key(Here, "y", "Copy it", is_talking, |app, ctx| {
+        acts::on_message(app, ctx, Way::Copy)
+    }),
+    key(
+        Here,
+        "e",
+        "Change it, while it waits or after it failed",
+        is_talking,
+        |app, ctx| acts::on_message(app, ctx, Way::Edit),
+    ),
+    key(Here, "m", "More for it", is_talking, acts::more),
+    key(
+        Here,
+        "f",
+        "Search in this conversation",
+        is_talking,
+        |app, _| find_here::open(app),
+    ),
+    key(Here, "g", "To the newest message", is_talking, |app, _| {
+        messages::to_newest(app)
+    }),
     key(
         Here,
         "v",
@@ -192,7 +214,9 @@ const FIRST: &[Binding] = &[
         app.view == View::Clipboard
     }),
     key(Here, "escape", "Back", acts::has_way_back, |app, _| {
-        app.go_back();
+        if !find_here::close(app) {
+            app.go_back();
+        }
         true
     }),
     told(Everywhere, "1–8 ctrl+1–8", "Open a view", always),

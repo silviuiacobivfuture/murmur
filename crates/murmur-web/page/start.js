@@ -24,6 +24,7 @@ function drawPage() {
   // It is only for screens that have no room for the others.
   if (state.view === 'More' && !isNarrow()) state.view = 'Home';
   lockUnattended();
+  if (state.status) restoreDrafts();
   tendWork();
   // Nothing secret stays once Plane's page is left.
   if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
@@ -54,6 +55,7 @@ function drawPage() {
   if (inside) {
     rememberPlace();
     noteRead();
+    noteSeen();
   }
 }
 
@@ -78,8 +80,8 @@ function currentView() {
     Task: () => taskView(),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Clipboard: clipboardView,
-    Transfers: transfersView,
+    Clipboard: () => lateView(chat, 'clipboardView'),
+    Transfers: () => lateView(chat, 'transfersView'),
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
     Machines: () => lateView(machinesScript, 'machinesView'),
@@ -124,7 +126,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && unsentDrafts()) event.preventDefault();
+  if (state.phase === 'ready' && unsentDrafts(true)) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
@@ -153,6 +155,7 @@ function measureBar() {
 
 measureBar();
 loadPrefs();
+recallTalks();
 recallPlace();
 recallPlaces();
 watchDrag();

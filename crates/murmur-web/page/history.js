@@ -75,7 +75,7 @@ function keep(item) {
   item.key = idOf(item.id);
   const known = log.items.get(item.key);
   // Only the state of an entry ever changes, and its machine's name.
-  if (known && known.state === item.state && known.machine === item.machine) return false;
+  if (known && known.state === item.state && known.taken_back === item.taken_back && known.machine === item.machine) return false;
   if (known && known.cut !== item.cut) Object.assign(item, { event: known.event, cut: known.cut });
   log.items.set(item.key, item);
   return true;

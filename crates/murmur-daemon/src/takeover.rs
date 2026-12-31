@@ -22,7 +22,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Asked, EngineError};
-use murmur_proto::{EntryId, Role, RoleEnd, RoleRequest};
+use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, RoleRequest};
 
 pub(crate) use self::{rule::Place, state::State};
 use self::{
@@ -174,6 +174,30 @@ fn check_receiver(
         true => Ok(()),
         false => Err(RoleError::Unable(name).into()),
     }
+}
+
+/// How the requests of the last day ended, for the Human who did not see it.
+pub(crate) fn ended(active: &Active) -> Vec<EndedRequest> {
+    const SHOWN: u64 = 24 * 60 * 60 * 1000;
+    let engine = &active.engine;
+    let since = now().saturating_sub(SHOWN);
+    let machines = engine.machines();
+    let mut ended: Vec<_> = engine
+        .roles_ended()
+        .into_iter()
+        .filter(|one| one.at >= since)
+        .filter_map(|one| {
+            Some(EndedRequest {
+                id: one.id,
+                role: one.role,
+                to: machines.iter().find(|(id, _)| *id == one.to)?.1.clone(),
+                how: one.how,
+                at: one.at,
+            })
+        })
+        .collect();
+    ended.sort_by_key(|one| std::cmp::Reverse(one.at));
+    ended
 }
 
 /// Open requests that concern this Human, for screens.

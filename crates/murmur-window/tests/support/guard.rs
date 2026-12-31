@@ -34,6 +34,8 @@ pub fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
+            | Request::Messages(_)
+            | Request::Subagents(_)
             | Request::Work(_)
             | Request::Block(_)
             | Request::Machine(_)
@@ -43,7 +45,6 @@ pub fn protected(request: &Request) -> bool {
             | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
             | Request::Update { .. }
             | Request::Plane(_)
-            | Request::Subagents(_)
             | Request::Control(ControlAsk::Permit { allowed: true, .. } | ControlAsk::Do { .. },)
             | Request::Route(RouteAsk::Set { .. })
             | Request::Task(TaskAsk::Act { .. })

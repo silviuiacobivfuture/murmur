@@ -28,6 +28,7 @@ fn sent(n: u64, from: Option<&str>, to: &str, group: Option<&str>, text: &str) -
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 

@@ -33,6 +33,7 @@ impl<'a> Progress<'a> {
             done,
             total: file.size,
             failed: false,
+            cancelled: false,
             picture: file.media_type.starts_with("image/").then_some(file.hash),
         });
         Self {
@@ -48,6 +49,21 @@ impl<'a> Progress<'a> {
             if transfer.done < transfer.total && self.reported.elapsed() >= PROGRESS_EVERY {
                 self.reported = Instant::now();
                 self.hub.moved(transfer.clone());
+            }
+        }
+    }
+
+    /// 0 if nobody is told about it.
+    pub(super) fn id(&self) -> u64 {
+        self.transfer.as_ref().map_or(0, |transfer| transfer.id)
+    }
+
+    /// It ends before all of it arrived. The Human may fetch the rest.
+    pub(super) fn stopped(mut self, file: &Attachment, cancelled: bool) {
+        if let Some(transfer) = &mut self.transfer {
+            transfer.cancelled = cancelled;
+            if transfer.direction == Direction::Receiving {
+                self.hub.stops.keep(transfer.id, file, cancelled);
             }
         }
     }

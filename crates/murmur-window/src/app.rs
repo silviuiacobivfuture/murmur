@@ -27,6 +27,7 @@ use crate::{
     overlays::Overlay,
     place::{Place, Spot},
     prefs::Prefs,
+    reads::Reads,
     results::Pending,
     router::Router,
     shell, text, theme,
@@ -63,6 +64,8 @@ pub struct App {
     pub(crate) width: f32,
     /// What was noted last for the next time the window opens.
     pub(crate) place: Place,
+    /// What was read in each conversation, in every room.
+    pub(crate) reads: Reads,
     pub(crate) overlay: Option<Overlay>,
     pub(crate) prefs: Prefs,
     pub(crate) options: Options,
@@ -120,6 +123,7 @@ impl App {
             managing: Managing::default(),
             width: 0.0,
             place,
+            reads: Reads::load(kept),
             overlay: None,
             prefs,
             options,
@@ -175,6 +179,7 @@ impl App {
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
             self.note_room();
+            self.note_visit();
             cards::settle(self);
         }
         self.guard_work();
@@ -223,6 +228,7 @@ impl App {
     /// new name.
     fn renamed(&mut self, renames: &Renames) {
         self.talk.renamed(renames);
+        self.reads.renamed(&self.here(), renames);
         self.work_renamed(renames);
         let here = self.here();
         for spot in self.recent.iter_mut().filter(|spot| spot.room == here) {
@@ -232,7 +238,7 @@ impl App {
             overlay.renamed(renames);
         }
         for action in self.pending.values_mut() {
-            if let Action::Send(recipient) = &mut action.action {
+            if let Action::Send(recipient) | Action::Reword(recipient) = &mut action.action {
                 *recipient = renames.recipient(recipient);
             }
         }
@@ -265,6 +271,9 @@ impl App {
         }
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
+        if let Some(copy) = self.talk.copy.take() {
+            ui.ctx().copy_text(copy);
+        }
         self.typing = ui.ctx().text_edit_focused();
         self.note_recent();
         self.note_place();
@@ -342,55 +351,4 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn input_after_ten_quiet_minutes_finds_the_window_locked() {
-        let ctx = egui::Context::default();
-        let folder = tempfile::tempdir().unwrap();
-        let options = Options {
-            socket: folder.path().join("none.sock"),
-            preferences: None,
-            downloads: folder.path().into(),
-            hotkeys: Vec::new(),
-        };
-        let mut app = App::new(&ctx, options).unwrap();
-        app.model.unlocked = true;
-        let key = || egui::RawInput {
-            events: vec![egui::Event::Text("a".into())],
-            ..Default::default()
-        };
-        let frame = |app: &mut App, input| {
-            let mut output = ctx.run_ui(input, |ui| app.note_input(ui.ctx()));
-            output.textures_delta.clear();
-        };
-        frame(&mut app, key());
-        assert!(app.model.unlocked, "just used");
-        app.link.rewind(control::IDLE_MILLIS + 1);
-        frame(&mut app, egui::RawInput::default());
-        assert!(app.model.unlocked, "only input counts here");
-        frame(&mut app, key());
-        assert!(!app.model.unlocked);
-    }
-
-    #[test]
-    fn a_floating_window_closes_at_once_and_keeps_what_is_unsent() {
-        let ctx = egui::Context::default();
-        let folder = tempfile::tempdir().unwrap();
-        let options = Options {
-            socket: folder.path().join("none.sock"),
-            preferences: None,
-            downloads: folder.path().into(),
-            hotkeys: Vec::new(),
-        };
-        let mut app = App::new(&ctx, options).unwrap();
-        let draft = app.talk.drafts.entry("docs@desk".parse().unwrap());
-        draft.or_default().text = "half a thought".into();
-        app.close(&ctx);
-        assert!(app.overlay.take().is_some(), "asks first");
-        app.chrome = Chrome::by_system(false);
-        app.close(&ctx);
-        assert!(app.overlay.is_none());
-    }
-}
+mod tests;

@@ -44,6 +44,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         Event::Message(_)
         | Event::ToSubagent { .. }
         | Event::Progress { .. }
+        | Event::TakenBack { .. }
         | Event::Decision { .. }
         | Event::ClipText(_)
         | Event::ClipFiles(_)

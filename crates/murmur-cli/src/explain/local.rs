@@ -164,6 +164,16 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "message.arrived",
+        "You wanted to take back or change a message, and the agent has it already. What an agent read cannot be taken back.",
+        &["Write another message that says what is different."],
+    ),
+    entry(
+        "message.gone",
+        "Only your own messages can be sent again or taken back. This one is not here. murmur deletes old messages, or somebody else wrote it.",
+        &["Write it as a new message."],
+    ),
+    entry(
         "message.too_large",
         "The text and the names of the files together are more than machines can send each other in one piece.",
         &["Send a shorter text, or fewer files at once."],

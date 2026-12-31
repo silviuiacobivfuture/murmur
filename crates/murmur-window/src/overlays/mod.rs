@@ -24,6 +24,7 @@ mod new_agent_form;
 mod new_agent_goes;
 pub mod pair;
 pub mod permit;
+pub mod picture;
 pub mod pin;
 pub mod problem;
 pub mod rename;
@@ -39,7 +40,7 @@ use eframe::egui::{
     Stroke, Ui, Vec2,
 };
 
-use murmur_proto::{EntryId, Failure};
+use murmur_proto::{Attachment, EntryId, Failure};
 
 use crate::{
     app::App,
@@ -71,6 +72,8 @@ pub enum Overlay {
     Net(net::NetEdit),
     Pair(pair::Pair),
     Permit(Box<permit::Permit>),
+    /// A picture of a message, large.
+    Picture(Attachment),
     Pin(pin::PinPrompt),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
@@ -125,6 +128,7 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 820.0,
+            Self::Picture(_) => 1000.0,
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
@@ -276,6 +280,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
+        Overlay::Picture(file) => picture::show(app, ui, file),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),

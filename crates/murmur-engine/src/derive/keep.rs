@@ -40,6 +40,7 @@ impl Engine {
                 self.history.add_about(*dialog, id, weight);
             }
             Event::Progress { message, .. }
+            | Event::TakenBack { message }
             | Event::Decision { message, .. }
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);

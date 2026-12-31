@@ -1,5 +1,6 @@
 mod control;
 mod defaults;
+mod files;
 mod help;
 mod machine;
 mod role;
@@ -38,6 +39,10 @@ pub enum DaemonError {
     NotOffered,
     JoinIncomplete,
     FileUnavailable,
+    /// The Human stopped a file on its way.
+    Cancelled,
+    /// It is not on its way any more, or nothing is left to fetch.
+    TransferOver,
     NotAFile(PathBuf),
     PageOff,
     Io(String),
@@ -227,12 +232,6 @@ impl DaemonError {
                     "set the time automatically on both machines, then try again",
                 );
             }
-            Self::FileUnavailable => (
-                "file.unavailable",
-                "the file is not here yet",
-                "no machine that has it is online",
-                "switch on the machine that sent it, then try again",
-            ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());
                 let why = "it is no file or folder, or its path is not absolute";
@@ -349,12 +348,7 @@ impl DaemonError {
                     "check the folder's permissions and free space",
                 );
             }
-            _ => (
-                "daemon.internal",
-                "murmur failed",
-                "",
-                "run `murmur doctor`",
-            ),
+            other => files::parts(other),
         };
         (code, message.into(), why.into(), fix)
     }

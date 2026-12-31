@@ -56,6 +56,8 @@ impl Event {
             | Self::ConversationRemoved { .. }
             | Self::UpdateAnswered { .. }
             | Self::Progress { .. }
+            // Like a no.
+            | Self::TakenBack { .. }
             | Self::Main { .. }
             | Self::LeadPlace { .. }
             // Who leads and what the Human allowed is knowledge about the room. To

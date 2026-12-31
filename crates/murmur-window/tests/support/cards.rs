@@ -141,6 +141,7 @@ pub fn quiet() -> State {
         order: vec![label("desk"), label("laptop"), label("build-box")],
         lead_on: Some(holder),
         leading: Leading::Here,
+        ended: Vec::new(),
     };
     for machine in &mut state.status.machines {
         let roles = RoleFacts {

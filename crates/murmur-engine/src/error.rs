@@ -37,6 +37,10 @@ pub enum EngineError {
     /// The setting to change claims to be from the end of time.
     Overruled,
     AlreadyDecided,
+    /// Nothing of a message is left to take back or to write again.
+    Arrived,
+    /// A message that nobody can write again.
+    MessageGone,
     TooManyQuestions,
     LastMachine,
     /// Another Human decides about this machine.
@@ -118,6 +122,8 @@ impl fmt::Display for EngineError {
             Self::EventTooLarge(size) => write!(f, "a message of {size} bytes is too large"),
             Self::Overruled => f.write_str("the present value cannot be replaced"),
             Self::AlreadyDecided => f.write_str("this message is not waiting for approval"),
+            Self::Arrived => f.write_str("the agent has this message already"),
+            Self::MessageGone => f.write_str("this message of yours is not here"),
             Self::TooManyQuestions => f.write_str("this agent has too many open questions"),
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
@@ -160,6 +166,8 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "message.too_large",
             Self::Overruled => "engine.overruled",
             Self::AlreadyDecided => "approval.already_decided",
+            Self::Arrived => "message.arrived",
+            Self::MessageGone => "message.gone",
             Self::TooManyQuestions => "question.too_many",
             Self::LastMachine => "machine.is_this",
             Self::NotYours(_) => "human.not_yours",
@@ -198,6 +206,8 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
             Self::Overruled => "a machine with a wrong clock set it, with a date far in the future",
             Self::AlreadyDecided => "it was already answered, possibly on another screen",
+            Self::Arrived => "it arrived a moment ago, so it cannot change any more",
+            Self::MessageGone => "murmur deleted it because it was old, or somebody else wrote it",
             Self::TooManyQuestions => "the Human has not answered the earlier ones yet",
             Self::LastMachine => "removal must come from another machine",
             Self::NotYours(_) => "each Human decides about their own machines and agents",
@@ -242,6 +252,8 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "send a shorter text, or fewer files at once",
             Self::Overruled => "remove the machine that set it from the room, then try again",
             Self::AlreadyDecided => "run `murmur history` to see the outcome",
+            Self::Arrived => "write another message that says what is different",
+            Self::MessageGone => "write it as a new message",
             Self::TooManyQuestions => "wait for the answers, which arrive as messages",
             Self::LastMachine => "run `murmur leave` to leave the room",
             Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",

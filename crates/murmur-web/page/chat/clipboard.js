@@ -4,8 +4,6 @@ const CLIP_HEIGHT = 54;
 // Longer texts are cut in the preview. Copying always takes all of it.
 const PREVIEW = 20000;
 
-const clips = { query: '', selected: null, found: [], foundFor: '' };
-
 function findClips() {
   const wanted = `${log.version} ${clips.query}`;
   if (clips.foundFor !== wanted) {

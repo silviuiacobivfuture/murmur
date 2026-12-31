@@ -32,11 +32,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .iter()
         .flat_map(|m| m.agents.iter().map(move |a| (m, a)))
         .collect();
-    let count = |tone| {
-        let looks = agents.iter().map(|(m, a)| look::agent_of(m, a).tone);
-        looks.filter(|one| *one == tone).count()
+    let count = |is: fn(&MachineInfo, &AgentInfo) -> bool| {
+        let all = agents.iter();
+        all.filter(|(machine, agent)| is(machine, agent)).count()
     };
-    let (working, stopped) = (count(Tone::Agent), count(Tone::Warn));
+    let working = count(|machine, agent| look::agent_of(machine, agent).tone == Tone::Agent);
+    let stopped = count(|machine, agent| look::stopped(machine, agent).is_some());
     let mut about = format!(
         "{}, {working} working",
         text::plural(agents.len() as u64, "agent", "agents"),

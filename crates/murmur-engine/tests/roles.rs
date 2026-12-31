@@ -115,6 +115,15 @@ fn a_request_collects_the_answers_of_both_sides_until_it_is_closed() {
     ] {
         assert_eq!(late, Err(EngineError::RequestEnded));
     }
+    // The Human who did not look can still read how it ended.
+    let a = a.restart();
+    for engine in [&a.engine, &b.engine] {
+        let [ended] = engine.roles_ended()[..] else {
+            panic!("one request ended");
+        };
+        assert_eq!((ended.id, ended.to), (request, id(3)));
+        assert_eq!((ended.role, ended.how), (Role::Main, RoleEnd::Done));
+    }
 }
 
 /// Between the two answers, somebody may think better of it.
