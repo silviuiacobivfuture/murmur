@@ -55,21 +55,43 @@ pub fn all(shots: &Shots) {
         stage.write("re");
         save(&mut stage, "dialog-finder");
         stage.key(Key::Escape);
-        stage.ctrl(Key::Num6);
+        stage.about("docs@desk");
         press(&mut stage, "Receive policy for docs@desk: Inbox");
         save(&mut stage, "dialog-menu");
         stage.key(Key::Escape);
-        for (button, name) in [
-            ("Rename", "dialog-rename"),
-            ("Remove api-refactor@desk from the room", "dialog-confirm"),
-            ("Set a PIN", "dialog-pin"),
-            ("Invite somebody", "dialog-invite"),
-            ("Pair a phone", "dialog-pair"),
+        for (view, button, name) in [
+            ("Machines", "More for desk", "dialog-rename"),
+            ("Machines", "More for laptop", "dialog-confirm"),
+            ("room", "Set a PIN", "dialog-pin"),
+            ("room", "Invite somebody", "dialog-invite"),
+            ("Settings", "Pair a phone", "dialog-pair"),
         ] {
+            match view {
+                // Its parts stay open for the second dialog.
+                "room" if name == "dialog-pin" => stage.room("home"),
+                "room" => {}
+                view => stage.view(view),
+            }
             press(&mut stage, button);
+            match name {
+                "dialog-rename" => stage.reach("Rename"),
+                "dialog-confirm" => stage.reach("Remove from the room"),
+                _ => {}
+            }
             save(&mut stage, name);
             stage.key(Key::Escape);
         }
+
+        let mut state = data::busy();
+        state.pin = Some("1234".into());
+        state.status.pin_set = true;
+        let mut stage = new(state);
+        stage.view("Machines");
+        stage.act("More for laptop", "Allow other machines here");
+        stage.write("1234");
+        stage.key(Key::Enter);
+        stage.wait_for("Another machine wants it");
+        save(&mut stage, "dialog-permit");
 
         let mut stage = new(data::busy());
         stage.ctrl(Key::K);

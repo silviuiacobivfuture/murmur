@@ -36,8 +36,8 @@ Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
 If you rename the Claude session, the agent gets the new name too. You can also rename the
-agent itself. In the window and on the page, press the pencil beside it. In a terminal, use
-any of your machines:
+agent itself. In the window and on the page, open the agent and press the three dots at its
+name. In a terminal, use any of your machines:
 
 ```
 murmur agents rename api@desk server
@@ -93,7 +93,8 @@ Plan     a77c02de  ✓ done     9m   Plan the new table   The plan has three ste
   list after 30 minutes.
 - Only your own machines get this. Other people in the room do not see it.
 
-You can write to a subagent while it works. See `murmur docs messages`.
+You can write to a subagent while it works. See `murmur docs messages`. In the window and on the page,
+open the agent and then "Subagents".
 
 ## What others see
 
@@ -117,6 +118,9 @@ their results.
 
 You can start a new agent without going to its machine. A terminal window opens there, Claude
 starts in it, and joins the room by itself. You do not type `/murmur`.
+
+In the window and on the page, also on your phone, open "Agents" and press "New agent". The same in
+a terminal:
 
 First, allow it once for each machine. murmur shows what this allows, and asks for the PIN. From
 another machine, it also asks for the password of the room the first time:
@@ -152,6 +156,8 @@ Good to know:
   murmur find one.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
+- `murmur machines allow on` gives this yes together with those for SSH and settings. See
+  `murmur docs afar`.
 - If the PIN changes, murmur pauses the permission. `murmur docs security` tells you what to type.
 
 Stop such an agent, start it again in its old conversation, or bring one from the background into a
@@ -189,7 +195,8 @@ murmur can only restart a Claude that it started. On the machine of the agent, u
 murmur claude --model sonnet
 ```
 
-Then you can restart it from any machine:
+Then you can restart it from any machine. In the window and on the page, open the agent and press
+the three dots at its name. In a terminal:
 
 ```
 murmur agents restart api@desk
@@ -201,6 +208,9 @@ terminal and continues the conversation.
 Agents that murmur started itself can be restarted too.
 
 ## Remove an agent from another machine
+
+In the window and on the page, open the agent, press the three dots at its name and choose
+"Remove from the room". In a terminal:
 
 ```
 murmur agents remove web@laptop

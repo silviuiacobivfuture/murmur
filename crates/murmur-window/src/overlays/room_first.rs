@@ -5,7 +5,6 @@ use eframe::egui::Ui;
 use murmur_proto::{FirstPin, Secret};
 
 use crate::{
-    icons,
     kit::{self, Checked, Refused},
     loaded::Defaults,
     manage::Kept,
@@ -62,10 +61,7 @@ impl First {
             true => From::Default,
             false => From::New,
         };
-        let options = [
-            (From::Default, icons::LOCK, "Default"),
-            (From::New, icons::PENCIL_SIMPLE, "New"),
-        ];
+        let options = [(From::Default, "Default"), (From::New, "New")];
         let chosen = choose(ui, Kept::Password, &options, current, now.password);
         self.password = chosen.or(self.password);
     }
@@ -73,9 +69,9 @@ impl First {
     pub fn choose_pin(&mut self, ui: &mut Ui, now: Defaults) {
         let current = self.pin_from(now);
         let options = [
-            (From::Default, icons::LOCK, "Default"),
-            (From::New, icons::PENCIL_SIMPLE, "New"),
-            (From::None, icons::LOCK_OPEN, "None"),
+            (From::Default, "Default"),
+            (From::New, "New"),
+            (From::None, "None"),
         ];
         let chosen = choose(ui, Kept::Pin, &options, current, now.pin);
         self.pin = chosen.or(self.pin);
@@ -110,7 +106,7 @@ impl First {
 fn choose(
     ui: &mut Ui,
     kept: Kept,
-    options: &[(From, &str, &str)],
+    options: &[(From, &str)],
     current: From,
     has_default: bool,
 ) -> Option<From> {

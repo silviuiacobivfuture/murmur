@@ -10,11 +10,13 @@ mod changes;
 mod clients;
 mod clipboard;
 mod contexts;
+mod control;
 mod defaults;
 mod dial;
 mod dialogs;
 mod dispatch;
 mod door;
+mod entering;
 mod error;
 mod exchange;
 mod files;
@@ -35,6 +37,8 @@ mod lines;
 mod link;
 mod machine;
 mod main_role;
+mod members;
+mod messages;
 mod nets;
 mod network;
 mod news;
@@ -64,9 +68,10 @@ mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
+pub use control::Program;
 pub use error::{
-    DaemonError, DefaultsError, HelpError, MachineError, RoleError, RouteError, StartError,
-    WorkError,
+    ControlError, DaemonError, DefaultsError, HelpError, MachineError, RoleError, RouteError,
+    StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;

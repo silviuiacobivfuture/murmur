@@ -45,7 +45,7 @@ const versionsTitle = ({ target, machines: all }) => {
   return `Different versions: ${behind.length > 2 ? `${behind.length} machines need` : `${behind.join(' and ')} ${behind.length > 1 ? 'need' : 'needs'}`} ${target}`;
 };
 
-const versionsPart = ({ what, room }) => h('div', { key: 'versions', class: 'home-part' }, versionsCard(what.versions, room));
+const versionsPart = ({ what, room }) => h('div', { key: 'versions', class: 'section' }, versionsCard(what.versions, room));
 
 // Where the card was from which the updates were started.
 function runningPart() {
@@ -62,30 +62,23 @@ function updatesPart() {
   return [
     quiet && (versionsSeen.isOpen
       ? versionsPart(quiet)
-      : h('div', { key: 'versions', class: 'home-part' }, h('button', { type: 'button', class: 'notice versions notice-row', onclick: () => {
+      : h('div', { key: 'versions', class: 'section' }, row({ height: 44, bleed: true, leads: true }, () => {
         versionsSeen.isOpen = true;
         draw();
-      } }, icon('ARROWS_CLOCKWISE', 18, 'update'), word(versionsTitle(quiet.what.versions), 'medium grow'), faint('Show')))),
-    fresh && h('div', { key: 'update', class: 'home-part' }, updateCard(fresh.what.notice, fresh.room)),
+      }, icon('ARROWS_CLOCKWISE', 20, 'warn'), word(versionsTitle(quiet.what.versions), 'medium grow')))),
+    fresh && h('div', { key: 'update', class: 'section' }, updateCard(fresh.what.notice, fresh.room)),
   ];
 }
 
 function updateCard({ release: { version, notes }, machines: names }, room) {
   const reason = blocked();
-  return card({ key: 'update', class: 'ask-card', 'aria-label': 'New version' },
+  return block({ key: 'update', class: 'ask-card', 'aria-label': 'New version' },
     cardTitle('DOWNLOAD_SIMPLE', 'accent', `murmur ${oneLine(version, 40)} is there`, `For ${names.join(', ')}. Your agents keep running`),
     clean(notes).trim() && messageSaid(`update ${version}`, clean(notes).trim()),
     h('div', { class: 'line wraps' }, button(names.length > 1 ? 'Install everywhere' : 'Install', () => updateTo([], room), { icon: 'DOWNLOAD_SIMPLE', look: 'primary', blocked: reason }),
       button('Later', () => answerUpdate(version, 'later', room, true), { blocked: reason, tip: 'murmur asks again tomorrow' }),
       button('Skip this version', () => answerUpdate(version, 'skip', room, true), { look: 'bare', blocked: reason, tip: 'murmur tells you about the one after it' })));
 }
-
-// Whether this machine looks for new versions by itself.
-const lookSettings = () => card({ key: 'look' },
-  h('div', { class: 'line wraps' }, word('Look for new versions', 'medium'), segmented('Look for new versions', [[true, 'CHECK', 'On'], [false, 'PROHIBIT', 'Off']], !state.status.update_check_off, (enabled) => {
-    if (enabled === Boolean(state.status.update_check_off) && isOnline()) act({ kind: 'update-look', path: 'asks/updates', enabled, body: { ask: 'look', enabled } });
-  }), h('span', { class: 'grow' }), button('Look now', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), { icon: 'ARROWS_CLOCKWISE', blocked: blocked() })),
-  note(`Once a day, ${thisMachine()} asks GitHub which version is the newest. That says nothing about you. Nothing is installed before you say so.`));
 
 // What keeps a message at a machine with another version, or null.
 function versionWait(to) {
@@ -102,7 +95,7 @@ function versionWait(to) {
 const planeSettings = () => {
   const now = plane();
   const place = now && `${now.address}/${now.workspace}`;
-  return card({ key: 'plane' }, h('div', { class: 'line wraps' }, grow(now
+  return block({ key: 'plane' }, h('div', { class: 'line wraps' }, grow(now
     ? badge(...(now.problem ? ['WARNING_CIRCLE', 'Connected, with a problem', 'bad'] : ['CHECK_CIRCLE', 'Connected', 'good'])) : badge('CIRCLE_DASHED', 'Off', 'plain'), now && faint(place)),
   now && button('Tasks', () => openView('Tasks'), { icon: 'CHECK_SQUARE' }), button(now ? 'Plane' : 'Connect Plane', () => openView('Plane'))),
   note(now ? 'Whether agents get tasks is set for each room, and the project for each agent.' : 'Off until you connect it. The tasks are kept in Plane, a program for projects that you or your company runs. murmur shows you each step.'));

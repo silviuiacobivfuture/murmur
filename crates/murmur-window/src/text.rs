@@ -33,6 +33,12 @@ pub fn one_line(text: &str, limit: usize) -> String {
     }
 }
 
+/// The first `limit` letters of a text.
+pub fn start(text: &str, limit: usize) -> &str {
+    let end = text.char_indices().nth(limit);
+    end.map_or(text, |(end, _)| &text[..end])
+}
+
 /// A cleaned text cut to at most `limit` characters, and whether it was cut.
 pub fn excerpt(text: &str, limit: usize) -> (String, bool) {
     match text.char_indices().nth(limit) {
@@ -81,6 +87,29 @@ pub fn when(millis: u64, now: u64) -> String {
         elapsed if elapsed < 300 * DAY => local(millis, "%-d %b, %H:%M"),
         _ => local(millis, "%-d %b %Y"),
     }
+}
+
+/// The time of the day.
+pub fn clock(millis: u64) -> String {
+    local(millis, "%H:%M")
+}
+
+/// The day something was on, to compare it and to name it.
+pub fn day(millis: u64) -> String {
+    local(millis, "%a %-d %b %Y")
+}
+
+/// A day in words, without the year if it is this one.
+pub fn day_name(millis: u64, now: u64) -> String {
+    let day = day(millis);
+    if day == self::day(now) {
+        return "Today".into();
+    }
+    if day == self::day(now.saturating_sub(DAY)) {
+        return "Yesterday".into();
+    }
+    let year = local(now, " %Y");
+    day.strip_suffix(&year).unwrap_or(&day).to_owned()
 }
 
 /// The exact local date and time, for tooltips.

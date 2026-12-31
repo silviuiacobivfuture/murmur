@@ -9,7 +9,7 @@ use murmur_proto::{
     Status, Template,
 };
 
-use super::fields::{SELECT, setting, written};
+use super::fields::{setting, written};
 use crate::{
     app::App,
     icons,
@@ -22,11 +22,11 @@ use crate::{
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let now = &status.settings;
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         texts(app, ui, status);
         language(app, ui, now);
     });
-    kit::card(ui, |ui| templates(app, ui, now));
+    kit::block(ui, |ui| templates(app, ui, now));
 }
 
 fn texts(app: &mut App, ui: &mut Ui, status: &Status) {
@@ -86,7 +86,6 @@ fn language(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
             id: "language",
             name: "Language of the room",
             word: now.language.name(),
-            width: SELECT,
             blocked: fixed.as_deref(),
         };
         select.show(ui, &options, current)
@@ -116,7 +115,6 @@ fn templates(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
             id: "template",
             name: "Use a template",
             word: "Use a template",
-            width: SELECT,
             blocked: fixed
                 .as_deref()
                 .or(all.is_empty().then_some("There are no templates")),

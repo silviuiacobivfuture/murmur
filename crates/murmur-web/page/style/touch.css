@@ -1,102 +1,97 @@
-/* The same page for fingers: everything that can be pressed is at least 44
-   pixels high, and lines that would not fit continue below. */
-
-@media (max-width: 819.98px) {
-  :root { --nav: 60px; --pad: 16px; }
-  .views .row { justify-content: center; padding: 0; overflow: visible; }
-  .views .count { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
-  .split, .clips { gap: 16px; }
-  .asking { flex-wrap: wrap; }
-}
+/* The same page for less room and for fingers. Below 900 pixels the navigation is
+   at the bottom and dialogs come from there; shell.js has the same limit. */
 
 /* The content needs the room more than an empty field, see `isResting`. */
-.composer.resting { flex-direction: row; align-items: center; gap: 4px; padding: 0 2px 0 14px; }
+.composer.resting { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px 0 var(--s4); }
 .resting textarea { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .resting textarea::placeholder { white-space: nowrap; }
 .resting .permission { display: none; }
 .resting .actions > :not(:first-child) { display: none; }
 
-/* The navigation is at the bottom, where a thumb reaches it. */
-@media (max-width: 599.98px) {
-  :root { --pad: 12px; }
+@media (max-width: 899.98px) {
+  :root { --nav: 0px; --pad: 16px; }
   body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "main" "side"; }
-  #side { padding: 0 4px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--edge); overflow: visible; }
+  #side { padding: 0 4px env(safe-area-inset-bottom); overflow: visible; }
   .alone #side { display: none; }
   .alone #main { padding-bottom: env(safe-area-inset-bottom); }
-  .views { flex-direction: row; gap: 0; }
-  .views .row { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0 2px; font-size: 11.5px; }
-  .views .row.selected { background: transparent; }
-  .views .row.selected::before { top: 0; bottom: auto; left: 28%; right: 28%; width: auto; height: 3px; }
-  .views .count { top: 4px; right: auto; left: calc(50% + 5px); }
-  .notice-row { min-height: 44px; }
-  /* Below the title is what it is about, with the room as a button. */
-  .head { gap: 4px; }
-  .head > .lines { gap: 0; }
-  .room-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: -13px 0; font-size: 12.5px; font-weight: 520; color: var(--soft); }
-  .head > .lines > .line { gap: 6px; max-width: 100%; }
-  .head > .lines > .line > .faint { min-width: 0; overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; }
-  /* It says what happened, over whatever is below, and goes away by itself. */
-  #status {
-    position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; min-height: 44px; padding: 8px 14px;
-    pointer-events: none; background: var(--card); border: 1px solid var(--good); border-radius: 12px; box-shadow: var(--shadow); animation: appear 120ms;
-  }
-  #status:empty { display: none; }
+  #main { padding-top: var(--s2); }
+  .views { flex-direction: row; justify-content: center; gap: 0; }
+  .views .row { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; max-width: 140px; height: 58px; padding: 0 2px; border-radius: 0; font-size: .8125rem; overflow: visible; }
+  .views .row, .views .row:hover { background: none !important; }
+  .views .row:not(.selected) { color: var(--soft); }
+  .views .row .cut { font-weight: 520; font-size: min(.8125rem, 15px); }
+  .views .count { position: absolute; top: 4px; left: calc(50% + 13px); min-width: 18px; height: 18px; padding: 0 5px; font-size: min(.8125rem, 14px); line-height: 18px; }
+  .views .count.news { background: var(--accent); color: var(--on-accent); }
+  .split, .clips { gap: var(--s4); }
+  #status, #undo-line { bottom: calc(70px + env(safe-area-inset-bottom)); width: max-content; }
+
+  dialog { width: 100vw !important; max-width: 640px; max-height: 92dvh; margin: auto auto 0; border-radius: var(--r3) var(--r3) 0 0; }
+  dialog.finds { height: 92dvh; margin-top: auto; }
+  .finds .found { height: auto; flex: 1; }
+  dialog[open] { animation: rise 160ms ease-out; }
+  #overlay-body { padding: 20px var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }
+}
+@keyframes rise { from { transform: translateY(32px); opacity: 0; } }
+
+@media (max-width: 599.98px) {
+  .head { gap: var(--s2); min-height: 48px; }
+  .head > .grow { gap: 0 8px; }
+  .head > .grow:not(.lines) { flex-wrap: wrap; row-gap: 0; }
+  .task-title.head > .grow { flex-wrap: nowrap; }
+  .beside { gap: var(--s4); }
 
   /* The name needs the room. */
   .row .crown .cut, .member .crown .cut { display: none; }
   .wraps { flex-wrap: wrap; }
   /* The name gets the first line for itself. */
   .wraps > .grow { flex: 1 0 70%; max-width: 100%; }
-  .room-card > .line { flex: 0 1 auto; }
-  .member.wraps > .grow { flex-basis: 100%; }
-  .notice .strong, dialog .overlay-title { white-space: normal; }
-  .notice .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  /* The question says it already, and there is no room for more words. */
-  .notice .line > .grow > .faint { display: none; }
+  .notice .strong { white-space: normal; }
   .machine-line > .grow { flex-wrap: wrap; gap: 0 8px; }
-  .member.wraps { padding: 4px 0; }
-  .member.wraps .menu-button { flex: 1; }
   /* Who asks, and for whom, must be readable before it is allowed. */
   .party > .grow { flex-wrap: wrap; gap: 0 8px; }
   .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
   /* What does not fit beside the title goes below it. */
   .agent-name, .said-by > .grow, .message-title > .grow { flex-wrap: wrap; row-gap: 0; }
   .agent-name > .at { max-width: 100%; }
-  #main { padding-top: 8px; }
-  .view { gap: 8px; }
-  .notice { padding: 8px 10px; }
-  .details { padding-left: 0; }
-  .card { padding: 14px; }
-  .machine { padding-bottom: 6px; }
-  .home-rows { padding-top: 4px; padding-bottom: 4px; }
-  .head > .grow { gap: 0 8px; }
-  .message { padding: 8px 12px 10px; }
-  .composer { margin-bottom: 8px; }
+  .composer { margin-bottom: var(--s2); }
+  /* One line as in any chat: files, the text, and a round button to send it. */
+  .fills > .composer { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: end; gap: 4px 8px; padding: 0; border-radius: 0; background: none; outline: 0; }
+  .fills > .composer > * { grid-column: 1 / -1; }
+  .fills > .composer > .actions { display: contents; }
+  .fills > .composer .actions > .button { order: 1; margin: 0; }
+  .fills > .composer textarea { order: 2; grid-column: 2; padding: 10px 16px; border-radius: 22px; background: var(--card); }
+  .fills > .composer textarea:focus { outline: 2px solid var(--accent); }
+  .fills > .composer .actions > .primary { order: 3; display: inline-flex; width: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+  .fills > .composer .primary .cut { position: absolute; clip-path: inset(50%); }
+  .fills > .composer .noted { grid-column: 1 / -1; }
+  .fills > .composer .noted:not(:has(.warn)) { display: none; }
   .shortcuts dt { flex-wrap: wrap; width: 120px; padding: 4px 0; }
+  .segments { gap: 0 clamp(12px, 5vw - 4px, 20px); }
+}
+@media (max-width: 359.98px) {
+  :root { --pad: 12px; }
+  .views .row { font-size: .75rem; }
+  .views .row .cut { font-size: .75rem; }
 }
 
 @media (pointer: coarse), (max-width: 599.98px) {
   .permission { min-height: 44px; }
-  .joining .line > .grow { padding-top: 13px; }
-  #hint { bottom: calc(60px + env(safe-area-inset-bottom)); }
-  .button, .button.small, .field { height: 44px; min-width: 44px; }
-  .button.small { padding: 0 12px; }
+  .joining .line > .grow { padding-top: 11px; }
+  #hint { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .button, .button.small, .field, .field input, .menu-button { min-height: 44px; min-width: 44px; }
+  .button.small { font-size: 1rem; }
+  .button.primary { min-height: 48px; padding: 0 20px; border-radius: 14px; }
+  .button.primary.only { padding: 0; }
   .button.only, .button.small.only { padding: 0; }
-  .segments { padding: 0; }
-  .segment { height: 44px; border-radius: 9px; }
-  .choices .row { height: 44px; }
-  .its-work.up { margin-top: -56px; }
-  .composer textarea { min-height: 44px; padding: 12px 0; }
-  .choice { padding: 10px; }
-  .home-rows .row { min-height: 52px; }
-  /* Smaller text makes phones zoom into a field. */
-  input, textarea { font-size: 16px; }
+  .segment { min-height: 44px; min-width: 44px; }
+  .topline { min-height: 44px; }
+  .composer textarea { min-height: 44px; padding: 10px 0; }
+  .choice { min-height: 44px; padding: 10px; }
+  /* A sheet ends with its main button, where the thumb is. */
+  .line.ends { flex-wrap: wrap; justify-content: space-between; }
+  .line.ends > .primary:last-child { flex: 1 1 160px; }
 }
-
-/* Larger than a phone, but for fingers. */
-@media (pointer: coarse) and (min-width: 600px) {
-  body { grid-template-rows: minmax(0, 1fr) calc(44px + env(safe-area-inset-bottom)); }
-  #status { padding-bottom: env(safe-area-inset-bottom); }
-  #side { padding: 8px 6px; }
-  .views .row { height: 44px; }
-}
+.talk-state { gap: 10px; min-height: 20px; }
+/* Without room for the machine, the state is enough. */
+.talk-state:not(:has(.button)) { flex-wrap: wrap; max-height: 20px; overflow: hidden; }
+.talk-state .button { min-height: 32px; margin: -6px 0; }

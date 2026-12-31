@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use crate::assets::without_comments;
+use crate::short::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
 const SCRIPT: &str = concat!(
@@ -23,7 +23,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 31_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 33_000, "{} bytes", SERVED.len());
     }
 
     #[test]

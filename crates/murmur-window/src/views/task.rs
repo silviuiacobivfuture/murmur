@@ -4,7 +4,7 @@ use eframe::egui::{Align, Label, Layout, Rect, RichText, Ui, Vec2};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Finisher, Mark, REVIEW_ROUNDS, Task, TaskInfo, TaskPart, TaskState, TaskStep};
 
-use super::{home, task_acts, task_card, tasks};
+use super::{task_acts, task_card, tasks};
 use crate::{
     app::{App, View},
     board, icons,
@@ -63,7 +63,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         });
     });
     if small {
-        kit::divider(ui);
         kit::controls(ui, |ui| acts(app, ui, &task));
     }
 }
@@ -103,7 +102,7 @@ fn title(app: &App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         let words = one_line(&task.title, 200);
-        let words = RichText::new(words).font(theme::bold(theme::TITLE));
+        let words = RichText::new(words).font(theme::bold(theme::PAGE));
         ui.add(Label::new(words).wrap());
         ui.horizontal_wrapped(|ui| {
             let look = tasks::state(task.state);
@@ -139,10 +138,9 @@ fn name(app: &App, ui: &mut Ui, who: &Address) {
 
 /// Why it does not go on, with the way to the agent if that helps.
 fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
-    let p = Palette::of(ui);
-    let (color, tone) = match mark.is_yours {
-        true => (p.warn, Tone::Warn),
-        false => (p.soft, Tone::Plain),
+    let tone = match mark.is_yours {
+        true => Tone::Warn,
+        false => Tone::Plain,
     };
     let is_about = matches!(
         mark.mark,
@@ -158,7 +156,7 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
         Mark::Waits { .. } => "It waits",
         _ => &mark.word,
     };
-    kit::notice(ui, color, |ui| {
+    kit::block(ui, |ui| {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             kit::icon(ui, mark.glyph, theme::ICON_LIST, tone);
@@ -236,8 +234,8 @@ fn acts(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
 fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        home::part(ui, title, |_| {});
-        kit::card(ui, contents);
+        kit::section_title(ui, title, |_| {});
+        kit::block(ui, contents);
     });
 }
 

@@ -3,14 +3,15 @@
 
 mod acts;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use murmur_core::{Address, Label, Recipient, Verdict};
-use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply};
+use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply, Request};
 
 use crate::{
     action::{Action, PinChange},
     kit::Undo,
+    moving::request::Back,
 };
 
 /// Something the Human asked for on these screens.
@@ -40,7 +41,7 @@ pub enum Manage {
     Why(EntryId),
     Find,
     /// Looks for Claude sessions of this machine that could join the room.
-    Claudes,
+    Claudes(Label),
     AddClaude(String),
     Create(Label),
     Join,
@@ -92,7 +93,7 @@ impl Manage {
             Self::Answer { .. } => "Your no did not arrive".into(),
             Self::Why(_) => "Why it waits is not known".into(),
             Self::Find => "The rooms were not found".into(),
-            Self::Claudes => "The Claude sessions were not found".into(),
+            Self::Claudes(_) => "The Claude sessions were not found".into(),
             Self::AddClaude(name) => format!("{name} was not added"),
             Self::Create(room) => format!("The room {room} was not created"),
             Self::Join => "This machine did not join the room".into(),
@@ -116,7 +117,7 @@ impl Manage {
         match self {
             Self::Answer { allow: false, .. } => "Refused. Nothing changed".into(),
             Self::Answer { .. } | Self::Ask { .. } => "Changed".into(),
-            Self::Preview(_) | Self::Look { .. } | Self::Why(_) | Self::Find | Self::Claudes => {
+            Self::Preview(_) | Self::Look { .. } | Self::Why(_) | Self::Find | Self::Claudes(_) => {
                 String::new()
             }
             Self::AddClaude(name) => format!("Added {name}"),
@@ -189,6 +190,14 @@ impl From<Manage> for Action {
     }
 }
 
+/// What can be taken back.
+pub enum Taken {
+    /// The conversation with somebody.
+    Talk(Recipient),
+    /// An agent, which is in another room now.
+    Agent(Back),
+}
+
 /// What is open on these screens.
 #[derive(Default)]
 pub struct Managing {
@@ -198,7 +207,9 @@ pub struct Managing {
     left: Option<String>,
     /// A room was just created, so its agents are to be chosen.
     pub(crate) is_new: bool,
-    pub undo: Option<(Undo, Recipient)>,
+    /// Claudes that join next, by name.
+    pub(crate) adding: VecDeque<(String, Request)>,
+    pub undo: Option<(Undo, Taken)>,
     /// Why messages wait, once the Human asked.
     pub verdicts: HashMap<EntryId, Verdict>,
     /// Why the project of this agent was not changed.

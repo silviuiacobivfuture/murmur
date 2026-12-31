@@ -47,6 +47,10 @@ pub struct Env {
     pub json: bool,
     /// The room that was named, if this machine is in several.
     pub room: Option<String>,
+    /// The other machine that the command is for, instead of this one.
+    pub on: Option<Label>,
+    /// `--yes`: what another machine warns of is fine.
+    pub sure: bool,
     /// Relative paths start here.
     pub folder: PathBuf,
     pub hostname: String,
@@ -114,6 +118,8 @@ impl Env {
             width: out_terminal.then(terminal_width),
             json: false,
             room: None,
+            on: None,
+            sure: false,
             folder: env::current_dir().unwrap_or_default(),
             hostname,
             inside_claude: set("CLAUDECODE"),

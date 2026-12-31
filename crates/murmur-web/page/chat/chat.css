@@ -1,0 +1,77 @@
+/* A conversation, and what one of its messages is made of. */
+
+.messages { position: relative; }
+.messages[data-with] { gap: 4px; padding-top: 12px; }
+.spoken { flex: none; display: flex; flex-direction: column; gap: 2px; max-width: 100%; padding: 6px 0 8px; border-radius: var(--r1); }
+.spoken > .message-title { min-height: 24px; }
+.spoken.mine { align-self: flex-end; align-items: flex-end; max-width: 84%; }
+.bubble { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-width: min(760px, 100%); }
+.mine > .bubble { padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--page)); }
+.found-one > .bubble { background: color-mix(in srgb, var(--accent) 14%, var(--page)); border-radius: var(--r1); padding: 8px 12px; }
+.mine.found-one > .bubble { background: color-mix(in srgb, var(--accent) 34%, var(--page)); }
+
+.day { flex: none; align-self: center; padding: 12px 0 4px; }
+.first-new { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--accent); font-size: .8125rem; font-weight: 560; }
+.first-new::before, .first-new::after { content: ""; flex: 1; height: 1px; background: var(--accent); opacity: .6; }
+.now { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 0 12px; }
+.now .line { align-items: flex-start; gap: 6px; }
+.now .icon { margin-top: 1px; }
+.now span { min-width: 0; overflow-wrap: anywhere; }
+
+.said-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.said-text .text { overflow-wrap: anywhere; }
+.said-head { font-weight: 640; font-size: 1.0625rem; padding-top: 4px; }
+.item { display: flex; gap: 8px; }
+.item + .item { margin-top: -6px; }
+.item > .text { min-width: 0; flex: 1; }
+.item-mark { flex: none; min-width: 14px; font-variant-numeric: tabular-nums; }
+blockquote { padding-left: 14px; font-style: italic; }
+hr { width: 100%; height: 1px; border: 0; background: var(--edge); }
+.said-text strong { font-weight: 640; }
+.said-text code, .file-text, .listing pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+.said-text code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow-wrap: anywhere; }
+.said-text a, .mention { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mention { display: inline; padding: 0; font: inherit; text-decoration: none; font-weight: 560; cursor: pointer; }
+mark { border-radius: 3px; background: var(--warn); color: var(--page); }
+.sideways { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
+.listing { min-width: 0; padding: 2px 14px 12px; border-radius: var(--r1); background: var(--card); }
+.mine .listing { background: color-mix(in srgb, var(--page) 55%, transparent); }
+.code-head { min-height: 32px; }
+.code-head .button { margin-right: -10px; }
+.listing pre, .file-text { white-space: pre; overflow-wrap: normal; }
+.said-text table { border-collapse: collapse; }
+.said-text :is(th, td) { padding: 5px 20px 5px 0; text-align: left; vertical-align: top; }
+.said-text th { color: var(--faint); font-size: .8125rem; font-weight: 480; }
+
+.quote { max-width: 100%; min-height: 24px; gap: 6px; border-radius: 6px; }
+.quote .faint { color: var(--soft); }
+.spoken .file { min-height: 40px; min-width: min(260px, 70vw); }
+.see { display: block; align-self: flex-start; border-radius: var(--r1); cursor: zoom-in; }
+.foot { min-height: 28px; gap: 2px 10px; }
+.mine > .states { justify-content: flex-end; }
+/* On a narrow phone this line is longer than a message may be. */
+.mine > .foot { margin-left: -52px; }
+.foot > .button.only { margin: -8px 0; }
+.foot .badge { font-size: .8125rem; font-weight: 480; }
+.foot .badge:is(.plain) { color: var(--faint); }
+.acts { gap: 4px 20px; }
+.spoken .acts .button { margin: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .foot > .button.only { opacity: 0; }
+  .spoken:is(:hover, :focus, :focus-within) .foot > .button.only, .foot > .button.only[aria-expanded="true"] { opacity: 1; }
+}
+
+.newest { position: relative; flex: none; height: 0; margin-right: var(--pad); z-index: 1; }
+.newest .button { position: absolute; right: 0; bottom: 8px; padding: 0 14px; border-radius: 22px; background: var(--raised); box-shadow: var(--shadow); }
+.find { flex: none; display: flex; flex-direction: column; gap: 2px; margin-right: var(--pad); }
+.find .field { flex: 1; min-width: 0; }
+.names { display: flex; flex-direction: column; max-height: min(240px, 28dvh); overflow-y: auto; }
+.names .row { min-height: 44px; }
+.chip-picture { width: 44px; height: 44px; border-radius: 8px; }
+.chip { gap: 6px; }
+.file-text { flex: 0 1 auto; max-height: 64dvh; padding: 14px; border-radius: var(--r1); background: var(--page); overflow: auto; }
+
+.transfer { display: flex; flex-direction: column; gap: var(--s2); }
+@media (pointer: coarse) {
+  .quote { min-height: 44px; margin: -10px 0; }
+}

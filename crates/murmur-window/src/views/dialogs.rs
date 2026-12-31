@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use eframe::egui::{Align, Label, Layout, Margin, RichText, Ui};
+use eframe::egui::{Align, Label, Layout, RichText, Ui};
 use murmur_proto::{Ask, Closed, Dialog, DialogReply, EntryId, Event, Item, Permission, Request};
 
 use super::{
@@ -33,7 +33,7 @@ pub fn ended(app: &mut App, ui: &mut Ui) {
         .filter(|ended| ended.touched || ended.at.elapsed() < FAREWELL)
         .filter(|ended| {
             let id = ended.item.id;
-            let stays = ui.push_id(id, |ui| kit::card(ui, |ui| farewell(app, ui, ended)));
+            let stays = ui.push_id(id, |ui| kit::block(ui, |ui| farewell(app, ui, ended)));
             stays.inner
         })
         .collect();
@@ -92,7 +92,7 @@ fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     if let Event::Dialog(dialog) = &item.event {
         ui.push_id(item.id, |ui| {
-            kit::card(ui, |ui| contents(app, ui, room, item, dialog));
+            kit::block(ui, |ui| contents(app, ui, room, item, dialog));
         });
     }
 }
@@ -162,20 +162,17 @@ fn allow(
     let intro = intro.font(theme::regular(theme::SMALL)).color(p.soft);
     ui.add(Label::new(intro).wrap());
     let is_hidden = shown != detail.replace("\r\n", "\n");
-    kit::well(ui)
-        .inner_margin(Margin::symmetric(14, 12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            let body = match shown.trim().is_empty() {
-                true => "(nothing to show)".into(),
-                false => shown.strip_suffix('\n').unwrap_or(&shown).to_owned(),
-            };
-            let body = RichText::new(body)
-                .monospace()
-                .line_height(Some(theme::MONO_LINE))
-                .color(p.text);
-            ui.add(Label::new(body).wrap().selectable(true));
-        });
+    kit::well(ui, |ui| {
+        let body = match shown.trim().is_empty() {
+            true => "(nothing to show)".into(),
+            false => shown.strip_suffix('\n').unwrap_or(&shown).to_owned(),
+        };
+        let body = RichText::new(body)
+            .monospace()
+            .line_height(Some(theme::MONO_LINE))
+            .color(p.text);
+        ui.add(Label::new(body).wrap().selectable(true));
+    });
     if is_hidden {
         let warning = format!(
             "This {what} has invisible characters, which are left out here. That can be a \

@@ -28,6 +28,7 @@ Look after it:
 
 - [The main machine](main.md): which machine serves the page, and what happens when it is off
 - [Trusted nets](nets.md): several Tailscale or Headscale networks
+- [Set one machine from another](afar.md): settings, hotkeys, rooms and repairs with `--on`
 - [Your other machines by SSH](ssh.md): open a terminal there, and commands for agents
 - [Security](security.md): what is protected, the PIN, a lost machine
 - [Updates, storage and removal](upkeep.md)

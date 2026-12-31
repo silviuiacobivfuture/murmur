@@ -19,14 +19,14 @@ function areaView() {
 function herdrView() {
   if (!state.status || !state.status.room) {
     return h('div', { key: 'herdr', class: 'hd' }, state.status || state.connection === 'offline' ? null : sidebarView(),
-      h('div', { key: 'main', class: 'hd-main' }, problems(), currentView(),
+      h('div', { key: 'main', class: 'hd-main' }, topLine(), currentView(),
         h('div', { class: 'line hd-pad' }, button('Back to murmur', () => setLayout('murmur')))));
   }
   return h('div', { key: 'herdr', class: 'hd', css: { '--side': `${ui.width}ch` } },
     !isPhone() && sidebarView(),
     h('div', { key: 'main', class: 'hd-main' },
       isPhone() ? phoneBar() : tabBar(),
-      h('div', { key: 'bars', class: 'hd-bars' }, problems(), standInLine(), takeoverBar(), strayBar()),
+      h('div', { key: 'bars', class: 'hd-bars' }, topLine(), strayBar()),
       areaView(), modeBar()),
     isPhone() && ui.drawer && h('div', { key: 'drawer', class: 'hd-drawer' }, sidebarView()),
     toastView(), contextMenu());

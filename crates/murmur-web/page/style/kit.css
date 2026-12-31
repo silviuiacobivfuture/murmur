@@ -1,162 +1,161 @@
-/* The building blocks, the same as the window's (kit/ there). */
+/* The building blocks, the same as the window's (kit/ there). Groups are kept
+   apart by space, and not by lines or boxes. */
 
 .icon { flex: none; display: block; fill: currentColor; }
 .icon.own { color: inherit; }
 
-.line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.line { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .line.top { align-items: flex-start; }
-.line.ends { justify-content: flex-end; margin-top: 8px; }
+.line.ends { justify-content: flex-end; margin-top: var(--s2); }
 .grow { flex: 1 1 0; min-width: 0; }
 /* Names keep their room longer than what is said about them. */
 .line > .cut.faint, .line > .cut.soft { flex-shrink: 9999; }
 .lines { display: flex; flex-direction: column; min-width: 0; }
-.head { min-height: 36px; flex: none; }
-.head > .grow { align-items: baseline; gap: 12px; }
+.head { min-height: 44px; flex: none; }
+.head > .grow { align-items: baseline; gap: 0 var(--s3); }
 
-/* Colour is kept for what means something, so what a button does first is told
-   by its strength: ink, a fill, or nothing. */
+/* What a button does first is told by its strength: ink for the one that is
+   meant, a word in the accent for the others, and an icon. A word hangs over the
+   edge by its room, so that it begins where the text above it does. */
 .button {
-  --fill: var(--raised);
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  max-width: 100%; height: 32px; min-width: 32px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: 8px;
-  background: var(--fill); color: var(--text); font-weight: 520; white-space: nowrap;
+  max-width: calc(100% + 16px); min-height: 36px; min-width: 36px; margin: 0 -8px; padding: 0 var(--s2);
+  border-radius: var(--r1); color: var(--accent); font-weight: 580; white-space: nowrap;
 }
-.card .button:not(.primary, .bare, .danger), .notice .button:not(.primary, .bare, .danger), dialog .button:not(.primary, .bare, .danger) { border-color: var(--edge); }
-.button:active { background: color-mix(in srgb, var(--text) 18%, var(--fill)); }
-.button.primary { --fill: var(--ink); color: var(--on-ink); }
-.button.primary:active { background: color-mix(in srgb, var(--ink) 72%, var(--card)); }
-/* Its edge shows it on a notice, where the fill alone would vanish. */
-.button.danger { --fill: transparent; color: var(--bad); border-color: var(--bad); }
-.button.danger:active { --fill: var(--bad); color: var(--on-accent); }
-.button.bare { --fill: transparent; color: var(--soft); }
-.button.small { height: 28px; min-width: 28px; padding: 0 10px; font-size: 12.5px; }
-.button.only { padding: 0 7px; }
-.button.small.only { padding: 0 5px; }
-.button[aria-disabled="true"], .button[aria-disabled="true"]:active {
-  background: transparent; color: var(--faint); border: 1px dashed var(--edge);
-}
-.button.bare[aria-disabled="true"], .button.bare[aria-disabled="true"]:active { border-color: transparent; opacity: .6; }
+.button + .button:not(.only), .menu-button + .button, .button + .menu-button { margin-left: var(--s2); }
+.button.primary { margin: 0; padding: 0 var(--s4); background: var(--ink); color: var(--on-ink); }
+.button.danger { color: var(--bad); }
+.button.only { flex: none; padding: 0 9px; color: var(--soft); }
+.button.primary.only { color: var(--on-ink); }
+.button.danger.only { color: var(--bad); }
+.button.small { min-height: 32px; min-width: 32px; font-size: .8125rem; }
+.button.small.only { padding: 0 7px; }
+.button:active { background: var(--raised); }
+.button.primary:active { background: color-mix(in srgb, var(--ink) 76%, var(--page)); }
+.button[aria-disabled="true"], .button[aria-disabled="true"]:active { background: none; color: var(--faint); }
+.button.primary[aria-disabled="true"], .button.primary[aria-disabled="true"]:active { background: var(--raised); color: var(--faint); }
 
+/* The keyboard is here. A thing that a list cuts off has its ring inside. */
 :focus { outline: none; }
-:is(.button, .row, .segment, .choice, .scroll, .said, .fold-line):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* The ring must stay visible on a button that is filled. */
-.button.primary:focus-visible { outline-offset: 2px; }
-/* What the keys act on. A click marks it as well, so it always shows. */
-[data-item]:focus-visible, .waits:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.waits:focus { outline-offset: -1px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r1); }
+.scroll:focus-visible, .said:focus-visible, .long .row:focus-visible, .jump:focus-visible, .views .row:focus-visible, .choice:focus-visible { outline-offset: -2px; }
+input:focus-visible, textarea:focus-visible, [data-item]:not(.row):focus:not(:focus-visible) { outline: none; }
 
+/* What can be pressed as a whole. Only while it is pressed or chosen it has a tone. */
 .row {
-  position: relative; flex: none; display: flex; align-items: center; gap: 10px;
-  width: 100%; min-width: 0; padding: 0 12px; border-radius: 8px; overflow: hidden;
+  position: relative; flex: none; display: flex; align-items: center; gap: var(--s3);
+  width: 100%; min-width: 0; padding: 0 var(--s2); border-radius: var(--r1); overflow: hidden;
 }
-.row.bleed { width: calc(100% + 24px); margin: 0 -12px; }
+.row.bleed { width: calc(100% + 16px); margin: 0 -8px; }
 .row.selected { background: var(--chosen); }
-.row:active { background: color-mix(in srgb, var(--text) 14%, var(--raised)); }
-/* A bar as well as a fill marks the selection. */
-.row.selected::before {
-  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
-  border-radius: 2px; background: var(--accent);
-}
+.row:active { background: var(--raised); }
+.row > .leads { margin: 0 -4px 0 auto; color: var(--faint); }
 .target { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* Quiet, unless it needs the Human or belongs to another one. */
+/* A state: an icon and a word, so that it can be read without colour. */
 .badge {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px;
-  font-size: 12.5px; font-weight: 520; color: var(--soft);
+  flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+  font-size: .8125rem; line-height: 1.35; font-weight: 520; color: var(--soft);
 }
-.badge:is(.warn, .bad, .guest, .takeover) { padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, currentColor 12%, var(--card)); }
 .badge.warn { color: var(--warn); }
 .badge.bad { color: var(--bad); }
 .badge.guest { color: var(--guest); }
-.badge.takeover { color: var(--takeover); }
 
-.card {
-  display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px;
-  background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
-}
-.divider { flex: none; height: 1px; background: var(--edge); }
+/* What belongs together. */
+.block { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.block + .block { margin-top: var(--s3); }
+.section { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s5); }
+.section > .part { min-height: 36px; }
+.rows { gap: 0; }
+.rows > .row { min-height: 56px; padding-top: 6px; padding-bottom: 6px; }
 
 .empty {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0;
-  padding: min(18vh, 160px) var(--pad) 24px 0; text-align: center; overflow-y: auto;
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--s2); min-height: 0;
+  padding: min(14vh, 130px) var(--pad) var(--s5) 0; text-align: center; overflow-y: auto;
 }
-.empty > .icon { margin-bottom: 4px; color: var(--faint); }
+.empty > * { flex: none; }
+.empty .art { width: 180px; height: 112px; margin-bottom: var(--s3); fill: var(--raised); }
+.empty .art .lit { fill: var(--agent); }
+.empty .art .way { fill: none; stroke: var(--faint); stroke-width: 2; }
+.empty .art .glyph { fill: var(--soft); }
+.empty > .heading { font-size: 1.25rem; font-weight: 640; white-space: normal; }
 .empty .note { max-width: 440px; text-wrap: pretty; }
-.empty > .button, .empty > .line { margin-top: 8px; }
+.empty > .button, .empty > .line { margin-top: var(--s3); }
 
 .scroll { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
-/* The scroll bar is in the room beside the frame, and takes none from it. */
+/* The scroll bar is in the room beside the frame, and takes none from it. At the
+   left that room is for what hangs over the edge. */
 .edge { padding-right: calc(var(--pad) - var(--bar)); scrollbar-gutter: stable; }
+.view > .scroll.edge { margin-left: calc(0px - var(--pad)); padding-left: var(--pad); }
 .view > .scroll { flex: 1; }
-.column { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
-.long { position: relative; flex: 1; overflow-anchor: none; }
+.column { display: flex; flex-direction: column; gap: var(--s3); padding: 2px 0 var(--s6); }
+.long { position: relative; flex: 1; margin-left: -8px; overflow-anchor: none; }
 .long .tall { position: relative; }
 .long .row { position: absolute; left: 0; }
 
-.progress { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
-.progress > div { height: 100%; border-radius: 2px; background: var(--accent); }
+.progress { height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.progress > div { height: 100%; border-radius: 3px; background: var(--accent); }
 
-.well { background: var(--page); border: 1px solid var(--edge); border-radius: 8px; }
-/* Where one can write. A well without this is only to read. */
-.field, .composer { border-color: var(--border); }
-.well:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.field { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 10px; cursor: text; }
+/* Quoted code, and where one can write. */
+.well { border-radius: var(--r2); background: var(--card); }
+.field { flex: none; display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 40px; padding: 0 14px; border-radius: 12px; cursor: text; }
 .line > .field { flex: 1 1 0; }
-.field input { flex: 1; min-width: 0; height: 100%; }
+.field input { flex: 1; min-width: 0; min-height: 40px; }
+:is(.field, .composer, .written):focus-within, .written:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+dialog :is(.field, .written) { background: var(--raised); }
+dialog .well:not(.field, .written) { padding: 0; background: none; border-radius: 0; }
 
-/* One track with all choices. The chosen one lies on top of it. */
-.segments { flex: none; display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 2px; max-width: 100%; padding: 3px; border-radius: 9px; background: var(--raised); }
-.segment {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: 6px; color: var(--soft); font-weight: 520; white-space: nowrap;
-}
-.segment.selected { background: var(--card); border-color: var(--border); color: var(--text); }
+/* A few choices, all to be seen. The chosen one has a line under its word. */
+.segments { flex: none; display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 0 var(--s5); max-width: 100%; }
+.segment { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; color: var(--soft); font-weight: 560; white-space: nowrap; }
+/* What belongs to a word before it stands a little away from it. */
+.line > :is(.medium, .badge) + .segments { margin-left: var(--s4); }
+.line > .badge + .button, .line > .button + :is(.faint, .cut, .badge, .key-hint) { margin-left: var(--s2); }
+.segment.selected, .jump.selected { color: var(--text); }
+.segment.selected::after, .jump.selected::after { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 
-.menu-button { width: 160px; justify-content: space-between; padding: 0 10px; font-weight: 410; }
-.menu-button .arrow { flex: none; width: 10px; height: 6px; fill: var(--soft); }
-#menu, #tip, #hint { background: var(--card); border: 1px solid var(--edge); box-shadow: var(--shadow); }
+.menu-button .arrow { flex: none; width: 10px; height: 6px; fill: currentColor; }
+#menu, #tip, #hint { background: var(--raised); box-shadow: var(--shadow); }
 #menu {
   position: fixed; z-index: 2; width: 356px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px);
-  overflow: auto; padding: 6px; border-radius: 12px;
+  overflow: auto; padding: 6px; border-radius: var(--r2);
 }
-.choice { display: flex; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; }
-.choice > .icon, .choice .no-icon { margin-top: 2px; }
+.choice { display: flex; gap: var(--s2); width: 100%; padding: var(--s2) 10px; border-radius: var(--r1); }
+.choice > .icon, .choice .no-icon { margin-top: 3px; }
 .choice > span:last-child { display: flex; flex-direction: column; }
 .choice .no-icon { flex: none; width: 16px; }
 .choice.selected { background: var(--chosen); }
-.choice[aria-disabled] { opacity: .6; }
+.choice[aria-disabled] { color: var(--faint); }
 #menu .note { padding: 6px 10px; }
 
-#tip { position: fixed; z-index: 3; max-width: min(400px, calc(100vw - 16px)); padding: 7px 11px; pointer-events: none; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+#tip { position: fixed; z-index: 3; max-width: min(400px, calc(100vw - 16px)); padding: 7px 11px; pointer-events: none; border-radius: var(--r1); font-size: .8125rem; overflow-wrap: anywhere; }
 #hint {
   position: fixed; z-index: 3; bottom: 48px; left: 50%; transform: translateX(-50%); pointer-events: none;
-  display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-weight: 520; border-color: var(--accent); border-radius: 12px;
+  display: flex; align-items: center; gap: var(--s2); padding: 10px 16px; font-weight: 580; border-radius: 12px;
 }
 kbd {
-  display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 6px; background: var(--raised);
-  font: 520 12px/19px Sans, system-ui, sans-serif; text-align: center; white-space: nowrap;
+  display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 6px; background: var(--raised);
+  font: 520 .8125rem/22px Sans, system-ui, sans-serif; text-align: center; white-space: nowrap;
 }
-.keys { display: inline-flex; align-items: center; gap: 4px; }
+.row kbd { background: none; color: var(--faint); }
+.keys { display: inline-flex; align-items: center; gap: var(--s1); }
 
 /* A finger leaves the last thing it pressed hovered, so only a mouse does this. */
 @media (hover: hover) {
-  .button:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--text) 9%, var(--fill)); }
-  .button.primary:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--ink) 86%, var(--card)); }
-  .button.bare:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
-  .button.danger:not([aria-disabled], :active):hover { --fill: var(--bad); color: var(--on-accent); }
-  .row:not(.selected, [aria-disabled], :active):hover, .choice:not(.selected, [aria-disabled]):hover { background: var(--raised); }
-  .segment:not(.selected):hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .button:not([aria-disabled], .primary, :active):hover, .row:not(.selected, [aria-disabled], :active):hover { background: color-mix(in srgb, var(--raised) 65%, transparent); }
+  .choice:not(.selected, [aria-disabled]):hover { background: var(--chosen); }
+  .button.primary:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--ink) 88%, var(--page)); }
+  .segment:hover { color: var(--text); }
 }
 
 /* An agent and its machine. The title is cut before the machine, and of an
    address the name before the machine. The machine does not shrink at all: a
    part of a pixel less would already cut a letter. */
-.agent-name { display: flex; align-items: baseline; gap: 0 8px; min-width: 0; }
+.agent-name { display: flex; align-items: baseline; gap: 0 var(--s2); min-width: 0; }
 .agent-name > .cut { flex: 0 1 auto; min-width: 2em; }
 .agent-name > .whole { min-width: 0; }
 .agent-name > .after { flex: none; }
-.at { flex: none; display: inline-flex; align-items: baseline; min-width: 0; max-width: 100%; color: var(--soft); font-size: 12.5px; font-weight: 520; }
+.at { flex: none; display: inline-flex; align-items: baseline; min-width: 0; max-width: 100%; color: var(--soft); font-size: .8125rem; font-weight: 520; }
 .at > .icon { align-self: center; margin-right: 4px; }
 .at > .cut { flex: 0 1 auto; }
 .at > .cut.on { flex-shrink: 0; max-width: calc(100% - 17px); }

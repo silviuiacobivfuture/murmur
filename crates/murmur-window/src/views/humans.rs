@@ -19,11 +19,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let is_owner = own.is_none_or(|own| own.is_owner);
     for (index, human) in status.humans.iter().enumerate() {
         ui.push_id(("human", index), |ui| one(app, ui, human, is_owner));
-        kit::divider(ui);
     }
     for (index, invitation) in status.invitations.iter().enumerate() {
         ui.push_id(("invitation", index), |ui| open(app, ui, invitation));
-        kit::divider(ui);
     }
     let offline = app.model.blocked();
     if is_owner {

@@ -6,7 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
-use super::{CheckWord, Entry, LevelWord, Switch, Templates, levels};
+use super::{CheckWord, Entry, LevelWord, On, Switch, Templates, levels};
 use crate::CliError;
 
 pub const ROOM: &str = "\
@@ -148,7 +148,10 @@ pub enum Room {
     /// Show all about this room: who is in it, what it is for, and what it lacks
     Show,
     /// List the rooms of this machine
-    List,
+    List {
+        #[command(flatten)]
+        on: On,
+    },
     /// Create one more room on this machine
     New {
         name: String,
@@ -156,9 +159,14 @@ pub enum Room {
         entry: Entry,
         #[command(flatten)]
         protection: Protection,
+        #[command(flatten)]
+        on: On,
     },
-    /// Choose which Claude sessions of this machine are agents of the room, and who leads
-    Agents,
+    /// Choose which Claude sessions of a machine are agents of the room, and who leads
+    Agents {
+        #[command(flatten)]
+        on: On,
+    },
     /// Write what the room is for, what done means, its rules, or its language
     #[command(after_help = SET)]
     Set {
@@ -256,6 +264,8 @@ pub enum Room {
         name: String,
         #[command(flatten)]
         asker: Asker,
+        #[command(flatten)]
+        on: On,
     },
     /// Change the password that new machines need
     Password {

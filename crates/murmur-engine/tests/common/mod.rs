@@ -161,7 +161,7 @@ pub fn members(engine: &Engine, group: &str) -> Vec<String> {
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
     use Event::{
         ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Later, Message,
-        Progress, Reason, Settled, Task, ToSubagent,
+        Progress, Reason, Settled, TakenBack, Task, ToSubagent,
     };
     let key = key(seed);
     let body = encode(event).unwrap();
@@ -170,6 +170,7 @@ pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
         Message(_)
             | ToSubagent { .. }
             | Progress { .. }
+            | TakenBack { .. }
             | Decision { .. }
             | Reason { .. }
             | ClipText(_)

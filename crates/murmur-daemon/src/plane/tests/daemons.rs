@@ -118,7 +118,7 @@ pub(super) async fn set_order(machine: &Machine, names: &[&str]) {
 
 /// Every file that a machine keeps. Windows lets nobody read them while its daemon
 /// runs.
-fn files(folder: &Path, all: &mut Vec<Vec<u8>>) {
+pub(super) fn files(folder: &Path, all: &mut Vec<Vec<u8>>) {
     for entry in std::fs::read_dir(folder).unwrap().map_while(Result::ok) {
         let path = entry.path();
         if path.is_dir() {
@@ -129,7 +129,7 @@ fn files(folder: &Path, all: &mut Vec<Vec<u8>>) {
     }
 }
 
-fn has_text(bytes: &[u8], text: &str) -> bool {
+pub(super) fn has_text(bytes: &[u8], text: &str) -> bool {
     bytes
         .windows(text.len())
         .any(|part| part == text.as_bytes())

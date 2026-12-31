@@ -130,7 +130,7 @@ function placesView(edit, draft) {
     why && h('div', { key: 'why', role: 'alert' }, failureLines(why)),
     note(why ? 'Nothing was sent. Choose who gets it.' : 'murmur is not sure, so nothing was sent yet. Choose who gets it.'),
     faint(oneLine(words, 200)),
-    h('div', { key: 'places', class: 'lines home-rows', role: 'group', 'aria-label': 'Who could get it' }, places.map((place, index) => placeRow(edit, draft, place, index))),
+    h('div', { key: 'places', class: 'lines rows', role: 'group', 'aria-label': 'Who could get it' }, places.map((place, index) => placeRow(edit, draft, place, index))),
     h('div', { key: 'actions', class: 'line ends' },
       button('Back', () => {
         edit.places = null;

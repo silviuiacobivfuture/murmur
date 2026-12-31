@@ -25,7 +25,7 @@ pub fn state(state: TaskState) -> Look {
     let (icon, tone) = match state {
         TaskState::Later => (icons::CLOCK, Tone::Plain),
         TaskState::ToDo => (icons::CIRCLE_DASHED, Tone::Plain),
-        TaskState::InWork => (icons::LIGHTNING, Tone::Accent),
+        TaskState::InWork => (icons::LIGHTNING, Tone::Agent),
         TaskState::Review => (icons::CHECK_SQUARE, Tone::Accent),
         TaskState::Done => (icons::CHECK_CIRCLE, Tone::Good),
         TaskState::Cancelled => (icons::PROHIBIT, Tone::Plain),
@@ -47,14 +47,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         true => format!("{count} open"),
         false => String::new(),
     };
-    let small = theme::is_small(ui);
+    let small = theme::is_narrow(ui.ctx());
     super::header(app, ui, "Tasks", &about, |app, ui| {
         if is_on {
             let new = Button::new("New task").icon(icons::PLUS);
             new_task(app, ui, if small { new.icon_only() } else { new });
         }
     });
-    super::parts(app, ui, false);
     if is_on {
         no_tasks::not_ready(app, ui, &status);
     }
@@ -66,7 +65,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .as_ref()
         .and_then(|plane| plane.problem.as_ref())
     {
-        kit::notice(ui, Palette::of(ui).bad, |ui| {
+        kit::block(ui, |ui| {
             let title = "Plane does not answer. This list may be old";
             kit::text(ui, title, theme::bold(theme::BODY), None);
             overlays::failure_lines(ui, problem);
@@ -98,7 +97,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 8.0;
         for (group, tasks) in by_group(&listed) {
             let title = format!("{} ({})", group.name(), tasks.len());
-            home::part(ui, &title, |_| {});
+            kit::section_title(ui, &title, |_| {});
             home_rows::list(ui, |ui| {
                 for task in &tasks {
                     line(app, ui, &app.here(), task);
@@ -120,7 +119,6 @@ pub fn new_task(app: &mut App, ui: &mut Ui, button: Button<'_>) {
 
 fn filters(app: &mut App, ui: &mut Ui) {
     let small = theme::is_small(ui);
-    let width = if small { 160.0 } else { 176.0 };
     let mut listed = vec![(Listed::Open, "All open", "What needs you first".to_owned())];
     for (group, tasks) in by_group(app.tasks()) {
         let count = plural(tasks.len() as u64, "task", "tasks");
@@ -142,7 +140,6 @@ fn filters(app: &mut App, ui: &mut Ui) {
             id,
             name,
             word,
-            width,
             blocked: None,
         };
         let name = format!("Which tasks: {word}");
@@ -305,13 +302,10 @@ pub fn part(app: &mut App, ui: &mut Ui) {
     if all.is_empty() {
         return;
     }
-    home::part(ui, "Tasks", |ui| {
+    kit::section_title(ui, "Tasks", |ui| {
         let word = format!("All {}", app.tasks().len());
         let name = format!("{word} tasks");
-        if ui
-            .add(Button::new(&word).named(&name).bare().small())
-            .clicked()
-        {
+        if ui.add(Button::new(&word).named(&name).small()).clicked() {
             app.go(View::Tasks);
         }
     });

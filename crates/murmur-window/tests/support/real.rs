@@ -39,6 +39,7 @@ impl Real {
             timing: Timing::default(),
             version: murmur_daemon::VERSION.into(),
             news: None,
+            program: None,
         };
         runtime.spawn(run(config, async {
             let _ = stopped.await;

@@ -1,0 +1,58 @@
+/* The live map on Home, the list of what a move changes, and the places while an agent is
+   dragged. Every state has its own mark, so that it can be read without colour. */
+
+.home-read { max-width: 860px; }
+.map-counts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.is-works { --state: var(--agent); }
+.is-waits, .is-stopped { --state: var(--warn); }
+.is-idle, .is-off { --state: var(--soft); }
+.map-counts .badge { color: var(--state); }
+.map { position: relative; margin-left: -8px; }
+.map-ways { position: absolute; inset: 0; overflow: visible; pointer-events: none; fill: none; stroke: var(--faint); stroke-width: 1.75; }
+.map-ways .tip { fill: var(--faint); stroke: none; }
+.map-ways .waits-here { stroke: var(--warn); }
+.map-ways .waits-here path:first-child { stroke-dasharray: 5 4; }
+.map-ways .waits-here .tip { fill: var(--warn); }
+.map-ways circle { fill: var(--agent); stroke: var(--page); stroke-width: 2; }
+.map-machine, .map-agent { position: absolute; display: flex; align-items: center; gap: var(--s2); border-radius: var(--r1); }
+.map-machine { gap: 6px; padding-top: 6px; }
+.map-machine > .cut { flex: 0 1 auto; }
+.map-machine > .cut.medium { flex-shrink: 0; max-width: 70%; }
+.map-agent { gap: 10px; padding-right: var(--s2); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.map-mark { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+:is(.is-works, .is-waits, .is-stopped) > .map-mark { background: var(--state); color: var(--page); }
+.is-idle > .map-mark, .is-fold > .map-mark { background: var(--raised); color: var(--soft); }
+.is-off > .map-mark { border: 1.5px dashed var(--border); color: var(--faint); }
+.is-off .medium { color: var(--soft); }
+.map-agent .lines > .line { gap: 5px; }
+.map-agent .icon.soft { color: var(--soft); }
+.map-say { color: var(--soft); }
+:is(.is-waits, .is-stopped) .map-say { color: var(--warn); }
+.map-helpers { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; font-size: .8125rem; font-weight: 560; color: var(--agent); }
+.map-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s1) var(--s5); }
+.map-room { min-height: 60px; padding-top: var(--s2); padding-bottom: var(--s2); align-items: flex-start; }
+.map-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.map-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--state); color: var(--page); }
+.map-dot.is-idle { background: var(--raised); color: var(--soft); }
+.map-dot.is-off { background: none; border: 1.5px dashed var(--border); color: var(--faint); }
+.move-line { max-width: 860px; }
+.move-line > .icon { margin-top: 2px; }
+
+.move-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.move-list li { display: flex; gap: 12px; }
+.move-list .icon { margin-top: 2px; }
+
+.is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+#dock { position: fixed; z-index: 4; inset: auto 0 0; display: flex; justify-content: center; background: var(--raised); box-shadow: var(--shadow); border-radius: var(--r3) var(--r3) 0 0; animation: appear 120ms linear; }
+#dock-places { width: min(100%, 960px); max-height: 60dvh; overflow: auto; display: flex; flex-direction: column; gap: var(--s4); padding: 20px var(--s5) calc(20px + env(safe-area-inset-bottom)); }
+#dock .lines { gap: var(--s2); }
+.dock-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: var(--s2); }
+.dock-place { display: flex; align-items: center; gap: var(--s3); min-width: 0; min-height: 60px; padding: var(--s2) var(--s3); border-radius: var(--r1); background: var(--page); }
+.dock-place.cannot { background: none; opacity: .75; }
+.dock-place.cannot.target { outline: none; }
+#ghost { position: fixed; z-index: 5; top: 0; left: 0; display: flex; align-items: center; gap: var(--s2); max-width: 240px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 20px; background: var(--ink); color: var(--on-ink); pointer-events: none; }
+@media (max-width: 599.98px) {
+  #dock-places { padding-left: var(--s4); padding-right: var(--s4); }
+  .dock-list { grid-template-columns: 1fr 1fr; }
+}
+@media (forced-colors: active) { .map-mark, .map-dot { border: 1px solid; } }

@@ -1,8 +1,9 @@
 //! A menu of actions, and the line that takes the last one back.
 
 use eframe::egui::{
-    Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, Margin, Modifiers, Order, Popup,
-    Role, Stroke, Ui, accesskit, vec2,
+    Align, Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, LayerId, Layout, Margin,
+    Modifiers, Order, Popup, PopupKind, Pos2, Response, Role, Ui, accesskit,
+    containers::menu::menu_style, vec2,
 };
 
 use super::{Button, icon, icon_button, menu};
@@ -28,8 +29,37 @@ pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> 
     let open = ui
         .push_id(id, |ui| icon_button(ui, icons::DOTS_THREE_VERTICAL, name))
         .inner;
+    actions(&open, entries)
+}
+
+/// The menu of actions that a button opens. Returns the place of the one to do.
+pub fn actions(open: &Response, entries: &[Entry<'_>]) -> Option<usize> {
+    list(Popup::menu(open), entries)
+}
+
+/// The same at the pointer.
+pub fn actions_at(
+    ctx: &Context,
+    at: Pos2,
+    is_open: &mut bool,
+    entries: &[Entry<'_>],
+) -> Option<usize> {
+    let popup = Popup::new(
+        Id::unique("actions"),
+        ctx.clone(),
+        at,
+        LayerId::background(),
+    )
+    .kind(PopupKind::Menu)
+    .layout(Layout::top_down_justified(Align::Min))
+    .style(menu_style)
+    .open_bool(is_open);
+    list(popup, entries)
+}
+
+fn list(popup: Popup<'_>, entries: &[Entry<'_>]) -> Option<usize> {
     let mut chosen = None;
-    Popup::menu(&open).show(|ui| {
+    popup.show(|ui| {
         menu(ui);
         for (index, entry) in entries.iter().enumerate() {
             let words = [entry.name, entry.blocked.unwrap_or(entry.about)];
@@ -82,7 +112,10 @@ impl Undo {
         let is_new = self.until.is_none();
         let until = *self.until.get_or_insert(now + LASTS);
         let screen = ctx.content_rect();
-        let up = if screen.width() < 600.0 { 72.0 } else { 44.0 };
+        let up = match screen.width() < theme::NARROW_WINDOW {
+            true => 72.0,
+            false => 24.0,
+        };
         let mut done = None;
         let area = Area::new(Id::unique("undo"))
             .order(Order::Foreground)
@@ -91,8 +124,7 @@ impl Undo {
                 ui.set_max_width(screen.width() - 24.0);
                 let p = Palette::of(ui);
                 let frame = Frame::new()
-                    .fill(p.card)
-                    .stroke(Stroke::new(1.0, p.line))
+                    .fill(p.raised)
                     .corner_radius(CornerRadius::same(theme::ROUND))
                     .shadow(ui.visuals().popup_shadow)
                     .inner_margin(Margin {

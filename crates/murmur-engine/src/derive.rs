@@ -157,6 +157,12 @@ impl Engine {
                     self.messages.report(id.author, *message, *state);
                 }
             }
+            Event::TakenBack { message } => {
+                self.note_unsure(message.author);
+                if self.members.same_human(id.author, message.author) && !self.is_gone(*message) {
+                    self.messages.take_back(*message);
+                }
+            }
             Event::Decision { message, allow } => {
                 if !self.is_gone(*message) {
                     let human = self.human_of(id.author);

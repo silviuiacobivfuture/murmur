@@ -19,8 +19,8 @@ git diff | murmur send review@desk
 
 ## To a subagent
 
-An agent can start subagents for parts of its work. To correct one of them, write to it
-directly:
+An agent can start subagents for parts of its work. To correct one of them, write to it directly. In
+the window and on the page, open the agent, then "Subagents". In a terminal:
 
 ```
 murmur agents
@@ -43,7 +43,7 @@ The states are a little different here:
 - `delivered`: the subagent has it.
 - `ended before it arrived`: the subagent ended first, and did not see the message.
 
-If the subagent ended, add `--through-agent`. Then murmur sends your words to the agent, and
+If the subagent ended, add `--through-agent`, or press "Send through its agent" at the message. Then murmur sends your words to the agent, and
 asks it to give them to the subagent. Claude Code lets the agent wake a subagent that ended.
 
 The message is part of the conversation with the agent. `murmur history` names the subagent.
@@ -100,6 +100,26 @@ setting. It is for this machine.
 - `rejected`: the agent does not take messages, or you denied it.
 - `expired`: nobody took it for 7 days.
 
+In the window and on the page, each of your messages shows its state in words. A message to a
+group shows it for each agent. Press the state to see them.
+
+## Take back, change or send again
+
+In the window and on the page, a message that no agent has yet shows two words below it:
+
+- **Edit** puts the text into the message field. Send sends the new text in place of the old
+  one. Escape leaves the message as it is.
+- **Take back** stops the message. The agent never sees it. The conversation keeps it, and shows
+  "Taken back".
+
+If the agent already has the message, murmur says so and changes nothing. Write a new message
+then.
+
+A message that did not arrive says why: denied, rejected, or not delivered in time. Press "Send
+again" to send the same text and files as a new message.
+
+If the room has a PIN, murmur asks for it for each of these, as when you send.
+
 ## Files
 
 Files go directly from machine to machine. murmur checks them when they arrive. If the
@@ -114,6 +134,29 @@ murmur transfers
 `murmur files` shows the last 20, and so does `murmur files list`. For more, add
 `--limit 50`. `murmur transfers` shows what moves now. When you save a file, murmur never
 replaces one that is already there.
+
+If a file did not arrive, "Transfers" shows it. Press "Try again" to continue where it stopped, or
+"Stop" while it moves. Only the machine that gets a file can try again.
+
+## The conversation
+
+Open an agent in Messages, or press "Message" at the agent.
+
+- **Formats.** Messages show paragraphs, lists, tables, quotes and code. Code has a "Copy" button.
+  murmur shows formats only. It never shows pictures from the internet and never runs anything.
+- **Links** show where they lead. The name of an agent or the number of a task opens it.
+- **Long messages** show their beginning. Press "Show the whole message" for the rest.
+- **Files.** Press the paper clip, drop a file on the conversation, or paste it. Press a picture
+  to see it large. In the window you can paste files, but not a picture that is not a file.
+- **Reply.** Your message then shows what it answers. Press the quote to go to that message.
+- **Names.** Type `@` to see the agents, `@all` and the projects. Choose one with the arrows and
+  Enter.
+- **What is new.** A line shows where the new messages start. The conversation opens there. If you
+  read further up, a round button brings you to the newest one, and shows how many are new.
+- **What the agent does.** The last line shows if it works, with its tool, or why it stopped.
+- **Search.** Press the magnifying glass above the conversation, or `f`. Enter goes to the next
+  message that has the words, and Shift+Enter to the one before.
+- **What you did not send** stays in the field, for each conversation.
 
 ## Look back
 

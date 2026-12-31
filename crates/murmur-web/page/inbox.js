@@ -88,7 +88,7 @@ function ownItems() {
 const isKnown = ({ what: { kind, item } }) => ({
   approval: () => messageOf(item), question: () => item.event.question, answer: () => item.event.answer,
   dialog: () => item.event.dialog, role: () => true, change: () => true, leaderless: () => true,
-  task: () => true, versions: () => true, update: () => true,
+  task: () => true, versions: () => true, update: () => true, context: () => true,
 }[kind] || (() => false))();
 
 // With a single room the status names none, so the page does not know its ID.

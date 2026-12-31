@@ -28,6 +28,8 @@ pub enum Connection {
 
 pub struct Model {
     pub connection: Connection,
+    /// When it was there last.
+    pub seen: u64,
     /// The last known state. It is kept while disconnected.
     pub status: Option<Arc<Status>>,
     pub history: History,
@@ -51,6 +53,7 @@ impl Model {
     pub fn new() -> Self {
         Self {
             connection: Connection::Connecting,
+            seen: 0,
             status: None,
             history: History::default(),
             sorted: Sorted::default(),
@@ -64,6 +67,9 @@ impl Model {
     pub fn apply(&mut self, update: Update) -> Follow {
         match update {
             Update::Offline(failure) => {
+                if self.is_online() {
+                    self.seen = crate::text::now();
+                }
                 self.connection = Connection::Offline(failure);
                 self.history.loading = false;
             }
@@ -258,6 +264,25 @@ impl Model {
         let agents = self.settings().map_or(&[][..], |now| &now.agents);
         let keys = agents.iter().filter_map(|one| one.project.as_deref());
         keys.filter(|key| group_of(key) == group.as_str()).count()
+    }
+
+    /// Every agent that a message to this group reaches.
+    pub fn members_of(&self, group: &Label) -> Vec<Address> {
+        if group.as_str() == EVERYBODY {
+            return self.agents().collect();
+        }
+        let agents = self.settings().map_or(&[][..], |now| &now.agents);
+        let is_in = |key: &str| group_of(key) == group.as_str();
+        let agents = agents
+            .iter()
+            .filter(|one| one.project.as_deref().is_some_and(is_in));
+        agents.map(|one| one.agent.clone()).collect()
+    }
+
+    /// Whether a machine is the one of this window.
+    pub fn is_this(&self, name: &Label) -> bool {
+        let mut machines = self.status.iter().flat_map(|status| &status.machines);
+        machines.any(|machine| machine.is_this && machine.name == *name)
     }
 
     pub fn about_group(&self, group: &Label) -> String {

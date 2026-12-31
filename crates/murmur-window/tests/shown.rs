@@ -4,8 +4,9 @@
 
 mod support;
 
+use eframe::egui::Key;
 use murmur_proto::Lack;
-use support::{board, managed, people, settings, stage::Stage};
+use support::{board, chat, managed, people, settings, stage::Stage};
 
 const LIST: &str = include_str!("shown.txt");
 
@@ -31,7 +32,10 @@ fn texts(screen: &str) -> Vec<&'static str> {
 fn open(stage: &mut Stage, screen: &str) {
     match screen {
         "home" => stage.view("Home"),
-        "room" => stage.room("home"),
+        "room" => {
+            stage.room("home");
+            stage.click("What is this?");
+        }
         "rooms" => stage.view("Rooms"),
         "agent" => {
             stage.open_work("api-refactor@desk");
@@ -43,7 +47,13 @@ fn open(stage: &mut Stage, screen: &str) {
             stage.click_on("SHOP-9, ");
             stage.wait_for("What happened");
         }
+        "machines" => stage.view("Machines"),
         "settings" => stage.view("Settings"),
+        "talk" | "stopped" => {
+            stage.ctrl(Key::N);
+            stage.write(chat::WITH);
+            stage.key(Key::Enter);
+        }
         other => panic!("no screen is called {other}"),
     }
     stage.settle();
@@ -53,11 +63,16 @@ fn open(stage: &mut Stage, screen: &str) {
 fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
     for screen in [
-        "home", "rooms", "room", "agent", "tasks", "task", "settings",
+        "home", "rooms", "room", "agent", "tasks", "task", "machines", "settings", "talk",
+        "stopped",
     ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");
-        let mut stage = stage();
+        let mut stage = match screen {
+            "talk" => Stage::new(Some(chat::chat()), (1280.0, 6_000.0)),
+            "stopped" => Stage::new(Some(chat::stopped()), (1280.0, 6_000.0)),
+            _ => stage(),
+        };
         open(&mut stage, screen);
         let absent = texts.into_iter().filter(|text| !stage.shows(text));
         missing.extend(absent.map(|text| format!("{screen} | {text}")));

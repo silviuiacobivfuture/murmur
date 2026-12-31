@@ -5,7 +5,7 @@
 const TASK_STATES = {
   later: ['CLOCK', 'Later', 'plain'],
   to_do: ['CIRCLE_DASHED', 'To do', 'plain'],
-  in_work: ['LIGHTNING', 'In work', 'accent'],
+  in_work: ['LIGHTNING', 'In work', 'agent'],
   review: ['CHECK_SQUARE', 'Review', 'accent'],
   done: ['CHECK_CIRCLE', 'Done', 'good'],
   cancelled: ['PROHIBIT', 'Cancelled', 'plain'],
@@ -107,8 +107,8 @@ function tasksPart() {
   // Those that do not go on are above, see `needsLook`.
   const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
   if (!all.length) return null;
-  return homePart('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { look: 'bare', small: true, 'aria-label': `All ${all.length} tasks` }),
-    card({ class: 'home-rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
+  return section('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { 'aria-label': `All ${all.length} tasks` }),
+    block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
 }
 
 const taskTitle = ({ task: { title }, wish }) => ({
@@ -146,7 +146,7 @@ function taskCard({ task, wish }, room) {
   const { key, worker } = task;
   const [[yes, sign, name, said], [no, other, refusal]] = WISHES[wish] || WISHES.finish;
   const reason = whyNoAct(key);
-  return card({ key: `task ${key}`, class: 'ask-card' },
+  return block({ key: `task ${key}`, class: 'ask-card' },
     cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · ${when(task.since)}`),
     note(wishText(wish, task)),
     worker && h('p', { class: 'line' }, faint({ allow: 'For', refused: 'Its agent is' }[wish] || 'Done by'), agentName(at(worker), { room })),

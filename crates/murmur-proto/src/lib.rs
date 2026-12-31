@@ -10,6 +10,7 @@ mod change;
 mod claudes;
 mod codes;
 mod context;
+mod control;
 mod dialog;
 mod disk;
 mod event;
@@ -23,12 +24,15 @@ mod holds;
 mod inbox;
 mod invitation;
 mod level;
+mod local;
 mod machine;
+mod messages;
 mod net;
 mod old;
 mod packed;
 mod paste;
 mod people;
+mod permit;
 mod plan;
 mod plane;
 mod points;
@@ -77,6 +81,10 @@ pub use context::{
     ContextWish, KEPT_CONTEXTS, MAX_CONTEXT, MAX_CONTEXT_NOTE, check_context, context_gone,
     room_texts,
 };
+pub use control::{
+    Allowed, ControlAsk, ControlKind, ControlReply, ControlRoom, Errand, MAX_WAITING,
+    MachineSettings, PeerControl, Sealed, TRY_SECONDS, WAITS_MILLIS, WaitingChange,
+};
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
@@ -106,17 +114,20 @@ pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
+pub use local::{LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
     LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
     Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
     SwapPlace,
 };
+pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
-pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
+pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
+pub use permit::{Permit, Permits, Permitted, permit_terms};
 pub use plan::{
     LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
     TaskPlace, TaskPlan, TaskQuestion,
@@ -136,7 +147,7 @@ pub use reply::{
 };
 pub use request::Request;
 pub use roles::{
-    CONTEXT_MARKS, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
+    CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
     ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
 };
 pub use room::{
@@ -169,7 +180,7 @@ pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, Task
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
-pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{

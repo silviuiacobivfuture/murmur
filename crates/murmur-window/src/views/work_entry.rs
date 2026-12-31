@@ -32,6 +32,8 @@ pub enum Wish {
     LookAgain(Id, String),
     Earlier(Id),
     EarlierTalks,
+    /// Sends a text for a subagent through its agent.
+    Through(String),
 }
 
 /// How far the bar and the contents of something open are from its left.
@@ -85,7 +87,8 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
         } => {
             let Some(piece) = piece(app, at) else { return };
             let is_inside = !line.rails.is_empty();
-            said(ui, *actor, is_inside, |ui| {
+            let mine = (*actor == Actor::Human && !is_inside).then_some(piece.entry.text.as_str());
+            message::said(ui, mine, |ui| {
                 let time = piece.entry.at;
                 title(ui, *actor, name, time, |ui| {
                     if !about.is_empty() {
@@ -97,30 +100,20 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
         }
         What::Fault(at) => {
             let Some(piece) = piece(app, at) else { return };
-            let margin = match look_of_herdr::is_on(ui) {
-                true => Margin::symmetric(16, 2),
-                false => Margin::symmetric(14, 10),
-            };
-            Frame::new()
-                .fill(p.wash(Tone::Bad))
-                .corner_radius(CornerRadius::same(theme::ROUND))
-                .inner_margin(margin)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.spacing_mut().item_spacing.y = 4.0;
-                    kit::line(ui, 18.0, |ui| {
-                        kit::icon(ui, icons::WARNING_CIRCLE, theme::ICON, Tone::Bad);
-                        let bold = theme::bold(theme::BODY);
-                        kit::text(ui, "Claude Code failed", bold, Some(Tone::Bad));
-                    });
-                    entry(app, ui, at, piece, p.text, wish);
-                });
+            ui.spacing_mut().item_spacing.y = 4.0;
+            kit::line(ui, 22.0, |ui| {
+                kit::icon(ui, icons::WARNING_CIRCLE, theme::ICON, Tone::Bad);
+                let bold = theme::bold(theme::BODY);
+                kit::text(ui, "Claude Code failed", bold, Some(Tone::Bad));
+            });
+            entry(app, ui, at, piece, p.text, wish);
         }
         What::Text { at, is_thought } => {
             let Some(piece) = piece(app, at) else { return };
             let color = if *is_thought { p.soft } else { p.text };
             entry(app, ui, at, piece, color, wish);
         }
+        What::Told(told) => super::subagent::told_line(app, ui, who, told, wish),
         What::Part { name, is_bad } => {
             let tone = if *is_bad { Tone::Bad } else { Tone::Plain };
             kit::text(ui, name, theme::medium(theme::SMALL), Some(tone));
@@ -175,7 +168,7 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
                 piece: *place,
             };
             let Some(piece) = piece(app, &at) else { return };
-            said(ui, Actor::Human, false, |ui| {
+            message::said(ui, Some(&piece.entry.text), |ui| {
                 title(ui, Actor::Human, "You", piece.entry.at, |ui| {
                     kit::faint(ui, "in the terminal");
                 });
@@ -187,29 +180,6 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
 
 pub fn piece<'a>(app: &'a App, at: &At) -> Option<&'a Piece> {
     app.work.track(&at.track)?.pieces.get(at.piece)
-}
-
-/// What somebody said, marked at its left with whose it is.
-pub fn said(ui: &mut Ui, actor: Actor, is_inside: bool, contents: impl FnOnce(&mut Ui)) {
-    let p = Palette::of(ui);
-    let fill = match actor {
-        Actor::Human => p.card,
-        _ => Color32::TRANSPARENT,
-    };
-    let margin = match is_inside {
-        true => Margin::symmetric(12, 6),
-        false => message::margin(ui),
-    };
-    let shown = Frame::new()
-        .fill(fill)
-        .corner_radius(CornerRadius::same(theme::ROUND))
-        .inner_margin(margin)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 4.0;
-            contents(ui);
-        });
-    message::bar(ui, shown.response.rect, actor);
 }
 
 /// Who said it and when, with more about it between the two.
@@ -268,7 +238,7 @@ fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
                     }
                     let small = || theme::medium(theme::SMALL);
                     if fold.is_running {
-                        kit::text(ui, "Running", small(), Some(Tone::Accent));
+                        kit::text(ui, "Running", small(), Some(Tone::Agent));
                     }
                     if !fold.failed.is_empty() {
                         kit::text(ui, &fold.failed, small(), Some(Tone::Bad));
@@ -340,19 +310,13 @@ fn earlier(app: &App, ui: &mut Ui, label: &str, is_button: bool) -> bool {
 }
 
 fn typed_from(app: &App, ui: &mut Ui, is_busy: bool, wish: &mut Option<Wish>) {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 1.0), Sense::hover());
-    let ends = [rect.left_center(), rect.right_center()];
-    let stroke = Stroke::new(1.0, Palette::of(ui).border);
-    ui.painter()
-        .extend(Shape::dashed_line(&ends, stroke, 3.0, 3.0));
     let mut button = |ui: &mut Ui| {
         let label = if is_busy {
             "Loading"
         } else {
             "Look further back"
         };
-        let button = Button::new(label).small().bare();
+        let button = Button::new(label).small();
         if ui.add(button.blocked(app.model.blocked())).clicked() {
             *wish = Some(Wish::Earlier(None));
         }

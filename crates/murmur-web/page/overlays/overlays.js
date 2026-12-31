@@ -25,16 +25,19 @@ const OVERLAY_FOCUS = {
   net: (overlay) => (['add', 'rename'].includes(overlay.what) ? 'net-name' : 'net-password'),
   invite: ({ isHuman, made }) => (isHuman && !made ? 'human-name' : null),
   accept: () => 'invitation',
+  problem: () => 'problem-copy',
   name: () => 'your-name',
   takeover: () => null,
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
   ask: () => 'ask-later',
+  permit: () => 'confirm-cancel',
 };
 
 function closeOverlay() {
   const { overlay } = state;
-  state.overlay = null;
+  // Some open above another one, and go back there.
+  state.overlay = (overlay && overlay.under) || null;
   if (overlay && overlay.kind === 'pin') cancelPin(overlay);
   draw();
 }
@@ -93,7 +96,7 @@ function drawOverlay() {
 
 // The title of a dialog, with its close button.
 const overlayTitle = (title) => h('header', { class: 'line' },
-  grow(h('h2', { id: 'overlay-title', class: 'cut overlay-title' }, title)),
+  grow(h('h2', { id: 'overlay-title', class: 'overlay-title' }, title)),
   iconButton('X', 'Close', closeOverlay, { tip: 'Close (Escape)' }));
 
 // The buttons at the end of a dialog. The last one is the main one.
@@ -120,8 +123,8 @@ function overlayKey(event) {
     document.getElementById('shortcuts').scrollBy({ top: event.key === 'j' ? 60 : -60 });
     return true;
   }
-  // The browser would otherwise reload or leave the page behind the dialog.
-  return pressedCommand(event) && 'krdlo'.includes(event.key.toLowerCase());
+  // The browser would otherwise search in a place of its own.
+  return pressedCommand(event) && event.key.toLowerCase() === 'k';
 }
 
 const overlayDialog = document.getElementById('overlay');

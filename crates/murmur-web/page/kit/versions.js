@@ -1,5 +1,4 @@
-// Machines with different versions: one entry for all, in a colour that neither
-// approvals nor problems have, with an icon and words.
+// Machines with different versions: one entry for all.
 
 // A machine is { name, isThis, human, version, away (since when, null if it is
 // online), waits (what waits for it), update }. `update` is null, or one of
@@ -12,8 +11,8 @@ function versionList(machines, newest, choose) {
   const reason = blocked();
   const isOpen = (machine) => machine.version !== newest && !machine.human && !(machine.update && machine.update.is !== 'failed');
   const open = machines.filter(isOpen);
-  return h('section', { key: 'versions', class: 'notice versions', 'aria-label': 'Different versions' },
-    h('div', { class: 'line' }, icon('ARROWS_CLOCKWISE', 20, 'update'),
+  return h('section', { key: 'versions', class: 'block versions', 'aria-label': 'Different versions' },
+    h('div', { class: 'line' }, icon('ARROWS_CLOCKWISE', 20, 'warn'),
       h('h2', { class: 'grow heading' }, 'Different versions')),
     note(`The newest is ${newest}. Some things wait until every machine has it.`),
     h('ul', { class: 'version-rows' }, machines.map((machine) => versionRow(machine, newest, choose, reason))),

@@ -2,14 +2,14 @@
 
 const TALLEST = 180;
 
-const newDraft = () => ({ text: '', files: [], reply: null, sending: false, askEach: false });
+const newDraft = () => ({ text: '', files: [], reply: null, sending: false, askEach: false, edit: null });
 const draftFor = (to) => talk.drafts.get(to) || newDraft();
 // A message for which murmur looks for the agent. It belongs to no room.
 const unaddressed = { draft: null };
 const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
-// In any room.
-const unsentDrafts = () => [talk, ...here.elsewhere.values(), { drafts: new Map(unaddressed.draft ? [['', unaddressed.draft]] : []), picks: new Map() }]
-  .flatMap(({ drafts, picks }) => [...[...drafts.values()].filter((draft) => !isEmptyDraft(draft)), ...[...picks.values()].filter(isTouched)]).length;
+// In any room. With `lost` only those that this browser does not keep.
+const unsentDrafts = (lost = false) => [talk, ...here.elsewhere.values(), { drafts: new Map(unaddressed.draft ? [['', unaddressed.draft]] : []), picks: new Map() }]
+  .flatMap(({ drafts, picks }) => [...[...drafts].filter(([to, draft]) => !isEmptyDraft(draft) && (!lost || !to || draft.edit || draft.files.length)), ...[...picks.values()].filter(isTouched)]).length;
 
 function markSending(to, sending) {
   const draft = talk.drafts.get(to);
@@ -59,7 +59,7 @@ function stopWriting() {
 }
 
 // On small screens an empty field nobody writes in is one line.
-const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && !draft.reply;
+const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && !draft.reply && !draft.edit;
 
 // On a touch keyboard Enter is the only way to a new line.
 const isSendKey = (event) => event.key === 'Enter' && isPlain(event) && !event.shiftKey && !event.isComposing && !isTouch.matches;
@@ -75,11 +75,16 @@ function composer(to, id = 'composer') {
   const draft = draftFor(to);
   const resting = isResting(draft);
   const change = () => {
-    if (isEmptyDraft(draft) && !draft.reply && !draft.askEach) talk.drafts.delete(to);
+    if (isEmptyDraft(draft) && !draft.reply && !draft.askEach && !draft.edit) talk.drafts.delete(to);
     else talk.drafts.set(to, draft);
     draw();
   };
-  const { reply, sending } = draft;
+  const { reply, sending, edit } = draft;
+  const more = chat.made;
+  const write = (text) => {
+    draft.text = text;
+    change();
+  };
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
   // A phone shows less than the whole line, and the machine is at its end.
@@ -91,8 +96,12 @@ function composer(to, id = 'composer') {
         draft.reply = null;
         change();
       })),
+    edit && h('div', { key: 'edit', class: 'line' }, icon('PENCIL_SIMPLE', 16, 'accent'),
+      grow(faint(edit.files ? `Change your message. Its ${edit.files === 1 ? 'file stays' : 'files stay'}` : 'Change your message')),
+      iconButton('X', 'Leave the message as it is', () => stopEdit(to))),
+    more && more.namesOffered(to, id, write),
     h('textarea', {
-      id, rows: resting ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      id, rows: resting || isPhone() ? 1 : 2, placeholder: isPhone() && !layout.isOpen ? 'Message' : hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
         if (isWriting) return;
         isWriting = true;
@@ -100,20 +109,34 @@ function composer(to, id = 'composer') {
       },
       onblur: stopWriting,
       oninput: (event) => {
-        draft.text = event.target.value;
+        if (more) more.offerNames(to, event.target);
+        write(event.target.value);
+      },
+      onpaste: (event) => {
+        const files = usable([...event.clipboardData.files]);
+        // A program can offer a text and a picture of it. The text is meant then.
+        if (!files.length || event.clipboardData.getData('text/plain')) return;
+        event.preventDefault();
+        addFiles(draft, files);
         change();
       },
       onkeydown: (event) => {
+        if (more && more.nameKey(event, write)) return;
+        if (event.key === 'Escape' && draft.edit) {
+          event.preventDefault();
+          event.stopPropagation();
+          stopEdit(to);
+        }
         if (!isSendKey(event)) return;
         event.preventDefault();
         sendDraft(to);
       },
     }),
     draftFiles(draft, sending),
-    isApart && permission(draft, change),
+    isApart && !edit && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
-      button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (${COMMAND}+O)`, blocked: sending && 'It is being sent' }),
-      !isApart && permission(draft, change),
+      button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (Alt+O)`, blocked: edit ? 'Its files stay as they are' : sending && 'It is being sent' }),
+      !isApart && !edit && permission(draft, change),
       h('span', { class: 'line grow noted' }, composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
         icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(to, draft),
@@ -132,16 +155,26 @@ const permission = (draft, change) => h('label', {
   },
 }), h('span', { class: 'small' }, 'Let agents work together on this without asking me'));
 
+// Back to what was in the field before.
+function stopEdit(to) {
+  const { before } = draftFor(to).edit;
+  if (before.trim()) talk.drafts.set(to, { ...newDraft(), text: before });
+  else talk.drafts.delete(to);
+  wantFocus('composer');
+}
+
 function fileChip(file, key, remove, sending) {
   const name = oneLine(file.name, 40);
   let about = '';
   if (file.failure) about = ', not uploaded';
   else if (!file.id) about = `, ${Math.floor(file.share * 100)}%`;
-  return button(`${name}${about}\u00a0\u00a0×`, remove, {
-    key, icon: file.failure ? 'WARNING' : 'PAPERCLIP', small: true, look: file.failure ? 'danger' : '',
+  const picture = chat.made && chat.made.chipPicture(file);
+  const chip = button(`${name}${about}\u00a0\u00a0×`, remove, {
+    key: picture ? null : key, icon: file.failure ? 'WARNING' : 'PAPERCLIP', small: true, look: file.failure ? 'danger' : '',
     tip: `Remove ${oneLine(file.name, 200)}`, 'aria-label': `Remove ${name}${about}`,
     blocked: sending && 'It is being sent',
   });
+  return picture ? h('span', { key, class: 'line chip' }, picture, chip) : chip;
 }
 
 // Why a message would reach nobody.
@@ -154,7 +187,8 @@ const whyNotSend = (to, draft) => (!draft.sending && whyNobody(to)) || whyNotRea
 
 function whyNotReady(draft) {
   if (draft.sending) return 'It is being sent';
-  if (isEmptyDraft(draft)) return 'Write something or attach a file first';
+  if (draft.edit && !draft.text.trim() && !draft.edit.files) return 'Write something first';
+  if (!draft.edit && isEmptyDraft(draft)) return 'Write something or attach a file first';
   if (draft.files.some((file) => file.failure)) return 'A file was not uploaded. Remove it, then attach it again';
   if (draft.files.some(isUploading)) return 'The files are still being uploaded';
   return blocked();
@@ -164,6 +198,20 @@ function sendDraft(to) {
   const draft = draftFor(to);
   if (whyNotSend(to, draft)) return;
   draft.sending = true;
+  talk.names = null;
+  if (draft.edit) {
+    act({
+      kind: 'again', to, path: 'again', body: { messages: draft.edit.messages, text: draft.text.trimEnd() },
+      after: () => stopEdit(to),
+      refuse: (failure) => {
+        markSending(to, false);
+        // It arrived meanwhile, so this can only be a new message.
+        if (failure.code === 'message.arrived') draft.edit = null;
+        addProblem(failure.code === 'message.arrived' ? 'The agent already has your message. Your new text is still here. Send it as a new message' : 'Your message was not changed. Your text is kept', failure);
+      },
+    });
+    return;
+  }
   act({
     kind: 'send', to, path: 'send', patience: draft.files.length ? 300000 : 25000,
     body: {

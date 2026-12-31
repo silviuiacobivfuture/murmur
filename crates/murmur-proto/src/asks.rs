@@ -160,6 +160,9 @@ pub enum ArrangeAsk {
         /// `None`: use the Claude's name again.
         name: Option<Label>,
     },
+    /// An agent of this machine goes to another room here, by name or beginning of ID.
+    /// Its settings end with the move.
+    MoveAgent { agent: Label, to: String },
     /// Leaves a conversation out of all lists, until it has a newer message.
     RemoveConversation {
         with: Recipient,

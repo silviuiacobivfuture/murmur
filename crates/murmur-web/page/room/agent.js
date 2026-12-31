@@ -42,12 +42,18 @@ function aboutView(who) {
   if (!found) return empty('ROBOT', 'This agent is not enabled now', 'It appears here again once it is back.');
   const { machine, agent } = found;
   const running = subagentsOf(machine, agent.name);
-  const part = (title, ...kids) => homePart(title, title, null, card(null, ...kids));
+  const part = (title, ...kids) => section(title, title, null, block(null, ...kids));
   const facts = (...all) => h('dl', { class: 'facts' }, all.filter(Boolean).map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text))));
+  const ended = Object.keys((factsOf(machine) || {}).ended_subagents || {}).includes(agent.name);
+  const subagents = (running.length > 0 || ended) && setting('Subagents', running.length ? subagentSummary(running) : 'None work now. Some ended a short time ago.', button('Show', () => {
+    work.tab = 'subagents';
+    draw();
+  }, { 'aria-label': `Show the subagents of ${who}` }));
+  // What it does now comes first, then what it is for, then what is set for it.
   return column('about', WIDEST,
-    !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who), taskLineOf(who)),
-    part('Now', facts(['Doing', oneLine(agent.activity, 200) || 'Nothing to report'], ['Since', lasting(agentLook(machine, agent).word, agent.since)], running.length > 0 && ['Subagents', subagentSummary(running)])),
-    part('Where', facts(['Machine', `${machine.name}, ${machine.online ? 'online' : 'offline'}`], agent.folder && ['Folder', oneLine(agent.folder, 200)])),
+    part('Now', facts(['Doing', oneLine(agent.activity, 200) || 'Nothing to report'], ['Since', lasting(agentLook(machine, agent).word, agent.since)]), !machine.is_foreign && taskLineOf(who), subagents),
+    !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who)),
+    part('Where it runs', facts(['Machine', `${machine.name}, ${machine.online ? 'online' : 'offline'}`], agent.folder && ['Folder', oneLine(agent.folder, 200)]), latePart(agentScript, 'runsPart', who)),
     part('Who reaches it', machine.is_foreign ? note(`Only ${otherOf(machine)} decides about it.`) : reachedBy(machine, agent)));
 }
 

@@ -72,7 +72,7 @@ murmur setup
 ```
 
 - Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
-- Screen: "Hide" removes the list. "Open the list" under Settings shows it again.
+- Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
 The list leaves Home when an agent has answered. Details: `murmur docs start`.
 
@@ -121,7 +121,7 @@ Details: `murmur docs agents`.
 I want a Claude Code session to take part, so that others can write to it.
 
 - In Claude Code: type `/murmur api`.
-- Screen: open the room and choose "Add agents".
+- Screen: open the room and choose "Add agents". It finds the sessions of all of your machines.
 
 ```
 murmur room agents
@@ -151,6 +151,8 @@ murmur agents folders --on laptop
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
+- Screen: open "Agents" and press "New agent". You can also allow the machine there.
+
 The agent joins the room by itself. On the machine of another person, the third command only
 asks that person.
 
@@ -163,6 +165,8 @@ murmur agents stop api@laptop
 murmur agents resume api@laptop
 murmur agents window api@laptop
 ```
+
+- Screen: open the agent, then press the three dots at its name.
 
 The last command shows an agent that runs in the background in a window on its machine.
 
@@ -180,7 +184,7 @@ murmur agents remove web@laptop
 
 I want a clear name, so that I know who does what.
 
-- Screen: press the pencil beside the agent.
+- Screen: open the agent, press the three dots at its name, then "Rename".
 
 ```
 murmur agents rename api@desk server
@@ -205,6 +209,7 @@ I want to restart Claude from my desk, so that I do not go to the other machine.
 
 1. On the machine of the agent, start Claude with the first command, not with `claude`.
 2. Later, on any machine, run the second command.
+- Screen: open the agent, press the three dots at its name, then "Restart".
 
 ```
 murmur claude
@@ -242,6 +247,8 @@ murmur agents
 murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c
 murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c --through-agent
 ```
+
+- Screen: open the agent, then "Subagents", then the subagent.
 
 The subagent gets the message after its next tool. murmur says if it ended before that.
 
@@ -314,6 +321,24 @@ murmur transfers
 ```
 
 A message to a machine that is off waits. It arrives when the machine is back.
+
+### Take back or change a message
+
+I want to stop or correct a message that no agent has yet, so that nobody works on the wrong thing.
+
+- Screen: press "Take back" or "Edit" below the message.
+
+### Send a message again
+
+I want to send a message again that did not arrive, so that I do not write it twice.
+
+- Screen: press "Send again" below the message.
+
+### Search in a conversation
+
+I want to find what an agent wrote, so that I do not read all of it.
+
+- Screen: open the conversation and press `f`, or the magnifying glass.
 
 ## Approvals and questions
 
@@ -827,9 +852,13 @@ murmur room new studio --default-password --default-pin
 
 I want an agent in another room, so that it helps there.
 
+- On Home: drag the agent to the room. On a phone, hold it for a moment first. Or press `m`.
+  Read what changes, and press "Move".
 - In Claude Code: type `/murmur move client-work`.
+- From any machine: run `murmur agents move api@desk client-work`.
 
-An agent is in one room at a time. In a room with a PIN, the move waits for your yes.
+An agent is in one room at a time. In a room with a PIN, a move from Claude Code waits for your yes.
+If the machine is off, the move waits until it is back, for up to 7 days.
 
 ### Rename or leave a room
 
@@ -932,6 +961,34 @@ murmur ssh laptop -- uptime
 The first command is necessary only once for each machine. It asks for the PIN and for the password
 of the room. If your own SSH setup works, you do not
 need it.
+
+### Change a machine without going to it
+
+I want to change and repair my computer at home from my laptop, so that I do not have to be there.
+
+```
+murmur machines allow on --on desk
+murmur config --on desk
+murmur config set notifications off --on desk
+murmur hotkeys install --on desk
+murmur doctor --on desk
+```
+
+The first command is necessary only once for each machine. It asks for the PIN and for the password
+of the room. It also lets you start agents and open a terminal there. If the machine is off, small changes wait: `murmur machines waiting`. Details:
+`murmur docs afar`.
+
+### Let my machines work on each other
+
+I want one yes for all of my machines, so that I can work from any of them.
+
+```
+murmur machines allow on --on-all
+murmur machines allow
+```
+
+You type the PIN and the password once. The second command shows what is open on each machine. To close
+them all, run `murmur machines allow off --on-all`.
 
 ### Let an agent run one command on another machine
 
@@ -1052,6 +1109,8 @@ again.
 ### Name a machine
 
 I want a clear name for a machine, so that addresses are easy to read.
+
+- Screen: open "Machines", press the three dots at the machine, then "Rename".
 
 ```
 murmur machines

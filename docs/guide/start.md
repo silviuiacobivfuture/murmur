@@ -149,7 +149,7 @@ tasks with Plane, and a colleague.
 - **To leave out a step,** press "Skip". Steps 1, 3, 4 and 6 cannot be skipped, because a
   room does not work without them.
 - **In the window and on the page,** the list is on Home until the room works.
-- **To hide it,** press "Hide". To open it again, press "Open the list" under Settings.
+- **To hide it,** press "Hide". To open it again, press "Open the list" in Settings.
 - **In a terminal,** run `murmur setup` again at any time. It continues with the next step.
   `murmur status` names that step in one line.
 

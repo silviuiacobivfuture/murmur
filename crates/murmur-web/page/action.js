@@ -14,7 +14,7 @@ const notices = { done: null, problems: [] };
 // `open` is a place that belongs to it, see `goTo`.
 function addDone(text, open = null) {
   notices.done = { text, open, at: now() };
-  // A phone shows it only for a moment.
+  // It is shown only for a moment.
   setTimeout(draw, SHOWN_DONE + 50);
   say(text);
 }
@@ -31,8 +31,8 @@ function addProblem(title, failure, time) {
   if (!known) say(title);
 }
 
-function dismissProblem() {
-  const [first] = notices.problems.splice(0, 1);
+function dismissProblem(first = notices.problems[0]) {
+  notices.problems = notices.problems.filter((other) => other !== first);
   if (first && first.at > seenUntil(first.room)) {
     prefs.seen[first.room || ''] = first.at;
     savePrefs();

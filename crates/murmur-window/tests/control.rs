@@ -117,24 +117,38 @@ fn a_waiting_message_can_be_answered_on_every_page() {
         };
         stage.seen().into_iter().filter_map(answer).collect()
     };
-    for page in ["Agents", "Messages", "Clipboard", "Transfers", "Settings"] {
+    // One line on each of them leads to where it is answered.
+    for page in [
+        "Agents",
+        "Tasks",
+        "Messages",
+        "Rooms",
+        "Machines",
+        "Clipboard",
+        "Transfers",
+        "Settings",
+    ] {
         stage.view(page);
-        assert!(stage.shows("Not delivered until you answer"), "{page:?}");
+        assert!(stage.shows("to message"), "{page:?}");
+        stage.click_on("Look at it");
+        assert!(stage.shows("Waiting for you"), "{page:?}");
     }
-    stage.ctrl(Key::Num3);
+    look::wait_until_steady(&mut stage);
     stage.click("Allow");
-    assert_eq!(answers(&stage), [(901, true)]);
+    assert_eq!(answers(&stage), [(902, true)]);
     // The next one takes its place.
+    look::wait_until_steady(&mut stage);
     stage.click("Deny");
-    assert_eq!(answers(&stage), [(901, true), (902, false)]);
-    assert!(!stage.shows("Not delivered until you answer"));
+    assert_eq!(answers(&stage), [(902, true), (901, false)]);
+    stage.view("Agents");
+    assert!(!stage.shows("Look at it"));
 }
 
 #[test]
 fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num3);
-    stage.click("Rename this machine");
+    stage.view("Machines");
+    stage.act("More for desk", "Rename");
     stage.ctrl(Key::A);
     stage.write("laptop");
     stage.key(Key::Enter);
@@ -145,18 +159,20 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     stage.write("tower");
     stage.key(Key::Enter);
     assert_eq!(count(&stage, is_rename), 1);
+    stage.view("Agents");
     stage.wait_for("api-refactor@tower");
 }
 
 #[test]
 fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num6);
+    stage.view("Machines");
+    stage.reach("Open API refactor, ");
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
-    stage.click("Remove api-refactor@desk from the room");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     stage.key(Key::Enter);
     assert_eq!(count(&stage, is_dismiss), 0, "Enter means cancel");
-    stage.click("Remove api-refactor@desk from the room");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     stage.click("Remove agent");
     assert_eq!(count(&stage, is_dismiss), 1);
 }
@@ -164,7 +180,7 @@ fn removing_an_agent_asks_first() {
 #[test]
 fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 5000.0));
-    stage.ctrl(Key::Num6);
+    stage.about("release@build-box");
     stage.click("Receive policy for release@build-box: Block");
     let role = Role::MenuItemRadio;
     stage.window.get_by_role_and_label(role, "Inbox").click();
@@ -238,10 +254,9 @@ fn a_decision_can_carry_a_note() {
         next: "Two more messages follow".into(),
         ..murmur_proto::Reason::default()
     });
-    let mut stage = look::stage(state, Key::Num3);
-    // The reason is there wherever the question is.
+    let mut stage = look::stage(state, Key::Num2);
+    stage.click_on("Look at it");
     assert!(stage.shows("The tests are red") && stage.shows("Two more messages follow"));
-    stage.ctrl(Key::Num1);
     stage.click("Add a note (optional): why not, or what to do instead");
     stage.write("Wait for me");
     stage.click("Deny");
@@ -261,10 +276,10 @@ fn the_lead_is_shown_and_can_be_changed() {
     let mut state = data::busy();
     state.status.lead = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Lead"));
-    stage.ctrl(Key::Num6);
-    stage.click("Make reviewer@desk the lead");
+    stage.room("home");
+    stage.pick("Change the lead", "Code reviewer");
     let is_change = |request: &Request| matches!(request, Request::SetLead { agent } if agent.to_string() == "reviewer@desk");
     assert_eq!(count(&stage, is_change), 1);
 }
@@ -277,6 +292,7 @@ fn with_facts() -> State {
         since: data::now() - 240_000,
         ..murmur_proto::Subagent::default()
     };
+    state.status.machines[1].facts = None;
     state.status.machines[0].facts = Some(murmur_proto::Facts {
         version: "0.1.2".into(),
         subagents: [(
@@ -293,12 +309,13 @@ fn with_facts() -> State {
 #[test]
 fn versions_subagents_updates_and_restarts_are_within_reach() {
     let mut stage = Stage::new(Some(with_facts()), SIZE);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Subagents: 2 Explore"));
-    stage.ctrl(Key::Num6);
+    stage.view("Machines");
     assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
-    stage.click("Update every machine");
-    stage.click("Restart api-refactor@desk");
+    stage.reach("Update every machine");
+    stage.reach("Open API refactor, ");
+    stage.act("More for api-refactor@desk", "Restart");
     stage.click("Restart agent");
     let is_update =
         |request: &Request| matches!(request, Request::Update { machines } if machines.is_empty());
@@ -312,7 +329,8 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
 #[test]
 fn faster_sending_is_an_experiment_that_is_off_at_first() {
     let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
+    stage.reach("Open Rarely needed: ");
     assert!(stage.shows(murmur_proto::FAST_SENDING));
     let is_set = |request: &Request| matches!(request, Request::SetFastSending { enabled: true });
     stage.click("Standard");
@@ -324,7 +342,7 @@ fn faster_sending_is_an_experiment_that_is_off_at_first() {
 #[test]
 fn notifications_are_chosen_in_the_settings() {
     let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     assert!(stage.shows(Popups::Simple.about()));
     stage.click("With buttons");
     let is_set = |request: &Request| matches!(request, Request::SetPopups { popups } if *popups == Popups::Buttons);

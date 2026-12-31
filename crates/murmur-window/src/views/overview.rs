@@ -6,18 +6,20 @@ use eframe::egui::{Align, Id, Label, Layout, Rect, RichText, Ui, UiBuilder, Vec2
 use murmur_core::{Address, Recipient};
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status};
 
-use super::{fleet, joining};
+use super::{fleet, joining, starts};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button, icon_button_if, row},
-    look, model, names,
-    overlays::{Overlay, finder::Finder, rename::Rename},
+    kit::{self, Button, Row, row},
+    look, model, moving, names,
+    overlays::{Overlay, finder::Finder},
     people, text,
     theme::{self, Actor, Palette, Tone},
 };
 
 const COLUMN: f32 = 420.0;
+const FIRST: &str = "An agent is a Claude that works in a folder of one of your machines. Start \
+                     the first one from here, or from your phone.";
 pub const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
     run `murmur setup`. It finds this room and asks for its password.";
 
@@ -30,27 +32,45 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .iter()
         .flat_map(|m| m.agents.iter().map(move |a| (m, a)))
         .collect();
-    let working = agents
-        .iter()
-        .filter(|(machine, agent)| machine.online && agent.status == AgentStatus::Working)
-        .count();
-    let about = format!(
-        "{} on {}, {working} working",
+    let count = |is: fn(&MachineInfo, &AgentInfo) -> bool| {
+        let all = agents.iter();
+        all.filter(|(machine, agent)| is(machine, agent)).count()
+    };
+    let working = count(|machine, agent| look::agent_of(machine, agent).tone == Tone::Agent);
+    let stopped = count(|machine, agent| look::stopped(machine, agent).is_some());
+    let mut about = format!(
+        "{}, {working} working",
         text::plural(agents.len() as u64, "agent", "agents"),
-        text::plural(status.machines.len() as u64, "machine", "machines"),
     );
-    let small = theme::is_small(ui);
-    super::header(app, ui, "Agents", &about, |app, ui| {
-        new_message(app, ui, small);
-    });
-    // Who never used tasks finds them in the settings.
-    if status.plane.is_some() {
-        super::parts(app, ui, false);
+    if stopped > 0 {
+        about.push_str(&format!(", {stopped} stopped"));
     }
+    let small = theme::is_narrow(ui.ctx());
+    super::header(app, ui, "Agents", &about, |app, ui| {
+        new_agent(app, ui, small);
+    });
     kit::column(ui, "overview", f32::INFINITY, |ui| {
+        let has_projects = app
+            .model
+            .settings()
+            .is_some_and(|all| !all.projects.is_empty());
+        let by_project = has_projects && app.prefs.by_project;
+        if has_projects {
+            let options = [(false, "By machine"), (true, "By project")];
+            let chosen = ui.scope(|ui| kit::segmented(ui, &options, Some(by_project)));
+            if let Some(chosen) = chosen.inner {
+                app.prefs.by_project = chosen;
+                app.save_prefs();
+            }
+        }
         super::pasting::show(app, ui);
-        machines(app, ui, &status);
-        if status.machines.len() == 1 {
+        match by_project {
+            true => projects(app, ui, &status),
+            false => machines(app, ui, &status),
+        }
+        if agents.is_empty() {
+            kit::note(ui, FIRST);
+        } else if status.machines.len() == 1 {
             kit::note(ui, ALONE);
         }
     });
@@ -58,7 +78,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// The button is the same wherever a message can be started.
 pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
-    let write = Button::new("New message").icon(icons::PLUS).primary();
+    let write = Button::new("New message").icon(icons::CHAT_TEXT);
     let write = match icon_only {
         true => write.icon_only().tip("New message (N)"),
         false => write.tip("N"),
@@ -68,15 +88,85 @@ pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
     }
 }
 
-/// Fills the columns evenly: each card goes to the shortest one.
+fn new_agent(app: &mut App, ui: &mut Ui, icon_only: bool) {
+    let start = Button::new("New agent").icon(icons::PLUS).primary();
+    let start = start.blocked(app.model.blocked());
+    let start = match icon_only {
+        true => start.icon_only().tip("New agent"),
+        false => start,
+    };
+    if ui.add(start).clicked() {
+        app.new_agent();
+    }
+}
+
 fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
-    let gap = 16.0;
+    columns(ui, &status.machines, |ui, machine| {
+        ui.push_id(machine.id.0, |ui| card(app, ui, machine));
+    });
+}
+
+/// The agents of each project, and those without one at the end.
+fn projects(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
+    let all = app.model.settings().map_or(&[][..], |now| &now.projects);
+    let named = all
+        .iter()
+        .map(|one| (Some(one.key.clone()), one.name.clone()));
+    let mut cards = Vec::new();
+    for (key, name) in named.chain([(None, String::new())]) {
+        let all = status.machines.iter();
+        let all = all.flat_map(|machine| machine.agents.iter().map(move |agent| (machine, agent)));
+        let its: Vec<_> = all
+            .filter(|(machine, agent)| {
+                let work = app.model.work_of(&names::address(machine, agent));
+                work.and_then(|work| work.project.as_ref()) == key.as_ref()
+            })
+            .collect();
+        let starts = status
+            .machines
+            .iter()
+            .any(|one| !starts::open(one).is_empty());
+        if !its.is_empty() || (key.is_none() && starts) {
+            cards.push((key, name, its));
+        }
+    }
+    columns(ui, &cards, |ui, (key, name, its)| {
+        ui.push_id(("project", key), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let glyph = if key.is_some() {
+                icons::STACK
+            } else {
+                icons::ROBOT
+            };
+            kit::controls(ui, |ui| {
+                kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
+                kit::heading(ui, key.as_deref().unwrap_or("No project"));
+                kit::faint(ui, text::one_line(name, 80));
+            });
+            ui.add_space(8.0);
+            if key.is_none() {
+                for machine in &status.machines {
+                    starts::rows(app, ui, machine);
+                }
+            }
+            for (machine, agent) in its {
+                ui.add_space(4.0);
+                agent_row(app, ui, machine, agent);
+                ui.add_space(4.0);
+            }
+        });
+    });
+}
+
+/// Fills the columns evenly: each card goes to the shortest one.
+fn columns<T>(ui: &mut Ui, cards: &[T], mut draw: impl FnMut(&mut Ui, &T)) {
+    let gap = 32.0;
     let width = ui.available_width();
     let count = ((width + gap) / (COLUMN + gap)).floor().clamp(1.0, 3.0);
     let column = (width - gap * (count - 1.0)) / count;
     let top = ui.cursor().min;
     let mut bottoms = vec![top.y; count as usize];
-    for machine in &status.machines {
+    for (index, card) in cards.iter().enumerate() {
         let shortest = bottoms
             .iter()
             .enumerate()
@@ -87,11 +177,10 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
             eframe::egui::pos2(left, bottoms[shortest]),
             Vec2::new(column, 0.0),
         );
-        let used = ui.scope_builder(
-            UiBuilder::new().id_salt(machine.id.0).max_rect(place),
-            |ui| kit::card_of_rows(ui, |ui| card(app, ui, machine)),
-        );
-        bottoms[shortest] = used.response.rect.bottom() + gap;
+        let used = ui.scope_builder(UiBuilder::new().id_salt(index).max_rect(place), |ui| {
+            kit::block(ui, |ui| draw(ui, card))
+        });
+        bottoms[shortest] = used.response.rect.bottom() + 16.0;
     }
     let bottom = bottoms.into_iter().fold(top.y, f32::max);
     ui.expand_to_include_rect(Rect::from_min_max(
@@ -106,16 +195,11 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
-            match machine.online {
-                true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
-            };
-            people::badge(ui, machine);
-            if !machine.is_foreign
-                && icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked()
-            {
-                app.overlay = Some(Overlay::Rename(Rename::new(machine)));
+            // Its name is changed in Machines.
+            if !machine.online {
+                kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain);
             }
+            people::badge(ui, machine);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str()).on_hover_text(machine.name.as_str());
             });
@@ -124,15 +208,14 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     ui.add_space(2.0);
     kit::faint(ui, facts(machine));
     ui.add_space(12.0);
+    starts::rows(app, ui, machine);
     if machine.agents.is_empty() {
-        kit::divider(ui);
         ui.add_space(12.0);
         kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
     }
     for agent in &machine.agents {
-        kit::divider(ui);
         ui.add_space(4.0);
-        with_pencil(app, ui, machine, agent);
+        agent_row(app, ui, machine, agent);
         ui.add_space(4.0);
     }
 }
@@ -141,34 +224,6 @@ fn row_height(machine: &MachineInfo, agent: &AgentInfo) -> f32 {
     match fleet::subagents(machine, agent) {
         Some(_) => 94.0,
         None => 76.0,
-    }
-}
-
-/// The line of an agent, and the button for its name at the end.
-fn with_pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    if machine.is_foreign {
-        return agent_row(app, ui, machine, agent);
-    }
-    kit::line(ui, row_height(machine, agent), |ui| {
-        kit::right(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = kit::PADDING;
-            pencil(app, ui, machine, agent);
-            let place = ui.available_rect_before_wrap();
-            let down = Layout::top_down(Align::Min);
-            ui.scope_builder(UiBuilder::new().max_rect(place).layout(down), |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                agent_row(app, ui, machine, agent);
-            });
-        });
-    });
-}
-
-/// Gives an agent another name.
-pub fn pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    let name = format!("Rename {}", names::address(machine, agent));
-    let blocked = app.model.blocked();
-    if icon_button_if(ui, icons::PENCIL_SIMPLE, &name, blocked).clicked() {
-        app.overlay = Some(Overlay::Rename(Rename::agent(machine, agent)));
     }
 }
 
@@ -210,7 +265,7 @@ pub fn place_of(app: &App, address: &Address, agent: &AgentInfo) -> Vec<String> 
 fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
-    let state = look::agent(agent.status, machine.online);
+    let state = look::agent_of(machine, agent);
     let reach = app.model.reach(&address, agent);
     let policy = look::policy(reach.policy);
     let running = fleet::subagents(machine, agent);
@@ -284,7 +339,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         }
         kit::faint(ui, "Press Enter or click to open it");
     };
-    let response = match app.drag.active {
+    let response = match app.is_dragging() {
         true => response,
         false => response.on_hover_ui(hint),
     };
@@ -296,13 +351,16 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
 /// Only work stands out, since being idle needs nobody.
 fn quiet(tone: Tone) -> Tone {
     match tone {
-        Tone::Accent => Tone::Accent,
+        Tone::Agent => Tone::Agent,
         _ => Tone::Plain,
     }
 }
 
 /// Marks an area where files can be dropped for somebody.
 pub fn drop_target(app: &mut App, ui: &Ui, area: Rect, to: &Recipient) {
+    if let Recipient::Agent(who) = to {
+        moving::agent_shown(ui, area, who);
+    }
     let over = app
         .drag
         .position

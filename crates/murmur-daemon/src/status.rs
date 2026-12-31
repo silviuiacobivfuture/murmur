@@ -7,7 +7,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, clipboard, guard, guide,
+    DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
     invite, main_role, nets, news, phones, plane,
@@ -47,6 +47,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         dialogs: Vec::new(),
         update_check_off: hub.fleet.news.is_off(),
         plane: plane::info(hub),
+        waiting: control::waiting(hub),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };
@@ -102,6 +103,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status
             .machines
             .sort_by(|a, b| (!a.is_this, &a.name).cmp(&(!b.is_this, &b.name)));
+        status.offers_permits = control::offers_permits(hub, active)?;
         status.pin_set = guard::stored_pin(engine)?.1.is_some();
         // Damage here must not hide everything else.
         let popups = shared::load(engine, POPUPS).ok().flatten();
@@ -115,6 +117,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.role_requests = takeover::requests(house, hub, active);
         status.roles = main_role::roles(house, hub, active);
         status.roles.leading = start::leading(house, hub, active);
+        status.roles.ended = takeover::ended(active);
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
         status.humans = humans

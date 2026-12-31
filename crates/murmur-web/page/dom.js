@@ -2,7 +2,7 @@
 // Builds and updates the page. Views describe what should be shown; `morph`
 // changes only what differs, so focus, scrolling and typed text survive updates.
 
-const HANDLERS = ['onclick', 'oninput', 'onkeydown', 'onscroll', 'onfocus', 'onblur', 'onchange'];
+const HANDLERS = ['onclick', 'oninput', 'onkeydown', 'onscroll', 'onfocus', 'onblur', 'onchange', 'onpaste'];
 
 function fill(element, props, kids) {
   for (const [name, value] of Object.entries(props || {})) {

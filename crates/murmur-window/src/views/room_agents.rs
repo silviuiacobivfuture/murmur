@@ -5,12 +5,12 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Policy};
 use murmur_proto::{Status, TaskInfo, TaskState};
 
-use super::{home, home_rows, reach};
+use super::{home_rows, reach};
 use crate::{
     app::App,
     icons,
     kit::{self, Row},
-    look, names, people,
+    look, moving, names, people,
     text::{self, one_line},
     theme::{self, Tone},
 };
@@ -22,7 +22,7 @@ const PADDING: f32 = 9.0;
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let now = &status.settings;
     if now.agents.is_empty() {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(ui, "No agent of yours is in this room yet.");
         });
     }
@@ -53,12 +53,9 @@ fn group(app: &mut App, ui: &mut Ui, title: &str, agents: &[Address]) {
     }
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
-        home::part(ui, title, |_| {});
+        kit::section_title(ui, title, |_| {});
         home_rows::list(ui, |ui| {
-            for (index, who) in agents.iter().enumerate() {
-                if index > 0 {
-                    kit::divider(ui);
-                }
+            for who in agents {
                 line(app, ui, who);
             }
         });
@@ -80,7 +77,7 @@ fn doing(app: &App, who: &Address) -> (String, Option<String>) {
     let Some((machine, agent)) = app.model.agent(who) else {
         return ("Not enabled now".into(), None);
     };
-    let state = look::agent(agent.status, machine.online).word;
+    let state = look::agent_of(machine, agent).word;
     let since = text::lasting(&state, agent.since, text::now());
     let task = task_of(app, who);
     let task = task.map(|task| format!("{} {}", task.key, one_line(&task.title, 80)));
@@ -103,7 +100,7 @@ fn place(app: &App, who: &Address) -> (String, Option<Policy>) {
 fn line(app: &mut App, ui: &mut Ui, who: &Address) {
     let is_lead = app.model.is_lead(who);
     let found = app.model.agent(who);
-    let look = found.map(|(machine, agent)| look::agent(agent.status, machine.online));
+    let look = found.map(|(machine, agent)| look::agent_of(machine, agent));
     let (glyph, tone) = look.map_or((icons::WARNING, Tone::Warn), |look| (look.icon, look.tone));
     let other = found.and_then(|(machine, _)| people::other(machine));
     let other = other.map(str::to_owned);
@@ -183,6 +180,7 @@ fn line(app: &mut App, ui: &mut Ui, who: &Address) {
             }
         });
     });
+    moving::agent_shown(ui, pressed.rect, who);
     if pressed.clicked() {
         app.open_about(who.clone());
     }

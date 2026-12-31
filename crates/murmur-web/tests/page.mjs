@@ -41,7 +41,7 @@ assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
-for (const file of ['more', 'inside']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 // The files share one scope, where the later of two with one name would win.
 const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
 assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);
@@ -63,14 +63,14 @@ for (const [theme, from] of [['DARK', ':root {'], ['LIGHT', ':root[data-theme="l
 // Icons have four sizes, and larger ones only where nothing else is shown.
 for (const path of listed) {
   for (const [use, pixels] of fs.readFileSync(path, 'utf8').matchAll(/\bicon\([^()]*?, (\d+)[,)]/g)) {
-    assert.ok([14, 16, 18, 20, 28, 36].includes(Number(pixels)), `${use} in ${path}`);
+    assert.ok([14, 16, 18, 20, 24, 36].includes(Number(pixels)), `${use} in ${path}`);
   }
 }
 
 // How wide a view is follows the padding around it.
-assert.equal(run('viewWidth()'), 1280 - 208 - 48);
+assert.equal(run('viewWidth()'), 1280 - 224 - 64);
 context.innerWidth = 390;
-assert.equal(run('viewWidth()'), 390 - 24);
+assert.equal(run('viewWidth()'), 390 - 32);
 context.innerWidth = 1920;
 assert.equal(run('viewWidth()'), 1360);
 context.innerWidth = 1280;

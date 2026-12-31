@@ -18,7 +18,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(paste) = status.and_then(|status| status.paste.clone()) else {
         return;
     };
-    kit::card(ui, |ui| card(app, ui, &paste));
+    kit::block(ui, |ui| card(app, ui, &paste));
     ui.add_space(8.0);
 }
 

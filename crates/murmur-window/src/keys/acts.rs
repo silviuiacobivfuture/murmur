@@ -13,8 +13,11 @@ use crate::{
     kit::marks,
     overlays::{Overlay, files::FilePicker, finder::Finder},
     place::Spot,
-    text,
-    views::{conversations, home, message},
+    threads::Entry,
+    views::{
+        conversations, home, message,
+        ways::{self, Way},
+    },
 };
 
 pub fn select_all(ctx: &Context, id: Id, length: usize) {
@@ -32,7 +35,8 @@ pub fn is_free(app: &App) -> bool {
 
 /// One conversation, agent or room fills the view.
 pub fn has_way_back(app: &App) -> bool {
-    app.is_alone() || app.managing.is_open()
+    let finds = app.view == View::Messages && app.talk.find.is_some();
+    finds || app.is_alone() || app.managing.is_open()
 }
 
 pub fn search(app: &mut App, _: &Context) -> bool {
@@ -45,17 +49,10 @@ pub fn search(app: &mut App, _: &Context) -> bool {
 }
 
 pub fn turn_view(app: &mut App, by: isize) -> bool {
-    // The work of an agent belongs to the agents.
-    let now = match app.view {
-        View::Work => View::Agents,
-        View::Task => View::Tasks,
-        View::Plane => View::Settings,
-        View::Guide => View::Home,
-        view => view,
-    };
-    let count = View::ALL.len();
-    let now = View::ALL.iter().position(|view| *view == now).unwrap_or(0);
-    app.go(View::ALL[(now + count).saturating_add_signed(by) % count]);
+    let all = View::TABS;
+    let now = app.view.tab();
+    let now = all.iter().position(|view| *view == now).unwrap_or(0);
+    app.go(all[(now + all.len()).saturating_add_signed(by) % all.len()]);
     true
 }
 
@@ -81,22 +78,37 @@ pub fn attach(app: &mut App, ctx: &Context) -> bool {
     true
 }
 
-pub fn reply(app: &mut App, ctx: &Context) -> bool {
-    let Some(with) = app.talk.selected.clone() else {
-        return false;
-    };
-    let thread = app.model.sorted.thread(&with);
-    let entries = thread.map_or(&[][..], |thread| &thread.entries);
+/// The message that is marked, or else the last one that fits.
+fn marked_message(app: &App, ctx: &Context, way: Option<Way>) -> Option<Entry> {
+    let with = app.talk.selected.as_ref()?;
+    let entries = &app.model.sorted.thread(with)?.entries;
+    let fits = |entry: &&Entry| way.is_none_or(|way| ways::fits(entry, way));
     let marked = marks::marked(ctx).map(|mark| mark.id);
-    let is_marked = |entry: &&crate::threads::Entry| Some(message::mark(entry.id())) == marked;
-    let entry = entries.iter().rev().find(is_marked).or(entries.last());
-    let Some((entry, said)) = entry.and_then(|entry| Some((entry, entry.message()?))) else {
+    let is_marked = |entry: &&Entry| Some(message::mark(entry.id())) == marked;
+    let found = match entries.iter().rev().find(is_marked) {
+        Some(entry) => Some(entry).filter(fits),
+        None => entries.iter().rev().find(fits),
+    };
+    found.cloned()
+}
+
+/// Does something with a message.
+pub fn on_message(app: &mut App, ctx: &Context, way: Way) -> bool {
+    let entry = marked_message(app, ctx, Some(way));
+    let (Some(entry), Some(with)) = (entry, app.talk.selected.clone()) else {
         return false;
     };
-    let answered = (entry.id(), text::one_line(&said.text, 80));
-    app.talk.drafts.entry(with).or_default().reply = Some(answered);
-    app.talk.focus = true;
+    if way == Way::Edit && app.model.blocked().is_some() {
+        return false;
+    }
+    app.go_way(&with, &entry, way);
     true
+}
+
+/// Opens the menu of a message.
+pub fn more(app: &mut App, ctx: &Context) -> bool {
+    app.talk.more = marked_message(app, ctx, None).map(|entry| entry.id());
+    app.talk.more.is_some()
 }
 
 pub fn has_other_side(app: &App) -> bool {

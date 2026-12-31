@@ -22,7 +22,8 @@ use crate::{
     prefs::Layout,
     text::plural,
     theme::{self, Palette},
-    views::{home, places, settings, waiting_line},
+    top,
+    views::{home, places, settings},
 };
 
 pub enum Dialog {
@@ -144,7 +145,7 @@ pub fn title(ui: &mut Ui, title: &str) -> bool {
             close
         })
     });
-    kit::divider(ui);
+    super::look::divider(ui);
     is_closed
 }
 
@@ -334,16 +335,13 @@ fn all_settings(app: &mut App, ui: &mut Ui) -> Next {
         return Next::Close;
     }
     settings::window(app, ui);
-    kit::divider(ui);
+    super::look::divider(ui);
     let name = |ui: &mut Ui, name| {
         kit::text(ui, name, theme::medium(theme::BODY), None);
     };
     kit::controls(ui, |ui| {
         name(ui, "Indicators");
-        let options = [
-            (Marks::Dots, icons::CIRCLE_DASHED, "dots ● ○"),
-            (Marks::Symbols, icons::CHECK, "symbols × ✓"),
-        ];
+        let options = [(Marks::Dots, "dots ● ○"), (Marks::Symbols, "symbols × ✓")];
         if let Some(marks) = segmented(ui, &options, Some(app.herdr.spaces.marks)) {
             app.herdr.spaces.marks = marks;
         }
@@ -351,8 +349,8 @@ fn all_settings(app: &mut App, ui: &mut Ui) -> Next {
     kit::controls(ui, |ui| {
         name(ui, "Agents");
         let options = [
-            (Sort::Grouped, icons::STACK, Sort::Grouped.word()),
-            (Sort::Priority, icons::BELL_RINGING, Sort::Priority.word()),
+            (Sort::Grouped, Sort::Grouped.word()),
+            (Sort::Priority, Sort::Priority.word()),
         ];
         if let Some(sort) = segmented(ui, &options, Some(app.herdr.spaces.sort)) {
             app.herdr.spaces.sort = sort;
@@ -376,7 +374,7 @@ fn card(app: &mut App, ui: &mut Ui, key: &Waits) -> Next {
     let Some(entry) = open.iter().find(|entry| key_of(entry) == *key) else {
         return Next::Close;
     };
-    if title(ui, &waiting_line::title(app, entry)) {
+    if title(ui, &top::title(app, entry)) {
         return Next::Close;
     }
     let tallest = (ui.ctx().content_rect().height() - 160.0).max(120.0);

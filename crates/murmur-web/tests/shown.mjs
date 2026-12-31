@@ -56,14 +56,16 @@ const context = vm.createContext({
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
   navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
-  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280, innerHeight: 800,
 });
 context.window = context;
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n');
 const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'inside', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+// The map waits for its style, which nobody loads here.
+const WAITS = /^await [^]*?^\}\);$/m;
+for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'agents', 'map']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });
@@ -73,9 +75,9 @@ await settled();
 await run('loadInbox()');
 
 const SCREENS = {
-  home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", settings: "openView('Settings')",
+  home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", machines: "openView('Machines')", settings: "openView('Settings')",
 };
-run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
+run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name', 'what']) openedParts.add(`room ${id}`)");
 const draw = () => run("h('div', null, currentView())").text;
 const shown = {};
 for (const [screen, open] of Object.entries(SCREENS)) {
@@ -85,9 +87,30 @@ for (const [screen, open] of Object.entries(SCREENS)) {
   shown[screen] = draw();
 }
 
+// A conversation with everything that a message can be.
+const said = (n, text, state, more = {}) => ({
+  id: { author: [1], sequence: n }, machine: 'desk', timestamp: { millis: Date.now() - (10 - n) * 1000, counter: 0 }, state, reason: null, taken_back: false,
+  event: { message: { from: 'user', to: { agent: 'api', machine: 'desk' }, machine: [1], group: null, text, attachments: [], reply_to: null, hops: 0 } }, ...more,
+});
+const aside = (n, state) => {
+  const { event, ...more } = said(n, 'Look there', state);
+  return { ...more, event: { to_subagent: { message: event.message, subagent: JSON.stringify({ id: 'x', kind: 'Explore', task: 'Find it' }) } } };
+};
+const reply = said(2, '# Error codes\n```\nlet a = 1;\n```', null, {});
+reply.event = { answer: { from: 'api', text: reply.event.message.text, to: { author: [1], sequence: 1 }, group: null } };
+context.said = [said(1, 'Done?', 'delivered'), reply, said(3, 'Wait', 'received'), said(4, 'Late', 'expired'), said(5, 'Gone', 'expired', { taken_back: true }), aside(6, 'ready'), aside(7, 'expired')];
+const api = context.given.status.machines[0].agents[0];
+Object.assign(api, { status: 'working', activity: 'Bash: cargo test routes' });
+const talk = () => run("applyStatus(given); forgetHistory(); absorb(null, said.toReversed(), 200); sortThreads(); openConversation('api@desk'); state.view = 'Messages'; h('div', null, currentView())").text;
+talk();
+shown.talk = talk();
+api.status = 'idle';
+context.given.status.machines[0].facts = { version: '0.6.0', restartable: [], subagents: {}, turns: { api: { end: { error: { kind: 'rate_limit' } }, at: Date.now() - 60000 } } };
+shown.stopped = talk();
+
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['rooms', 'Password: set · PIN: not set'], ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';

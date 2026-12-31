@@ -7,6 +7,7 @@ mod common;
 #[path = "../../../../murmur-plane/tests/common/mod.rs"]
 pub(crate) mod server;
 
+mod afar;
 mod allowed;
 mod daemons;
 mod desk;

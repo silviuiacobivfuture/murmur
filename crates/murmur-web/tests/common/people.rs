@@ -30,6 +30,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         pin_set: Some(false),
         is_ready: (owner == "dan").then_some(false),
         brief: None,
+        members: Vec::new(),
     };
     vec![
         one(HOME, "home", "dan", &["api-review", "release-notes"], 2),
@@ -211,7 +212,12 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
         {
             return failure("pair.rejected", "that is not the password");
         }
-        Request::Leave | Request::ChangePassword { .. } | Request::Context(_) => {}
+        Request::Leave
+        | Request::ChangePassword { .. }
+        | Request::Context(_)
+        | Request::Messages(_)
+        | Request::Subagents(_)
+        | Request::Transfers(_) => {}
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done

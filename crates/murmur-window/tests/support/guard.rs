@@ -1,7 +1,9 @@
 //! What needs the PIN, as with the real daemon.
 
 use murmur_core::Policy;
-use murmur_proto::{ChangeAsk, Request, RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk};
+use murmur_proto::{
+    ChangeAsk, ControlAsk, Request, RoomAsk, RouteAsk, Sender, StartAsk, TaskAsk, UpdateAsk,
+};
 
 /// What a room without a PIN refuses.
 pub fn frees(request: &Request) -> bool {
@@ -15,6 +17,10 @@ pub fn frees(request: &Request) -> bool {
 }
 
 pub fn protected(request: &Request) -> bool {
+    // The yes has its own proof, and everybody can wish.
+    if let Request::Start(ask) = request {
+        return !matches!(ask, StartAsk::Allow { .. } | StartAsk::Wish { .. });
+    }
     matches!(
         request,
         Request::Send {
@@ -28,6 +34,8 @@ pub fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
+            | Request::Messages(_)
+            | Request::Subagents(_)
             | Request::Work(_)
             | Request::Block(_)
             | Request::Machine(_)
@@ -37,6 +45,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
             | Request::Update { .. }
             | Request::Plane(_)
+            | Request::Control(ControlAsk::Permit { allowed: true, .. } | ControlAsk::Do { .. },)
             | Request::Route(RouteAsk::Set { .. })
             | Request::Task(TaskAsk::Act { .. })
             | Request::Updates(UpdateAsk::Answer { .. } | UpdateAsk::Look { .. })

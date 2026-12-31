@@ -1,12 +1,16 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | guide | herdr | home | managing | readme | router | tasks | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | managing | map | readme | router | tasks | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "shots/agents.rs"]
+mod agents;
 #[path = "shots/dialogs.rs"]
 mod boxes;
 #[path = "shots/cards.rs"]
 mod cards;
+#[path = "shots/chat.rs"]
+mod chat;
 #[path = "shots/gallery.rs"]
 mod gallery;
 #[path = "shots/guide.rs"]
@@ -17,6 +21,8 @@ mod herdr;
 mod home;
 #[path = "shots/managing.rs"]
 mod managing;
+#[path = "shots/map.rs"]
+mod map;
 #[path = "shots/readme.rs"]
 mod readme;
 #[path = "shots/router.rs"]
@@ -75,13 +81,16 @@ fn main() {
     support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
     match std::env::args().nth(2).as_deref() {
+        Some("agents") => return agents::all(&shots),
         Some("cards") => return cards::all(&shots),
+        Some("chat") => return chat::all(&shots),
         Some("dialogs") => return boxes::all(&shots),
         Some("gallery") => return gallery::all(&shots),
         Some("guide") => return guide::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
         Some("managing") => return managing::all(&shots),
+        Some("map") => return map::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
         Some("tasks") => return tasks::all(&shots),
@@ -90,11 +99,13 @@ fn main() {
         Some("work") => return work::all(&shots),
         _ => {}
     }
+    agents::all(&shots);
     cards::all(&shots);
     gallery::all(&shots);
     herdr::all(&shots);
     home::all(&shots);
     managing::all(&shots);
+    map::all(&shots);
     work::all(&shots);
     router::all(&shots);
     tasks::all(&shots);
@@ -149,7 +160,7 @@ fn rooms(shots: &Shots) {
     shots.save(&mut stage, "rooms-message-of-bob");
     for (size, name) in [((1120.0, 1900.0), "rooms"), (SMALL, "rooms-small")] {
         let mut stage = open(Some(people::shared()), size);
-        stage.ctrl(Key::Num6);
+        stage.ctrl(Key::Num8);
         shots.save(&mut stage, &format!("{name}-settings"));
         for (button, dialog) in [
             ("Invite somebody", "invite"),
@@ -164,7 +175,7 @@ fn rooms(shots: &Shots) {
         }
     }
     let mut stage = open(Some(people::shared()), (1120.0, 1900.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     stage.click("Invite somebody");
     stage.write("erin");
     stage.key(Key::Tab);
@@ -183,7 +194,7 @@ fn nets(shots: &Shots) {
     let mut state = data::busy();
     state.status.net = Some("home".parse().unwrap());
     let mut stage = open(Some(state), (1120.0, 1500.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     shots.save(&mut stage, "nets-settings");
     stage.click("Switch this machine to home");
     shots.save(&mut stage, "nets-switch");
@@ -214,7 +225,7 @@ fn views(shots: &Shots) {
     shots.save(&mut stage, "09-conversation-group-draft");
     stage.key(Key::Enter);
     shots.save(&mut stage, "10-conversation-group-sent");
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     stage.ctrl(Key::F);
     stage.write("service-7 ");
     std::thread::sleep(Duration::from_millis(300));
@@ -246,7 +257,7 @@ fn dialogs(shots: &Shots) {
     stage.reach("New room");
     shots.save(&mut stage, "22-new-room");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     // Only what can be seen can be clicked.
     let pair = stage.window.get_by_label("Pair a phone");
     pair.scroll_to_me();
@@ -255,10 +266,12 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.click("Rename");
+    stage.view("Machines");
+    stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
-    stage.click("Remove api-refactor@desk from the room");
+    stage.about("api-refactor@desk");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num4);
@@ -369,10 +382,10 @@ fn pictures(shots: &Shots) {
     let clip = data::item(data::LAPTOP, "laptop", 990, 60_000, clip);
     state.history.insert(0, clip);
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     shots.save(&mut stage, "pictures-clipboard");
     let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     shots.save(&mut stage, "pictures-settings");
     stage.click("Change the limits for Files");
     shots.save(&mut stage, "pictures-limits");

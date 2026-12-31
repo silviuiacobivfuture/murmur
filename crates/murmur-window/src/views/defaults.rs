@@ -23,7 +23,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     };
     one(app, ui, Kept::Password, now.password);
-    kit::divider(ui);
     one(app, ui, Kept::Pin, now.pin);
 }
 

@@ -79,6 +79,9 @@ impl Names {
                 return Some(("⇅", "waits for the same version", Tone::Move));
             }
         }
+        if item.taken_back {
+            return Some(("↩", "taken back", Tone::Quiet));
+        }
         if let Event::ToSubagent { .. } = &item.event {
             return Some(subagents::state(state));
         }
@@ -115,6 +118,7 @@ pub fn summary(names: &Names, item: &Item) -> String {
             format!("{}@{who} → you{group}", answer.from)
         }
         Event::Question(question) => format!("{}@{who} asks you", question.from),
+        Event::TakenBack { message } => format!("{who} took back message {}", short(*message)),
         Event::Reason { message, .. } => {
             format!("{who} explained message {}", short(*message))
         }

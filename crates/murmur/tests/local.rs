@@ -1,0 +1,80 @@
+//! What the daemon asks of the real program, for the Human at another machine.
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod sealed;
+
+use std::{fs, path::Path};
+
+use murmur_client::{Client, ClientError};
+use murmur_proto::{LocalAsk, LocalReply, Reply, Request};
+use sealed::Home;
+
+/// As the daemon gets it from another machine once that one showed the PIN.
+fn ask(socket: &Path, ask: LocalAsk) -> Result<LocalReply, String> {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let mut client = Client::connect(socket).await.unwrap();
+        match client.request(&Request::Local(ask)).await {
+            Ok(Reply::Local(reply)) => Ok(reply),
+            Err(ClientError::Refused(failure)) => Err(failure.code),
+            other => panic!("unexpected {other:?}"),
+        }
+    })
+}
+
+#[test]
+fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
+    let home = Home::new();
+    fs::write(home.path(".config/i3/config"), "").unwrap();
+    let _daemon = home.daemon();
+    let socket = home.path("run/daemon.sock");
+    let ask = |what| ask(&socket, what);
+
+    let cursor = |shows: &str| LocalAsk::Cursor {
+        shows: shows.into(),
+    };
+    assert!(ask(cursor("all")).unwrap().text.contains("Saved"));
+    assert_eq!(ask(cursor("some")).unwrap_err(), "config.value");
+    let program = Some("kitty".into());
+    ask(LocalAsk::Terminal { program }).unwrap();
+    let install = LocalAsk::InstallKeys {
+        copy: Some("Super+Alt+Shift+C".into()),
+        add: None,
+        paste: None,
+        window: None,
+    };
+    let said = ask(install).unwrap().text;
+    assert!(said.contains("Alt+Shift+Super+C"), "{said}");
+
+    let place = ask(LocalAsk::Look).unwrap().place.unwrap();
+    assert_eq!(place.cursor, "all");
+    assert_eq!(place.terminal.as_deref(), Some("kitty"));
+    let keys = place.keys.unwrap();
+    assert!(keys.installed);
+    let copy = keys.keys.iter().find(|key| key.action == "copy").unwrap();
+    assert!(copy.keys.contains("Super+C"), "{copy:?}");
+    // The same as a person sees there.
+    let shown = home.ok(&["config"]);
+    assert!(shown.contains("cursor         all"), "{shown}");
+
+    let tested = ask(LocalAsk::TestKeys { seconds: 1 }).unwrap().text;
+    assert!(tested.contains("No key reached murmur"), "{tested}");
+
+    let checks = ask(LocalAsk::Check).unwrap().checks;
+    let level = |name: &str| {
+        let check = checks.iter().find(|check| check.name == name);
+        check.map(|check| check.level.clone())
+    };
+    assert_eq!(level("Daemon").as_deref(), Some("ok"), "{checks:?}");
+    assert_eq!(level("Room").as_deref(), Some("ok"), "{checks:?}");
+
+    ask(LocalAsk::RemoveKeys).unwrap();
+    let keys = ask(LocalAsk::Look).unwrap().place.unwrap().keys.unwrap();
+    assert!(!keys.installed);
+    // Nothing would start it again.
+    assert_eq!(ask(LocalAsk::Restart).unwrap_err(), "control.by_hand");
+    // This program was built, and not installed by an update.
+    let refused = ask(LocalAsk::Rollback).unwrap_err();
+    assert!(refused.starts_with("update."), "{refused}");
+}

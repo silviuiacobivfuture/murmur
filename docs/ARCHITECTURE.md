@@ -930,6 +930,17 @@ Nothing of it is in the log or in `Status`.
 - **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
   process ends without a connection to the daemon.
 
+## Messages that the Human takes back or changes
+
+- `Event::TakenBack` names one message. It counts only if a machine of the same Human wrote it.
+  The message then never reaches an agent. If the agent has it already, the event changes
+  nothing.
+- For a machine with an older murmur, the sender also writes that the message is `Expired`.
+- To change a message is to take it back and to write a new one, in one step. "Send again"
+  writes a new one with the same files, receiver and permission.
+- `Request::Messages` asks for this and needs the PIN, as sending does. An agent cannot ask for
+  it. The answer `message.arrived` says that the agent has the message already.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running
@@ -944,6 +955,79 @@ Nothing of it is in the log or in `Status`.
 - **Restarts.** Nothing can restart a program in someone's terminal from outside.
   `murmur claude` therefore runs Claude Code itself, waits for the daemon, and
   starts it again with the same options and `--resume`.
+
+## One machine set from another
+
+The Human sees and sets each of their machines from all the others and from the page. There is one
+way for this, and not one for each setting: `Request::Control`, `Area::Control`, `control/`.
+
+- **The request.** `ControlAsk::Do` has a machine and a request that this machine could also carry
+  out for itself. `Request::control()` lists the few that another machine may ask for, and says how
+  each is treated. All others are refused, so a new request is closed until somebody adds it there.
+- **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
+  same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
+  its own `requests::handle`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+
+| Kind | What | What the Human shows | If the machine is away |
+|---|---|---|---|
+| Reads | Settings, storage, nets, checks | The PIN at the asking machine | Refused |
+| CanWait | Notifications, cursor badge, limits, router, version check, fast sending, move an agent | The PIN | Waits |
+| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, key of Plane | The PIN | Refused |
+| Cuts | Leave, page off, restart, repair, version before | The PIN, after a warning | Refused |
+| Tries | Another network | The PIN, after a warning | Refused |
+
+`ControlAsk::Bring` brings a machine into another room. The asking machine checks the password of that
+room, makes an invitation for one use, and sends it with the verifier. So the room counts the machine as
+one where the password was proven.
+
+**One yes.** `ControlAsk::Permit` says yes or no to several of the three areas (`Area`) at once. The
+areas stay apart, each with its own yes, counter and proof. The asking machine only does the three
+exchanges, one after the other. It stops at the first wrong or missing secret, so a mistake counts once. A
+part that cannot open, such as starts without a program, keeps no other one out. `Permits` shows what
+is open on each machine. It does not tell the folders, since no proof was given.
+
+`Status::offers_permits` is true once: when the room has a PIN, a part is closed, and the Human did not
+answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` writes it. Any program can say
+`NotNow`, which opens nothing.
+
+**Agents.** A Claude is added from afar only if the machine finds it itself. The title and the folder come
+from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
+an agent changes its room, both rooms must have a yes.
+
+**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default password or
+PIN, and those of a new room, go as a verifier or a hash. The password of a net change is dropped, since
+the proof replaces it. To replace a default that is set needs a proof of the password of the room.
+
+Two secrets have to arrive as they are: an invitation, and the key of Plane. They are for the machine that
+gets them. They go only through the encrypted connection between the two machines, and never wait in
+`later.json`.
+
+**Other rooms.** The PIN of the shared room says nothing about a room with another PIN. So that room must
+have its own yes on the machine.
+
+**A network is only tried.** The machine writes to `trial.json` where it came from, answers, and then
+switches. The asking machine sends `Keep` as soon as it reaches it again. `Keep` counts only after the
+switch and only from the machine that asked. After 120 seconds without it, the machine goes back, also
+if it restarted in between.
+
+**What waits** is in `later.json` on the asking machine, for up to 7 days, at most 50 changes. A newer
+change of the same setting replaces the older one. The PIN is only in memory, for 24 hours. After a
+restart the change waits until the Human asks again.
+
+**The program.** Hotkeys, the cursor badge, the terminal, `doctor` and a restart belong to the program
+and not to the daemon. The daemon starts `murmur local`, which reads one `LocalAsk` and answers with one
+line. A restart runs outside the service, 2 seconds after the answer.
+
+| Threat | What happens |
+|---|---|
+| A program on the asking machine | It has no PIN, and its own connection is locked |
+| A stolen machine, also with a new PIN or password | The yes pauses, or there is none. Wrong PINs are counted there |
+| An old exchange sent again, or a proof for another request | The proof is bound to the connection and to the hash of the request |
+| A machine of another Human | Refused before any counter, always with the same answer |
+
+What stays open: a hash of a short PIN can be guessed by the machine that gets it. That machine is one
+of the Human's own, and keeps the same hash in any case.
 
 ## Reconciliation
 
@@ -1076,6 +1160,10 @@ uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
 Files are content-addressed, sent in chunks on their own streams, verified on
 receipt and resumable. Messages have priority over bulk data.
 
+The machine that gets a file can stop it and fetch it again (`Request::Transfers`). It then goes
+on where it stopped. A file that the Human stopped does not come by itself any more. The sender can
+stop its side, but only the receiver can try again.
+
 ## Storage limits
 
 Every machine cleans up by itself, at start and every hour, oldest first.
@@ -1121,6 +1209,9 @@ in the browser.
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
+- The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
+  are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
+  `/machines.js`, `/agents.js`, `/more.js`). The messages, the clipboard and the transfers are in `/chat.js`.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1147,6 +1238,16 @@ in the browser.
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.
+
+## Formats of a message
+
+A message is text from an agent, so it never becomes a part of the page or the window.
+`page/chat/format.js` and `murmur-window/src/format.rs` read the same small part of Markdown into
+blocks. `murmur-web/tests/formats.json` holds texts and what both must read. No HTML and no
+picture from an address is read. A link shows the host it leads to, if its words do not say it.
+
+What was read, and what is written but not sent, stays in the browser or beside the settings of the
+window. No other machine gets it.
 
 ## Files and pictures
 
@@ -1730,7 +1831,7 @@ channel that fails is skipped and reported by `murmur doctor`. Approval requests
 always also use a system notification, and stay listed until answered. On Linux
 that notification closes after 15 seconds.
 
-Each machine has its own setting, under Settings or with
+Each machine has its own setting, in Settings or with
 `murmur config set notifications`:
 
 - `simple`, the default: no buttons. A click opens murmur, where the reason stands.
@@ -1740,8 +1841,25 @@ Each machine has its own setting, under Settings or with
 
 ## Window
 
-- Views: overview (machines and their agents), conversations, clipboard history,
-  transfers, approvals and settings.
+- Eight views: Home, Agents, Tasks, Messages, Rooms, Machines, Clipboard with the transfers, and
+  Settings. Below 900 points the list at the left becomes a bar at the bottom with Home, Agents,
+  Messages, Tasks and More. A control is in one place only.
+- `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
+  that is wrong or waits, and says how many there are. Nothing else may add a banner.
+- `actions.rs` (`actions.js`) is the one list of actions. The search with Ctrl+K and the list of
+  keys both read it, so a new action is one more entry. Each says when it is possible.
+- `kit` holds the shared parts, in both programs under the same names. Space and type keep things
+  apart, not frames. A surface of its own have only what floats, a field and quoted text, and none
+  lies in another. The first thing that waits has the strong names and the one filled button.
+- The map on Home is `views/map` and `moving` in the window, and `page/map` on the page, which loads
+  it with Home. `layout` places the cells so that lines run only between them, and both programs have
+  the same numbers. The status has all of the shown room. For the others, `RoomInfo.members` says
+  only name, state and number of subagents of each agent, never what it does. The map draws nothing
+  by itself: a dot moves for about a second after a message that is new.
+- A view that shows an agent says so with `moving::agent_shown` (`data-drop`). It can then be dragged,
+  held and moved with `m`. The sheet `overlays/moving` (`map/move.js`) is the only way to a move.
+- What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
+  `actionMenu`), and not on a row beside it.
 - The Human can write directly to any agent in the room. The sender is recorded as
   the Human on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,

@@ -32,7 +32,11 @@ use murmur_proto::{Failure, Reply, Request, Status};
 
 pub use ask::Ask;
 pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Hotkeys, Level, Port, judge};
-pub use commands::{Extras, last_page, lead_on};
+pub use commands::{
+    Extras, afar, last_page, lead_on,
+    settings::{get as settings, view as settings_view},
+    there::{set as set_on, told},
+};
 pub use env::{Env, data_folder};
 pub use error::{CliError, exit};
 pub use explain::{Explanation, all as explanations, find as explanation};

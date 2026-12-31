@@ -8,7 +8,7 @@ use murmur_proto::{
     ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
 };
 
-use super::waiting;
+use super::{short_flows, waiting};
 use crate::{
     app::App,
     icons,
@@ -272,8 +272,11 @@ fn approval(
     }
 }
 
-/// Who may then write to whom, in groups by what happens.
-pub fn flows(app: &App, room: &str, outcome: &Outcome) -> Vec<(&'static str, Vec<String>)> {
+/// Groups of lines with a title.
+pub type Groups = Vec<(&'static str, Vec<String>)>;
+
+/// Who may then write to whom, in groups by what happens: in short, or each.
+pub fn flows(app: &App, room: &str, outcome: &Outcome, is_short: bool) -> Groups {
     let named = |who: &Address| match app.is_here(room) && app.model.is_lead(who) {
         true => "the lead".into(),
         false => app.words_in(room, who),
@@ -286,11 +289,16 @@ pub fn flows(app: &App, room: &str, outcome: &Outcome) -> Vec<(&'static str, Vec
     ];
     let groups = groups.into_iter().map(|(policy, title)| {
         let flows = outcome.flows.iter().filter(|flow| flow.after == policy);
-        let lines = flows.map(|flow| {
+        let flows: Vec<_> = flows.collect();
+        if is_short {
+            let is_allowed = matches!(policy, Policy::Auto | Policy::Inbox);
+            return (title, short_flows::lines(&flows, is_allowed, named));
+        }
+        let lines = flows.iter().map(|flow| {
             let from: Vec<_> = flow.from.iter().map(named).collect();
             format!("{} → {}", from.join(", "), app.words_in(room, &flow.to))
         });
-        (title, lines.collect::<Vec<_>>())
+        (title, lines.collect())
     });
     groups.filter(|(_, lines)| !lines.is_empty()).collect()
 }
@@ -299,7 +307,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
     let who = wisher_of(info);
     let mut is_opened = false;
     let mut is_refused = false;
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         kit::line(ui, 22.0, |ui| {
             kit::icon(ui, icons::HAND_PALM, theme::ICON_CARD, Tone::Warn);
             kit::right(ui, |ui| {
@@ -307,7 +315,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 kit::faint(ui, when).on_hover_text(text::exact(info.at));
                 let across = eframe::egui::Layout::left_to_right(eframe::egui::Align::Center);
                 ui.with_layout(across, |ui| {
-                    let font = theme::bold(theme::BODY);
+                    let font = kit::strong(ui);
                     match &who {
                         Some(who) => {
                             let named = app.named_in(room, who);
@@ -321,23 +329,18 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
             });
         });
         let facts = info.change.as_ref().map(|change| facts(app, room, change));
-        kit::well(ui)
-            .inner_margin(eframe::egui::vec2(12.0, 10.0))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                match &facts {
-                    Some(facts) => kit::Change {
-                        what: &facts.what,
-                        from: facts.before.as_deref().unwrap_or_default(),
-                        to: &facts.after,
-                    }
-                    .show(ui),
-                    None => {
-                        let words = "This machine cannot show it. Update murmur here, or say no.";
-                        kit::note(ui, words);
-                    }
-                }
-            });
+        kit::well(ui, |ui| match &facts {
+            Some(facts) => kit::Change {
+                what: &facts.what,
+                from: facts.before.as_deref().unwrap_or_default(),
+                to: &facts.after,
+            }
+            .show(ui),
+            None => {
+                let words = "This machine cannot show it. Update murmur here, or say no.";
+                kit::note(ui, words);
+            }
+        });
         waiting::reason(ui, "Why", &info.why);
         let on_its_way = "Your answer is on its way";
         let is_answering = app.is_answering_change(info.id);

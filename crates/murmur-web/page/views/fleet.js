@@ -20,13 +20,6 @@ function updateButton(machine) {
   });
 }
 
-// One button for the whole room.
-const updateAll = () => h('div', { key: 'update all', class: 'line wraps' },
-  button(machines().some((machine) => machine.is_foreign) ? 'Update all of your machines' : 'Update every machine', () => askUpdate([]), {
-    icon: 'DOWNLOAD_SIMPLE',
-    blocked: blocked() || (machines().filter((machine) => !machine.is_foreign).every(isUpdating) ? 'All machines are updating now' : null),
-  }), faint('Installs the newest signed release. Agents keep running.'));
-
 // The version of a machine, and how its update went.
 function versionOf(machine) {
   if (!machine.facts) return machine.online ? word('murmur 0.1.1 or older', 'small warn') : null;
@@ -41,29 +34,28 @@ function versionOf(machine) {
   return word(version, 'small soft');
 }
 
-// Shown for agents that were started with `murmur claude`.
-function restartButton(machine, agent) {
-  const facts = factsOf(machine);
-  if (!facts || !facts.restartable.includes(agent)) return null;
-  const to = `${agent}@${machine.name}`;
-  return iconButton('ARROWS_CLOCKWISE', `Restart ${to}`, () => openOverlay(askFirst(`Restart ${to}?`,
-    'Its Claude ends and starts again with the same options, and continues the conversation. What it is doing right now is interrupted.',
-    'Restart agent', { kind: 'restart', path: 'restart', agent: to, body: { agent: { agent, machine: machine.name } } })),
-  { blocked: blocked() });
-}
-
-const leadButton = (machine, agent) => {
-  const to = `${agent}@${machine.name}`;
-  return iconButton('CROWN', `Make ${to} the lead`, () => act({
-    kind: 'lead', path: 'lead', agent: to, body: { agent: { agent, machine: machine.name } },
-  }), { blocked: blocked() });
-};
-
 const subagentsOf = (machine, agent) => {
   const facts = factsOf(machine);
   return (facts && facts.subagents[agent]) || [];
 };
 
+// What a machine tells about agents that start there, and those that murmur started.
+const startsOf = (machine) => (factsOf(machine) || {}).starts || { now: [], agents: [] };
+const startAgent = () => withScript(agentScript, ({ openNewAgent }) => openNewAgent());
+
 // What works for an agent right now, such as "2 Explore, 1 Plan".
 const subagentSummary = (list) => countBy(list.map((one) => oneLine(one.kind, 40)))
   .map(([kind, count]) => `${count} ${kind}`).join(', ');
+
+const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
+
+const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
+  icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+});
+
+// Where an agent works and what it does there.
+function placeOf(to, agent) {
+  const { roles = [], project } = workOf(to) || {};
+  const folder = oneLine(agent.folder, 200);
+  return [folder && `Folder: ${folder}`, roles.length && `Roles: ${roles.join(', ')}`, project && `Project: ${project}`].filter(Boolean);
+}

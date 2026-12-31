@@ -4,8 +4,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, Direction, EntryId, Event, Item, MachineInfo,
-    Message, Moving, PlaneId, ProjectInfo, RoomSettings, Sender, Status, Transfer, Work, WorkRole,
+    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Item, MachineInfo, Message,
+    PlaneId, ProjectInfo, RoomSettings, Sender, Status, Work, WorkRole,
 };
 
 use super::World;
@@ -64,7 +64,7 @@ fn machine(n: u8, name: &str, online: bool, agents: Vec<AgentInfo>) -> MachineIn
         round_trip_micros: (online && n != 1).then_some(u64::from(n) * 6_100),
         queued: if online { 0 } else { 2 },
         agents,
-        facts: None,
+        facts: Some(super::machines::present()),
         human: None,
         is_foreign: false,
     }
@@ -100,6 +100,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 
@@ -107,20 +108,6 @@ pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
     let mut item = message(n, (author.0, author.1, ""), (1, "a@b"), minutes, "");
     (item.event, item.state) = (event, None);
     item
-}
-
-pub fn transfer(done: u64) -> Transfer {
-    Transfer {
-        picture: None,
-        id: 71,
-        direction: Direction::Receiving,
-        what: Moving::File,
-        machine: label("build-box"),
-        name: "murmur-0.1.0-x86_64.tar.zst".into(),
-        done,
-        total: 48_300_000,
-        failed: false,
-    }
 }
 
 pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
@@ -356,7 +343,7 @@ pub fn world() -> World {
             machines,
             settings: settings(),
             approvals: vec![first, second],
-            transfers: vec![transfer(30_100_000)],
+            transfers: vec![super::chat::transfer(30_100_000)],
             web: None,
             phones: Vec::new(),
             devices: Vec::new(),
@@ -387,6 +374,7 @@ pub fn world() -> World {
         work: super::work::Work::default(),
         defaults: (None, None),
         router: Default::default(),
+        starting: super::starts::Starting::on("station"),
     }
 }
 

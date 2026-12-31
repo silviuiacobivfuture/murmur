@@ -29,7 +29,15 @@ impl App {
 
     pub(crate) fn room_called(&self, id: &str) -> String {
         let room = self.rooms().iter().find(|room| room.id == id);
-        room.map_or_else(|| "another room".into(), |s| s.name.to_string())
+        // The status lists the rooms only if there are several.
+        let only = self
+            .model
+            .status
+            .as_ref()
+            .filter(|_| self.rooms().is_empty());
+        let only = only.and_then(|status| status.room.as_ref());
+        let name = room.map(|room| &room.name).or(only);
+        name.map_or_else(|| "another room".into(), ToString::to_string)
     }
 
     /// What waits for the Human in the rooms that are not shown.

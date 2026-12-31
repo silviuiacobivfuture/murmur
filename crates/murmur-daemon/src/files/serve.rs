@@ -107,15 +107,27 @@ async fn answer_file(
     let _ = send.set_priority(-1);
     say(&mut send, &FileAnswer::Follows).await?;
     let mut progress = Progress::new(hub, peer, &file, Direction::Sending, request.offset);
-    while let Some(chunk) = block_in_place(|| reader.next_chunk())? {
-        if !hub.trusts(peer.id) {
-            return Err(DaemonError::FileUnavailable);
+    let id = progress.id();
+    let copy = async {
+        while let Some(chunk) = block_in_place(|| reader.next_chunk())? {
+            if !hub.trusts(peer.id) {
+                return Err(DaemonError::FileUnavailable);
+            }
+            let Ok(sent) = timeout(STALLED, send.write_all(&chunk)).await else {
+                return Err(NetError::Lost("the file is not being read".into()).into());
+            };
+            sent.map_err(|error| NetError::Lost(error.to_string()))?;
+            progress.add(chunk.len());
         }
-        let Ok(sent) = timeout(STALLED, send.write_all(&chunk)).await else {
-            return Err(NetError::Lost("the file is not being read".into()).into());
-        };
-        sent.map_err(|error| NetError::Lost(error.to_string()))?;
-        progress.add(chunk.len());
+        Ok(())
+    };
+    let result = tokio::select! {
+        result = copy => result,
+        () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
+    };
+    if let Err(error) = result {
+        progress.stopped(&file, error == DaemonError::Cancelled);
+        return Err(error);
     }
     let _ = send.finish();
     progress.finish();

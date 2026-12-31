@@ -84,7 +84,10 @@ fn machine(id: MachineId, name: &str, online: bool, agents: Vec<AgentInfo>) -> M
         round_trip_micros: (online && id != DESK).then_some(3_400),
         queued: if online { 0 } else { 3 },
         agents,
-        facts: None,
+        facts: Some(murmur_proto::Facts {
+            version: env!("CARGO_PKG_VERSION").into(),
+            ..Default::default()
+        }),
         human: None,
         is_foreign: false,
     }
@@ -106,6 +109,7 @@ pub fn item(author: MachineId, machine: &str, n: u64, ago: u64, event: Event) ->
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 
@@ -185,6 +189,7 @@ pub fn empty() -> State {
         defaults: super::defaults::Kept::default(),
         rounds: 0,
         routing: Default::default(),
+        starting: super::starts::Starting::on("desk"),
     }
 }
 

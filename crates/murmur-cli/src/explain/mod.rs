@@ -4,6 +4,7 @@
 mod app;
 mod asks;
 mod contexts;
+mod control;
 mod humans;
 mod keys;
 mod local;
@@ -22,6 +23,7 @@ mod starting;
 mod subagents;
 mod tailnet;
 mod update;
+mod window;
 
 use crate::{
     CliError, Env,
@@ -57,6 +59,7 @@ pub fn all() -> Vec<Explanation> {
         app::ENTRIES,
         asks::ENTRIES,
         contexts::ENTRIES,
+        control::ENTRIES,
         humans::ENTRIES,
         keys::ENTRIES,
         local::ENTRIES,
@@ -72,6 +75,7 @@ pub fn all() -> Vec<Explanation> {
         roles::ENTRIES,
         starting::ENTRIES,
         screens::ENTRIES,
+        window::ENTRIES,
         subagents::ENTRIES,
         tailnet::ENTRIES,
         update::ENTRIES,

@@ -137,3 +137,4 @@
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"murmur\":true,\"act\":{\"act\":\"checked\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"command\":\"scripts/check.sh\"}}"}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":\"scripts/check.sh\"}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":null}"}}
+{"taken_back":{"message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}}

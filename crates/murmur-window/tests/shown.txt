@@ -8,6 +8,8 @@ home | Needs a look
 home | is offline
 home | is not ready
 home | Waits: the texts for the price list
+home | Agents in home
+home | Open the room
 room | Not ready
 room | It needs a lead, which splits up the work and gives it out.
 room | Until then the lead gives out no tasks. You still can.
@@ -57,6 +59,9 @@ agent | Project
 agent | Task
 agent | Doing
 agent | Since
+agent | Where it runs
+agent | Subagents
+agent | Now
 agent | Machine
 agent | Folder
 agent | Who reaches it
@@ -80,5 +85,34 @@ rooms | Lead:
 rooms | Approvals: not set
 rooms | Tasks: 
 rooms | any network
-rooms | An agent moves to another room
-rooms | Defaults for new rooms
+machines | Receive policy
+machines | for agents without their own
+machines | New versions
+machines | Look for new versions
+machines | Look now
+machines | More for 
+machines | Offline. Changes apply when it is back
+settings | Notifications
+settings | Web page
+settings | Tasks and Plane
+settings | Messages without an address
+settings | Rarely needed
+settings | Faster sending, keys of one letter
+talk | Today
+talk | Error codes
+talk | Copy the code
+talk | Answered
+talk | Received
+talk | Edit
+talk | Take back
+talk | Not delivered in time
+talk | Send again
+talk | Taken back
+talk | To its subagent Explore
+talk | Waits for its next tool use
+talk | It ended before this arrived
+talk | Send through
+talk | Search in this conversation
+talk | Works: Bash: cargo test routes
+stopped | Stopped: limit reached
+stopped | write to it to go on

@@ -47,7 +47,7 @@ pub(super) fn entry(
     let sense = if enabled {
         Sense::click()
     } else {
-        Sense::hover()
+        Sense::focusable_noninteractive()
     };
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height.max(CONTROL)), sense);
     response.widget_info(|| match role {
@@ -56,7 +56,7 @@ pub(super) fn entry(
     });
     let fill = match (selected, enabled && response.hovered()) {
         (true, _) => p.selected,
-        (false, true) => p.raised,
+        (false, true) => p.selected.gamma_multiply(0.65),
         (false, false) => egui::Color32::TRANSPARENT,
     };
     let painter = ui.painter();
@@ -88,7 +88,6 @@ pub struct Select<'a> {
     /// For screen readers, since all menus look alike.
     pub name: &'a str,
     pub word: &'a str,
-    pub width: f32,
     pub blocked: Option<&'a str>,
 }
 
@@ -101,19 +100,12 @@ impl Select<'_> {
         options: &[(String, String)],
         current: Option<usize>,
     ) -> Option<usize> {
-        let size = Vec2::new(self.width, theme::control(ui));
-        let button = Button::new(self.word).opens().wide().named(self.name);
-        let place = |ui: &mut Ui| {
-            ui.set_width(self.width);
-            ui.add(button.blocked(self.blocked))
-        };
-        let across = egui::Layout::left_to_right(egui::Align::Center);
-        let open = ui.push_id(self.id, |ui| {
-            ui.allocate_ui_with_layout(size, across, place).inner
-        });
+        let button = Button::new(self.word).opens().named(self.name);
+        let button = button.blocked(self.blocked);
+        let open = ui.push_id(self.id, |ui| ui.add(button)).inner;
         let mut chosen = None;
         let tallest = ui.ctx().content_rect().height() * 0.6;
-        Popup::menu(&open.inner).show(|ui| {
+        Popup::menu(&open).show(|ui| {
             menu(ui);
             ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
                 for (index, (name, about)) in options.iter().enumerate() {

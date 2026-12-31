@@ -71,7 +71,7 @@ fn rooms_are_created_renamed_and_left() {
     create(&mut real, "home");
     until(&mut real, "home exists", |status| is_called(status, "home"));
     adds_nobody(&mut real);
-    real.stage.wait_for("Connected");
+    real.stage.wait_until_connected();
 
     let stage = &mut real.stage;
     stage.view("Rooms");
@@ -110,7 +110,7 @@ fn rooms_are_created_renamed_and_left() {
             .iter()
             .all(|room| room.name.as_str() != "studio")
     });
-    real.stage.wait_for("Connected");
+    real.stage.wait_until_connected();
     assert!(is_called(&real.status(), "home"));
     assert!(!real.stage.shows("Try again"));
 }
@@ -121,7 +121,7 @@ fn with_agents() -> Real {
     real.create("home");
     real.enable("sa", "one");
     real.enable("sb", "two");
-    real.stage.wait_for("Connected");
+    real.stage.wait_until_connected();
     real
 }
 
@@ -157,8 +157,9 @@ fn a_conversation_is_taken_out_and_comes_back() {
 fn an_agent_is_renamed() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.view("Agents");
-    stage.reach("Rename one");
+    stage.view("Machines");
+    stage.reach("Open one, ");
+    stage.act("More for one@", "Rename");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("api");
     stage.click("Rename");
@@ -172,7 +173,7 @@ fn an_agent_is_renamed() {
 fn more_freedom_needs_a_first_pin() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.view("Settings");
+    stage.view("Machines");
     stage.pick("Receive policy for desk", "Auto");
     stage.wait_for("This needs a PIN first");
     fill(stage, "Room password", PASSWORD);

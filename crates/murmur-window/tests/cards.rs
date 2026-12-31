@@ -174,15 +174,8 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
 fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     let request = cards::takeover(Role::Main);
     let id = request.id;
-    let mut stage = stage(cards::moving(vec![request]), Key::Num3);
-    shows(
-        &stage,
-        &[
-            "Make laptop the main machine?",
-            "Nothing moves until you accept it",
-        ],
-    );
-    stage.click("Look at it");
+    let mut stage = stage(cards::moving(vec![request]), Key::Num2);
+    stage.click_on("Make laptop the main machine? Look at it");
     shows(
         &stage,
         &[
@@ -276,7 +269,8 @@ fn what_waits_is_above_every_other_view() {
     let mut stage = stage(state, Key::Num4);
     shows(
         &stage,
-        &["desk stands in for build-box", "Nobody leads your agents."],
+        // The other is that desk stands in for build-box.
+        &["is away. Look at it. 2 in all"],
     );
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| {
@@ -286,7 +280,7 @@ fn what_waits_is_above_every_other_view() {
     stage.wait_for("wants to run a command");
     hides(&stage, &["asks you a question"]);
     stage.settle();
-    stage.click("Look at it, 2 more");
+    stage.click_on("Look at it. 4 in all");
     shows(
         &stage,
         &["asks you a question", "The lead is away", "3 waiting"],

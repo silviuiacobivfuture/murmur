@@ -1,13 +1,13 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
 
 use crate::{
     action::Action,
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, pin},
+    overlays::{Overlay, invite::Invite, permit, pin},
     people,
     views::cards,
 };
@@ -23,6 +23,15 @@ pub struct Pending {
 }
 
 impl App {
+    /// Tells the daemon which answers were read.
+    pub(crate) fn send_marks(&mut self) {
+        for mark in self.inbox.take_marks() {
+            if let Err(mark) = self.link.read(mark) {
+                self.inbox.keep_marks(vec![mark]);
+            }
+        }
+    }
+
     /// Starts an action. Its result is shown when it arrives.
     pub(crate) fn act(&mut self, action: Action, request: Request) -> bool {
         self.act_for(None, action, request)
@@ -53,6 +62,14 @@ impl App {
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
+                | Request::Control(ControlAsk::Permit {
+                    password: Some(_),
+                    ..
+                })
+                | Request::Control(ControlAsk::Do {
+                    password: Some(_),
+                    ..
+                })
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
@@ -66,7 +83,7 @@ impl App {
 
     /// Carries out an action again that was refused before unlocking.
     pub(crate) fn act_again(&mut self, room: Option<String>, action: Action, request: Request) {
-        if let Action::Send(to) = &action {
+        if let Action::Send(to) | Action::Reword(to) = &action {
             self.talk.sending(to);
         }
         let pending = Pending {
@@ -146,6 +163,18 @@ impl App {
     pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
+            Action::Reword(to) => {
+                self.talk.sent(to, false);
+                if failure.code == "message.arrived" {
+                    // It can only be a new message now.
+                    if let Some(draft) = self.talk.drafts.get_mut(to) {
+                        draft.edit = None;
+                    }
+                    let title = "The agent already has your message. Your new text is still \
+                                 here. Send it as a new message";
+                    return self.notices.problem(title.into(), failure);
+                }
+            }
             Action::Pair => {
                 if let Some(Overlay::Pair(pair)) = &mut self.overlay {
                     pair.answered(Err(failure));
@@ -179,6 +208,12 @@ impl App {
                     return;
                 }
             }
+            // Without it the sheet only does not say what is open already.
+            Action::Permits => return,
+            Action::Permit { machine, .. } if permit::find(&mut self.overlay).is_some() => {
+                permit::answered(self, machine, Err(failure));
+                return;
+            }
             Action::Accept => {
                 if let Some(Overlay::Accept(accept)) = &mut self.overlay {
                     accept.refused(failure);
@@ -193,6 +228,18 @@ impl App {
             }
             Action::Router(routing) => {
                 let Some(rest) = self.route_refused(routing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Move(moved) => {
+                let Some(rest) = self.move_refused(moved, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Starting(starting) => {
+                let Some(rest) = self.start_refused(starting, failure) else {
                     return;
                 };
                 failure = rest;
@@ -226,6 +273,7 @@ impl App {
         };
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, _) => {
                 let key = key(question);
                 self.inbox.notes.remove(&key);
@@ -288,6 +336,32 @@ impl App {
             Action::Router(routing) => {
                 if !self.routed(routing, reply) {
                     return;
+                }
+            }
+            Action::Move(moved) => {
+                if !self.moved(moved, &reply) {
+                    return;
+                }
+            }
+            Action::Starting(starting) => {
+                if !self.started(starting, reply) {
+                    return;
+                }
+            }
+            Action::Permits => {
+                if let Reply::Control(ControlReply::Permits { machines }) = reply
+                    && let Some(sheet) = permit::find(&mut self.overlay)
+                {
+                    sheet.learned(machines);
+                }
+                return;
+            }
+            Action::Permit { machine, .. } => {
+                if !permit::answered(self, &machine, Ok(&reply)) {
+                    return;
+                }
+                if let Some(Overlay::Move(sheet)) = &mut self.overlay {
+                    sheet.allowed = true;
                 }
             }
             Action::Limits => self.loaded.want_storage(),

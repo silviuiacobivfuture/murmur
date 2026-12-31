@@ -1,0 +1,73 @@
+// The one line above every view: what is wrong or waits, the most urgent first, and
+// how much there is in all. Everything about it is where the line leads.
+
+// Each has an icon, a tone, what it is, what a press does, and the word for that.
+function topThings() {
+  const things = [];
+  if (state.connection === 'offline' && state.status) {
+    things.push(awayLine() || ['PLUGS', 'bad', `Not connected. You see how it was ${when(lastSeen())}`, () => openOverlay(problemSheet('offline')), 'Why']);
+  }
+  for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it']);
+  for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
+  // The other layout has a line of its own for each that belongs to no agent.
+  const isElsewhere = state.view !== 'Home' && !layout.isOpen;
+  if (isElsewhere) {
+    for (const entry of blocking().filter(({ what }) => !(what.item && isAnswering(what.item)))) {
+      const place = rooms().length > 1 ? ` · ${entry.room_name}` : '';
+      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, openWaitingCard, 'Look at it']);
+    }
+  }
+  const stand = standInText();
+  if (stand) things.push(['DESKTOP', 'warn', stand, () => openPart('people'), 'Look at it']);
+  return things;
+}
+
+const iconOfWaiting = ({ what: { kind, item } }) => {
+  if (kind === 'versions') return 'ARROWS_CLOCKWISE';
+  return kind === 'dialog' && askOf(item).permission ? 'SHIELD_CHECK' : 'BELL_RINGING';
+};
+
+function topLine() {
+  const [first, ...more] = topThings();
+  if (!first) return null;
+  const [glyph, tone, text, open, label] = first;
+  const count = more.length + 1 + (inbox.more ? '+' : '');
+  return h('button', {
+    key: 'top line', type: 'button', class: 'topline', 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${label}${more.length ? `. ${count} in all` : ''}`, onclick: open,
+  }, icon(glyph, 18, tone), word(text, 'medium grow'),
+  more.length > 0 && h('span', { class: `count ${tone === 'bad' ? 'bad' : 'urgent'}` }, count), h('span', { class: 'accent medium' }, label));
+}
+
+// Everything about one problem: what, why and what to do. `about` is the problem, or
+// `offline` for the connection.
+const problemSheet = (about) => ({ kind: 'problem', about, view: problemView });
+
+function problemView({ about }) {
+  const isAway = about === 'offline';
+  if (isAway && state.connection !== 'offline') return null;
+  const failure = isAway ? (state.turnedOff ? TURNED_OFF : state.offline) : about;
+  const title = isAway ? 'Not connected' : about.title;
+  const rest = notices.problems.length - 1;
+  return [
+    overlayTitle(title),
+    failureFacts(failure),
+    isAway && note('This is the last known state. murmur connects again by itself, and text that is not sent is kept.'),
+    !isAway && rest > 0 && note(`${plural(rest, 'more problem', 'more problems')} after this one.`),
+    h('div', { class: 'line ends' }, button('Copy', () => copyText(failureText(title, failure), 'Copied the error'), { icon: 'COPY', id: 'problem-copy' }),
+      isAway ? button('Try now', retryNow, { look: 'primary' }) : button('Dismiss', () => {
+        dismissProblem(about);
+        if (notices.problems.length) openOverlay(problemSheet(notices.problems[0]));
+        else closeOverlay();
+      }, { look: 'primary' })),
+  ];
+}
+
+const failureText = (title, failure) => `${title}\n${clean(`${codedMessage(failure)}\nWhy: ${failure.why}\nFix: ${failure.fix}`)}`;
+const codedMessage = ({ message, code }) => `${message}${code ? ` [${code}]` : ''}`;
+const failureFacts = (failure) => h('dl', { class: 'details' }, [['What', codedMessage(failure)], ['Why', failure.why], ['Fix', failure.fix]].map(([name, detail]) =>
+  h('div', null, h('dt', null, name), h('dd', null, detail))));
+
+// In place of a view that cannot be shown: what failed, why, and to try again.
+const failedView = (title, failure, again, ...more) => h('div', { key: `failed ${title}`, class: 'empty', role: 'alert' }, drawnFor('WARNING'),
+  h('h2', { class: 'heading' }, title), h('p', { class: 'note' }, `${codedMessage(failure)}. ${failure.why}`), note(failure.fix),
+  line(button('Try again', again, { look: 'primary' }), ...more));

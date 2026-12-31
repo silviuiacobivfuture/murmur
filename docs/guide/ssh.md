@@ -47,6 +47,8 @@ murmur ssh laptop --forbid
   the room. On the machine itself, the PIN is enough. After an update from murmur 0.6 or older, the first
   time is possible only there. If its SSH server uses another port, add
   `--port 2222`.
+- `murmur machines allow on` gives this yes together with those for new agents and settings. See
+  `murmur docs afar`.
 - `--check` shows the server, the user and what is missing. It changes nothing.
 - `--forbid` ends it. This does not need the PIN. Connections that are open stay open.
 

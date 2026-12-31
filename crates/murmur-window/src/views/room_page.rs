@@ -95,7 +95,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
             menu(app, ui, room.as_str());
             message_all(app, ui, small);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, room.as_str(), theme::bold(theme::TITLE), None);
+                kit::text(ui, room.as_str(), theme::bold(theme::PAGE), None);
                 if let Some(mark) = people::shown(status).and_then(people::mark) {
                     let guest = Palette::of(ui).guest;
                     kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
@@ -111,8 +111,8 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         "people" => room_people::show(app, ui, status),
         "about" => room_about::show(app, ui, status),
         "leads" => roles::settings(app, ui, status),
-        "nets" => kit::card(ui, |ui| nets::show(app, ui, status)),
-        "storage" => kit::card(ui, |ui| storage::show(app, ui)),
+        "nets" => kit::block(ui, |ui| nets::show(app, ui, status)),
+        "storage" => kit::block(ui, |ui| storage::show(app, ui)),
         _ => {
             name(app, ui, status);
             leave(app, ui, status);
@@ -125,7 +125,7 @@ fn message_all(app: &mut App, ui: &mut Ui, small: bool) {
         return;
     };
     let nobody = (app.model.count_in(&all) == 0).then_some("No agent is in the room yet");
-    let mut button = Button::new("Message all").icon(icons::CHAT_TEXT).primary();
+    let mut button = Button::new("Message all").icon(icons::CHAT_TEXT);
     if small {
         button = button.icon_only().tip("Message all");
     }
@@ -170,7 +170,7 @@ fn name(app: &mut App, ui: &mut Ui, status: &Status) {
         help: Some("Everything in the room stays. Others join with the new name from then on."),
         ..ValueRow::new("room name", "Name", room.as_str())
     };
-    let edited = kit::card(ui, |ui| row.show(ui, check));
+    let edited = kit::block(ui, |ui| row.show(ui, check));
     if let Some(Edited::Saved(new)) = edited
         && let Ok(name) = new.parse::<murmur_core::Label>()
     {
@@ -196,10 +196,10 @@ fn leave(app: &mut App, ui: &mut Ui, status: &Status) {
     let Some(room) = status.room.as_ref() else {
         return;
     };
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         let words = format!(
             "Takes {} out of {room}. You see what is lost before anything happens. To take out \
-             another machine, remove it under Settings, “Machines and agents”.",
+             another machine, remove it under Machines.",
             app.this_machine_name()
         );
         kit::note(ui, words);

@@ -17,11 +17,17 @@ use murmur_core::Policy;
 use murmur_proto::{Request, Scope, Sender};
 use tokio::time::sleep;
 
+/// Rounds of storing before growth counts, and at least as many after that.
+const WARM: u64 = 15;
 const REST: Duration = Duration::from_secs(10);
 const KIB: u64 = 1024;
 /// For each stored entry in both daemons together. The index in memory needs
 /// about a third of this.
 const PER_ENTRY: u64 = 4 * KIB;
+/// The database of each daemon keeps up to 16 MiB of what it read and wrote. It fills
+/// with the first few thousand entries, and then stays.
+const CACHES: u64 = 2 * 16 * KIB * KIB;
+const CACHED_PER_ENTRY: u64 = 8 * KIB;
 /// The allocator does not give everything back at once.
 const SLACK: u64 = 8 * KIB * KIB;
 /// For both daemons and this test.
@@ -170,24 +176,27 @@ async fn soak() {
         rounds: 0,
     };
 
-    // The first third fills caches and pools, so growth counts from there.
+    // The first third fills caches and pools, so growth counts from there. A busy
+    // computer needs longer for the same.
     let start = Instant::now();
-    while start.elapsed() < phase / 3 {
+    while start.elapsed() < phase / 3 || both.rounds < WARM {
         both.store().await;
         both.pass().await;
     }
     let (first, stored) = (memory(), both.stored);
-    while start.elapsed() < phase {
+    while start.elapsed() < phase || both.rounds < WARM * 2 {
         both.store().await;
     }
     let (second, added) = (memory(), both.stored - stored);
     // Restarts load what is stored once more, so growth counts after a few.
-    while start.elapsed() < phase * 3 / 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
     }
     let settled = memory();
     let mut passes = 0;
-    while start.elapsed() < phase * 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
         passes += 1;
     }
@@ -211,7 +220,9 @@ async fn soak() {
         idle as f64 / 100.0
     );
     let grown = second.saturating_sub(first);
-    assert!(grown < SLACK + added * PER_ENTRY, "storing grew by {grown}");
+    let cached = CACHES.min(added * CACHED_PER_ENTRY);
+    let limit = SLACK + cached + added * PER_ENTRY;
+    assert!(grown < limit, "storing grew by {grown}");
     let grown = third.saturating_sub(settled);
     assert!(grown < SLACK, "use without storing grew by {grown}");
     assert!(third < TOTAL + both.stored * PER_ENTRY, "{third} in all");

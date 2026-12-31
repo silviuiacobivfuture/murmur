@@ -1,5 +1,6 @@
 //! One function per command. Each returns the exit code.
 
+pub mod afar;
 mod agents;
 mod approvals;
 mod background;
@@ -26,6 +27,7 @@ mod messages;
 mod nets;
 mod network;
 mod overview;
+mod permits;
 mod pin;
 mod plane;
 mod policy;
@@ -37,6 +39,7 @@ mod rooms;
 mod router;
 mod send;
 mod service;
+pub(crate) mod settings;
 mod setup;
 mod ssh;
 mod starting;
@@ -45,6 +48,7 @@ mod storage;
 mod subagents;
 mod tasks;
 mod templates;
+pub(crate) mod there;
 mod versions;
 mod watch;
 mod watch_log;
@@ -80,12 +84,21 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
     match command {
         Command::Setup(args) => setup::run(env, args).await,
         Command::Join(args) => room::join(env, args).await,
-        Command::Leave(args) => room::leave(env, args.yes).await,
+        Command::Leave(args) => {
+            there::set(env, args.on.on).await?;
+            room::leave(env, args.yes.yes).await
+        }
         Command::Room { command } => rooms::run(env, command).await,
         Command::Context { command } => contexts::run(env, command).await,
-        Command::Defaults { command } => defaults::run(env, command).await,
+        Command::Defaults { on, command } => {
+            there::set(env, on.on).await?;
+            defaults::run(env, command).await
+        }
         Command::Invite(args) => humans::invite(env, args).await,
-        Command::Accept(args) => humans::accept(env, args).await,
+        Command::Accept(args) => {
+            there::set(env, args.on.on.clone()).await?;
+            humans::accept(env, args).await
+        }
         Command::Humans { command } => humans::run(env, command).await,
         Command::Status { live: true } => watch::run(env).await,
         Command::Status { live: false } => status::run(env).await,
@@ -94,7 +107,10 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Lead(args) => leading::run(env, args).await,
         Command::Send(args) => send::run(env, args).await,
         Command::Tell(args) => router::tell(env, args).await,
-        Command::Router { when } => router::run(env, when).await,
+        Command::Router { when, on } => {
+            there::set(env, on.on).await?;
+            router::run(env, when).await
+        }
         Command::Inbox(args) => history::inbox(env, args).await,
         Command::History(args) => history::run(env, args).await,
         Command::Clip { command } => clip::run(env, command).await,
@@ -109,12 +125,18 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Plane { command } => plane::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,
         Command::Ssh(args) => ssh::run(env, args).await,
-        Command::Net { command } => nets::run(env, command).await,
+        Command::Net { on, command } => {
+            there::set(env, on.on).await?;
+            nets::run(env, command).await
+        }
         Command::Pin(command) => pin::run(env, command).await,
         Command::Web { command } => web::run(env, command).await,
         Command::Watch => watch::run(env).await,
-        Command::Storage { command } => storage::run(env, command).await,
-        Command::Service { command } => service::run(env, command),
+        Command::Storage { on, command } => {
+            there::set(env, on.on).await?;
+            storage::run(env, command).await
+        }
+        Command::Service { command } => service::run(env, command).await,
         Command::Fix(args) => fix::run(env, args).await,
         Command::Doctor(args) => doctor::run(env, args).await,
         Command::Docs { topic } => docs::run(env, topic.as_deref()),
@@ -134,6 +156,9 @@ const WAITS: &str = "Nothing has changed yet. This waits for the Human, who sees
 fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
     if env.json {
         env.print_json(reply)?;
+    } else if let Reply::Control(reply) = reply {
+        let text = there::told(env, reply);
+        env.print(&text)?;
     } else if let Reply::ChangeWaits { change } = reply {
         let look = env.look();
         let blocked = change.blocked.as_ref();

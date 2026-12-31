@@ -16,7 +16,7 @@ use murmur_proto::{
     ProjectRef, Refused, Reply, Request, Sender,
 };
 
-pub(crate) use self::carry::{leave, run};
+pub(crate) use self::carry::{leave, move_away, run};
 use crate::{
     DaemonError, agents, asks,
     clients::By,

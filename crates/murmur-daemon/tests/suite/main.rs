@@ -19,6 +19,18 @@ mod contexts_humans;
 #[cfg(unix)]
 mod contexts_page;
 mod contract;
+#[cfg(unix)]
+mod control;
+#[cfg(unix)]
+mod control_agents;
+#[cfg(unix)]
+mod control_attacks;
+#[cfg(unix)]
+mod control_net;
+#[cfg(unix)]
+mod control_permit;
+#[cfg(unix)]
+mod control_rooms;
 mod cut_off;
 mod daemons;
 mod defaults;
@@ -38,6 +50,7 @@ mod news;
 mod nets;
 mod old_clients;
 mod old_data;
+mod own_messages;
 #[cfg(unix)]
 mod page_room;
 mod phones;

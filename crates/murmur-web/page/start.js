@@ -21,22 +21,24 @@ function render() {
 
 function drawPage() {
   state.view = viewCalled(state.view);
+  // It is only for screens that have no room for the others.
+  if (state.view === 'More' && !isNarrow()) state.view = 'Home';
   lockUnattended();
+  if (state.status) restoreDrafts();
   tendWork();
   // Nothing secret stays once Plane's page is left.
   if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
-  const phone = isPhone();
-  // An open conversation needs the whole height of a phone, and has a way back.
-  const alone = phone && isAlone();
+  // A page with a way back needs the whole height of a narrow screen.
+  const alone = isNarrow() && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
   if (drawLayout(inside)) return;
   document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [!phone && isNarrow() && roomLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
+    ? [topLine(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -47,19 +49,20 @@ function drawPage() {
   dropHint();
   giveFocus();
   giveJump();
+  giveMachine();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
   if (inside) {
     rememberPlace();
     noteRead();
+    noteSeen();
   }
 }
 
 function currentView() {
   if (!state.status) {
     return state.connection === 'offline'
-      ? empty('PLUGS', 'The computer is not answering',
-        'Everything here comes from it. Follow the fix above. This page connects by itself when murmur answers.')
+      ? awayNotice() || failedView('Not connected', state.turnedOff ? TURNED_OFF : state.offline, retryNow)
       : waitFor('Connecting to the murmur daemon');
   }
   if (!state.status.room) {
@@ -70,17 +73,19 @@ function currentView() {
   }
   return {
     Home: homeView,
-    Agents: overviewView,
+    Agents: () => lateView(agentScript, 'overviewView'),
     // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
     Tasks: () => lateView(extra, 'list'),
     Task: () => taskView(),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Clipboard: clipboardView,
-    Transfers: transfersView,
+    Clipboard: () => lateView(chat, 'clipboardView'),
+    Transfers: () => lateView(chat, 'transfersView'),
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
+    Machines: () => lateView(machinesScript, 'machinesView'),
+    More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
   }[state.view]();
 }
@@ -121,7 +126,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && unsentDrafts()) event.preventDefault();
+  if (state.phase === 'ready' && unsentDrafts(true)) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
@@ -150,6 +155,7 @@ function measureBar() {
 
 measureBar();
 loadPrefs();
+recallTalks();
 recallPlace();
 recallPlaces();
 watchDrag();

@@ -65,6 +65,8 @@ pub struct Machine {
     pub version: String,
     /// Only tests about new versions have a stand-in for the releases.
     pub news: Option<Checker>,
+    /// Only tests about its part have a stand-in for the program.
+    pub program: Option<murmur_daemon::Program>,
     running: Option<Running>,
 }
 
@@ -102,6 +104,7 @@ impl Machine {
             tools: None,
             version: VERSION.into(),
             news: None,
+            program: None,
             running: None,
         };
         machine.resume().await;
@@ -139,6 +142,7 @@ impl Machine {
             timing: self.timing,
             version: self.version.clone(),
             news: self.news.clone(),
+            program: self.program.clone(),
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;
