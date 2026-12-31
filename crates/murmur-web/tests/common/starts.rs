@@ -3,6 +3,8 @@
 
 #[path = "permits.rs"]
 mod permits;
+#[path = "sounds.rs"]
+pub mod sounds;
 #[path = "subagents.rs"]
 pub mod subagents;
 #[path = "texts.rs"]
@@ -49,6 +51,7 @@ pub struct Starting {
     pub refuse: Option<Failure>,
     /// The first yes from another machine needs the password.
     pub password: bool,
+    pub sounds: sounds::Sounds,
     begun: u32,
     open: permits::Open,
 }
@@ -177,6 +180,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
             return texts::answer(texts, status, ask);
         }
         Request::Control(ask) => return control(starting, status, ask),
+        Request::Sounds(ask) => return starting.sounds.answer(status, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
     };
@@ -272,7 +276,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
                     }],
                     failure: None,
                 },
-                Request::EnableAgent { .. } => Reply::Done,
+                Request::EnableAgent { .. } | Request::Sounds(_) => Reply::Done,
                 _ => return Reply::Control(ControlReply::Warns { lines: vec![] }),
             };
             Reply::Control(ControlReply::Done {
@@ -291,6 +295,8 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
     let agent = status.machines[0].agents[0].name.clone();
     let mut shown = info("p1", "shop", StartStep::Asked);
     match command {
+        "sounds deaf" => starting.sounds.deaf = true,
+        "sounds page" => starting.sounds.page = true,
         "start allow" => starting.allowed = all,
         "start missing" => starting.missing = Some(no_claude()),
         "start no-window" => starting.no_window = Some(no_screen()),

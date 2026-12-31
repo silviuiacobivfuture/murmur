@@ -43,7 +43,7 @@ use crate::{
     hub::{Hub, is_removed},
     machine,
     slots::{Slot, Slots},
-    ssh,
+    sounds, ssh,
 };
 
 /// Where the transcripts of the agents here are, by Claude session.
@@ -187,6 +187,12 @@ pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer
     if let Ok(PeerWork::Machine(topic)) = ask {
         return machine::answer(hub, peer, topic).await;
     }
+    if let Ok(PeerWork::Sounds(ask)) = ask {
+        let reply = sounds::answer(hub, peer.id, *ask).await;
+        let reply = reply.map(|reply| PeerWorkReply::Sounds(Box::new(reply)));
+        let json = reply.and_then(|reply| serde_json::to_string(&reply).ok());
+        return json.map_or(WorkAnswer::Refused(WorkRefusal::Unknown), WorkAnswer::Given);
+    }
     let reads = ask.as_ref().map_or(true, PeerWork::reads);
     let allowed = || match may_ask(hub, peer.id) {
         Err(WorkRefusal::PinNeeded) if !reads => Ok(()),
@@ -274,7 +280,7 @@ async fn read_here(
             Ok(PeerWorkReply::Stopped)
         }
         // `answer` gives it to `machine`, and `reply` is only about agents.
-        PeerWork::Machine(_) => Err(EngineError::Internal.into()),
+        PeerWork::Machine(_) | PeerWork::Sounds(_) => Err(EngineError::Internal.into()),
         // `answer` has its own way for them.
         PeerWork::Ssh(_) => Err(EngineError::Internal.into()),
     }

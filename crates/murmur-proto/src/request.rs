@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
     EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk, MessageAsk,
-    NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
-    SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
+    NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SoundAsk, SshAsk,
+    StartAsk, SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -367,7 +367,6 @@ pub enum Request {
     },
     /// What waits in all rooms of this machine.
     Inbox,
-    /// The Human read these answers.
     MarkRead {
         answers: Vec<EntryId>,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Control(ControlAsk),
     Local(LocalAsk),
     Login(LoginAsk),
+    Sounds(SoundAsk),
 }

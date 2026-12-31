@@ -71,7 +71,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 22] = [
+pub const ACTIONS: [Deed; 23] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -191,6 +191,13 @@ pub const ACTIONS: [Deed; 22] = [
         |app, _| {
             app.act(Action::CheckUpdates, Request::Updates(UpdateAsk::Check));
         },
+    ),
+    deed(
+        ("Pause sounds", "mute quiet silence notification hour"),
+        icons::CLOCK,
+        "",
+        is_online,
+        |app, _| app.pause_sounds(),
     ),
     deed(
         ("Text for all agents", "context rules instructions"),

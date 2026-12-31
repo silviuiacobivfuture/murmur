@@ -92,6 +92,23 @@ machines | Look now
 machines | More for 
 machines | Offline. Changes apply when it is back
 settings | Notifications
+settings | Sounds
+settings | On all your machines
+settings | The next sound plays on
+settings | Machine that plays
+settings | Can play
+settings | Passed over: The speakers are muted
+settings | What you hear
+settings | An agent needs you
+settings | Another person needs you
+settings | Something went wrong
+settings | An agent answered you
+settings | A machine is away or needs care
+settings | Work is done
+settings | A file arrived, or there is a new version
+settings | When it is quiet
+settings | Quiet hours
+settings | No sound while I look at murmur
 settings | Web page
 settings | Tasks and Plane
 settings | Messages without an address

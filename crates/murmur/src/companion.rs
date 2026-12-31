@@ -3,6 +3,7 @@
 //! may have no display.
 
 mod follow;
+mod sensing;
 mod show;
 mod ssh_window;
 pub(crate) mod terminal;
@@ -52,6 +53,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     tokio::spawn(hotkeys::listener::keep());
     hotkeys::refresh::when_new();
     tokio::spawn(terminal::keep());
+    tokio::spawn(sensing::keep());
     tokio::spawn(windows::keep());
     loop {
         // The daemon may be starting, stopping or being updated.

@@ -22,6 +22,7 @@ Use murmur each day:
 
 - [The shared clipboard](clipboard.md): copy here, paste there
 - [The window, the page and your phone](screens.md): and notifications
+- [Sounds](sounds.md): which machine plays, quiet times, and what you hear
 - [Several rooms, and working with other people](rooms.md)
 
 Look after it:

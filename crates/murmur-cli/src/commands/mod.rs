@@ -43,6 +43,7 @@ mod send;
 mod service;
 pub(crate) mod settings;
 mod setup;
+mod sounds;
 mod ssh;
 mod starting;
 mod status;
@@ -140,6 +141,10 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Storage { on, command } => {
             there::set(env, on.on).await?;
             storage::run(env, command).await
+        }
+        Command::Sounds { on, command } => {
+            there::set(env, on.on).await?;
+            sounds::run(env, command).await
         }
         Command::Service { command } => service::run(env, command).await,
         Command::Fix(args) => fix::run(env, args).await,

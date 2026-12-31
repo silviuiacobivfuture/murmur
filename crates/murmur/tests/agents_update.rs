@@ -14,6 +14,7 @@ fn an_agent_does_not_update() {
         command.env("CLAUDECODE", "1").env("HOME", home.path());
         command.env("XDG_DATA_HOME", home.path().join("data"));
         command.env("MURMUR_SOCKET", home.path().join("daemon.sock"));
+        command.env("MURMUR_SILENT", "1");
         let output = command.output().unwrap();
         assert!(!output.status.success(), "{arguments:?}");
         String::from_utf8(output.stderr).unwrap()

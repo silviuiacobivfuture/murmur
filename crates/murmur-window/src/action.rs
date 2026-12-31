@@ -12,6 +12,7 @@ use crate::{
     moving::request::Moved,
     outbox::Change,
     router::Routing,
+    sounds::Sounding,
     starting::Starting,
     text,
     texts::Telling,
@@ -56,6 +57,7 @@ pub enum Action {
     Web(bool),
     Popups(Popups),
     FastSending(bool),
+    Sounds(Sounding),
     /// Of what this machine keeps.
     Limits,
     /// What the Human does to a task. `None` for a new one.
@@ -168,6 +170,7 @@ impl Action {
             Self::ContinuePaste => "The paste did not continue".into(),
             Self::ForgetPaste => "The interrupted paste is still kept".into(),
             Self::Popups(_) => "The notifications are unchanged".into(),
+            Self::Sounds(sounding) => sounding.failed(),
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
             Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
@@ -248,6 +251,7 @@ impl Action {
             Self::ContinuePaste => "The paste continues".into(),
             Self::ForgetPaste => "Gave up the interrupted paste".into(),
             Self::Popups(popups) => format!("Notifications: {popups}"),
+            Self::Sounds(sounding) => sounding.succeeded(),
             Self::FastSending(true) => "Faster sending is on".into(),
             Self::FastSending(false) => "Faster sending is off".into(),
             Self::Limits => "Storage limits changed".into(),

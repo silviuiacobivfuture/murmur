@@ -56,6 +56,7 @@ mod route;
 mod serve;
 mod shared;
 mod slots;
+mod sounds;
 mod ssh;
 mod start;
 mod status;
@@ -73,7 +74,7 @@ pub use clipboard::ClipboardError;
 pub use control::Program;
 pub use error::{
     ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError, RoleError,
-    RouteError, StartError, WorkError,
+    RouteError, SoundError, StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;
@@ -83,6 +84,7 @@ pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
+pub use sounds::Speaker;
 pub use start::{FindClaude, NOT_INHERITED, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

@@ -4,6 +4,7 @@
 mod aside;
 mod context;
 mod groups;
+mod history;
 mod humans;
 mod levels;
 mod login;
@@ -12,6 +13,7 @@ mod on;
 mod plane;
 mod roles;
 mod room;
+mod sounds;
 mod ssh;
 mod starting;
 mod tasks;
@@ -24,6 +26,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
+pub use history::*;
 pub use humans::*;
 pub use levels::{CheckWord, LevelWord};
 pub use login::*;
@@ -32,6 +35,7 @@ pub use on::On;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
+pub use sounds::*;
 pub use ssh::*;
 pub use starting::*;
 pub use tasks::*;
@@ -216,6 +220,14 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Storage>,
     },
+    /// Hear when an agent needs you, on the one machine that you use
+    #[command(after_help = SOUNDS)]
+    Sounds {
+        #[command(flatten)]
+        on: On,
+        #[command(subcommand)]
+        command: Option<Sounds>,
+    },
     /// Run murmur in the background and start it at login
     Service {
         #[command(subcommand)]
@@ -361,35 +373,4 @@ pub enum AskFirst {
     Always,
     /// Only if murmur is not sure
     Unsure,
-}
-
-#[derive(Debug, Args)]
-pub struct Inbox {
-    /// Only messages for this agent
-    pub agent: Option<String>,
-    /// Include messages that were already delivered, rejected or expired
-    #[arg(long, short)]
-    pub all: bool,
-    #[command(flatten)]
-    pub limit: Limit,
-}
-
-#[derive(Debug, Args)]
-pub struct Limit {
-    /// Show at most this many
-    #[arg(long, short = 'n', default_value_t = 20, value_name = "COUNT",
-          value_parser = clap::value_parser!(u16).range(1..=1000))]
-    pub limit: u16,
-}
-
-#[derive(Debug, Args)]
-pub struct History {
-    #[command(flatten)]
-    pub limit: Limit,
-    /// Continue from an earlier page, as printed at its end
-    #[arg(long, value_name = "POSITION")]
-    pub before: Option<String>,
-    /// Show long texts in full
-    #[arg(long)]
-    pub full: bool,
 }

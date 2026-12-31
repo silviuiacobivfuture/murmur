@@ -16,7 +16,7 @@ use eframe::egui::{
 use image::imageops;
 use murmur_proto::{
     Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, RoomAsk,
-    RouteAsk, Storage, TemplateInfo,
+    RouteAsk, SoundAsk, SoundReply, SoundState, Storage, TemplateInfo,
 };
 
 use crate::{link::Link, text};
@@ -55,6 +55,7 @@ enum Asked {
     Projects,
     Defaults,
     Router,
+    Sounds,
 }
 
 #[derive(Default)]
@@ -69,6 +70,7 @@ pub struct Loaded {
     defaults: Slot<Defaults>,
     /// Whether the Human always chooses who gets a message.
     router: Slot<bool>,
+    sounds: Slot<SoundState>,
 }
 
 /// Whether new rooms can begin with a password and a PIN of this machine.
@@ -209,6 +211,14 @@ impl Loaded {
         self.router.get()
     }
 
+    pub fn want_sounds(&self) {
+        self.sounds.is_wanted.set(true);
+    }
+
+    pub fn sounds(&self) -> Option<&Result<SoundState, Failure>> {
+        self.sounds.get()
+    }
+
     /// Called after each frame. What does not fit now is wanted again by the
     /// next one, which every answer causes.
     pub fn ask(&mut self, link: &mut Link) {
@@ -247,6 +257,11 @@ impl Loaded {
                 self.router.is_wanted.take(),
                 Asked::Router,
                 Request::Route(RouteAsk::Show),
+            ),
+            (
+                self.sounds.is_wanted.take(),
+                Asked::Sounds,
+                Request::Sounds(SoundAsk::Show),
             ),
         ];
         for (is_wanted, what, request) in wanted {
@@ -296,6 +311,10 @@ impl Loaded {
             })),
             Some(Asked::Router) => self.router.set(result.map(|reply| match reply {
                 Reply::Router { always_ask } => Some(always_ask),
+                _ => None,
+            })),
+            Some(Asked::Sounds) => self.sounds.set(result.map(|reply| match reply {
+                Reply::Sounds(SoundReply::State(state)) => Some(*state),
                 _ => None,
             })),
             Some(Asked::Defaults) => self.defaults.set(result.map(|reply| match reply {

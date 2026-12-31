@@ -26,6 +26,8 @@ pub enum Tool {
     Tailscale,
     Claude,
     Notifications,
+    /// Something that plays a sound file.
+    Player,
 }
 
 /// The system, as far as install commands and support depend on it.
@@ -92,6 +94,15 @@ impl Host {
                 Packages::Unknown => "install dunst with your package manager",
             },
             (_, Tool::Notifications) => "not available on this system",
+            (Os::Linux(packages), Tool::Player) => match packages {
+                Packages::Apt => "sudo apt install pipewire-bin",
+                Packages::Dnf => "sudo dnf install pipewire-utils",
+                Packages::Pacman => "sudo pacman -S pipewire",
+                Packages::Zypper => "sudo zypper install pipewire-tools",
+                Packages::Nix => "set services.pipewire.enable = true in your configuration",
+                Packages::Unknown => "install pipewire or alsa-utils with your package manager",
+            },
+            (_, Tool::Player) => "repair the system, which has a player of its own",
         }
         .into()
     }

@@ -6,8 +6,8 @@ mod support;
 
 use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
-use murmur_core::Popups;
-use murmur_proto::Request;
+use murmur_core::{Popups, Sound};
+use murmur_proto::{Request, SoundAsk, SoundChange, SoundKind};
 use support::{State, data, look, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
@@ -347,4 +347,51 @@ fn notifications_are_chosen_in_the_settings() {
     stage.click("With buttons");
     let is_set = |request: &Request| matches!(request, Request::SetPopups { popups } if *popups == Popups::Buttons);
     assert_eq!(count(&stage, is_set), 1);
+}
+
+fn sound(stage: &Stage, wanted: &SoundAsk) -> usize {
+    count(stage, |request| *request == Request::Sounds(wanted.clone()))
+}
+
+#[test]
+fn sounds_are_set_for_all_machines_and_the_volume_for_one() {
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
+    stage.view("Settings");
+    stage.wait_for("The next sound plays on");
+    let set = |change| SoundAsk::Set { change };
+    stage.click_on("Work is done: No sound");
+    stage.click("Done");
+    let done = set(SoundChange::Kind {
+        kind: SoundKind::Done,
+        sound: Some(Sound::Done),
+    });
+    assert_eq!(sound(&stage, &done), 1);
+    stage.wait_for("Work is done: Done");
+    stage.click_on("Volume on desk: Medium");
+    stage.click("Low");
+    assert_eq!(sound(&stage, &SoundAsk::Volume { volume: 30 }), 1);
+    stage.wait_for("Volume on desk: Low");
+    stage.click("Play a sound on desk");
+    assert_eq!(sound(&stage, &SoundAsk::Test { sound: None }), 1);
+    stage.click("No sound while I look at murmur");
+    let look = set(SoundChange::NotInFront { on: true });
+    assert_eq!(sound(&stage, &look), 1);
+}
+
+#[test]
+fn the_palette_pauses_sounds_and_the_settings_end_it() {
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
+    stage.ctrl(Key::K);
+    stage.write("Pause sounds");
+    stage.key(Key::Enter);
+    let paused = |request: &Request| {
+        matches!(request, Request::Sounds(SoundAsk::Set { change: SoundChange::Pause { until } }) if *until > 0)
+    };
+    assert_eq!(count(&stage, paused), 1);
+    stage.view("Settings");
+    stage.wait_for("Paused until");
+    stage.click("End the pause");
+    let ends = SoundChange::Pause { until: 0 };
+    assert_eq!(sound(&stage, &SoundAsk::Set { change: ends }), 1);
+    stage.wait_for("The next sound plays on");
 }

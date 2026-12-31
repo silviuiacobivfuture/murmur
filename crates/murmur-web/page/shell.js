@@ -58,7 +58,7 @@ function loadFor(view) {
 // `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks and
 // Plane, see `extra.rs`, starting agents and their subagents, see `agents.rs`, the texts for
 // agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. Each puts
-// its parts into `made`, by their names.
+// its parts into `made`, by their names. Sounds are in `sounds.rs`.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
@@ -68,6 +68,7 @@ const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
+const soundScript = laterScript('/sounds.js');
 
 function loadScript(script) {
   script.failure = null;

@@ -15,7 +15,7 @@ use crate::{
     hub::{Active, now},
     invite, join, login, main_role, messages, nets, own, phones, preview, route,
     shared::{self, POPUPS},
-    ssh, start,
+    sounds, ssh, start,
     status::status,
     subagents,
     tasks::turns,
@@ -336,6 +336,7 @@ pub(crate) async fn handle(
             hub.changed();
             Reply::Done
         }
+        Request::Sounds(ask) => sounds::handle(house, ask, &by).await?,
         Request::SetFastSending { enabled } => {
             upkeep::set_fast_sending(house, enabled)?;
             return Ok((Reply::Done, After::Reconnect));

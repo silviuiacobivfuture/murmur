@@ -30,7 +30,9 @@ use crate::{
     reads::Reads,
     results::Pending,
     router::Router,
-    shell, text,
+    shell,
+    sounds::Presence,
+    text,
     texts::Texts,
     theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
@@ -73,6 +75,7 @@ pub struct App {
     pub(crate) options: Options,
     pub(crate) talk: Talk,
     pub(crate) router: Router,
+    pub(crate) presence: Presence,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
     pub(crate) board: Board,
@@ -133,6 +136,7 @@ impl App {
             options,
             talk,
             router,
+            presence: Presence::default(),
             clips: Clips::default(),
             work: Work::default(),
             board: Board::default(),
@@ -252,6 +256,7 @@ impl App {
     pub fn ui(&mut self, ui: &mut Ui) {
         self.update(ui.ctx());
         self.note_input(ui.ctx());
+        self.tell_presence(ui.ctx());
         self.watch_drag(ui.ctx());
         self.watch_moving(ui.ctx());
         let already_open = self.overlay.is_some();

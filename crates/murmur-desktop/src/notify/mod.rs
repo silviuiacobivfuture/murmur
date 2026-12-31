@@ -131,7 +131,8 @@ impl Notifier {
             Activity::StatusChanged
             | Activity::HistoryChanged
             | Activity::ContinuePaste
-            | Activity::OpenSsh { .. } => Ok(Vec::new()),
+            | Activity::OpenSsh { .. }
+            | Activity::Sound { .. } => Ok(Vec::new()),
             Activity::Moved(transfer) => {
                 if self.cursor.covers(transfer.what)
                     && !self.is_paused()

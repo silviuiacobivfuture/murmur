@@ -10,12 +10,12 @@ use std::{
 };
 
 use murmur_core::{Address, Popups};
-use murmur_proto::{Ask, EntryId, Event, Item, Status};
+use murmur_proto::{Ask, DIALOG_MILLIS, EntryId, Event, Item, Status};
 
 use super::{Notice, Notifier, Subject, Titles, notice::MAX_PREVIEW};
 use crate::text::one_line;
 
-const DELAY: Duration = Duration::from_secs(10);
+const DELAY: Duration = Duration::from_millis(DIALOG_MILLIS);
 
 /// Open dialogs of all rooms.
 #[derive(Default)]

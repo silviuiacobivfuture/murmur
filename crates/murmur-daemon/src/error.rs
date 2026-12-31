@@ -6,6 +6,7 @@ mod machine;
 mod own;
 mod role;
 mod route;
+mod sound;
 mod start;
 mod work;
 
@@ -24,7 +25,8 @@ use murmur_web::WebError;
 
 pub use self::{
     control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
-    own::OwnError, role::RoleError, route::RouteError, start::StartError, work::WorkError,
+    own::OwnError, role::RoleError, route::RouteError, sound::SoundError, start::StartError,
+    work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -64,6 +66,7 @@ pub enum DaemonError {
     Route(RouteError),
     Help(HelpError),
     Start(StartError),
+    Sound(SoundError),
     Ssh(SshProblem),
     Proof(ProofProblem),
     Dialog(DialogError),
@@ -145,6 +148,7 @@ wrap!(
     Own(OwnError),
     Login(LoginError),
     Route(RouteError),
+    Sound(SoundError),
     Start(StartError),
     Ssh(SshProblem),
     Proof(ProofProblem),

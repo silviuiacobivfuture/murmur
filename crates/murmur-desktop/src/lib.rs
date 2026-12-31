@@ -13,6 +13,7 @@ mod files;
 pub mod hotkeys;
 pub mod i3;
 pub mod notify;
+pub mod sound;
 mod text;
 #[cfg(target_os = "linux")]
 mod x11;

@@ -91,6 +91,7 @@ impl Desk {
             .env("HOME", home)
             .env("XDG_DATA_HOME", home.join("data"))
             .env("MURMUR_SOCKET", self.socket())
+            .env("MURMUR_SILENT", "1")
             .env("PATH", format!("{}:/usr/bin:/bin", home.display()))
             .current_dir(home)
             .stdin(Stdio::piped())

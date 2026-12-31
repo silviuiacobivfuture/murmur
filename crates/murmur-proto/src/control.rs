@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Area, ArrangeAsk, DefaultsAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange, Nets,
-    Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, StartFolders, Storage,
-    UpdateAsk, room::is_false,
+    Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, SoundAsk, StartFolders,
+    Storage, UpdateAsk, room::is_false,
 };
 
 /// How long another network is tried before the machine goes back by itself.
@@ -208,10 +208,12 @@ impl Request {
             | Self::Nets
             | Self::Defaults(DefaultsAsk::Show)
             | Self::Route(RouteAsk::Show)
+            | Self::Sounds(SoundAsk::Show)
             | Self::Local(LocalAsk::Look | LocalAsk::Check) => ControlKind::Reads,
             Self::SetLimits { .. }
             | Self::SetFileLimits { .. }
             | Self::SetPopups { .. }
+            | Self::Sounds(SoundAsk::Volume { .. })
             | Self::SetFastSending { .. }
             | Self::Updates(UpdateAsk::Look { .. })
             | Self::Route(RouteAsk::Set { .. })
@@ -223,6 +225,7 @@ impl Request {
             // It names Claudes and folders, so it is more than a look.
             | Self::Arrange(ArrangeAsk::FindClaudes)
             | Self::EnableAgent { .. }
+            | Self::Sounds(SoundAsk::Test { .. })
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
             | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects)

@@ -34,7 +34,7 @@ use crate::{
     profile::Profile,
     route,
     serve::Config,
-    start, takeover, tasks, trust, upkeep, web, work,
+    sounds, start, takeover, tasks, trust, upkeep, web, work,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -87,6 +87,7 @@ pub(crate) struct House {
     pub(crate) own: Own,
     /// Where the Human is logged in.
     pub(crate) login: Logins,
+    pub(crate) sounds: sounds::State,
     tasks: Mutex<JoinSet<()>>,
 }
 
@@ -132,6 +133,7 @@ impl House {
             reopen: Notify::new(),
             own: Own::default(),
             login: Logins::new(config.find_place.clone()),
+            sounds: sounds::State::new(config.speaker.clone()),
             tasks: Mutex::default(),
         });
         house.fleet.belongs_to(&house);
@@ -166,6 +168,7 @@ impl House {
         house.spawn(machine::run(house.clone()));
         house.spawn(work::follow(house.clone()));
         house.spawn(own::run(house.clone()));
+        house.spawn(sounds::run(house.clone()));
         Ok(house)
     }
 

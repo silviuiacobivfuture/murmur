@@ -2,7 +2,7 @@
 
 use std::{net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdict};
+use murmur_core::{Address, Label, MachineId, Popups, Resolved, Sound, Timestamp, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
@@ -10,9 +10,9 @@ use crate::{
     Event, Facts, Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted,
     Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reason, Release, RemovedTalk,
-    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply,
-    Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice, Versions,
-    Visit, WaitingChange, WorkPage, room::is_false,
+    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SoundReply, SshAccess, SshInfo,
+    StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice,
+    Versions, Visit, WaitingChange, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +160,7 @@ pub enum Reply {
     Local(LocalReply),
     /// Answers `Login`.
     Login(LoginReply),
+    Sounds(SoundReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +297,15 @@ pub enum Activity {
     },
     /// A background task failed.
     Problem(Failure),
+    /// The page with this name plays a sound, and says so with `SoundAsk::Played`. Only for
+    /// clients that read 4.
+    Sound {
+        place: String,
+        id: u64,
+        sound: Sound,
+        /// A little quieter than usual.
+        quiet: bool,
+    },
 }
 
 /// A room on another machine that can be joined.

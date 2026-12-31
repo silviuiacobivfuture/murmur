@@ -12,6 +12,7 @@ use crate::{
     agents, chat, context, extra, herdr, inside, machines, map, more,
     respond::{Response, bytes, cached},
     short::{short_style, without_comments},
+    sounds,
     squeeze::Lasting,
 };
 
@@ -138,6 +139,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &context::SERVED,
         &context::SERVED_STYLE,
         &map::SERVED,
+        &sounds::SERVED,
         &map::SERVED_STYLE,
     ] {
         all.update(part.as_bytes());
@@ -166,7 +168,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 21] = [
+static LASTING: [(&str, Part); 22] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -201,6 +203,10 @@ static LASTING: [(&str, Part); 21] = [
     (
         "/map.css",
         Part::new(|| Lasting::new(map::SERVED_STYLE.as_bytes())),
+    ),
+    (
+        "/sounds.js",
+        Part::new(|| Lasting::new(sounds::SERVED.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
     (
@@ -277,6 +283,7 @@ fn whole(path: &str) -> Option<Response> {
         "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/map.js" => bytes("text/javascript; charset=utf-8", map::SERVED.as_str()),
         "/map.css" => bytes("text/css; charset=utf-8", map::SERVED_STYLE.as_str()),
+        "/sounds.js" => bytes("text/javascript; charset=utf-8", sounds::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -286,7 +293,7 @@ fn whole(path: &str) -> Option<Response> {
             "application/manifest+json",
             include_str!("../page/manifest.webmanifest"),
         ),
-        _ => return None,
+        _ => return sounds::wav(path).map(|wav| bytes("audio/wav", wav)),
     })
 }
 
@@ -373,7 +380,7 @@ mod tests {
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own, or none yet.
-        let apart = ["agents", "app", "chat", "context", "herdr", "more", "room"]
+        let apart = ["agents", "app", "chat", "context", "herdr", "more", "room", "sounds"]
             .map(|name| folder.join(name));
         let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
         let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];

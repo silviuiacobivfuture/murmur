@@ -69,6 +69,8 @@ mod setup;
 mod groups;
 mod guide;
 #[cfg(unix)]
+mod sounds;
+#[cfg(unix)]
 mod ssh;
 #[cfg(unix)]
 mod ssh_commands;

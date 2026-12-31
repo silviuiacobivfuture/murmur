@@ -62,7 +62,7 @@ fn about(app: &App, id: &str) -> Option<String> {
     let about = match id {
         "guide" => "What is done, and what is left until your room works.".into(),
         "window" => format!("For this window on {own} only."),
-        "popups" => format!("For {own}: how it tells you that an agent needs you."),
+        "popups" => "How murmur tells you that an agent needs you.".into(),
         "web" => {
             format!("For {own}. Check on your agents from a phone in the same tailnet.")
         }
@@ -81,7 +81,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
     match id {
         "guide" => super::guide::setting(app, ui),
         "window" => window(app, ui),
-        "popups" => super::popups::show(app, ui, status.popups),
+        "popups" => {
+            super::popups::show(app, ui, status.popups);
+            super::sounds::show(app, ui);
+        }
         "web" => super::mobile::show(app, ui, status),
         "texts" => {
             let about = "All of your agents read it, in all of your rooms.";

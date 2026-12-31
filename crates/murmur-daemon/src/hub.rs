@@ -323,6 +323,9 @@ impl Hub {
     }
 
     pub(crate) fn tell(&self, activity: Activity) {
+        if let Some(house) = self.fleet.house() {
+            house.sounds.note(&activity);
+        }
         // Fails only when nobody is listening.
         let _ = self.activity.send(activity);
     }

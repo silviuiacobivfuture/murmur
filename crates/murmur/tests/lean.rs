@@ -17,6 +17,7 @@ fn a_program_for_claude_starts_no_threads_that_it_does_not_need() {
         .env("HOME", folder.path())
         .env("XDG_RUNTIME_DIR", folder.path())
         .env("MURMUR_SOCKET", folder.path().join("none.sock"))
+        .env("MURMUR_SILENT", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

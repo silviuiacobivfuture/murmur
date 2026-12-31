@@ -11,6 +11,7 @@ use std::{
     time::Duration,
 };
 
+use murmur_daemon::Speaker;
 use tokio::{
     net::UdpSocket,
     sync::mpsc,
@@ -99,6 +100,11 @@ impl Wire {
         let (one, other) = (self.newest(one).port(), self.newest(other).port());
         let mut cut = self.cut.lock().unwrap();
         cut.extend([(one, other), (other, one)]);
+    }
+
+    /// Everything passes between all machines again.
+    pub fn heal(&self) {
+        self.cut.lock().unwrap().clear();
     }
 
     /// An address that leads to `target` through this wire.
@@ -216,11 +222,29 @@ impl Wire {
 
     /// Machines `m0`, `m1` and so on, all connected to each other.
     pub async fn fleet(self: &Arc<Self>, count: usize) -> Vec<Machine> {
-        let first = self.machine().await;
+        self.fleet_with(count, |_| None).await
+    }
+
+    /// As `fleet`, with what plays the sounds on each.
+    pub async fn fleet_with(
+        self: &Arc<Self>,
+        count: usize,
+        speaker: impl Fn(usize) -> Option<Speaker>,
+    ) -> Vec<Machine> {
+        let new = async |index| {
+            let mut machine = self.machine().await;
+            if let Some(speaker) = speaker(index) {
+                machine.stop().await;
+                machine.speaker = Some(speaker);
+                machine.resume().await;
+            }
+            machine
+        };
+        let first = new(0).await;
         first.create("m0").await;
         let mut fleet = vec![first];
         for index in 1..count {
-            let new = self.machine().await;
+            let new = new(index).await;
             let through = self.to(self.newest(&fleet[0])).await;
             let name = format!("m{index}");
             new.join_at(through, &name, PASSWORD).await.unwrap();

@@ -58,6 +58,7 @@ mod server;
 mod short;
 mod signature;
 mod signpost;
+mod sounds;
 mod squeeze;
 mod unlocked;
 mod upload;

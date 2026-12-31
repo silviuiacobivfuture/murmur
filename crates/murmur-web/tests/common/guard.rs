@@ -2,7 +2,10 @@
 
 use murmur_proto::{DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, StartAsk, TaskAsk};
 
-use super::{World, answer, nets};
+use super::{
+    World, answer, nets,
+    starts::{self, sounds},
+};
 
 /// What the real daemon gives its own page instead of the PIN.
 pub const PASS: &str = "pass-of-the-page";
@@ -52,6 +55,9 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Start(StartAsk::Allow { .. } | StartAsk::Wish { .. })
         | Request::SaveFile { .. } => answer(request, world),
         Request::Context(ask) if super::starts::texts::is_open(ask) => answer(request, world),
+        Request::Sounds(ask) if sounds::is_open(ask) => {
+            starts::answer(&mut world.starting, &mut world.status, request)
+        }
         // The daemon asks for the murmur password instead.
         Request::ResetPin { password, .. } if password.0 != nets::PASSWORD => {
             refused("pair.rejected", "that is not the password")
@@ -62,12 +68,19 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         }
         Request::ChangeNets { .. } => answer(request, world),
         _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
+        Request::Sounds(_) => {
+            world.asked.push(request.clone());
+            starts::answer(&mut world.starting, &mut world.status, request)
+        }
         _ => super::map::answer(request, world).unwrap_or_else(|| answer(request, world)),
     }
 }
 
 /// Whether pages have to load the state again afterwards.
 pub fn changes(request: &Request) -> bool {
+    if let Request::Sounds(ask) = request {
+        return !sounds::is_open(ask);
+    }
     !matches!(
         request,
         Request::Status

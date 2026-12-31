@@ -20,6 +20,7 @@ use crate::{
     link,
     news::Checker,
     slots::Slots,
+    sounds::Speaker,
 };
 
 /// Time for a stranger to complete everything it may do. Joining includes stretching the
@@ -63,6 +64,8 @@ pub struct Config {
     pub find_place: Option<FindPlace>,
     /// Does what only the program around the daemon can do. `None` where it is alone.
     pub program: Option<Program>,
+    /// Plays sounds. `None` where nothing can.
+    pub speaker: Option<Speaker>,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.

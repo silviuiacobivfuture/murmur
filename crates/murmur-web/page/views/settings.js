@@ -9,7 +9,7 @@ function settingsView() {
     sections('settings', 'the settings', [
       ['guide', 'CHECKS', GUIDE, () => lateView(lazy, 'guideSettings'), undefined, 'What is done, and what is left until your room works.'],
       ['page', 'SUN', 'This page', pageSettings, undefined, 'For this browser only.'],
-      ['popups', 'BELL_RINGING', 'Notifications', () => lateView(lazy, 'popupSettings', status.popups), undefined, `For ${own}: how it tells you that an agent needs you.`],
+      ['popups', 'BELL_RINGING', 'Notifications', () => [lateView(lazy, 'popupSettings', status.popups), lateView(soundScript, 'soundSettings')], undefined, 'How murmur tells you that an agent needs you.'],
       ['web', 'DEVICE_MOBILE', 'Web page', () => mobileSettings(status), undefined, `For ${own}. Check on your agents from a phone in the same tailnet.`],
       ['texts', 'FILE', 'Text for all agents', () => setting('How your agents work', 'All of your agents read it, in all of your rooms.', button('Open the text', () => openText('global'))), undefined, 'What each of your agents has to know.'],
       ['plane', 'CHECK_SQUARE', 'Tasks and Plane', planeSettings, undefined, 'For all of your rooms: what your agents work on, in a list that you see too.'],

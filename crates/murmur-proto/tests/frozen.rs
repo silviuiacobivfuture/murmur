@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use murmur_proto::{
     AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
     DefaultsAsk, Event, Facts, Invitation, LocalAsk, LoginAsk, MessageAsk, OldChange, Packed,
-    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, SshAsk, StartAsk, SubagentAsk, TaskAct,
+    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAct,
     TaskAsk, TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -156,6 +156,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
     assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
+    assert_eq!(kinds::<SoundAsk>(unknown), asks("sounds"));
     assert_eq!(kinds::<ContextAsk>(unknown), asks("context"));
     assert_eq!(kinds::<AppAsk>(unknown), asks("app"));
     assert_eq!(kinds::<SubagentAsk>(unknown), asks("subagents"));

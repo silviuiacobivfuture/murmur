@@ -3,7 +3,7 @@
 use murmur_core::Policy;
 use murmur_proto::{
     ChangeAsk, ControlAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk,
-    Secret, Sender, StartAsk, TaskAsk, UpdateAsk,
+    Secret, Sender, SoundAsk, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// The murmur password. Without one nobody has to log in.
@@ -89,6 +89,9 @@ pub fn protected(request: &Request) -> bool {
             | Request::Change(ChangeAsk::Answer { allow: true, .. })
             | Request::CreateRoom { .. }
             | Request::Leave
+            | Request::Sounds(
+                SoundAsk::Set { .. } | SoundAsk::Volume { .. } | SoundAsk::Test { .. }
+            )
             | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
             | Request::Update { .. }
             | Request::Plane(_)

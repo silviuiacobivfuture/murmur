@@ -34,6 +34,7 @@ pub mod asking;
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;
+pub mod ears;
 pub mod https;
 pub mod inbox;
 pub mod liar;
@@ -70,6 +71,8 @@ pub struct Machine {
     pub news: Option<Checker>,
     /// Only tests about its part have a stand-in for the program.
     pub program: Option<murmur_daemon::Program>,
+    /// Only tests about sounds have a stand-in for the player.
+    pub speaker: Option<murmur_daemon::Speaker>,
     /// Where its clients sit: in one terminal, except in tests about that.
     pub place: Arc<Mutex<Place>>,
     /// Not at all, since most tests want to see where a PIN is asked for.
@@ -115,6 +118,7 @@ impl Machine {
             version: VERSION.into(),
             news: None,
             program: None,
+            speaker: None,
             place: Arc::new(Mutex::new(Place::Terminal("tests".into()))),
             pin_kept: Duration::ZERO,
             as_own: false,
@@ -161,6 +165,7 @@ impl Machine {
             version: self.version.clone(),
             news: self.news.clone(),
             program: self.program.clone(),
+            speaker: self.speaker.clone(),
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;
