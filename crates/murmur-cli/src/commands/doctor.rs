@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, PlaneInfo, Status};
 
-use super::{Outcome, background, network, success, versions};
+use super::{Outcome, background, keys, network, success, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -71,6 +71,8 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
     };
     checks.push(daemon(&status));
     checks.push(service(env));
+    let keys = (env.hotkeys)(status.is_ok());
+    checks.extend(keys.iter().flat_map(check::hotkeys));
     if let Ok(status) = &status {
         checks.push(room(status));
         checks.extend(status.problems.iter().map(reported));
@@ -287,6 +289,10 @@ pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, 
                 "Add murmur to Claude Code, so that a session can join with /murmur (murmur \
                  plugin install)?"
             }
+            Repair::Hotkeys => {
+                "Set up the keys to copy and paste between machines (murmur hotkeys install)?"
+            }
+            Repair::ReloadI3 => "Have i3 load the keys of murmur (i3-msg reload)?",
             Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
             Repair::RestartService => "Restart murmur (murmur service restart)?",
             Repair::Tailscale => {
@@ -362,6 +368,11 @@ pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
                 Err(error) => Err(CliError::PluginFailed(error.to_string())),
             }
         }
+        Repair::Hotkeys => {
+            let program = env.service.program.to_string_lossy().into_owned();
+            keys::repair(env, &program, &["hotkeys", "install"])
+        }
+        Repair::ReloadI3 => keys::repair(env, "i3-msg", &["-q", "reload"]),
         Repair::EnableService | Repair::RestartService => {
             let action = if repair == Repair::EnableService {
                 Action::Enable

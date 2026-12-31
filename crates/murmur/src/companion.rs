@@ -55,15 +55,19 @@ pub async fn run(_: ArgMatches) -> Outcome {
     }
 }
 
-/// The system releases the lock if this process crashes.
-fn lock() -> Result<Option<File>, Failure> {
+fn lock_file() -> PathBuf {
     // A socket on Windows is in no folder.
     let beside = if cfg!(windows) {
         crate::settings::path()
     } else {
         murmur_client::default_path()
     };
-    let path = beside.with_file_name("desktop.lock");
+    beside.with_file_name("desktop.lock")
+}
+
+/// The system releases the lock if this process crashes.
+fn lock() -> Result<Option<File>, Failure> {
+    let path = lock_file();
     let failed = |error: std::io::Error| Failure {
         code: "desktop.lock".into(),
         message: format!("{} could not be used", path.display()),
@@ -79,11 +83,21 @@ fn lock() -> Result<Option<File>, Failure> {
         .truncate(false)
         .open(&path)
         .map_err(failed)?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(failed(error)),
+    // `is_running` may hold it for a moment.
+    for wait in [50, 50, 0] {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(wait)),
+            Err(TryLockError::Error(error)) => return Err(failed(error)),
+        }
     }
+    Ok(None)
+}
+
+/// Whether the desktop part runs, in this desktop session or another one.
+pub fn is_running() -> bool {
+    let file = OpenOptions::new().write(true).open(lock_file());
+    file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
 }
 
 /// Starts another murmur command, as if a hotkey had done it.

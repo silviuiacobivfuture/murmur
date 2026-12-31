@@ -4,6 +4,7 @@
 //! `config.d`, a marked `include` line is added at its end, after a backup.
 //! [`remove`] takes out exactly what was added. Including files needs i3 4.20.
 
+mod loaded;
 mod parse;
 
 use std::{
@@ -15,6 +16,7 @@ use crate::{
     DesktopError, files,
     hotkeys::{Action, Combo, Hotkeys},
 };
+pub use loaded::is_loaded;
 pub use parse::{Binding, Folders};
 
 /// First line of the generated file. It marks the file as murmur's.

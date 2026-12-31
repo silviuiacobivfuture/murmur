@@ -166,7 +166,7 @@ Both show the same: what waits for you, your agents and their work, messages, fi
 settings.
 
 **The window** is for the computer at which you sit. Ctrl+Alt+Shift+M opens and hides it from any
-program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys install`. Escape
+program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys test`. Escape
 closes the window, and F1 shows all keys.
 
 ```
@@ -394,7 +394,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur explain` | Explains an error code |
 | `murmur docs` | Shows the guide in the terminal |
 | `murmur config` | Shows or changes the settings of this machine, such as notifications |
-| `murmur hotkeys` | Shows the hotkeys, or sets them up |
+| `murmur hotkeys` | Shows the hotkeys, tests them, or sets them up |
 | `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
 | `murmur service` | Runs murmur in the background, and starts it at login |
 | `murmur update` | Installs the newest version |

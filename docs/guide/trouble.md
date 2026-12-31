@@ -51,6 +51,19 @@ murmur plugin remove
 murmur plugin install
 ```
 
+## Copy and paste do nothing
+
+Your machine can have other keys than this guide names. Do these steps on both machines:
+
+1. Run `murmur hotkeys` to see the keys. If there are none, run `murmur hotkeys install`.
+2. Run `murmur hotkeys test` and press each key. It says which keys reach murmur, and what to do
+   for the others.
+3. Copy something. Run `murmur copy` in a terminal here, and `murmur paste` on the other machine.
+4. Run `murmur doctor`.
+
+During a stream, Moonlight can take the keys. Then choose other ones with
+`murmur hotkeys install --help`. `murmur docs clipboard` tells you more about each step.
+
 ## The machines do not see each other
 
 1. Run `tailscale status` on both machines. Both must be in the list and online.

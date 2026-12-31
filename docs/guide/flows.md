@@ -516,8 +516,12 @@ I want to copy on one machine and paste on another, so that I do not send files 
 1. Copy as usual. Then press Ctrl+Alt+Shift+C.
 2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
 
+Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
+`murmur hotkeys test` on both machines.
+
 ```
 murmur hotkeys install
+murmur hotkeys test
 murmur copy
 murmur paste
 ```

@@ -88,15 +88,19 @@ fn runtime(arguments: &[String]) -> Builder {
 }
 
 async fn command(arguments: &[String]) -> ExitCode {
+    if hotkeys::test::caught(arguments) {
+        return ExitCode::SUCCESS;
+    }
     show_missed_notices();
     let mut env = Env::real();
     env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
-    if matches!(command, None | Some("doctor" | "setup")) {
+    if matches!(command, None | Some("doctor" | "fix" | "setup")) {
         if let Some(claude) = murmur_agent::find_claude() {
             env.claude = claude.to_string_lossy().into_owned();
         }
         env.has_plugin = murmur_agent::is_plugin_installed();
+        env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
     if code == exit::OK
@@ -115,7 +119,7 @@ fn extras() -> Vec<Extra> {
     let on_error = Arg::new("notify")
         .long("notify")
         .action(ArgAction::SetTrue)
-        .help("Report errors as a notification, for use with hotkeys");
+        .help("Report the result as a notification, for use with hotkeys");
     let words = Arg::new("arguments").num_args(0..);
     vec![
         extra(

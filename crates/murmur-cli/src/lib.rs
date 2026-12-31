@@ -30,7 +30,7 @@ use clap::{ArgMatches, CommandFactory, FromArgMatches, error::ErrorKind};
 use murmur_proto::{Failure, Reply, Request, Status};
 
 pub use ask::Ask;
-pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Level, Port, judge};
+pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Hotkeys, Level, Port, judge};
 pub use commands::{Extras, last_page};
 pub use env::{Env, data_folder};
 pub use error::{CliError, exit};

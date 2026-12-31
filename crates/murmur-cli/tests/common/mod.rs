@@ -172,6 +172,7 @@ impl World {
             wayland: false,
             claude: "claude".into(),
             has_plugin: true,
+            hotkeys: |_| None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(3),

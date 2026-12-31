@@ -1248,3 +1248,8 @@ How they are set depends on the desktop (`murmur_desktop::hotkeys::Place`):
   portal on Wayland, and through the system on macOS, Windows and X11. It starts again
   when the settings change, and leaves in `hotkeys.json` what became of them, so that
   `murmur hotkeys` never claims that keys work which another program holds.
+
+All of them end in the same commands, such as `murmur copy --notify`. `murmur hotkeys test`
+uses this: while it runs, a file `hotkeys-test` with its end time is in the data folder. Those
+commands then add a line to it and do nothing else. So one test covers the whole way of a key
+on every desktop, and a test that was killed ends by itself.

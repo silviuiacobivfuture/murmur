@@ -250,10 +250,14 @@ pub(super) fn paste(paste: &PasteInfo) -> Notice {
 }
 
 pub(super) fn problem(failure: &Failure) -> Notice {
+    let why = one_line(&failure.why, MAX_PREVIEW);
     let fix = one_line(&failure.fix, MAX_PREVIEW);
     Notice {
         title: format!("murmur: {}", one_line(&failure.message, MAX_PREVIEW)),
-        body: format!("Fix: {fix}"),
+        body: match why.is_empty() {
+            true => format!("Fix: {fix}"),
+            false => format!("{why}. Fix: {fix}"),
+        },
         approval: None,
         asks: false,
     }

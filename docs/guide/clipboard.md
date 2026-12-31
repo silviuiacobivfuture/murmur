@@ -65,6 +65,10 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 | Ctrl+Alt+Shift+V | Get what you copied last |
 | Ctrl+Alt+Shift+M | Open murmur, or hide it again |
 
+These are the usual keys. **Your machine can have other keys: run `murmur hotkeys`.** Each machine
+has its own, so run it on both. If yours are not the usual keys, it also shows the command that
+sets those.
+
 On a Mac, Alt is the Option key. If another program already uses one of these keys, murmur tells
 you and does not change that key. You can choose other keys at any time, with `--copy`, `--add`,
 `--paste` and `--window`:
@@ -73,11 +77,13 @@ you and does not change that key. You can choose other keys at any time, with `-
 murmur hotkeys install --copy Super+Shift+C --paste Super+Shift+V --window F9
 murmur hotkeys install --dry-run
 murmur hotkeys
+murmur hotkeys test
 murmur hotkeys remove
 ```
 
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.
+- `test` shows which keys reach murmur. It copies and pastes nothing.
 - `remove` takes out all that murmur set up.
 
 | System | Where the keys are kept |
@@ -91,7 +97,26 @@ murmur hotkeys remove
 
 Some desktops have none of these ways. There, open the settings of the desktop and set a key for
 each of these commands: `murmur copy --notify`, `murmur copy --add --notify`,
-`murmur paste --notify` and `murmur ui --toggle`.
+`murmur paste --notify` and `murmur ui --toggle --notify`.
+
+After each key, a notification says what happened. It shows how much you shared, such as "Shared:
+text, 24 characters", and never the content. If a key fails, the notification says why and what to
+do. `murmur config set notifications off` hides the notifications, but not the errors.
+
+## Copy and paste do nothing
+
+Do these steps on both machines, because each one has its own keys:
+
+1. See the keys of this machine: run `murmur hotkeys`.
+2. Test the keys: run `murmur hotkeys test`, then press each key. If a key does not arrive, the
+   test shows the likely causes, with a step for each.
+3. Copy something as usual. Then run `murmur copy` in a terminal on the first machine, and
+   `murmur paste` on the other one. If one fails, it says why.
+4. Run `murmur doctor`. It checks the keys, the background service and the connection. `murmur fix`
+   repairs what it can.
+
+If the keys fail and the commands work, the problem is only in the keys. If the commands fail too,
+the keys are not the cause.
 
 ## Share without the clipboard
 

@@ -13,6 +13,7 @@ mod files;
 mod fix;
 mod history;
 mod humans;
+mod keys;
 mod leading;
 mod live;
 mod look;

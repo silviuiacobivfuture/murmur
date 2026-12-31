@@ -28,6 +28,16 @@ pub(super) fn are_installed() -> bool {
     plan(&Hotkeys::default()).is_ok_and(|plan| plan.file.exists())
 }
 
+/// Whether the i3 that runs uses them. `None` if it does not say.
+pub(super) fn are_loaded() -> Option<bool> {
+    let config = Folders::current()?.i3_config().ok()?;
+    let asked = Process::new("i3-msg")
+        .args(["-r", "-t", "get_config"])
+        .output();
+    let answer = asked.ok().filter(|output| output.status.success())?;
+    i3::is_loaded(&config, &answer.stdout)
+}
+
 pub(super) fn apply(hotkeys: &Hotkeys) -> Result<(), Failure> {
     let changes = i3::apply(&plan(hotkeys)?).map_err(|error| failure(&error))?;
     report(&changes);
