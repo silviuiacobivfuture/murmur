@@ -14,7 +14,7 @@ use crate::{
     guard::{self, blocking},
     house::{House, Room},
     hub::{Active, Hub, now},
-    login::Compared,
+    login::{Compared, LoginError},
     own,
     profile::{DEFAULTS, Profile},
     web,
@@ -235,7 +235,11 @@ fn check_first(house: &House, hub: &Hub, by: &By) -> Result<(), DaemonError> {
             .into()),
         };
     }
-    Ok(())
+    // No PIN shows it. A program that a Claude left would else choose that of later rooms.
+    match house.own.group().is_none() || by.is_in || by.is_page {
+        true => Ok(()),
+        false => Err(LoginError::Needed.into()),
+    }
 }
 
 /// What a new room is protected with, as rooms keep it.
