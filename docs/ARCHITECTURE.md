@@ -107,7 +107,7 @@ rooms each one is in. To be in the group opens no room.
 | A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`). If the new machine has a password, `current` has to be it, since the other one replaces it |
 | Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
 | A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
-| Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
+| Machines from before the group | Two machines in a room of the same Human tell a mark of their verifier. If it is the same, one asks with `PeerOwn::TakeIn` for a place in the other group. The mark is no proof, since each machine of the room hears it. So each one shows a keyed hash that needs the verifier, over this connection, the room and its own key (`own/alike.rs`). Whoever has a machine has the verifier, and the group opens nothing |
 | Two groups with one password | The one with the lower ID stays, and the other one joins it |
 
 **A change** is signed with the key of the old password (`PasswordChange`), so a machine that was off

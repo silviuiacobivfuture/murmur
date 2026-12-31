@@ -57,6 +57,14 @@ pub fn set<T: serde::Serialize>(machine: &Machine, name: &str, value: &T) {
     store(machine).set_setting(name, &bytes).unwrap();
 }
 
+/// The mark of the password of a machine whose daemon has stopped. It tells this to all
+/// machines of the same Human in the room.
+pub fn mark(machine: &Machine) -> [u8; 32] {
+    let bytes = store(machine).setting("verifier").unwrap().unwrap();
+    let (_, verifier): (u64, Vec<u8>) = decode(&bytes).unwrap();
+    *blake3::hash(&verifier).as_bytes()
+}
+
 /// Leaves a password that nobody proved, as 0.6.0 could.
 pub fn set_unproven(machine: &Machine, password: &str) {
     let verifier = murmur_pair::Verifier::create(password).unwrap();

@@ -11,6 +11,7 @@
 //! `told` is what other machines and screens see of all that.
 
 mod adopt;
+mod alike;
 mod enter;
 mod lost;
 pub(crate) mod password;
@@ -267,9 +268,7 @@ pub(crate) async fn answer(
     let group = house.own.group().ok_or(DaemonError::NoRoom)?;
     let is_group = Arc::ptr_eq(&group, hub);
     match ask {
-        PeerOwn::TakeIn { password } if !is_group => {
-            adopt::take_in(&house, hub, peer.id, password).await
-        }
+        PeerOwn::TakeIn { proof } if !is_group => adopt::take_in(&house, hub, peer, proof).await,
         PeerOwn::Enter { room } if is_group => rooms::let_in(&house, room, proven).await,
         PeerOwn::EnterLater { room, ticket } if is_group => {
             rooms::let_in_later(&house, peer.id, room, &ticket).await
