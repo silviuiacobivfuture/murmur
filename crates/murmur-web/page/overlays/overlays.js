@@ -94,7 +94,7 @@ function drawOverlay() {
 
 // The title of a dialog, with its close button.
 const overlayTitle = (title) => h('header', { class: 'line' },
-  grow(h('h2', { id: 'overlay-title', class: 'cut overlay-title' }, title)),
+  grow(h('h2', { id: 'overlay-title', class: 'overlay-title' }, title)),
   iconButton('X', 'Close', closeOverlay, { tip: 'Close (Escape)' }));
 
 // The buttons at the end of a dialog. The last one is the main one.

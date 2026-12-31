@@ -72,7 +72,7 @@ dd, dt { display: block; }
 .strong, .name { font-weight: 600; }
 .heading { font-size: 1.0625rem; font-weight: 630; line-height: 1.35; }
 .title { font-size: 1.625rem; font-weight: 660; line-height: 1.2; letter-spacing: -.01em; }
-.overlay-title { font-size: 1.3125rem; font-weight: 650; line-height: 1.25; }
+.overlay-title { font-size: 1.3125rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .note { color: var(--soft); overflow-wrap: anywhere; }
