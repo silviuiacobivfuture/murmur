@@ -8,6 +8,7 @@ function settingsView() {
     header('Settings', ''),
     sections('settings', 'the settings', [
       ['guide', 'CHECKS', GUIDE, () => lateView(lazy, 'guideSettings'), undefined, 'What is done, and what is left until your room works.'],
+      ['password', 'LOCK', 'Password and machines', () => lateView(ownScript, 'settings'), undefined, 'One password for all your rooms and machines. A room can have a PIN besides.'],
       ['page', 'SUN', 'This page', pageSettings, undefined, 'For this browser only.'],
       ['popups', 'BELL_RINGING', 'Notifications', () => lateView(lazy, 'popupSettings', status.popups), undefined, `For ${own}: how it tells you that an agent needs you.`],
       ['web', 'DEVICE_MOBILE', 'Web page', () => mobileSettings(status), undefined, `For ${own}. Check on your agents from a phone in the same tailnet.`],

@@ -2,9 +2,6 @@
 // page of a room is in the folder room. Only the room that is shown is known in full, so
 // opening one shows it.
 
-// The daemon asks for as many.
-const SHORTEST = 10;
-
 function roomsView() {
   if (state.opened && state.status.room) return lateView(roomScript, 'roomPage');
   const reason = whyNotManage();
@@ -78,12 +75,6 @@ async function findRooms(edit) {
   draw();
 }
 
-// An address with or without its port, or null.
-function throughOf(text) {
-  const [, four, six, port] = /^(?:(\d+\.\d+\.\d+\.\d+)|\[?([0-9a-f:]*:[0-9a-f:]*)\]?)(?::(\d+))?$/i.exec(text.trim().replace(/^([0-9a-f:]*:[0-9a-f:]*)$/i, '[$1]')) || [];
-  return four || six ? `${four || `[${six}]`}:${port || 47800}` : null;
-}
-
 const ROOM_EDITS = {
   create: ['New room', 'Create'], join: ['Join a room', 'Join'], password: ['Change your murmur password', 'Change password'],
 };
@@ -129,7 +120,7 @@ function roomEditView(edit) {
       what === 'create' && text('name', 'Name of the room', { hint: 'home', help: 'Such as home, or the name of a client.' }),
       what === 'join' && [foundRooms(edit, found, chosen, typed),
         text('address', 'Or the address of a machine that is in it', { hint: '100.64.0.7', wrong: typed.trim() && !through ? { what: 'This is no address', why: 'It looks like 100.64.0.7. `tailscale ip` on that machine shows it.' } : null })],
-      what === 'password' && hasPassword() && secret('current', 'Password until now', { help: 'If you forgot it, run `murmur password forgot` in a terminal.' }),
+      what === 'password' && hasPassword() && secret('current', 'Password until now', { help: 'If you forgot it, choose "Forgot the password" in Settings.' }),
       what !== 'password' && text('machine', `Name of ${thisMachine()} in that room`),
       isCreate ? [isNew && newPassword, firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
         : what === 'join' ? secret('password', 'Murmur password there') : newPassword,

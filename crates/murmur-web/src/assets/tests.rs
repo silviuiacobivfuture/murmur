@@ -95,6 +95,7 @@ fn every_page_file_is_served() {
         flow::SCRIPT,
         plane::SCRIPT,
         seek::SCRIPT,
+        own::SCRIPT,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
         let text = std::fs::read_to_string(&path).unwrap_or_default();

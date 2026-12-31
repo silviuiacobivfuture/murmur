@@ -16,6 +16,7 @@ pub mod machines;
 pub mod managed;
 pub mod map;
 pub mod nets;
+pub mod own;
 pub mod people;
 pub mod permits;
 mod phones;
@@ -177,6 +178,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 items: older.take((*limit).into()).cloned().collect(),
             };
         }
+        Request::Login(ask) => return own::answer(ask, &mut world.status, nets::PASSWORD),
         Request::Defaults(ask) => {
             if *ask != DefaultsAsk::Show {
                 world.asked.push(request.clone());

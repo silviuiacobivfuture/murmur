@@ -33,6 +33,7 @@ const ACTIONS = [
   ['Look for new versions', 'update', 'ARROWS_CLOCKWISE', '', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), mayWork],
   ['Text for all agents', 'context rules instructions', 'FILE', '', () => openText('global'), mayWork],
   ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
+  ['Password and machines', 'log in out login logout', 'LOCK', '', () => openPassword(), mayWork],
   ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
   ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],
   ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), () => !isOnline()],

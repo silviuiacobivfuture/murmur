@@ -55,8 +55,11 @@ impl Own {
                 "The new password counts in 24 hours. Leave murmur running until then".into()
             }
             Self::Stop => "No new password waits any more. The one of now stays".into(),
-            // Their sheet says it.
-            Self::Find | Self::Join | Self::Rooms | Self::Enter | Self::Remove(_) => String::new(),
+            // Only if their sheet was closed before, and else that says it.
+            Self::Join => "This machine is one of your machines now".into(),
+            Self::Enter => "The rooms of this machine are chosen".into(),
+            Self::Remove(machine) => format!("{machine} left all your machines and rooms"),
+            Self::Find | Self::Rooms => String::new(),
         }
     }
 }
@@ -137,6 +140,6 @@ impl App {
         if let Some((own, request)) = ask {
             self.act(Action::Own(own), request);
         }
-        !own.succeeded().is_empty()
+        matches!(own, Own::Out { .. } | Own::Forgot | Own::Stop)
     }
 }

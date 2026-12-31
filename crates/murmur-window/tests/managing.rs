@@ -232,6 +232,8 @@ fn what_was_typed_in_a_claude_is_all_on_its_card_and_one_click_allows_it() {
     let mut state = support::people::shared();
     managed::managed(&mut state.status);
     support::settings::own_only(&mut state.status);
+    // Messages wait as well, and have the same button above it.
+    state.status.approvals.clear();
     let change = &mut state.status.changes[0];
     change.why.clear();
     let long = format!("send api@desk \"{}the end\"", "word ".repeat(300));

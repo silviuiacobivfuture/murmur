@@ -114,6 +114,9 @@ impl OwnSheet {
             through,
             machine,
             password: Secret(self.password.clone()),
+            current: Some(self.current.clone())
+                .filter(|current| !current.is_empty())
+                .map(Secret),
         };
         Ok((Own::Join, ask))
     }

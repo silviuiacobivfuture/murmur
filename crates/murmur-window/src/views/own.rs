@@ -147,7 +147,7 @@ pub fn problems(status: &Status) -> Vec<(String, String)> {
 
 fn waits(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
     let blocked = app.model.blocked().map(ToOwned::to_owned);
-    let mut one = |ui: &mut Ui, title: String, about: &str, word: &str| {
+    let one = |ui: &mut Ui, title: String, about: &str, word: &str| {
         kit::badge(ui, icons::WARNING, &title, Tone::Warn);
         ui.add_space(4.0);
         kit::note(ui, about);

@@ -64,6 +64,11 @@ async fn main() {
             }
             "unsure" => world.lock().unwrap().router.unsure = true,
             "shared" => common::people::share(&mut world.lock().unwrap()),
+            "own" => common::own::calm(&mut world.lock().unwrap().status),
+            "own-worries" => {
+                let at = data::now() + 20 * 60 * 60 * 1000;
+                common::own::worries(&mut world.lock().unwrap().status, at);
+            }
             "managed" => common::managed::managed(&mut world.lock().unwrap().status),
             "outdated" => {
                 let changes = &mut world.lock().unwrap().status.changes;

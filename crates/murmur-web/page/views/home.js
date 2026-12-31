@@ -152,7 +152,7 @@ function contextTitle({ answer, human }) {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...wishLines(), ...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
+  const lines = [...passwordProblems(), ...wishLines(), ...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -162,6 +162,20 @@ function needsLook() {
     block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)),
       lines.map(([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
         h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about)), does && faint(does)))));
+}
+
+// What the Human should know about their password without asking. Each leads to the settings.
+function passwordProblems() {
+  const { forgotten = [], is_behind: isBehind, others = [] } = state.status.login || {};
+  return [
+    ...forgotten.map(({ machine, counts_at: at }) => [`A new password was chosen on ${machine}`, `It counts from ${exact(at)}. If that was not you, stop it.`]),
+    ...(isBehind ? [['Your password changed while this machine was off', 'Enter the one from before the change here.']] : []),
+    ...others.map((machine) => [`${machine} has another password`, 'Your machines should have one together.']),
+  ].map((texts) => ['LOCK', ...texts, openPassword]);
+}
+function openPassword() {
+  openView('Settings');
+  jumpLater('settings', 'password');
 }
 
 // Agents that do not work any more, and why.

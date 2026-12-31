@@ -46,6 +46,7 @@ mod machines;
 mod map;
 mod messages;
 mod more;
+mod own;
 mod owner;
 mod passes;
 mod people;

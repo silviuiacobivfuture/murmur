@@ -40,8 +40,6 @@ const peopleWords = () => [state.status.humans.length > 1 && plural(state.status
 const netWords = () => (state.status.net ? `Only on ${state.status.net}` : 'On any network');
 const storageWords = () => (state.storage ? `${size(state.storage.bytes + state.storage.received)} used on ${thisMachine()}` : 'Asking');
 
-// One line: its name, how it is, and what changes it or leads to it.
-const stateLine = (name, now, ...controls) => h('div', { key: `state ${name}`, class: 'line state-line' }, h('div', { class: 'line grow named' }, word(name, 'medium'), now), controls);
 const leadsTo = (id, name) => button('Show', () => jumpTo('room', id), { 'aria-label': name });
 
 // How the room is, before anything is opened.
@@ -50,7 +48,6 @@ function statePart() {
   const { lead } = state.status;
   const mark = lead && agentAt(at(lead));
   const seen = mark && agentLook(mark.machine, mark.agent);
-  const reason = whyNotManage();
   const count = machines().reduce((sum, { agents }) => sum + agents.length, 0);
   return [block({ key: 'state', class: 'state-lines' },
     stateLine('State', lacks.length ? badge('WARNING', 'Not ready', 'warn') : badge('CHECK_CIRCLE', 'Ready', 'good'), lacks.includes('worker') && chooseWorker()),
@@ -61,7 +58,6 @@ function statePart() {
     stateLine('Agents', word(count ? plural(count, 'agent', 'agents') : 'None yet'), addAgents()),
     stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('people', 'Show the people and machines')),
     pinLines(state.status.pin_set),
-    passwordLines(reason),
     approvalLines(),
     stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
     stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks'))),
@@ -85,19 +81,14 @@ function pinLines(isSet) {
     !isSet && isTheirs && note(`Only on ${thisMachine()}: run \`murmur pin set\` there. With the PIN, a lost phone could bring machines into this room in your name.`),
   ];
 }
-// The murmur password, on one line.
-const passwordLines = (reason) => [
-  stateLine('Password', badge('CHECK', 'Set', 'plain'), button('Change', () => openRooms('roomEdit', 'password'), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' })),
-  !guest() && reason && reason !== blocked() && note(`${reason}.`),
-];
 // What the lines above mean, for whom asks.
 const whatIsThis = () => block({ key: 'what' },
   line(button('What is this?', () => turnPart('room', 'what'), { id: 'room-what', 'aria-expanded': String(isOpenPart('room', 'what', '')) })),
   isOpenPart('room', 'what', '') && [note('A room is ready if it has a lead and at least one worker.'), PASSWORD_OR_PIN.map(note), state.status.pin_set && note(isHome() ? PIN_HOME : PIN_AWAY),
     note('Approvals are only for messages between your agents. More freedom needs your PIN, and you see first what would pass.')]);
 // What each is for and when it is typed, in the words of the guide. Said only here.
-const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.',
-  'Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.'];
+const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with your murmur password.',
+  'The PIN is only for this room. Your murmur password is another thing: it is one for all your rooms and machines, and it is in Settings.'];
 const PIN_AWAY = 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.';
 const PIN_HOME = 'This page asks for it once before you change who has access, storage limits or the main machine. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.';
 

@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    agents, chat, context, extra, flow, herdr, inside, machines, map, more, plane,
+    agents, chat, context, extra, flow, herdr, inside, machines, map, more, own, plane,
     respond::{Response, bytes, cached},
     seek,
     short::{short_style, without_comments},
@@ -146,6 +146,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &flow::SERVED_STYLE,
         &plane::SERVED,
         &seek::SERVED,
+        &own::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -182,7 +183,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 27] = [
+static LASTING: [(&str, Part); 28] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -193,6 +194,7 @@ static LASTING: [(&str, Part); 27] = [
     ("/flow.css", text!(flow::SERVED_STYLE)),
     ("/plane.js", text!(plane::SERVED)),
     ("/seek.js", text!(seek::SERVED)),
+    ("/own.js", text!(own::SERVED)),
     ("/agents.js", text!(agents::SERVED)),
     ("/context.js", text!(context::SERVED)),
     ("/context.css", text!(context::SERVED_STYLE)),
@@ -260,6 +262,7 @@ fn whole(path: &str) -> Option<Response> {
         "/flow.css" => style(&flow::SERVED_STYLE),
         "/plane.js" => script(&plane::SERVED),
         "/seek.js" => script(&seek::SERVED),
+        "/own.js" => script(&own::SERVED),
         "/agents.js" => script(&agents::SERVED),
         "/context.js" => script(&context::SERVED),
         "/context.css" => style(&context::SERVED_STYLE),

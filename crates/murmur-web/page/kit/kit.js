@@ -83,3 +83,6 @@ const failureLines = (failure) => [
   note(`Why: ${failure.why}`),
   note(`Fix: ${failure.fix}`),
 ];
+
+// One line: its name, how it is, and what changes it or leads to it.
+const stateLine = (name, now, ...controls) => h('div', { key: `state ${name}`, class: 'line state-line' }, h('div', { class: 'line grow named' }, word(name, 'medium'), now), controls);

@@ -324,7 +324,7 @@ fn the_overview_says_all_states_and_the_closed_parts_say_theirs() {
         ],
     );
     let meaning = [
-        "Your murmur password is the same for all your rooms and machines.",
+        "Your murmur password is another thing: it is one for all your rooms and machines",
         "The PIN proves that you decide, and not a program.",
     ];
     hides(&stage, &["Leave this room", "Set, "]);

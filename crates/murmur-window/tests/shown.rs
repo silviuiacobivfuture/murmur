@@ -7,7 +7,7 @@ mod support;
 use eframe::egui::Key;
 use murmur_core::PolicySource;
 use murmur_proto::Lack;
-use support::{board, chat, managed, people, settings, stage::Stage};
+use support::{board, chat, managed, own, people, settings, stage::Stage};
 
 const LIST: &str = include_str!("shown.txt");
 
@@ -20,6 +20,7 @@ fn stage() -> Stage {
     state.status.settings.lacks = vec![Lack::Lead];
     state.status.settings.agents[1].counts = false;
     state.rounds = 1;
+    own::worries(&mut state.status, 1_900_000_000_000);
     let mut machines = state.status.machines.iter_mut();
     let own = machines.find(|one| one.name.as_str() == "build-box");
     let own = own.unwrap();
