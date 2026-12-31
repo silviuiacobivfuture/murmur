@@ -19,6 +19,7 @@ use crate::{
     kit::marks,
     link::{Link, Update},
     loaded::Loaded,
+    machines::Machines,
     manage::Managing,
     model::{Follow, Model},
     moving::Moving,
@@ -75,6 +76,7 @@ pub struct App {
     pub(crate) router: Router,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
+    pub(crate) machines: Machines,
     pub(crate) board: Board,
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
@@ -117,6 +119,7 @@ impl App {
                 // They open with what they are about.
                 View::Work => View::Agents,
                 View::Task => View::Tasks,
+                View::Machine => View::Machines,
                 view => view,
             },
             trail: Vec::new(),
@@ -135,6 +138,7 @@ impl App {
             router,
             clips: Clips::default(),
             work: Work::default(),
+            machines: Machines::default(),
             board: Board::default(),
             texts,
             herdr: Herdr::default(),
@@ -162,6 +166,7 @@ impl App {
                 if let Some(result) = self.loaded.answered(ctx, id, *result)
                     && let Some(result) = self.work_answered(ctx, id, result)
                     && let Some(result) = self.board_answered(id, result)
+                    && let Some(result) = self.machine_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -262,6 +267,7 @@ impl App {
         }
         self.tend_work(ui.ctx());
         self.tend_board();
+        self.tend_machines(ui.ctx());
         shell::show(self, ui);
         if self.view != before {
             marks::forget(ui.ctx());

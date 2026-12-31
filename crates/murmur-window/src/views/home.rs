@@ -9,7 +9,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, overview, places,
+    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, offer, overview, places,
     questions, task_card, tasks, texts, updates,
 };
 use crate::{
@@ -81,6 +81,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             |app, ui| {
                 updates::running(app, ui);
                 asked_first(app, ui, &open);
+                offer::show(app, ui);
                 needs_look::show(app, ui);
             },
             |app, ui| {

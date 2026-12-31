@@ -66,6 +66,11 @@ fn the_page_checks_names_as_the_program_does() {
 }
 
 #[test]
+fn the_style_of_a_late_script_comes_first() {
+    run("tests/late.mjs");
+}
+
+#[test]
 fn an_agent_is_never_named_without_its_machine() {
     run("tests/who.mjs");
 }

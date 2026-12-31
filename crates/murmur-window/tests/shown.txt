@@ -83,13 +83,16 @@ rooms | Lead:
 rooms | Approvals: not set
 rooms | Tasks: 
 rooms | any network
-machines | Receive policy
-machines | for agents without their own
 machines | New versions
 machines | Look for new versions
 machines | Look now
-machines | More for 
-machines | Offline. Changes apply when it is back
+machines | Offline
+machine | More for 
+machine | Offline
+machine | Agents and programs
+machine | Receive policy
+machine | for agents without their own
+machine | Offline. Changes apply when it is back
 settings | Notifications
 settings | Web page
 settings | Tasks and Plane

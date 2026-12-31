@@ -56,6 +56,7 @@ mod talk;
 mod task;
 mod task_shown;
 mod template;
+mod terminal;
 mod transfer;
 mod trust;
 mod turn;
@@ -191,6 +192,10 @@ pub use task::{
 pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, TaskWish};
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
+};
+pub use terminal::{
+    TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
+    TerminalReply, TerminalSaid,
 };
 pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};

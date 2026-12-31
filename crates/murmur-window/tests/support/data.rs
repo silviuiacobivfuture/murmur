@@ -26,6 +26,10 @@ pub fn now() -> u64 {
         .as_millis() as u64
 }
 
+pub fn label(name: &str) -> murmur_core::Label {
+    name.parse().unwrap()
+}
+
 pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
     Failure {
         code: code.into(),

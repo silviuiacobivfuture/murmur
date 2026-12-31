@@ -134,6 +134,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &more::SERVED,
         &inside::SERVED,
         &machines::SERVED,
+        &machines::SERVED_TERMINAL,
+        &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
         &context::SERVED,
@@ -172,85 +174,39 @@ const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
 
 type Part = LazyLock<Lasting>;
 
+macro_rules! text {
+    ($text:expr) => {
+        Part::new(|| Lasting::new($text.as_bytes()))
+    };
+}
+
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 25] = [
-    ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
+static LASTING: [(&str, Part); 27] = [
+    ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
-    ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
-    (
-        "/herdr.js",
-        Part::new(|| Lasting::new(herdr::SERVED.as_bytes())),
-    ),
-    (
-        "/herdr.css",
-        Part::new(|| Lasting::new(herdr::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/tasks.js",
-        Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
-    ),
-    (
-        "/agents.js",
-        Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
-    ),
-    (
-        "/context.js",
-        Part::new(|| Lasting::new(context::SERVED.as_bytes())),
-    ),
-    (
-        "/context.css",
-        Part::new(|| Lasting::new(context::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/map.js",
-        Part::new(|| Lasting::new(map::SERVED.as_bytes())),
-    ),
-    (
-        "/map.css",
-        Part::new(|| Lasting::new(map::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/flow.js",
-        Part::new(|| Lasting::new(flow::SERVED.as_bytes())),
-    ),
-    (
-        "/flow.css",
-        Part::new(|| Lasting::new(flow::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/plane.js",
-        Part::new(|| Lasting::new(plane::SERVED.as_bytes())),
-    ),
-    (
-        "/seek.js",
-        Part::new(|| Lasting::new(seek::SERVED.as_bytes())),
-    ),
-    ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
-    (
-        "/chat.js",
-        Part::new(|| Lasting::new(chat::SERVED.as_bytes())),
-    ),
-    (
-        "/chat.css",
-        Part::new(|| Lasting::new(chat::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/more.js",
-        Part::new(|| Lasting::new(more::SERVED.as_bytes())),
-    ),
-    (
-        "/room.js",
-        Part::new(|| Lasting::new(inside::SERVED.as_bytes())),
-    ),
-    (
-        "/machines.js",
-        Part::new(|| Lasting::new(machines::SERVED.as_bytes())),
-    ),
-    (
-        "/page.css",
-        Part::new(|| Lasting::new(SERVED_STYLE.as_bytes())),
-    ),
+    ("/herdr", text!(INDEX)),
+    ("/herdr.js", text!(herdr::SERVED)),
+    ("/herdr.css", text!(herdr::SERVED_STYLE)),
+    ("/tasks.js", text!(extra::SERVED)),
+    ("/flow.js", text!(flow::SERVED)),
+    ("/flow.css", text!(flow::SERVED_STYLE)),
+    ("/plane.js", text!(plane::SERVED)),
+    ("/seek.js", text!(seek::SERVED)),
+    ("/agents.js", text!(agents::SERVED)),
+    ("/context.js", text!(context::SERVED)),
+    ("/context.css", text!(context::SERVED_STYLE)),
+    ("/map.js", text!(map::SERVED)),
+    ("/map.css", text!(map::SERVED_STYLE)),
+    ("/page.js", text!(SERVED)),
+    ("/chat.js", text!(chat::SERVED)),
+    ("/chat.css", text!(chat::SERVED_STYLE)),
+    ("/more.js", text!(more::SERVED)),
+    ("/room.js", text!(inside::SERVED)),
+    ("/machines.js", text!(machines::SERVED)),
+    ("/machines.css", text!(machines::SERVED_STYLE)),
+    ("/terminal.js", text!(machines::SERVED_TERMINAL)),
+    ("/page.css", text!(SERVED_STYLE)),
     ("/sans.woff", Part::new(|| Lasting::packed(FONT))),
     (
         "/icon.svg",
@@ -286,27 +242,31 @@ pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
 }
 
 fn whole(path: &str) -> Option<Response> {
+    let script = |text: &'static str| bytes("text/javascript; charset=utf-8", text);
+    let style = |text: &'static str| bytes("text/css; charset=utf-8", text);
     Some(match path {
         "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
-        "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
-        "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
-        "/chat.js" => bytes("text/javascript; charset=utf-8", chat::SERVED.as_str()),
-        "/chat.css" => bytes("text/css; charset=utf-8", chat::SERVED_STYLE.as_str()),
-        "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
-        "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
-        "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
-        "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
-        "/context.js" => bytes("text/javascript; charset=utf-8", context::SERVED.as_str()),
-        "/context.css" => bytes("text/css; charset=utf-8", context::SERVED_STYLE.as_str()),
-        "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
-        "/map.js" => bytes("text/javascript; charset=utf-8", map::SERVED.as_str()),
-        "/map.css" => bytes("text/css; charset=utf-8", map::SERVED_STYLE.as_str()),
-        "/flow.js" => bytes("text/javascript; charset=utf-8", flow::SERVED.as_str()),
-        "/flow.css" => bytes("text/css; charset=utf-8", flow::SERVED_STYLE.as_str()),
-        "/plane.js" => bytes("text/javascript; charset=utf-8", plane::SERVED.as_str()),
-        "/seek.js" => bytes("text/javascript; charset=utf-8", seek::SERVED.as_str()),
-        "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
-        "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
+        "/herdr.js" => script(&herdr::SERVED),
+        "/herdr.css" => style(&herdr::SERVED_STYLE),
+        "/chat.js" => script(&chat::SERVED),
+        "/chat.css" => style(&chat::SERVED_STYLE),
+        "/more.js" => script(&more::SERVED),
+        "/room.js" => script(&inside::SERVED),
+        "/machines.js" => script(&machines::SERVED),
+        "/machines.css" => style(&machines::SERVED_STYLE),
+        "/terminal.js" => script(&machines::SERVED_TERMINAL),
+        "/tasks.js" => script(&extra::SERVED),
+        "/flow.js" => script(&flow::SERVED),
+        "/flow.css" => style(&flow::SERVED_STYLE),
+        "/plane.js" => script(&plane::SERVED),
+        "/seek.js" => script(&seek::SERVED),
+        "/agents.js" => script(&agents::SERVED),
+        "/context.js" => script(&context::SERVED),
+        "/context.css" => style(&context::SERVED_STYLE),
+        "/map.js" => script(&map::SERVED),
+        "/map.css" => style(&map::SERVED_STYLE),
+        "/page.js" => script(&SERVED),
+        "/page.css" => style(&SERVED_STYLE),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),
         "/icon.png" => bytes("image/png", &include_bytes!("../page/icon.png")[..]),

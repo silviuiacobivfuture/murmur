@@ -1,0 +1,283 @@
+//! The list of machines and the page of one: its load, its disks, its terminals.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
+use murmur_proto::{
+    Area, Change, ChangeInfo, ControlAsk, DiskAsk, LocalAsk, MachineTopic, Request, SshAsk,
+};
+use support::{State, data, look::enabled, stage::Stage};
+
+const TALL: (f32, f32) = (1280.0, 4_000.0);
+
+fn state() -> State {
+    let mut state = data::busy();
+    for machine in &mut state.status.machines {
+        machine.online = true;
+    }
+    state
+}
+
+/// With a PIN, which another machine wants to see.
+fn unlocked() -> Stage {
+    let mut state = state();
+    state.pin = Some("1234".into());
+    state.status.pin_set = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Machines");
+    stage.reach("Unlock");
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("Disk almost full");
+    stage
+}
+
+fn topics(stage: &Stage) -> Vec<MachineTopic> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Machine(ask) => Some(ask.about),
+        _ => None,
+    })
+    .collect()
+}
+
+fn ssh(stage: &Stage) -> Vec<SshAsk> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Ssh(ask) if !matches!(ask, SshAsk::Look { .. }) => Some(ask),
+        _ => None,
+    })
+    .collect()
+}
+
+/// Each yes for a machine, or its end.
+fn permits(stage: &Stage) -> Vec<(String, bool, Vec<Area>)> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Control(ControlAsk::Permit {
+            machine,
+            allowed,
+            parts,
+            ..
+        }) => Some((machine.to_string(), allowed, parts)),
+        _ => None,
+    })
+    .collect()
+}
+
+/// What machines were asked to change, and whether the Human was sure.
+fn changes(stage: &Stage) -> Vec<(Request, bool)> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Control(ControlAsk::Do { change, sure, .. }) => Some((*change, sure)),
+        _ => None,
+    })
+    .collect()
+}
+
+#[test]
+fn the_list_says_what_needs_a_look_and_how_busy_each_is() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.view("Machines");
+    stage.wait_for("Disk almost full");
+    for one in ["CPU", "Memory", "Disk", "this machine"] {
+        assert!(stage.shows(one), "{one}");
+    }
+}
+
+#[test]
+fn nobody_is_asked_while_nobody_looks() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.view("Agents");
+    stage.settle();
+    let live = |stage: &Stage| {
+        let topics = topics(stage).into_iter();
+        topics
+            .filter(|one| matches!(one, MachineTopic::Live { .. } | MachineTopic::History))
+            .count()
+    };
+    assert_eq!(live(&stage), 0);
+    stage.machine("desk");
+    stage.wait_for("Processor");
+    assert!(live(&stage) > 0);
+}
+
+#[test]
+fn the_page_shows_values_and_says_what_is_not_known() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("build-box");
+    stage.wait_for("Processor");
+    for one in [
+        "Memory",
+        "Largest programs",
+        "Graphics card",
+        "Kernel",
+        "Warn me",
+    ] {
+        stage.wait_for(one);
+    }
+    stage.machine("laptop");
+    stage.wait_for("Processor");
+    assert!(stage.shows("macOS does not give"));
+}
+
+#[test]
+fn the_arrow_keys_read_the_graph() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Processor over time");
+    assert!(stage.shows("Now, "));
+    let graph = "Processor over time";
+    stage.window.get_by_label(graph).focus();
+    stage.settle();
+    stage.key(Key::Home);
+    assert!(!stage.shows("Now, "));
+}
+
+#[test]
+fn a_disk_is_scanned_and_opened_level_by_level() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Scan the disk with your files");
+    stage.reach("Scan the disk with your files");
+    let is_start = |one: &MachineTopic| matches!(one, MachineTopic::Disk(DiskAsk::Scan { .. }));
+    assert!(topics(&stage).iter().any(is_start));
+    stage.wait_for("Scanning /");
+    assert!(stage.shows("Stop"));
+    stage.wait_for("By kind");
+    stage.reach("Open home, ");
+    stage.wait_for("Back to /");
+    assert!(!stage.shows("Delete") && !stage.shows("Remove file"));
+}
+
+#[test]
+fn a_terminal_opens_there_and_is_forbidden_after_a_question() {
+    let mut stage = unlocked();
+    stage.machine("build-box");
+    stage.wait_for("Open a terminal");
+    stage.click("Open a terminal");
+    assert!(matches!(
+        &ssh(&stage)[..],
+        [SshAsk::Window { machine, on: None }] if machine.as_str() == "build-box"
+    ));
+    stage.reach("Forbid terminals");
+    assert!(permits(&stage).is_empty(), "it asks first");
+    stage.click("Forbid");
+    stage.wait_for("Not allowed yet");
+    assert_eq!(
+        permits(&stage),
+        [("build-box".into(), false, vec![Area::Ssh])]
+    );
+    stage.reach("Allow terminals");
+    assert!(stage.shows("Allow your other machines to work on build-box?"));
+}
+
+#[test]
+fn another_machine_is_set_once_it_allows_that() {
+    let mut stage = unlocked();
+    stage.machine("laptop");
+    stage.wait_for("What your other machines may do here");
+    assert!(stage.shows("Default password for new rooms") && stage.shows("side-project"));
+    stage.reach("With buttons");
+    assert!(changes(&stage).is_empty(), "nobody allowed it yet");
+    assert!(stage.shows("Allow your other machines to work on laptop?"));
+    stage.reach("Murmur password");
+    stage.write("right");
+    stage
+        .window
+        .get_all_by_label("Allow")
+        .last()
+        .unwrap()
+        .click();
+    stage.wait_for("Your other machines can work on laptop");
+    stage.wait_for("Forbid: Change its settings");
+    stage.reach("With buttons");
+    stage.wait_for("Notifications changed on laptop");
+    let popups = Request::SetPopups {
+        popups: murmur_core::Popups::Buttons,
+    };
+    assert_eq!(changes(&stage), [(popups, false)]);
+}
+
+#[test]
+fn what_ends_something_is_asked_twice() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Check and repair");
+    stage.reach("Restart murmur");
+    stage.wait_for("Restart murmur on desk?");
+    assert!(stage.shows("Its agents keep running."));
+    stage.click("Restart");
+    stage.wait_for("murmur starts again on desk");
+    let restart = Request::Local(LocalAsk::Restart);
+    assert_eq!(changes(&stage), [(restart.clone(), false), (restart, true)]);
+    stage.reach("Look for problems");
+    stage.wait_for("it is 40 seconds behind. Fix: turn on the time service");
+}
+
+#[test]
+fn a_limit_is_checked_before_it_is_sent() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Change: History");
+    stage.reach("Change: History");
+    assert!(stage.shows("What desk keeps") && !enabled(&stage, "Change"));
+    stage.reach("Newest clips");
+    stage.ctrl(Key::A);
+    stage.write("50");
+    stage
+        .window
+        .get_all_by_label("Change")
+        .last()
+        .unwrap()
+        .click();
+    stage.wait_for("Limits changed on desk");
+    assert!(stage.shows("the newest 50 clips"));
+}
+
+#[test]
+fn the_offer_is_made_once() {
+    let mut state = state();
+    state.status.offers_permits = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Home");
+    assert!(stage.shows("Work here from your other machines?"));
+    stage.reach("Not now");
+    stage.wait_for("Not asked again");
+    assert!(!stage.shows("Work here from your other machines?"));
+    assert!(permits(&stage).is_empty());
+}
+
+#[test]
+fn a_command_of_an_agent_is_shown_in_full() {
+    let command = "cargo test --workspace && rm -rf /srv/builds/old && echo done";
+    let mut state = state();
+    let mut info = change();
+    info.change = Some(Change::Run {
+        machine: "build-box".parse().unwrap(),
+        command: command.into(),
+        folder: Some("/srv/builds".into()),
+        user: "ann".into(),
+    });
+    state.status.changes = vec![info];
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Home");
+    for one in [
+        "wants to run a command",
+        "One command on build-box",
+        "as ann, in /srv/builds",
+        command,
+    ] {
+        assert!(stage.shows(one), "{one}");
+    }
+    stage.click("Look and allow");
+    assert!(stage.shows("Allow once") && stage.shows("Deny") && stage.shows(command));
+}
+
+fn change() -> ChangeInfo {
+    let mut state = data::busy();
+    support::managed::managed(&mut state.status);
+    state.status.changes.remove(0)
+}

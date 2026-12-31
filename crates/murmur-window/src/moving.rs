@@ -131,7 +131,7 @@ impl App {
             self.moving.menu = None;
         } else {
             self.take_press(ctx);
-            self.follow(ctx);
+            self.follow_move(ctx);
         }
     }
 
@@ -169,7 +169,7 @@ impl App {
         });
     }
 
-    fn follow(&mut self, ctx: &Context) {
+    fn follow_move(&mut self, ctx: &Context) {
         let Some(held) = &mut self.moving.held else {
             return;
         };

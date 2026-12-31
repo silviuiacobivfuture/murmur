@@ -82,7 +82,7 @@ fn a_chosen_policy_is_shown_although_every_agent_has_its_own() {
         ..Default::default()
     });
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Machines");
+    stage.machine("desk");
     assert!(stage.shows("Block"));
     assert!(stage.shows("for new agents. Each one below has its own"));
 }

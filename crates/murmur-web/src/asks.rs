@@ -114,6 +114,11 @@ pub(crate) async fn handle(
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        // It waits for what the program says, so it must hold up nothing else. The ID is
+        // enough for it, which only a page with the PIN gets.
+        Request::Ssh(SshAsk::Terminal { act, .. }) if !act.needs_pin() => {
+            daemon.ask_within(&request, AFAR).await?
+        }
         // The other machine may need time, for example to test its hotkeys.
         Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
             owners.ask_within(daemon, &request, AFAR).await?
@@ -149,6 +154,7 @@ pub(crate) async fn handle(
         | Reply::Start(_)
         | Reply::Ssh(_)
         | Reply::Router { .. }
+        | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Past(_)) => json(&reply),
         _ => Err(unexpected()),

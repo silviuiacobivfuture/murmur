@@ -154,6 +154,8 @@ ssh close: nothing refused
 ssh connect: login refused
 ssh look: nothing refused
 ssh result: nothing refused
+ssh terminal: login refused
+ssh terminal: proof refused
 ssh window: login refused
 start again: login refused
 start allow: proof refused

@@ -65,7 +65,7 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
 | **Messages** | Your conversations with agents and groups |
 | **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
-| **Machines** | The computers of the room: their agents, names, versions and policies. The three dots at a machine have "Rename" and "Remove from the room" |
+| **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | What counts for this window, page or computer |
 
@@ -176,6 +176,28 @@ Open one to see all that it did, and to write to it:
 
 - **It works:** it gets your message after its next tool.
 - **It ended:** the message goes through its agent, which can wake it.
+
+## One machine
+
+Open a machine to see six parts. The room needs a PIN on the page, and for each machine that is not
+the one of the window.
+
+- **Load:** a gauge for each value: processor, memory, disk, network, heat and more. Choose a gauge to
+  see its graph, for the last minutes or for the last day. Put the pointer or a finger on the graph to
+  read a value. With the keyboard, use the arrow keys.
+- **Disk:** press "Scan the disk with your files" to see what fills a disk. The largest folders have
+  the largest areas. Press one to go into it. murmur shows also what it could not read. It never
+  deletes a file.
+- **Agents and programs:** what each agent uses, and the largest programs.
+- **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
+- **What it is:** its system, processor, memory, graphics card and disks.
+- **Settings:** its policy and version, when it warns, and all that you can set from another machine.
+  See `murmur docs afar`.
+
+If a system does not give a value, murmur says so. It never shows a zero in place of it.
+
+murmur asks a machine for these values only while you look. Nobody but you sees them: for a machine of
+another Human, you see only its name, its state and its agents.
 
 ## Without the mouse
 

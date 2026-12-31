@@ -20,20 +20,6 @@ function updateButton(machine) {
   });
 }
 
-// The version of a machine, and how its update went.
-function versionOf(machine) {
-  if (!machine.facts) return machine.online ? word('murmur 0.1.1 or older', 'small warn') : null;
-  const version = `murmur ${oneLine(machine.facts.version, 40)}`;
-  const update = updateOf(machine);
-  if (update === 'running') return word(`${version}, updating`, 'small accent');
-  if (update === 'current') return word(`${version}, the newest`, 'small good');
-  if (update && update.failed) {
-    const { message, why, fix } = update.failed;
-    return word(`${version}. Update failed: ${oneLine(message, 120)}`, 'small bad', clean(`${message}\n${why}\n${fix}`));
-  }
-  return word(version, 'small soft');
-}
-
 const subagentsOf = (machine, agent) => {
   const facts = factsOf(machine);
   return (facts && facts.subagents[agent]) || [];

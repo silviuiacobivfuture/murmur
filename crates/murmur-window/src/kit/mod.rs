@@ -33,8 +33,8 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-pub use area::{column, lazily, rows, space_beside, to_edge};
-pub use ask::{Answer, Ask, Asking, Change};
+pub use area::{column, rows, space_beside, to_edge};
+pub use ask::{Answer, Ask, Asking, Change, command};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys};
 pub(crate) use button::warmth;
 pub use button::{Button, icon_button, icon_button_if};
