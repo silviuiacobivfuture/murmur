@@ -63,6 +63,7 @@ function loadFor(view) {
 // `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
+const sheets = laterScript('/sheets.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js', '/flow.css');
 const machinesScript = laterScript('/machines.js', '/machines.css');

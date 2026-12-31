@@ -1,5 +1,5 @@
 //! A phone outside the tailnet shows only a blank page. The window says before
-//! whether a phone can open the page, in the settings and below the pairing code.
+//! whether a phone can open the page, in the settings and above the pairing code.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

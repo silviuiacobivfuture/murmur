@@ -83,8 +83,10 @@ fn a_file_is_only_prepared_when_it_is_asked_for() {
 fn every_page_file_is_served() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
     // These have lists of their own, or none yet.
-    let apart =
-        ["agents", "app", "chat", "context", "herdr", "more", "room"].map(|name| folder.join(name));
+    let apart = [
+        "agents", "app", "chat", "context", "herdr", "more", "room", "sheets",
+    ]
+    .map(|name| folder.join(name));
     let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
     let late = [
         extra::SCRIPT,
@@ -95,6 +97,7 @@ fn every_page_file_is_served() {
         flow::SCRIPT,
         plane::SCRIPT,
         seek::SCRIPT,
+        crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
         let text = std::fs::read_to_string(&path).unwrap_or_default();

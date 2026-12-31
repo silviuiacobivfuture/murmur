@@ -442,7 +442,7 @@ main one, as a phone would: silence there means a firewall or a machine that is
 off. The tailnet is asked when a status is read and the answer is older than 3
 seconds, and every 3 seconds while a pairing code is valid. The sentences are in
 `murmur-proto/src/reach.rs`, for the terminal and the window, and again in
-`page/views/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
+`page/sheets/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
 before the page's own script and says why that one did not start.
 
 - **Each works it out alone** (`main_role/rule.rs`), from its connections and from
@@ -1299,7 +1299,9 @@ in the browser.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
-  transfers are in `/chat.js`.
+  transfers are in `/chat.js`. The settings of the web page, the pairing code and the sheets
+  for an invitation are in `/sheets.js`. `/first.js` is not counted: it only says why the
+  page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.

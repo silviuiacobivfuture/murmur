@@ -143,17 +143,6 @@ async fn a_machine_without_the_page_says_the_same_and_whether_the_page_answers()
         "{text}"
     );
     assert!(text.contains("TCP port 47801"), "{text}");
-
-    // `doctor` counts a page that nobody can reach, and only names the phone.
-    let mut world = World::new();
-    world.env.width = Some(200);
-    world.run(&["doctor"], daemon(state, vec![])).await;
-    let text = world.out.text();
-    assert!(text.contains("gets no answer from the page"), "{text}");
-    assert!(
-        text.contains("pixel is not connected to your tailnet: `murmur web` says"),
-        "{text}"
-    );
 }
 
 /// An older daemon says nothing about phones. Then nothing is claimed.

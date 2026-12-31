@@ -136,7 +136,7 @@ function roomEditView(edit) {
       what === 'password' && note('It counts for all your machines and rooms.'),
       edit.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(edit.failure))),
     h('p', { key: 'on', class: 'line soft' }, icon('DESKTOP'), h('span', null, edit.waiting ? 'Working on it. This can take half a minute.' : `This is done on ${thisMachine()}.`)),
-    overlayButtons(what === 'join' && button('I have an invitation', () => openOverlay(acceptEdit())), button(label, edit.submit, { look: 'primary', blocked: reason })),
+    overlayButtons(what === 'join' && button('I have an invitation', () => withScript(sheets, ({ acceptEdit }) => openOverlay(acceptEdit()))), button(label, edit.submit, { look: 'primary', blocked: reason })),
   ];
 }
 

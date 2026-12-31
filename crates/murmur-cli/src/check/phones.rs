@@ -94,3 +94,55 @@ pub fn web(status: &Status, host: &Host, look: &Look) -> Vec<Check> {
     );
     checks
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use murmur_proto::{NearPhone, PageReach, PhoneState, PhoneSystem, Reach};
+
+    use super::*;
+
+    /// `doctor` counts a page that nobody can reach, and only names a phone
+    /// that is away.
+    #[test]
+    fn doctor_counts_a_silent_page_and_only_names_a_phone() {
+        let mut status = Status::default();
+        status.roles.page_url = Some("http://100.64.0.2:47801/".into());
+        let pocket = NearPhone {
+            name: "pocket".into(),
+            system: PhoneSystem::Ios,
+            state: PhoneState::Away,
+            since: None,
+        };
+        status.reach = Some(Reach {
+            phones: Some(vec![pocket]),
+            page: Some(PageReach::Silent),
+            at: 1,
+        });
+        let host = Host::new("linux", "x86_64", "ID=arch", false);
+        let look = Look {
+            color: false,
+            shades: false,
+            width: None,
+            now: 0,
+            zone: jiff::tz::TimeZone::UTC,
+        };
+        let checks = web(&status, &host, &look);
+        let [page, silent] = &checks[..] else {
+            panic!("two checks: {checks:?}");
+        };
+        assert_eq!(page.level, Level::Ok);
+        assert_eq!(
+            page.found,
+            "on another machine, since only the main one serves it; pocket is not connected to \
+             your tailnet: `murmur web` says what to do"
+        );
+        assert_eq!(silent.level, Level::Problem);
+        assert_eq!(silent.code, Some("web.page_silent"));
+        assert!(silent.fix.as_deref().unwrap().contains("TCP port 47801"));
+
+        status.reach = None;
+        let quiet = web(&status, &host, &look);
+        assert_eq!(quiet.len(), 1, "an older daemon says nothing: {quiet:?}");
+    }
+}

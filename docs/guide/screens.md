@@ -323,7 +323,7 @@ minutes.
 Before you scan, murmur tells you if the phone can come. It reads from the tailnet which of your
 phones are connected. If yours is not, it says "is not connected to your tailnet": open the
 Tailscale app on the phone and switch it on. The line changes by itself when the phone is there.
-The window and the page show the same below the code, and in the settings below "Web page".
+The window and the page show the same above the code, and in the settings below "Web page".
 If the page stays blank on the phone, see `murmur docs trouble`.
 
 ### When the machine of the page is off

@@ -111,6 +111,11 @@ impl Pair {
                     ui,
                     "Scan this with the phone's camera. The phone must be in the same tailnet.",
                 );
+                // Above the code, and before the phone tries: one outside the tailnet
+                // shows only a blank page.
+                if let Some(status) = app.model.status.clone().filter(|_| !arrived) {
+                    views::phone_reach::show(ui, &status);
+                }
                 ui.vertical_centered(|ui| {
                     if let Some(code) = code {
                         paint(ui, code);
@@ -130,11 +135,8 @@ impl Pair {
                         ui.ctx().copy_text(url.clone());
                     }
                 });
-                // Before the phone tries: one outside the tailnet shows only a blank page.
                 if arrived {
                     kit::note(ui, "A device opened the page. Confirm on it to pair it.");
-                } else if let Some(status) = app.model.status.clone() {
-                    views::phone_reach::show(ui, &status);
                 }
                 // The countdown needs one frame a second while it is visible.
                 ui.ctx().request_repaint_after(Duration::from_secs(1));

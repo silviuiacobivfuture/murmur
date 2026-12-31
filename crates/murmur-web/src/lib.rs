@@ -59,6 +59,7 @@ mod rooms;
 mod routes;
 mod seek;
 mod server;
+mod sheets;
 mod short;
 mod signature;
 mod signpost;

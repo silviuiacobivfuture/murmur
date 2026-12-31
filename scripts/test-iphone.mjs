@@ -63,7 +63,7 @@ async function look(name) {
 // line follows the phone without a reload.
 async function phones(server) {
   server.stdin.write('phone-away\n');
-  await run('pairPhone()');
+  await run('withScript(sheets, ({ pairPhone }) => pairPhone())');
   await until('the sheet says that the phone is away',
     'return /pocket is not connected to your tailnet/.test(document.body.innerText) && /VPN On Demand/.test(document.body.innerText)');
   await look('phone-away');
@@ -94,13 +94,14 @@ function without(script, link) {
 
 async function blank(link) {
   const said = 'return document.getElementById("main").innerText';
-  const broken = without('const broken = ?.?;', link).listen(0, '127.0.0.1');
+  const listening = (server) => new Promise((done) => { server.listen(0, '127.0.0.1', () => done(server)); });
+  const broken = await listening(without('const broken = ?.?;', link));
   await call('POST', `/session/${session}/url`, { url: `http://127.0.0.1:${broken.address().port}/` });
   await until('a fault in the script is told', `return /murmur did not start in this browser/.test(${said.slice(7)})`);
   await look('script-fault');
   broken.close();
 
-  const silent = without(null, link).listen(0, '127.0.0.1');
+  const silent = await listening(without(null, link));
   await call('POST', `/session/${session}/timeouts`, { pageLoad: 3000 });
   await call('POST', `/session/${session}/url`, { url: `http://127.0.0.1:${silent.address().port}/` }).catch(() => {});
   await until('the first bytes say that it loads', `return /murmur is loading/.test(${said.slice(7)})`);

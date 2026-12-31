@@ -2,7 +2,7 @@
 //!
 //! A machine learns this from its own Tailscale client and tells only its own
 //! screens. It is never sent to another machine, so no Guest of a room sees it.
-//! The page says the same in `page/views/reach.js`.
+//! The page says the same in `page/sheets/reach.js`.
 
 use serde::{Deserialize, Serialize};
 

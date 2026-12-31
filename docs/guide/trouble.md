@@ -124,7 +124,7 @@ murmur web status
 ```
 
 `murmur web` alone shows the same, on each of your machines. The window and the page show it too, in
-the settings below "Web page" and below the pairing code.
+the settings below "Web page" and above the pairing code.
 
 **A blank page, or a page that loads without end, almost always means that the phone is not in your
 tailnet at that moment.** The address of the page works only in the tailnet. A phone outside it gets

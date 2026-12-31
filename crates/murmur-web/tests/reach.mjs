@@ -36,7 +36,9 @@ context.window = context;
 const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 vm.runInContext(listed.slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
-const lines = (status) => JSON.parse(run(`JSON.stringify(reachLines(${JSON.stringify(status)}))`));
+// The sheets that are loaded later, as the module they are.
+run(`(() => { ${[...fs.readFileSync('src/sheets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+const lines = (status) => JSON.parse(run(`JSON.stringify(sheets.made.reachLines(${JSON.stringify(status)}))`));
 const HOUR = 3600000;
 run('state.skew = 0');
 const ago = (millis) => Date.now() - millis;
@@ -55,8 +57,9 @@ test('the page uses the sentences of the terminal and the window', () => {
   const rust = fs.readFileSync('../murmur-proto/src/reach.rs', 'utf8');
   const constants = [...rust.matchAll(/pub const (\w+): &str =\s*"((?:[^"\\]|\\\s*\n\s*|\\.)*)";/g)];
   assert.equal(constants.length, 8, 'every sentence with a name');
+  const page = fs.readFileSync('page/sheets/reach.js', 'utf8');
   for (const [, name, text] of constants) {
-    assert.equal(run(name), text.replace(/\\\s*\n\s*/g, ''), name);
+    assert.ok(page.includes(`const ${name} = '${text.replace(/\\\s*\n\s*/g, '')}';`), name);
   }
   // Those with a name in them are compared as the Human reads them.
   const said = (text) => assert.ok(rust.replace(/\\\s*\n\s*/g, '').includes(text.replaceAll('pocket', '{name}').replaceAll('tower', '{there}')), text);
@@ -101,14 +104,14 @@ test('a machine without the page names the one that has it', () => {
 });
 
 test('the name of a phone is shown as text', () => {
-  const drawn = run(`h('div', null, reachView(${JSON.stringify(here([{ name: '<b>x</b>', system: 'ios', state: 'connected', since: null }]))}))`);
+  const drawn = run(`h('div', null, sheets.made.reachView(${JSON.stringify(here([{ name: '<b>x</b>', system: 'ios', state: 'connected', since: null }]))}))`);
   assert.match(drawn.text, /<b>x<\/b> is connected to your tailnet/);
 });
 
-test('the pairing sheet says it under the code, until a device opened the page', () => {
+test('the pairing sheet says it above the code, until a device opened the page', () => {
   run(`state.status = ${JSON.stringify({ ...here([phone('away', ago(HOUR))]), visits: [], phones: [] })}`);
-  const sheet = (seen) => run(`h('div', null, pairBody({ kind: 'pair', known: [], seen: ${JSON.stringify(seen)}, waiting: false, failure: null, url: 'http://100.64.0.1:47801/#pair=x', expires: Date.now() + 60000, code: null }))`).text;
-  assert.match(sheet([]), /pocket is not connected to your tailnet.*Open the Tailscale app on it and switch it on/);
+  const sheet = (seen) => run(`h('div', null, sheets.made.pairBody({ kind: 'pair', known: [], seen: ${JSON.stringify(seen)}, waiting: false, failure: null, url: 'http://100.64.0.1:47801/#pair=x', expires: Date.now() + 60000, code: null }))`).text;
+  assert.match(sheet([]), /^Scan this[^]*pocket is not connected to your tailnet.*Open the Tailscale app on it and switch it on[^]*Valid for/, 'above the code, where a phone shows it without scrolling');
   run(`state.status.visits = [{ address: '100.64.0.9', at: Date.now() }]`);
   assert.match(sheet([]), /A device opened the page\. Confirm on it to pair it\./);
   assert.doesNotMatch(sheet([]), /not connected/);

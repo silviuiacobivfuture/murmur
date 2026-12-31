@@ -162,7 +162,10 @@ fn phones(tailnet: &murmur_tailnet::Status) -> Option<Vec<(NearPhone, Vec<IpAddr
         .peers
         .iter()
         .filter(|peer| peer.owner == own.owner && peer.tags.is_empty());
-    Some(mine.filter_map(phone).collect())
+    let mut phones: Vec<_> = mine.filter_map(phone).collect();
+    // The same order each time, so that nothing jumps on a screen.
+    phones.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+    Some(phones)
 }
 
 fn phone(node: &Node) -> Option<(NearPhone, Vec<IpAddr>)> {
