@@ -80,7 +80,7 @@ const says = (code, ...parts) => {
   const all = [view.text, ...view.names].join('\n');
   for (const part of parts) assert.ok(all.includes(part), `${part} in ${code}: ${all}`);
 };
-says('homeView()', 'api@laptop', 'Websitedesk', 'to message Website on desk');
+says('homeView()', 'api@laptop', 'Websiteweb@desk', 'to message Website on desk');
 says('waitingCard(blocking()[0])', 'api@laptop');
 says("composer('api@laptop')", 'Write to api@laptop');
 says("conversation('api@laptop')", 'api@laptop');

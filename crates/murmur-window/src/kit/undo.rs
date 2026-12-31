@@ -1,8 +1,9 @@
 //! A menu of actions, and the line that takes the last one back.
 
 use eframe::egui::{
-    Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, Margin, Modifiers, Order, Popup,
-    Response, Role, Ui, accesskit, vec2,
+    Align, Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, LayerId, Layout, Margin,
+    Modifiers, Order, Popup, PopupKind, Pos2, Response, Role, Ui, accesskit,
+    containers::menu::menu_style, vec2,
 };
 
 use super::{Button, icon, icon_button, menu};
@@ -33,8 +34,27 @@ pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> 
 
 /// The menu of actions that a button opens. Returns the place of the one to do.
 pub fn actions(open: &Response, entries: &[Entry<'_>]) -> Option<usize> {
+    list(Popup::menu(open), entries)
+}
+
+/// The same at the pointer.
+pub fn actions_at(
+    ctx: &Context,
+    at: Pos2,
+    is_open: &mut bool,
+    entries: &[Entry<'_>],
+) -> Option<usize> {
+    let popup = Popup::new(Id::unique("actions"), ctx.clone(), at, LayerId::background())
+        .kind(PopupKind::Menu)
+        .layout(Layout::top_down_justified(Align::Min))
+        .style(menu_style)
+        .open_bool(is_open);
+    list(popup, entries)
+}
+
+fn list(popup: Popup<'_>, entries: &[Entry<'_>]) -> Option<usize> {
     let mut chosen = None;
-    Popup::menu(open).show(|ui| {
+    popup.show(|ui| {
         menu(ui);
         for (index, entry) in entries.iter().enumerate() {
             let words = [entry.name, entry.blocked.unwrap_or(entry.about)];

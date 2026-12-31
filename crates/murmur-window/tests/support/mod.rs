@@ -5,6 +5,8 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -335,6 +337,10 @@ impl State {
                 if let Some(guide) = &mut self.status.guide {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
+            }
+            _ if crowd::is_move(request) => {
+                let moved = crowd::answer(request, &mut self.status);
+                return moved.unwrap_or(Reply::Done);
             }
             Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);

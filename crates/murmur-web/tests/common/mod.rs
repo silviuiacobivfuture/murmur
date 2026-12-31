@@ -12,6 +12,7 @@ pub mod http;
 pub mod inbox;
 pub mod machines;
 pub mod managed;
+pub mod map;
 pub mod nets;
 pub mod people;
 mod phones;

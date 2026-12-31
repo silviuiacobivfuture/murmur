@@ -42,10 +42,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "Most people need one room. Make another one to keep work apart, or to work with a \
              colleague.",
         );
-        kit::note(
-            ui,
-            "An agent moves to another room with `/murmur move` in its Claude Code session.",
-        );
+        if rooms.len() > 1 {
+            let words = match small {
+                true => "To move an agent, hold it for a moment and drag it to another room.",
+                false => "To move an agent, drag it to another room, or press M.",
+            };
+            kit::note(ui, words);
+        }
         ui.add_space(home::AFTER);
     });
     if let Some(room) = opened {
@@ -176,13 +179,26 @@ fn states(room: &RoomInfo, is_one_of_many: bool) -> Vec<(&'static str, String, T
     all
 }
 
+/// How many agents are in it. A daemon with 0.7 tells only those of this machine.
+fn agents(app: &App, room: &RoomInfo) -> String {
+    let count = match (room.is_shown, room.members.is_empty()) {
+        (true, _) => app.model.agents().count(),
+        (_, false) => room.members.iter().map(|one| one.agents.len()).sum(),
+        _ if room.agents.is_empty() => return "No agent on this machine".into(),
+        _ => {
+            let own = text::plural(room.agents.len() as u64, "agent", "agents");
+            return format!("{own} on this machine");
+        }
+    };
+    match count {
+        0 => "No agent yet".into(),
+        count => text::plural(count as u64, "agent", "agents"),
+    }
+}
+
 fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
     let mark = people::mark(room);
-    let names: Vec<_> = room.agents.iter().map(|name| name.as_str()).collect();
-    let agents = match names.is_empty() {
-        true => "No agents of this machine".into(),
-        false => format!("Agents here: {}", text::one_line(&names.join(", "), 120)),
-    };
+    let agents = agents(app, room);
     let states = states(room, is_one_of_many);
     let mut lines = vec![format!("{} · {agents}", online(room))];
     lines.extend(works(app, room));
