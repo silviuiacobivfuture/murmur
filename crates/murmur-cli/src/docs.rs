@@ -68,6 +68,7 @@ pub const PAGES: &[Page] = &[
     page!("rooms", "Several rooms, and working with other people"),
     page!("screens", "The window, the page, your phone, notifications"),
     page!("main", "Which machine serves the page, and who stands in"),
+    page!("afar", "See and set one machine from another one"),
     page!("ssh", "Open your other machines, and commands for agents"),
     page!("security", "What is protected, the PIN, a lost machine"),
     page!("upkeep", "Updates, storage, and how to remove murmur"),

@@ -802,6 +802,7 @@ murmur room new studio --default-password --default-pin
 I want an agent in another room, so that it helps there.
 
 - In Claude Code: type `/murmur move client-work`.
+- From any machine: run `murmur agents move api@desk client-work`.
 
 An agent is in one room at a time. In a room with a PIN, the move waits for your yes.
 
@@ -906,6 +907,34 @@ murmur ssh laptop -- uptime
 The first command is necessary only once for each machine. It asks for the PIN and for the password
 of the room. If your own SSH setup works, you do not
 need it.
+
+### Change a machine without going to it
+
+I want to change and repair my computer at home from my laptop, so that I do not have to be there.
+
+```
+murmur machines allow on --on desk
+murmur config --on desk
+murmur config set notifications off --on desk
+murmur hotkeys install --on desk
+murmur doctor --on desk
+```
+
+The first command is necessary only once for each machine. It asks for the PIN and for the password
+of the room. It also lets you start agents and open a terminal there. If the machine is off, small changes wait: `murmur machines waiting`. Details:
+`murmur docs afar`.
+
+### Let my machines work on each other
+
+I want one yes for all of my machines, so that I can work from any of them.
+
+```
+murmur machines allow on --on-all
+murmur machines allow
+```
+
+You type the PIN and the password once. The second command shows what is open on each machine. To close
+them all, run `murmur machines allow off --on-all`.
 
 ### Let an agent run one command on another machine
 

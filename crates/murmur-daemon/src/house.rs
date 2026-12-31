@@ -20,7 +20,7 @@ use tokio::{
 use crate::{
     DaemonError, FindClaude, Starter, Timing, changes,
     clipboard::Pastes,
-    contexts, dial, dialogs,
+    contexts, control, dial, dialogs,
     fleet::Fleet,
     guard, guide,
     hub::{Hub, Net, lock, now},
@@ -65,6 +65,9 @@ pub(crate) struct House {
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
+    pub(crate) program: control::Runner,
+    /// Held while another network is begun.
+    pub(crate) trying: AsyncMutex<()>,
     pub(crate) find_claude: Option<FindClaude>,
     pub(crate) find_tools: Option<guide::FindTools>,
     /// `None` where nobody can look for a new version.
@@ -109,6 +112,8 @@ impl House {
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),
+            program: control::Runner::new(config.program.clone()),
+            trying: AsyncMutex::default(),
             find_claude: config.find_claude.clone(),
             find_tools: config.find_tools.clone(),
             news: config.news.clone(),
@@ -122,6 +127,7 @@ impl House {
         house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
         house.fleet.ssh.open(&house.network, &house.folder);
+        house.fleet.control.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
             // One damaged room must not keep the others from working.
@@ -144,6 +150,8 @@ impl House {
         house.spawn(guide::run(house.clone()));
         house.spawn(plane::run(house.clone()));
         house.spawn(contexts::spread::run(house.clone()));
+        house.spawn(control::run_trial(house.clone()));
+        house.spawn(control::run_later(house.clone()));
         house.spawn(machine::run(house.clone()));
         house.spawn(work::follow(house.clone()));
         Ok(house)

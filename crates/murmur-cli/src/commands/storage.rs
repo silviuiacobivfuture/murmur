@@ -2,7 +2,7 @@
 
 use murmur_proto::{FileLimits, Limits, Reply, Request, Storage as Used};
 
-use super::{Outcome, finish};
+use super::{Outcome, finish, there};
 use crate::{
     CliError, Env,
     args::{Keep, Storage},
@@ -56,7 +56,8 @@ async fn change(env: &mut Env, daemon: &mut Daemon, used: &Used, keep: Keep) -> 
         daemon.perform(env, &request).await?;
     }
     let done = format!(
-        "This machine now keeps {}, and {} of files from other machines. {}.",
+        "{} now keeps {}, and {} of files from other machines. {}.",
+        there::Place::of(env),
         kept(&limits),
         bytes(files.space),
         arrives(&files)

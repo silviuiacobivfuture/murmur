@@ -7,6 +7,7 @@ mod clip;
 mod companion;
 mod hotkeys;
 mod launch;
+mod local;
 mod page;
 mod settings;
 mod spread;
@@ -97,11 +98,7 @@ async fn command(arguments: &[String]) -> ExitCode {
     env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
     if matches!(command, None | Some("doctor" | "fix" | "setup")) {
-        if let Some(claude) = murmur_agent::find_claude() {
-            env.claude = claude.to_string_lossy().into_owned();
-        }
-        env.has_plugin = murmur_agent::is_plugin_installed();
-        env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
+        equip(&mut env);
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
     if code == exit::OK
@@ -114,6 +111,15 @@ async fn command(arguments: &[String]) -> ExitCode {
         }
     }
     ExitCode::from(code)
+}
+
+/// What only this program can find out, for the checks.
+fn equip(env: &mut Env) {
+    if let Some(claude) = murmur_agent::find_claude() {
+        env.claude = claude.to_string_lossy().into_owned();
+    }
+    env.has_plugin = murmur_agent::is_plugin_installed();
+    env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
 }
 
 fn extras() -> Vec<Extra> {
@@ -194,6 +200,7 @@ fn extras() -> Vec<Extra> {
             hidden(companion::terminal::STARTED).arg(words.clone()),
             started::run,
         ),
+        extra(local::command(), local::run),
         extra(hidden("hold"), clip::hold),
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
@@ -377,7 +384,9 @@ fn start_again(argument: &str) -> std::io::Result<Process> {
 fn show_missed_notices() {
     use std::io::IsTerminal;
     let first = std::env::args().nth(1).unwrap_or_default();
-    let for_programs = ["bar", "daemon", "desktop", "hold", "hook", "mcp", "skill"];
+    let for_programs = [
+        "bar", "daemon", "desktop", "hold", "hook", "local", "mcp", "skill",
+    ];
     if for_programs.contains(&first.as_str()) || !std::io::stderr().is_terminal() {
         return;
     }

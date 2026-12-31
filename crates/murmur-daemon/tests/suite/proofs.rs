@@ -64,7 +64,7 @@ async fn a_forged_pin_and_password_give_no_first_yes() {
     a.until("beta is back", all_online(2)).await;
     let mut thief = Thief::takes(&mut a, &b).await;
     let mark = thief.forge(&b, THEIRS, THEIR_WORDS).await;
-    for area in [Area::Ssh, Area::Starts] {
+    for area in [Area::Ssh, Area::Starts, Area::Control] {
         let yes = yes(area, &mark);
         for (typed, refused) in [
             (None, "proof.password"),
@@ -72,6 +72,10 @@ async fn a_forged_pin_and_password_give_no_first_yes() {
             (Some((Knows::PinBefore, THEIRS)), "proof.password"),
             (Some((Knows::Password, THEIR_WORDS)), "proof.wrong_password"),
         ] {
+            // All areas share the count for the password, so that is not guessed forever.
+            if area == Area::Control && refused == "proof.wrong_password" {
+                continue;
+            }
             let answer = thief.ask(&yes, typed).await;
             assert_eq!(problem(&answer), refused, "{area:?} {typed:?}");
         }
@@ -93,7 +97,7 @@ async fn a_forged_pin_and_password_give_no_first_yes() {
     assert!(claude.calls("--bg").is_empty());
     // The password that was proven on beta opens it from any machine.
     let typed = Some((Knows::Password, PASSWORD));
-    for area in [Area::Ssh, Area::Starts] {
+    for area in [Area::Ssh, Area::Starts, Area::Control] {
         let answer = thief.ask(&yes(area, &mark), typed).await;
         assert_eq!(answer, PeerAnswer::Done);
     }

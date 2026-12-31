@@ -21,9 +21,9 @@ use tokio::time::timeout;
 
 use super::{Proven, Shown, mark, own_name, password, yes};
 use crate::{
-    DaemonError, StartError,
+    DaemonError, StartError, clients,
     contexts::help,
-    fleet,
+    control, fleet,
     guard::{self, blocking},
     host::{hear, say},
     hub::{Hub, is_removed, lock},
@@ -34,6 +34,9 @@ use crate::{
 const PATIENCE: Duration = Duration::from_secs(60);
 /// How long the proof may take after it began.
 const STALLED: Duration = Duration::from_secs(20);
+
+/// How long an answer may take to arrive before this machine does what ends the way.
+const TOLD: Duration = Duration::from_secs(2);
 
 /// A secret, and which one it is.
 pub(crate) type Typed = (Knows, Secret);
@@ -141,7 +144,8 @@ async fn exchange(
         error => error,
     })?;
     say(&mut send, &last).await?;
-    let _ = send.finish();
+    // `send` ends when this returns. That tells the other machine that its answer was
+    // read, so that it can do what ends the connection.
     match hear(&mut receive).await? {
         ProofStep::Answer(answer) => Ok(answer),
         ProofStep::Prove(_) => Err(NetError::Incompatible.into()),
@@ -197,6 +201,7 @@ pub(crate) async fn answer(
     opening: Opening,
     (send, receive): (&mut SendStream, &mut RecvStream),
 ) -> Result<(), DaemonError> {
+    let mut next = None;
     let answer = async {
         let asked = serde_json::from_str::<PeerAsked>(&opening.ask);
         let asked = asked.map_err(|_| NetError::Incompatible)?;
@@ -210,7 +215,7 @@ pub(crate) async fn answer(
         };
         // It may have been removed while it proved something.
         may_ask(hub, peer, &asked)?;
-        carry_out(hub, peer, asked, proven).await
+        carry_out(hub, peer, asked, proven, &mut next).await
     };
     let answer = answer.await.unwrap_or_else(|error| match error {
         DaemonError::Proof(problem) => PeerAnswer::Unproven(problem),
@@ -218,9 +223,14 @@ pub(crate) async fn answer(
         error => PeerAnswer::Failed(error.failure()),
     });
     let answer = serde_json::to_string(&answer).map_err(|_| EngineError::Internal)?;
-    say(send, &ProofStep::Answer(answer)).await?;
+    let told = say(send, &ProofStep::Answer(answer)).await;
     let _ = send.finish();
-    Ok(())
+    if let (Some((room, after)), Some(house)) = (next, hub.fleet.house()) {
+        // It may end this very connection, and with it an answer that was not read yet.
+        let _ = timeout(TOLD, receive.read(&mut [0; 1])).await;
+        clients::carry_on(&house, &room, after);
+    }
+    told
 }
 
 /// The only thing that machines of other Humans can ask for. It needs no proof.
@@ -256,6 +266,7 @@ async fn prove(
 ) -> Result<Proven, DaemonError> {
     let area = match asked {
         PeerAsked::Ssh(_) => Area::Ssh,
+        PeerAsked::Control(_) => Area::Control,
         PeerAsked::Allow { area, .. } => *area,
         PeerAsked::Start(_)
         | PeerAsked::Help(_)
@@ -298,6 +309,7 @@ async fn carry_out(
     peer: &Peer,
     asked: PeerAsked,
     proven: Proven,
+    next: &mut control::Next,
 ) -> Result<PeerAnswer, DaemonError> {
     let shown = Shown::Far(proven);
     let house = super::house(hub)?;
@@ -309,6 +321,11 @@ async fn carry_out(
         PeerAsked::Ssh(ask) => {
             let reply = ssh::carry_out(hub, peer, ask, shown).await?;
             return Ok(PeerAnswer::Ssh(reply));
+        }
+        PeerAsked::Control(ask) => {
+            let (reply, then) = control::answer(&house, hub, peer.id, ask, &shown).await?;
+            *next = then;
+            return Ok(PeerAnswer::Control(reply));
         }
         PeerAsked::Help(help) => {
             // It starts a Claude too, so it needs the same.
@@ -329,6 +346,7 @@ async fn carry_out(
         } => match area {
             Area::Starts => start::forbid(&house)?,
             Area::Ssh => ssh::forbid(&house)?,
+            Area::Control => super::forbid(&house, area)?,
         },
         PeerAsked::Allow {
             area,
@@ -338,6 +356,7 @@ async fn carry_out(
         } => match area {
             Area::Starts => start::allow(&house, hub, shown, pin, folders).await?,
             Area::Ssh => ssh::allow(&house, hub, shown, pin, port).await?,
+            Area::Control => super::allow(&house, hub, area, shown, pin).await?,
         },
         PeerAsked::Password { verifier } => password::change(hub, proven, &verifier)?,
     }

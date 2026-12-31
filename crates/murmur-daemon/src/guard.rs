@@ -239,7 +239,9 @@ async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonEr
         let engine = &active.engine;
         let machines = engine.machines().into_iter();
         let own = machines.filter(|(id, _)| engine.is_same_human(*id));
-        let is_owner = shared::load::<Vec<u8>>(engine, PASSWORD)?.is_some();
+        // One that was brought here knows the password before the room tells it.
+        let is_told = shared::load::<Vec<u8>>(engine, PASSWORD)?.is_some();
+        let is_owner = is_told || human::proven(engine)?.is_some();
         Ok::<_, DaemonError>((is_owner, own.count() <= 1))
     })?;
     // An invited Human knows no password of the room. With one machine there is
@@ -337,7 +339,7 @@ async fn compare(hub: &Hub, password: Secret, shared_too: bool) -> Result<(), Da
         let shared = shared::load::<Vec<u8>>(engine, PASSWORD)?;
         Ok::<_, DaemonError>((human::proven(engine)?, shared.map(|(_, shared)| shared)))
     })?;
-    let shared = shared.ok_or(DaemonError::NoRoom)?;
+    let shared = shared.or(proven.clone()).ok_or(DaemonError::NoRoom)?;
     let first = proven.clone().unwrap_or_else(|| shared.clone());
     let other = (first != shared).then(|| shared.clone());
     let is_replaced = other.is_some();

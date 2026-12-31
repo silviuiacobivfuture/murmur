@@ -107,6 +107,12 @@ impl Drop for Running {
 }
 
 pub(super) async fn run(matches: &ArgMatches) -> Outcome {
+    let seconds = matches.get_one("seconds").copied().unwrap_or(30);
+    run_for(seconds, true).await
+}
+
+/// `at_terminal`: somebody can stop it with Ctrl+C.
+pub(crate) async fn run_for(seconds: u64, at_terminal: bool) -> Outcome {
     let health = Health::look(Settings::read()?);
     let mut env = Env::real();
     let look = env.look();
@@ -120,15 +126,16 @@ pub(super) async fn run(matches: &ArgMatches) -> Outcome {
         return Ok(exit::FAILED);
     }
     let keys = rows(&health.settings.hotkeys, health.place);
-    let seconds = matches.get_one("seconds").copied().unwrap_or(30);
     let patience = Duration::from_secs(seconds);
     let running = Running::start(file(), patience).map_err(|error| not_started(&error))?;
-    let _ = env.print(&format!(
-        "{}{}\nPress each of these keys now, one after the other. This copies and pastes nothing.\n\
-         The test ends after {seconds} seconds, or when you press Ctrl+C.\n",
-        look.heading("Test of the hotkeys"),
-        table(&look, &keys)
-    ));
+    if at_terminal {
+        let _ = env.print(&format!(
+            "{}{}\nPress each of these keys now, one after the other. This copies and pastes nothing.\n\
+             The test ends after {seconds} seconds, or when you press Ctrl+C.\n",
+            look.heading("Test of the hotkeys"),
+            table(&look, &keys)
+        ));
+    }
 
     let interrupted = tokio::signal::ctrl_c();
     tokio::pin!(interrupted);

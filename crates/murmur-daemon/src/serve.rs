@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, FindClaude, FindTools, Network, Starter, Timing,
+    DaemonError, FindClaude, FindTools, Network, Program, Starter, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -55,6 +55,8 @@ pub struct Config {
     pub version: String,
     /// Looks for a new version. `None` where nobody can.
     pub news: Option<Checker>,
+    /// Does what only the program around the daemon can do. `None` where it is alone.
+    pub program: Option<Program>,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.

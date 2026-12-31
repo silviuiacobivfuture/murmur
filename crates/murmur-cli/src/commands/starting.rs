@@ -37,6 +37,11 @@ pub fn folder(env: &Env, status: &Status, machine: &Label, folder: &Path) -> Str
     if this_machine(status) == Some(machine) {
         return env.absolute(folder).to_string_lossy().into_owned();
     }
+    from_home(folder)
+}
+
+/// With `~`, as another machine understands it.
+pub fn from_home(folder: &Path) -> String {
     let home = std::env::home_dir().filter(|home| home.parent().is_some());
     match home.and_then(|home| folder.strip_prefix(home).ok().map(Path::to_owned)) {
         Some(rest) => format!("~/{}", rest.to_string_lossy()),

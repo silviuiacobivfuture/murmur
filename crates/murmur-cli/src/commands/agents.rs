@@ -3,7 +3,7 @@
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
 use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status};
 
-use super::{NO_ROOM, Outcome, finish, leading, starting, subagents, when_back};
+use super::{NO_ROOM, Outcome, finish, leading, starting, subagents, there, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -40,6 +40,17 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         }
         Some(Agents::Folders(args)) => {
             return starting::places(env, &mut daemon, &status, args).await;
+        }
+        Some(Agents::Move { agent, room }) => {
+            let agent: Address = agent.parse()?;
+            there::set(env, Some(agent.machine.to_string())).await?;
+            let done = format!("{agent} is in the room {room} of {} now.", agent.machine);
+            let ask = ArrangeAsk::MoveAgent {
+                agent: agent.agent,
+                to: room,
+            };
+            let reply = daemon.perform(env, &Request::Arrange(ask)).await?;
+            return finish(env, &reply, &done);
         }
         command => command,
     };

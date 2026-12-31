@@ -145,7 +145,10 @@ pub async fn accept(env: &mut Env, args: args::Accept) -> Outcome {
         "Join this room?"
     };
     env.confirm(question, args.yes.yes)?;
-    let machine = room::choose_machine(env, args.machine.as_deref(), &[]).await?;
+    let machine = match (&env.on, args.machine.as_deref()) {
+        (Some(on), None) => on.clone(),
+        (_, name) => room::choose_machine(env, name, &[]).await?,
+    };
     env.note("Joining...");
     let request = Request::AcceptInvitation {
         code: Secret(code),
@@ -153,7 +156,14 @@ pub async fn accept(env: &mut Env, args: args::Accept) -> Outcome {
         another: true,
         own,
     };
-    daemon.perform(env, &request).await?;
+    let reply = daemon.perform(env, &request).await?;
+    if let Some(on) = env.on.clone() {
+        return finish(
+            env,
+            &reply,
+            &format!("{on} is in the room of the invitation now."),
+        );
+    }
     let status = daemon.status().await?;
     welcome::show(env, status)
 }
