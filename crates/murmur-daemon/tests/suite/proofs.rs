@@ -145,7 +145,7 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
     b.ask(offline(NEW)).await.unwrap();
     claude.is_running(false);
     let started = claude.calls("--").len();
-    let mut thief = Thief::takes(&mut a, &b).await;
+    let thief = Thief::takes(&mut a, &b).await;
     let agent: murmur_core::Address = "lead@beta".parse().unwrap();
     let asks = [
         PeerAsked::Start(new()),
@@ -201,18 +201,6 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
         place.recent.is_empty() && place.home.is_empty(),
         "{place:?}"
     );
-    // The log proves nothing either.
-    let machine = raw::Raw::id_of(&b);
-    let orders = [
-        Order::Start {
-            folder: None,
-            replaces: None,
-        },
-        Order::Restart(agent.agent),
-    ];
-    let orders = orders.map(|order| Event::Order { machine, order });
-    thief.writes(&a, &b, &orders).await;
-    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     assert_eq!(claude.calls("--").len(), started);
 
     let answer = thief.ask(&asks[0], Some((Knows::Pin, PIN))).await;
@@ -221,6 +209,38 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
         "{answer:?}"
     );
     claude.key().await;
+}
+
+/// Problem 2, by the way that 0.6 asked for a lead and woke an agent.
+#[tokio::test(flavor = "multi_thread")]
+async fn orders_in_the_log_start_nothing() {
+    let (mut a, b, claude) = led().await;
+    let history = Request::History {
+        before: None,
+        limit: 200,
+        with: None,
+    };
+    let items = items(b.ask(history).await.unwrap()).into_iter();
+    let choices = items.filter(|item| matches!(item.event, Event::Lead { .. }));
+    let choices: Vec<_> = choices.map(|item| Some(item.id)).chain([None]).collect();
+    assert!(choices.len() > 1);
+    b.ask(offline(NEW)).await.unwrap();
+    claude.is_running(false);
+    b.until("nobody leads", is_away).await;
+    let started = claude.calls("--").len();
+    let mut thief = Thief::takes(&mut a, &b).await;
+    let machine = raw::Raw::id_of(&b);
+    let starts = choices.into_iter().map(|replaces| Order::Start {
+        folder: None,
+        replaces,
+    });
+    let orders = starts.chain([Order::Restart("lead".parse().unwrap())]);
+    let orders: Vec<_> = orders
+        .map(|order| Event::Order { machine, order })
+        .collect();
+    thief.writes(&a, &b, &orders).await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    assert_eq!(claude.calls("--").len(), started);
 }
 
 /// Problem 3: every program can send this, and nothing would show who did.
