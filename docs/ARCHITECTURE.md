@@ -1196,7 +1196,7 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/more.js`).
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`).
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1656,6 +1656,12 @@ whole text and a note. Nothing is saved.
   what a start needs: the open yes for starts on that machine, and a proof of the PIN. A machine
   without the yes is left out, and the Human reads which one that was.
 - 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
+
+**The editor** (`views/texts` in the window, `page/context` on the page). One for all three texts.
+It reads the text again every 15 seconds. What is not saved stays in `texts.json` while the window
+is hidden, and the page asks before it closes. If another text was saved meanwhile, both are
+compared line by line (`kit/diff.rs`, `context/diff.js`), and the Human keeps one. The text of
+Claude and those of others go into the editor or count only after the Human pressed a button.
 
 ### Removed conversations, templates and updates
 

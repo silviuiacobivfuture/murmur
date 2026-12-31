@@ -32,7 +32,8 @@ Below it are these parts. The closed ones say how things are. Press one to open 
 - **Agents.** They are grouped by project, with what each one does now.
 - **Tasks and projects.** See `murmur docs work`.
 - **People and machines.** Its people, machines and phones. You invite colleagues here.
-- **What it is for.** Purpose, rules and templates.
+- **What it is for.** Purpose, rules and templates. "Open the text" at the rules opens the editor, see
+  `murmur docs context`.
 - **New leads.** The machine on which a new lead starts.
 - **Networks, Storage.**
 - **Name and leaving.** If you rename the room, everything in it stays. Before you leave,

@@ -9,8 +9,9 @@ use hyper::{
 };
 
 use crate::{
-    agents, extra, herdr, inside, machines, more,
+    agents, context, extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
+    shorten::{without_comments, without_style_comments},
     squeeze::Lasting,
 };
 
@@ -116,36 +117,8 @@ const FONT: &[u8] = include_bytes!("../page/sans.woff");
 /// are left out, so no text of the page is touched.
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
-pub(crate) fn without_comments(script: &str) -> String {
-    let is_kept = |line: &&str| !line.starts_with("//") || line.contains("License");
-    let lines = script.split_inclusive('\n');
-    lines
-        .map(|line| line.trim_start_matches(' '))
-        .filter(is_kept)
-        .collect()
-}
-
 /// The styles, made smaller in the same way, and without spaces that mean nothing.
 static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
-
-pub(crate) fn without_style_comments(style: &str) -> String {
-    let mut kept = String::new();
-    let mut rest = style;
-    while let Some((before, after)) = rest.split_once("/*") {
-        kept.push_str(before);
-        rest = after.split_once("*/").map_or("", |(_, after)| after);
-    }
-    kept.push_str(rest);
-    let lines = kept.lines().map(str::trim_start);
-    lines
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
-        .replace("; }", "}")
-        .replace("; ", ";")
-        .replace(" { ", "{")
-        .replace(" {\n", "{\n")
-}
 
 /// Changes with every part of the page that has to fit the others.
 static VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -162,6 +135,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &machines::SERVED,
         &extra::SERVED,
         &agents::SERVED,
+        &context::SERVED,
+        &context::SERVED_STYLE,
     ] {
         all.update(part.as_bytes());
     }
@@ -189,7 +164,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 15] = [
+static LASTING: [(&str, Part); 17] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -208,6 +183,14 @@ static LASTING: [(&str, Part); 15] = [
     (
         "/agents.js",
         Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
+    ),
+    (
+        "/context.js",
+        Part::new(|| Lasting::new(context::SERVED.as_bytes())),
+    ),
+    (
+        "/context.css",
+        Part::new(|| Lasting::new(context::SERVED_STYLE.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
     (
@@ -269,6 +252,8 @@ fn whole(path: &str) -> Option<Response> {
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
+        "/context.js" => bytes("text/javascript; charset=utf-8", context::SERVED.as_str()),
+        "/context.css" => bytes("text/css; charset=utf-8", context::SERVED_STYLE.as_str()),
         "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
@@ -373,7 +358,7 @@ mod tests {
         // These have lists of their own, or none yet.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
         let is_page = |path: &PathBuf| {
-            let mut apart = ["agents", "app", "herdr", "more", "room"].into_iter();
+            let mut apart = ["agents", "app", "context", "herdr", "more", "room"].into_iter();
             !apart.any(|name| is_apart(path, name))
         };
         for path in files(&folder).into_iter().filter(is_page) {

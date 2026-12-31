@@ -78,6 +78,7 @@ function currentView() {
     Work: () => workView(),
     Tasks: () => lateView(extra, 'list'),
     Task: () => taskView(),
+    Text: () => lateView(contextScript, 'contextView'),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
     Clipboard: clipboardView,
@@ -126,7 +127,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && unsentDrafts()) event.preventDefault();
+  if (state.phase === 'ready' && (unsentDrafts() || contextScript.made?.hasUnsaved())) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {

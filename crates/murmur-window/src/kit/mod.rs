@@ -5,6 +5,7 @@ mod ask;
 mod badge;
 mod button;
 mod card_row;
+mod diff;
 mod edits;
 mod empty;
 mod field;
@@ -39,6 +40,7 @@ pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{INK_HOVERED, INK_PRESSED};
 pub use card_row::CardRow;
+pub use diff::diff;
 pub use edits::{Checked, Edited, ValueRow};
 pub use empty::empty;
 pub use field::{Field, lines_field};

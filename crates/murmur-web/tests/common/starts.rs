@@ -5,6 +5,8 @@
 mod permits;
 #[path = "subagents.rs"]
 pub mod subagents;
+#[path = "texts.rs"]
+pub mod texts;
 #[path = "wishes.rs"]
 mod wishes;
 pub use wishes::{asked, wish};
@@ -39,6 +41,7 @@ pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
 #[derive(Default)]
 pub struct Starting {
     pub allowed: Vec<Label>,
+    pub texts: Option<texts::Texts>,
     /// Nothing can start at all.
     pub missing: Option<Failure>,
     pub no_window: Option<Failure>,
@@ -167,6 +170,11 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
                     state: Delivery::Ready,
                 }],
             };
+        }
+        Request::Context(ask) => {
+            let texts = &mut starting.texts;
+            let texts = texts.get_or_insert_with(|| texts::Texts::sample(status));
+            return texts::answer(texts, status, ask);
         }
         Request::Control(ask) => return control(starting, status, ask),
         Request::Start(ask) => ask,
@@ -315,7 +323,11 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
                 starts.now.push(shown);
             }
         }
-        _ => return false,
+        text => {
+            let texts = &mut starting.texts;
+            let texts = texts.get_or_insert_with(|| texts::Texts::sample(status));
+            return texts::play(text, texts, status);
+        }
     }
     true
 }

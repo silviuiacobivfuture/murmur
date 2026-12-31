@@ -6,7 +6,7 @@ use std::time::Duration;
 use eframe::egui::{self, CentralPanel, CornerRadius, Frame, Id, Margin, Panel, Ui};
 
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, Undone},
     navigation::{self, SIDE},
@@ -23,6 +23,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 /// leaves when one conversation, agent or room fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
     undo(app, ui.ctx());
+    undo_text(app, ui.ctx());
     sent(app, ui.ctx());
     if app.herdr.is_open {
         return crate::herdr::show(app, ui);
@@ -68,10 +69,24 @@ fn undo(app: &mut App, ctx: &egui::Context) {
     ctx.memory_mut(|memory| memory.request_focus(search));
 }
 
+/// The same for what stood in the editor of a text.
+fn undo_text(app: &mut App, ctx: &egui::Context) {
+    let Some((undo, _)) = app.texts.undo.as_mut().filter(|_| app.view == View::Text) else {
+        return;
+    };
+    if let Some(undone) = undo.show(ctx)
+        && let Some((_, before)) = app.texts.undo.take()
+        && undone == Undone::Back
+    {
+        app.undo_draft(before);
+    }
+}
+
 /// Where a message went for which murmur found the agent, with the way there.
 fn sent(app: &mut App, ctx: &egui::Context) {
     // The other line has the same place.
-    if app.managing.undo.is_some() {
+    let is_text = app.view == View::Text && app.texts.undo.is_some();
+    if is_text || app.managing.undo.is_some() {
         return;
     }
     let Some((said, spot)) = &mut app.router.sent else {
@@ -115,6 +130,10 @@ fn result(app: &mut App, ctx: &egui::Context) {
     let Some(done) = &app.notices.done else {
         return;
     };
+    // The line that takes something back has the same place.
+    if app.view == View::Text && app.texts.undo.is_some() {
+        return;
+    }
     let shown = match done.path {
         Some(_) => 2 * SHOWN_DONE,
         None => SHOWN_DONE,

@@ -55,16 +55,19 @@ function loadFor(view) {
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
 // `inside.rs`, the machines, see `machines.rs`, tasks and Plane, see `extra.rs`, and starting
-// agents and their subagents, see `agents.rs`. Each puts its parts into `made`, by their names.
-const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
+// agents and their subagents, see `agents.rs`, and the texts for agents, see `context.rs`. Each puts its parts into `made`, by their names.
+const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
 const agentScript = laterScript('/agents.js');
+const contextScript = laterScript('/context.js', '/context.css');
 
 function loadScript(script) {
   script.failure = null;
+  if (script.style) document.head.append(h('link', { rel: 'stylesheet', href: `${script.style}${pageVersion()}` }));
+  script.style = null;
   script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
     script.loading = null;
     draw();
@@ -83,6 +86,9 @@ async function withScript(script, then) {
 // (control, starts or ssh) is chosen at the start, and without it all are. What is open
 // now comes back afterwards. `then` runs after the yes.
 const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
+
+// The text for all agents (`global`), for the shown room (`room`) or for one agent.
+const openText = (of, tab) => withScript(contextScript, ({ openContext }) => openContext(of, tab));
 
 // A view of a script, and until it is there, what there is to say.
 function lateView(script, name, ...more) {
@@ -165,7 +171,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

@@ -28,7 +28,9 @@ use crate::{
     prefs::Prefs,
     results::Pending,
     router::Router,
-    shell, text, theme,
+    shell, text,
+    texts::Texts,
+    theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
     work::Work,
 };
@@ -70,6 +72,7 @@ pub struct App {
     pub(crate) clips: Clips,
     pub(crate) work: Work,
     pub(crate) board: Board,
+    pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
     /// A text field had the focus in the last frame. egui drops the focus on
@@ -94,6 +97,7 @@ impl App {
         let place = Place::load(kept);
         let talk = place.open(&mut elsewhere);
         let router = kept.map(Router::load).unwrap_or_default();
+        let texts = kept.map(Texts::take).unwrap_or_default();
         let room = place.room.clone();
         Ok(Self {
             link: Link::start(options.socket.clone(), room.clone(), ctx.clone())?,
@@ -126,6 +130,7 @@ impl App {
             clips: Clips::default(),
             work: Work::default(),
             board: Board::default(),
+            texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
             typing: false,
@@ -331,16 +336,6 @@ impl App {
                     ),
                 },
             );
-        }
-    }
-
-    /// Closes the window, unless that would lose a message.
-    pub(crate) fn close(&mut self, ctx: &egui::Context) {
-        match self.unsent() {
-            // A floating window comes and goes with one key. It keeps them.
-            _ if self.chrome.is_floating() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            0 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            count => self.overlay = Some(Overlay::discard(count)),
         }
     }
 }

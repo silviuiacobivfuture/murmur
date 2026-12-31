@@ -28,6 +28,7 @@ const ACTIONS = [
   ['Share files', 'clipboard upload', 'PAPERCLIP', '', () => pickFiles(shareFiles), mayWork],
   ['Update every machine', 'version install', 'DOWNLOAD_SIMPLE', '', () => askUpdate([]), mayWork],
   ['Look for new versions', 'update', 'ARROWS_CLOCKWISE', '', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), mayWork],
+  ['Text for all agents', 'context rules instructions', 'FILE', '', () => openText('global'), mayWork],
   ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
   ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
   ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],

@@ -21,6 +21,9 @@ pub fn protected(request: &Request) -> bool {
     if let Request::Start(ask) = request {
         return !matches!(ask, StartAsk::Allow { .. } | StartAsk::Wish { .. });
     }
+    if let Request::Context(ask) = request {
+        return !super::starts::texts::is_open(ask);
+    }
     matches!(
         request,
         Request::Send {

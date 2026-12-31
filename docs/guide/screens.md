@@ -120,9 +120,9 @@ Open an agent to see four parts:
 - **Work:** what it does now.
 - **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
-- **About:** what it does now, its roles and project, and its machine and folder. It also shows who
-  reaches the agent without your yes, and why. You can change the roles, the project and that
-  setting here.
+- **About:** what it does now, its roles and project, its text, and its machine and folder. It also
+  shows who reaches the agent without your yes, and why. You can change the roles, the project, the
+  text and that setting here.
 
 The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
 conversation with it, or remove it from the room. For an agent that murmur started, they also have

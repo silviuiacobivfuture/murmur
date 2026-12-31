@@ -185,7 +185,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
         }
-        Request::Control(_) | Request::Start(_) | Request::Subagents(_) => {
+        Request::Control(_) | Request::Start(_) | Request::Subagents(_) | Request::Context(_) => {
             world.asked.push(request.clone());
             return starts::answer(&mut world.starting, &mut world.status, request);
         }

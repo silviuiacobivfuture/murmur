@@ -4,7 +4,7 @@
 
 use eframe::egui::Context;
 use murmur_core::{EVERYBODY, Recipient};
-use murmur_proto::{Request, UpdateAsk};
+use murmur_proto::{ContextOf, Request, UpdateAsk};
 
 use crate::{
     action::Action,
@@ -71,7 +71,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 20] = [
+pub const ACTIONS: [Deed; 21] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -184,6 +184,13 @@ pub const ACTIONS: [Deed; 20] = [
         |app, _| {
             app.act(Action::CheckUpdates, Request::Updates(UpdateAsk::Check));
         },
+    ),
+    deed(
+        ("Text for all agents", "context rules instructions"),
+        icons::FILE,
+        "",
+        may_work,
+        |app, _| app.open_text(ContextOf::Global, None),
     ),
     deed(
         ("Connect Plane", "tasks"),
