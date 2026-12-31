@@ -51,7 +51,7 @@ pub struct NewAgent {
     pub(super) begun: Option<Begun>,
     /// For a machine of another Human.
     pub(super) why: String,
-    pub(super) is_asked: bool,
+    pub(super) asked: Option<String>,
     pub(super) focused: bool,
 }
 
@@ -117,7 +117,7 @@ impl NewAgent {
             allow: None,
             begun: None,
             why: String::new(),
-            is_asked: false,
+            asked: None,
             focused: false,
         }
     }
@@ -238,7 +238,11 @@ impl NewAgent {
                         does = Some(main.does);
                     }
                 }
-                let word = if self.is_asked { "Close" } else { "Cancel" };
+                let word = if self.asked.is_some() {
+                    "Close"
+                } else {
+                    "Cancel"
+                };
                 let cancel = ui.add(Button::new(word));
                 focus_once(&mut self.focused, &cancel);
                 if cancel.clicked() {

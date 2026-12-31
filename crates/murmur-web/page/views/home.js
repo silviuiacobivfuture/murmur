@@ -106,8 +106,11 @@ function waitingCard({ room, what }, first) {
   if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
-  // It has no card yet.
-  if (kind === 'context') return block({ key: keyOf({ room, what }) }, word(contextTitle(what.proposal), 'medium wrapped'), note('Run `murmur requests` in a terminal to read it and to answer.'));
+  if (kind === 'context') return block({ key: keyOf({ room, what }) }, word(contextTitle(what.proposal), 'medium wrapped'), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
+    line(button('Look at it', () => {
+      if (room !== here.id) switchRoom(room);
+      withScript(contextScript, ({ openProposal }) => openProposal(what.proposal));
+    }, { blocked: whyNotGo(room) })));
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }

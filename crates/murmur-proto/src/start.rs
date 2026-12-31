@@ -250,6 +250,32 @@ pub struct Starts {
     pub now: Vec<StartInfo>,
     /// Agents there that murmur started.
     pub agents: Vec<StartedAgent>,
+    /// What the one who reads this asked for here, and what the owner said. It is all
+    /// that another Human learns about starts.
+    #[serde(
+        deserialize_with = "facts::readable_items",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub asked_for: Vec<AskedFor>,
+}
+
+/// A wish, for the Human who has it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedFor {
+    pub id: String,
+    pub name: Option<Label>,
+    /// In Unix milliseconds.
+    pub since: u64,
+    /// `None` until the owner answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<WishAnswer>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WishAnswer {
+    Yes,
+    No,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

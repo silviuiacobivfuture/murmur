@@ -11,7 +11,7 @@ use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_proto::{
     AgentStatus, Area, Author, Change, EntryId, Knows, NamedChange, NewAgent, PeerAnswer,
-    PeerAsked, Reply, Sender, StartAsk, StartReply,
+    PeerAsked, Reply, Sender, StartAsk, StartReply, WishAnswer,
 };
 
 use super::{
@@ -165,11 +165,11 @@ pub(crate) async fn answer(
             StartReply::Begun { id }
         }
         StartAsk::Answer { id, agent, .. } => {
-            let answered = match agent {
-                None => StartReply::Done,
-                Some(agent) => new(house, &room, agent)?,
+            let (said, answered) = match agent {
+                None => (WishAnswer::No, StartReply::Done),
+                Some(agent) => (WishAnswer::Yes, new(house, &room, agent)?),
             };
-            hub.fleet.starts.end_wish(machine, &id)?;
+            hub.fleet.starts.end_wish(machine, &id, said)?;
             hub.changed();
             answered
         }

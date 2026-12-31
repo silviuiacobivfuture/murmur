@@ -525,7 +525,7 @@ murmur. What guards it:
 | It gives the yes in the Human's name, or changes the PIN | As for SSH: see "Who decides" |
 | A program makes a room with a PIN of its own | The yes does not count there. Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
 | Folders of an old yes come back | They end with the last yes |
-| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder. The machine that asked learns only its own wishes and a yes or no (`Starts::asked_for`), and nothing of the owner's folders or starts |
 | A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
 | A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
 | Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |
@@ -1211,7 +1211,8 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/more.js`). The messages, the clipboard and the transfers are in `/chat.js`.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
+  transfers are in `/chat.js`.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1740,6 +1741,12 @@ whole text and a note. Nothing is saved.
   what a start needs: the open yes for starts on that machine, and a proof of the PIN. A machine
   without the yes is left out, and the Human reads which one that was.
 - 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
+
+**The editor** (`views/texts` in the window, `page/context` on the page). One for all three texts.
+It reads the text again every 15 seconds. What is not saved stays in `texts.json` while the window
+is hidden, and the page asks before it closes. If another text was saved meanwhile, both are
+compared line by line (`kit/diff.rs`, `context/diff.js`), and the Human keeps one. The text of
+Claude and those of others go into the editor or count only after the Human pressed a button.
 
 ### Removed conversations, templates and updates
 

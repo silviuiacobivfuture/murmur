@@ -6,7 +6,7 @@ use std::time::Duration;
 use eframe::egui::{self, CentralPanel, CornerRadius, Frame, Id, Margin, Panel, Ui};
 
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, Undone},
     manage::Taken,
@@ -26,6 +26,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 pub fn show(app: &mut App, ui: &mut Ui) {
     moving::begin(ui.ctx());
     undo(app, ui.ctx());
+    undo_text(app, ui.ctx());
     sent(app, ui.ctx());
     if app.herdr.is_open {
         return crate::herdr::show(app, ui);
@@ -77,10 +78,24 @@ fn undo(app: &mut App, ctx: &egui::Context) {
     ctx.memory_mut(|memory| memory.request_focus(search));
 }
 
+/// The same for what stood in the editor of a text.
+fn undo_text(app: &mut App, ctx: &egui::Context) {
+    let Some((undo, _)) = app.texts.undo.as_mut().filter(|_| app.view == View::Text) else {
+        return;
+    };
+    if let Some(undone) = undo.show(ctx)
+        && let Some((_, before)) = app.texts.undo.take()
+        && undone == Undone::Back
+    {
+        app.undo_draft(before);
+    }
+}
+
 /// Where a message went for which murmur found the agent, with the way there.
 fn sent(app: &mut App, ctx: &egui::Context) {
     // The other line has the same place.
-    if app.managing.undo.is_some() {
+    let is_text = app.view == View::Text && app.texts.undo.is_some();
+    if is_text || app.managing.undo.is_some() {
         return;
     }
     let Some((said, spot)) = &mut app.router.sent else {
@@ -124,6 +139,10 @@ fn result(app: &mut App, ctx: &egui::Context) {
     let Some(done) = &app.notices.done else {
         return;
     };
+    // The line that takes something back has the same place.
+    if app.view == View::Text && app.texts.undo.is_some() {
+        return;
+    }
     let shown = match done.path {
         Some(_) => 2 * SHOWN_DONE,
         None => SHOWN_DONE,
@@ -134,40 +153,46 @@ fn result(app: &mut App, ctx: &egui::Context) {
     }
     ctx.request_repaint_after(Duration::from_millis(left + 20));
     let screen = ctx.content_rect();
-    let above = match theme::is_narrow(ctx) {
-        true => 74.0,
-        false => 24.0,
+    // Above a sheet, which leaves room for it, and above the field of a conversation.
+    let has_sheet = ctx.memory(|memory| memory.top_modal_layer().is_some());
+    let name = Id::unique("result");
+    let new = || egui::Area::new(name).order(egui::Order::Foreground);
+    let below = |by: f32| new().anchor(egui::Align2::CENTER_BOTTOM, [0.0, -by]);
+    let area = match (has_sheet, theme::is_narrow(ctx)) {
+        (true, _) => new().anchor(egui::Align2::CENTER_TOP, [0.0, 8.0]),
+        (false, true) => kit::above_foot(ctx, new(), name).unwrap_or_else(|| below(74.0)),
+        (false, false) => kit::above_foot(ctx, new(), name).unwrap_or_else(|| below(24.0)),
     };
-    egui::Area::new(Id::unique("result"))
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -above])
-        .interactable(done.path.is_some())
-        .show(ctx, |ui| {
-            Frame::new()
-                .fill(Palette::of(ui).raised)
-                .corner_radius(CornerRadius::same(theme::ROUND))
-                .shadow(ui.visuals().popup_shadow)
-                .inner_margin(Margin::symmetric(16, 11))
-                .show(ui, |ui| {
-                    let copy = if done.path.is_some() { 110.0 } else { 0.0 };
-                    let widest = 528.0_f32.min(screen.width() - 64.0) - copy;
-                    ui.horizontal(|ui| {
-                        kit::icon(ui, icons::CHECK, theme::ICON_LIST, Tone::Good);
-                        ui.scope(|ui| {
-                            ui.set_max_width(widest - 28.0);
-                            let words = egui::RichText::new(&done.text);
-                            let words = words.font(theme::medium(theme::BODY));
-                            ui.add(egui::Label::new(words).wrap());
+    area.interactable(done.path.is_some()).show(ctx, |ui| {
+        Frame::new()
+            .fill(Palette::of(ui).raised)
+            .corner_radius(CornerRadius::same(theme::ROUND))
+            .shadow(ui.visuals().popup_shadow)
+            .inner_margin(Margin::symmetric(16, 11))
+            .show(ui, |ui| {
+                let copy = if done.path.is_some() { 110.0 } else { 0.0 };
+                let widest = 528.0_f32.min(screen.width() - 64.0) - copy;
+                ui.horizontal(|ui| {
+                    kit::icon(ui, icons::CHECK, theme::ICON_LIST, Tone::Good);
+                    ui.scope(|ui| {
+                        ui.set_max_width(widest - 28.0);
+                        let words = egui::RichText::new(&done.text);
+                        let words = words.font(theme::medium(theme::BODY));
+                        let words = egui::Label::new(words);
+                        ui.add(match has_sheet {
+                            true => words.truncate(),
+                            false => words.wrap(),
                         });
-                        if let Some(path) = &done.path {
-                            let copy = Button::new("Copy path").icon(icons::COPY).small();
-                            if ui.add(copy).clicked() {
-                                ui.ctx().copy_text(path.display().to_string());
-                            }
-                        }
                     });
+                    if let Some(path) = &done.path {
+                        let copy = Button::new("Copy path").icon(icons::COPY).small();
+                        if ui.add(copy).clicked() {
+                            ui.ctx().copy_text(path.display().to_string());
+                        }
+                    }
                 });
-        });
+            });
+    });
 }
 
 /// Which machine the window belongs to. What is done here is done by it.

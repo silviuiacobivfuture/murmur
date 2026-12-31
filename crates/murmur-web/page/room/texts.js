@@ -6,7 +6,6 @@
 const ROOM_TEXTS = [
   ['purpose', 'Purpose', 500, 'What is it for?', 'What this room is there for, in a few sentences. Each agent reads it.'],
   ['done', 'Done means', 1000, 'When is something finished?', 'How an agent knows that work is finished.'],
-  ['rules', 'Rules', 4000, 'None', 'Every agent follows them. Write one on each line.'],
 ];
 const LANGUAGES = [['ro', 'Română'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']];
 
@@ -27,7 +26,7 @@ const setRoles = (who, roles) => patchRoom({ roles: [{ agent: address(who), role
 function textsPart() {
   const now = roomNow();
   return [
-    block({ key: 'texts' }, ROOM_TEXTS.map((text) => roomText(now, text)),
+    block({ key: 'texts' }, ROOM_TEXTS.map((text) => roomText(now, text)), rulesRow(now),
       setting('Language', 'The agents write their tasks in it', menuButton('room-language', 'Language of the room', new Map(LANGUAGES).get(now.language), LANGUAGES.map((one) => [...one, '']), now.language,
         (language) => patchRoom({ language }), guest()))),
     templatesCard(now),
@@ -45,6 +44,15 @@ function roomText(now, [key, name, most, none, help]) {
   });
 }
 
+// It can be long, so it has an editor of its own, see `context/editor.js`.
+function rulesRow({ rules }) {
+  const { text = '' } = rules || {};
+  const lines = clean(text).split('\n').filter((one) => one.trim());
+  return h('div', { key: 'room-rules', class: 'value', role: 'group', 'aria-label': 'Rules' }, h('span', { class: 'value-name soft' }, 'Rules'),
+    h('div', { class: 'grow lines' }, h('p', { class: text ? 'text' : 'faint' }, lines.slice(0, 4).join('\n') || 'None'), lines.length > 4 && faint(`${plural(lines.length - 4, 'more line', 'more lines')}`)),
+    button('Open the text', () => openText('room'), { id: 'room-rules-open', small: true, 'aria-label': 'Open the text for this room' }));
+}
+
 function templatesCard(now) {
   const all = state.templates || [];
   return block({ key: 'templates' },
@@ -58,7 +66,7 @@ function templatesCard(now) {
 }
 
 function useTemplate(name, now) {
-  const lost = ROOM_TEXTS.filter(([key]) => (now[key] || {}).text).map(([, title]) => title);
+  const lost = [...ROOM_TEXTS, ['rules', 'Rules']].filter(([key]) => (now[key] || {}).text).map(([, title]) => title);
   return askChange({
     title: `Use the template ${name}?`, yes: 'Use it', rest: 'agents, projects and messages.', effects: lost.length > 0 && { title: 'This is replaced:', lines: lost },
     run: () => act({ kind: 'use', name, path: 'asks/room', body: { ask: 'use_template', from: 'user', template: name } }),

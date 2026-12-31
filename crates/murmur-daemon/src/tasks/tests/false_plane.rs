@@ -94,6 +94,7 @@ impl FalsePlane {
 fn item(number: usize, title: &str, written_by: &str) -> Task {
     Task {
         proof: Default::default(),
+        program: None,
         answers: Vec::new(),
         info: TaskInfo {
             key: format!("SHOP-{number}"),

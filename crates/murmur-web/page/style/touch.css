@@ -25,8 +25,8 @@
   .split, .clips { gap: var(--s4); }
   #status, #undo-line { bottom: calc(70px + env(safe-area-inset-bottom)); width: max-content; }
 
-  dialog { width: 100vw !important; max-width: 640px; max-height: 92dvh; margin: auto auto 0; border-radius: var(--r3) var(--r3) 0 0; }
-  dialog.finds { height: 92dvh; margin-top: auto; }
+  dialog { width: 100vw !important; max-width: 640px; max-height: min(92dvh, 100dvh - 60px); margin: auto auto 0; border-radius: var(--r3) var(--r3) 0 0; }
+  dialog.finds { height: min(92dvh, 100dvh - 60px); margin-top: auto; }
   .finds .found { height: auto; flex: 1; }
   dialog[open] { animation: rise 160ms ease-out; }
   #overlay-body { padding: 20px var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); }

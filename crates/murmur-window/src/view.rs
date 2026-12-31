@@ -32,6 +32,8 @@ pub enum View {
     Plane,
     /// What is left to do until the room works, reached through Home and the settings.
     Guide,
+    /// What agents have to know, reached through the settings, a room and an agent.
+    Text,
 }
 
 impl View {
@@ -83,6 +85,7 @@ impl View {
             Self::Task => "Task",
             Self::Plane => "Plane",
             Self::Guide => "Set up your room",
+            Self::Text => "Text for agents",
         }
     }
 
@@ -107,7 +110,7 @@ impl View {
             Self::Work => Self::Agents,
             Self::Task => Self::Tasks,
             Self::Transfers => Self::Clipboard,
-            Self::Plane => Self::Settings,
+            Self::Plane | Self::Text => Self::Settings,
             Self::Guide => Self::Home,
             other => other,
         }
@@ -135,6 +138,7 @@ impl View {
             Self::More => icons::DOTS_THREE_VERTICAL,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
+            Self::Text => icons::FILE,
         }
     }
 }

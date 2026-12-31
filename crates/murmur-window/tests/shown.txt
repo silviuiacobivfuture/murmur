@@ -98,6 +98,13 @@ settings | Tasks and Plane
 settings | Messages without an address
 settings | Rarely needed
 settings | Faster sending, keys of one letter
+settings | Text for all agents
+settings | What each of your agents has to know.
+room | Open the text
+agent | How it works
+agent | Its text
+agent | Open the text
+agent | What it reads
 talk | Today
 talk | Error codes
 talk | Copy the code

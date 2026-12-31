@@ -5,7 +5,7 @@
 use eframe::egui::{Align, Layout, Ui};
 use murmur_core::Label;
 use murmur_proto::{
-    Language, MAX_DONE, MAX_PURPOSE, MAX_RULES, Request, RoomAsk, RoomPatch, RoomSettings, Sender,
+    ContextOf, Language, MAX_DONE, MAX_PURPOSE, Request, RoomAsk, RoomPatch, RoomSettings, Sender,
     Status, Template,
 };
 
@@ -13,7 +13,7 @@ use super::fields::{setting, written};
 use crate::{
     app::App,
     icons,
-    kit::{self, Select, icon_button_if},
+    kit::{self, Button, Select, icon_button_if},
     manage::Manage,
     overlays::{Overlay, ask_first::AskFirst},
     text,
@@ -52,15 +52,6 @@ fn texts(app: &mut App, ui: &mut Ui, status: &Status) {
                 "How an agent knows that work is finished.",
             ],
         ),
-        (
-            &now.rules,
-            MAX_RULES,
-            [
-                "Rules",
-                "None",
-                "Every agent follows them. Write one on each line.",
-            ],
-        ),
     ];
     for (index, (text, most, words)) in texts.into_iter().enumerate() {
         let Some(typed) = written(ui, room, text, words, most, fixed.as_deref()) else {
@@ -69,10 +60,31 @@ fn texts(app: &mut App, ui: &mut Ui, status: &Status) {
         let mut patch = RoomPatch::default();
         match index {
             0 => patch.purpose = Some(typed),
-            1 => patch.done = Some(typed),
-            _ => patch.rules = Some(typed),
+            _ => patch.done = Some(typed),
         }
         app.patch_room(Manage::Texts, patch);
+    }
+    rules(app, ui, &now.rules.text);
+}
+
+/// They can be long, so they have an editor of their own.
+fn rules(app: &mut App, ui: &mut Ui, rules: &str) {
+    let rules = text::clean(rules);
+    let lines: Vec<_> = rules.lines().filter(|one| !one.trim().is_empty()).collect();
+    let mut about = match lines.is_empty() {
+        true => "None".into(),
+        false => lines[..lines.len().min(4)].join("\n"),
+    };
+    if lines.len() > 4 {
+        let more = text::plural(lines.len() as u64 - 4, "more line", "more lines");
+        about.push_str(&format!("\n{more}"));
+    }
+    let name = "Open the text for this room";
+    let open = setting(ui, "Rules", &about, |ui| {
+        ui.add(Button::new("Open the text").named(name)).clicked()
+    });
+    if open {
+        app.open_text(ContextOf::Room, None);
     }
 }
 
