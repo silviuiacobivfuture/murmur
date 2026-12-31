@@ -54,7 +54,7 @@ async fn a_new_password_counts_where_the_old_one_was_shown() {
     client.request(&say("a new and long one")).await.unwrap();
 }
 
-/// With an invitation, or if the password was unproven at the update.
+/// With an invitation, or after the update of a room from before.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_that_knows_no_password_is_opened_there() {
     let (a, mut b) = with_pin().await;
@@ -63,7 +63,12 @@ async fn a_machine_that_knows_no_password_is_opened_there() {
     b.resume().await;
     a.until("beta is back", all_online(2)).await;
     let mut client = a.unlocked(changes::PIN).await;
-    assert_eq!(code(&mut client, allow(None)).await, "proof.only_there");
+    let refused = client.request(&allow(None)).await.unwrap_err().failure();
+    assert_eq!(refused.code, "proof.only_there");
+    assert!(
+        refused.fix.contains("murmur ssh beta --allow") && refused.fix.contains("on beta itself"),
+        "{refused:?}"
+    );
     let mut there = b.unlocked(changes::PIN).await;
     there.request(&allow(None)).await.unwrap();
     // After that, the PIN is enough from everywhere.

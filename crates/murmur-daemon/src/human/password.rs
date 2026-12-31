@@ -1,6 +1,6 @@
 //! The password of the room, as it was proven on this machine. The shared one can be
 //! replaced by any machine of the Human, also by one that somebody took, so it proves
-//! nothing.
+//! nothing. A room from before this has none until somebody types the password here.
 
 use murmur_engine::Engine;
 use murmur_pair::Verifier;
@@ -8,15 +8,15 @@ use murmur_proto::{Area, Knows, PeerAsked, ProofProblem, Secret};
 
 use super::{Proven, far, own_name};
 use crate::{
-    DaemonError, guard,
+    DaemonError,
     hub::{Hub, lock},
-    shared::{self, PASSWORD},
+    shared,
 };
 
 /// Its verifier, or `None` where nobody showed the password. Not shared.
 const PROVEN: &str = "password_proven";
 
-pub(super) fn proven(engine: &Engine) -> Result<Option<Vec<u8>>, DaemonError> {
+pub(crate) fn proven(engine: &Engine) -> Result<Option<Vec<u8>>, DaemonError> {
     let kept = shared::load::<Option<Vec<u8>>>(engine, PROVEN)?;
     Ok(kept.and_then(|(_, verifier)| verifier))
 }
@@ -27,24 +27,6 @@ pub(crate) fn keep_password(
     verifier: Option<&Vec<u8>>,
 ) -> Result<(), DaemonError> {
     shared::save_here(engine, PROVEN, &verifier)
-}
-
-/// Once, for a room from before this machine kept one: the password of that moment.
-pub(crate) fn keep_present(hub: &Hub) -> Result<(), DaemonError> {
-    if !hub.is_in_room() {
-        return Ok(());
-    }
-    let is_unproven = guard::is_unproven(hub)?;
-    hub.with(|active| {
-        let engine = &active.engine;
-        if engine.setting(PROVEN)?.is_some() {
-            return Ok(());
-        }
-        // One who was invited has no password of the room, whatever arrived here.
-        let present = shared::load::<Vec<u8>>(engine, PASSWORD)?;
-        let present = present.filter(|_| engine.is_owners() && !is_unproven);
-        keep_password(engine, present.map(|(_, verifier)| verifier).as_ref())
-    })
 }
 
 /// After a change by somebody who showed the old one. The Human's other machines that
@@ -69,19 +51,19 @@ pub(crate) fn tell_password(hub: &std::sync::Arc<Hub>, old: Secret, verifier: Ve
 
 pub(super) fn change(hub: &Hub, shown: Proven, verifier: &Vec<u8>) -> Result<(), DaemonError> {
     if !matches!(shown, Proven(Some(Knows::Password))) {
-        return Err(missing(hub)?.into());
+        return Err(missing(hub, Area::Starts)?.into());
     }
     Verifier::from_bytes(verifier)?;
     hub.with(|active| keep_password(&active.engine, Some(verifier)))
 }
 
 /// What to say when the password would be needed.
-pub(super) fn missing(hub: &Hub) -> Result<ProofProblem, DaemonError> {
+pub(super) fn missing(hub: &Hub, area: Area) -> Result<ProofProblem, DaemonError> {
     let is_known = hub.with(|active| proven(&active.engine))?.is_some();
     let name = own_name(hub);
     Ok(match is_known {
         true => ProofProblem::Password(name),
-        false => ProofProblem::OnlyThere(name),
+        false => ProofProblem::OnlyThere(name, area),
     })
 }
 

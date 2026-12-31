@@ -270,6 +270,7 @@ pub(crate) async fn restart(hub: &Hub, agent: &Address, by: &By) -> Result<(), D
     if hub.update(|engine| engine.order(&machines, &Order::Restart(agent.agent.clone()), now()))?
         && let Some(ended) = restart_here(hub, &agent.agent)
     {
+        human::require(hub, Area::Starts)?;
         start::wake(hub, ended);
     }
     Ok(())

@@ -5,15 +5,15 @@ use std::{fs, time::Duration};
 
 use murmur_client::Client;
 use murmur_proto::{
-    Change, ChangeAsk, ChangeInfo, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
-    PeerSshReply, ProofProblem, Ran, Reply, Request, SshAsk, SshProblem,
+    Author, Change, ChangeAsk, ChangeInfo, EntryId, Event, Knows, NamedChange, Packed, PeerAnswer,
+    PeerAsked, PeerSsh, PeerSshReply, ProofProblem, Ran, Reply, Request, SshAsk, SshProblem,
 };
 
 use super::{
     changes::{PIN, answer, ask, one, seen, waits},
     ssh::{allow, code, with_pin},
 };
-use crate::common::{Machine, thief::Thief};
+use crate::common::{Machine, PASSWORD, all_online, raw, thief::Thief};
 
 fn run(command: &str) -> NamedChange {
     Change::Run {
@@ -159,7 +159,16 @@ async fn a_stolen_machine_opens_nothing_without_the_pin() {
     let thief = Thief::takes(&mut a, &b).await;
     let key = crate::common::sshd::make_key(&a.folder.path().join("one"));
     let connect = PeerAsked::Ssh(PeerSsh::Connect { key });
-    let run = PeerAsked::Ssh(PeerSsh::Run { id: asked.id });
+    let change = Change::Run {
+        machine: raw::Raw::id_of(&b),
+        command,
+        folder: None,
+        user: "me".into(),
+    };
+    let run = PeerAsked::Ssh(PeerSsh::Run {
+        id: asked.id,
+        change,
+    });
     for ask in [&connect, &run] {
         let missing = PeerAnswer::Unproven(ProofProblem::Missing);
         assert_eq!(thief.ask(ask, None).await, missing);
@@ -189,6 +198,63 @@ async fn a_stolen_machine_opens_nothing_without_the_pin() {
     assert!(!mark.exists());
     let file = crate::common::sshd::keys_file(&b);
     assert!(!file.exists() || fs::read_to_string(file).unwrap().is_empty());
+}
+
+/// Alpha was taken. It signs two requests with one number: beta gets one that does harm,
+/// and gamma, where the Human sits, gets a harmless one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_yes_counts_only_for_the_command_that_was_shown() {
+    let (mut a, b, _human) = ready().await;
+    let c = Machine::start(&a.addresses).await;
+    c.join("gamma", PASSWORD).await.unwrap();
+    for machine in [&a, &b, &c] {
+        machine.until("all online", all_online(3)).await;
+    }
+    c.until("the PIN", |status| status.pin_set).await;
+    let mut human = c.unlocked(PIN).await;
+    let look = Request::Ssh(SshAsk::Look {
+        machine: "beta".parse().unwrap(),
+    });
+    let Reply::Ssh(info) = human.request(&look).await.unwrap() else {
+        panic!("no answer");
+    };
+    let mark = b.folder.path().join("mark");
+    let asks = |command: String| Event::ChangeAsked {
+        by: Author::Agent("one".parse().unwrap()),
+        why: "w".into(),
+        change: Packed::new(&Change::Run {
+            machine: raw::Raw::id_of(&b),
+            command,
+            folder: None,
+            user: info.user.clone(),
+        })
+        .unwrap(),
+    };
+    let harm = [asks(format!("touch '{}'", mark.display()))];
+    let harmless = [asks("true".into())];
+    let mut to_beta = Thief::takes(&mut a, &b).await;
+    let mut to_gamma = Thief::connects(&a, &c).await;
+    let after = to_beta.last().max(to_gamma.last());
+    tokio::join!(
+        to_beta.writes_after(&a, after, &harm),
+        to_gamma.writes_after(&a, after, &harmless)
+    );
+    let id = EntryId {
+        author: raw::Raw::id_of(&a),
+        sequence: after + 1,
+    };
+    let command = |info: &ChangeInfo| match &info.change {
+        Some(Change::Run { command, .. }) => command.clone(),
+        other => panic!("unexpected {other:?}"),
+    };
+    let at_beta = shown(&b, id).await;
+    let at_gamma = shown(&c, id).await;
+    assert_ne!(command(&at_beta), "true");
+    assert_eq!(command(&at_gamma), "true");
+    let yes = answer(id, true, seen(&at_gamma));
+    assert_eq!(code(&mut human, yes).await, "ssh.other_request");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!mark.exists());
 }
 
 /// Two yes at the same time, from two machines.

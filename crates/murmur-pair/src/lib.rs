@@ -11,5 +11,5 @@ mod suite;
 pub use attempts::Attempts;
 pub use context::{Asking, Bind, Context};
 pub use error::PairError;
-pub use handshake::{Joiner, Pending, SharedKey, Verifier};
+pub use handshake::{Joiner, MIN_PASSWORD_CHARS, Pending, SharedKey, Verifier};
 pub use pin::{check_pin, hash_pin};

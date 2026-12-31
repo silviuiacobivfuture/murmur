@@ -119,8 +119,8 @@ async fn everything_that_an_older_version_left_is_still_there() {
     machine.ask(unlock("4711")).await.unwrap();
 }
 
-/// What the older version stored about the password lets a machine in, and shows later
-/// that the Human is behind their first yes from that one.
+/// What the older version stored about the password lets a machine in. Any other machine
+/// could have put it there, so it proves nothing before the Human types it here.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_password_from_before_still_lets_a_machine_in() {
     let machine = updated().await;
@@ -148,9 +148,32 @@ async fn the_password_from_before_still_lets_a_machine_in() {
             password: Some(Secret(password.into())),
         })
     };
+    let refused = human.request(&allow(PASSWORD)).await.unwrap_err();
+    assert_eq!(refused.failure().code, "proof.only_there");
+    let reset = |password: &str| Request::ResetPin {
+        password: Secret(password.into()),
+        new: Some(Secret("4711".into())),
+    };
+    assert_eq!(
+        machine.code(reset("another long one")).await,
+        "pair.rejected"
+    );
+    machine.ask(reset(PASSWORD)).await.unwrap();
+    // The new machine hears of that PIN, which is the same one with a new stamp.
+    let told = async {
+        loop {
+            human = new.unlocked("4711").await;
+            match human.request(&allow(PASSWORD)).await {
+                Err(error) if error.failure().code == "proof.behind" => {}
+                done => return done.unwrap(),
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    };
+    let told = tokio::time::timeout(crate::common::PATIENCE, told).await;
+    told.unwrap();
     let refused = human.request(&allow("another long one")).await.unwrap_err();
     assert_eq!(refused.failure().code, "proof.wrong_password");
-    human.request(&allow(PASSWORD)).await.unwrap();
 }
 
 /// So that 0.3.0 finds everything again if the Human goes back to it.

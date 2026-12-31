@@ -31,6 +31,11 @@ impl Thief {
     /// Stops `machine`, takes its place and connects to `to`.
     pub async fn takes(machine: &mut Machine, to: &Machine) -> Self {
         machine.stop().await;
+        Self::connects(machine, to).await
+    }
+
+    /// As one that was taken before.
+    pub async fn connects(machine: &Machine, to: &Machine) -> Self {
         let raw = Raw::instead_of(machine);
         let peer = raw.find(to).await;
         let (send, mut receive) = hello(&peer).await;
@@ -75,7 +80,8 @@ impl Thief {
 
     /// Replaces the PIN and the password of the room with their own.
     pub async fn forge(&mut self, to: &Machine, pin: &str, password: &str) -> PinMark {
-        let changed = now() + 1000;
+        // Later than whatever the Human changed since.
+        let changed = now() + 1000 + self.heard * 60_000;
         let hash = hash_pin(pin).unwrap();
         let bytes = Verifier::create(password).unwrap().to_bytes().to_vec();
         say(&mut self.send, &PeerMessage::Verifier { changed, bytes }).await;
@@ -101,9 +107,19 @@ impl Thief {
     /// Writes into the log of the room.
     pub async fn writes(&mut self, machine: &Machine, to: &Machine, events: &[Event]) {
         let after = self.versions.seen(Raw::id_of(machine));
+        self.writes_after(machine, after, events).await;
+        self.is_heard(to).await;
+    }
+
+    /// The same number can be used for something else on another connection.
+    pub async fn writes_after(&mut self, machine: &Machine, after: u64, events: &[Event]) {
         let entries = entries(machine, after, events);
         say(&mut self.send, &PeerMessage::Entries(entries)).await;
-        self.is_heard(to).await;
+    }
+
+    /// The last entry of the machine in its place that the other side has.
+    pub fn last(&self) -> u64 {
+        self.versions.seen(self.asker)
     }
 
     pub async fn ask(&self, asked: &PeerAsked, typed: Option<(Knows, &str)>) -> PeerAnswer {

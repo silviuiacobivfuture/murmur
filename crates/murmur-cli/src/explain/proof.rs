@@ -21,8 +21,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "proof.only_there",
-        "Your first yes for a machine needs the password of the room, if you say it from another machine. That machine does not know the password. This is so if it joined with an invitation, or if the password was set after a reset.",
-        &["Say yes on that machine itself. The PIN is enough there."],
+        "Your first yes for a machine needs the password of the room, if you say it from another machine. Nobody typed the password on that machine yet, so it cannot check one. This is so after an update from murmur 0.6 or older, or if it joined with an invitation.",
+        &[
+            "Go to that machine. For SSH, run `murmur ssh laptop --allow` there, with its own name.",
+            "To start agents there, run `murmur agents allow-start on` on that machine.",
+            "Type the PIN. After that, you can use the machine from all others.",
+        ],
     ),
     entry(
         "proof.password",
@@ -51,7 +55,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "proof.wrong_password",
-        "The other machine compared the password with the one that somebody proved on it. It was another one.",
+        "A machine compares the password with the one that somebody proved on it. It was another one.",
         &[
             "Try again with the password of the room.",
             "If you changed the password while that machine was away, try the one of before.",

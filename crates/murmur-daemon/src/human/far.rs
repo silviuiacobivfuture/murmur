@@ -196,8 +196,11 @@ pub(crate) async fn answer(
         let asked = asked.map_err(|_| NetError::Incompatible)?;
         may_ask(hub, peer, &asked)?;
         let proven = match &opening.proof {
-            Some(proof) => prove(hub, peer, &opening.ask, &asked, proof, (send, receive)).await?,
-            None => Proven::default(),
+            // Others would learn here if a guess was right, and could use up all of them.
+            Some(proof) if !is_wish(&asked) => {
+                prove(hub, peer, &opening.ask, &asked, proof, (send, receive)).await?
+            }
+            _ => Proven::default(),
         };
         // It may have been removed while it proved something.
         may_ask(hub, peer, &asked)?;
@@ -214,6 +217,11 @@ pub(crate) async fn answer(
     Ok(())
 }
 
+/// The only thing that machines of other Humans can ask for. It needs no proof.
+fn is_wish(asked: &PeerAsked) -> bool {
+    matches!(asked, PeerAsked::Start(StartAsk::Wish { .. }))
+}
+
 /// Whoever asks from outside learns nothing else.
 fn may_ask(hub: &Hub, peer: &Peer, asked: &PeerAsked) -> Result<(), DaemonError> {
     versions::require_same(hub, peer.id)?;
@@ -222,8 +230,7 @@ fn may_ask(hub: &Hub, peer: &Peer, asked: &PeerAsked) -> Result<(), DaemonError>
         if !engine.is_member(peer.id) || is_removed(engine) {
             return Err(DaemonError::Removed);
         }
-        let is_wish = matches!(asked, PeerAsked::Start(StartAsk::Wish { .. }));
-        if engine.is_same_human(peer.id) || is_wish {
+        if engine.is_same_human(peer.id) || is_wish(asked) {
             return Ok(());
         }
         let name = engine.last_name(engine.id()).ok_or(EngineError::Internal)?;

@@ -78,6 +78,8 @@ mod trust_attacks;
 mod unread;
 mod versions;
 mod versions_mend;
+#[cfg(unix)]
+mod ways_out;
 mod work;
 mod work_access;
 #[cfg(unix)]

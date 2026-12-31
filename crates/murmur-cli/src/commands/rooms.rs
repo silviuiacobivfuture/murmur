@@ -185,8 +185,8 @@ async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
         env.note(match status.pin_set {
             true => {
                 "Enter the current password first. Then your other machines take the new one too. \
-                 If you forgot it, press Enter. They then ask for the old one when you allow \
-                 something on them from here."
+                 If you forgot it, press Enter. Machines can then join with the new one, but the \
+                 old one still counts to reset the PIN or to allow something from afar."
             }
             false => {
                 "Enter the current password first. If you forgot it, press Enter: machines can \

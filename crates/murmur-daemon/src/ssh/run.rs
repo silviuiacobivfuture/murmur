@@ -88,15 +88,20 @@ fn is_open(state: &Ran) -> bool {
 }
 
 /// The Human says yes now, and showed it. Returns once this machine only waits for
-/// their yes in the log.
+/// their yes in the log. `seen` is what they said yes to.
 pub(super) async fn prepare(
     hub: &Arc<Hub>,
-    id: EntryId,
+    (id, seen): (EntryId, Change),
     shown: Shown<'_>,
 ) -> Result<(), DaemonError> {
     human::require(hub, Area::Ssh)?;
     human::decides(hub, Area::Ssh, &shown).await?;
-    let order = order(hub, open(hub, id).await?).await?;
+    // Entries have no order that all machines agree on. So the one here can be another
+    // one than where the Human sits, with the same ID and a good signature.
+    if open(hub, id).await? != seen {
+        return Err(SshProblem::OtherRequest.into());
+    }
+    let order = order(hub, seen).await?;
     hub.fleet.ssh.runs.begin(id)?;
     let task_hub = hub.clone();
     let task = async move {

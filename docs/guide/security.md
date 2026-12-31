@@ -107,6 +107,8 @@ never gets your PIN or your password, only a proof that you know them.
   room that you make or enter later does not get the permission.
 - If you removed a machine and it came back, allow it again.
 - A machine that joined with an invitation does not know the password. Allow it there.
+- After an update from murmur 0.6 or older, no machine trusts the password that it has. Allow each
+  machine on that machine itself, once. murmur tells you the command.
 
 ## When you lose a machine
 
@@ -117,6 +119,10 @@ remove the machine and change the password, on any other machine:
 murmur machines remove laptop
 murmur room password
 ```
+
+If your PIN does not work any more, somebody could have changed it with the lost machine. Then type the
+password of the room where murmur asks for the PIN. This works for these two commands and to leave the
+room. After that, set a new PIN with `murmur pin reset`.
 
 Do this at once, and change the PIN too. With the right PIN, a lost machine can open each machine
 where you allowed SSH, and start agents where you allowed that. A long PIN gives you more time.

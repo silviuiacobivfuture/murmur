@@ -266,7 +266,7 @@ pub(crate) async fn carry_out(
             return Ok(PeerSshReply::Access(access));
         }
         PeerSsh::Close { id } => access::close(hub, &id)?,
-        PeerSsh::Run { id } => run::prepare(hub, id, shown).await?,
+        PeerSsh::Run { id, change } => run::prepare(hub, (id, change), shown).await?,
         PeerSsh::Result { id, wait_ms } => {
             let ran = run::result(hub, id, wait_ms, peer.id).await?;
             return Ok(PeerSshReply::Ran(ran));
@@ -330,7 +330,7 @@ pub(crate) async fn announce(
             // `changes` says why.
             return Ok(None);
         };
-        let Change::Run { machine, .. } = change else {
+        let Change::Run { machine, .. } = &change else {
             return Ok(None);
         };
         let outcome = engine.preview(&change)?;
@@ -338,17 +338,18 @@ pub(crate) async fn announce(
         if outcome.seen != seen {
             return Err(Refused::ChangeOutdated.into());
         }
-        Ok::<_, DaemonError>(Some(machine))
+        Ok::<_, DaemonError>(Some((*machine, change.clone())))
     })?;
-    let Some(machine) = found else {
+    let Some((machine, change)) = found else {
         return Ok(());
     };
     let name = hub.machine_name(machine).ok_or(DaemonError::NoRoom)?;
     let there = There { id: machine, name };
     if there.is_here(hub) {
-        return run::prepare(hub, id, Shown::Here(by)).await;
+        return run::prepare(hub, (id, change), Shown::Here(by)).await;
     }
-    there.prove(hub, PeerSsh::Run { id }, by).await.map(|_| ())
+    let ask = PeerSsh::Run { id, change };
+    there.prove(hub, ask, by).await.map(|_| ())
 }
 
 /// What came of a command that an agent of this machine asked for.

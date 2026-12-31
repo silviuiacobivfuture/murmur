@@ -124,7 +124,8 @@ It always counts as one that allows more, so a yes always needs the PIN, and no 
 
 The target runs the command itself. No key and no SSH server take part, so there is nothing to use
 twice. This is stricter than a forced command in `authorized_keys`. Before the yes is written into
-the log, the machine where the Human answers sends the ID with a proof of the PIN. The target
+the log, the machine where the Human answers sends the ID and the command that was
+shown, with a proof of the PIN. The target compares them with its own copy. It
 checks that the request is in its own log and has no answer, and that the user is the same one. Then
 it waits 12 seconds for the yes. A request with an answer is never prepared again, so a yes counts
 once. The shell gets exactly the text that was shown, without input or a terminal. All that it
@@ -143,9 +144,10 @@ member until the Human removes it, and it can change the PIN and the password of
 So each machine keeps three things for itself, and takes none of them from a peer message:
 
 - **The password that was proven on it.** It is set when the room is made there, when the machine
-  joins with it, and when it is changed there by somebody who showed the PIN or the old one. Another
-  machine can replace it only with a proof of the old one. A room from before this takes the shared
-  one, once. A machine that joined with an invitation has none.
+  joins with it, and when it is changed there by somebody who showed the old one. Another machine
+  can replace it only with a proof of the old one. A machine that joined with an invitation has
+  none, and neither has a room from before this. There it is set when the Human types the right one
+  on that machine, for example to reset the PIN. Until then, the first yes is only possible there.
 - **The yes**, for each room and each of the two areas.
 - **The PIN with which the Human said yes**, and how often this machine had been removed.
 
@@ -165,9 +167,19 @@ agree within 10 minutes. The yes is written only to those, and counts only in th
 later has none. A machine that was removed and came back has none either. The folders for agents end
 with the last yes.
 
+Only a removal by the machine itself, or by one that may remove it, ends a yes. An agent that sleeps
+in the background wakes only while the yes for starts counts.
+
+**No lockout.** Where a password was proven, only that one resets the PIN. It is also good in place of
+the PIN to remove a machine, to change the password and to leave the room (`Unlocked::Password`), and
+for nothing else. So a stolen machine that sets a new PIN and a new password cannot keep the Human
+from removing it.
+
 **The proof.** The target never learns the PIN or the password. Both sides run the exchange of
 `murmur-pair` (OPAQUE), bound to the room, both machines, the connection and the hash of the exact
 request (`human/far.rs`, `PeerAsk::Proven`). So a proof is good for one request on one connection.
+A request has all that the Human saw, and not only an ID (see "IDs of entries"). A machine of another
+Human can only leave a wish. Its proofs are not looked at, so it cannot guess, nor use up attempts.
 The target needs a verifier of the PIN. The machine where the Human says yes makes it and sends it
 with the yes. The target keeps it only for this. The shared hash of the PIN stays as it was.
 
@@ -176,13 +188,34 @@ have a counter each, and only the right secret resets its own. While the PIN of 
 the PIN from before is the only one that is counted there. The Human at the target has another
 counter, so nobody can lock them out.
 
+### IDs of entries
+
+An entry of the log has its author and a number as its ID. Each entry is signed alone. A machine that
+does not follow the rules can sign two entries with one ID, and give them to different machines. Each
+machine keeps the first one that it gets, and nothing compares them. So a yes that names only the ID
+can mean something else on another machine:
+
+| Decision | What it names | Result |
+|---|---|---|
+| A command (`PeerSsh::Run`) | The ID and the full command | The target compares it with its own entry, and refuses another one |
+| Start, stop, wake, a new lead | All of it, in the request | Nothing is looked up by an ID |
+| The answer to a wish for an agent | The ID of the wish | The target made the ID and keeps the wish itself |
+| The answer to a question of Claude Code | The ID of the question | Only the machine that asked uses it |
+| A message that waits for the Human (`Event::Decision`) | Only the ID | **Open.** If the yes is given on another machine, the receiver delivers its own copy |
+| Another change that an agent asks for (`Event::ChangeAnswered`) | Only the ID | **Open.** Each machine applies its own copy |
+| Moving the main machine (`Event::RoleAnswered`) | Only the ID | **Open**, but only a machine of the same Human can ask |
+
+A machine of the Human can write such decisions itself, so there the open ones give it nothing new.
+For messages, a machine of another Human can use it too. The way to close them is a hash of the
+request in the answer.
+
 ### Threats
 
 | Threat | What happens |
 |---|---|
 | An agent runs `murmur ssh` | In Claude Code it is refused, except to ask and to look. Elsewhere the PIN is missing |
 | An agent hides a part of a command | Control characters and invisible ones are refused. Line breaks, tabs and long spaces are shown as signs, other scripts as a warning |
-| Somebody changes the request after it was shown | The yes names what was seen. Entries are signed, and the target reads its own copy |
+| Somebody changes the request after it was shown, or signs two with one ID | The proof has the full command that was seen. The target runs nothing if its own copy is another one |
 | A stolen machine that is still a member | It cannot open anything without the PIN. The target counts wrong ones, apart from those of the Human there |
 | It sets a new PIN, or a new password | Where there was a yes, it pauses. Where there was none, the first one needs the password that was proven there |
 | The target itself was stolen | It gets a proof, and not the PIN or the password |

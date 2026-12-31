@@ -20,7 +20,7 @@ use murmur_proto::{Area, Knows, PinMark, ProofProblem, Secret, SshProblem};
 
 pub(crate) use self::{
     far::{allow_there, answer, ask, forbid_there},
-    password::{keep_password, keep_present, tell_password},
+    password::{keep_password, proven, tell_password},
     yes::{allow, forbid, is_open, is_paused, pin_changed, require},
 };
 use crate::{
@@ -101,7 +101,7 @@ fn house(hub: &Hub) -> Result<std::sync::Arc<House>, DaemonError> {
     hub.fleet.house().ok_or_else(closing)
 }
 
-fn own_name(hub: &Hub) -> String {
+pub(crate) fn own_name(hub: &Hub) -> String {
     let name = hub.machine_name(hub.key.id());
     name.map_or_else(String::new, |name| name.to_string())
 }

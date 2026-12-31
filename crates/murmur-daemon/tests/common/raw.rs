@@ -126,7 +126,10 @@ pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry
                 counter: sequence as u32,
             },
             // The other kinds that tests write are deleted one day.
-            lasting: matches!(event, Event::MachineRemoved { .. }),
+            lasting: matches!(
+                event,
+                Event::MachineRemoved { .. } | Event::ChangeAsked { .. }
+            ),
             hash: *blake3::hash(&body).as_bytes(),
             signature: [0; 64],
             body,

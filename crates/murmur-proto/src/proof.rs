@@ -111,7 +111,7 @@ pub enum ProofProblem {
     /// The first yes from another machine.
     Password(String),
     /// It knows no password that it could compare.
-    OnlyThere(String),
+    OnlyThere(String, Area),
     /// The PIN changed since the yes, and nobody showed there that it was the Human.
     Paused(String),
     WrongPin,
@@ -132,7 +132,7 @@ impl fmt::Display for ProofProblem {
                     "the first yes for {machine} needs the password of the room"
                 )
             }
-            Self::OnlyThere(machine) => {
+            Self::OnlyThere(machine, _) => {
                 write!(
                     f,
                     "the first yes for {machine} is possible only on {machine}"
@@ -158,7 +158,7 @@ impl Diagnostic for ProofProblem {
         match self {
             Self::Missing => "proof.missing",
             Self::Password(_) => "proof.password",
-            Self::OnlyThere(_) => "proof.only_there",
+            Self::OnlyThere(..) => "proof.only_there",
             Self::Paused(_) => "proof.paused",
             Self::WrongPin => "proof.wrong_pin",
             Self::WrongPassword(_) => "proof.wrong_password",
@@ -173,7 +173,7 @@ impl Diagnostic for ProofProblem {
             Self::Password(_) => {
                 "a machine that somebody took can change the PIN, but does not know the password"
             }
-            Self::OnlyThere(_) => "it does not know the password, so it cannot check it",
+            Self::OnlyThere(..) => "nobody typed the password on it yet, so it cannot check one",
             Self::Paused(_) => "a machine that somebody took could have changed the PIN",
             Self::WrongPin => "each machine checks the PIN itself",
             Self::WrongPassword(_) => {
@@ -187,16 +187,20 @@ impl Diagnostic for ProofProblem {
 
     fn fix(&self) -> String {
         match self {
+            Self::OnlyThere(machine, area) => {
+                let command = match area {
+                    Area::Ssh => format!("murmur ssh {machine} --allow"),
+                    Area::Starts => "murmur agents allow-start on".into(),
+                };
+                return format!("run `{command}` on {machine} itself, and type the PIN");
+            }
             Self::Missing => "update murmur on both machines, then try again",
             Self::Password(_) => "give the password too, or say yes on that machine itself",
-            Self::OnlyThere(_) => "say yes on that machine itself, with the PIN",
             Self::Paused(_) => {
                 "say yes again: with the old PIN or the password, or on that machine itself"
             }
             Self::WrongPin => "try again with the PIN of this room",
-            Self::WrongPassword(_) => {
-                "try the password of before, or say yes on that machine itself"
-            }
+            Self::WrongPassword(_) => "try the password of before",
             Self::Wait(_) => "wait, then try again",
             Self::Behind(_) => "wait a moment, then try again",
         }

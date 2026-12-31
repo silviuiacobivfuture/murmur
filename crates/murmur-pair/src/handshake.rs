@@ -15,7 +15,7 @@ use crate::{
     suite::{Suite, stretcher},
 };
 
-const MIN_PASSWORD_CHARS: usize = 10;
+pub const MIN_PASSWORD_CHARS: usize = 10;
 const CREDENTIAL_ID: &[u8] = b"murmur-session";
 const KEY_LEN: usize = 64;
 

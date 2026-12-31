@@ -34,6 +34,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Choose the other room and do the same there within 10 minutes."],
     ),
     entry(
+        "ssh.other_request",
+        "You said yes to one command, and the machine that has to run it got another one with the same number. Nothing ran. A correct murmur never does that, so somebody may have the machine that asked.",
+        &[
+            "Refuse the request.",
+            "If you do not know why this happened, remove the machine that asked with `murmur machines remove`.",
+        ],
+    ),
+    entry(
         "ssh.no_pin",
         "The other machine lets you in only if you show the PIN. This room has none, so every program could pose as you.",
         &["Run `murmur pin set`, then try again."],

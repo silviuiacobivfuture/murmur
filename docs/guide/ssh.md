@@ -44,7 +44,8 @@ murmur ssh laptop --forbid
 ```
 
 - `--allow` lets murmur open the machine. The first time, it asks for the PIN and for the password of
-  the room. On the machine itself, the PIN is enough. If its SSH server uses another port, add
+  the room. On the machine itself, the PIN is enough. After an update from murmur 0.6 or older, the first
+  time is possible only there. If its SSH server uses another port, add
   `--port 2222`.
 - `--check` shows the server, the user and what is missing. It changes nothing.
 - `--forbid` ends it. This does not need the PIN. Connections that are open stay open.

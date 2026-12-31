@@ -83,6 +83,21 @@ async fn a_message_wakes_one_that_sleeps_and_never_copies_one_that_runs() {
     assert_eq!(b.receive(NEW).await.len(), 1);
 }
 
+/// To wake one starts a Claude, so it ends with the yes for that.
+#[tokio::test(flavor = "multi_thread")]
+async fn none_wakes_after_the_human_took_back_the_yes() {
+    let (a, b, claude) = led().await;
+    claude.is_running(false);
+    let allow = |allowed| Request::AllowStart { allowed };
+    human(&b, allow(false)).await.unwrap();
+    human(&a, say("hello")).await.unwrap();
+    tokio::time::sleep(quick().missing * 2 + Duration::from_secs(4)).await;
+    assert_eq!(woken(&claude), 0);
+    // It still gets the message, once that is allowed again.
+    human(&b, allow(true)).await.unwrap();
+    claude.until_called("--resume", 1).await;
+}
+
 /// Seen with the real one: for a moment, its list has another long ID for it.
 #[tokio::test(flavor = "multi_thread")]
 async fn one_that_wakes_up_is_not_taken_for_a_copy() {

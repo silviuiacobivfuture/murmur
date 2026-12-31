@@ -8,7 +8,7 @@ use std::net::IpAddr;
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, SshProblem};
+use crate::{Change, EntryId, Failure, Secret, SshProblem};
 
 /// How long the server takes the key of one connection.
 pub const SSH_SECONDS: u32 = 60;
@@ -140,9 +140,11 @@ pub enum PeerSsh {
         id: String,
     },
     /// The Human says yes to this request now. The command begins when that yes is in
-    /// the log.
+    /// the log. With all of what they saw, since whoever signed the request can have
+    /// signed another one with the same ID.
     Run {
         id: EntryId,
+        change: Change,
     },
     Result {
         id: EntryId,

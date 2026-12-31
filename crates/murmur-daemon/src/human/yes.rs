@@ -182,7 +182,7 @@ fn from_afar(
         (Some(Knows::Pin), true) if is_current => {}
         (_, true) if is_current => return Err(ProofProblem::Missing.into()),
         (_, true) => return Err(ProofProblem::Paused(own_name(hub)).into()),
-        (_, false) => return Err(password::missing(hub)?.into()),
+        (_, false) => return Err(password::missing(hub, area)?.into()),
     }
     match is_of(&given, &pin) {
         true => Ok(given),

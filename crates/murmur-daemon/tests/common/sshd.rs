@@ -63,7 +63,7 @@ impl Sshd {
             .stderr(log)
             .spawn()
             .unwrap();
-        for _ in 0..500 {
+        for _ in 0..3000 {
             if TcpStream::connect(("127.0.0.1", port)).is_ok() {
                 break;
             }

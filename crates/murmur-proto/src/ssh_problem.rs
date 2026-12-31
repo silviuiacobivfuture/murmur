@@ -20,6 +20,8 @@ pub enum SshProblem {
     NoPin,
     /// This other room of that machine has a PIN, and has not agreed.
     OtherRoom(String),
+    /// The request there is not the one that the Human saw.
+    OtherRequest,
     /// Somebody else looks after the file with the keys.
     Managed(String),
     /// The server reads the keys from another place.
@@ -76,6 +78,7 @@ impl fmt::Display for SshProblem {
             }
             Self::NoPin => f.write_str("SSH through murmur needs a PIN in this room"),
             Self::OtherRoom(room) => write!(f, "the room {room} on that machine must agree too"),
+            Self::OtherRequest => f.write_str("that machine has another command for this request"),
             Self::Managed(path) => write!(f, "murmur cannot change {path} there"),
             Self::KeysElsewhere(place) => {
                 write!(f, "the SSH server there reads keys from {place}")
@@ -110,6 +113,7 @@ impl Diagnostic for SshProblem {
             Self::NotAllowed(_) => "ssh.not_allowed",
             Self::NoPin => "ssh.no_pin",
             Self::OtherRoom(_) => "ssh.other_room",
+            Self::OtherRequest => "ssh.other_request",
             Self::Managed(_) => "ssh.managed",
             Self::KeysElsewhere(_) => "ssh.keys_elsewhere",
             Self::KeysOff => "ssh.keys_off",
@@ -136,6 +140,9 @@ impl Diagnostic for SshProblem {
             Self::NotAllowed(_) => "you say yes to this once for each machine",
             Self::NoPin => "without one, every program could open your machines",
             Self::OtherRoom(_) => "any program can make a room with a PIN of its own",
+            Self::OtherRequest => {
+                "the machine that asked signed two of them, which murmur never does"
+            }
             Self::Managed(_) => {
                 "the file is a link or read-only, as with Nix or a dotfiles program"
             }
@@ -177,6 +184,9 @@ impl Diagnostic for SshProblem {
             Self::Here => "name another machine; `murmur machines` lists them",
             Self::NoPin => "run `murmur pin set`, then try again",
             Self::OtherRoom(_) => "say yes in that room too, within 10 minutes",
+            Self::OtherRequest => {
+                "refuse it, and look at the machine that asked: somebody may have it"
+            }
             Self::Managed(_) => {
                 "add a key of your own with that program; `murmur ssh` then uses your own setup"
             }
