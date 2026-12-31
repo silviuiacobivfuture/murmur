@@ -21,12 +21,11 @@ async function loadDefaults() {
 
 function defaultsSettings() {
   const now = state.defaults;
-  if (!now) return card({ key: 'defaults' }, defaultsFailure ? [failureLines(defaultsFailure), line(button('Try again', loadDefaults))] : faint('Asking'));
+  if (!now) return block({ key: 'defaults' }, defaultsFailure ? [failureLines(defaultsFailure), line(button('Try again', loadDefaults))] : faint('Asking'));
   const change = (kept, name) => button(name, () => withScript(lazy, ({ defaultEdit }) => openWithPin(defaultEdit(kept, name))), {
     id: `default-${kept}-${name}`, 'aria-label': `${name} the default ${FIRST_KEYS[kept][1]}`, blocked: whyNotManage(),
   });
-  return card({ key: 'defaults' }, Object.entries(FIRST_KEYS).map(([kept, [name, , about]], index) => [
-    index > 0 && divider(),
+  return block({ key: 'defaults' }, Object.entries(FIRST_KEYS).map(([kept, [name, , about]], index) => [
     h('div', { key: kept, class: 'line wraps' }, grow(word(name, 'medium'), now[kept] ? badge('LOCK', 'Set', 'good') : badge('LOCK_OPEN', 'Not set', 'plain')),
       (now[kept] ? ['Change', 'Remove'] : ['Set']).map((word) => change(kept, word))),
     note(about)]));

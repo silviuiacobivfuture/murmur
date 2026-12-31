@@ -121,7 +121,7 @@ function oneTask(id = board.key) {
   ];
 }
 
-const taskPart = (name, ...kids) => homePart(name, name, null, card({}, ...kids));
+const taskPart = (name, ...kids) => section(name, name, null, block({}, ...kids));
 
 const whoOf = ({ worker, reviewer }) => [['Worker', worker], ['Reviewer', reviewer]].map(([part, who]) => h('p', { key: part, class: 'line wraps' },
   faint(part), who ? agentName(at(who), { full: true }) : faint('Nobody yet')));

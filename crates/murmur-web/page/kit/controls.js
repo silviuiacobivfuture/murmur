@@ -1,7 +1,7 @@
 // Buttons, fields and rows. Each explains itself: by a word, a tooltip, and the
 // reason when it cannot be used.
 
-// Options: icon, look (primary, danger or bare), small, tip, blocked (why it
+// Options: icon, look (primary for the one that is meant, danger or bare), small, tip, blocked (why it
 // cannot be used now), bareIcon (no visible word), id, key and more attributes.
 function button(label, onclick, options = {}) {
   const { icon: glyph, look: kind = '', small, tip, blocked: reason, bareIcon, ...more } = options;
@@ -17,16 +17,17 @@ function button(label, onclick, options = {}) {
     'data-why': reason ? '' : null,
     onclick: reason ? null : onclick,
     ...more,
-  }, glyph && icon(glyph, 16, 'own'), !bareIcon && h('span', { class: 'cut' }, label));
+  }, glyph && icon(glyph, bareIcon ? 20 : 18, 'own'), !bareIcon && h('span', { class: 'cut' }, label));
 }
 
 const iconButton = (glyph, name, onclick, options) =>
   button(name, onclick, { icon: glyph, look: 'bare', bareIcon: true, ...options });
 
 // A clickable line in a list, as wide as the list. Options: key, height,
-// selected, bleed, name (for screen readers), tip, drop and css.
+// selected, bleed, leads (it opens something, which a caret at its end shows),
+// name (for screen readers), tip, drop and css. Heights grow with the text.
 function row(options, onclick, ...kids) {
-  const { height, selected, bleed, name, tip, drop, css, ...more } = options;
+  const { height, selected, bleed, leads, name, tip, drop, css, ...more } = options;
   return h('button', {
     type: 'button',
     class: `row ${selected ? 'selected' : ''} ${bleed ? 'bleed' : ''} ${drop && state.drag.target === drop ? 'target' : ''}`,
@@ -34,10 +35,10 @@ function row(options, onclick, ...kids) {
     'aria-current': selected ? 'true' : null,
     'data-tip': tip,
     'data-drop': drop,
-    css: { height: height ? `${height}px` : null, ...css },
+    css: { height: height ? rem(height) : null, ...css },
     onclick,
     ...more,
-  }, ...kids);
+  }, ...kids, leads && icon('CARET_RIGHT', 16, 'leads'));
 }
 
 // A one-line text field. The hint also names it for screen readers.
@@ -55,7 +56,8 @@ function field(id, hint, value, oninput, options = {}) {
     }));
 }
 
-// One choice out of a few, all visible: a list of value, icon and name.
+// One choice out of a few, all visible: a list of value, icon and name. The words
+// are enough here, and the line under one shows the choice.
 function segmented(name, options, current, choose) {
   const move = (event) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -67,17 +69,21 @@ function segmented(name, options, current, choose) {
     wantFocus(`${name}-${next}`);
   };
   return h('div', { class: 'segments', role: 'radiogroup', 'aria-label': name, onkeydown: move },
-    options.map(([value, glyph, label]) => h('button', {
+    options.map(([value, , label]) => h('button', {
       type: 'button', id: `${name}-${value}`, class: `segment ${value === current ? 'selected' : ''}`,
       role: 'radio', 'aria-checked': String(value === current), tabindex: value === current ? 0 : -1,
       onclick: () => choose(value),
-      // The mark shows the choice without relying on its colour.
-    }, icon(value === current ? 'CHECK' : glyph, 16, 'own'), label)));
+    }, label)));
 }
+
+// How large the Human made the text, which rows of a fixed height have to follow.
+const rem = (pixels) => `${pixels / 16}rem`;
+const textScale = () => (parseFloat((window.getComputedStyle ? getComputedStyle(document.documentElement) : {}).fontSize) || 16) / 16;
 
 // A list of rows of one height that can be very long: only the visible ones
 // exist. `item` gets an entry and the place for its row.
-function longList(id, height, items, item) {
+function longList(id, pixels, items, item) {
+  const height = pixels * textScale();
   const live = document.getElementById(id);
   const top = live ? live.scrollTop : 0;
   const visible = live ? live.clientHeight : innerHeight;
@@ -99,6 +105,7 @@ function isPassed(id, first, last, height, count) {
 function reveal(id, height, index) {
   const live = document.getElementById(id);
   if (!live || index < 0) return;
+  height *= textScale();
   const top = index * height;
   if (top < live.scrollTop) live.scrollTop = top;
   else if (top + height > live.scrollTop + live.clientHeight) live.scrollTop = top + height - live.clientHeight;

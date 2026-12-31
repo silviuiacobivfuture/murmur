@@ -34,7 +34,13 @@ async fn it_has_an_address_and_a_script_of_its_own() {
     let other = setup.get("/herdr", &cookie).await;
     assert_eq!((other.status, &other.body), (200, &page.body));
     assert!(!page.text().contains("herdr"));
-    for path in ["/herdr.js", "/herdr.css", "/more.js", "/room.js"] {
+    for path in [
+        "/herdr.js",
+        "/herdr.css",
+        "/more.js",
+        "/room.js",
+        "/machines.js",
+    ] {
         assert_eq!(setup.get(path, &cookie).await.status, 200, "{path}");
     }
 }

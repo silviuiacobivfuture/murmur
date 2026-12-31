@@ -74,7 +74,7 @@ function approvalCard(item, first, room = here.id) {
   const author = authorOf(item, message);
   const party = (name, title, who, ...more) => h('div', { class: 'line party' },
     h('span', { class: 'faint party-name' }, name), grow(word(title, 'strong'), who && placeMark(placeOfName(who, true, room) || address(who)), ...more));
-  return card({ key: idOf(item.id), class: 'approval' },
+  return block({ key: idOf(item.id), class: 'approval' },
     h('div', { class: 'line' },
       party('From', writerOf(item, room), author),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),

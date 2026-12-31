@@ -112,7 +112,7 @@ function composer(to, id = 'composer') {
     draftFiles(draft, sending),
     isApart && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
-      button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (${COMMAND}+O)`, blocked: sending && 'It is being sent' }),
+      button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (Alt+O)`, blocked: sending && 'It is being sent' }),
       !isApart && permission(draft, change),
       h('span', { class: 'line grow noted' }, composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {

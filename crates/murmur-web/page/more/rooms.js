@@ -9,15 +9,14 @@ function roomsView() {
   if (state.opened && state.status.room) return lateView(roomScript, 'roomPage');
   const reason = whyNotManage();
   return [
-    header('Rooms', isPhone() ? '' : 'A room connects your machines and their agents',
+    header('Rooms', isNarrow() ? '' : 'A room connects your machines and their agents',
       button('Join a room', () => openWithPin(roomEdit('join')), { icon: 'SIGN_IN', blocked: reason, bareIcon: isPhone() }),
-      button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', look: 'primary', blocked: reason, bareIcon: isPhone() })),
-    column('rooms', WIDEST, rooms().map(roomCard),
+      button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', blocked: reason, bareIcon: isPhone() })),
+    column('rooms', WIDEST, block({ class: 'rows' }, rooms().map(roomCard)),
       !rooms().length && roomCard({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
       reason && note(`${reason}: making, joining or leaving a room, its name and its password.`),
       note('Most people need one room. Make another one to keep work apart, or to work with a colleague.'),
-      note('An agent moves to another room with `/murmur move` in its Claude Code session.'),
-      card({ key: 'defaults' }, h('div', { class: 'line wraps' }, h('div', { class: 'lines grow' }, word('Defaults for new rooms', 'medium'), h('span', { class: 'small soft' }, defaultsWords())), button('Settings', () => openView('Settings'), { icon: 'GEAR', 'aria-label': 'Open the settings' })))),
+      note('An agent moves to another room with `/murmur move` in its Claude Code session.')),
   ];
 }
 
@@ -40,12 +39,12 @@ function roomCard(room) {
     room.is_shown && rooms().length > 1 && ['CHECK', 'Shown', 'plain'],
   ].filter(Boolean);
   return row({
-    key: room.id, height: null, class: 'row card room-card wraps', 'data-item': '', name: [`Open ${room.name}`, mark || 'yours', ...states.map(([, text]) => text), ...lines].join(', '),
+    key: room.id, height: null, class: 'row bleed room-card', leads: true, 'data-item': '', name: [`Open ${room.name}`, mark || 'yours', ...states.map(([, text]) => text), ...lines].join(', '),
     'aria-disabled': reason ? 'true' : null, tip: reason, 'data-why': reason ? '' : null,
   }, reason ? null : () => openRoom(room.id), icon('STACK', 20, mark ? 'guest' : 'plain'),
   h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(room.name, 'heading'), mark ? word(mark, 'small guest') : faint('yours')),
-    lines.map((text) => h('span', { class: 'small soft' }, text))),
-  h('span', { class: 'line wraps' }, states.map((one) => badge(...one))));
+    lines.map((text) => h('span', { class: 'small soft two-lines' }, text)),
+    states.length > 0 && h('span', { class: 'states' }, states.map((one) => badge(...one)))));
 }
 
 // Creating, joining and the password. `what` is one of these.

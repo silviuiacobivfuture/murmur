@@ -12,8 +12,8 @@ function guideView() {
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
       grow(h('h1', { class: 'cut title' }, GUIDE), guide && faint(guide.progress))),
     column('guide', WIDEST, !guide ? note('The list appears when this machine is in a room.') : [
-      card({ key: 'needed' }, guideSteps(guide.steps.filter((step) => !step.is_extra), true)),
-      homePart('extra', 'If you want', null, card(null, guideSteps(guide.steps.filter((step) => step.is_extra), true))),
+      block({ key: 'needed' }, guideSteps(guide.steps.filter((step) => !step.is_extra), true)),
+      section('extra', 'If you want', null, block(null, guideSteps(guide.steps.filter((step) => step.is_extra), true))),
       guide.hidden && !guide.is_ready && line(button('Show this list on Home', () => setGuide(false, skippedNow()), { blocked: blocked() })),
     ]),
   ];
@@ -22,8 +22,8 @@ function guideView() {
 // The same on Home, with the controls of the step that is next.
 function guidePart() {
   const { guide } = state;
-  return homePart('guide', GUIDE, [faint(guide.progress), hideGuide()],
-    card(null, guideSteps(guide.steps.filter((step) => !step.is_extra), false), divider(),
+  return section('guide', GUIDE, [faint(guide.progress), hideGuide()],
+    block(null, guideSteps(guide.steps.filter((step) => !step.is_extra), false),
       h('div', { key: 'all', class: 'line wraps' }, button('Show all steps', () => openView('Guide')), note('Your phone, a PIN, tasks and more.'))));
 }
 
@@ -91,9 +91,9 @@ function guideButtons({ step, mark, action, other, lines }) {
 // In the settings: how far it is, and the way to the list.
 function guideSettings() {
   const { guide } = state;
-  if (!guide) return card({ key: 'guide' }, note('The list appears when this machine is in a room.'));
+  if (!guide) return block({ key: 'guide' }, note('The list appears when this machine is in a room.'));
   const next = guide.steps.find(({ mark }) => mark === 'now');
-  return card({ key: 'guide' }, h('div', { class: 'line wraps' }, grow(word(next ? `${guide.progress}. Next: ${next.title}` : 'All steps are done')),
+  return block({ key: 'guide' }, h('div', { class: 'line wraps' }, grow(word(next ? `${guide.progress}. Next: ${next.title}` : 'All steps are done')),
     button('Open the list', () => openView('Guide'))));
 }
 

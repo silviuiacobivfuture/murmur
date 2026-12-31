@@ -100,7 +100,7 @@ function recallPlace() {
       state.view = 'Agents';
       here.opening = here.recent[0].who;
     }
-    if (!VIEWS.some(([name]) => name === view)) return;
+    if (!VIEWS.some(([name]) => name === view) && view !== 'Transfers') return;
     if (own) state.view = view;
     else if (view !== 'Home' && !(view === 'Messages' && talk.selected)) here.left = view;
   } catch {

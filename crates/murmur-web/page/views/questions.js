@@ -23,7 +23,7 @@ function questionCard(item, room = here.id) {
   const send = () => {
     if (written.trim() && !reason) answerQuestion(item, written.trim(), room);
   };
-  return card({ key, class: 'approval', 'aria-label': `${nameIn(from, room)} asks you` },
+  return block({ key, class: 'approval', 'aria-label': `${nameIn(from, room)} asks you` },
     h('div', { class: 'line' }, icon('BELL_RINGING', 20, 'warn'),
       agentName(from, { kind: 'strong', full: true, room, after: 'asks you', grow: true }),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),

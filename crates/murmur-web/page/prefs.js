@@ -2,7 +2,7 @@
 // kept the defaults apply.
 
 const THEMES = ['dark', 'light', 'system'];
-const COLOURS = { dark: '#0d0e11', light: '#eeeff2' };
+const COLOURS = { dark: '#131418', light: '#f7f7f9' };
 const wantsDark = matchMedia('(prefers-color-scheme: dark)');
 
 const prefs = {

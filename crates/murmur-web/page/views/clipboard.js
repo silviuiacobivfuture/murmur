@@ -107,10 +107,9 @@ function clipPreview(item) {
   const origin = faint(`From ${item.machine}, ${exact(item.timestamp.millis)}`);
   const files = item.event.clip_files;
   if (files) {
-    return card({ key: item.key, class: 'preview' }, origin,
+    return block({ key: item.key, class: 'preview' }, origin,
       faint('Files are saved by your browser, usually to Downloads'),
       h('div', { class: 'scroll' }, files.map((file, index) => [
-        h('div', { key: `line ${index}`, class: 'divider' }),
         h('div', { key: `file ${index}`, class: 'line file' }, icon('FILE', 18),
           grow(word(attachmentLine(file), '', attachmentLine(file))),
           button('Save', () => saveFile(file), {
@@ -122,7 +121,7 @@ function clipPreview(item) {
   // Loaded ahead, because browsers allow copying only right after a click.
   if (item.cut && !item.broken) loadWhole(item.key);
   const [body, cut] = excerpt(item.event.clip_text, PREVIEW);
-  return card({ key: item.key, class: 'preview' },
+  return block({ key: item.key, class: 'preview' },
     line(button('Copy', copyClip, { icon: 'COPY', look: 'primary', tip: `${COMMAND}+C, or Enter while searching` }), origin),
     h('div', { class: 'scroll', tabindex: 0, 'aria-label': 'The copied text' }, h('pre', null, body),
       (cut || item.cut) && note('Only the start is shown. Copy takes the whole text.')));

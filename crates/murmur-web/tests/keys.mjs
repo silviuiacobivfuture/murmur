@@ -66,13 +66,14 @@ for (const [group, pressed, what, when, act] of run('KEYS')) {
   assert.ok([when, act].every((one) => !one || typeof one === 'function'), pressed);
 }
 
-// Views, by letter and as before with Ctrl.
-says('2', 'tab Rooms');
-says('3', 'tab Agents');
+// Views, by number.
+says('2', 'tab Agents');
+says('3', 'tab Tasks');
 says('4', 'tab Messages');
-says('6', 'tab Settings');
+says('5', 'tab Rooms');
+says('6', 'tab Machines');
+says('8', 'tab Settings');
 says('1', 'tab Home');
-assert.equal(press('4', { ctrlKey: true })[0], 'tab Messages, focus composer');
 run("state.view = 'Agents'");
 says('PageDown', 'view Tasks', { altKey: true });
 says('PageDown', 'view Messages', { altKey: true });
@@ -84,12 +85,11 @@ says('n', 'open finder');
 says('/', 'open finder');
 says('?', 'open help', { shiftKey: true });
 says('F1', 'open help');
-says('r', 'retry', { ctrlKey: true });
+says('r', 'retry', { altKey: true });
 
 // What the browser, the system or a screen reader uses is left to them.
 for (const more of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) for (const name of ['a', 'j', 'w', 's', 'v']) leaves(name, more);
-leaves('d', { ctrlKey: true });
-leaves('l', { ctrlKey: true });
+for (const name of [...'dlrfotwn123456789']) leaves(name, { ctrlKey: true });
 for (const name of ['c', 'v', 'm']) leaves(name, { ctrlKey: true, altKey: true, shiftKey: true });
 for (const name of ['Tab', ' ', 'F5', 'F6', 'h', 'q', 'x']) leaves(name);
 leaves('A', { shiftKey: true });

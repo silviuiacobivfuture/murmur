@@ -1,0 +1,39 @@
+// What can be done from anywhere, in one list: the palette finds it by its name,
+// the keys run it and the help lists them. A new action is one more row here, and
+// one in the window's `actions.rs`, where the same names are in the same order.
+//
+// Each has a name, more words to find it by, an icon, the keys (or an empty text),
+// what does it, and when it is offered. What needs the PIN asks for it itself.
+
+const mayWork = () => !blocked() && Boolean(state.status && state.status.room);
+const inTheRoom = (then) => withScript(lazy, (made) => openWithPin(then(made)));
+const useTheme = (theme) => () => {
+  prefs.theme = theme;
+  savePrefs();
+  applyTheme();
+  draw();
+};
+
+const ACTIONS = [
+  ['New message', 'write send', 'CHAT_TEXT', 'n alt+n', () => openOverlay(finder('write')), null],
+  ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],
+  ['Message all agents', 'everybody', 'USERS_THREE', '', () => openConversation(EVERYBODY), () => allAgents().length > 0],
+  ['Go to what waits for you', 'answer allow deny', 'BELL_RINGING', 'o', () => openWaitingCard(), () => blocking().length > 0],
+  ['Add agents', 'claude session member', 'ROBOT', '', () => inTheRoom(({ membersEdit }) => membersEdit()), mayWork],
+  ['New room', 'create', 'STACK', '', () => inTheRoom(({ roomEdit }) => roomEdit('create')), () => !whyNotManage()],
+  ['Join a room', 'password', 'SIGN_IN', '', () => inTheRoom(({ roomEdit }) => roomEdit('join')), () => !whyNotManage()],
+  ['Accept an invitation', 'code join', 'SIGN_IN', '', () => openWithPin(acceptEdit()), mayWork],
+  ['Pair a phone', 'device browser code', 'QR_CODE', '', () => pairPhone(), () => mayWork() && Boolean(state.status.web)],
+  ['Share files', 'clipboard upload', 'PAPERCLIP', '', () => pickFiles(shareFiles), mayWork],
+  ['Update every machine', 'version install', 'DOWNLOAD_SIMPLE', '', () => askUpdate([]), mayWork],
+  ['Look for new versions', 'update', 'ARROWS_CLOCKWISE', '', () => act({ kind: 'update-check', path: 'asks/updates', body: { ask: 'check' } }), mayWork],
+  ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
+  ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
+  ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],
+  ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), null],
+  ['Use the dark theme', 'colours', 'MOON', '', useTheme('dark'), () => prefs.theme !== 'dark'],
+  ['Use the light theme', 'colours', 'SUN', '', useTheme('light'), () => prefs.theme !== 'light'],
+  ['Keyboard shortcuts', 'help keys', 'KEYBOARD', '? f1', () => openOverlay({ kind: 'help' }), null],
+].map(([name, words, glyph, keysOf, run, when]) => ({ name, words, glyph, keys: keysOf, run, when }));
+
+const actionsNow = () => ACTIONS.filter(({ when: may }) => !may || may());

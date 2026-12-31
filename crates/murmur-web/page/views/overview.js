@@ -4,7 +4,7 @@ const COLUMN = 420;
 const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
 
 const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
-  icon: 'PLUS', look: 'primary', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+  icon: 'PENCIL_SIMPLE', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
 });
 
 function overviewView() {
@@ -12,8 +12,7 @@ function overviewView() {
   const working = agents.filter(({ machine, agent }) => machine.online && agent.status === 'working').length;
   const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
   return [
-    header('Agents', about, newMessage(isPhone())),
-    plane() && parts('Agents'),
+    header('Agents', about, newMessage(isNarrow())),
     column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
@@ -32,18 +31,15 @@ function machineColumns() {
 }
 
 function machineCard(machine) {
-  return card({ key: hex(machine.id), class: 'machine', 'aria-label': machine.name },
+  return block({ key: hex(machine.id), class: 'machine', 'aria-label': machine.name },
     line(icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
       grow(heading(machine.name, machine.name)),
       humanBadge(machine),
-      !machine.is_foreign && iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
-      machine.online
-        ? badge('CHECK_CIRCLE', 'Online', 'good')
-        : badge('WIFI_SLASH', 'Offline', 'plain')),
+      !machine.online && badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
-      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), h('div', { key: agent.name, class: 'with-pencil' }, agentPart(machine, agent), agentPencil(machine, agent.name))])
-      : [divider(), note(joiningHint(machine))]);
+      ? machine.agents.map((agent) => h('div', { key: agent.name, class: 'with-pencil' }, agentPart(machine, agent), agentPencil(machine, agent.name)))
+      : note(joiningHint(machine)));
 }
 
 function machineFacts(machine) {
@@ -84,13 +80,13 @@ function agentRow(machine, agent, running) {
     ...placeOf(to, agent),
     'Press Enter or click to open it',
   ].filter(Boolean).join('\n');
-  return row({ key: to, height: running.length ? 94 : 76, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isLead(to) ? ', lead' : ''}`, tip, drop: to },
+  return row({ key: to, height: running.length ? 98 : 80, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isLead(to) ? ', lead' : ''}`, tip, drop: to },
     () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
       word(title, 'medium'), word(`${to}${whose}`, 'small soft'),
       h('span', { class: 'line doing' },
-        h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'accent' : 'soft'}` }, lasting(mark.word, agent.since)),
+        h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'agent' : 'soft'}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small faint')),
       running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small agent')),
     isLead(to) && leadBadge(),

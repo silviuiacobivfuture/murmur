@@ -1,6 +1,7 @@
 // All keys of the page in one list, for what they do and for the help. Letters
 // work only while nobody types, and only without Ctrl, Alt or Shift. So they
-// never take one from the browser, the system or a screen reader.
+// never take one from the browser, the system or a screen reader. Of the keys with
+// Ctrl, only K is taken, and C where nothing else is chosen.
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const COMMAND = IS_MAC ? 'Cmd' : 'Ctrl';
@@ -16,7 +17,7 @@ const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith(
 const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
 const turnView = (by) => {
-  const place = VIEWS.findIndex(([view]) => view === (['Work', 'Task', 'Plane', 'Guide'].includes(state.view) ? tabOf(state.view) : state.view));
+  const place = VIEWS.findIndex(([view]) => view === tabOf(state.view));
   openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
 };
 
@@ -38,26 +39,20 @@ const KEYS = [
   [HERE, 'w', 'Write', withAgent, () => focusOn('composer')],
   [HERE, 'r', 'Reply to the marked message, or the last one', () => state.view === 'Messages' && Boolean(talk.selected), () => replyToMarked()],
   [HERE, 'v', 'Its work, or its messages', () => (state.view === 'Home' ? blocking().length > 0 : withAgent() && !isGroup(withAgent())), () => changeSide()],
-  [HERE, '/ ctrl+f', 'Search here', () => ['Messages', 'Clipboard'].includes(state.view), () => search()],
-  [HERE, '/', 'Find a view, agent or group', () => !['Messages', 'Clipboard'].includes(state.view), () => search()],
+  [HERE, '/', 'Search here', () => ['Messages', 'Clipboard'].includes(state.view), () => search()],
+  [HERE, '/', 'Find anything', () => !['Messages', 'Clipboard'].includes(state.view), () => search()],
   [HERE, 'alt+arrowdown', 'Next conversation', isIn('Messages'), () => stepConversation(1)],
   [HERE, 'alt+arrowup', 'The one before', isIn('Messages'), () => stepConversation(-1)],
-  [HERE, 'ctrl+o', 'Attach files', () => state.view === 'Messages' && Boolean(talk.selected), () => attachTo(talk.selected)],
+  [HERE, 'alt+o', 'Attach files', () => state.view === 'Messages' && Boolean(talk.selected), () => attachTo(talk.selected)],
   [HERE, 'ctrl+c', 'Copy the chosen item', isIn('Clipboard'), () => !isTyping() && !String(getSelection()) && copyClip()],
   [HERE, 'escape', 'Back', () => isAlone() || Boolean(state.opened) || (state.view === 'Messages' && isSplit()), () => leave()],
-  [EVERYWHERE, 'o', 'Go to what waits for you', () => blocking().length > 0, () => openWaitingCard()],
-  [EVERYWHERE, `1–${TABS.length} ctrl+1–${TABS.length}`, 'Open a view'],
+  [EVERYWHERE, `1–${TABS.length}`, 'Open a view'],
   [EVERYWHERE, 'alt+pagedown', 'Next view', null, () => turnView(1)],
   [EVERYWHERE, 'alt+pageup', 'The one before', null, () => turnView(-1)],
-  [EVERYWHERE, 'ctrl+k', 'Go to a view, agent or group', null, () => openOverlay(finder('go'))],
-  [EVERYWHERE, 'n alt+n', 'New message', null, () => openOverlay(finder('write'))],
+  [EVERYWHERE, 'ctrl+k', 'Find anything, and do it', null, () => openOverlay(finder('go'))],
+  ...ACTIONS.filter((action) => action.keys).map(({ keys: pressed, name, when: may, run }) => [EVERYWHERE, pressed, name, may, run]),
   [EVERYWHERE, 's', 'Choose a room', null, () => chooseRoom()],
-  // Without a use for them, these keep the browser's own meaning.
-  [EVERYWHERE, 'ctrl+d', 'Dismiss the shown problem', () => notices.problems.length > 0, () => dismissProblem()],
-  [EVERYWHERE, 'ctrl+l', 'Lock or unlock', () => Boolean(state.status && state.status.pin_set), () => toggleLock()],
-  [EVERYWHERE, 'ctrl+r', 'Reconnect now', null, () => retryNow()],
   [EVERYWHERE, 'ctrl++ ctrl+-', 'Larger or smaller'],
-  [EVERYWHERE, '? f1', 'This list', null, () => openOverlay({ kind: 'help' })],
   [WRITING, 'enter', 'Send', withAgent],
   [WRITING, 'shift+enter', 'New line', withAgent],
   [WRITING, 'escape', 'Leave the field. Letters are keys again'],
@@ -99,10 +94,9 @@ function pageKey(event) {
   if (name.length === 1 && name !== '?' && !prefs.letters) return false;
   // Held down, a key could act on more than the Human has seen.
   if (event.repeat && !/arrow|page|^[jk]$/.test(name)) return /^[a-z0-9/?]$/.test(name);
-  const view = TABS[Number(name.replace('ctrl+', '')) - 1];
+  const view = TABS[Number(name) - 1];
   if (view) {
     openTab(view[0]);
-    if (view[0] === 'Messages' && name.startsWith('ctrl+')) wantFocus('composer');
     return true;
   }
   const found = KEYS.find(([, pressed, , when, run]) => run && pressed.split(' ').includes(name) && (!when || when()));
@@ -164,7 +158,7 @@ const LISTS = ['#conversations', '#messages', '#clips', '#main .scroll'];
 // Where the arrows scroll by themselves, only the letters go from one to another.
 function stepItem(by, event) {
   const active = document.activeElement;
-  if (active.getAttribute('role') === 'radio') return false;
+  if (active.getAttribute('role') === 'radio' || active.closest('.jumps')) return false;
   const area = active.closest('#side, .scroll') || LISTS.map((list) => document.querySelector(list)).find(Boolean) || document.getElementById('side');
   if (/^Arrow/.test(event.key) && area.id === 'messages') return false;
   const all = [...area.querySelectorAll('[data-item], button.row, .fold-line')].filter((one) => one.offsetParent);

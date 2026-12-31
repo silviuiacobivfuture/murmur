@@ -111,7 +111,7 @@ function conversationList() {
   const isAmongRemoved = missing && missing.name && all.length > listed.length;
   return [
     // Beside the messages there is no room for the word.
-    header('Messages', '', newMessage(isSplit())),
+    header('Messages', '', newMessage(isSplit() || isNarrow())),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && !isAmongRemoved && explainMissing(missing),

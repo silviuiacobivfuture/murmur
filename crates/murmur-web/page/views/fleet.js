@@ -20,13 +20,6 @@ function updateButton(machine) {
   });
 }
 
-// One button for the whole room.
-const updateAll = () => h('div', { key: 'update all', class: 'line wraps' },
-  button(machines().some((machine) => machine.is_foreign) ? 'Update all of your machines' : 'Update every machine', () => askUpdate([]), {
-    icon: 'DOWNLOAD_SIMPLE',
-    blocked: blocked() || (machines().filter((machine) => !machine.is_foreign).every(isUpdating) ? 'All machines are updating now' : null),
-  }), faint('Installs the newest signed release. Agents keep running.'));
-
 // The version of a machine, and how its update went.
 function versionOf(machine) {
   if (!machine.facts) return machine.online ? word('murmur 0.1.1 or older', 'small warn') : null;
@@ -39,17 +32,6 @@ function versionOf(machine) {
     return word(`${version}. Update failed: ${oneLine(message, 120)}`, 'small bad', clean(`${message}\n${why}\n${fix}`));
   }
   return word(version, 'small soft');
-}
-
-// Shown for agents that were started with `murmur claude`.
-function restartButton(machine, agent) {
-  const facts = factsOf(machine);
-  if (!facts || !facts.restartable.includes(agent)) return null;
-  const to = `${agent}@${machine.name}`;
-  return iconButton('ARROWS_CLOCKWISE', `Restart ${to}`, () => openOverlay(askFirst(`Restart ${to}?`,
-    'Its Claude ends and starts again with the same options, and continues the conversation. What it is doing right now is interrupted.',
-    'Restart agent', { kind: 'restart', path: 'restart', agent: to, body: { agent: { agent, machine: machine.name } } })),
-  { blocked: blocked() });
 }
 
 const leadButton = (machine, agent) => {

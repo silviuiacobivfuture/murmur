@@ -11,7 +11,7 @@ const setting = (name, about, control) => h('div', { key: `set ${name}`, class: 
 function roomPage() {
   const { room } = state.status;
   const mark = markOf(shownIn(state.status));
-  const message = button('Message all', () => openConversation(EVERYBODY), { icon: 'CHAT_TEXT', look: 'primary', bareIcon: isPhone(), blocked: allAgents().length ? null : 'No agent is in the room yet' });
+  const message = button('Message all', () => openConversation(EVERYBODY), { icon: 'CHAT_TEXT', bareIcon: isPhone(), blocked: allAgents().length ? null : 'No agent is in the room yet' });
   return [
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'All rooms', goBack), grow(h('h1', { class: 'cut title' }, room), mark && word(mark, 'small guest')),
       message, actionMenu('room-menu', `More for ${room}`, [{ name: 'Save as a template', about: 'Its texts and roles, for another room.', icon: 'FILE', blocked: blocked(), run: () => openOverlay(saveTemplate()) }])),
@@ -53,27 +53,19 @@ function statePart() {
   const seen = mark && agentLook(mark.machine, mark.agent);
   const reason = whyNotManage();
   const count = machines().reduce((sum, { agents }) => sum + agents.length, 0);
-  return card({ key: 'state' },
+  return block({ key: 'state' },
     stateLine('State', lacks.length ? badge('WARNING', 'Not ready', 'warn') : badge('CHECK_CIRCLE', 'Ready', 'good'), lacks.includes('worker') && chooseWorker()),
     lacks.length ? Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])) : note('It has a lead and at least one worker.'),
     lacks.length > 0 && note('Until then the lead gives out no tasks. You still can.'),
-    divider(),
     stateLine('Lead', [lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'), seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)],
       lead ? chooseLead('Change', 'Change the lead') : chooseLead('Choose the lead', 'Choose the lead')),
-    divider(),
     stateLine('Agents', word(count ? plural(count, 'agent', 'agents') : 'None yet'), addAgents()),
-    divider(),
     stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('people', 'Show the people and machines')),
-    divider(),
     pinLines(state.status.pin_set),
-    divider(),
     passwordLines(reason),
     PASSWORD_OR_PIN.map(note),
-    divider(),
     approvalLines(),
-    divider(),
     stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
-    divider(),
     stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks')));
 }
 
@@ -119,9 +111,9 @@ function agentsPart() {
   const known = [...projects].sort((a, b) => (a.key < b.key ? -1 : 1));
   const isKnown = (who) => known.some(({ key }) => key === workOf(who).project);
   const others = machines().filter((machine) => machine.is_foreign).flatMap((machine) => machine.agents.map(({ name }) => `${name}@${machine.name}`));
-  const group = (title, list) => list.length > 0 && homePart(title, title, null, card({ class: 'home-rows' }, list.map(agentLine)));
+  const group = (title, list) => list.length > 0 && section(title, title, null, block({ class: 'rows' }, list.map(agentLine)));
   return [
-    !agents.length && card({ key: 'none' }, note('No agent of yours is in this room yet.')),
+    !agents.length && block({ key: 'none' }, note('No agent of yours is in this room yet.')),
     known.map(({ key, name }) => group(`${key} · ${oneLine(name, 60)}`, all.filter((who) => workOf(who).project === key))),
     group('Without a project', all.filter((who) => !isKnown(who))),
     group('Of others', others),
@@ -137,7 +129,7 @@ function agentLine(who) {
   const about = [found ? lasting(seen.word, found.agent.since) : seen.word, doing].filter(Boolean).join(' · ');
   const whose = found && otherOf(found.machine);
   const where = [`${address(who).machine}${found && !found.machine.online ? ', offline' : ''}`, isLead(who) && 'Covers all projects', found && !whose && REACHES[reachOf(found.machine, found.agent)[0]]].filter(Boolean).join(' · ');
-  return row({ key: who, height: null, bleed: true, name: [`Open ${titleOf(who)}`, who, isLead(who) && 'lead', ...(roles || []), about, where].filter(Boolean).join(', '), 'data-item': '' }, () => openAbout(who),
+  return row({ key: who, height: null, bleed: true, leads: true, name: [`Open ${titleOf(who)}`, who, isLead(who) && 'lead', ...(roles || []), about, where].filter(Boolean).join(', '), 'data-item': '' }, () => openAbout(who),
     icon(seen.icon, 18, seen.tone),
     h('span', { class: 'lines grow' },
       h('span', { class: 'line wraps' }, agentName(who, { full: true, grow: true }), whose && word(`of ${whose}`, 'small guest'), isLead(who) && leadBadge(),
@@ -149,13 +141,13 @@ function peoplePart() {
   const { phones } = state.status;
   return [
     humanSettings(state.status),
-    card({ key: 'machines' }, machines().map((machine) => [
+    block({ key: 'machines' }, machines().map((machine) => [
       h('div', { key: machine.name, class: 'line wraps' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 18),
         grow(word(machine.name, 'medium'), humanBadge(machine), faint(plural(machine.agents.length, 'agent', 'agents')), machine.facts && faint(`murmur ${oneLine(machine.facts.version, 40)}`)),
         badge(...(machine.online ? ['CHECK_CIRCLE', 'Online', 'good'] : ['WIFI_SLASH', 'Offline', 'plain']))),
       machine.is_this && rooms().length > 0 && note(inRooms())]),
     h('div', { key: 'phones', class: 'line' }, icon('DEVICE_MOBILE', 18), grow(word('Phones', 'medium'), faint(phones.join(', ') || 'None'))),
-    line(button('Machines and phones', () => openView('Settings'), { icon: 'GEAR' })), machines().length === 1 && note(ALONE)),
+    line(button('Machines', () => openView('Machines'))), machines().length === 1 && note(ALONE)),
     mainSettings(),
   ];
 }
@@ -165,14 +157,14 @@ function namePart() {
   const reason = whyNotManage();
   const others = rooms().filter(({ is_shown: shown }) => !shown).map(({ name }) => name);
   return [
-    card({ key: 'name' }, valueRow('room-name', 'Name', room, {
+    block({ key: 'name' }, valueRow('room-name', 'Name', room, {
       blocked: guest() || whyNotManage(), check: (text) => wrongName('room', text, { taken: others }), help: 'Everything in the room stays. Others join with the new name from then on.',
       save: (name) => act({ kind: 'rename', from: room, to: name, path: 'asks/arrange', body: { ask: 'rename_room', name } }),
     }), machines().some(({ facts }) => facts && /^0\.3\./.test(facts.version)) && note('Machines with murmur 0.3 show the old name until they are updated.')),
-    card({ key: 'leave' }, note(`Takes ${thisMachine()} out of ${room}. You see what is lost before anything happens.`),
+    block({ key: 'leave' }, note(`Takes ${thisMachine()} out of ${room}. You see what is lost before anything happens.`),
       line(button('Leave this room', () => openWithPin(leaving()), { id: 'room-leave', look: 'danger', blocked: reason }))),
     reason && reason !== blocked() && note(`${reason}.`),
-    note(`Only ${thisMachine()} leaves here. To take out another machine, remove it under Settings, “Machines and agents”.`),
+    note(`Only ${thisMachine()} leaves here. To take out another machine, remove it under Machines.`),
   ];
 }
 

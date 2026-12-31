@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    extra, herdr, inside, more,
+    extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -50,8 +50,11 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit/versions.js"),
     include_str!("../page/kit/steps.js"),
     include_str!("../page/kit/undo.js"),
+    include_str!("../page/actions.js"),
     include_str!("../page/keys.js"),
     include_str!("../page/layout.js"),
+    include_str!("../page/navigation.js"),
+    include_str!("../page/topline.js"),
     include_str!("../page/shell.js"),
     include_str!("../page/unpaired.js"),
     include_str!("../page/views/overview.js"),
@@ -157,6 +160,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &herdr::SERVED_STYLE,
         &more::SERVED,
         &inside::SERVED,
+        &machines::SERVED,
         &extra::SERVED,
     ] {
         all.update(part.as_bytes());
@@ -185,7 +189,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 13] = [
+static LASTING: [(&str, Part); 14] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -209,6 +213,10 @@ static LASTING: [(&str, Part); 13] = [
     (
         "/room.js",
         Part::new(|| Lasting::new(inside::SERVED.as_bytes())),
+    ),
+    (
+        "/machines.js",
+        Part::new(|| Lasting::new(machines::SERVED.as_bytes())),
     ),
     (
         "/page.css",
@@ -255,6 +263,7 @@ fn whole(path: &str) -> Option<Response> {
         "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
         "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
+        "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
@@ -367,7 +376,9 @@ mod tests {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             match kind {
                 Some("js") => {
-                    let is_served = SCRIPT.contains(&text) || extra::SCRIPT.contains(&text);
+                    let is_served = SCRIPT.contains(&text)
+                        || extra::SCRIPT.contains(&text)
+                        || machines::SCRIPT.contains(&text);
                     assert!(is_served, "{}", path.display());
                 }
                 Some("css") => assert!(STYLE.contains(&text), "{}", path.display()),

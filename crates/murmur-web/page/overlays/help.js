@@ -3,7 +3,7 @@
 const KEY_NAMES = {
   arrowdown: '↓', arrowup: '↑', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
 };
-const labelOfKey = (key) => KEY_NAMES[key] || (key.startsWith('1') ? key : key.toUpperCase());
+const labelOfKey = (key) => KEY_NAMES[key] || (/^1./.test(key) ? key : key.toUpperCase());
 // `ctrl++` is Ctrl with +.
 const partsOfPress = (press) => press.split(/\+(?!$)/).map(labelOfKey);
 

@@ -38,6 +38,7 @@ mod hubs;
 mod inside;
 mod limits;
 mod live;
+mod machines;
 mod more;
 mod owner;
 mod passes;

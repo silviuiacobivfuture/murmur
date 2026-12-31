@@ -42,7 +42,7 @@ function aboutView(who) {
   if (!found) return empty('ROBOT', 'This agent is not enabled now', 'It appears here again once it is back.');
   const { machine, agent } = found;
   const running = subagentsOf(machine, agent.name);
-  const part = (title, ...kids) => homePart(title, title, null, card(null, ...kids));
+  const part = (title, ...kids) => section(title, title, null, block(null, ...kids));
   const facts = (...all) => h('dl', { class: 'facts' }, all.filter(Boolean).map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text))));
   return column('about', WIDEST,
     !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who), taskLineOf(who)),

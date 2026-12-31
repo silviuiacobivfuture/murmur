@@ -182,12 +182,11 @@ hasNot(draw('homeView()'), 'laptop the main machine');
 assert.equal(run("waitingIn('Home')"), 0);
 for (const view of ['Home', 'Settings']) {
   run(`state.view = '${view}'`);
-  // One line on a small screen, and with what it means on a large one.
-  context.innerWidth = 390;
-  has(draw('waitingBar()'), 'Make laptop the main machine?');
-  hasNot(draw('waitingBar()'), 'Nothing moves');
-  context.innerWidth = 1280;
-  has(draw('waitingBar()'), 'Make laptop the main machine?', 'Nothing moves until you accept it');
+  // One line everywhere. What it means is behind that.
+  for (const width of [390, 1280]) {
+    context.innerWidth = width;
+    has(draw('topLine()'), 'Make laptop the main machine?', 'Look at it');
+  }
 }
 context.innerWidth = 390;
 has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
@@ -260,7 +259,7 @@ assert.deepEqual(last().body, { order: ['nas', 'laptop'] });
 show({ role_requests: [request()] });
 has(draw('mainSettings()'), 'Answer the request');
 show({ roles: { ...status.roles, main: holder('laptop', { state: 'replaced', standing_in: 'desk' }) } });
-has(draw('waitingBar()'), 'desk stands in for laptop');
+has(draw('topLine()'), 'desk stands in for laptop');
 
 // Every kind of action says what became of it.
 context.request = request();

@@ -1,33 +1,31 @@
 /* The first screen. */
 
-.home-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 12px; }
-.home-cards { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.home-cards { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.home-cards:empty { display: none; }
 /* Whose room it is must be readable, however long its name is. */
 .whose-mark { flex: 0 0 auto; max-width: 70%; }
 /* See `isSettling`. */
 .home-cards.settling { pointer-events: none; }
 .waits { min-width: 0; border-radius: 12px; scroll-margin: 12px; }
+.waits:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Only the first has the strong button. */
+:is(.waits:not(.surface), .question) .button.primary:not([aria-disabled]) { margin: 0 -8px; padding: 0 var(--s2); background: none; color: var(--accent); }
 .in-room { gap: 5px; }
 .waits > .in-room { margin-bottom: 6px; }
-.its-work { align-self: flex-end; margin: -4px -8px -8px 0; }
-.its-work.up { margin-top: -42px; margin-bottom: 0; }
-.its-work.dialog { margin-top: -35px; margin-bottom: -5px; }
-.beside { gap: 32px; }
+.its-work { align-self: flex-start; margin-top: -4px; }
+.beside { gap: 48px; }
 .beside > .column { min-width: 0; padding: 0; }
-.aside { flex: 0 0 clamp(300px, 30%, 400px); }
+.aside { flex: 0 0 clamp(300px, 32%, 380px); }
 
-.home-rows { gap: 0; padding: 6px 16px; }
-.stuck .row { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
-.home-rows .row { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
-.home-rows .row[aria-disabled] { opacity: .6; }
-.home-rows .row > .faint { flex-shrink: 9999; }
-.home-rows .lines > .faint { white-space: normal; }
+.rows .row[aria-disabled] { opacity: .6; }
+.rows .row > .faint { flex-shrink: 9999; }
+.rows .lines > .faint { white-space: normal; }
 .two-lines, .cut-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cut-text { -webkit-line-clamp: 6; }
-.home-part .said { max-height: none; }
-.home-part .joining { flex: none; }
+.section .said { max-height: none; }
+.section .joining { flex: none; }
 /* Who asks, and for whom, must be readable before it is allowed. */
 .approval .party > .grow { flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .approval .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
 .key-hint { gap: 5px; }
-.home-part > .note { margin-top: 6px; }
+.section > .note { margin-top: 6px; }

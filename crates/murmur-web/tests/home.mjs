@@ -256,11 +256,13 @@ assert.ok(!cards.includes('Start new leads'), cards);
 for (const [view, width] of [['Home', 390], ['Agents', 390], ['Agents', 1280]]) {
   context.innerWidth = width;
   run(`state.view = '${view}'`);
-  assert.ok(viewOf('waitingBar()').text.includes('Start new leads of the room office on desk?'), view);
+  assert.ok(viewOf('topLine()').text.includes('Start new leads of the room office on desk?'), view);
 }
 context.innerWidth = 390;
-const lines = viewOf('waitingBar()').text;
-assert.ok(lines.includes('docs on lap wants to run a command · office, 4 waiting'), lines);
+// One line for all of it, the most urgent first.
+const lines = JSON.parse(run('JSON.stringify(topThings().map(([, , text]) => text))'));
+assert.deepEqual([lines.length, lines[1]], [5, 'docs on lap wants to run a command · office']);
+assert.ok(viewOf('topLine()').text.includes('5 in all'), viewOf('topLine()').text);
 context.innerWidth = 1280;
 // Each answer goes to its own room, though another one is shown.
 answers.answer = () => [204];
@@ -269,7 +271,7 @@ answers.dialog = (id, body) => {
   return [204];
 };
 asked.length = 0;
-press(viewOf('waitingBar()'), 'Look at it');
+press(viewOf('topLine()'), 'Look at it');
 press(viewOf('takeoverView(state.overlay)'), 'Accept for both machines');
 run('cardsMoved = 0; closeOverlay()');
 press(viewOf('homeView()'), 'Allow once');
@@ -319,7 +321,11 @@ for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'],
   context.old = old;
   assert.ok(run('find({ purpose: "go", query: old })').some(({ view }) => view === now), old);
 }
-assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Rooms,Agents,Messages,Clipboard,Settings');
+assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Agents,Tasks,Messages,Rooms,Machines,Clipboard,Settings');
+context.innerWidth = 390;
+assert.deepEqual(run('tabs().map(([view]) => view).join()'), 'Home,Agents,Messages,Tasks,More');
+assert.equal(run("['Tasks', 'Rooms', 'Machines', 'Transfers', 'Settings', 'Plane'].map(placeOfView).join()"), 'Tasks,More,More,More,More,More');
+context.innerWidth = 1280;
 assert.equal(run("tabOf('Transfers') + tabOf('Work')"), 'ClipboardAgents');
 
 // So do places that they remembered: in the same tab at once, otherwise as what

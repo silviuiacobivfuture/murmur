@@ -1,8 +1,7 @@
 /* What is around every view, and the dialogs above it. */
 
 body {
-  display: grid; grid-template: minmax(0, 1fr) 30px / var(--nav) minmax(0, 1fr);
-  grid-template-areas: "side main" "status status";
+  display: grid; grid-template: minmax(0, 1fr) / var(--nav) minmax(0, 1fr); grid-template-areas: "side main";
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 body.outside { display: block; overflow: auto; }
@@ -10,94 +9,87 @@ body.outside #side, body.outside #status { display: none; }
 
 #side {
   grid-area: side; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none;
-  padding: 16px 10px 8px; background: var(--side); border-right: 1px solid var(--edge); user-select: none; -webkit-user-select: none;
+  padding: var(--s4) var(--s3); background: var(--side); user-select: none; -webkit-user-select: none;
 }
-.room { flex: none; padding: 0 2px 0 12px; margin-bottom: 20px; }
-.room > .line:first-child { min-height: 32px; }
+.room { flex: none; padding: 0 0 0 var(--s2); margin-bottom: var(--s4); }
+.room > .line:first-child { min-height: 36px; }
 .room > .guest { margin-bottom: 4px; white-space: normal; }
-.room > .line + .line, .room > .guest + .line { margin: 4px 0; }
-.rooms { flex: none; position: relative; align-self: center; margin-bottom: 8px; }
-.rooms .count { position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; pointer-events: none; }
-.connection { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--soft); }
+.connection { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: .8125rem; color: var(--soft); }
 .connection.bad { color: var(--bad); }
 .views { flex: none; display: flex; flex-direction: column; gap: 2px; }
-.views .row { height: 36px; }
-.count {
-  flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; text-align: center;
-  font-size: 11.5px; font-weight: 630; line-height: 20px; background: var(--raised); color: var(--soft);
-}
-.count.urgent { background: var(--warn); color: var(--side); }
-.count.news { background: var(--accent); color: var(--on-accent); }
-.count.versions { background: var(--update); color: var(--side); }
-.count.takeover { background: var(--takeover); color: var(--card); }
-.tools { flex: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.tools .button { justify-content: flex-start; gap: 10px; padding: 0 12px; }
-.tools .button.only { padding: 0 7px; }
-.tools kbd { margin-left: auto; border-color: transparent; background: none; color: var(--faint); }
+.views .row { height: 2.75rem; }
+/* A number that only counts has no colour. One that waits for the Human has. */
+.count { flex: none; min-width: 20px; text-align: center; font-size: .8125rem; font-weight: 600; line-height: 20px; color: var(--soft); }
+.views .count { height: 20px; padding: 0 6px; border-radius: 10px; }
+.count.urgent { color: var(--warn); }
+.views .count.urgent { background: var(--warn); color: var(--on-ink); }
+:root[data-theme="light"] .views .count.urgent { color: #ffffff; }
+.count.news { color: var(--accent); }
+.tools { flex: none; display: flex; flex-direction: column; gap: 2px; margin-top: var(--s4); }
+#side .tools .button { justify-content: flex-start; gap: var(--s3); margin: 0; padding: 0 var(--s2); max-width: none; font-weight: 410; }
+.tools .button, .room-open { color: var(--text); }
+.room-open { flex: 0 1 auto; }
+.room-choice { max-width: 100%; min-height: 44px; margin: -4px 0; font: inherit; letter-spacing: inherit; }
+.room-choice > .icon { fill: var(--faint); }
+.tools kbd { margin-left: auto; background: none; color: var(--faint); }
 
 #main {
-  grid-area: main; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0;
-  padding: 16px 0 0 var(--pad);
+  grid-area: main; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; min-height: 0;
+  padding: var(--s5) 0 0 var(--pad);
 }
-#main > :not(.view), .view > .line, .view > .notice, .view > .segments { flex: none; margin-right: var(--pad); }
-.view { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.notice + .view { margin-top: 8px; }
+#main > :not(.view), .view > :is(.line, .notice, .segments, .field) { flex: none; margin-right: var(--pad); }
+.view { flex: 1; display: flex; flex-direction: column; gap: var(--s3); min-height: 0; }
 
+/* What happened, over whatever is below. It goes away by itself. */
 #status {
-  grid-area: status; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 16px 0 22px;
-  background: var(--side); border-top: 1px solid var(--edge); user-select: none; -webkit-user-select: none;
+  position: fixed; z-index: 3; bottom: var(--s5); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s2);
+  max-width: min(560px, calc(100vw - 32px)); min-height: 44px; padding: var(--s2) var(--s4); pointer-events: none;
+  background: var(--raised); border-radius: 14px; box-shadow: var(--shadow); animation: appear 120ms;
 }
-#status > .faint { flex: 0 1 auto; }
+#status:empty { display: none; }
+#status .button { pointer-events: auto; margin-left: var(--s2); }
 
-/* What is wrong or waits, above every view: what it is, and at the right what
-   can be done. */
-.notice {
-  flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px 10px 14px;
-  border: 1px solid var(--edge); border-radius: 12px; color: var(--text); background: var(--card);
+/* The one line for what waits or is wrong, above every view but Home. */
+.topline {
+  display: flex; align-items: center; gap: var(--s2); width: calc(100% + 16px - var(--pad)); min-height: 40px; margin-left: -8px; padding: 0 var(--s2);
+  border-radius: var(--r1); text-align: left;
 }
-.notice.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--card)); background: color-mix(in srgb, var(--bad) 7%, var(--card)); }
-.notice.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--card)); background: color-mix(in srgb, var(--warn) 7%, var(--card)); }
-.notice.takeover, .takeover-notice { border: 2px solid var(--takeover); background: color-mix(in srgb, var(--takeover) 8%, var(--card)); }
-.notice-line { min-height: 28px; }
-.asking { gap: 10px; }
-.asking > .icon { margin-top: 2px; }
-.asking > .line:last-child { flex: none; align-self: center; }
-.asking .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.notice-row { flex-direction: row; align-items: center; gap: 8px; min-height: 40px; }
-.details { max-height: 120px; padding-left: 26px; overflow: auto; }
-.details > div { display: flex; align-items: baseline; gap: 8px; }
-.details dt { flex: none; width: 34px; color: var(--faint); font-size: 12.5px; }
+.topline:active { background: var(--raised); }
+.topline > .button { flex: none; }
+/* What is wrong within a view: a sign, and what it is. */
+.notice { flex: none; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.notice.bad > :is(h2, h3) { color: var(--bad); }
+.details { display: flex; flex-direction: column; gap: var(--s3); }
+.details dt { color: var(--faint); font-size: .8125rem; }
 .details dd { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 dialog {
-  margin: auto; max-width: calc(100vw - 24px); max-height: calc(100dvh - 40px); padding: 0; overflow: hidden;
-  color: var(--text); background: var(--card); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--shadow);
+  margin: auto; max-width: calc(100vw - 24px); max-height: min(92dvh, 860px); padding: 0; overflow: hidden;
+  color: var(--text); background: var(--card); border: 0; border-radius: var(--r3); box-shadow: var(--shadow);
 }
 dialog[open] { display: flex; animation: appear 90ms ease-out; }
 /* What is typed changes how much is found, so its upper edge stays in place. */
 dialog.finds { margin-top: min(14dvh, 140px); }
 dialog::backdrop { background: var(--dim); }
-#overlay-body { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; overflow: auto; }
+#overlay-body { flex: 1; display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s5); overflow: auto; }
 #overlay-body > * { flex: none; }
-#overlay-body > .scroll { flex: 0 1 auto; }
-#overlay-body > header { min-height: 32px; margin: -4px -6px 0 0; }
+#overlay-body > .scroll { flex: 0 1 auto; margin: 0 -8px; padding: 2px 8px; }
+#overlay-body > header { min-height: 32px; margin: -8px 0 0; }
 .found { margin: 0 -8px; height: min(56dvh, var(--tall)); }
 .found .faint, .choices .faint { flex: 0 9999 auto; }
 .choices { display: flex; flex-direction: column; gap: 2px; max-height: min(40dvh, 360px); }
-.choices .row { height: 36px; }
+.choices .row { height: 2.75rem; }
 .trust { display: flex; flex-direction: column; gap: 12px; min-height: 110px; max-height: 300px; }
 .trust > * { flex: none; }
 .trust ul { margin-top: 4px; padding-left: 18px; }
 .trust li { margin-top: 4px; }
-.secret-code { padding: 12px; }
 .secret-code pre { overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .problem { color: var(--bad); font-weight: 520; overflow-wrap: anywhere; }
 
 .shortcuts { columns: 340px 2; column-gap: 32px; }
 .shortcuts section { break-inside: avoid; padding-bottom: 20px; }
 .shortcuts dl { display: flex; flex-direction: column; margin-top: 4px; }
-.shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 30px; }
-.shortcuts dl > div + div { border-top: 1px solid var(--edge); }
+.shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 32px; }
 .shortcuts dt { flex: none; width: 132px; }
 
 .pairing-code { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -107,4 +99,4 @@ dialog::backdrop { background: var(--dim); }
 .limit > .field { flex: 0 0 130px; }
 
 .welcome { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
-.welcome .card { width: min(440px, 100%); padding: 24px; }
+.welcome > .block { width: min(440px, 100%); }
