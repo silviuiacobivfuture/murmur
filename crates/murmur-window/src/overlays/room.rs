@@ -213,10 +213,9 @@ impl RoomEdit {
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
         let below = 32.0 + theme::control(ui) + 24.0;
-        let is_whole = theme::is_small(ui);
         ScrollArea::vertical()
             .max_height((ui.available_height() - below).max(80.0))
-            .auto_shrink([false, !is_whole])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 self.fields(app, ui);

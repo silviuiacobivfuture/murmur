@@ -53,7 +53,7 @@ impl Confirm {
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
-        if super::title(ui, &self.title) {
+        if super::whole_title(ui, &self.title) {
             return Next::Close;
         }
         kit::note(ui, &self.body);

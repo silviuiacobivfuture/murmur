@@ -20,6 +20,9 @@ pub enum View {
     Settings,
     /// All rooms of this machine, and a page for the one that is shown.
     Rooms,
+    Machines,
+    /// Those that have no place at the bottom of a narrow window.
+    More,
     /// What one agent did. Reached through the agent, not in the navigation.
     Work,
     Tasks,
@@ -33,24 +36,35 @@ pub enum View {
 
 impl View {
     /// All that can be opened by themselves.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Home,
-        Self::Rooms,
         Self::Agents,
         Self::Tasks,
         Self::Messages,
+        Self::Rooms,
+        Self::Machines,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
     ];
-    /// Those with a place in the navigation.
-    pub const TABS: [Self; 6] = [
+    /// Those in the navigation at the side. The numbers open them in this order.
+    pub const TABS: [Self; 8] = [
         Self::Home,
-        Self::Rooms,
         Self::Agents,
+        Self::Tasks,
         Self::Messages,
+        Self::Rooms,
+        Self::Machines,
         Self::Clipboard,
         Self::Settings,
+    ];
+    /// Those at the bottom of a narrow window.
+    pub const BELOW: [Self; 5] = [
+        Self::Home,
+        Self::Agents,
+        Self::Messages,
+        Self::Tasks,
+        Self::More,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,6 +76,8 @@ impl View {
             Self::Transfers => "Transfers",
             Self::Settings => "Settings",
             Self::Rooms => "Rooms",
+            Self::Machines => "Machines",
+            Self::More => "More",
             Self::Work => "Work",
             Self::Tasks => "Tasks",
             Self::Task => "Task",
@@ -88,11 +104,21 @@ impl View {
     /// The place in the navigation that leads to it.
     pub fn tab(self) -> Self {
         match self {
-            Self::Work | Self::Tasks | Self::Task => Self::Agents,
+            Self::Work => Self::Agents,
+            Self::Task => Self::Tasks,
             Self::Transfers => Self::Clipboard,
             Self::Plane => Self::Settings,
             Self::Guide => Self::Home,
             other => other,
+        }
+    }
+
+    /// The same at the bottom of a narrow window.
+    pub fn below(self) -> Self {
+        let tab = self.tab();
+        match Self::BELOW.contains(&tab) {
+            true => tab,
+            false => Self::More,
         }
     }
 
@@ -105,6 +131,8 @@ impl View {
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
+            Self::Machines => icons::DESKTOP,
+            Self::More => icons::DOTS_THREE_VERTICAL,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
         }

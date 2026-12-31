@@ -11,7 +11,6 @@ use crate::{
     icons,
     kit::{self, Button},
     people,
-    theme::Palette,
 };
 
 /// Why the lead gives out nothing, and the way to change it.
@@ -19,7 +18,7 @@ pub fn not_ready(app: &mut App, ui: &mut Ui, status: &Status) {
     let Some(lacks) = people::lacks(status) else {
         return;
     };
-    kit::notice(ui, Palette::of(ui).warn, |ui| {
+    kit::block(ui, |ui| {
         kit::note(
             ui,
             format!(

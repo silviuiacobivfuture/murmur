@@ -7,7 +7,7 @@ function transfersView() {
   const over = state.transfers.filter(isOver);
   const active = state.transfers.filter((transfer) => !isOver(transfer));
   const group = (title, list) => list.length > 0 && h('section', { key: title, class: 'group' },
-    heading(title), card(null, list.map((transfer, index) => transferLine(transfer, index))));
+    heading(title), block(null, list.map((transfer, index) => transferLine(transfer, index))));
   return [
     header('Transfers', active.length ? `${active.length} in progress` : 'Nothing is moving now'),
     parts('Clipboard'),
@@ -32,7 +32,6 @@ function transferLine(transfer, index) {
   else if (finished) mark = badge('CHECK_CIRCLE', 'Done', 'good');
   const title = transferTitle(transfer);
   return h('div', { key: `transfer ${transfer.id}`, class: 'transfer' },
-    index > 0 && divider(),
     h('div', { class: 'line' }, icon(sending ? 'ARROW_UP' : 'ARROW_DOWN', 18),
       finished && transfer.picture && pictureView(transfer.picture, transfer.name, 'tiny'),
       h('div', { class: 'lines grow' }, word(title, 'medium', oneLine(transfer.name, 400) || null),

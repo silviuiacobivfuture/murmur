@@ -53,9 +53,9 @@ fn acts(stage: &Stage) -> Vec<NamedAct> {
 #[test]
 fn tasks_are_off_until_plane_is_connected() {
     let mut stage = stage(&[]);
-    stage.view("Agents");
-    // Who never used them finds them in the settings.
-    hides(&stage, &["Tasks"]);
+    // Who never used them finds the way there.
+    stage.view("Tasks");
+    shows(&stage, &["Tasks are off", "Connect Plane"]);
     stage.view("Settings");
     shows(&stage, &["Tasks and Plane", "Off until you connect it"]);
     stage.open_plane();
@@ -367,7 +367,7 @@ fn a_new_version_can_be_skipped_and_the_look_turned_off() {
     stage.wait_for("Skipped 0.4.1");
     hides(&stage, &["murmur 0.4.1 is there"]);
     let mut stage = Stage::new(Some(state(&[])), (1120.0, 5_000.0));
-    stage.view("Settings");
+    stage.view("Machines");
     shows(&stage, &["Look for new versions", "asks GitHub"]);
     stage.click("Look now");
     stage.wait_for("There is nothing newer");

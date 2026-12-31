@@ -12,15 +12,7 @@ use super::{
     sidebar,
     states::{State, of_space, within},
 };
-use crate::{
-    app::App,
-    kit::Button,
-    model::Connection,
-    prefs::Layout,
-    shell,
-    theme::Palette,
-    views::{self, roles, takeovers},
-};
+use crate::{app::App, kit::Button, model::Connection, prefs::Layout, theme::Palette, top, views};
 
 const TAB_BAR: f32 = 24.0;
 const PHONE_BAR: f32 = 50.0;
@@ -62,11 +54,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     let mut bars = ui.new_child(UiBuilder::new().id_salt("herdr bars").max_rect(main));
     bars.spacing_mut().item_spacing.y = 4.0;
-    shell::problems(app, &mut bars);
-    if let Some(status) = &status {
-        roles::stand_in(&mut bars, status);
-    }
-    takeovers::bar(app, &mut bars);
+    top::show(app, &mut bars);
     bars::strays(app, &mut bars);
     let used = bars.min_rect().height();
     let main = main.with_min_y(main.top() + if used > 0.0 { used + 4.0 } else { 0.0 });
@@ -81,7 +69,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 fn without_room(app: &mut App, ui: &mut Ui, place: Rect) {
     let mut ui = ui.new_child(UiBuilder::new().id_salt("herdr empty").max_rect(place));
     ui.add_space(4.0);
-    shell::problems(app, &mut ui);
+    top::show(app, &mut ui);
     views::show(app, &mut ui);
     ui.add_space(8.0);
     if ui.add(Button::new("Back to murmur")).clicked() {

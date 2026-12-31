@@ -197,9 +197,9 @@ fn key(
     kit::focus_ring(ui, &response, 0);
     let is_pressed = response.clicked() && can;
     if let Some(blocked) = blocked {
-        response.on_hover_text(blocked);
+        kit::tip(response, blocked);
     } else if word.is_empty() {
-        response.on_hover_text(name);
+        kit::tip(response, name);
     }
     is_pressed
 }

@@ -184,6 +184,12 @@ async function follow({ machine, url }) {
 }
 
 // Says in place of the usual error what this device does about it.
+// What is told of it on the one line above the views, and all of it behind that.
+function awayLine() {
+  const all = awayNotice();
+  return all && ['PLUGS', 'warn', all.getAttribute('aria-label'), () => openOverlay({ kind: 'problem', view: () => state.connection === 'offline' && [overlayTitle('Another machine'), awayNotice()] }), 'Look at it'];
+}
+
 function awayNotice() {
   if (state.turnedOff || !(places.list.length || places.moved)) return null;
   // It does answer, with something else to say.
@@ -193,7 +199,7 @@ function awayNotice() {
   const goes = found && found.place.machine;
   const isSilent = ({ machine }) => !goes && places.silent.has(machine);
   const open = (place) => button(`Open ${place.machine}${isSilent(place) ? ' anyway' : ''}`, () => (found ? goToPlace(found) : tryPlace(place)),
-    { key: place.machine, look: found ? 'primary' : '', small: true });
+    { key: place.machine, look: found ? 'primary' : '' });
   const others = places.list.filter((place) => !found || place === found.place);
   const title = moved ? `The page is on ${goes || moved.machine} now` : `${here} does not answer.${goes ? ` ${goes} has taken over` : ''}`;
   let about = `Your other machines wait about 2 minutes before one takes over. This page looks for it and goes there by itself.`;
@@ -201,14 +207,14 @@ function awayNotice() {
   else if (moved) about = others.length ? 'This page goes there by itself as soon as it answers.' : 'A device that was never paired there needs a new code.';
   const silent = others.filter(isSilent).map(({ machine }) => machine);
   return h('section', { key: 'away', class: 'notice warn', role: 'status', 'aria-label': title },
-    h('div', { class: 'line notice-line' }, icon(goes ? 'ARROWS_DOWN_UP' : 'PLUGS', 18, 'warn'), h('h2', { class: 'strong' }, title)),
+    h('div', { class: 'line' }, icon(goes ? 'ARROWS_DOWN_UP' : 'PLUGS', 18, 'warn'), h('h2', { class: 'strong' }, title)),
     note(about),
     !goes && state.status && note('Until then you see the last known state. Unsent text is kept.'),
     silent.length > 0 && note(`${silent.join(' and ')} did not answer either.`),
     !goes && !moved && note('If no machine answers for longer, check that Tailscale is connected on this device.'),
     h('div', { class: 'line wraps' }, others.map(open),
-      moved && !others.length && isPageUrl(moved.url) && button(`Open ${moved.machine}`, () => location.replace(moved.url), { look: 'primary', small: true }),
-      !goes && button('Try now', retryNow, { small: true })));
+      moved && !others.length && isPageUrl(moved.url) && button(`Open ${moved.machine}`, () => location.replace(moved.url), { look: 'primary' }),
+      !goes && button('Try now', retryNow)));
 }
 
 // Shown in the settings, for a browser that did not keep this page.
@@ -216,7 +222,6 @@ function addressLines() {
   const pages = otherPages();
   if (!pages.length) return null;
   return [
-    divider(),
     word('If this machine is off', 'medium'),
     note('Paired devices then find the machine that took over by themselves. If a browser only shows its own error, open one of these. You can put them on the home screen as well.'),
     pages.map(({ machine, url }) => h('div', { key: machine, class: 'line' }, icon('DESKTOP', 18),

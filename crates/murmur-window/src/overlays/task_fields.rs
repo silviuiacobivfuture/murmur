@@ -24,7 +24,6 @@ pub fn pick(
             id: label,
             name: &format!("{label}: {word}"),
             word,
-            width: 176.0,
             blocked: None,
         }
         .show(ui, options, now)

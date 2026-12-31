@@ -21,22 +21,23 @@ function render() {
 
 function drawPage() {
   state.view = viewCalled(state.view);
+  // It is only for screens that have no room for the others.
+  if (state.view === 'More' && !isNarrow()) state.view = 'Home';
   lockUnattended();
   tendWork();
   // Nothing secret stays once Plane's page is left.
   if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
-  const phone = isPhone();
-  // An open conversation needs the whole height of a phone, and has a way back.
-  const alone = phone && isAlone();
+  // A page with a way back needs the whole height of a narrow screen.
+  const alone = isNarrow() && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
   if (drawLayout(inside)) return;
   document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [!phone && isNarrow() && roomLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
+    ? [topLine(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -47,6 +48,7 @@ function drawPage() {
   dropHint();
   giveFocus();
   giveJump();
+  giveMachine();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
   if (inside) {
@@ -58,8 +60,7 @@ function drawPage() {
 function currentView() {
   if (!state.status) {
     return state.connection === 'offline'
-      ? empty('PLUGS', 'The computer is not answering',
-        'Everything here comes from it. Follow the fix above. This page connects by itself when murmur answers.')
+      ? awayNotice() || failedView('Not connected', state.turnedOff ? TURNED_OFF : state.offline, retryNow)
       : waitFor('Connecting to the murmur daemon');
   }
   if (!state.status.room) {
@@ -81,6 +82,8 @@ function currentView() {
     Transfers: transfersView,
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
+    Machines: () => lateView(machinesScript, 'machinesView'),
+    More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
   }[state.view]();
 }

@@ -14,8 +14,8 @@ const LOOKS = {
     expired: ['HOURGLASS', 'Expired', 'bad', 'It could not be delivered in time. Send it again'],
   },
   agent: {
-    working: ['LIGHTNING', 'Working', 'accent'],
-    idle: ['CHECK_CIRCLE', 'Idle', 'good'],
+    working: ['LIGHTNING', 'Working', 'agent'],
+    idle: ['CHECK_CIRCLE', 'Idle', 'plain'],
     offline: ['CIRCLE_DASHED', 'Offline', 'plain'],
     unreachable: ['WIFI_SLASH', 'Unreachable', 'plain'],
   },
@@ -42,7 +42,7 @@ const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know t
 
 function look(kind, name) {
   const [icon, word, tone, about] = LOOKS[kind][name] || (String(name).startsWith('until ')
-    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'update', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
+    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'warn', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
   return { icon, word, tone, about };
 }
 

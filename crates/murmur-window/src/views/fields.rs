@@ -12,8 +12,8 @@ use crate::{
     theme::{self, Palette},
 };
 
-/// Room for the word of a menu.
-pub const SELECT: f32 = 172.0;
+/// Room for a control beside the words.
+const SELECT: f32 = 172.0;
 
 /// A text that says who wrote it. Returns what it is from now on, if it was changed.
 pub fn written(
@@ -70,19 +70,33 @@ pub fn setting<R>(ui: &mut Ui, name: &str, about: &str, control: impl FnOnce(&mu
             ui.add(eframe::egui::Label::new(about).wrap());
         }
     };
-    if theme::is_small(ui) {
+    // How wide the control was in the last frame.
+    let id = ui.scope_id().with(("setting", name));
+    let known: Option<f32> = ui.data(|data| data.get_temp(id));
+    let all = ui.available_width();
+    let taken = known.unwrap_or(SELECT);
+    if theme::is_small(ui) && taken > all * 0.55 {
         ui.scope(words);
-        return kit::controls(ui, control);
+        return kit::controls(ui, |ui| {
+            let made = control(ui);
+            ui.data_mut(|data| data.insert_temp(id, ui.min_rect().width()));
+            made
+        });
     }
     // As high as its words need beside the control.
     let font = theme::regular(theme::SMALL);
-    let width = (ui.available_width() - SELECT - 24.0).max(80.0);
+    let width = (all - taken - 24.0).max(80.0);
     let color = Palette::of(ui).soft;
     let lines = ui.painter().layout(about.to_owned(), font, color, width);
     let height = (24.0 + lines.size().y).max(theme::control(ui));
     kit::line(ui, height, |ui| {
         kit::right(ui, |ui| {
             let made = control(ui);
+            let used = all - ui.available_width();
+            if known.is_none_or(|known| (known - used).abs() > 1.0) {
+                ui.data_mut(|data| data.insert_temp(id, used));
+                ui.ctx().request_repaint();
+            }
             ui.add_space(12.0);
             ui.with_layout(Layout::top_down(Align::Min), words);
             made
@@ -94,7 +108,7 @@ pub fn setting<R>(ui: &mut Ui, name: &str, about: &str, control: impl FnOnce(&mu
 pub fn approval_menu(
     app: &mut App,
     ui: &mut Ui,
-    (name, width): (&str, f32),
+    name: &str,
     current: Option<Policy>,
     none: (&str, &str),
     of: ApprovalOf<Address, Label>,
@@ -114,11 +128,11 @@ pub fn approval_menu(
         }
     });
     let word = current.map(|policy| look::policy(policy).word);
+    let word = word.as_deref().unwrap_or(none.0);
     let select = Select {
         id: "approval",
-        name,
-        word: word.as_deref().unwrap_or(none.0),
-        width,
+        name: &format!("{name}: {word}"),
+        word,
         blocked: app.model.blocked(),
     };
     let now = policies.iter().position(|policy| *policy == current);

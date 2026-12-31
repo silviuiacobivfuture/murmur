@@ -62,7 +62,7 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'inside', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'inside', 'machines', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 40); });
 const drawn = async () => {
   run("h('div', null, currentView())");

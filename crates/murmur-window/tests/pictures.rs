@@ -23,7 +23,7 @@ fn a_copied_picture_is_shown_and_asked_for_once() {
     state.history.insert(0, clip);
     let mut stage = Stage::new(Some(state), SIZE);
     assert_eq!(asked(&stage), 0, "nothing on this view shows it");
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     stage.wait_for("Picture login.png");
     assert!(!stage.shows("Picture notes.txt"));
     stage.settle();

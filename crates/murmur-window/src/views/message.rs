@@ -1,8 +1,8 @@
 //! One message: who wrote it, its text and files, and how far it got.
 
 use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Shape, Stroke,
-    Ui, Vec2, pos2,
+    Align, CornerRadius, Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Ui, UiBuilder,
+    Vec2,
 };
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Attachment, EntryId, Message};
@@ -33,18 +33,51 @@ pub enum Wish {
     Answer(Vec<EntryId>, bool),
 }
 
-/// Around a message, beside its bar.
-pub fn margin(ui: &Ui) -> Margin {
-    let (sides, top, bottom) = match theme::is_small(ui) {
-        true => (12, 8, 10),
-        false => (16, 10, 12),
+/// What somebody said. The Human's own words, which are in `mine`, lie at the right
+/// on a tone, about as wide as they are. An empty text needs all of the room.
+pub fn said(ui: &mut Ui, mine: Option<&str>, contents: impl FnOnce(&mut Ui)) -> Rect {
+    const LEAST: f32 = 300.0;
+    let p = Palette::of(ui);
+    let Some(words) = mine else {
+        let margin = Margin {
+            top: 8,
+            bottom: 12,
+            ..Margin::ZERO
+        };
+        return framed(ui, Frame::new().inner_margin(margin), contents);
     };
-    Margin {
-        left: sides,
-        right: sides,
-        top,
-        bottom,
-    }
+    let margin = Margin::symmetric(14, 10);
+    let all = ui.available_width();
+    let widest = all * 0.84;
+    let width = match words {
+        "" => widest,
+        words => {
+            let shown: String = words.chars().take(400).collect();
+            let font = theme::regular(theme::BODY);
+            let inside = widest - margin.sum().x;
+            let words = ui.painter().layout(shown, font, p.text, inside);
+            (words.size().x + margin.sum().x + 2.0).clamp(LEAST.min(widest), widest)
+        }
+    };
+    let mut place = ui.available_rect_before_wrap();
+    place.min.x += all - width;
+    let frame = Frame::new()
+        .fill(p.page.lerp_to_gamma(p.accent, 0.16))
+        .corner_radius(CornerRadius::same(theme::ROUND))
+        .inner_margin(margin);
+    let down = Layout::top_down(Align::Min);
+    let builder = UiBuilder::new().max_rect(place).layout(down);
+    ui.scope_builder(builder, |ui| framed(ui, frame, contents))
+        .inner
+}
+
+fn framed(ui: &mut Ui, frame: Frame, contents: impl FnOnce(&mut Ui)) -> Rect {
+    let shown = frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 4.0;
+        contents(ui);
+    });
+    shown.response.rect
 }
 
 /// Names a message for the keys.
@@ -56,36 +89,25 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     let Some(message) = entry.message() else {
         return;
     };
-    let p = Palette::of(ui);
     let author = app.model.names.author(&entry.item, message);
-    // The Human's own messages stand out by their background and their name.
     let actor = actor(with, entry, author.as_ref());
-    let fill = if actor == Actor::Human {
-        p.card
-    } else {
-        p.page
-    };
     let id = mark(entry.id());
-    let shown = Frame::new()
-        .fill(fill)
-        .corner_radius(CornerRadius::same(theme::ROUND))
-        .inner_margin(margin(ui))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 4.0;
-            title(app, ui, with, entry, message, wish);
-            if let Some(answered) = message.reply_to {
-                quote(app, ui, answered);
-            }
-            body(app, ui, entry, message, wish);
-            for file in &message.attachments {
-                attachment(app, ui, file, wish);
-            }
-            states(app, ui, entry, wish);
-            question(app, ui, entry, wish);
-        });
-    let rect = shown.response.rect;
-    bar(ui, rect, actor);
+    let mine = (actor == Actor::Human).then_some(match message.attachments.is_empty() {
+        true => message.text.as_str(),
+        false => "",
+    });
+    let rect = said(ui, mine, |ui| {
+        title(app, ui, with, entry, message, wish);
+        if let Some(answered) = message.reply_to {
+            quote(app, ui, answered);
+        }
+        body(app, ui, entry, message, wish);
+        for file in &message.attachments {
+            attachment(app, ui, file, wish);
+        }
+        states(app, ui, entry, wish);
+        question(app, ui, entry, wish);
+    });
     if !ui.is_visible() {
         return;
     }
@@ -115,24 +137,6 @@ fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
         (Some(author), Recipient::Agent(here)) if author == here => Actor::Agent,
         _ => Actor::Peer,
     }
-}
-
-/// Marks whose message it is at its left. Dashed for other Humans, so that it
-/// does not depend on the colour.
-pub fn bar(ui: &Ui, message: Rect, actor: Actor) {
-    let color = Palette::of(ui).actor(actor);
-    let bar = Rect::from_min_max(
-        message.min + Vec2::new(0.0, 10.0),
-        pos2(message.left() + 3.0, message.bottom() - 10.0),
-    );
-    if actor != Actor::Guest {
-        ui.painter().rect_filled(bar, 0.0, color);
-        return;
-    }
-    let ends = [bar.center_top(), bar.center_bottom()];
-    let stroke = Stroke::new(3.0, color);
-    ui.painter()
-        .extend(Shape::dashed_line(&ends, stroke, 6.0, 3.0));
 }
 
 fn title(
@@ -188,7 +192,7 @@ fn title(
                 if !is_here {
                     ui.set_opacity(0.0);
                 }
-                ui.add(reply.small().bare().tip("Reply (R)"))
+                ui.add(reply.small().tip("Reply (R)"))
             });
             let reply = reply.inner;
             if reply.has_focus() && !is_here {
@@ -308,7 +312,7 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
             } else {
                 "Show each agent"
             };
-            if ui.add(Button::new(label).small().bare()).clicked() {
+            if ui.add(Button::new(label).small()).clicked() {
                 *wish = Some(Wish::Expand(entry.id()));
             }
         }

@@ -24,6 +24,7 @@ pub mod machines;
 pub mod message;
 pub mod messages;
 pub mod mobile;
+pub mod more;
 pub mod needs_look;
 pub mod nets;
 pub mod no_tasks;
@@ -34,6 +35,7 @@ pub mod places;
 pub mod plane;
 pub mod plane_now;
 pub mod plane_steps;
+mod policies;
 pub mod popups;
 pub mod questions;
 pub mod reach;
@@ -49,6 +51,7 @@ pub mod room_tasks;
 pub mod router;
 pub mod sending;
 pub mod settings;
+mod short_flows;
 pub mod storage;
 pub mod takeovers;
 pub mod talk;
@@ -59,7 +62,6 @@ pub mod tasks;
 pub mod transfers;
 pub mod updates;
 pub mod waiting;
-pub mod waiting_line;
 pub mod why;
 pub mod work;
 pub mod work_entry;
@@ -69,13 +71,14 @@ pub mod work_talks;
 pub mod work_text;
 pub mod work_tree;
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Layout, Ui, Vec2};
 
 use crate::{
     app::{App, View},
     icons,
-    kit::{self, icon_button},
-    overlays::{Overlay, finder::Finder},
+    kit::{self, Button, icon_button},
+    model::Connection,
+    overlays::{Overlay, finder::Finder, problem},
     theme::{self, Tone},
 };
 
@@ -83,16 +86,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = if theme::is_small(ui) { 8.0 } else { 12.0 };
     ui.push_id(app.view.name(), |ui| match &app.model.status {
         None if app.model.is_online() || app.model.blocked().is_none() => {}
-        None if matches!(app.model.connection, crate::model::Connection::Connecting) => {
+        None if matches!(app.model.connection, Connection::Connecting) => {
             kit::loading(ui, "Connecting to the murmur daemon");
         }
-        None => kit::empty(
-            ui,
-            icons::PLUGS,
-            "The murmur daemon is not answering",
-            "Everything here comes from it. Follow the fix above. This window connects by \
-             itself when the daemon runs.",
-        ),
+        None => not_connected(app, ui),
         Some(status) if status.room.is_none() => {
             kit::empty(
                 ui,
@@ -111,6 +108,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Transfers => transfers::show(app, ui),
             View::Settings => settings::show(app, ui),
             View::Rooms => all_rooms::show(app, ui),
+            View::Machines => machines::show(app, ui),
+            View::More => more::show(app, ui),
             View::Work => work::show(app, ui),
             View::Tasks => tasks::show(app, ui),
             View::Task => task::show(app, ui),
@@ -120,26 +119,42 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// Chooses between the views that share a place in the navigation. `fills` makes
-/// it as wide as what is below.
-pub fn parts(app: &mut App, ui: &mut Ui, fills: bool) {
-    let tab = app.view.tab();
-    let parts: Vec<_> = View::ALL
-        .into_iter()
-        .filter(|view| view.tab() == tab)
-        .map(|view| (view, view.icon(), view.name()))
-        .collect();
-    let chosen = match fills {
-        true => kit::segmented_wide(ui, &parts, Some(app.view)),
-        false => kit::segmented(ui, &parts, Some(app.view)),
+/// Before the first state came there is nothing to show but why.
+fn not_connected(app: &App, ui: &mut Ui) {
+    let Connection::Offline(failure) = &app.model.connection else {
+        return;
     };
-    if let Some(view) = chosen {
+    let help = "Everything here comes from it. This window connects by itself when it runs.";
+    let title = "The murmur daemon is not answering";
+    kit::empty(ui, icons::PLUGS, title, help);
+    ui.vertical_centered(|ui| {
+        ui.allocate_ui(Vec2::new(440.0_f32.min(ui.available_width()), 0.0), |ui| {
+            ui.vertical(|ui| problem::facts(ui, failure));
+        });
+        ui.add_space(8.0);
+        if ui.add(Button::new("Try again").primary()).clicked() {
+            app.link.retry();
+        }
+    });
+}
+
+/// Chooses between the views that share a place in the navigation.
+pub fn parts(app: &mut App, ui: &mut Ui) {
+    let tab = app.view.tab();
+    let all = View::ALL.into_iter().filter(|view| view.tab() == tab);
+    let parts: Vec<_> = all
+        .map(|view| match view == tab {
+            true => (view, "Items"),
+            false => (view, view.name()),
+        })
+        .collect();
+    if let Some(view) = kit::segmented(ui, &parts, Some(app.view)) {
         app.go(view);
     }
 }
 
-/// The title line of a view, with its actions at the right. On a small window it
-/// also holds what the navigation has elsewhere.
+/// The title of a view, with what it is about below it and its actions at the
+/// right. On a narrow window it also holds the search.
 pub fn header(
     app: &mut App,
     ui: &mut Ui,
@@ -147,31 +162,48 @@ pub fn header(
     about: &str,
     actions: impl FnOnce(&mut App, &mut Ui),
 ) {
-    let left = Layout::left_to_right(Align::Center);
-    let small = theme::is_small(ui);
-    let height = if small { 44.0 } else { 36.0 };
-    kit::line(ui, height, |ui| {
+    header_with(app, ui, about, actions, |_, ui| {
+        kit::text(ui, title, theme::bold(theme::TITLE), None);
+    });
+}
+
+/// The same with a title that does something.
+pub fn header_with(
+    app: &mut App,
+    ui: &mut Ui,
+    about: &str,
+    actions: impl FnOnce(&mut App, &mut Ui),
+    title: impl FnOnce(&mut App, &mut Ui),
+) {
+    let is_narrow = theme::is_narrow(ui.ctx());
+    let whose = is_narrow.then(|| places::whose(app)).flatten();
+    let lines = usize::from(whose.is_some()) + usize::from(!about.is_empty());
+    kit::line(ui, (32.0 + 18.0 * lines as f32).max(44.0), |ui| {
         kit::right(ui, |ui| {
+            if is_narrow {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
+                    app.overlay = Some(Overlay::Finder(Finder::go_to()));
+                }
+            }
             actions(app, ui);
-            if !small {
-                ui.with_layout(left, |ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    kit::text(ui, title, theme::bold(theme::TITLE), None);
-                    kit::text(ui, about, theme::regular(theme::BODY), Some(Tone::Plain));
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    if lines == 0 {
+                        ui.add_space(6.0);
+                    }
+                    kit::line(ui, 32.0, |ui| title(app, ui));
+                    if let Some((name, mark)) = whose {
+                        kit::line(ui, 18.0, |ui| places::whose_line(app, ui, &name, mark));
+                    }
+                    if !about.is_empty() {
+                        kit::line(ui, 18.0, |ui| {
+                            let small = theme::regular(theme::SMALL);
+                            kit::text(ui, about, small, Some(Tone::Plain));
+                        });
+                    }
                 });
-                return;
-            }
-            ui.spacing_mut().item_spacing.x = 4.0;
-            if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
-                app.overlay = Some(Overlay::Finder(Finder::go_to()));
-            }
-            crate::shell::lock(app, ui, true);
-            ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                kit::line(ui, 24.0, |ui| {
-                    kit::text(ui, title, theme::bold(theme::TITLE), None);
-                });
-                kit::line(ui, 20.0, |ui| places::below(app, ui, about));
             });
         });
     });

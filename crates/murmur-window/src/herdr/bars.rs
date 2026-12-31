@@ -13,7 +13,7 @@ use super::{
     parts::{bit, say, write},
     states::State,
 };
-use crate::{app::App, kit::Button, shell::SHOWN_DONE, text, theme::Palette, views::waiting_line};
+use crate::{app::App, kit::Button, shell::SHOWN_DONE, text, theme::Palette, top};
 
 /// What waits and has no pane is listed up to here.
 const MOST_STRAYS: usize = 3;
@@ -23,7 +23,7 @@ pub fn strays(app: &mut App, ui: &mut Ui) {
     let p = Palette::of(ui);
     let ch = look::ch(ui);
     for entry in app.strays().iter().take(MOST_STRAYS) {
-        let title = waiting_line::title(app, entry);
+        let title = top::title(app, entry);
         let size = vec2(ui.available_width(), crate::theme::pressable(ui, 30.0));
         let (_, area) = ui.allocate_space(size);
         let stroke = Stroke::new(1.0, p.bad);

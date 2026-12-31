@@ -1,7 +1,8 @@
-// Tooltips. The first line explains, the others are details. A touch on
-// something that cannot be used shows the reason.
+// Tooltips. The first line explains, the others are details. They show under the
+// mouse and where the keyboard is. A touch on something that cannot be used shows
+// the reason.
 
-const tip = { timer: null, over: null };
+const tip = { timer: null, over: null, isByKey: false };
 
 function showTip(element) {
   const box = document.getElementById('tip');
@@ -35,9 +36,24 @@ document.addEventListener('pointerover', (event) => {
   tip.over = element;
   tip.timer = setTimeout(() => showTip(element), 400);
 });
-document.addEventListener('pointerdown', hideTip);
+document.addEventListener('focusin', (event) => {
+  if (!tip.isByKey || !event.target.closest) return;
+  hideTip();
+  const element = event.target.closest('[data-tip]');
+  if (!element) return;
+  tip.over = element;
+  tip.timer = setTimeout(() => showTip(element), 400);
+});
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', () => {
+  tip.isByKey = false;
+  hideTip();
+});
 document.addEventListener('scroll', hideTip, true);
-document.addEventListener('keydown', hideTip);
+document.addEventListener('keydown', (event) => {
+  tip.isByKey = /^(Tab|Arrow|Home$|End$|[jk]$)/.test(event.key);
+  hideTip();
+}, true);
 document.addEventListener('click', (event) => {
   const element = event.target.closest && event.target.closest('[data-why]');
   if (!element) return;

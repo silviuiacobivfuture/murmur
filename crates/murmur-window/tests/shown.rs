@@ -31,7 +31,10 @@ fn texts(screen: &str) -> Vec<&'static str> {
 fn open(stage: &mut Stage, screen: &str) {
     match screen {
         "home" => stage.view("Home"),
-        "room" => stage.room("home"),
+        "room" => {
+            stage.room("home");
+            stage.click("What is this?");
+        }
         "rooms" => stage.view("Rooms"),
         "agent" => {
             stage.open_work("api-refactor@desk");
@@ -43,6 +46,7 @@ fn open(stage: &mut Stage, screen: &str) {
             stage.click_on("SHOP-9, ");
             stage.wait_for("What happened");
         }
+        "machines" => stage.view("Machines"),
         "settings" => stage.view("Settings"),
         other => panic!("no screen is called {other}"),
     }
@@ -53,7 +57,7 @@ fn open(stage: &mut Stage, screen: &str) {
 fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
     for screen in [
-        "home", "rooms", "room", "agent", "tasks", "task", "settings",
+        "home", "rooms", "room", "agent", "tasks", "task", "machines", "settings",
     ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");

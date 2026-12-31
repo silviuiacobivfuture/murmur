@@ -8,14 +8,16 @@ use murmur_proto::{
 
 use super::{
     changes,
-    fields::{SELECT, approval_menu, setting},
-    home_rows, task, tasks,
+    fields::{approval_menu, setting},
+    home_rows,
+    room_state::{line, wrong},
+    task, tasks,
 };
 use crate::{
     app::{App, View},
     board::{Group, Listed},
     kit::{self, Button, Select},
-    look, setup,
+    setup,
     text::one_line,
     theme,
 };
@@ -23,24 +25,18 @@ use crate::{
 /// Of those that do not go on, for each project.
 const MAX_STUCK: usize = 5;
 
-/// Between the agents of the room, as lines of a card.
+/// Between the agents of the room.
 pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
-    let about = now.approval.map_or(
-        "Not set: each agent's own setting counts.",
-        look::explain_policy,
+    line(
+        ui,
+        "Approvals",
+        |_| {},
+        |ui| {
+            let name = "Approvals between the agents of this room";
+            let none = ("Not set", "Each agent's own setting counts.");
+            approval_menu(app, ui, name, now.approval, none, ApprovalOf::Room);
+        },
     );
-    setting(ui, "Approvals", about, |ui| {
-        let name = "Approvals between the agents of this room";
-        let none = ("Not set", "Each agent's own setting counts.");
-        approval_menu(
-            app,
-            ui,
-            (name, SELECT),
-            now.approval,
-            none,
-            ApprovalOf::Room,
-        );
-    });
     let late = now.agents.iter().filter(|one| !one.counts);
     let late: Vec<_> = late.filter(|_| now.approval.is_some()).collect();
     if !late.is_empty() {
@@ -53,16 +49,11 @@ pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
         for one in late {
             include(app, ui, &one.agent);
         }
-        kit::note(
+        wrong(
             ui,
             "They came after you decided. Until you include them, their own setting counts.",
         );
     }
-    kit::note(
-        ui,
-        "This is only for messages between your agents. More freedom needs your PIN, and you \
-         see first what would pass.",
-    );
 }
 
 fn include(app: &mut App, ui: &mut Ui, agent: &murmur_core::Address) {
@@ -90,7 +81,7 @@ fn include(app: &mut App, ui: &mut Ui, agent: &murmur_core::Address) {
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let now = &status.settings;
     let Some(plane) = &status.plane else {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(
                 ui,
                 "Tasks come from Plane, which is not connected. Once it is, your agents can work \
@@ -104,12 +95,12 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         });
         return;
     };
-    kit::card(ui, |ui| settings(app, ui, now));
+    kit::block(ui, |ui| settings(app, ui, now));
     for one in &now.projects {
         ui.push_id(&one.key, |ui| project(app, ui, now, plane, one));
     }
     if now.projects.is_empty() {
-        kit::card(ui, |ui| {
+        kit::block(ui, |ui| {
             kit::note(
                 ui,
                 "No agent has a project yet. Open an agent and choose one.",
@@ -154,7 +145,6 @@ fn settings(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
             id: "finisher",
             name: "Who finishes a task",
             word: changes::finisher(now.finisher),
-            width: SELECT,
             blocked,
         };
         let current = all.iter().position(|one| *one == now.finisher);
@@ -210,7 +200,7 @@ fn project(
     let agents = now.agents.iter();
     let agents = agents.filter(|one| one.project.as_ref() == Some(&project.key));
     let names: Vec<_> = agents.map(|one| app.model.words(&one.agent)).collect();
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let page = format!("{}/projects/{}/issues", plane.workspace, project.id.0);

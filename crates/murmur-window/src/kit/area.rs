@@ -8,10 +8,10 @@ use crate::{
 /// The room at each side of a view, whose parts stay in one frame in the middle
 /// of what is right of the navigation.
 pub fn space_beside(ui: &Ui, width: f32) -> f32 {
-    let least = match theme::is_small(ui) {
-        true => 12.0,
-        false if theme::is_narrow(ui.ctx()) => 16.0,
-        false => 24.0,
+    let least = match theme::is_narrow(ui.ctx()) {
+        _ if ui.ctx().content_rect().width() < 360.0 => 12.0,
+        true => 16.0,
+        false => 32.0,
     };
     ((width - FRAME) / 2.0).max(least)
 }
@@ -49,7 +49,7 @@ pub fn column<R>(ui: &mut Ui, id: &str, widest: f32, contents: impl FnOnce(&mut 
                 ui.allocate_ui_with_layout(Vec2::new(width, 0.0), down, |ui| {
                     ui.set_width(width);
                     let result = contents(ui);
-                    ui.add_space(24.0);
+                    ui.add_space(32.0);
                     result
                 })
                 .inner
@@ -73,7 +73,7 @@ pub fn rows(
         super::marks::follow(ui);
         ui.set_height(count as f32 * tall);
         // The bar is thin until it is used, but must not cover anything then.
-        let width = ui.available_width() - 6.0;
+        let width = (ui.available_width() - 6.0).max(0.0);
         let place = |index: usize| {
             let corner = ui.max_rect().min + Vec2::new(0.0, index as f32 * tall);
             Rect::from_min_size(corner, Vec2::new(width, height))

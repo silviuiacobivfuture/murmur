@@ -89,7 +89,7 @@ fn main() {
     ];
     for view in views.into_iter().filter(|view| view.contains(&wanted)) {
         let first = (0..9).map(|_| {
-            stage.ctrl(if view == "Home" { Key::Num3 } else { Key::Num1 });
+            stage.ctrl(if view == "Home" { Key::Num2 } else { Key::Num1 });
             let app = stage.window.state_mut().as_mut().unwrap();
             match view {
                 "Work" => app.open_work(TALK.parse().unwrap()),
@@ -101,13 +101,13 @@ fn main() {
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num1),
                 "Agents" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num3),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num2),
                 "Clipboard" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num5),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num7),
                 "Settings" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num6),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num8),
                 _ => {}
             }
             // The key counts in the first, and the view is drawn in the next.

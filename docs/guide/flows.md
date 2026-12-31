@@ -72,7 +72,7 @@ murmur setup
 ```
 
 - Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
-- Screen: "Hide" removes the list. "Open the list" under Settings shows it again.
+- Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
 The list leaves Home when an agent has answered. Details: `murmur docs start`.
 
@@ -180,7 +180,7 @@ murmur agents remove web@laptop
 
 I want a clear name, so that I know who does what.
 
-- Screen: press the pencil beside the agent.
+- Screen: open the agent, press the three dots at its name, then "Rename".
 
 ```
 murmur agents rename api@desk server
@@ -205,6 +205,7 @@ I want to restart Claude from my desk, so that I do not go to the other machine.
 
 1. On the machine of the agent, start Claude with the first command, not with `claude`.
 2. Later, on any machine, run the second command.
+- Screen: open the agent, press the three dots at its name, then "Restart".
 
 ```
 murmur claude
@@ -1054,6 +1055,8 @@ again.
 ### Name a machine
 
 I want a clear name for a machine, so that addresses are easy to read.
+
+- Screen: open "Machines", press the three dots at the machine, then "Rename".
 
 ```
 murmur machines

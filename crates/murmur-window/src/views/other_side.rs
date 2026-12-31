@@ -4,6 +4,7 @@
 use eframe::egui::Ui;
 use murmur_core::Recipient;
 
+use super::{fleet, machines};
 use crate::{
     app::App,
     icons,
@@ -63,35 +64,55 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
 pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let blocked = app.model.blocked();
     let found = match with {
-        Recipient::Agent(who) => app.model.agent(who),
+        Recipient::Agent(who) => app.model.agent(who).map(|found| (who, found)),
         Recipient::Group(_) => None,
     };
-    let theirs = found.and_then(|(machine, _)| people::theirs(machine));
-    let rename = found.map(|(machine, agent)| Rename::agent(machine, agent));
+    let theirs = found.and_then(|(_, (machine, _))| people::theirs(machine));
+    let own = blocked.or(theirs.as_deref());
     let mut entries = Vec::new();
-    if rename.is_some() {
+    let mut does = Vec::new();
+    let mut add = |[glyph, name, about]: [&'static str; 3], blocked, what| {
         entries.push(Entry {
-            glyph: icons::PENCIL_SIMPLE,
-            name: "Rename",
-            about: "Its conversation, roles and settings stay.",
-            blocked: blocked.or(theirs.as_deref()),
-        });
-    }
-    if app.model.sorted.thread(with).is_some() {
-        entries.push(Entry {
-            glyph: icons::TRASH,
-            name: "Remove conversation",
-            about: "It comes back with a new message.",
+            glyph,
+            name,
+            about,
             blocked,
         });
+        does.push(what);
+    };
+    if let Some((who, (machine, agent))) = found {
+        let about = "Its conversation, roles and settings stay.";
+        let rename = Overlay::Rename(Rename::agent(machine, agent));
+        add([icons::PENCIL_SIMPLE, "Rename", about], own, Some(rename));
+        if fleet::can_restart(machine, agent) {
+            let about = "Its Claude continues the conversation.";
+            let restart = Overlay::Confirm(fleet::restart(who));
+            add(
+                [icons::ARROWS_CLOCKWISE, "Restart", about],
+                blocked,
+                Some(restart),
+            );
+        }
+    }
+    if app.model.sorted.thread(with).is_some() {
+        let about = "It comes back with a new message.";
+        add([icons::TRASH, "Remove conversation", about], blocked, None);
+    }
+    if let Some((_, (machine, agent))) = found {
+        let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
+        let leaving = is_leaving.then_some("murmur removes it when its machine is back");
+        let about = "Its Claude keeps running and can join again.";
+        let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
+        let words = [icons::TRASH, "Remove from the room", about];
+        add(words, own.or(leaving), Some(dismiss));
     }
     if entries.is_empty() {
         return;
     }
     let chosen = kit::action_menu(ui, "talk menu", &format!("More for {with}"), &entries);
-    match (chosen, rename) {
-        (Some(0), Some(rename)) => app.overlay = Some(Overlay::Rename(rename)),
-        (Some(_), _) => app.remove_talk(with.clone(), false),
-        (None, _) => {}
+    match chosen.map(|chosen| does.swap_remove(chosen)) {
+        Some(Some(overlay)) => app.overlay = Some(overlay),
+        Some(None) => app.remove_talk(with.clone(), false),
+        None => {}
     }
 }

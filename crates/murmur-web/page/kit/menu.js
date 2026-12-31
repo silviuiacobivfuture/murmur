@@ -17,8 +17,8 @@ function toggleMenu(menu) {
 }
 
 // `why` is why nothing can be chosen now, if that is so.
-function menuButton(id, label, text, options, current, choose, why = null) {
-  const toggle = () => toggleMenu({ id, label, options, current, choose });
+function menuButton(id, label, text, options, current, choose, why = null, isActions = false) {
+  const toggle = () => toggleMenu({ id, label, options, current, choose, isActions });
   const reason = blocked() || why;
   return h('button', {
     type: 'button', id, class: 'button menu-button', 'aria-label': label, 'aria-haspopup': 'menu',

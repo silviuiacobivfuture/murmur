@@ -41,7 +41,6 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if status.web.is_some() {
         kit::note(ui, visit(status));
     }
-    kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let off = (!on).then_some("Turn on the web page first");
@@ -109,7 +108,6 @@ fn addresses(ui: &mut Ui, status: &Status) {
     if pages.is_empty() {
         return;
     }
-    kit::divider(ui);
     kit::text(
         ui,
         "If this machine is off",

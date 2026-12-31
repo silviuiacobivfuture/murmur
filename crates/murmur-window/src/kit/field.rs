@@ -51,12 +51,12 @@ impl<'a> Field<'a> {
         let focused = ui.memory(|memory| memory.has_focus(self.id));
         let width = ui.available_width();
         let faint = Palette::of(ui).faint;
-        let height = theme::control(ui);
+        let height = theme::pressable(ui, 40.0);
         super::entry_if(ui, focused, self.is_wrong)
-            .inner_margin(Margin::symmetric(10, 0))
+            .inner_margin(Margin::symmetric(14, 0))
             .show(ui, |ui| {
-                ui.set_width(width - 22.0);
-                ui.set_height(height - 2.0);
+                ui.set_width(width - 28.0);
+                ui.set_height(height);
                 ui.horizontal_centered(|ui| {
                     if let Some(glyph) = self.glyph {
                         super::icon(ui, glyph, theme::ICON, Tone::Plain);
@@ -87,7 +87,7 @@ impl<'a> Field<'a> {
 pub fn lines_field(ui: &mut Ui, id: Id, name: &str, typed: &mut String, rows: usize) -> Response {
     let focused = ui.memory(|memory| memory.has_focus(id));
     let field = super::entry(ui, focused)
-        .inner_margin(Margin::symmetric(10, 8))
+        .inner_margin(Margin::symmetric(14, 10))
         .show(ui, |ui| {
             ui.add(
                 TextEdit::multiline(typed)

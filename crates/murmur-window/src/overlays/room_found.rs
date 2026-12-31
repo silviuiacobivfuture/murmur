@@ -44,7 +44,7 @@ impl RoomEdit {
                 }
             }
             let again = Button::new("Look again").icon(icons::ARROWS_CLOCKWISE);
-            if ui.add(again.bare().small()).clicked() {
+            if ui.add(again.small()).clicked() {
                 (self.asked, self.found, self.failure) = (false, None, None);
             }
         });

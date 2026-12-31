@@ -27,8 +27,8 @@ pub fn in_short(status: &Status) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| humans::show(app, ui, status));
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| humans::show(app, ui, status));
+    kit::block(ui, |ui| {
         for machine in &status.machines {
             machine_line(ui, machine);
             if machine.is_this && !status.rooms.is_empty() {
@@ -47,15 +47,15 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 },
             );
         });
-        let more = Button::new("Machines and phones").icon(icons::GEAR);
+        let more = Button::new("Machines").named("Show the machines");
         if ui.add(more).clicked() {
-            app.go(View::Settings);
+            app.go(View::Machines);
         }
         if status.machines.len() == 1 {
             kit::note(ui, overview::ALONE);
         }
     });
-    kit::card(ui, |ui| roles::main(app, ui, status));
+    kit::block(ui, |ui| roles::main(app, ui, status));
 }
 
 fn machine_line(ui: &mut Ui, machine: &MachineInfo) {

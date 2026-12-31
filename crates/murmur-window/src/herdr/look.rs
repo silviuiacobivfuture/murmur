@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Id, Shape, Style, Theme,
-    Ui, Visuals,
+    self, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Id, Shape, Stroke,
+    Style, Theme, Ui, Visuals,
 };
 
 use crate::theme::{self, Palette};
@@ -39,11 +39,8 @@ const DARK: Palette = Palette {
     bad: rgb(0xef7f88),
     human: rgb(0x7aa8e6),
     agent: rgb(0xc3c8d4),
-    peer: rgb(0xc99be8),
     guest: rgb(0xf09ac8),
     tool: rgb(0xa9afbd),
-    takeover: rgb(0xc5d35c),
-    update: rgb(0x62cbea),
 };
 
 const LIGHT: Palette = Palette {
@@ -66,11 +63,8 @@ const LIGHT: Palette = Palette {
     bad: rgb(0xb0223c),
     human: rgb(0x2459c4),
     agent: rgb(0x30333f),
-    peer: rgb(0x7436b0),
     guest: rgb(0xa32a6d),
     tool: rgb(0x4b4f5e),
-    takeover: rgb(0x566300),
-    update: rgb(0x0a6379),
 };
 
 /// The colours that only this layout has.
@@ -120,6 +114,14 @@ pub fn edge(ui: &Ui) -> Color32 {
     if is_on(ui) { p.accent } else { p.line }
 }
 
+/// A line across the current width.
+pub fn divider(ui: &mut Ui) {
+    let line = Palette::of(ui).line;
+    let size = egui::vec2(ui.available_width(), 1.0);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, line);
+}
+
 /// The height of a line that can be opened.
 pub fn fold_height(ui: &Ui) -> f32 {
     theme::pressable(ui, if is_on(ui) { LINE } else { 32.0 })
@@ -161,7 +163,8 @@ pub fn install(ctx: &Context) {
 fn apply(style: &mut Style, p: Palette) {
     theme::apply(style, p);
     let visuals = &mut style.visuals;
-    visuals.window_stroke.color = p.accent;
+    visuals.window_fill = p.card;
+    visuals.window_stroke = Stroke::new(1.0, p.accent);
     visuals.menu_corner_radius = 0.into();
     visuals.window_corner_radius = 0.into();
     visuals.window_shadow = egui::Shadow::NONE;

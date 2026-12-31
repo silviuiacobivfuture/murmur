@@ -82,7 +82,7 @@ pub fn hint(app: &App, ctx: &egui::Context) {
         ),
         None => "Drop to choose who gets the files, or drop on an agent".into(),
     };
-    let above = -14.0 - theme::status(ctx);
+    let above = -24.0;
     egui::Area::new(Id::unique("drop hint"))
         .order(egui::Order::Foreground)
         .anchor(egui::Align2::CENTER_BOTTOM, [0.0, above])
@@ -91,8 +91,8 @@ pub fn hint(app: &App, ctx: &egui::Context) {
             let p = Palette::of(ui);
             egui::Frame::new()
                 .fill(p.card)
-                .stroke(egui::Stroke::new(1.0, p.accent))
-                .corner_radius(10)
+                .corner_radius(theme::ROUND)
+                .shadow(ui.visuals().popup_shadow)
                 .inner_margin(egui::Margin::symmetric(16, 10))
                 .show(ui, |ui| {
                     kit::line(ui, 20.0, |ui| {

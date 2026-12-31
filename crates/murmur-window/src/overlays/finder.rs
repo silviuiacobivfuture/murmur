@@ -1,28 +1,32 @@
-//! Finds a view, agent or group by typing part of its name.
+//! The palette: finds a view, an agent or group, a room, a machine or something to
+//! do (see `actions.rs`) by typing part of its name.
 
 use std::path::PathBuf;
 
-use eframe::egui::{Align, Color32, Id, Layout as Lay, ScrollArea, Ui};
+use eframe::egui::{Context, ScrollArea, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Request;
 
-use super::{Next, arrows, focus_once};
+use super::{
+    Next, arrows, focus_once,
+    found::{Found, line},
+};
 use crate::{
     action::Action,
+    actions,
     app::{App, View},
     icons,
-    kit::{self, Field, Row, row},
-    look, people,
+    kit::Field,
     prefs::Layout,
     text,
-    theme::{self, Tone},
-    views::joining::{self, Missing},
-    whose::Named,
+    views::{
+        joining::{self, Missing},
+        machines,
+    },
 };
 
-const LINE: f32 = 46.0;
 /// The entry with which murmur finds who gets a message.
-const ROUTER: (&str, &str) = (
+pub(super) const ROUTER: (&str, &str) = (
     "Let murmur choose",
     "Finds the room and agent for your words",
 );
@@ -40,18 +44,6 @@ pub struct Finder {
     query: String,
     selected: usize,
     focused: bool,
-}
-
-#[derive(Clone)]
-enum Found {
-    View(View),
-    Recipient(Recipient),
-    /// murmur finds out who gets it.
-    Router,
-    /// The layout that is not open now.
-    Layout(Layout),
-    /// The shared clipboard, for files.
-    Clipboard,
 }
 
 impl Finder {
@@ -86,7 +78,7 @@ impl Finder {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, hint) = match &self.purpose {
-            Purpose::GoTo => ("Go to".to_owned(), "View, agent or @group"),
+            Purpose::GoTo => ("Find anything".to_owned(), "Agent, room, machine or action"),
             Purpose::Write => ("New message".to_owned(), "Agent, agent@machine or @group"),
             Purpose::HandOver => ("Who gets it?".to_owned(), "Agent, agent@machine or @group"),
             Purpose::Files(files) => {
@@ -131,7 +123,7 @@ impl Finder {
             });
         match chosen {
             Some(target) => {
-                self.choose(app, target);
+                self.choose(app, ui.ctx(), target);
                 Next::Close
             }
             None => Next::Stay,
@@ -140,32 +132,29 @@ impl Finder {
 
     fn find(&self, app: &App) -> Vec<Found> {
         let query = self.query.trim().to_lowercase();
-        let mut found = Vec::new();
-        match self.purpose {
-            Purpose::GoTo => {
-                let views = View::ALL.into_iter().filter(|view| view.is_called(&query));
-                found.extend(views.map(Found::View));
-                let other = other_layout(app);
-                let (name, about) = layout_words(other);
-                let words = format!("{name} {about}").to_lowercase();
-                if !query.is_empty() && words.contains(&query) {
-                    found.push(Found::Layout(other));
-                }
+        let has = |texts: &[&str]| {
+            texts
+                .iter()
+                .any(|text| text.to_lowercase().contains(&query))
+        };
+        // What begins with the letters is the likely one, then what has a word that
+        // does.
+        let rank = |name: &str| {
+            let name = name.to_lowercase();
+            match name.starts_with(&query) {
+                true => 0,
+                false if name.contains(&format!(" {query}")) => 1,
+                false => 2,
             }
-            Purpose::Files(_) if "shared clipboard".contains(&query) => {
-                found.push(Found::Clipboard);
-            }
-            _ => {}
+        };
+        let mut all: Vec<(u8, Found)> = Vec::new();
+        let is_palette = matches!(self.purpose, Purpose::GoTo);
+        if is_palette {
+            let views = View::ALL.into_iter().filter(|view| view.is_called(&query));
+            all.extend(views.map(|view| (rank(view.name()), Found::View(view))));
         }
         let mut recipients = app.model.recipients();
-        recipients.retain(|recipient| {
-            recipient.to_string().contains(&query)
-                || app
-                    .model
-                    .title_of(recipient)
-                    .to_lowercase()
-                    .contains(&query)
-        });
+        recipients.retain(|to| has(&[&to.to_string(), &app.model.title_of(to)]));
         // An agent that is not listed can still be written to by address. A group
         // that does not exist would reach nobody.
         if let Ok(typed @ Recipient::Agent(_)) = query.parse::<Recipient>()
@@ -174,19 +163,48 @@ impl Finder {
         {
             recipients.push(typed);
         }
-        // What begins with the letters is the likely one.
-        recipients.sort_by_cached_key(|recipient| {
-            let title = app.model.title_of(recipient).to_lowercase();
-            !recipient.to_string().starts_with(&query) && !title.starts_with(&query)
-        });
-        let is_free = recipients.is_empty() || query.is_empty();
-        found.extend(recipients.into_iter().map(Found::Recipient));
-        let is_meant = is_router(&query);
+        let has_nobody = recipients.is_empty();
+        all.extend(recipients.into_iter().map(|to| {
+            let title = app.model.title_of(&to);
+            (
+                rank(&to.to_string()).min(rank(&title)),
+                Found::Recipient(to),
+            )
+        }));
+        if is_palette {
+            let rooms = app
+                .rooms()
+                .iter()
+                .filter(|room| has(&[room.name.as_str(), "room"]));
+            all.extend(rooms.map(|room| (rank(room.name.as_str()), Found::Room(room.clone()))));
+            let machines = app.model.status.iter().flat_map(|status| &status.machines);
+            let machines = machines.filter(|one| has(&[one.name.as_str(), "machine"]));
+            all.extend(machines.map(|one| {
+                let found = Found::Machine(one.name.clone());
+                (rank(one.name.as_str()), found)
+            }));
+            let deeds = actions::now(app).filter(|deed| has(&[deed.name, deed.words]));
+            all.extend(deeds.map(|deed| (rank(deed.name), Found::Deed(deed))));
+            let other = other_layout(app);
+            if !query.is_empty() && has(&[layout_words(other).0]) {
+                all.push((1, Found::Layout(other)));
+            }
+        }
+        if !query.is_empty() {
+            all.sort_by_key(|(rank, _)| *rank);
+        }
+        let mut found: Vec<_> = all.into_iter().map(|(_, found)| found).collect();
+        if matches!(self.purpose, Purpose::Files(_)) && has(&["shared clipboard"]) {
+            found.insert(0, Found::Clipboard);
+        }
+        let place = match has_nobody || query.is_empty() {
+            true => 0,
+            false => found.len(),
+        };
         match self.purpose {
-            // Names that were typed come first, and views in "Go to".
-            Purpose::Write | Purpose::Files(_) if is_free => found.insert(0, Found::Router),
-            Purpose::Write | Purpose::Files(_) => found.push(Found::Router),
-            Purpose::GoTo if is_meant || app.herdr.is_open => found.push(Found::Router),
+            // Names that were typed come first.
+            Purpose::Write | Purpose::Files(_) => found.insert(place, Found::Router),
+            Purpose::GoTo if app.herdr.is_open || is_router(&query) => found.push(Found::Router),
             Purpose::GoTo | Purpose::HandOver => {}
         }
         found
@@ -211,7 +229,7 @@ impl Finder {
         is_needed.then_some(missing)
     }
 
-    fn choose(&mut self, app: &mut App, target: Found) {
+    fn choose(&mut self, app: &mut App, ctx: &Context, target: Found) {
         let files = match &mut self.purpose {
             Purpose::Files(files) => std::mem::take(files),
             _ => Vec::new(),
@@ -222,6 +240,16 @@ impl Finder {
                 app.go(view);
             }
             Found::Layout(layout) => app.set_layout(layout),
+            Found::Room(room) => {
+                app.set_layout(Layout::Murmur);
+                app.open_room(ctx, &room.id);
+            }
+            Found::Machine(name) => {
+                app.set_layout(Layout::Murmur);
+                app.go(View::Machines);
+                machines::go_to(ctx, &name);
+            }
+            Found::Deed(deed) => (deed.run)(app, ctx),
             Found::Router => {
                 // Whoever typed no name began with the message.
                 let words = self.query.trim();
@@ -254,112 +282,11 @@ fn other_layout(app: &App) -> Layout {
     }
 }
 
-fn layout_words(layout: Layout) -> (&'static str, &'static str) {
+pub(super) fn layout_words(layout: Layout) -> (&'static str, &'static str) {
     match layout {
         Layout::Murmur => ("Layout: murmur", "The usual window"),
         Layout::Herdr => ("Layout: herdr", "Several agents side by side"),
     }
-}
-
-fn line(
-    app: &App,
-    ui: &mut Ui,
-    target: &Found,
-    index: usize,
-    selected: bool,
-) -> eframe::egui::Response {
-    let (glyph, tone, name, about) = match target {
-        Found::View(view) => (
-            view.icon(),
-            Tone::Plain,
-            view.name().to_owned(),
-            "View".into(),
-        ),
-        Found::Layout(layout) => {
-            let (name, about) = layout_words(*layout);
-            (icons::STACK, Tone::Plain, name.to_owned(), about.to_owned())
-        }
-        Found::Router => (
-            icons::TREE_STRUCTURE,
-            Tone::Accent,
-            ROUTER.0.to_owned(),
-            ROUTER.1.to_owned(),
-        ),
-        Found::Clipboard => (
-            icons::CLIPBOARD_TEXT,
-            Tone::Plain,
-            "Shared clipboard".to_owned(),
-            "Every machine in the room can then save them".into(),
-        ),
-        Found::Recipient(to @ Recipient::Group(name)) => {
-            let about = app.model.about_group(name);
-            (icons::USERS_THREE, Tone::Plain, to.to_string(), about)
-        }
-        Found::Recipient(to @ Recipient::Agent(address)) => match app.model.agent(address) {
-            Some((machine, agent)) => {
-                let state = look::agent(agent.status, machine.online);
-                let of = people::of(people::other(machine));
-                let about = format!("{of} · {}", state.word);
-                let about = about.trim_start_matches([' ', '·']).to_owned();
-                (state.icon, state.tone, app.model.title(address), about)
-            }
-            None => (
-                icons::ROBOT,
-                Tone::Plain,
-                to.to_string(),
-                "Not in the list of agents".into(),
-            ),
-        },
-    };
-    let named = match target {
-        Found::Recipient(Recipient::Agent(who)) if app.model.agent(who).is_some() => {
-            app.model.named_fully(who)
-        }
-        _ => Named {
-            title: name.clone(),
-            place: None,
-        },
-    };
-    let label = match target {
-        Found::Recipient(Recipient::Agent(who)) => format!("{name}, {who}, {about}"),
-        _ => format!("{name}, {about}"),
-    };
-    let line = Row {
-        id: Id::unique(("found", index)),
-        height: theme::pressable(ui, LINE - ui.spacing().item_spacing.y),
-        selected,
-        bleed: 0.0,
-        name: &label,
-    };
-    row(ui, &line, |ui| {
-        kit::icon(ui, glyph, theme::ICON_LIST, tone);
-        let font = theme::medium(theme::BODY);
-        // What is said about it stays in the line, and the title gives way.
-        let after = ui.painter().layout_no_wrap(
-            about.clone(),
-            theme::regular(theme::SMALL),
-            Color32::WHITE,
-        );
-        let after = after.size().x + ui.spacing().item_spacing.x;
-        let width = match target {
-            // Its name says more than what is said about it.
-            Found::Router => ui.available_width(),
-            _ => (ui.available_width() - after).max(0.0),
-        };
-        ui.scope(|ui| {
-            ui.set_max_width(width);
-            kit::agent_name(ui, &named, font, "");
-        });
-        if !selected || theme::is_small(ui) {
-            kit::faint(ui, about);
-            return;
-        }
-        kit::right(ui, |ui| {
-            kit::keys(ui, "Enter");
-            let across = Lay::left_to_right(Align::Center);
-            ui.with_layout(across, |ui| kit::faint(ui, about));
-        });
-    })
 }
 
 /// Whether the entry of the router was looked for.

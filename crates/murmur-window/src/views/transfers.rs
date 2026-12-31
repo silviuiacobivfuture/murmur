@@ -17,7 +17,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         count => format!("{count} in progress"),
     };
     super::header(app, ui, "Transfers", &about, |_, _| {});
-    super::parts(app, ui, false);
+    super::parts(app, ui);
     if app.model.transfers.is_empty() {
         kit::empty(
             ui,
@@ -36,11 +36,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 continue;
             }
             kit::heading(ui, title);
-            kit::card(ui, |ui| {
-                for (index, transfer) in group.into_iter().enumerate() {
-                    if index > 0 {
-                        kit::divider(ui);
-                    }
+            kit::block(ui, |ui| {
+                for transfer in group {
                     line(app, ui, transfer);
                 }
             });

@@ -5,10 +5,7 @@ use eframe::egui::Ui;
 use murmur_core::Address;
 use murmur_proto::{AgentInfo, Change, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole};
 
-use super::{
-    fields::{SELECT, setting},
-    fleet, home, machines, reach, room_agents, tasks,
-};
+use super::{fields::setting, fleet, home, policies, reach, room_agents, tasks};
 use crate::{
     app::{App, View},
     icons,
@@ -43,14 +40,7 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
 }
 
 fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        home::part(ui, title, |_| {});
-        kit::card(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 10.0;
-            contents(ui);
-        });
-    });
+    kit::section(ui, title, |_| {}, contents);
 }
 
 fn fact(ui: &mut Ui, name: &str, value: &str) {
@@ -158,7 +148,6 @@ fn project(app: &mut App, ui: &mut Ui, who: &Address, work: Option<&Work>) {
             id: "project",
             name: &format!("Project of {who}: {word}"),
             word,
-            width: SELECT,
             blocked: fixed
                 .as_deref()
                 .or(offered.as_ref().err().map(String::as_str)),
@@ -235,6 +224,7 @@ fn reached(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo,
     });
     let about = "Counts before what is set for the room and the machine.";
     setting(ui, "Its own setting", about, |ui| {
-        machines::own_policy(app, ui, machine, agent, SELECT);
+        policies::own(app, ui, machine, agent);
+        policies::waiting(app, ui, machine, Some(&agent.name));
     });
 }

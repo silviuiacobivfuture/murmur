@@ -292,12 +292,12 @@ impl View<'_> {
                 .id_salt("asked")
                 .auto_shrink([false, true])
                 .show(&mut inner, |ui| {
-                    ui.set_width(ui.available_width() - 6.0);
+                    ui.set_width((ui.available_width() - 6.0).max(0.0));
                     let is_steady = cards::is_steady(app);
                     let start = ui.cursor().min;
                     for (index, entry) in open.iter().enumerate() {
                         if index > 0 {
-                            crate::kit::divider(ui);
+                            super::look::divider(ui);
                         }
                         ui.push_id(key_of(entry), |ui| home::card(app, ui, entry, false));
                     }

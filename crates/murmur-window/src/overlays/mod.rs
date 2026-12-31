@@ -8,6 +8,7 @@ pub mod confirm;
 pub mod defaults;
 pub mod files;
 pub mod finder;
+mod found;
 pub mod help;
 pub mod invite;
 pub mod limits;
@@ -16,6 +17,7 @@ pub mod name;
 pub mod net;
 pub mod pair;
 pub mod pin;
+pub mod problem;
 pub mod rename;
 pub mod room;
 mod room_first;
@@ -59,6 +61,7 @@ pub enum Overlay {
     Net(net::NetEdit),
     Pair(pair::Pair),
     Pin(pin::PinPrompt),
+    Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
     Accept(accept::Accept),
@@ -101,19 +104,6 @@ impl Overlay {
         )
     }
 
-    /// Has the whole of a small window.
-    fn is_whole(&self) -> bool {
-        matches!(
-            self,
-            Self::Room(_)
-                | Self::Members(_)
-                | Self::Change(_)
-                | Self::AskFirst(_)
-                | Self::Task(_)
-                | Self::Disconnect(_)
-        )
-    }
-
     fn width(&self) -> f32 {
         match self {
             Self::Help => 820.0,
@@ -149,8 +139,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
         _ => Modal::default_area(id),
     };
-    let is_whole = overlay.is_whole();
-    let modal = above(ctx, id, area, overlay.width(), is_whole, |ui| {
+    let modal = above(ctx, id, area, overlay.width(), |ui| {
         contents(&mut overlay, app, ui)
     });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
@@ -173,28 +162,29 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-/// A dialog above everything else. `is_whole` gives it the whole of a small window.
+/// A dialog above everything else: a sheet from below on a narrow window, and in
+/// the middle of a wide one, for which `area` is.
 fn above<R>(
     ctx: &egui::Context,
     id: Id,
     area: egui::Area,
     width: f32,
-    is_whole: bool,
     contents: impl FnOnce(&mut Ui) -> R,
 ) -> egui::ModalResponse<R> {
     let screen = ctx.content_rect();
-    let is_small = screen.width() < 600.0;
-    let is_whole = is_whole && is_small;
-    let (sides, ends, round) = match (is_whole, is_small) {
-        (true, _) => (0.0, 2.0 * PAD + 2.0, 0),
-        (false, true) => (24.0, 72.0, theme::DIALOG),
-        (false, false) => (56.0, 72.0, theme::DIALOG),
+    let is_narrow = theme::is_narrow(ctx);
+    // As a sheet it is as wide as the window, up to a width that can be read.
+    let sheet = screen.width().min(theme::WIDEST) - 2.0 * PAD;
+    let (area, width, tallest) = match is_narrow {
+        true => {
+            let below = Modal::default_area(id).anchor(Align2::CENTER_BOTTOM, Vec2::ZERO);
+            (below, sheet, screen.height() * 0.92 - 2.0 * PAD)
+        }
+        false => {
+            let width = width.min(screen.width() - 56.0 - 2.0 * PAD);
+            (area, width, screen.height() - 72.0)
+        }
     };
-    let width = match is_whole {
-        true => screen.width() - 2.0 * PAD - 2.0,
-        false => width.min(screen.width() - sides - 2.0 * PAD),
-    };
-    let tallest = screen.height() - ends;
     let shade = match ctx.global_style().visuals.dark_mode {
         true => Color32::from_black_alpha(153),
         false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
@@ -205,18 +195,24 @@ fn above<R>(
         .frame(Frame::NONE)
         .show(ctx, |ui| {
             let p = Palette::of(ui);
+            let mut round = CornerRadius::same(theme::DIALOG);
+            if is_narrow {
+                (round.sw, round.se) = (0, 0);
+            }
+            let edge = match crate::herdr::look::is_on(ui) {
+                true => Stroke::new(1.0, crate::herdr::look::edge(ui)),
+                false => Stroke::NONE,
+            };
             Frame::new()
                 .fill(p.card)
-                .stroke(Stroke::new(1.0, crate::herdr::look::edge(ui)))
-                .corner_radius(CornerRadius::same(round))
+                .stroke(edge)
+                .corner_radius(round)
+                .shadow(ui.visuals().popup_shadow)
                 .inner_margin(Margin::same(PAD as i8))
                 .show(ui, |ui| {
                     ui.set_width(width);
                     // A centred area offers only the space below its corner.
                     ui.set_max_height(tallest);
-                    if is_whole {
-                        ui.set_min_height(tallest);
-                    }
                     ui.spacing_mut().item_spacing.y = 12.0;
                     contents(ui)
                 })
@@ -224,13 +220,12 @@ fn above<R>(
         })
 }
 
-/// A dialog of its own for something to decide, such as `kit::Ask`. It has the
-/// whole of a small window. Returns also whether it was left with Escape or by a
-/// click beside it.
+/// A dialog of its own for something to decide, such as `kit::Ask`. Returns also
+/// whether it was left with Escape or by a click beside it.
 pub fn sheet<R>(ctx: &egui::Context, contents: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
     let popup = egui::Popup::is_any_open(ctx);
     let id = Id::unique("sheet");
-    let shown = above(ctx, id, Modal::default_area(id), 540.0, true, contents);
+    let shown = above(ctx, id, Modal::default_area(id), 540.0, contents);
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
     (shown.inner, escaped || shown.backdrop_response.clicked())
 }
@@ -253,6 +248,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
+        Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
@@ -284,7 +280,7 @@ pub fn title(ui: &mut Ui, title: &str) -> bool {
         kit::right(ui, |ui| {
             let close = icon_button(ui, icons::X, "Close (Escape)").clicked();
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                kit::text(ui, title, theme::bold(theme::NAME), None);
+                kit::text(ui, title, theme::bold(theme::PAGE), None);
             });
             close
         })
@@ -298,7 +294,7 @@ pub fn whole_title(ui: &mut Ui, title: &str) -> bool {
         let width = ui.available_width() - size - 8.0;
         let down = egui::Layout::top_down(egui::Align::Min);
         let words = ui.allocate_ui_with_layout(Vec2::new(width, size), down, |ui| {
-            let font = theme::bold(theme::NAME);
+            let font = theme::bold(theme::PAGE);
             // Its first line is beside the button.
             let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
             ui.add_space((size - line) / 2.0);

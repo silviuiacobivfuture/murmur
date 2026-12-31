@@ -52,20 +52,16 @@ impl Offer<'_> {
                 node.set_description(self.about);
             });
         }
-        let (fill, line) = match (self.chosen, self.enabled && response.hovered()) {
-            (true, _) => (p.selected, p.accent),
-            (false, true) => (p.raised, p.border),
-            (false, false) => (egui::Color32::TRANSPARENT, p.border),
+        let fill = match self.chosen {
+            true if super::fill_below(ui) == p.raised => p.selected,
+            true => p.raised,
+            false => super::button::raised(ui).gamma_multiply(match self.enabled {
+                true => super::button::warmth(ui, &response),
+                false => 0.0,
+            }),
         };
-        let stroke = Stroke::new(1.0, line);
         let painter = ui.painter();
-        painter.rect(
-            rect,
-            CornerRadius::same(RADIUS),
-            fill,
-            stroke,
-            StrokeKind::Inside,
-        );
+        painter.rect_filled(rect, CornerRadius::same(RADIUS), fill);
         let top = rect.top() + (height - text.max(MARK)) / 2.0;
         self.mark(
             ui,
@@ -175,11 +171,11 @@ pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let color = Color32::PLACEHOLDER;
     let painter = ui.painter();
     let small = theme::regular(theme::SMALL);
-    let word = painter.layout_no_wrap(label.into(), small, color);
     let space = ui.available_width();
+    let word = painter.layout(label.into(), small, color, space - BOX - 8.0);
     let size = Vec2::new(
         (BOX + 8.0 + word.size().x).min(space),
-        theme::pressable(ui, 28.0),
+        theme::pressable(ui, 32.0).max(word.size().y),
     );
     let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
     if response.clicked() {
