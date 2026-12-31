@@ -63,6 +63,8 @@ pub struct Machine {
     pub timing: Timing,
     /// Only tests that start a Claude have a stand-in for it.
     pub starter: Option<Starter>,
+    /// Only tests of terminals have a stand-in for the murmur that begins one.
+    pub terminal: Option<PathBuf>,
     pub tools: Option<murmur_daemon::FindTools>,
     /// Which murmur it runs.
     pub version: String,
@@ -111,6 +113,7 @@ impl Machine {
             updates: Arc::default(),
             timing: Timing::default(),
             starter: None,
+            terminal: None,
             tools: None,
             version: VERSION.into(),
             news: None,
@@ -154,6 +157,7 @@ impl Machine {
             find_tools: self.tools.clone(),
             find_claude: self.starter.as_ref().map(|starter| starter.find.clone()),
             starter: self.starter.clone(),
+            terminal: self.terminal.clone(),
             timing: Timing {
                 pin_kept: self.pin_kept,
                 ..self.timing

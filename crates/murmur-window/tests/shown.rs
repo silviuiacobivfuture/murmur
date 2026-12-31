@@ -5,6 +5,7 @@
 mod support;
 
 use eframe::egui::Key;
+use murmur_core::PolicySource;
 use murmur_proto::Lack;
 use support::{board, chat, managed, people, settings, stage::Stage};
 
@@ -19,6 +20,13 @@ fn stage() -> Stage {
     state.status.settings.lacks = vec![Lack::Lead];
     state.status.settings.agents[1].counts = false;
     state.rounds = 1;
+    let mut machines = state.status.machines.iter_mut();
+    let own = machines.find(|one| one.name.as_str() == "build-box");
+    let own = own.unwrap();
+    own.online = false;
+    for agent in &mut own.agents {
+        agent.policy.source = PolicySource::Default;
+    }
     Stage::new(Some(state), (1280.0, 6_000.0))
 }
 
@@ -48,6 +56,7 @@ fn open(stage: &mut Stage, screen: &str) {
             stage.wait_for("What happened");
         }
         "machines" => stage.view("Machines"),
+        "machine" => stage.machine("build-box"),
         "settings" => stage.view("Settings"),
         "talk" | "stopped" => {
             stage.ctrl(Key::N);
@@ -63,8 +72,8 @@ fn open(stage: &mut Stage, screen: &str) {
 fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
     for screen in [
-        "home", "rooms", "room", "agent", "tasks", "task", "machines", "settings", "talk",
-        "stopped",
+        "home", "rooms", "room", "agent", "tasks", "task", "machines", "machine", "settings",
+        "talk", "stopped",
     ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");

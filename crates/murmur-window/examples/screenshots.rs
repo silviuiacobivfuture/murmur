@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | managing | map | readme | router | tasks | texts | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | readme | router | tasks | texts | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -19,6 +19,8 @@ mod guide;
 mod herdr;
 #[path = "shots/home.rs"]
 mod home;
+#[path = "shots/machines.rs"]
+mod machines;
 #[path = "shots/managing.rs"]
 mod managing;
 #[path = "shots/map.rs"]
@@ -91,6 +93,7 @@ fn main() {
         Some("guide") => return guide::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("machines") => return machines::all(&shots),
         Some("managing") => return managing::all(&shots),
         Some("map") => return map::all(&shots),
         Some("readme") => return readme::all(&shots),
@@ -107,6 +110,7 @@ fn main() {
     gallery::all(&shots);
     herdr::all(&shots);
     home::all(&shots);
+    machines::all(&shots);
     managing::all(&shots);
     map::all(&shots);
     work::all(&shots);
@@ -269,7 +273,7 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);

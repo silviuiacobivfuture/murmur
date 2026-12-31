@@ -1,0 +1,118 @@
+// The settings of a machine, from the page: what is sent, what is asked first, and that
+// nothing is sent to a machine that nobody opened.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(data) { Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
+  querySelectorAll() { return []; }
+  cloneNode() { return this; }
+  remove() {}
+  get text() { return this.data ?? this.kids.map((kid) => kid.text).join('\n'); }
+}
+const asked = [];
+const settings = (control) => ({
+  result: 'settings', control, starts: 'no', ssh: 'paused', popups: 'simple', fast_sending: false, update_check: true, always_ask: false,
+  storage: { kept: 1, bytes: 2, disk_free: 3, disk_total: 4, limits: { messages: 10000, clips: 200, bytes: null }, received: 5, files: { space: 5e9, automatic: 1e8 } },
+  default_password: true, default_pin: false, page: null, phones: [], rooms: [{ id: 'a1', name: 'main', machines: 2, is_shared: true }], nets: null,
+  local: { cursor: 'files', terminal: null, keys: null },
+});
+function answer(path, body) {
+  if (!path.endsWith('asks/control')) return [200, null];
+  asked.push(body);
+  if (body.ask === 'look') return [200, settings(body.machine === 'desk' ? 'yes' : 'no')];
+  if (body.ask === 'permits') return [200, { result: 'permits', machines: [] }];
+  if (body.change && body.change.request === 'leave' && !body.sure) return [200, { result: 'warns', lines: ['Its agents leave the room too.'] }];
+  if (body.change && body.change.request === 'set_popups') return [200, { result: 'waits', id: '1' }];
+  return [200, { result: 'done', answer: { reply: 'done' } }];
+}
+const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout() {}, clearTimeout() {},
+  fetch: async (path, { body } = {}) => {
+    const [status, reply] = answer(path, body && JSON.parse(body));
+    return { status, ok: status < 300, headers: { get: () => null }, text: async () => JSON.stringify(reply) };
+  },
+  document: {
+    hidden: false, activeElement: { nodeName: 'BODY' }, addEventListener() {}, querySelector: () => ({}), createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
+    getElementById: () => new Node(), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+});
+context.window = context;
+const run = (code) => vm.runInContext(code, context);
+const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const main = listed('src/assets.rs').filter((path) => path !== 'page/start.js');
+run(main.map((path) => fs.readFileSync(path, 'utf8')).join('\n'));
+run(`(() => { ${listed('src/machines.rs').filter((path) => !path.includes('/terminal/')).map((path) => fs.readFileSync(path, 'utf8')).join('\n')}
+Object.assign(window, { afarPart, setThere, afarEdit, policyReach }); })()`);
+run(`draw = () => {}; load = async () => {};
+state.phase = 'ready'; state.connection = 'online'; state.unlocked = true;
+state.status = { pin_set: true, machines: [['desk', true], ['laptop', false]].map(([name, is_this], id) => ({ id: [id], name, is_this, online: true, agents: [] })), rooms: [], humans: [] };`);
+const settled = () => new Promise((ok) => { setTimeout(ok, 5); });
+const shown = () => run("h('div', null, state.overlay.view(state.overlay))").text;
+
+const desk = 'machines()[0]';
+const settled2 = async () => { await settled(); await settled(); };
+const part = (which) => run(`h('div', null, afarPart(machines()[${which}]))`);
+const press = (node, name) => {
+  const find = (one) => ((one.attributes || {})['aria-label'] === name ? one : (one.kids || []).map(find).find(Boolean));
+  return find(node);
+};
+const done = () => asked.filter(({ ask }) => ask === 'do');
+
+part(0);
+await settled2();
+assert.match(part(0).text, /Default password for new rooms/);
+assert.match(part(0).text, /There is no desktop on this machine/);
+assert.match(part(0).text, /Paused, because the PIN of the room changed/);
+assert.ok(press(part(0), 'Allow again: Open a terminal'));
+
+// One that is away gets it later, and the page says so.
+run(`setThere(${desk}, { request: 'set_popups', popups: 'off' }, 'Notifications changed')`);
+await settled2();
+assert.deepEqual(JSON.parse(JSON.stringify(done())), [{ ask: 'do', machine: 'desk', change: { request: 'set_popups', popups: 'off' }, sure: false }]);
+assert.match(run('notices.done.text'), /desk is away\. It gets this when it is back/);
+
+// What ends something is asked twice.
+run(`setThere(${desk}, { request: 'leave' }, 'Left the room', { room: 'a1' })`);
+await settled2();
+assert.match(shown(), /Leave the room on desk\?/);
+assert.match(shown(), /Its agents leave the room too/);
+run('state.overlay.run()');
+await settled2();
+assert.deepEqual(done().slice(1).map(({ sure, room }) => [sure, room]), [[false, 'a1'], [true, 'a1']]);
+
+// A form says what is missing, and sends nothing until then.
+run(`state.overlay = afarEdit(${desk}, 'default', { kept: 'password', isSet: true })`);
+shown();
+run("state.overlay.values = ['long enough words', 'other words', 'x']");
+shown();
+run('state.overlay.submit()');
+assert.equal(done().length, 3);
+run("state.overlay.values = ['long enough words', 'long enough words', 'old']");
+shown();
+run('state.overlay.submit()');
+await settled2();
+assert.deepEqual(JSON.parse(JSON.stringify(done()[3].change)), { request: 'defaults', ask: 'password', new: 'long enough words', current: 'old' });
+assert.equal(run('state.overlay'), null);
+
+// Nobody opened the other one, so it is not asked. The yes comes first.
+part(1);
+await settled2();
+run("setThere(machines()[1], { request: 'set_popups', popups: 'off' }, 'Notifications changed')");
+await settled2();
+assert.equal(done().length, 4);
+assert.equal(run('state.overlay.kind'), 'permit');
+
+// The policy of a machine is for new agents only, if each of its agents has its own.
+const reach = (source) => run(`policyReach({ agents: [{ policy: { source: '${source}' } }] })`);
+assert.ok(reach('agent').includes('for new agents'));
+assert.equal(reach('machine'), 'for agents without their own');

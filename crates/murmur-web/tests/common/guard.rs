@@ -1,6 +1,8 @@
 //! Asks for the PIN as the real daemon does.
 
-use murmur_proto::{DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, StartAsk, TaskAsk};
+use murmur_proto::{
+    DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, SshAsk, StartAsk, TaskAsk,
+};
 
 use super::{World, answer, nets};
 
@@ -45,6 +47,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Storage
         | Request::Nets
         | Request::MarkRead { .. }
+        | Request::Ssh(SshAsk::Look { .. })
         | Request::Room(_)
         | Request::Defaults(DefaultsAsk::Show)
         | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
@@ -80,6 +83,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Work(_)
             | Request::Block(_)
             | Request::Machine(_)
+            | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
             | Request::Start(StartAsk::Look { .. } | StartAsk::Browse { .. })

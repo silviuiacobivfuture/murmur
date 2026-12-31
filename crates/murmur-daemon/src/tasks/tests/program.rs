@@ -15,13 +15,8 @@ async fn sets(machine: &Machine, program: &str) {
         set: None,
         program: Some(program.into()),
     });
-    assert_eq!(code(machine.ask(ask).await), "change.needs_pin");
-    let change = Change::Program {
-        project: project(),
-        key: "SHOP".into(),
-        command: Some(program.into()),
-    };
-    super::change(machine, change);
+    // Without a PIN, the login shows the Human. See `levels_login` for who has none.
+    machine.ask(ask).await.unwrap();
 }
 
 fn makes_eye_a_worker(a: &Machine) {

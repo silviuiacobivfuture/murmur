@@ -60,8 +60,8 @@ pub fn all(shots: &Shots) {
         save(&mut stage, "dialog-menu");
         stage.key(Key::Escape);
         for (view, button, name) in [
-            ("Machines", "More for desk", "dialog-rename"),
-            ("Machines", "More for laptop", "dialog-confirm"),
+            ("desk", "More for desk", "dialog-rename"),
+            ("laptop", "More for laptop", "dialog-confirm"),
             ("room", "Set a PIN", "dialog-pin"),
             ("room", "Invite somebody", "dialog-invite"),
             ("Settings", "Pair a phone", "dialog-pair"),
@@ -70,6 +70,7 @@ pub fn all(shots: &Shots) {
                 // Its parts stay open for the second dialog.
                 "room" if name == "dialog-pin" => stage.room("home"),
                 "room" => {}
+                "desk" | "laptop" => stage.machine(view),
                 view => stage.view(view),
             }
             press(&mut stage, button);
@@ -86,7 +87,7 @@ pub fn all(shots: &Shots) {
         state.pin = Some("1234".into());
         state.status.pin_set = true;
         let mut stage = new(state);
-        stage.view("Machines");
+        stage.machine("laptop");
         stage.act("More for laptop", "Allow other machines here");
         stage.write("1234");
         stage.key(Key::Enter);

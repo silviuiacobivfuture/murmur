@@ -47,6 +47,13 @@ pub enum SshProblem {
         port: u16,
     },
     Failed(String),
+    /// This system cannot show one in the page.
+    NoTerminal(String),
+    NotThePage,
+    TerminalsFull,
+    TerminalGone,
+    /// Nobody typed for a while.
+    TerminalLocked,
 }
 
 /// How the Human turns the SSH server on. murmur never does.
@@ -98,6 +105,13 @@ impl fmt::Display for SshProblem {
                 write!(f, "port {port} of {address} cannot be reached from here")
             }
             Self::Failed(why) => write!(f, "that did not work: {why}"),
+            Self::NoTerminal(system) => {
+                write!(f, "murmur has no terminal in the page for {system}")
+            }
+            Self::NotThePage => f.write_str("only the page can show this terminal"),
+            Self::TerminalsFull => f.write_str("two terminals are open there already"),
+            Self::TerminalGone => f.write_str("this terminal is closed"),
+            Self::TerminalLocked => f.write_str("the terminal waits for the PIN"),
         }
     }
 }
@@ -129,6 +143,11 @@ impl Diagnostic for SshProblem {
             Self::Refused(_) => "ssh.refused",
             Self::Closed { .. } => "ssh.closed",
             Self::Failed(_) => "ssh.failed",
+            Self::NoTerminal(_) => "ssh.no_terminal",
+            Self::NotThePage => "ssh.not_the_page",
+            Self::TerminalsFull => "ssh.terminals_full",
+            Self::TerminalGone => "ssh.terminal_gone",
+            Self::TerminalLocked => "ssh.terminal_locked",
         }
     }
 
@@ -165,6 +184,13 @@ impl Diagnostic for SshProblem {
             Self::Refused(_) => "a setting of the server, such as `AllowUsers`, can keep you out",
             Self::Closed { .. } => "a firewall stops it, or the server listens elsewhere",
             Self::Failed(_) => "the reason above is all that is known",
+            Self::NoTerminal(_) => "it can do that only on Linux and macOS",
+            Self::NotThePage => "agents and other programs must not open one",
+            Self::TerminalsFull => "each machine shows at most two of them in the page",
+            Self::TerminalGone => {
+                "its shell ended, or the page was away for more than a minute, or murmur restarted"
+            }
+            Self::TerminalLocked => "nobody typed in it for ten minutes",
         }
         .into()
     }
@@ -212,6 +238,11 @@ impl Diagnostic for SshProblem {
             Self::Refused(_) => "look at the log of the SSH server on that machine",
             Self::Closed { .. } => "allow the port in the firewall of that machine",
             Self::Failed(_) => "try again; if it repeats, run `murmur doctor` on both machines",
+            Self::NoTerminal(_) => "run `murmur ssh MACHINE` in a terminal on another computer",
+            Self::NotThePage => "run `murmur ssh MACHINE` yourself",
+            Self::TerminalsFull => "close one of them, or wait a minute",
+            Self::TerminalGone => "open a new one",
+            Self::TerminalLocked => "type the PIN to go on",
         }
         .into()
     }

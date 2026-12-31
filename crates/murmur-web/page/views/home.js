@@ -20,7 +20,7 @@ function homeView() {
     next: continuePart(open.length),
     // If nothing waits, there is only the list.
     waiting: [runningPart(), (open.length > 0 || !isGuided() || rolesNow().leading.state === 'starting') && waitingPart(open), isGuided() && lateView(lazy, 'guidePart')],
-    look: needsLook(),
+    look: [state.status.offers_permits && latePart(machinesScript, 'offerPart'), needsLook()],
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
     quiet: state.guide && state.guide.quiet && lateView(lazy, 'guideLine'),

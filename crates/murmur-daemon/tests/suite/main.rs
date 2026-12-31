@@ -42,6 +42,7 @@ mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
+mod levels_login;
 mod login;
 mod machine;
 mod main_role;
@@ -98,9 +99,12 @@ mod takeover;
 mod takeover_attacks;
 mod takeover_page;
 mod templates;
+#[cfg(unix)]
+mod terminal;
 mod trust;
 mod trust_attacks;
 #[cfg(unix)]
+mod typed;
 mod unread;
 mod versions;
 mod versions_mend;

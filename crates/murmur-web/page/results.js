@@ -111,6 +111,11 @@ function succeeded(action, reply) {
     changeWaits(action, reply);
     return;
   }
+  // Nothing happened yet: the Human hears first what it means.
+  if (reply && reply.result === 'warns') {
+    action.after(reply);
+    return;
+  }
   if (state.overlay && state.overlay.sent === action) state.overlay = null;
   if (action.kind === 'create' || action.kind === 'join') Object.assign(here, { entered: reply.room, isNew: action.kind === 'create' });
   if (action.kind === 'change' && action.info) inbox.given.set(idOf(action.info.id), action);

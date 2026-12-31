@@ -4,6 +4,7 @@ use super::*;
 
 const TIMING: Timing = Timing {
     look: secs(30),
+    terminal_away: secs(60),
     missing: secs(120),
     asleep: secs(120),
     own_net: secs(60),

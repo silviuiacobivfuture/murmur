@@ -89,6 +89,7 @@ fn every_page_file_is_served() {
     let late = [
         extra::SCRIPT,
         machines::SCRIPT,
+        machines::TERMINAL,
         agents::SCRIPT,
         map::SCRIPT,
         flow::SCRIPT,
@@ -100,7 +101,8 @@ fn every_page_file_is_served() {
         let is_served = match path.extension().and_then(|kind| kind.to_str()) {
             Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
             Some("css") => {
-                STYLE.contains(&text) || [map::STYLE, flow::STYLE].contains(&text.as_str())
+                let own = [machines::STYLE, map::STYLE, flow::STYLE];
+                STYLE.contains(&text) || own.contains(&text.as_str())
             }
             _ => continue,
         };

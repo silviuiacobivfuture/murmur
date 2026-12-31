@@ -13,9 +13,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, Finisher, Lack, MachineVersion, Mark, PlaneId, PlaneInfo, PlanePerson, ProjectInfo,
-    Release, RoomSettings, Status, TaskInfo, TaskState, TaskWish, Update, UpdateNotice, Versions,
-    Waiting, Work, WorkRole,
+    Failure, Finisher, Lack, MachineInfo, MachineVersion, Mark, PlaneId, PlaneInfo, PlanePerson,
+    ProjectInfo, Release, Request, RoomSettings, Status, TaskInfo, TaskState, TaskWish, Update,
+    UpdateNotice, Versions, Waiting, WaitingChange, Work, WorkRole,
 };
 
 pub use replies::answer;
@@ -323,6 +323,20 @@ pub fn play(scene: &str, status: &mut Status) -> bool {
             }
         }
         "notice" => notice(status),
+        "afar" => {
+            status.offers_permits = true;
+            let change = |machine: &MachineInfo| WaitingChange {
+                id: "0a".into(),
+                machine: machine.name.clone(),
+                room: None,
+                change: Request::SetFastSending { enabled: true },
+                since: ago(120),
+                needs_pin: false,
+                problem: None,
+            };
+            let own = status.machines.iter().filter(|one| !one.is_foreign);
+            status.waiting = own.map(change).collect();
+        }
         _ => return false,
     }
     true

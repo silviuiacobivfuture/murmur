@@ -115,6 +115,7 @@ impl Sheet {
             means,
             rest,
             is_trust,
+            command,
         } = changes::facts(app, &room, change);
         let mut notes: Vec<_> = means.into_iter().collect();
         if is_trust {
@@ -146,6 +147,11 @@ impl Sheet {
         ask.effects = if is_shorter { &short } else { &each };
         ask.each = if is_shorter { &each } else { &[] };
         ask.rest = rest.as_deref();
+        if let Some(command) = &command {
+            ask.code = Some(command);
+            ask.yes = "Allow once";
+            ask.no = ask.no.map(|_| "Deny");
+        }
         let status = app.model.status.as_deref();
         let has_pin = status.is_some_and(|status| status.pin_set);
         let is_guest = status.and_then(people::guest).is_some();

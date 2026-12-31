@@ -165,8 +165,10 @@ pub async fn tell(env: &mut Env, args: &args::Send, typed: &str) -> Outcome {
     if through {
         return send::deliver(env, &mut daemon, &request).await;
     }
-    let Reply::Sent { mut messages } = daemon.request(env, &request).await? else {
-        return Err(CliError::UnexpectedReply);
+    let mut messages = match daemon.request(env, &request).await? {
+        Reply::Sent { messages } => messages,
+        waits @ Reply::ChangeWaits { .. } => return super::finish(env, &waits, ""),
+        _ => return Err(CliError::UnexpectedReply),
     };
     let away = send::settle(&mut daemon, &mut messages).await;
     let has_failed = |sent: &Sent| matches!(sent.state, Delivery::Rejected | Delivery::Expired);

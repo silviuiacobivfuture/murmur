@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{ControlReply, Failure, Reply, Request};
+use murmur_proto::{Failure, Reply, Request};
 
 use crate::{
     action::Action,
@@ -195,6 +195,12 @@ impl App {
                     return;
                 }
             }
+            Action::Afar { .. } => {
+                if let Some(Overlay::Afar(sheet)) = &mut self.overlay {
+                    sheet.refused(failure);
+                    return;
+                }
+            }
             // Without it the sheet only does not say what is open already.
             Action::Permits => return,
             Action::Permit { machine, .. } if permit::find(&mut self.overlay).is_some() => {
@@ -351,22 +357,18 @@ impl App {
                     return;
                 }
             }
-            Action::Permits => {
-                if let Reply::Control(ControlReply::Permits { machines }) = reply
-                    && let Some(sheet) = permit::find(&mut self.overlay)
-                {
-                    sheet.learned(machines);
-                }
-                return;
-            }
+            Action::Permits => return self.learn_permits(reply),
             Action::Permit { machine, .. } => {
-                if !permit::answered(self, &machine, Ok(&reply)) {
+                if !self.permitted(&machine, &reply) {
                     return;
                 }
-                if let Some(Overlay::Move(sheet)) = &mut self.overlay {
-                    sheet.allowed = true;
+            }
+            Action::Afar { machine, again, .. } => {
+                if !self.set_done(&machine, again, reply) {
+                    return;
                 }
             }
+            Action::Warnings(machine) => self.machine_changed(&machine, reply),
             Action::Limits => self.loaded.want_storage(),
             Action::Task { key, .. } => {
                 let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));

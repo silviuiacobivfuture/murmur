@@ -6,7 +6,7 @@ use murmur_core::{Label, Recipient};
 use murmur_proto::{Delivery, EntryId, Hold, MachineInfo, Reply, Request, Sender, Sent, group_of};
 use tokio::time::{Instant, sleep};
 
-use super::{Outcome, show_state, subagents};
+use super::{Outcome, finish, show_state, subagents};
 use crate::{
     CliError, Env, args,
     daemon::Daemon,
@@ -68,8 +68,10 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
 
 /// Sends it, and says what became of it.
 pub async fn deliver(env: &mut Env, daemon: &mut Daemon, request: &Request) -> Outcome {
-    let Reply::Sent { mut messages } = daemon.request(env, request).await? else {
-        return Err(CliError::UnexpectedReply);
+    let mut messages = match daemon.request(env, request).await? {
+        Reply::Sent { messages } => messages,
+        waits @ Reply::ChangeWaits { .. } => return finish(env, &waits, ""),
+        _ => return Err(CliError::UnexpectedReply),
     };
     let away = settle(daemon, &mut messages).await;
     let failed = |sent: &Sent| matches!(sent.state, Delivery::Rejected | Delivery::Expired);

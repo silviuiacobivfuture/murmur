@@ -2,6 +2,8 @@
 //! each that waits. `overlays::change` shows what would happen. The page has the
 //! same words in `changes.js`.
 
+pub mod run;
+
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy, PolicySource};
 use murmur_proto::{
@@ -31,6 +33,8 @@ pub struct Facts {
     pub rest: Option<String>,
     /// Messages then pass without the Human.
     pub is_trust: bool,
+    /// What runs, in full.
+    pub command: Option<String>,
 }
 
 impl Facts {
@@ -42,6 +46,7 @@ impl Facts {
             means: None,
             rest: None,
             is_trust: false,
+            command: None,
         }
     }
 
@@ -64,10 +69,17 @@ pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
     }
 }
 
+/// A command after `/murmur` in a Claude. All of it is on its card, so one click allows it.
+fn is_typed(info: &ChangeInfo) -> bool {
+    matches!(info.change, Some(Change::Typed { .. }))
+}
+
 /// Such as "api on desk asks for a change".
 pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
     match (wisher_of(info), &info.by) {
-        (Some(who), _) => format!("{} asks for a change", app.words_in(room, &who)),
+        (Some(who), _) if is_typed(info) => format!("Typed in {}", app.words_in(room, &who)),
+        _ if is_typed(info) => format!("Typed in a Claude on {}", info.machine),
+        (Some(who), _) => format!("{} {}", app.words_in(room, &who), run::wish(info)),
         (_, Author::Human) => "You asked for a change".into(),
         _ => format!("Somebody on {} asks for a change", info.machine),
     }
@@ -224,9 +236,13 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                  the main machine, or to be it. If you did not choose that, say no."
             ))
         }
-        Change::Run { machine, .. } => {
-            Facts::new(machine.to_string(), None, "runs one command for an agent")
-        }
+        Change::Typed { command, .. } => Facts::new("murmur then does", None, text::clean(command)),
+        Change::Run {
+            machine,
+            command,
+            folder,
+            user,
+        } => run::facts(machine, command, folder.as_deref(), user),
     }
 }
 
@@ -306,7 +322,7 @@ pub fn flows(app: &App, room: &str, outcome: &Outcome, is_short: bool) -> Groups
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
     let who = wisher_of(info);
     let mut is_opened = false;
-    let mut is_refused = false;
+    let (mut is_refused, mut is_allowed) = (false, false);
     kit::block(ui, |ui| {
         kit::line(ui, 22.0, |ui| {
             kit::icon(ui, icons::HAND_PALM, theme::ICON_CARD, Tone::Warn);
@@ -317,11 +333,11 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 ui.with_layout(across, |ui| {
                     let font = kit::strong(ui);
                     match &who {
-                        Some(who) => {
+                        Some(who) if !is_typed(info) => {
                             let named = app.named_in(room, who);
-                            kit::agent_name(ui, &named, font, "asks for a change");
+                            kit::agent_name(ui, &named, font, run::wish(info));
                         }
-                        None => {
+                        _ => {
                             kit::text(ui, wisher_in(app, room, info), font, None);
                         }
                     }
@@ -341,13 +357,31 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 kit::note(ui, words);
             }
         });
+        if let Some(outcome) = info.outcome.as_ref().filter(|_| is_typed(info)) {
+            for note in &outcome.notes {
+                kit::note(ui, text::clean(note));
+            }
+        }
+        if let Some(command) = facts.as_ref().and_then(|facts| facts.command.as_ref()) {
+            kit::command(ui, command);
+        }
         waiting::reason(ui, "Why", &info.why);
         let on_its_way = "Your answer is on its way";
         let is_answering = app.is_answering_change(info.id);
         let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));
         kit::controls(ui, |ui| {
-            let see = Button::new("See what it does").primary().blocked(blocked);
-            is_opened = ui.add(see).clicked();
+            if is_typed(info) {
+                let closed = info.blocked.as_ref().map(|it| it.message.as_str());
+                let allow = Button::new("Allow").primary().blocked(blocked.or(closed));
+                is_allowed = ui.add(allow).clicked();
+            } else {
+                let see = match run::is_run(info) {
+                    true => "Look and allow",
+                    false => "See what it does",
+                };
+                let see = Button::new(see).primary().blocked(blocked);
+                is_opened = ui.add(see).clicked();
+            }
             let no = Button::new("No").danger().blocked(blocked);
             is_refused = ui.add(no).clicked();
             kit::right(ui, |ui| super::home::its_work(app, ui, room, who));
@@ -360,7 +394,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
     if is_opened {
         let sheet = Sheet::waiting(info.clone(), room.to_owned(), false);
         app.overlay = Some(Overlay::Change(Box::new(sheet)));
-    } else if is_refused {
-        app.answer_change(info.clone(), room.to_owned(), false);
+    } else if is_refused || is_allowed {
+        app.answer_change(info.clone(), room.to_owned(), is_allowed);
     }
 }

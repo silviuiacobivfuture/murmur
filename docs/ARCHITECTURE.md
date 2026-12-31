@@ -303,23 +303,28 @@ What stays open:
 `Activity::OpenSsh` to its desktop part, which starts `murmur ssh <machine>` in a terminal. The PIN is
 typed in that terminal, and never crosses the screens.
 
-### A terminal in the page (designed, not built)
+### A terminal in the page
 
-For the phone, and for machines without a desktop:
+For the phone, and for machines without a desktop: `SshAsk::Terminal`, `ssh/terminal.rs`, `ssh/pty.rs`.
 
 - The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
-  page talks to the main machine, and that one to the target over the existing link, with a stream of
-  its own.
-- Each terminal needs the PIN when it opens, checked by the target through `human.rs`, and the
-  same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
+  page talks to the machine that serves it, and that one to the target over the existing link. The page
+  asks for new output, and the target holds the question until there is some. So there is no second kind of
+  connection, and a lost answer is asked for again by its place in the output.
+- The daemon may not run unsafe code, which a new controlling terminal needs. So it starts murmur itself
+  with a hidden command, `terminal-shell`. That one takes the pty and becomes the shell of the user.
+- `Open` and `Renew` need the PIN, checked by the target through `human.rs`, and the same yes for the
+  machine as `murmur ssh`. All other steps need the random ID, which only counts for the machine that
+  opened it. After 10 minutes without a key press it asks for the PIN again.
 - Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
   ends one minute after the page is gone, and at the latest after 8 hours.
 - Agents cannot use it. The request is refused for every client that is not a page with the PIN.
-- xterm.js draws it (MIT licence). It is one more script in the page, loaded only when a terminal opens.
-  Its size has to be measured before it is added.
-- Threats: a script in the page could type, so the rules for scripts stay strict and output only goes to
-  the library as text. Links, the clipboard and window titles from the output stay off. The main machine
-  sees what crosses the page, so it must be one of the Human's own.
+- The page draws it itself (`page/terminal`), in a script that loads only when a terminal opens. The usual
+  library, xterm.js, is larger than the whole page, and it adds styles that the page forbids.
+- Threats: a script in the page could type, so the rules for scripts stay strict and output becomes
+  text and never markup. Links, the clipboard and window titles from the output do nothing. The machine
+  that serves the page sees what crosses it, so it must be one of the Human's own.
+- Windows has no such pty here: `ssh.no_terminal`.
 
 ## Receive policy
 
@@ -1017,7 +1022,8 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 - **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
   same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
   its own `requests::handle`.
-- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`. The screens of window and page send
+  each change as `ControlAsk::Do`, also for the machine itself. So there is one way for all of them.
 
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|

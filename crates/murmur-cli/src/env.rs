@@ -26,6 +26,10 @@ use crate::{
 const PORT: u16 = 47800;
 pub(crate) const PASSWORD_STDIN: &str = "--password-stdin";
 
+/// The session of the Claude where a command was typed, from the program that runs it there.
+/// An agent can set it too, so it only leads to a question.
+pub const TYPED_IN: &str = "MURMUR_TYPED_IN";
+
 pub struct Env {
     /// The daemon's socket.
     pub socket: PathBuf,
@@ -61,6 +65,8 @@ pub struct Env {
     pub hostname: String,
     /// The process was started by Claude Code rather than typed by a person.
     pub inside_claude: bool,
+    /// The Claude session where somebody typed this command after `/murmur`.
+    pub typed_in: Option<String>,
     pub zone: TimeZone,
     pub now: fn() -> u64,
     /// Runs system commands.
@@ -132,6 +138,7 @@ impl Env {
             folder: env::current_dir().unwrap_or_default(),
             hostname,
             inside_claude: set("CLAUDECODE"),
+            typed_in: env::var(TYPED_IN).ok().filter(|name| !name.is_empty()),
             zone: zone(),
             now: unix_millis,
             system: Box::new(Tools),

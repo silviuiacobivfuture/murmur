@@ -21,10 +21,10 @@ use self::facts::{Fact, Is, WaitingAgents};
 use super::{
     guide,
     joining::{self, Missing},
-    machines, overview,
+    overview,
 };
 use crate::{
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button},
     motion, people,
@@ -310,8 +310,7 @@ fn machine(app: &mut App, ui: &mut Ui, group: &Group<'_>, rect: Rect) {
         }
     }
     if response.clicked() {
-        app.go(View::Machines);
-        machines::go_to(ui.ctx(), &one.name);
+        app.open_machine(&one.name);
     }
 }
 

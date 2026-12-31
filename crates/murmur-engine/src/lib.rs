@@ -19,6 +19,7 @@ mod dialogs;
 mod engine;
 mod error;
 mod find;
+mod granted;
 mod handover;
 mod history;
 mod humans;
