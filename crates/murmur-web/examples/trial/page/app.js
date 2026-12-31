@@ -14,6 +14,7 @@ const CHECKS = {
   subscription: 'The phone has an address for notifications',
   offline: 'The app opened while the machine was off',
   push: 'A notification arrived',
+  key: 'The app kept its own key after it was closed',
 };
 const found = {};
 
@@ -97,6 +98,40 @@ byId('turn-on').addEventListener('click', async () => {
   byId('turn-on').disabled = false;
 });
 
+// The key that signs for this phone. No script can read it, only use it.
+function shelf(work) {
+  return new Promise((ok, no) => {
+    const open = indexedDB.open('trial', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('keys');
+    open.onerror = () => no(open.error);
+    open.onsuccess = () => {
+      const change = open.result.transaction('keys', 'readwrite');
+      const asked = work(change.objectStore('keys'));
+      change.oncomplete = () => ok(asked.result);
+      change.onerror = () => no(change.error);
+      change.onabort = () => no(change.error);
+    };
+  });
+}
+
+async function tryKey() {
+  const way = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
+  const pair = await shelf((keys) => keys.get('own'));
+  if (!pair) {
+    if (localStorage.getItem('key')) throw new Error('it is gone');
+    const made = await crypto.subtle.generateKey(way, false, ['sign', 'verify']);
+    await shelf((keys) => keys.put(made, 'own'));
+    localStorage.setItem('key', 'made');
+    // Only the next start can show that it stays.
+    return null;
+  }
+  const words = new TextEncoder().encode('murmur trial');
+  const signed = await crypto.subtle.sign(way, pair.privateKey, words);
+  if (!await crypto.subtle.verify(way, pair.publicKey, signed, words)) throw new Error('its signature is wrong');
+  if (await crypto.subtle.exportKey('pkcs8', pair.privateKey).then(() => true, () => false)) throw new Error('a script can copy it');
+  return '';
+}
+
 // What the background part noticed while no page was open.
 async function readMarks() {
   if (!('caches' in window)) return;
@@ -129,6 +164,7 @@ async function start() {
     return '';
   });
   await attempt('limit', tryLimit);
+  if (app) await attempt('key', tryKey);
   await readMarks();
   if (app && 'Notification' in window && Notification.permission === 'granted') {
     note('permission', true);

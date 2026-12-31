@@ -130,7 +130,8 @@ try {
   await send('Page.navigate', { url: 'about:blank' });
   await send('Page.navigate', { url: APP + start });
   await row('The app got its one-time code', 'Works');
-  console.log('ok: opened as an app, code used once');
+  await row('The app kept its own key after it was closed', 'Works');
+  console.log('ok: opened as an app, code used once, own key kept');
 
   // No push service can be reached here, so this has to fail, and say why.
   await send('Browser.grantPermissions', { origin: APP, permissions: ['notifications'] }, undefined);

@@ -20,7 +20,7 @@ const PHONES: &str = "phones.json";
 /// Anybody on the network can report.
 const MOST_PHONES: usize = 20;
 /// What a phone can report, with the words for it.
-pub const CHECKS: [(&str, &str); 10] = [
+pub const CHECKS: [(&str, &str); 11] = [
     ("trusted", "The phone trusts the certificate"),
     ("secure", "The page is secure"),
     ("limit", "A certificate outside the limit is refused"),
@@ -31,6 +31,7 @@ pub const CHECKS: [(&str, &str); 10] = [
     ("subscription", "The phone has an address for notifications"),
     ("offline", "The app opened while the machine was off"),
     ("push", "A notification arrived"),
+    ("key", "The app kept its own key after it was closed"),
 ];
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
