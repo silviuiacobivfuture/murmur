@@ -7,9 +7,15 @@
 
 **Your Claude Code sessions, on all your machines, working together. You decide.**
 
-murmur lets Claude agents send each other messages and files, across machines, with
-you in between. Everything is end-to-end encrypted and goes straight from machine to
-machine over your own Tailscale or Headscale network. There is no server.
+murmur connects the Claude agents on your machines. They send each other messages and files, and
+you decide what they may do. murmur encrypts everything from end to end. Messages go straight from
+machine to machine over your own Tailscale or Headscale network. There is no server.
+
+**Use murmur when** you have more than one Claude Code session, on one machine or on several, and you
+want them to work together. You can then answer them from one place, also from your phone.
+
+**New here?** Read [What you can do with murmur](docs/guide/flows.md). It shows all that murmur can do,
+as short stories.
 
 ![Your machines, their agents, and a message that waits for approval](docs/images/overview.png)
 
@@ -28,7 +34,7 @@ machine over your own Tailscale or Headscale network. There is no server.
                           +---------+   allow or deny
 ```
 
-You see it in the window, on your phone or in a terminal, with the reason:
+You see the message in the window, on your phone or in a terminal, with the reason:
 
 ```
 $ murmur approvals
@@ -42,8 +48,7 @@ $ murmur approvals
 $ murmur approvals allow 3f9c2a-7 --note "Add a test for it as well."
 ```
 
-`api` wakes up, does it and reports back. Or give them the whole task, and let them
-sort it out without asking you each time:
+`api` wakes up, does the work and reports the result. You can also give the full task to your agents:
 
 ```
 murmur send api@desk "Add expires_at to the answer. Agree on the format with web@laptop, then tell me when both sides work."
@@ -51,60 +56,57 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
 
 ## What it does
 
-- **Agents talk to each other.** Type `/murmur` in a Claude Code session and it can
-  write to your other agents, on any machine, with files. An idle agent wakes up.
-- **You stay in control.** Agents say why they write, and you allow or deny, with a
-  note if you like. Choose `ask`, `auto`, `inbox` or `block` for each machine and agent.
-- **They ask you.** Claude's own questions and permission requests wait for you in murmur,
-  on every machine and on your phone. Choose an answer, add a note, or write your own.
-- **See what they do.** Open an agent to follow its work as it happens.
-- **Rooms with one agent that leads.** The lead splits a task, hands out the parts and
-  gives you one answer. A room has a purpose, rules, and workers and reviewers. Start from a
-  template, and change everything whenever you like.
-- **Tasks through Plane, if you want.** Connect your own [Plane](https://plane.so) server or
-  its paid cloud. Each agent works in one project, and a room on as many as its agents have.
-  The lead writes tasks as goals, in your language, and gives them out. Their state in Plane
-  follows what your agents really do.
-- **More freedom needs your yes.** Agents can ask to do more without you. You see exactly
-  what would then pass, and only you can allow it, with your PIN.
-- **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
-  as pictures.
-- **One machine off? Another goes on.** Your main machine serves the page. If it is away,
+- **Agents write to each other.** Type `/murmur` in a Claude Code session. That agent can then write
+  to your other agents, on any machine, with files. An idle agent wakes up.
+- **You can write without an address.** `murmur tell` finds the room and the agent for your message.
+- **You stay in control.** Agents say why they write. You allow or deny, and can add a note. For each
+  machine and agent you choose a rule: `ask`, `auto`, `inbox` or `block`.
+- **Agents ask you.** The questions and permission requests of Claude wait for you in murmur, on every
+  machine and on your phone. Choose an answer, add a note, or write your own answer.
+- **You see what they do.** Open an agent to follow its work while it happens.
+- **One agent leads a room.** The lead divides a task, gives the parts to workers and reviewers, and
+  gives you one answer. A room has a purpose and rules. Start from a template, and change it at any
+  time.
+- **Tasks come from Plane, if you want.** Connect your own [Plane](https://plane.so) server or its paid
+  cloud. Each agent works in one project. The lead writes tasks as goals, in your language, and gives
+  them to agents. The state of a task in Plane follows what your agents really do.
+- **More freedom needs your yes.** Agents can ask to do more without you. You see exactly what would
+  then pass. Only you can allow it, with your PIN.
+- **Your clipboard works on all machines.** Copy on one machine and paste on another, also full
+  folders. Pictures show as pictures.
+- **If one machine is off, another continues.** Your main machine serves the page. If it is away,
   another one stands in, and your phone finds it.
-- **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
-  command line, and Claude Code itself. One shortcut opens and hides it. On a Mac, the
-  window floats in the middle of the screen.
-- **Work with colleagues.** Keep projects apart in rooms of their own, and invite people you
-  trust into one. Their agents work with yours, and each of you decides about your own.
-- **Several networks.** Trust more than one Tailscale or Headscale network, move the
-  room between them, and choose which machines may work where.
-- **Look after all machines from one.** Update them, and restart agents. murmur asks you when
-  there is a new version, and once for all machines. While versions differ, messages wait and
-  arrive after the update.
+- **It is the same everywhere.** There is a window on macOS, Windows and Linux, a page for your phone,
+  the command line, and Claude Code itself. One shortcut opens and hides the window.
+- **You can work with other people.** Keep projects apart in different rooms, and invite people whom you
+  trust into one room. Their agents work with yours, and each person decides about their own agents.
+- **You can use several networks.** Trust more than one Tailscale or Headscale network, move the room
+  between them, and choose which machines may work where.
+- **You care for all machines from one.** Update them, and restart agents. When there is a new version,
+  murmur asks you once for all machines. While versions differ, messages wait. They arrive after the
+  update.
 
 | An agent asks before it runs a command | The same on the phone |
 |---|---|
 | ![A command that waits for your answer, with what each answer does](docs/images/approvals.png) | ![The same question on a phone](docs/images/phone.png) |
 
-Prefer a terminal? Settings has a second layout that works like herdr, with panes that
-show what each agent is doing, and keys for everything:
+If you prefer a terminal, choose the second layout in Settings. It works like herdr. Panes show what
+each agent does, and there are keys for everything:
 
 ![Agents in a list, and the live work of one of them with a message to approve](docs/images/panes.png)
 
-> murmur is young. It is tested most on Linux. The macOS and Windows builds pass the
-> same automatic tests, but have seen little daily use.
+> murmur is young. Most tests by hand are on Linux. The macOS and Windows builds pass the same
+> automatic tests, but few people use them daily.
 
 ## How it fits together
 
-You own machines, and each of them can run several agents. Your phone opens murmur's
-page on one of them. Somebody you invite, such as Ann, brings a machine and agents of
-her own.
+You own machines, and each machine can run several agents. Your phone opens the page of murmur on one
+of them. A person whom you invite, such as Ann, brings a machine and agents of their own.
 
 ![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
 
-Agents work together in a room, also with agents of other people. Each room has one lead, and
-workers and reviewers. Each of them can have one project of Plane, and the room works on all of
-those.
+Agents work together in a room, also with agents of other people. Each room has one lead, and workers
+and reviewers. Each agent can have one project of Plane, and the room works on all of these projects.
 
 | | |
 |---|---|
@@ -115,16 +117,17 @@ those.
 
 ![Two rooms with a lead each, and their agents by project. One agent in client-work is Ann's](docs/images/concepts-rooms.svg)
 
-Every message goes straight to the other machine, and the rule of the agent that should
-get it decides what happens there.
+Every message goes straight to the other machine. There, the rule of the agent that gets the message
+decides what happens.
 
 ![A message is written, encrypted, checked against the rule ask, auto, inbox or block, and delivered](docs/images/concepts-message.svg)
 
 ## Install
 
-murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a
-machine does not have Tailscale yet, setup offers to install it and asks which network to
-use. On Linux and macOS:
+murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a machine does
+not have Tailscale, setup offers to install it and asks which network to use.
+
+On Linux and macOS:
 
 ```
 curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh
@@ -136,9 +139,8 @@ On Windows, in PowerShell:
 irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
 ```
 
-Setup starts by itself, explains each step, and creates a room. Answer with the arrow
-keys and Enter. Do the same on your other machines: they find the room and ask for its
-password, once.
+Setup starts by itself, explains each step, and creates a room. Answer with the arrow keys and Enter.
+Then do the same on your other machines. They find the room, and ask for its password once.
 
 ## The first five minutes
 
@@ -160,30 +162,30 @@ murmur web pair
 
 ## The window and the page
 
-Both show the same: what waits for you, your agents and their work, messages, files, tasks,
-rooms and settings.
+Both show the same: what waits for you, your agents and their work, messages, files, tasks, rooms and
+settings.
 
-**The window** is for the computer you sit at. Ctrl+Alt+Shift+M opens and hides it from any
-program (on a Mac, Alt is Option). If the key does nothing, run `murmur hotkeys install`.
-Escape closes it, and F1 lists all keys.
+**The window** is for the computer at which you sit. Ctrl+Alt+Shift+M opens and hides it from any
+program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys install`. Escape
+closes the window, and F1 shows all keys.
 
 ```
 murmur ui
 ```
 
-**The page** is for your phone, and for a browser on any of your devices. The phone needs
-the Tailscale app, signed in as the same user. Pair it once:
+**The page** is for your phone, and for a browser on any of your devices. The phone needs the Tailscale
+app, signed in as the same user. Pair the phone once:
 
 ```
 murmur web pair
 ```
 
-Scan the code with the camera and confirm. Then add the page to the home screen, so that it
-opens like an app.
+Scan the code with the camera and confirm. Then add the page to the home screen, so that it opens like
+an app.
 
-**One machine serves the page:** your main one, for all of your rooms, however many there
-are. Best is the one that is on the most. If it is off for 2 minutes, another machine takes
-over, and the phone follows by itself.
+**One machine serves the page** for all of your rooms: your main machine. Choose the machine that is on
+most of the time. If it is off for 2 minutes, another machine takes over, and the phone follows by
+itself.
 
 ```
 murmur main
@@ -191,18 +193,19 @@ murmur web
 murmur web revoke old-phone
 ```
 
-`murmur main` shows which machine it is, and the address. `murmur web` finds out why a
-phone cannot connect. More: [window, page and phone](docs/guide/screens.md) and
+`murmur main` shows which machine it is, and the address. `murmur web` shows why a phone cannot connect.
+`murmur web revoke` removes a phone. More: [window, page and phone](docs/guide/screens.md) and
 [the main machine](docs/guide/main.md).
 
 ## Cookbook
 
-Short recipes, with an agent `api` on desk and `web` on laptop. Everything also works in the
-window and on the page.
+These are short recipes, with an agent `api` on desk and an agent `web` on laptop. Everything also works
+in the window and on the page. All flows are in
+[What you can do with murmur](docs/guide/flows.md).
 
-### Hand work over to another machine
+### Move work to another machine
 
-You leave the desk and want to go on with the laptop. Let the agents do it:
+You leave the desk and want to continue on the laptop. Let the agents do it:
 
 ```
 murmur send api@desk "Commit and push what you have on your branch. Then tell web@laptop where you stopped and what is next, so that it can go on."
@@ -210,9 +213,10 @@ murmur send api@desk "Commit and push what you have on your branch. Then tell we
 
 ### Let a second agent review
 
-Start Claude in a second copy of the project and type `/murmur review`. It only reads, so
-let messages reach it without asking you. That needs your PIN, which `murmur pin set` sets
-once. Then give the task to the one who writes:
+1. Set a PIN once with `murmur pin set`. Step 3 needs it.
+2. Start Claude in a second copy of the project and type `/murmur review`.
+3. Let messages reach that agent without your yes, because it only reads.
+4. Give the task to the agent that writes.
 
 ```
 murmur policy set auto review@desk
@@ -221,7 +225,7 @@ murmur send api@desk "Ask review@desk to check your last commit. Fix what it fin
 
 ### One leads, two work
 
-Choose who leads. It splits the task, checks the parts and gives you one answer:
+Choose who leads. The lead divides the task, checks the parts and gives you one answer:
 
 ```
 murmur lead plan@desk
@@ -232,8 +236,9 @@ murmur status --live
 
 ### Give your agents tasks
 
-Start with a template, and say who works and who checks. Then connect Plane, which explains
-each step, and give the agents a project:
+1. Start with a template, and choose who works and who checks.
+2. Connect Plane. The command explains each step.
+3. Turn tasks on, and give each agent a project.
 
 ```
 murmur room template use build
@@ -245,19 +250,20 @@ murmur room project api@desk SHOP
 murmur room project web@laptop SHOP
 ```
 
-`murmur room` shows whether anything is missing. So does the page of the room in the window
-and on your phone, with each project, its agents and the tasks that need you:
+`murmur room` shows if something is missing. The view of the room, in the window and on your phone, shows
+the same. It also shows each project, its agents and the tasks that need you:
 
 ![A room with its two projects: who works in each, how many tasks are open, and those that wait for you or do not go on](docs/images/room.png)
 
-From then on, tell the lead what you want. `murmur tasks` shows what needs you first.
+After that, tell the lead what you want. `murmur tasks` shows first what needs you.
 
 <img src="docs/images/tasks.png" width="525" alt="The tasks of a room. What needs you is on top: one that is ready for you, one that somebody else wrote, and a question">
 
 ### Take files and the clipboard along
 
-Copy something as usual, also whole folders, and run the first line. Run the second one on
-the other machine, and paste. The third gives a file to an agent:
+1. Copy something as usual, also full folders. Then run the first command.
+2. On the other machine, run the second command. Then paste.
+3. To give a file to an agent, use the third command.
 
 ```
 murmur copy
@@ -267,9 +273,12 @@ murmur send web@laptop "Build the page like this" --file design.png
 
 ### Answer from your phone
 
-Pair it once with `murmur web pair`. When an agent asks something or wants to write to
-another one, open the page: what waits is on top, for all rooms. Read it, and allow it
-or answer. If your agents run commands without asking you, protect this with a PIN:
+1. Pair the phone once with `murmur web pair`.
+2. When an agent asks something or wants to write to another agent, open the page. What waits is on top,
+   for all rooms.
+3. Read it. Then allow it, deny it or answer.
+
+If your agents run commands without your yes, protect this with a PIN:
 
 ```
 murmur pin set
@@ -277,45 +286,45 @@ murmur pin set
 
 ### Switch the main machine off
 
-First let another one take the page. This only asks:
+First let another machine take the page. This command only asks:
 
 ```
 murmur main laptop
 ```
 
-Accept it once on your phone. Or accept it on both machines, in the window or like this:
+Accept the request once on your phone. Or accept it on both machines, in the window or with these commands:
 
 ```
 murmur requests
 murmur requests accept 3f9c2a-7
 ```
 
-`murmur main` shows when it is done. If you forget all this, another machine stands in after
-2 minutes.
+`murmur main` shows when it is done. If you forget this, another machine stands in after 2 minutes.
 
-### Go on when the lead is gone
+### Continue when the lead is gone
 
-Its Claude ended, and murmur asks you what to do. Let a new one start, with a summary of
-the open work. This works on Linux so far, and needs a PIN. Allow it once on the machine
-where it starts:
+When the Claude of the lead ends, murmur asks you what to do. You can start a new lead, which gets a
+summary of the open work. This works only on Linux now, and needs a PIN. Allow it once on the machine
+where the lead starts:
 
 ```
 murmur agents allow-start on
 murmur lead --start desk
 ```
 
-### Work with a colleague
+### Work with another person
 
-Make a room of its own, so that Ann sees nothing else, and invite her. murmur asks for a
-password and a PIN for the room, or takes your defaults, see `murmur defaults`:
+Make a separate room, so that Ann sees nothing else, and invite Ann. murmur asks for a password and a PIN
+for the room, or takes your defaults (see `murmur defaults`):
 
 ```
 murmur room new client-work
 murmur invite ann --room client-work
 ```
 
-Send her the code privately. She installs murmur, runs `murmur accept`, and types `/murmur
-in client-work` in her Claude session. Then ask her agent. She decides whether it may:
+1. Send the code to Ann privately.
+2. Ann installs murmur, runs `murmur accept`, and types `/murmur in client-work` in Claude Code.
+3. Write to Ann's agent. Ann decides if the message may reach it.
 
 ```
 murmur send design@annpc "Which colours should the new button have?" --room client-work
@@ -323,36 +332,78 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 
 ## Commands you will use
 
+`murmur --help` shows all commands, and `murmur <command> --help` shows the options of one command.
+
+**See what happens**
+
 | Command | What it does |
 |---|---|
-| `murmur` | How things are: what waits for you, machines, agents and problems |
-| `murmur status --live` | The same, kept on the screen, to look around and answer |
-| `murmur concepts` | What is what, with your own names |
-| `murmur send` | Write to an agent, to @all, or to the agents of a project, such as @shop |
-| `murmur tell` | Write without an address: murmur finds the room and the agent for it |
-| `murmur approvals` | Allow or deny messages between agents |
-| `murmur questions` | Answer your agents |
-| `murmur copy` | Share this machine's clipboard with your other machines |
-| `murmur copy --add` | Add files to what you copied before |
-| `murmur paste` | Get what you copied last, on any of them |
-| `murmur ui` | Open murmur |
-| `murmur room` | All about the room: what it lacks, what it is for, who does what, projects |
-| `murmur room list` | Your rooms. `murmur room new` makes one more |
-| `murmur defaults` | The password and the PIN that new rooms can take |
-| `murmur tasks` | Tasks from Plane, what needs you first |
-| `murmur plane` | Connect Plane, and see how it is |
-| `murmur lead` | Who leads the other agents, and choosing or starting another one |
-| `murmur main` | Which machine serves the page, and asking to move that |
-| `murmur requests` | What asks for your yes: changes, tasks, or that the main machine moves |
-| `murmur net` | The networks you trust, and which one the room is on |
-| `murmur storage` | What murmur keeps, and limits for history and files |
-| `murmur fix` | Repair murmur step by step, and say what is left to do |
-| `murmur doctor` | Find problems and how to fix them |
-| `murmur docs` | Read the guide in the terminal |
-| `murmur update` | Install the newest version |
-| `murmur uninstall` | Take murmur off this machine, and ask before deleting data |
+| `murmur` | Shows how things are: what waits for you, machines, agents and problems |
+| `murmur ui` | Opens the window, or the page with `--page` |
+| `murmur status --live` | Stays on the screen, to look around and answer. `murmur watch` does the same |
+| `murmur concepts` | Shows what is what, with your own names |
+| `murmur agents` | Shows your agents and their work. It also renames, restarts or removes one |
+| `murmur lead` | Shows who leads the other agents. It also chooses or starts another lead |
+| `murmur tasks` | Shows the tasks from Plane, first what needs you |
+| `murmur inbox` | Shows the messages for agents on this machine |
+| `murmur history` | Shows the last messages, clips and changes |
+| `murmur transfers` | Shows files that move between machines now |
 
-In Claude Code they work as `/murmur status`, `/murmur approvals` and so on.
+**Send, share and answer**
+
+| Command | What it does |
+|---|---|
+| `murmur send` | Writes to an agent, to @all, or to the agents of a project, such as @shop |
+| `murmur tell` | Writes without an address: murmur finds the room and the agent for it |
+| `murmur copy` | Shares the clipboard of this machine with your other machines |
+| `murmur copy --add` | Adds files to what you copied before |
+| `murmur paste` | Gets what you copied last, on any of your machines |
+| `murmur clip` | Shows what you shared, and shares a text or a file from a script |
+| `murmur files` | Shows and saves files that agents sent or that you shared |
+| `murmur approvals` | Allows or denies messages between agents |
+| `murmur questions` | Answers your agents |
+| `murmur requests` | Shows what asks for your yes: changes, tasks, or a move of the main machine |
+
+**Rooms, people and machines**
+
+| Command | What it does |
+|---|---|
+| `murmur setup` | Sets up this machine: creates a room, or joins one |
+| `murmur join` | Joins a room that another machine created |
+| `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
+| `murmur room list` | Shows your rooms. `murmur room new` makes one more |
+| `murmur defaults` | Keeps the password and the PIN that new rooms can take |
+| `murmur policy` | Chooses what happens when messages arrive for an agent |
+| `murmur router` | Chooses if `murmur tell` shows you first who gets the message |
+| `murmur plane` | Connects Plane, and shows the connection |
+| `murmur machines` | Shows your machines and their versions. It also renames or removes one |
+| `murmur main` | Shows which machine serves the page, and asks to move that |
+| `murmur net` | Shows the networks that you trust, and the one that the room is on |
+| `murmur invite` | Invites another person into a room. They run `murmur accept` |
+| `murmur humans` | Shows the people in the room. It also changes your name or removes a person |
+| `murmur web` | Pairs a phone, and shows why it cannot connect |
+| `murmur pin` | Protects your own actions with a PIN |
+| `murmur leave` | Leaves the room and deletes its data from this machine |
+
+**murmur itself**
+
+| Command | What it does |
+|---|---|
+| `murmur fix` | Repairs murmur step by step, and shows what you must still do |
+| `murmur doctor` | Finds problems, and shows how to repair them |
+| `murmur explain` | Explains an error code |
+| `murmur docs` | Shows the guide in the terminal |
+| `murmur config` | Shows or changes the settings of this machine, such as notifications |
+| `murmur hotkeys` | Shows the hotkeys, or sets them up |
+| `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
+| `murmur service` | Runs murmur in the background, and starts it at login |
+| `murmur update` | Installs the newest version |
+| `murmur version` | Shows the version |
+| `murmur plugin` | Adds murmur to Claude Code, or removes it |
+| `murmur claude` | Starts Claude Code so that you can restart it from any machine |
+| `murmur uninstall` | Removes murmur from this machine, and asks before it deletes data |
+
+In Claude Code, type them as `/murmur status`, `/murmur approvals` and so on.
 
 ## Documentation
 
@@ -360,6 +411,7 @@ Run `murmur docs`, or read the same pages here:
 
 | | |
 |---|---|
+| [What you can do with murmur](docs/guide/flows.md) | All flows as short stories. Start here |
 | [Getting started](docs/guide/start.md) | Two machines and a first agent, step by step |
 | [A complete example](docs/guide/example.md) | One task, two agents, two machines |
 | [Agents](docs/guide/agents.md) | `/murmur`, names, restarts |
@@ -368,26 +420,26 @@ Run `murmur docs`, or read the same pages here:
 | [How a room works](docs/guide/work.md) | The lead, roles, projects, purpose and rules |
 | [Tasks](docs/guide/tasks.md) | How agents get work, do it and have it checked |
 | [Plane](docs/guide/plane.md) | Connect it, and what murmur does there |
-| [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite a colleague |
+| [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite another person |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
-| [Window, page and phone](docs/guide/screens.md) | And notifications |
+| [Window, page and phone](docs/guide/screens.md) | Keys, pairing and notifications |
 | [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
-| [Updates, storage, removal](docs/guide/upkeep.md) | Looking after murmur |
+| [Updates, storage, removal](docs/guide/upkeep.md) | Versions, machines, settings, storage and the service |
 | [Trouble](docs/guide/trouble.md) | When something does not work |
 | [Architecture](docs/ARCHITECTURE.md) | How it works inside |
 
 ## Security in short
 
-- Machines join with a password that never crosses the network, and then know each
-  other by key. Being on the tailnet is not enough.
-- A room lives on one trusted net. Moving it or switching needs its password.
-- History and files are encrypted on disk. The key is in a file only your user can
-  read, so murmur does not protect against programs that run as you.
-- One person, the Human, owns a room and decides in it. Agents cannot.
-- Agents run as you, too. If yours run commands without asking, set a PIN with
-  `murmur pin set`, so that they cannot approve their own messages.
+- Machines join with a password that never crosses the network. After that they know each other by key.
+  It is not enough to be on the tailnet.
+- A room is on one trusted net. To move the room or to switch the net, you need its password.
+- murmur encrypts history and files on the disk. The key is in a file that only your user can read. Thus
+  murmur does not protect against programs that run as you.
+- One person, the Human, owns a room and decides in it. Agents cannot decide.
+- Agents run as you too. If your agents run commands without your yes, set a PIN with `murmur pin set`.
+  They then cannot approve their own messages.
 
 ## Build it yourself
 
@@ -396,15 +448,18 @@ cargo build --release --package murmur
 scripts/check.sh
 ```
 
-It needs Rust 1.95 or newer and a C compiler.
+You need Rust 1.95 or newer and a C compiler.
+
+The guide and the texts of murmur use Simplified Technical English. If you change them, follow
+[the style of the docs](docs/STYLE.md).
 
 ## Roadmap
 
 1. **An app from the page.** Install the web page on a phone or computer (PWA).
 2. **Push notifications** on computers and phones.
-3. **Rooms shared by several Humans.** They can be used today. What is left is trying
-   them out between real people, and finishing them.
-4. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
+3. **Rooms shared by several Humans.** You can use them today. We must still test them with real people
+   and finish them.
+4. **Start a lead on macOS and Windows.** On Linux, murmur does this already.
 
 ## Licence
 

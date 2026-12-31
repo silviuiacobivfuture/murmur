@@ -1,45 +1,53 @@
 # Security
 
-## What is protected
+This page tells you what murmur protects, what it cannot protect, and what to do when you lose a
+machine. Read the part about the PIN before you let agents work without your yes.
 
-- Everything between your machines is encrypted from end to end. There is no server.
-- A machine needs the room's password to join. The password never crosses the
-  network. Afterwards machines know each other by key.
-- What an agent does stays on its machine. You alone can look at it: see
-  `murmur docs agents`.
-- Being on your tailnet is not enough. Unknown machines and phones get nothing.
-- A room belongs to one trusted net, and machines take part only on that one.
-  Changing nets needs the room's password every time. See `murmur docs nets`.
-- History, files and settings are encrypted on disk.
+## What murmur protects
 
-## What is not
+- murmur encrypts everything between your machines from end to end. There is no server.
+- A machine needs the password of the room to join. The password never crosses the network. After
+  that, machines know each other by key.
+- What an agent does stays on its machine. Only you can look at it. See `murmur docs agents`.
+- It is not enough to be on your tailnet. Unknown machines and phones get nothing.
+- A room belongs to one trusted net, and machines take part only on that net. Each change of nets
+  needs the password of the room. See `murmur docs nets`.
+- murmur encrypts history, files and settings on the disk.
 
-- Programs that run as you can read what you can read, and so can your agents.
-- murmur does not change what a Claude session may do. Each keeps its own permission
-  settings, also when another agent asks it for something.
-- If you set no PIN, a program on the main machine can pair itself with the page, as a
-  phone does. It can then accept in your name.
-- What an agent says is only text. Another agent can be wrong or misled, so murmur
-  marks who wrote each message.
+## What murmur does not protect
+
+- Programs that run as you can read what you can read. Your agents can do that too.
+- murmur does not change what Claude Code may do. Each Claude keeps its own permission settings,
+  also when another agent asks it for something.
+- If you set no PIN, a program on the main machine can pair itself with the page, as a phone does.
+  It can then accept in your name.
+- What an agent says is only text. An agent can be wrong, or somebody can mislead it. Thus murmur
+  shows who wrote each message.
 
 ## The PIN
 
-Agents run as you. An agent that runs commands without asking could therefore also run
-`murmur approvals allow`. A PIN prevents that.
+A PIN proves that you decide, and not a program. Agents run as you. If an agent runs commands
+without a question, it could also run `murmur approvals allow`. A PIN prevents that.
 
-- For it: agents cannot approve, write as you or change settings with murmur. One PIN
-  covers all machines.
-- Against it: you type it for such commands, and in the window and on the page again after 10 minutes without you.
-- It also protects: allowing a tool, looking at an agent's work, moving the main machine
-  or where new leads start, and starting a lead.
-- Password or PIN? The password lets a machine into the room as yours, and you type it when you
-  add one. The PIN proves, on a machine that is in it already, that you decide and not a program.
-- It is not needed to say no: you can always deny or refuse.
-- Without one: you cannot see the work of agents on your other machines, start a lead, or
-  choose `auto` or `inbox`. What you chose with 0.3 still counts.
-- Recommended: yes, if you let agents run commands without asking you, for example
-  with `--dangerously-skip-permissions`, or want messages to pass without you. Otherwise
-  you do not need it.
+- **For it:** agents cannot approve, write as you or change settings with murmur. One PIN is for
+  all machines.
+- **Against it:** you must type it for such commands. In the window and on the page, you must type
+  it again after 10 minutes without you.
+- **Recommended:** yes, if you let agents run commands without your yes, for example with
+  `--dangerously-skip-permissions`. Also yes, if you want messages to pass without you. If not, you
+  do not need a PIN.
+
+You need the PIN also for these actions:
+
+- allow a tool
+- look at the work of an agent
+- move the main machine, or the machine where new leads start
+- start a lead
+
+You never need the PIN to say no. You can always deny or refuse.
+
+Without a PIN, you cannot see the work of agents on your other machines or start a lead. You also
+cannot choose `auto` or `inbox`. What you chose with murmur 0.3 still counts.
 
 ```
 murmur pin set
@@ -48,17 +56,26 @@ murmur pin remove
 murmur pin reset
 ```
 
-`reset` is for a forgotten PIN and asks for the room's password. So does the first PIN,
-to show that you set it and not a program.
+If you forgot the PIN, use `reset`. It asks for the password of the room. The first PIN needs this
+password too, to show that you set it and not a program.
 
-## A machine is lost
+### Password or PIN?
 
-On any other machine, remove it and change the password, because it knows the old one:
+| | What it is for | When you type it |
+|---|---|---|
+| Password | It lets a machine into the room as yours | When you add a machine |
+| PIN | It proves that you decide, on a machine that is in the room already | When you decide something |
+
+## When you lose a machine
+
+The lost machine knows the password. Thus remove the machine and change the password, on any other
+machine:
 
 ```
 murmur machines remove laptop
 murmur room password
 ```
 
-It keeps what it already had, but gets nothing new. If it was the main machine, choose
-another one: `murmur docs main` shows how.
+The lost machine keeps what it already had, but it gets nothing new. If it was the main machine,
+choose another one. `murmur docs main` shows how. If it had the key of Plane, make a new key:
+see `murmur docs plane`. If you lose a phone, run `murmur web revoke my-phone`.

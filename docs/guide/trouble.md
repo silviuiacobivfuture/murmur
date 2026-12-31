@@ -1,24 +1,30 @@
 # When something does not work
 
-Open a terminal on the computer that has the problem, type this and press Enter:
+Start here when murmur does not do what you expect. The first command repairs most problems. The
+other parts of this page are for single problems.
+
+1. Open a terminal on the computer that has the problem.
+2. Type this and press Enter:
 
 ```
 murmur fix
 ```
 
-It checks everything and repairs what it can. It asks before each change; read the
-question and type `y`. At the end it lists what is left, on which computer, and what to
-type there. Run it again after that, until it says "Everything works."
+3. Read each question. To allow the change, type `y`.
+4. Do what the list at the end tells you, on the computer that it names.
+5. Run `murmur fix` again, until it shows "Everything works."
+
+`murmur fix` checks everything and repairs what it can. It asks before each change.
 
 - To open a terminal on a Mac: press Cmd+Space, type `terminal`, press Enter.
-- On Windows: press the Windows key, type `powershell`, press Enter.
-- On Linux: open the program called Terminal or Console.
-- "command not found": close the terminal and open a new one. If that does not help,
+- To open a terminal on Windows: press the Windows key, type `powershell`, press Enter.
+- To open a terminal on Linux: open the program with the name Terminal or Console.
+- If you see "command not found": close the terminal and open a new one. If that does not help,
   install murmur again. This keeps your rooms and settings.
 
-`murmur doctor` only looks, and shows every check.
+`murmur doctor` only looks, and shows every check. It changes nothing.
 
-Every error has a code, and `murmur explain` tells you more about it:
+Every error has a code. `murmur explain` tells you more about it:
 
 ```
 $ murmur explain tailnet.shields_up
@@ -32,108 +38,114 @@ What to do:
 
 ## There are no agents, or Claude does not know /murmur
 
-A machine shows no agent until you type /murmur in a Claude Code session on it.
+A machine shows no agent until you type `/murmur` in Claude Code on it.
 
-1. On that machine, run `murmur fix`. It adds murmur to Claude Code if needed.
+1. On that machine, run `murmur fix`. If necessary, it adds murmur to Claude Code.
 2. Close Claude Code and start it again with `claude`.
-3. Type /murmur in it. The agent now appears in `murmur status` and in the window.
+3. Type `/murmur` in it. The agent now appears in `murmur status` and in the window.
+
+If this does not help, put the plugin in again. Then do steps 2 and 3 again:
+
+```
+murmur plugin remove
+murmur plugin install
+```
 
 ## The machines do not see each other
 
-1. Run `tailscale status` on both. Both must be listed and online.
-   `murmur net` says whether they are on the room's net.
-2. Run `murmur fix` on both.
-3. Setup finds only machines of the same Tailscale user. For another one, give its
-   address: `murmur join --through <address>`.
-4. On a Mac, its own firewall can block murmur although Tailscale works.
-   `murmur fix` lets murmur through, and nothing else. It may be needed again
-   after an update.
+1. Run `tailscale status` on both machines. Both must be in the list and online.
+2. Run `murmur net` on both. It shows if they are on the net of the room.
+3. Run `murmur fix` on both.
+4. If the other machine has another Tailscale user, setup cannot find it. Give its address:
+   `murmur join --through <address>`.
+
+On a Mac, its own firewall can block murmur although Tailscale works. `murmur fix` lets murmur
+through, and nothing else. After an update, you may have to do this again.
 
 ## Each computer has its own room
 
-This happens when setup created a room on both. `murmur fix` notices it when a
-computer is alone in its room. Keep one room, here called `home`. On the computer
-that is not in it:
+This happens when setup created a room on both computers. `murmur fix` tells you when a computer is
+alone in its room. Keep one room, here with the name `home`. On the computer that is not in it:
 
 1. Run `murmur join home` and type the password of `home`.
-2. If you do not need the other room, here `spare`, any more, run
-   `murmur --room spare leave`. This deletes its history on this computer.
+2. If you do not need the other room any more, here `spare`, run `murmur --room spare leave`.
+   **This deletes the history of that room on this computer.**
 
 ## Tailscale is missing or not logged in
 
-Run `murmur setup`, or `murmur fix` if the machine is in a room already.
-Both offer to install Tailscale and to log in.
+Run `murmur setup`. If the machine is in a room already, run `murmur fix`. Both offer to install
+Tailscale and to log in.
 
-- The private server does not answer: open its address in a browser on this machine. A
-  warning there means that its certificate is wrong.
-- The login page shows a command: the person who runs the Headscale server must enter
-  it there.
-- "Tailscale does not allow this account to do that": on Linux, only root and one
-  account, its operator, may change networks. `sudo tailscale set --operator=$USER`
-  makes you the operator of the network in use. Programs that run as you, agents
-  included, can then change Tailscale too.
-- macOS shows no connection after the installation: open the Tailscale app, and allow
-  its system extension and VPN configuration.
-- `tailnet.unreadable` on a Mac: murmur up to 0.1.4 could not use the Tailscale app from
-  the background. Run `murmur update`.
+- **The private server does not answer:** open its address in a browser on this machine. If the
+  browser shows a warning, the certificate of the server is wrong.
+- **The login page shows a command:** the person who runs the Headscale server must type it there.
+- **"Tailscale does not allow this account to do that":** on Linux, only root and one account, the
+  operator, can change networks. `sudo tailscale set --operator=$USER` makes you the operator of
+  the network in use. Programs that run as you can then change Tailscale too, and so can agents.
+- **macOS shows no connection after the installation:** open the Tailscale app. Allow its system
+  extension and its VPN configuration.
+- **`tailnet.unreadable` on a Mac:** murmur up to 0.1.4 could not use the Tailscale app from the
+  background. Run `murmur update`.
 
 ## A message waits until a machine has another version
 
-The machines run different versions of murmur. `murmur machines` shows which one has
-what, and `murmur update --everywhere` updates all of yours. If that does not end it:
+The machines run different versions of murmur. `murmur machines` shows the version of each one.
+`murmur update --everywhere` updates all of yours. If messages still wait:
 
-- **A machine is away:** it updates when it is back. If it never will be, remove it:
+- **A machine is away:** it updates when it is back. If it never comes back, remove it with
   `murmur machines remove <machine>`.
-- **An update failed:** `murmur machines` says why. The old version goes on running
-  there. Run `murmur update` on it by hand.
-- **You went back to an older version on one machine:** go back on the others as well,
-  with `murmur update --version <version>` on each, or update that one again.
-- **"was never released":** one machine runs a version that you built yourself. Install
-  the same one on the others, or a released one on that machine.
+- **An update failed:** `murmur machines` shows the reason. The old version continues to run there.
+  Run `murmur update` on that machine by hand.
+- **You went back to an older version on one machine:** go back on the others too, with
+  `murmur update --version <version>` on each. Or update that one machine again.
+- **"was never released":** one machine runs a version that you built yourself. Install the same
+  version on the others, or install a released version on that machine.
 - **The machine belongs to somebody else:** ask them to run `murmur update`.
 
-What waits is kept all the time, also when murmur restarts.
+murmur keeps what waits, also when it restarts.
 
 ## The page does not open on my phone
 
 ```
-murmur web
+murmur web status
 ```
 
-It says whether the page is on, whether your phone is online in your tailnet, and
-whether it ever reached the page, with what to do in each case. If the phone is online
-and still cannot reach it:
+`murmur web` alone shows the same. It shows if the page is on, if your phone is online in your
+tailnet, and if the phone ever reached the page. It tells you what to do in each case. If the phone
+is online and still cannot reach the page:
 
 1. Switch Tailscale off and on again, first on the phone, then on the machine.
-2. Log out of Tailscale on the phone and in again, with the same user and server. An old
-   login can look connected and reach nothing.
-3. Let the phone through the machine's firewall. `murmur web` says which port.
+2. On the phone, log out of Tailscale. Log in again with the same user and server. An old login can
+   look connected but reach nothing.
+3. Let the phone through the firewall of the machine. `murmur web` shows the port.
 
-If the machine that served it is off, wait 2 minutes until another one stands in. Then
-`murmur main` says on any machine which one it is, and its address.
+If the machine that served the page is off, wait 2 minutes until another one stands in. Then run
+`murmur main` on any machine. It shows which machine serves the page, and its address.
 
 ## A request to move the main machine does nothing
 
-1. Run `murmur requests`. It says which machine still waits for your answer.
-2. Accept it there too, or once on the page or your phone.
-3. If the old main machine is off, only an answer on the page counts.
-4. After 10 minutes it is over. Ask again with `murmur main <machine>`.
+1. Run `murmur requests`. It shows which machine still waits for your answer.
+2. Accept the request there too, or accept it once on the page or your phone.
+3. If the old main machine is off, accept it on the page. No other answer counts then.
+4. If more than 10 minutes passed, ask again with `murmur main <machine>`.
 
 ## An agent does not react
 
-1. Does `murmur agents` list it? If not, type `/murmur` in that Claude session.
-2. Does `murmur approvals` show a message that waits for you?
-3. Is its policy `inbox`? Then it reads messages on its next turn only.
-4. Is it `offline`? Then its Claude is closed. Open the same Claude session again.
-5. Was murmur updated while it ran? Start a new Claude session.
+1. Run `murmur agents`. If the agent is not in the list, type `/murmur` in its Claude session.
+2. Run `murmur approvals`. If a message waits for you, allow or deny it.
+3. Look at the policy of the agent. With `inbox`, it reads messages only on its next turn.
+4. If the agent is `offline`, its Claude is closed. Open the same Claude session again.
+5. If murmur was updated while the agent ran, start a new Claude session.
 
 ## I see no notifications
 
-Run `murmur config` to see whether they are off, then `murmur doctor`. Requests always
-wait in `murmur approvals` too.
+1. Run `murmur config`. If notifications are off, run `murmur config set notifications simple`.
+2. Run `murmur doctor`.
+
+Requests always wait in `murmur approvals` too.
 
 ## Report a problem
 
-Open an issue at https://github.com/silviuiacobivfuture/murmur/issues with the error,
-what you did, and the output of `murmur doctor`. Remove names and addresses that you
-do not want to publish.
+Open an issue at https://github.com/silviuiacobivfuture/murmur/issues. Write the error, what you
+did, and the output of `murmur doctor`. **Remove names and addresses that you do not want to
+publish.**

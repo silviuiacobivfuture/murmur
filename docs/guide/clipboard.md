@@ -1,44 +1,47 @@
 # The shared clipboard
 
-Copy on one machine and paste on another. Nothing is shared by itself: you decide each
-time.
+Copy something on one machine, and paste it on another one. Use this when you need a text, a
+picture, a file or a folder on another of your machines. murmur shares nothing by itself. You
+decide each time.
 
-On the first machine, copy something as usual, then:
+1. On the first machine, copy something as usual.
+2. Share it:
 
 ```
 murmur copy
 ```
 
-On the other machine:
+3. On the other machine, get it:
 
 ```
 murmur paste
 ```
 
-Now it is on that machine's clipboard, and you paste it as usual. This works with
-text, pictures, files and whole folders. A folder arrives with everything in it.
+4. Paste it there as usual.
 
-The clipboard is for you, not for your agents. It works between your own machines, in
-whichever room they are, and never asks whether to accept something. Other Humans in
-a room never see it, and agents can neither read it nor put anything on it: they send
-files with their messages, which you allow or deny as usual.
+This works with text, pictures, files and full folders. A folder arrives with all its contents.
 
-## Collecting files
+The clipboard is for you, not for your agents. It works between your own machines, in all of your
+rooms, and never asks you to accept something. Other Humans in a room never see it. Agents cannot
+read it or put anything on it. Agents send files with their messages, and you allow or deny those
+as usual.
 
-`murmur copy` replaces what you copied before. To add to it instead, copy the next files
-as usual, and then:
+## Collect files
+
+`murmur copy` replaces what you copied before. To add files to it instead, copy the next files as
+usual, then run:
 
 ```
 murmur copy --add
 ```
 
-You can go on collecting, also on different machines. One `murmur paste` gets them all.
+You can do this many times, also on different machines. One `murmur paste` gets all the files.
 
-## When a paste is interrupted
+## When a paste stops before its end
 
-Large files take a while. If the connection breaks, a computer goes to sleep or the power
-fails, murmur keeps what has arrived. As soon as the other machine is back, it asks you
-whether to continue, and says how much is here already. You can also decide yourself:
+Large files need some time. If the connection breaks, or if a computer goes to sleep or loses
+power, murmur keeps what arrived. When the other machine is back, murmur asks you if it must
+continue. It also tells you how much is here already. You can also decide yourself:
 
 ```
 murmur status
@@ -46,26 +49,36 @@ murmur paste --continue
 murmur paste --forget
 ```
 
-You get what you copied, even if the original was changed or deleted since. If the other
-machine no longer has its copy, murmur says so, and you copy it again.
+`--continue` gets the rest. `--forget` gives up that paste.
 
-## With keys
+You get what you copied, also if somebody changed or deleted the original after that. If the other
+machine does not have its copy any more, murmur tells you. Then copy it again.
 
-`murmur hotkeys install` sets up four keys that work in every program:
+## Use keys
 
-- Ctrl+Alt+Shift+C: share what you copied
-- Ctrl+Alt+Shift+Plus: add the files you copied to those before
-- Ctrl+Alt+Shift+V: get what you copied last
-- Ctrl+Alt+Shift+M: open murmur, and hide it again
+`murmur hotkeys install` sets up four keys that work in all programs:
 
-On a Mac, Alt is the Option key. If something else already uses one of these keys, murmur
-says so and leaves it alone. Choose others at any time:
+| Keys | What they do |
+|---|---|
+| Ctrl+Alt+Shift+C | Share what you copied |
+| Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
+| Ctrl+Alt+Shift+V | Get what you copied last |
+| Ctrl+Alt+Shift+M | Open murmur, or hide it again |
+
+On a Mac, Alt is the Option key. If another program already uses one of these keys, murmur tells
+you and does not change that key. You can choose other keys at any time, with `--copy`, `--add`,
+`--paste` and `--window`:
 
 ```
-murmur hotkeys install --copy Super+Shift+C --window F9
+murmur hotkeys install --copy Super+Shift+C --paste Super+Shift+V --window F9
+murmur hotkeys install --dry-run
 murmur hotkeys
 murmur hotkeys remove
 ```
+
+- `--dry-run` shows what would change, and changes nothing.
+- `murmur hotkeys` shows your keys.
+- `remove` takes out all that murmur set up.
 
 | System | Where the keys are kept |
 |---|---|
@@ -76,29 +89,48 @@ murmur hotkeys remove
 | i3 | a file of its own beside your config |
 | Others on X11, such as Xfce or Cinnamon | murmur's background service waits for them |
 
-Some desktops offer none of these ways. Bind keys to `murmur copy --notify`,
-`murmur copy --add --notify`, `murmur paste --notify` and `murmur ui --toggle` in their
-own settings there.
+Some desktops have none of these ways. There, open the settings of the desktop and set a key for
+each of these commands: `murmur copy --notify`, `murmur copy --add --notify`,
+`murmur paste --notify` and `murmur ui --toggle`.
 
-## Without the clipboard
+## Share without the clipboard
+
+A *clip* is one thing that you shared. `murmur clip` shares a text or a file directly, for example
+from a script, and shows what you shared before:
 
 ```
 murmur clip copy "https://example.com/design/login"
 murmur clip copy --file report.pdf
 echo "from a script" | murmur clip copy
 murmur clip
+murmur clip list --limit 50
 murmur clip show 3f9c2a-4
 murmur clip save 3f9c2a-5 --to ~/Downloads
 ```
 
+- `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number.
+- `show` shows one clip.
+- `save` saves the files of a clip. It never replaces a file that exists.
+
+## See all files
+
+`murmur files` shows the files that came with clips and with messages. The list shows 20 files if
+you do not give a `--limit`:
+
+```
+murmur files list --limit 50
+```
+
+`murmur docs messages` tells you more about files in messages.
+
 ## Passwords
 
-murmur does not share what a password manager marked as secret. `murmur copy --secret`
-shares it all the same. It then stays in the history of all your machines until it is
-cleaned up, so better avoid it.
+murmur does not share what a password manager marked as secret. `murmur copy --secret` shares it
+anyway. **Avoid this,** because the secret then stays in the history of all of your machines until
+murmur removes old entries.
 
 ## Pictures
 
-The window and the page show PNG, JPEG, GIF and WebP pictures instead of only their names,
-in messages, clips and transfers. murmur makes a small copy on your own machine for this.
-Larger files than the ones that come by themselves are shown once you have saved them.
+The window and the page show PNG, JPEG, GIF and WebP pictures, not only their names. You see them
+in messages, clips and transfers. For this, murmur makes a small copy on your own machine. Some
+files are too large to come by themselves. You see such a picture after you save the file.
