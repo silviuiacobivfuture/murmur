@@ -93,7 +93,8 @@ Plan     a77c02de  ✓ done     9m   Plan the new table   The plan has three ste
   list after 30 minutes.
 - Only your own machines get this. Other people in the room do not see it.
 
-You can write to a subagent while it works. See `murmur docs messages`.
+You can write to a subagent while it works. See `murmur docs messages`. In the window and on the page,
+open the agent and then "Subagents".
 
 ## What others see
 
@@ -117,6 +118,9 @@ their results.
 
 You can start a new agent without going to its machine. A terminal window opens there, Claude
 starts in it, and joins the room by itself. You do not type `/murmur`.
+
+In the window and on the page, also on your phone, open "Agents" and press "New agent". The same in
+a terminal:
 
 First, allow it once for each machine. murmur shows what this allows, and asks for the PIN. From
 another machine, it also asks for the password of the room the first time:

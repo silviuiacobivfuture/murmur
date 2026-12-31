@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    extra, herdr, inside, machines, more,
+    agents, extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -162,6 +162,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &inside::SERVED,
         &machines::SERVED,
         &extra::SERVED,
+        &agents::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -189,7 +190,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 14] = [
+static LASTING: [(&str, Part); 15] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -204,6 +205,10 @@ static LASTING: [(&str, Part); 14] = [
     (
         "/tasks.js",
         Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
+    ),
+    (
+        "/agents.js",
+        Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
     (
@@ -265,6 +270,7 @@ fn whole(path: &str) -> Option<Response> {
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
+        "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),

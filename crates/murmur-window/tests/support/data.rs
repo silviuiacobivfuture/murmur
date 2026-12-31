@@ -188,6 +188,7 @@ pub fn empty() -> State {
         defaults: super::defaults::Kept::default(),
         rounds: 0,
         routing: Default::default(),
+        starting: super::starts::Starting::on("desk"),
     }
 }
 

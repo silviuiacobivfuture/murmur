@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request, StartAsk};
 
 use crate::{
     action::Action,
@@ -53,6 +53,7 @@ impl App {
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
+                | Request::Start(StartAsk::Allow { .. })
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
@@ -197,6 +198,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Starting(starting) => {
+                let Some(rest) = self.start_refused(starting, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             _ => {}
         }
         // This one names the room itself.
@@ -287,6 +294,11 @@ impl App {
             }
             Action::Router(routing) => {
                 if !self.routed(routing, reply) {
+                    return;
+                }
+            }
+            Action::Starting(starting) => {
+                if !self.started(starting, reply) {
                     return;
                 }
             }

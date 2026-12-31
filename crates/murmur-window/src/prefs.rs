@@ -46,6 +46,8 @@ pub struct Prefs {
     pub at: Option<At>,
     /// Whether keys of one letter do something, if the Human chose.
     pub letters: Option<bool>,
+    /// Whether the list of agents is by project instead of by machine.
+    pub by_project: bool,
 }
 
 /// How the window is laid out.
@@ -102,6 +104,7 @@ mod tests {
             folder: Some("/tmp/x".into()),
             at: Some(At::Middle),
             letters: Some(false),
+            by_project: true,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(Some(&path)), prefs);

@@ -113,3 +113,29 @@ a.button { text-decoration: none; }
   .task-acts { flex: none; padding: var(--s2) 0; }
   .task-acts > .button:not(.only) { flex: 1; }
 }
+
+/* Starting an agent, and the tree of its subagents. */
+.start-form { display: flex; flex-direction: column; gap: var(--s4); }
+.start-form > *, .folders > * { flex: none; }
+.start-form .folder { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+.happens { gap: var(--s1); }
+.happens .icon, .state-note > .icon { margin-top: 3px; }
+.start-window input { margin-top: 5px; }
+.start-fold > .icon { width: 16px; height: 16px; flex: none; }
+.start-more { margin-top: var(--s2); display: flex; flex-direction: column; gap: var(--s3); padding-left: 28px; }
+.step > .icon { width: 24px; }
+.start-fold > .icon { transition: transform .12s; }
+.start-fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.wish { gap: var(--s1); padding: var(--s2) 0; }
+.wish > .line { gap: 12px; }
+.wish-ends { padding-left: 30px; }
+.start-row { min-height: 56px; }
+.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.told + .told { margin-top: var(--s2); }
+.tree { list-style: none; margin-left: 9px; }
+.tree-root .icon { position: relative; }
+.tree > li { position: relative; padding: 0 0 0 26px; }
+.tree > li::before { content: ""; position: absolute; left: 0; top: -6px; width: 16px; height: 28px; border: solid var(--faint); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 8px; }
+.tree > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 0; border-left: 1.5px solid var(--faint); }
+.tree .row { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; min-height: 56px; }
+.tree .row > .icon { margin-top: 2px; }

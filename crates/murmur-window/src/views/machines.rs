@@ -188,7 +188,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
 fn agent_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
-    let state = look::agent(agent.status, machine.online);
+    let state = look::agent_of(machine, agent);
     let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
     let named = Some(agent.name.to_string()).filter(|name| *name != title);
     let about: Vec<_> = named.into_iter().chain([state.word.to_string()]).collect();

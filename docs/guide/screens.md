@@ -91,18 +91,52 @@ Enter. It finds:
 
 An action shows its key, if it has one. The search shows only the actions that you can do now.
 
+## Your agents
+
+"Agents" shows each agent with its state: it works, waits for you, stopped or is not there. Choose
+"By machine" or "By project" at the top. The second one is there when the room has projects.
+
+### Start a new one
+
+Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
+
+1. Choose the machine. If it does not let murmur start agents yet, you can allow it here.
+2. Choose the folder: a recent one, another one, or a new one.
+3. Look at the name. Roles, project and model are optional.
+4. Press "Start agent". murmur first says what will happen.
+
+murmur then shows each step until the agent is in the room. If it stops, you see why, and what to
+do. You can close this, and find the start again in "Agents".
+
+On a machine of another Human, you write what the agent is for, and they decide. Their question is on
+their Home and in their "Agents". It goes away after 24 hours. murmur does not tell you if they said
+no.
+
 ## One agent
 
-Open an agent to see three parts:
+Open an agent to see four parts:
 
 - **Work:** what it does now.
+- **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
-- **About:** its roles, project and task, its machine and folder, and since when it works. It also
-  shows who reaches the agent without your yes, and why. You can change the roles, the project and
-  that setting here.
+- **About:** what it does now, its roles and project, and its machine and folder. It also shows who
+  reaches the agent without your yes, and why. You can change the roles, the project and that
+  setting here.
 
 The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
-conversation with it, or remove it from the room.
+conversation with it, or remove it from the room. For an agent that murmur started, they also have
+"Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
+
+### Its subagents
+
+"Subagents" shows them as a small tree below their agent. Those that work are first. Each line has
+the task, how long it takes, and the last tool. One that ended stays for 30 minutes, with how it
+ended and its last words.
+
+Open one to see all that it did, and to write to it:
+
+- **It works:** it gets your message after its next tool.
+- **It ended:** the message goes through its agent, which can wake it.
 
 ## Without the mouse
 

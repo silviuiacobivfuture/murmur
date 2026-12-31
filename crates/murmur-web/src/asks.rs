@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply, Request,
-    RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk,
+    RoomAsk, RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -25,9 +25,22 @@ const CHOOSING: Duration = Duration::from_secs(55);
 /// Claude writes a text, perhaps on another machine, which gives up first.
 const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 
+/// Another machine may have to look first, for which the daemon waits a minute.
+const STARTING: Duration = Duration::from_secs(70);
+
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 9] = [
-    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route", "context",
+pub(crate) const GROUPS: [&str; 11] = [
+    "room",
+    "change",
+    "task",
+    "plane",
+    "arrange",
+    "updates",
+    "defaults",
+    "route",
+    "context",
+    "start",
+    "subagents",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -38,6 +51,17 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         | Request::Task(TaskAsk::Act { from, .. })
         | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {
             *from = Sender::User
+        }
+        Request::Start(StartAsk::Wish { from, .. }) => *from = Sender::User,
+        // Only programs that murmur started, and hooks in a Claude, ask for these.
+        Request::Start(
+            StartAsk::Desktop { .. }
+            | StartAsk::Opened { .. }
+            | StartAsk::Take { .. }
+            | StartAsk::Ran { .. },
+        )
+        | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. }) => {
+            return Err(WebError::NotOffered);
         }
         _ => {}
     }
@@ -61,6 +85,8 @@ pub(crate) async fn handle(
         "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
         "context" => read::<ContextAsk>(body, Request::Context),
         "route" => read::<RouteAsk>(body, Request::Route),
+        "start" => read::<StartAsk>(body, Request::Start),
+        "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         _ => Err(WebError::NotOffered),
     }?;
     if request.rule().manages {
@@ -78,10 +104,12 @@ pub(crate) async fn handle(
             owners.check_page(daemon, &status, paired).await?;
             owners.ask(daemon, &request).await?
         }
+        Request::Start(_) => owners.ask_within(daemon, &request, STARTING).await?,
         _ => owners.ask(daemon, &request).await?,
     };
     match reply {
         Reply::Done => Ok(done()),
+        Reply::Sent { messages } => json(&messages),
         reply @ (Reply::ChangeWaits { .. }
         | Reply::Outcome(_)
         | Reply::Why(_)
@@ -96,6 +124,7 @@ pub(crate) async fn handle(
         | Reply::Release { .. }
         | Reply::Context(_)
         | Reply::Routed(_)
+        | Reply::Start(_)
         | Reply::Router { .. }) => json(&reply),
         _ => Err(unexpected()),
     }

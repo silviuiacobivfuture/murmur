@@ -63,7 +63,7 @@ const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(pag
 const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'inside', 'machines', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'inside', 'machines', 'extra', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });

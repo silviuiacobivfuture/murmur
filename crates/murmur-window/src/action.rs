@@ -11,6 +11,7 @@ use crate::{
     model::Model,
     outbox::Change,
     router::Routing,
+    starting::Starting,
     text,
     views::{humans::invited, updates},
 };
@@ -97,6 +98,8 @@ pub enum Action {
     Manage(Box<Manage>),
     /// A message for which murmur finds the agent.
     Router(Routing),
+    /// Agents that start or stop, and words for a subagent.
+    Starting(Starting),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -166,6 +169,7 @@ impl Action {
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
+            Self::Starting(starting) => starting.failed(),
         }
     }
 
@@ -263,6 +267,7 @@ impl Action {
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
+            Self::Starting(starting) => starting.succeeded(),
         }
     }
 }

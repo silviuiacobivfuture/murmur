@@ -15,6 +15,7 @@ pub mod nets;
 pub mod people;
 mod phones;
 pub mod router;
+pub mod starts;
 pub mod steering;
 pub mod twins;
 pub mod work;
@@ -51,6 +52,7 @@ pub struct World {
     /// The password and the PIN that new rooms can take.
     pub defaults: (Option<Secret>, Option<Secret>),
     pub router: router::Router,
+    pub starting: starts::Starting,
 }
 
 pub struct Daemon {
@@ -182,6 +184,10 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Route(ask) => {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
+        }
+        Request::Start(_) | Request::Subagents(_) => {
+            world.asked.push(request.clone());
+            return starts::answer(&mut world.starting, &mut world.status, request);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
@@ -348,7 +354,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
     Reply::Done
 }
 
-/// A server on a free local port, with its own daemon and folder.
+/// A server on a free local port, with its own daemon.
 pub struct Setup {
     pub daemon: Daemon,
     pub server: Server,

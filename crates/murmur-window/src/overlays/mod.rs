@@ -15,6 +15,12 @@ pub mod limits;
 pub mod members;
 pub mod name;
 pub mod net;
+pub mod new_agent;
+mod new_agent_allow;
+mod new_agent_asks;
+mod new_agent_folders;
+mod new_agent_form;
+mod new_agent_goes;
 pub mod pair;
 pub mod pin;
 pub mod problem;
@@ -49,6 +55,7 @@ pub enum Overlay {
     Files(files::FilePicker),
     Router(router::Unaddressed),
     Task(Box<task::TaskSheet>),
+    NewAgent(Box<new_agent::NewAgent>),
     /// Plane, with what the sheet keeps.
     Disconnect(kit::Asking),
     Rename(rename::Rename),
@@ -93,6 +100,9 @@ impl Overlay {
     }
 
     fn holds_secret(&self) -> bool {
+        if let Self::NewAgent(sheet) = self {
+            return sheet.asks_secret();
+        }
         matches!(
             self,
             Self::Pin(_)
@@ -237,6 +247,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Router(message) => message.show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::NewAgent(sheet) => sheet.show(app, ui),
         Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),

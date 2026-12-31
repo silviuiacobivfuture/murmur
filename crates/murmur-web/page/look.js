@@ -16,6 +16,8 @@ const LOOKS = {
   agent: {
     working: ['LIGHTNING', 'Working', 'agent'],
     idle: ['CHECK_CIRCLE', 'Idle', 'plain'],
+    // Its last turn ended by an error, so it waits for somebody.
+    stopped: ['WARNING', 'Stopped by an error', 'warn'],
     offline: ['CIRCLE_DASHED', 'Offline', 'plain'],
     unreachable: ['WIFI_SLASH', 'Unreachable', 'plain'],
   },
@@ -57,7 +59,10 @@ function deliveryOf({ state: got, to }) {
 }
 
 // An agent on an unreachable machine is never shown as online.
-const agentLook = (machine, agent) => look('agent', machine.online ? agent.status : 'unreachable');
+function agentLook(machine, agent) {
+  const turn = machine.online && agent.status === 'idle' && machine.facts && (machine.facts.turns || {})[agent.name];
+  return look('agent', turn && turn.end && turn.end.error ? 'stopped' : machine.online ? agent.status : 'unreachable');
+}
 
 const SOURCES = { agent: 'set for this agent', room: 'set for the room', machine: 'set for its machine', default: 'the default' };
 

@@ -386,6 +386,7 @@ pub fn world() -> World {
         work: super::work::Work::default(),
         defaults: (None, None),
         router: Default::default(),
+        starting: super::starts::Starting::on("station"),
     }
 }
 

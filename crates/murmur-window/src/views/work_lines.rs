@@ -79,6 +79,8 @@ pub enum What {
         is_button: bool,
     },
     Talk(usize),
+    /// What the Human wrote to a subagent.
+    Told(super::subagent::Told),
     Prompt(usize),
 }
 
