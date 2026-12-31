@@ -210,7 +210,7 @@ in the window and on the page. All flows are in
 
 ### Start an agent on another machine
 
-You need not go there. Allow it once, with the PIN. Then a terminal window opens on that machine, and
+You need not go there. Allow it once, with the PIN and the password of the room. Then a terminal window opens on that machine, and
 its Claude joins the room by itself:
 
 ```

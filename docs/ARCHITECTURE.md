@@ -105,8 +105,8 @@ daemon of the machine that is to be opened decides everything itself (`crates/mu
    answer has the user, the port and the host keys, so the first contact is verified already.
 2. The client tries the Human's own setup with `BatchMode`: first with those host keys, then with
    the Human's own `known_hosts`, which also knows a server such as that of Tailscale.
-3. If that fails, the client makes an ed25519 key in memory. The PIN goes with the public key to
-   the target, over the encrypted link. The target checks it, and adds one line to `authorized_keys`:
+3. If that fails, the client makes an ed25519 key in memory, and sends the public key with a proof
+   of the PIN. The target checks it (see "Who decides"), and adds one line to `authorized_keys`:
    `restrict,pty,from="<address>",expiry-time="<60 s>"`.
 4. The system's `ssh` gets its signature from a small agent in the client. It signs one login, for
    this user and key, and nothing else.
@@ -124,7 +124,7 @@ It always counts as one that allows more, so a yes always needs the PIN, and no 
 
 The target runs the command itself. No key and no SSH server take part, so there is nothing to use
 twice. This is stricter than a forced command in `authorized_keys`. Before the yes is written into
-the log, the machine where the Human answers sends the ID and the PIN to the target. The target
+the log, the machine where the Human answers sends the ID with a proof of the PIN. The target
 checks that the request is in its own log and has no answer, and that the user is the same one. Then
 it waits 12 seconds for the yes. A request with an answer is never prepared again, so a yes counts
 once. The shell gets exactly the text that was shown, without input or a terminal. All that it
@@ -135,9 +135,46 @@ An open shell for an agent does not exist. A yes for a shell is a yes for comman
 
 ### Who decides
 
-`ssh/proof.rs` alone says whether the Human is behind a request. Today this is the PIN. If that changes,
-nothing else in the module does. To carry the PIN to the target, the daemon keeps it in memory for as
-long as a client is unlocked.
+`human.rs` alone says whether the Human is behind a request that opens a machine, for SSH and for
+starting agents. Today the PIN shows it. If that changes, nothing else does.
+
+The machine that is opened believes nothing that another one merely says. A stolen machine is a
+member until the Human removes it, and it can change the PIN and the password of the room for all.
+So each machine keeps three things for itself, and takes none of them from a peer message:
+
+- **The password that was proven on it.** It is set when the room is made there, when the machine
+  joins with it, and when it is changed there by somebody who showed the PIN or the old one. Another
+  machine can replace it only with a proof of the old one. A room from before this takes the shared
+  one, once. A machine that joined with an invitation has none.
+- **The yes**, for each room and each of the two areas.
+- **The PIN with which the Human said yes**, and how often this machine had been removed.
+
+| What | What the Human shows |
+|---|---|
+| A yes on the machine itself | The PIN |
+| The first yes from another machine | The PIN and the password |
+| A yes after the PIN changed, from another machine | The PIN, and the old PIN or the password |
+| Each connection, command and start | The PIN |
+| The end of a yes | Nothing |
+
+If the room has another PIN than the yes, both areas pause. If somebody changes the PIN on the
+machine itself, the yes there goes on.
+
+Any program can make a room with a PIN of its own. So each room on the machine that has a PIN must
+agree within 10 minutes. The yes is written only to those, and counts only in them. A room that comes
+later has none. A machine that was removed and came back has none either. The folders for agents end
+with the last yes.
+
+**The proof.** The target never learns the PIN or the password. Both sides run the exchange of
+`murmur-pair` (OPAQUE), bound to the room, both machines, the connection and the hash of the exact
+request (`human/far.rs`, `PeerAsk::Proven`). So a proof is good for one request on one connection.
+The target needs a verifier of the PIN. The machine where the Human says yes makes it and sends it
+with the yes. The target keeps it only for this. The shared hash of the PIN stays as it was.
+
+The target counts an attempt before it answers. The PIN for SSH, the PIN for starts and the password
+have a counter each, and only the right secret resets its own. While the PIN of now is another one,
+the PIN from before is the only one that is counted there. The Human at the target has another
+counter, so nobody can lock them out.
 
 ### Threats
 
@@ -147,16 +184,21 @@ long as a client is unlocked.
 | An agent hides a part of a command | Control characters and invisible ones are refused. Line breaks, tabs and long spaces are shown as signs, other scripts as a warning |
 | Somebody changes the request after it was shown | The yes names what was seen. Entries are signed, and the target reads its own copy |
 | A stolen machine that is still a member | It cannot open anything without the PIN. The target counts wrong ones, apart from those of the Human there |
-| It sets a new PIN | The target pauses until somebody shows the old one, or the new one at the target itself |
+| It sets a new PIN, or a new password | Where there was a yes, it pauses. Where there was none, the first one needs the password that was proven there |
+| The target itself was stolen | It gets a proof, and not the PIN or the password |
 | A copied line or key | The key is only in memory. The line counts from one address, for 60 seconds |
 | Another server at that address | The host key is another one, so `ssh` ends before the login |
 | Another Human in the room | Their machines refuse, and this one refuses them |
 
 What stays open:
 
-- A stolen machine has the hash of the PIN. A short PIN can be found from it. Remove the machine at once.
-- A machine that knows the password of the room, and where no SSH was allowed before, can set its own
-  PIN and allow it. The Human sees the changed PIN, because their own does not work any more.
+- A program of the same user on the target itself can do there what the Human can do. It can change
+  murmur and its files. murmur protects one machine from another, and not a machine from itself.
+- Each machine of the room has the hash of the PIN, and one with a yes has the verifier too. A short
+  PIN can be found from either, without asking anybody. With it, a stolen machine opens each machine
+  that has a yes. Remove a lost machine at once. A long PIN helps.
+- The verifier of the password is on each machine of the Human too. A weak password can be guessed
+  from it in the same way, only much slower.
 - A program that watches the Human's keyboard gets the PIN. murmur cannot stop programs of the same user.
 - An agent can use the Human's own SSH keys without murmur. What helps: a passphrase with `ssh-add -c`, a
   hardware key, or no permanent keys.
@@ -176,7 +218,7 @@ For the phone, and for machines without a desktop:
 - The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
   page talks to the main machine, and that one to the target over the existing link, with a stream of
   its own.
-- Each terminal needs the PIN when it opens, checked by the target through `ssh/proof.rs`, and the
+- Each terminal needs the PIN when it opens, checked by the target through `human.rs`, and the
   same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
 - Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
   ends one minute after the page is gone, and at the latest after 8 hours.
@@ -404,7 +446,7 @@ The Human starts an agent on any own machine from any other one, in a terminal w
 new lead, an agent that comes back, and a window for one in the background go the same way
 (`start/`, `StartAsk`).
 
-    client -- StartAsk::New --> daemon -- PeerAsk::Start --> daemon of the machine
+    client -- StartAsk::New --> daemon -- PeerAsk::Proven -> daemon of the machine
                                                              | checks, makes ID and key
                              murmur desktop <-- Open{id} ----+
                              | opens a terminal: murmur started ID
@@ -436,10 +478,11 @@ murmur. What guards it:
 
 | Threat | What stops it |
 |---|---|
-| An agent or program starts Claudes | Each request needs proof that the Human decides (`start/consent.rs`), and a room without a PIN starts nothing |
-| Somebody finds a machine unlocked in the room | That machine still needs a yes of its own, once, with the PIN |
-| A machine gives that yes in the Human's name | The machine that allows it looks at the PIN itself, with its own limit for wrong ones |
-| A program makes a room with a PIN of its own | Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
+| An agent or program starts Claudes | Each request needs proof that the Human decides (`human.rs`), and a room without a PIN starts nothing |
+| Another machine says that the PIN was given | The machine that starts it checks a proof of the PIN itself, for each request, with its own limit for wrong ones. The log starts nothing |
+| It gives the yes in the Human's name, or changes the PIN | As for SSH: see "Who decides" |
+| A program makes a room with a PIN of its own | The yes does not count there. Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
+| Folders of an old yes come back | They end with the last yes |
 | Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
 | A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
 | A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
@@ -449,9 +492,9 @@ murmur. What guards it:
 
 **Limits.** Programs of the Human's own account can read the environment of the new Claude, and
 can take its start before the window does. They then join in its place, as an agent that can do no
-more than they could before. A machine of the Human with a changed murmur can say that the PIN was
-given, and start agents where that is allowed: the machine that starts them believes its own
-Human's machines, as with every other decision. It cannot give the yes for a machine that way.
+more than they could before. What stays open for SSH
+stays open here too: a program on the machine itself, and a short PIN that somebody guesses from its
+hash.
 
 ## When machines come and go
 

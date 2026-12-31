@@ -108,7 +108,8 @@ their results.
 You can start a new agent without going to its machine. A terminal window opens there, Claude
 starts in it, and joins the room by itself. You do not type `/murmur`.
 
-First, allow it once for each machine. murmur shows what this allows, and asks for the PIN:
+First, allow it once for each machine. murmur shows what this allows, and asks for the PIN. From
+another machine, it also asks for the password of the room the first time:
 
 ```
 murmur agents allow-start on --on laptop --folder ~/code
@@ -140,7 +141,8 @@ Good to know:
 - To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
   murmur find one.
 - To allow every folder, use `--any-folder`. To take the permission back, use
-  `murmur agents allow-start off --on laptop`.
+  `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
+- If the PIN changes, murmur pauses the permission. `murmur docs security` tells you what to type.
 
 Stop such an agent, start it again in its old conversation, or bring one from the background into a
 window:

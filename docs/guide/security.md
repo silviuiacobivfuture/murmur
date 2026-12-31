@@ -66,7 +66,7 @@ password too, to show that you set it and not a program.
 
 | | What it is for | When you type it |
 |---|---|---|
-| Password | It lets a machine into the room as yours | When you add a machine |
+| Password | It lets a machine into the room as yours. It also shows other machines that a new PIN is really yours | When you add a machine, and when you open a machine to your others for the first time |
 | PIN | It proves that you decide, on a machine that is in the room already | When you decide something |
 
 ## Starting agents on your machines
@@ -74,31 +74,52 @@ password too, to show that you set it and not a program.
 You can let murmur start Claude on a machine. This is the widest permission in murmur, because a
 started Claude has your rights on that computer.
 
-- It is off until you allow it, once for each machine, with the PIN.
-- Each start needs the PIN too. An agent cannot start another agent.
+- It is off until you allow it, once for each machine.
+- Each start needs the PIN. The machine that starts the agent checks it. An agent cannot start
+  another agent.
 - Agents start only in folders that you allowed, or where your agents worked before. Every folder
   is a choice of its own.
 - Claude Code still asks before it uses a tool, as your settings say.
 - Other people in the room can only ask you.
 
-If you lose a machine, remove it at once: until then, it can start agents where you allowed it.
-To take a permission back:
+To take a permission back, which also removes the folders that you allowed:
 
 ```
 murmur agents allow-start off --on laptop
 ```
 
+## What you type to open a machine
+
+This is for SSH and for starting agents. The machine that you open checks everything itself. It
+never gets your PIN or your password, only a proof that you know them.
+
+| What you do | What you type |
+|---|---|
+| Allow it on the machine itself | The PIN |
+| Allow it from another machine, for the first time | The PIN, then the password of the room |
+| Allow it again after the PIN changed, from another machine | The PIN, then the old PIN or the password |
+| Connect, start an agent, or say yes to a command | The PIN |
+| Take it back | Nothing |
+
+- If the PIN changes, your other machines pause both permissions until you allow them again. A
+  machine that somebody took could have changed the PIN.
+- If you have several rooms with a PIN on a machine, allow it in each of them within 10 minutes. A
+  room that you make or enter later does not get the permission.
+- If you removed a machine and it came back, allow it again.
+- A machine that joined with an invitation does not know the password. Allow it there.
+
 ## When you lose a machine
 
-The lost machine knows the password. Thus remove the machine and change the password, on any other
-machine:
+Somebody who has the machine can try to guess the password and a short PIN from its files. Thus
+remove the machine and change the password, on any other machine:
 
 ```
 murmur machines remove laptop
 murmur room password
 ```
 
-Do this at once. If you allowed SSH, somebody who has the machine can try to guess a short PIN.
+Do this at once, and change the PIN too. With the right PIN, a lost machine can open each machine
+where you allowed SSH, and start agents where you allowed that. A long PIN gives you more time.
 
 The lost machine keeps what it already had, but it gets nothing new. If it was the main machine,
 choose another one. `murmur docs main` shows how. If it had the key of Plane, make a new key:

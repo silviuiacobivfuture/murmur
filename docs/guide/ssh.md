@@ -43,12 +43,17 @@ murmur ssh laptop --check
 murmur ssh laptop --forbid
 ```
 
-- `--allow` lets murmur open the machine. If its SSH server uses another port, add `--port 2222`.
+- `--allow` lets murmur open the machine. The first time, it asks for the PIN and for the password of
+  the room. On the machine itself, the PIN is enough. If its SSH server uses another port, add
+  `--port 2222`.
 - `--check` shows the server, the user and what is missing. It changes nothing.
 - `--forbid` ends it. This does not need the PIN. Connections that are open stay open.
 
 If the PIN of the room changes, murmur pauses this. To continue, run `--allow` again and give the
-old PIN too. On the machine itself, the new PIN is enough.
+old PIN or the password too. On the machine itself, the new PIN is enough.
+
+If the machine has other rooms with a PIN, allow it in each of them within 10 minutes. The other
+machine checks what you type, and never learns it. See `murmur docs security`.
 
 ## What murmur changes on the other machine
 
