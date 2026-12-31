@@ -3,6 +3,7 @@
 //! same words in `changes.js`.
 
 pub mod run;
+mod typed;
 
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy, PolicySource};
@@ -69,16 +70,11 @@ pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
     }
 }
 
-/// A command after `/murmur` in a Claude. All of it is on its card, so one click allows it.
-fn is_typed(info: &ChangeInfo) -> bool {
-    matches!(info.change, Some(Change::Typed { .. }))
-}
-
 /// Such as "api on desk asks for a change".
 pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
     match (wisher_of(info), &info.by) {
-        (Some(who), _) if is_typed(info) => format!("Typed in {}", app.words_in(room, &who)),
-        _ if is_typed(info) => format!("Typed in a Claude on {}", info.machine),
+        (Some(who), _) if typed::is_typed(info) => format!("Typed in {}", app.words_in(room, &who)),
+        _ if typed::is_typed(info) => format!("Typed in a Claude on {}", info.machine),
         (Some(who), _) => format!("{} {}", app.words_in(room, &who), run::wish(info)),
         (_, Author::Human) => "You asked for a change".into(),
         _ => format!("Somebody on {} asks for a change", info.machine),
@@ -238,11 +234,7 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
         }
         Change::Typed {
             machine, command, ..
-        } => Facts {
-            // All of it, since one click allows it.
-            command: Some(text::clean(command)),
-            ..Facts::new("Runs once on", None, machine.to_string())
-        },
+        } => typed::facts(machine, command),
         Change::Run {
             machine,
             command,
@@ -339,7 +331,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 ui.with_layout(across, |ui| {
                     let font = kit::strong(ui);
                     match &who {
-                        Some(who) if !is_typed(info) => {
+                        Some(who) if !typed::is_typed(info) => {
                             let named = app.named_in(room, who);
                             kit::agent_name(ui, &named, font, run::wish(info));
                         }
@@ -363,11 +355,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 kit::note(ui, words);
             }
         });
-        if let Some(outcome) = info.outcome.as_ref().filter(|_| is_typed(info)) {
-            for note in &outcome.notes {
-                kit::note(ui, text::clean(note));
-            }
-        }
+        typed::notes(ui, info);
         if let Some(command) = facts.as_ref().and_then(|facts| facts.command.as_ref()) {
             kit::command(ui, command);
         }
@@ -376,7 +364,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
         let is_answering = app.is_answering_change(info.id);
         let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));
         kit::controls(ui, |ui| {
-            if is_typed(info) {
+            if typed::is_typed(info) {
                 let closed = info.blocked.as_ref().map(|it| it.message.as_str());
                 let allow = Button::new("Allow").primary().blocked(blocked.or(closed));
                 is_allowed = ui.add(allow).clicked();
