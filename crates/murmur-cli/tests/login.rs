@@ -94,7 +94,7 @@ async fn a_script_shows_the_password_for_one_command() {
         password: secret(PASSWORD),
         once: true,
     });
-    assert!(world.changes().contains(&once));
+    assert!(world.requests.lock().unwrap().contains(&once));
     assert_hidden(&world);
 }
 
@@ -225,6 +225,39 @@ async fn a_new_machine_logs_in_and_takes_the_rooms_that_were_chosen() {
         password: secret(PASSWORD),
     });
     assert!(world.changes().contains(&enter), "{:?}", world.changes());
+    assert_hidden(&world);
+}
+
+#[tokio::test]
+async fn the_password_of_other_machines_comes_with_the_one_of_this_machine() {
+    let answer = |request: &Request| match request {
+        Request::Login(LoginAsk::Find) => Reply::Login(LoginReply::Found {
+            humans: vec![],
+            silent: vec![],
+        }),
+        Request::Login(LoginAsk::Rooms) => Reply::Login(LoginReply::Rooms { rooms: vec![] }),
+        Request::Login(_) => state(false),
+        _ => Reply::Status(status()),
+    };
+    let mut world = World::new();
+    world.person(&["laptop"]);
+    world.pins(&[PASSWORD, "completely new"]);
+    let line = ["login", "--through", "100.64.0.7:4040"];
+    let code = world.run(&line, answer).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    let join = Request::Login(LoginAsk::Join {
+        through: "100.64.0.7:4040".parse().unwrap(),
+        machine: "laptop".parse().unwrap(),
+        password: secret("completely new"),
+        current: Some(secret(PASSWORD)),
+    });
+    assert!(world.changes().contains(&join), "{:?}", world.changes());
+    // Nobody is logged in by that alone.
+    let log_in = Request::Login(LoginAsk::In {
+        password: secret("completely new"),
+        once: false,
+    });
+    assert!(world.requests.lock().unwrap().contains(&log_in));
     assert_hidden(&world);
 }
 

@@ -182,7 +182,11 @@ pub enum LoginAsk {
     Join {
         through: SocketAddr,
         machine: Label,
+        /// The one of those machines.
         password: Secret,
+        /// The one of this machine, if it has one. The other one replaces it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        current: Option<Secret>,
     },
     /// The rooms of all their machines.
     Rooms,

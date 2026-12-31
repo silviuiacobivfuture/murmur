@@ -13,6 +13,7 @@ use crate::{
     find::{self, SEARCH_TIMEOUT},
     house::{House, Room},
     join,
+    login::Compared,
 };
 
 /// Whose machine this is, for one that wants to log in.
@@ -98,18 +99,21 @@ async fn describe(
 }
 
 /// Goes to the group at an address. What this machine has of its own stays: its rooms
-/// come along.
+/// come along, and get the password from there. So whoever asks shows the one of now. Any
+/// program could bring a password that it chose itself.
 pub(super) async fn join(
     house: &Arc<House>,
     through: SocketAddr,
     machine: Label,
-    password: Secret,
+    (password, current): (Secret, Option<Secret>),
+    compared: &Compared,
 ) -> Result<(), DaemonError> {
+    let _alone = house.own.alone.lock().await;
+    let old = password::present(house, current).await?;
     let net = house.first().net.clone();
     let found = timeout(SEARCH_TIMEOUT, describe(&net, through)).await;
     let found = found.map_err(|_| NetError::Unreachable)??;
     let group = found.ok_or(OwnError::NobodyThere)?.group;
-    let _alone = house.own.alone.lock().await;
     if house.own.group().and_then(|hub| hub.room_id()) == Some(group) {
         return Err(OwnError::AlreadyThere.into());
     }
@@ -121,6 +125,9 @@ pub(super) async fn join(
         join::log_in(&place.hub, &place.net, to, machine, password).await
     };
     adopt::change_place(house, enter).await?;
+    if let Some(old) = old {
+        compared.note(&old);
+    }
     let group = house.own.group().ok_or(DaemonError::NoRoom)?;
     password::spread(house, &group)?;
     told::refresh(house)

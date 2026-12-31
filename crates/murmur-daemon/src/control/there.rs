@@ -19,6 +19,7 @@ use crate::{
     hub::Hub,
     human::{self, Shown},
     join::Brought,
+    login::Compared,
     requests::After,
     web,
 };
@@ -175,6 +176,7 @@ async fn carry_out(
                 is_agent: false,
                 pin: None::<Secret>,
                 reads: READS,
+                compared: Compared::default(),
             };
             let (answer, after) = again(house, &room, change, by).await?;
             return Ok((done(answer), Some((room, after))));

@@ -82,7 +82,7 @@ pub async fn own(
         let Some(way) = login::find(env, daemon, through).await? else {
             return Ok(None);
         };
-        let done = login::become_own(env, daemon, &way, entry.machine.as_deref()).await;
+        let done = login::become_own(env, daemon, &way, (entry.machine.as_deref(), None)).await;
         password = match done {
             Ok(password) => Some(password),
             // An address says nothing about how old the murmur there is.
@@ -360,16 +360,15 @@ async fn join_any(
             room: choice.id,
             another,
         };
-        result = or_interrupted(daemon.perform(env, &request))
-            .await
-            .map(|_| ());
+        result = or_interrupted(daemon.perform(env, &request)).await;
         let unreachable = matches!(&result, Err(CliError::Client(ClientError::Refused(failure)))
             if matches!(failure.code.as_str(), "net.unreachable" | "net.lost"));
         if !unreachable {
             break;
         }
     }
-    result
+    result?;
+    daemon.chosen(env, password).await
 }
 
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {

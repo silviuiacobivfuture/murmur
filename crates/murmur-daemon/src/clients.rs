@@ -129,22 +129,20 @@ async fn serve(
             request => {
                 dialogs::end_with(hub, &request);
                 let help = contexts::help::id_of(&request);
-                let has_password = visitor.seat.has_password(&house, &request);
                 let result = match visitor.seat.check(&house, hub, &request) {
                     Ok(()) => {
                         let by = visitor.seat.by(&house, hub, &request, lines.reads);
+                        let compared = by.compared.clone();
                         let done = handle(&house, &room, request, by);
-                        contexts::help::attended(hub, lines, help, done).await
+                        let done = contexts::help::attended(hub, lines, help, done).await;
+                        // The password shows the Human, also for what comes next.
+                        done.and_then(|answer| {
+                            visitor.seat.enter(&house, &compared)?;
+                            Ok(answer)
+                        })
                     }
                     Err(error) => Err(error),
                 };
-                // What was typed for that shows the Human, also for what comes next.
-                let result = result.and_then(|answer| {
-                    if has_password {
-                        login::is_right(&house, &mut visitor.seat.login)?;
-                    }
-                    Ok(answer)
-                });
                 let (reply, after) = match result {
                     Ok(answer) => answer,
                     Err(error) => (Reply::Failed(error.failure()), After::Nothing),

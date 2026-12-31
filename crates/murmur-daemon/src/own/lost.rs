@@ -17,6 +17,7 @@ use crate::{
     DaemonError, OwnError,
     house::House,
     hub::{Hub, now},
+    login::Compared,
     profile::random,
     shared::{self, PASSWORD},
 };
@@ -165,8 +166,9 @@ pub(super) async fn remove(
     house: &House,
     machine: &Label,
     password: Secret,
+    compared: &Compared,
 ) -> Result<Vec<Label>, DaemonError> {
-    password::typed(house, password).await?;
+    compared.note(&password::typed(house, password).await?);
     let _alone = house.own.alone.lock().await;
     let group = house.own.group().ok_or(OwnError::NoPassword)?;
     let id = group.update(|engine| engine.remove(machine, now()))?;

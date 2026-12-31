@@ -81,6 +81,7 @@ async fn log_in(machine: &Machine, name: &str, password: &str) -> Result<Reply, 
         through: humans[0].address,
         machine: label(name),
         password: secret(password),
+        current: None,
     };
     let reply = machine.ask(Request::Login(ask)).await;
     reply.map_err(|error| error.failure().code)
@@ -125,7 +126,7 @@ async fn a_new_machine_logs_in_once_and_gets_every_room() {
     let (a, b) = pair().await;
     together(&[&a, &b]).await;
     another_room(&b, "studio").await;
-    let c = Machine::start(&a.addresses).await;
+    let mut c = Machine::start(&a.addresses).await;
     assert_eq!(
         log_in(&c, "gamma", "a wrong password").await.unwrap_err(),
         "pair.rejected"
@@ -160,7 +161,6 @@ async fn a_new_machine_logs_in_once_and_gets_every_room() {
     assert!(names.contains(&label("home")) && names.contains(&label("studio")));
     a.until("gamma in home", all_online(3)).await;
     // The group is in no list of rooms, and a restart keeps all of it.
-    let mut c = c;
     c.stop().await;
     c.resume().await;
     together(&[&a, &b, &c]).await;
