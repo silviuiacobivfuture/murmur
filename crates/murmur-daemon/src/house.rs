@@ -58,6 +58,8 @@ pub(crate) struct House {
     entering: AsyncMutex<()>,
     /// Held while the default password or PIN is used or changed.
     pub(crate) defaults: AsyncMutex<()>,
+    /// Held while a Claude chooses who gets a message.
+    pub(crate) routing: AsyncMutex<()>,
     pub(crate) pastes: Pastes,
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
@@ -97,6 +99,7 @@ impl House {
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
             defaults: AsyncMutex::default(),
+            routing: AsyncMutex::default(),
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),

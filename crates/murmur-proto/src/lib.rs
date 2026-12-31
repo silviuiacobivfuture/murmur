@@ -26,6 +26,7 @@ mod reply;
 mod request;
 mod roles;
 mod room;
+mod route;
 mod rules;
 mod scope;
 mod storage;
@@ -83,6 +84,7 @@ pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,
     MAX_RULES, ProjectInfo, ProjectRef, RoomPatch, RoomSettings, Work, WorkRole, Written, group_of,
 };
+pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
 pub use storage::{FileLimits, Limits, Picture, Storage};

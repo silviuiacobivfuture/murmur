@@ -15,7 +15,11 @@ use std::{
 use murmur_proto::START_KEY;
 use serde::Deserialize;
 use serde_json::json;
-use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::Command,
+    time::timeout,
+};
 
 use crate::{
     DaemonError, RoleError,
@@ -297,10 +301,22 @@ fn started_id(said: &str) -> Option<String> {
 }
 
 /// Runs a command and returns what it said, or why it failed.
-pub(super) async fn run(mut command: Command) -> Result<String, DaemonError> {
+pub(super) async fn run(command: Command) -> Result<String, DaemonError> {
+    run_with(command, Vec::new()).await
+}
+
+/// As `run`, for a program that reads `input`.
+pub(crate) async fn run_with(mut command: Command, input: Vec<u8>) -> Result<String, DaemonError> {
+    if !input.is_empty() {
+        command.stdin(Stdio::piped());
+    }
     let failed = |why: &str| DaemonError::from(RoleError::ClaudeFailed(why.into()));
     let mut child = command.spawn().map_err(|e| failed(&e.to_string()))?;
     let (out, err) = (child.stdout.take(), child.stderr.take());
+    if let Some(mut stdin) = child.stdin.take() {
+        // One that ends without reading it says why in its own words.
+        tokio::spawn(async move { stdin.write_all(&input).await });
+    }
     let (mut said, mut complained) = (Vec::new(), Vec::new());
     let ended = {
         let read = async {

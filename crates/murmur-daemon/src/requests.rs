@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, main_role, nets, phones, preview,
+    invite, join, main_role, nets, phones, preview, route,
     shared::{self, POPUPS},
     start,
     status::status,
@@ -379,6 +379,7 @@ pub(crate) async fn handle(
         | Request::Arrange(_)
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
+        Request::Route(ask) => route::handle(house, ask).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

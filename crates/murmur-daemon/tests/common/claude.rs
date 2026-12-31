@@ -29,6 +29,10 @@ case "$1" in
   auth) [ ! -e "$here/logged-out" ] ;;
   agents) cat "$here/sessions" ;;
   stop) ;;
+  -p)
+    cat > "$here/asked"
+    if [ -e "$here/broken" ]; then echo "no space left" >&2; exit 1; fi
+    cat "$here/choice" ;;
   *)
     if [ -e "$here/untrusted" ]; then echo "Error: Workspace not trusted." >&2; exit 1; fi
     if [ -e "$here/broken" ]; then echo "no space left" >&2; exit 1; fi

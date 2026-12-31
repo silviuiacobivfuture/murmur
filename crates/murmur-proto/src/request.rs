@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure, FileLimits,
-    FirstPin, Limits, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, Scope, Secret, Sender, TaskAsk,
-    TurnEnd, UpdateAsk, WorkAsk,
+    FirstPin, Limits, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
+    TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -395,4 +395,6 @@ pub enum Request {
     Arrange(ArrangeAsk),
     Updates(UpdateAsk),
     Defaults(DefaultsAsk),
+    // New in 0.6.0.
+    Route(RouteAsk),
 }

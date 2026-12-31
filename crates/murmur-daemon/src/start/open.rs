@@ -14,9 +14,9 @@ pub(crate) struct Open {
     pub(crate) folder: String,
 }
 
-/// Those that are open, whether they have to do with murmur or not. Needs less than
-/// starting one, so it works on every system.
-pub(crate) async fn open_ones(find: &FindClaude) -> Result<Vec<Open>, DaemonError> {
+/// `claude` as the Human has it, but not as part of the Claude or the service from which
+/// the daemon was started.
+pub(crate) async fn claude_with(find: &FindClaude) -> Result<Command, DaemonError> {
     let find = find.clone();
     let found = tokio::task::spawn_blocking(move || find()).await;
     let program = found.ok().flatten().ok_or(RoleError::ClaudeMissing)?;
@@ -30,11 +30,18 @@ pub(crate) async fn open_ones(find: &FindClaude) -> Result<Vec<Open>, DaemonErro
     }
     claude
         .env("PATH", path.map_err(|_| RoleError::ClaudeMissing)?)
-        .args(["agents", "--json", "--all"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    Ok(claude)
+}
+
+/// Those that are open, whether they have to do with murmur or not. Needs less than
+/// starting one, so it works on every system.
+pub(crate) async fn open_ones(find: &FindClaude) -> Result<Vec<Open>, DaemonError> {
+    let mut claude = claude_with(find).await?;
+    claude.args(["agents", "--json", "--all"]);
     let all = listed(&run(claude).await?)?;
     Ok(all.into_iter().filter_map(Listed::open).collect())
 }

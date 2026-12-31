@@ -9,8 +9,8 @@ use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
     HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
     PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
-    RoomInfo, RoomSettings, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo, Transfer,
-    UpdateNotice, Versions, Visit, WorkPage, room::is_false,
+    RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
+    Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +132,12 @@ pub enum Reply {
     /// Answers `CheckUpdate`. `None` if there is nothing newer.
     Release {
         release: Option<Release>,
+    },
+    /// Answers `RouteAsk::Find`.
+    Routed(Routed),
+    /// Answers `RouteAsk::Show`.
+    Router {
+        always_ask: bool,
     },
 }
 

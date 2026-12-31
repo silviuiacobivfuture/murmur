@@ -52,3 +52,5 @@
 {"reply":"defaults","password":true,"pin":false}
 {"reply":"why","policy":"ask","because":{"line":"room"}}
 {"reply":"why","policy":"ask","because":{"line":"kept"}}
+{"reply":"routed","places":[{"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"leads":true,"project":"Shop"}],"sure":false,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
+{"reply":"router","always_ask":true}

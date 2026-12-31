@@ -75,6 +75,9 @@ room save_template: nothing passes
 room templates: nothing passes
 room use_template: nothing passes
 room why: nothing passes
+route find: nothing passes
+route set: pin passes
+route show: nothing passes
 save_file: nothing passes
 select: nothing passes
 send  from="user": pin waits

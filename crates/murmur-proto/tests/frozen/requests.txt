@@ -146,3 +146,6 @@
 {"request":"defaults","ask":"show"}
 {"request":"defaults","ask":"password","new":"p","current":null}
 {"request":"defaults","ask":"pin","new":null,"current":"1"}
+{"request":"route","ask":"find","text":"x","files":["a"]}
+{"request":"route","ask":"show"}
+{"request":"route","ask":"set","always_ask":true}

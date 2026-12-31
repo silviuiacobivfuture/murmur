@@ -37,6 +37,7 @@ mod phones;
 mod projects;
 mod removal;
 mod rooms;
+mod route;
 mod secrets;
 mod setup;
 // Its stand-in for Claude Code is a shell script.

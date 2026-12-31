@@ -3,8 +3,8 @@
 //! the sender would get around who may do what.
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, DefaultsAsk, PlaneAsk, Reply, Request, RoomAsk, Sender, TaskAsk,
-    UpdateAsk,
+    ArrangeAsk, ChangeAsk, DefaultsAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender,
+    TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -18,8 +18,8 @@ use crate::{
 };
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 7] = [
-    "room", "change", "task", "plane", "arrange", "updates", "defaults",
+pub(crate) const GROUPS: [&str; 8] = [
+    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -48,6 +48,7 @@ pub(crate) async fn handle(
         "arrange" => read::<ArrangeAsk>(body, Request::Arrange),
         "updates" => read::<UpdateAsk>(body, Request::Updates),
         "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
+        "route" => read::<RouteAsk>(body, Request::Route),
         _ => Err(WebError::NotOffered),
     }?;
     if request.rule().manages {
@@ -67,7 +68,9 @@ pub(crate) async fn handle(
         | Reply::Templates { .. }
         | Reply::Claudes { .. }
         | Reply::Defaults { .. }
-        | Reply::Release { .. }) => json(&reply),
+        | Reply::Release { .. }
+        | Reply::Routed(_)
+        | Reply::Router { .. }) => json(&reply),
         _ => Err(unexpected()),
     }
 }

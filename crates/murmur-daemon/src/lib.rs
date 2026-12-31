@@ -42,6 +42,7 @@ mod preview;
 mod profile;
 mod relay;
 mod requests;
+mod route;
 mod serve;
 mod shared;
 mod slots;
@@ -56,7 +57,7 @@ mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::{DaemonError, DefaultsError, RoleError, WorkError};
+pub use error::{DaemonError, DefaultsError, RoleError, RouteError, WorkError};
 pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};
