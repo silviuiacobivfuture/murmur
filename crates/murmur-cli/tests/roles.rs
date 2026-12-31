@@ -138,7 +138,7 @@ async fn accepting_takes_a_person_and_a_yes() {
     let code = world.run(&line, daemon(waiting(request()), vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert_eq!(world.changes(), [answer(true)]);
-    assert!(world.err.text().contains("An agent could have asked"));
+    assert!(world.err.text().contains("An agent can also ask"));
     assert!(world.out.text().contains("until you accept it on laptop"));
 
     // The other side was first.

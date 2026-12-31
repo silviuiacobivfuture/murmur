@@ -190,7 +190,7 @@ fn an_answer_to_a_takeover_counts_for_this_machine_only() {
             "laptop serves it, and desk does not",
             "open for about 8 more min",
             "This is the answer of desk only. Nothing moves until you accept it in murmur on laptop too.",
-            "An agent could have asked",
+            "An agent can also ask",
         ],
     );
     // Even though this machine serves the page.

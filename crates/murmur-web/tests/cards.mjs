@@ -173,7 +173,7 @@ const takeover = (more) => {
   return draw('takeoverCard(state.status.role_requests[0])');
 };
 let moving = takeover();
-has(moving, 'Make laptop the main machine?', 'laptop serves it, and desk does not', 'open for about 9 more min', 'Accept for both machines', 'Nothing changes', 'An agent could have asked');
+has(moving, 'Make laptop the main machine?', 'laptop serves it, and desk does not', 'open for about 9 more min', 'Accept for both machines', 'Nothing changes', 'An agent can also ask');
 press(moving, 'Accept for both machines');
 assert.deepEqual([last().path, last().body], ['answer', { id: request().id, allow: true }]);
 press(moving, 'Refuse');
@@ -203,7 +203,7 @@ press(moving, 'Withdraw');
 assert.equal(last().path, 'cancel');
 // The main machine is gone, and the phone is on the page of its stand-in.
 moving = takeover({ holder_away: true });
-has(moving, 'Accept without desk', 'desk cannot be reached', 'it finds laptop in its place', 'An agent could have asked');
+has(moving, 'Accept without desk', 'desk cannot be reached', 'it finds laptop in its place', 'An agent can also ask');
 hasNot(moving, 'Accept for both');
 press(moving, 'Accept without desk');
 assert.deepEqual([last().path, last().body.allow], ['answer', true]);
