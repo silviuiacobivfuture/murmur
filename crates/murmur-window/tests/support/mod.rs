@@ -5,6 +5,7 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+pub mod chat;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -372,6 +373,9 @@ impl State {
                 };
             }
             _ => {
+                if let Some(reply) = chat::answer(request, self) {
+                    return reply;
+                }
                 if let Some(reply) = managed::answer(request, &mut self.status) {
                     return reply;
                 }

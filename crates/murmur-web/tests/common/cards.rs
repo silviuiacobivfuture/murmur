@@ -120,6 +120,7 @@ pub fn roles(status: &mut Status) {
         order: vec![label("laptop"), label("build-box"), label("studio")],
         lead_on: Some(holder("station")),
         leading: Leading::Here,
+        ended: Vec::new(),
     };
     for machine in &mut status.machines {
         let name = machine.name.to_string();

@@ -25,7 +25,7 @@ function messageView(who, entry) {
       message.reply_to && quote(message.reply_to),
       messageBody(entry),
       message.attachments.map((file) => fileView(file))),
-    messageFoot(entry, isMine),
+    messageFoot(who, entry),
     messageQuestion(entry));
 }
 
@@ -96,7 +96,7 @@ function fileView(file) {
 }
 
 // When it was, how far it got, and what can be done about that.
-function messageFoot(entry, isMine) {
+function messageFoot(who, entry) {
   const { key, item, copies } = entry;
   const many = copies.length > LISTED;
   const each = !many || talk.expanded.has(key);
@@ -116,7 +116,7 @@ function messageFoot(entry, isMine) {
   const time = h('time', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, clockOf(item.timestamp.millis));
   const acts = waysOn(entry);
   return [
-    h('div', { key: 'foot', class: 'states foot' }, time, states, many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }), !isMine && moreOf(entry), isMine && moreOf(entry)),
+    h('div', { key: 'foot', class: 'states foot' }, time, states, many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }), !isTouch.matches && iconButton('ARROW_BEND_UP_LEFT', 'Reply', () => replyTo(who, entry), { small: true, tip: 'Reply (R)' }), moreOf(entry)),
     failed && h('p', { key: 'why', class: 'note small' }, failed.about),
     acts.length > 0 && h('div', { key: 'acts', class: 'states acts' }, acts),
   ];

@@ -18,6 +18,19 @@ use crate::{
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
     Send(Recipient),
+    /// A message that no agent has yet.
+    TakeBack(EntryId),
+    /// The same words once more.
+    Again(EntryId),
+    /// Other words in place of a message.
+    Reword(Recipient),
+    /// To this agent, which passes it on to a subagent.
+    Through(EntryId, Address),
+    /// A file on its way: whether it is fetched again. Else it stops.
+    Transfer {
+        name: String,
+        again: bool,
+    },
     /// To a question of this agent.
     Answer(EntryId, Address),
     /// Of this machine, or of all.
@@ -113,6 +126,12 @@ impl Action {
     pub fn failed(&self) -> String {
         match self {
             Self::Send(to) => format!("The message to {to} was not sent. Your text is kept"),
+            Self::TakeBack(_) => "Your message was not taken back".into(),
+            Self::Again(_) => "Your message was not sent again".into(),
+            Self::Reword(_) => "Your message was not changed. Your text is kept".into(),
+            Self::Through(_, agent) => format!("{agent} did not get your message"),
+            Self::Transfer { name, again: true } => format!("{name} is not fetched again"),
+            Self::Transfer { name, .. } => format!("{name} was not stopped"),
             Self::Answer(_, agent) => format!("{agent} did not get your answer. Your text is kept"),
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
@@ -172,6 +191,11 @@ impl Action {
     pub fn succeeded(&self, model: &Model, reply: &Reply) -> String {
         match self {
             Self::Send(to) => sent(model, to, reply),
+            Self::TakeBack(_) => "Taken back. The agent does not get it".into(),
+            Self::Again(_) | Self::Reword(_) => again(model, reply),
+            Self::Through(_, agent) => format!("Sent to {agent}, which passes it on"),
+            Self::Transfer { name, again: true } => format!("Fetching the rest of {name}"),
+            Self::Transfer { name, .. } => format!("Stopped {name}"),
             Self::Answer(_, agent) => format!("Answered {agent}"),
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
@@ -282,6 +306,20 @@ fn net(change: &NetChange) -> String {
             format!("The room belongs to {net} now. Switch each machine to it")
         }
         NetChange::Use { net } => format!("This machine is on {net} now"),
+    }
+}
+
+/// How a message fares that was written again.
+fn again(model: &Model, reply: &Reply) -> String {
+    match reply {
+        Reply::Sent { messages } => match messages.as_slice() {
+            [one] => sent(model, &Recipient::Agent(one.to.clone()), reply),
+            many => format!(
+                "Sent again to {}",
+                text::plural(many.len() as u64, "agent", "agents")
+            ),
+        },
+        _ => "Sent again".into(),
     }
 }
 

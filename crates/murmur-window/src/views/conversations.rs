@@ -6,7 +6,7 @@ use eframe::egui::{self, Align, Id, Layout, Panel, Ui, UiBuilder};
 use murmur_core::Recipient;
 
 use super::{
-    composer,
+    composer, find_here,
     joining::{self, Missing},
     messages, other_side,
 };
@@ -15,7 +15,7 @@ use crate::{
     icons,
     kit::{self, Button, Field, Row, icon_button, marks::Place, row},
     look, people, text,
-    theme::{self, Tone},
+    theme::{self, Palette, Tone},
     whose::Named,
 };
 
@@ -231,11 +231,22 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                 }
                 body => body,
             };
-            format!("{who}{body}")
+            let aside = if entry.subagent.is_some() {
+                "To a subagent: "
+            } else {
+                ""
+            };
+            format!("{who}{aside}{body}")
         }),
         (None, None) => "No messages yet".into(),
     };
-    let name = format!("{title}, {with}");
+    let is_read =
+        app.talk.selected.as_ref() == Some(with) && app.is_split() && !app.talk.layout.is_away;
+    let news = if is_read { 0 } else { app.unread(with).1 };
+    let name = match news {
+        0 => format!("{title}, {with}"),
+        news => format!("{title}, {with}, {news} new"),
+    };
     let line = Row {
         id: Id::unique(("conversation", with)),
         height: HEIGHT,
@@ -280,7 +291,20 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                 if let Some(place) = named.place.as_ref().filter(|_| is_below) {
                     kit::place_mark(ui, place);
                 }
-                kit::faint(ui, preview);
+                kit::right(ui, |ui| {
+                    if news > 0 {
+                        let count = if news > 99 {
+                            "99+".into()
+                        } else {
+                            news.to_string()
+                        };
+                        let p = Palette::of(ui);
+                        kit::count(ui, &count, p.page, p.accent);
+                    }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        kit::faint(ui, preview);
+                    });
+                });
             });
         });
     })
@@ -293,7 +317,7 @@ pub fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
         Recipient::Group(_) => (icons::USERS_THREE, Tone::Plain),
         Recipient::Agent(address) => match app.model.agent(address) {
             Some((machine, agent)) => {
-                let look = look::agent(agent.status, machine.online);
+                let look = look::of(machine, agent);
                 (look.icon, look.tone)
             }
             None => (icons::ROBOT, Tone::Plain),
@@ -308,6 +332,10 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
         }
         kit::right(ui, |ui| {
             other_side::menu(app, ui, with);
+            let find = Button::new("Search in this conversation").icon(icons::MAGNIFYING_GLASS);
+            if ui.add(find.tip("Search here (F)").icon_only()).clicked() {
+                find_here::open(app);
+            }
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
@@ -321,7 +349,10 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     app.open_agent(agent.clone());
                 }
             }
-            other_side::about(app, ui, with);
+            let is_small = theme::is_small(ui);
+            if !is_small {
+                other_side::about(app, ui, with);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let named = match with {
                     // Where the list is hidden, the address is in the line below.
@@ -332,12 +363,19 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                         place: None,
                     },
                 };
+                if is_small {
+                    other_side::title(app, ui, with, &named);
+                    return;
+                }
                 kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
                     .on_hover_text(&named.title);
             });
         });
     });
-    other_side::whereabouts(app, ui, with, alone);
+    // A phone has room for the messages only. The page of the agent tells the rest.
+    if !theme::is_small(ui) {
+        other_side::whereabouts(app, ui, with, alone);
+    }
     Panel::bottom("composer")
         .resizable(false)
         .show_separator_line(false)
@@ -347,5 +385,6 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             ..egui::Margin::ZERO
         }))
         .show(ui, |ui| composer::show(app, ui, with));
+    find_here::show(app, ui, with);
     messages::show(app, ui, with);
 }

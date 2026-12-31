@@ -50,7 +50,7 @@ function roomCard(room) {
 // Creating, joining and the password. `what` is one of these.
 function roomEdit(what) {
   const edit = {
-    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
+    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, silent: 0, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
   };
   if (what === 'join') findRooms(edit);
   if (what === 'create') loadDefaults();
@@ -61,7 +61,9 @@ async function findRooms(edit) {
   Object.assign(edit, { found: null, failure: null });
   try {
     const known = rooms().map(({ id }) => id);
-    edit.found = (await call('find', {}, 60000)).rooms.filter(({ id }) => !known.includes(hex(id)));
+    const { rooms: all, silent = [] } = await call('find', {}, 60000);
+    edit.silent = silent.length;
+    edit.found = all.filter(({ id }) => !known.includes(hex(id)));
     [edit.chosen] = edit.found;
   } catch (failure) {
     Object.assign(edit, { found: [], failure });
@@ -139,6 +141,7 @@ const foundRooms = (edit, found, chosen, typed) => h('div', { key: 'found', clas
     Object.assign(edit, { chosen: room, address: '' });
     draw();
   }, icon('STACK', 18), word(room.name, 'medium'), faint(`on ${room.machine}`))),
+  found && edit.silent > 0 && note(`${plural(edit.silent, 'machine', 'machines')} did not answer. Turn on the one with your room, then look again.`),
   found && line(button('Look again', () => { findRooms(edit); draw(); }, { icon: 'ARROWS_CLOCKWISE', look: 'bare', small: true })));
 
 Object.assign(CARD_TEXTS, {

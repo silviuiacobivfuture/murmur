@@ -316,6 +316,24 @@ murmur transfers
 
 A message to a machine that is off waits. It arrives when the machine is back.
 
+### Take back or change a message
+
+I want to stop or correct a message that no agent has yet, so that nobody works on the wrong thing.
+
+- Screen: press "Take back" or "Edit" below the message.
+
+### Send a message again
+
+I want to send a message again that did not arrive, so that I do not write it twice.
+
+- Screen: press "Send again" below the message.
+
+### Search in a conversation
+
+I want to find what an agent wrote, so that I do not read all of it.
+
+- Screen: open the conversation and press `f`, or the magnifying glass.
+
 ## Approvals and questions
 
 Details: `murmur docs approvals`.

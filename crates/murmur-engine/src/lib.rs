@@ -59,6 +59,6 @@ pub use handover::Lead;
 pub use history::Retention;
 pub use messages::MESSAGE_LIFETIME_MILLIS;
 pub use phones::KnownPass;
-pub use roles::{Asked, MainChoice};
+pub use roles::{Asked, Ended, MainChoice};
 pub use send::Draft;
 pub use versions::read_event;

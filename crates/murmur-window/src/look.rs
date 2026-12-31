@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use murmur_core::{Line, Policy};
-use murmur_proto::{AgentStatus, Attachment, Delivery, Hold};
+use murmur_proto::{AgentInfo, AgentStatus, Attachment, Delivery, Hold, MachineInfo, TurnEnd};
 
 use crate::{
     icons,
@@ -32,7 +32,45 @@ pub fn delivery(state: Delivery) -> Look {
         Delivery::AwaitingApproval => look(icons::HAND_PALM, "Awaiting approval", Tone::Warn),
         Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Plain),
         Delivery::Rejected => look(icons::PROHIBIT, "Rejected", Tone::Bad),
-        Delivery::Expired => look(icons::HOURGLASS, "Expired", Tone::Bad),
+        Delivery::Expired => look(icons::WARNING_CIRCLE, "Not delivered in time", Tone::Bad),
+    }
+}
+
+pub const ABOUT_TAKEN: &str = "The agent did not get it";
+
+/// A message that the Human took back.
+pub fn taken() -> Look {
+    look(icons::ARROW_BEND_UP_LEFT, "Taken back", Tone::Plain)
+}
+
+/// One that an agent answered.
+pub fn answered() -> Look {
+    look(icons::ARROW_BEND_UP_LEFT, "Answered", Tone::Plain)
+}
+
+/// How a message to a subagent fares, and what that means. It can end first.
+pub fn aside(state: Delivery) -> (Look, &'static str) {
+    match state {
+        Delivery::Delivered => (
+            look(icons::CHECKS, "Delivered", Tone::Plain),
+            "The subagent has it",
+        ),
+        Delivery::Rejected => (
+            look(icons::PROHIBIT, "Not possible there", Tone::Bad),
+            "This needs a newer murmur on its machine.",
+        ),
+        Delivery::Expired => (
+            look(
+                icons::WARNING_CIRCLE,
+                "It ended before this arrived",
+                Tone::Bad,
+            ),
+            "Its agent can still pass it on.",
+        ),
+        _ => (
+            look(icons::HOURGLASS, "Waits for its next tool use", Tone::Plain),
+            "A subagent reads a message when it has used a tool.",
+        ),
     }
 }
 
@@ -87,8 +125,84 @@ pub fn explain_delivery(state: Delivery) -> &'static str {
         Delivery::AwaitingApproval => "Waiting for somebody to allow it on the other machine",
         Delivery::Delivered => "The agent has it",
         Delivery::Rejected => "Denied, or blocked by the agent's receive policy",
-        Delivery::Expired => "It could not be delivered in time. Send it again",
+        Delivery::Expired => "Its agent could not be reached for too long",
     }
+}
+
+/// How an agent is now. One that stopped does not look as if it was idle.
+pub fn of(machine: &MachineInfo, one: &AgentInfo) -> Look {
+    match stopped(machine, one) {
+        Some(stopped) => stopped.look,
+        None => agent(one.status, machine.online),
+    }
+}
+
+/// An agent whose last turn did not end well.
+pub struct Stopped {
+    pub look: Look,
+    /// What helps.
+    pub about: &'static str,
+    /// In Unix milliseconds.
+    pub at: u64,
+}
+
+/// Until it works again.
+pub fn stopped(machine: &MachineInfo, agent: &AgentInfo) -> Option<Stopped> {
+    if !machine.online || agent.status != AgentStatus::Idle {
+        return None;
+    }
+    let last = machine.facts.as_ref()?.turns.get(&agent.name)?;
+    let kind = match &last.end {
+        TurnEnd::Interrupted => {
+            return Some(Stopped {
+                look: look(icons::WARNING, "Interrupted", Tone::Warn),
+                about: "Somebody stopped it. Write to it to go on.",
+                at: last.at,
+            });
+        }
+        TurnEnd::Error { kind } => kind.as_str(),
+        TurnEnd::Later | TurnEnd::Silent => return None,
+    };
+    // As Claude Code names them.
+    let (word, about) = match kind {
+        "rate_limit" => (
+            "limit reached".into(),
+            "Claude has used up what your plan allows for now. When the limit ends, write to it to \
+             go on.",
+        ),
+        "billing_error" => (
+            "billing".into(),
+            "Claude could not be paid. Look at your plan, then write to it to go on.",
+        ),
+        "authentication_failed" => (
+            "signed out".into(),
+            "Sign in with /login in its terminal, then write to it to go on.",
+        ),
+        "server_error" => (
+            "error at Claude".into(),
+            "This usually passes. Write to it to go on.",
+        ),
+        "max_output_tokens" => (
+            "answer too long".into(),
+            "Write to it to go on in smaller steps.",
+        ),
+        kind => (
+            match crate::text::one_line(kind, 40).replace('_', " ") {
+                word if word.is_empty() => "an error".into(),
+                word => word,
+            },
+            "Write to it to go on.",
+        ),
+    };
+    Some(Stopped {
+        look: Look {
+            icon: icons::WARNING_CIRCLE,
+            word: format!("Stopped: {word}").into(),
+            tone: Tone::Bad,
+        },
+        about,
+        at: last.at,
+    })
 }
 
 /// An agent on an unreachable machine is never shown as online.

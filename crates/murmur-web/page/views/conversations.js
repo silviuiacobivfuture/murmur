@@ -189,12 +189,12 @@ function conversation(who, alone) {
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
-      agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }),
-      conversationAbout(who),
+      isPhone() ? h('span', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title), h('span', { class: 'line talk-state' }, conversationAbout(who), placeOfName(who) && placeMark(placeOfName(who))))
+        : [agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }), conversationAbout(who)],
       iconButton('MAGNIFYING_GLASS', 'Search in this conversation', () => withScript(chat, ({ openFind }) => openFind()), { tip: 'Search here (F)' }),
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
-    // The keyboard of a phone leaves room for the messages only.
-    !(isWriting && isPhone()) && whereIs(who, alone),
+    // A phone has room for the messages only. The page of the agent tells the rest.
+    !isPhone() && whereIs(who, alone),
     chat.made && chat.made.findBar(who),
     lateView(chat, 'messageList', who),
     chat.made && chat.made.jumpButton(who),

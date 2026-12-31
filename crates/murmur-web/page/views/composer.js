@@ -101,7 +101,7 @@ function composer(to, id = 'composer') {
       iconButton('X', 'Leave the message as it is', () => stopEdit(to))),
     more && more.namesOffered(to, id, write),
     h('textarea', {
-      id, rows: resting ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      id, rows: resting || isPhone() ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
         if (isWriting) return;
         isWriting = true;
@@ -133,10 +133,10 @@ function composer(to, id = 'composer') {
       },
     }),
     draftFiles(draft, sending),
-    isApart && permission(draft, change),
+    isApart && !edit && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
       button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (Alt+O)`, blocked: edit ? 'Its files stay as they are' : sending && 'It is being sent' }),
-      !isApart && permission(draft, change),
+      !isApart && !edit && permission(draft, change),
       h('span', { class: 'line grow noted' }, composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
         icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(to, draft),

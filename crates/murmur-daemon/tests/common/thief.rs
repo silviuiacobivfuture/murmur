@@ -125,7 +125,11 @@ impl Thief {
                 continue;
             }
             say(&mut send, &FileAnswer::Follows).await;
-            send.write_all(&[7; 2_000]).await.unwrap();
+            // Screens hear of a file only once it takes a while.
+            for _ in 0..3 {
+                send.write_all(&[7; 600_000]).await.unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
             return send;
         }
     }

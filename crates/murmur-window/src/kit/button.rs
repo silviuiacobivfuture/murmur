@@ -37,6 +37,7 @@ pub struct Button<'a> {
     /// Why it cannot be used now.
     blocked: Option<&'a str>,
     icon_only: bool,
+    round: bool,
     small: bool,
     /// As wide as its place.
     wide: bool,
@@ -55,6 +56,7 @@ impl<'a> Button<'a> {
             key: None,
             blocked: None,
             icon_only: false,
+            round: false,
             small: false,
             wide: false,
             opens: false,
@@ -92,6 +94,12 @@ impl<'a> Button<'a> {
     pub fn icon_only(mut self) -> Self {
         self.icon_only = true;
         self
+    }
+
+    /// Only the icon, in a circle.
+    pub fn round(mut self) -> Self {
+        self.round = true;
+        self.icon_only()
     }
 
     pub fn named(mut self, name: &'a str) -> Self {
@@ -257,7 +265,11 @@ impl Widget for Button<'_> {
 
         let (fill, color) = self.colors(ui, enabled, &response);
         let painter = ui.painter();
-        painter.rect_filled(rect, CornerRadius::same(RADIUS), fill);
+        let radius = match self.round {
+            true => (height / 2.0) as u8,
+            false => RADIUS,
+        };
+        painter.rect_filled(rect, CornerRadius::same(radius), fill);
         let mut x = match self.key {
             Some(_) => rect.left() + padding,
             None => rect.center().x - (content + end) / 2.0,
@@ -277,7 +289,7 @@ impl Widget for Button<'_> {
             let points = points.map(|(x, y)| middle + Vec2::new(x * ARROW, y));
             painter.add(Shape::convex_polygon(points.to_vec(), color, Stroke::NONE));
         }
-        super::ring_around(ui, &response, RADIUS);
+        super::ring_around(ui, &response, radius);
         match self.blocked.or(self.tip) {
             Some(text) => super::tip(response, text),
             None => response,

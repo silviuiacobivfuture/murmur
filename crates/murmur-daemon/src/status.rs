@@ -115,6 +115,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.role_requests = takeover::requests(house, hub, active);
         status.roles = main_role::roles(house, hub, active);
         status.roles.leading = start::leading(house, hub, active);
+        status.roles.ended = takeover::ended(active);
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
         status.humans = humans

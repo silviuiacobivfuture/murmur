@@ -131,7 +131,7 @@ show([aside(1, 'ready'), aside(2, 'expired')]);
 for (const word of ['To its subagent Explore “Find it”', 'Waits for its next tool use', 'It ended before this arrived']) assert.ok(list().text.includes(word), word);
 press('Send through api');
 await settle();
-assert.deepEqual(asked.at(-1), ['tell', { agent: 'api@desk', subagent: 'x1', text: 'Look there too', through: true }]);
+assert.deepEqual(asked.at(-1), ['tell', { agent: { agent: 'api', machine: 'desk' }, subagent: 'x1', text: 'Look there too', through: true }]);
 
 // Days, and a line before what is new.
 stored.clear();
@@ -181,6 +181,7 @@ assert.equal(stored.has('murmur-talks'), false);
 // Names while one writes.
 run("talk.names = null; globalThis.field = { value: 'Ask @we', selectionStart: 7, selectionEnd: 7, focus() {}, setSelectionRange() {} }; chat.made.offerNames('api@desk', field)");
 assert.deepEqual(JSON.parse(run('JSON.stringify(talk.names.offered.map(({ put }) => put))')), ['web@desk']);
+assert.match(run("chat.made.namesOffered('api@desk', 'composer', () => {})").text, /web/);
 run("chat.made.nameKey({ key: 'Enter', target: field, preventDefault() {}, stopPropagation() {} }, (text) => { globalThis.written = text; })");
 assert.equal(context.written, 'Ask web@desk ');
 run("field.value = 'See #pay'; field.selectionStart = field.selectionEnd = 8; chat.made.offerNames('api@desk', field)");

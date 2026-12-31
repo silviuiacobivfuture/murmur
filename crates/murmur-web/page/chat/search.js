@@ -18,6 +18,7 @@ function openFind() {
 function closeFind() {
   Object.assign(talk, { find: null, found: null });
   wantFocus('messages');
+  return true;
 }
 
 function stepFind(by) {

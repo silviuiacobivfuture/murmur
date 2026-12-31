@@ -51,6 +51,14 @@ const unreadOf = (who, all) => {
   return all.at(-1).item.timestamp.millis > until ? all.filter(isNews(until)) : [];
 };
 
+// Requests that ended, and that the Human has seen.
+const isEndSeen = (key) => (keptHere().seen || []).includes(key);
+function seeEnd(key) {
+  const own = keptHere();
+  own.seen = [...own.seen || [], key].slice(-50);
+  draw();
+}
+
 // A conversation is read when its end is on the screen.
 function noteSeen() {
   if (!state.status || !state.status.room) return;

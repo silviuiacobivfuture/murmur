@@ -1,5 +1,5 @@
 //! What a conversation shows: its messages with their formats, what can be done with one,
-//! search and large files, and the transfers. Compiled into the binary. The page loads it
+//! search and large files, and the clipboard with the transfers. Compiled into the binary. The page loads it
 //! once a conversation is open.
 
 use std::sync::LazyLock;
@@ -17,6 +17,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/chat/search.js"),
     include_str!("../page/chat/list.js"),
     include_str!("../page/chat/write.js"),
+    include_str!("../page/chat/clipboard.js"),
     include_str!("../page/chat/transfers.js"),
     include_str!("../page/chat/start.js"),
 );

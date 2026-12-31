@@ -27,7 +27,7 @@ function paintBlock(block, index, find) {
   return h('p', { key: index, class: 'text' }, inside);
 }
 
-const codeBlock = ({ lang, text }, index, find) => h('div', { key: index, class: 'code' },
+const codeBlock = ({ lang, text }, index, find) => h('div', { key: index, class: 'listing' },
   h('div', { class: 'line code-head' }, grow(faint(oneLine(lang, 24) || 'Code')),
     button('Copy', () => copyText(text, 'Copied the code'), { icon: 'COPY', small: true, look: 'bare', 'aria-label': 'Copy the code' })),
   h('pre', { class: 'sideways', tabindex: 0 }, findIn(text, find)));

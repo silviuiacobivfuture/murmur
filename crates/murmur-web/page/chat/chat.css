@@ -28,17 +28,17 @@
 blockquote { padding-left: 14px; font-style: italic; }
 hr { width: 100%; height: 1px; border: 0; background: var(--edge); }
 .said-text strong { font-weight: 640; }
-.said-text code, .file-text, .code pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+.said-text code, .file-text, .listing pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
 .said-text code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow-wrap: anywhere; }
 .said-text a, .mention { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .mention { display: inline; padding: 0; font: inherit; text-decoration: none; font-weight: 560; cursor: pointer; }
 mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .sideways { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
-.code { min-width: 0; padding: 2px 14px 12px; border-radius: var(--r1); background: var(--card); }
-.mine .code { background: color-mix(in srgb, var(--page) 55%, transparent); }
+.listing { min-width: 0; padding: 2px 14px 12px; border-radius: var(--r1); background: var(--card); }
+.mine .listing { background: color-mix(in srgb, var(--page) 55%, transparent); }
 .code-head { min-height: 32px; }
 .code-head .button { margin-right: -10px; }
-.code pre, .file-text { white-space: pre; overflow-wrap: normal; }
+.listing pre, .file-text { white-space: pre; overflow-wrap: normal; }
 .said-text table { border-collapse: collapse; }
 .said-text :is(th, td) { padding: 5px 20px 5px 0; text-align: left; vertical-align: top; }
 .said-text th { color: var(--faint); font-size: .8125rem; font-weight: 480; }
@@ -59,8 +59,8 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
   .spoken:is(:hover, :focus, :focus-within) .foot > .button.only, .foot > .button.only[aria-expanded="true"] { opacity: 1; }
 }
 
-.jump { position: relative; flex: none; height: 0; margin-right: var(--pad); z-index: 1; }
-.jump .button { position: absolute; right: 0; bottom: 8px; padding: 0 14px; border-radius: 22px; background: var(--raised); box-shadow: var(--shadow); }
+.newest { position: relative; flex: none; height: 0; margin-right: var(--pad); z-index: 1; }
+.newest .button { position: absolute; right: 0; bottom: 8px; padding: 0 14px; border-radius: 22px; background: var(--raised); box-shadow: var(--shadow); }
 .find { flex: none; display: flex; flex-direction: column; gap: 2px; margin-right: var(--pad); }
 .find .field { flex: 1; min-width: 0; }
 .names { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
@@ -70,3 +70,6 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .file-text { flex: 0 1 auto; max-height: 64dvh; padding: 14px; border-radius: var(--r1); background: var(--page); overflow: auto; }
 
 .transfer { display: flex; flex-direction: column; gap: var(--s2); }
+@media (pointer: coarse) {
+  .quote { min-height: 44px; margin: -10px 0; }
+}

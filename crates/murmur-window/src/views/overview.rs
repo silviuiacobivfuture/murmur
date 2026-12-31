@@ -171,7 +171,7 @@ pub fn place_of(app: &App, address: &Address, agent: &AgentInfo) -> Vec<String> 
 fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
-    let state = look::agent(agent.status, machine.online);
+    let state = look::of(machine, agent);
     let reach = app.model.reach(&address, agent);
     let policy = look::policy(reach.policy);
     let running = fleet::subagents(machine, agent);

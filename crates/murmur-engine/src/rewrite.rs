@@ -1,7 +1,7 @@
 //! What the Human does with messages that they wrote: takes them back before the agent
 //! has them, and writes them again.
 
-use murmur_core::{Address, Recipient};
+use murmur_core::Address;
 use murmur_proto::{
     Delivery, EntryId, Event, Message, NamedSubagent, Reason, Sender, Sent, decode,
 };
@@ -63,7 +63,7 @@ impl Engine {
             if let Some(text) = text {
                 written.message.text = text.to_owned();
             }
-            written.message.to = self.present(&written.message)?;
+            written.message.to = self.receiver_now(&written.message)?;
             left.push(written);
         }
         if left.is_empty() {
@@ -112,7 +112,7 @@ impl Engine {
     }
 
     /// Who has the name of the receiver now.
-    fn present(&self, message: &Message) -> Result<Address, EngineError> {
+    fn receiver_now(&self, message: &Message) -> Result<Address, EngineError> {
         let mut to = message.to.clone();
         if let Some(name) = self.members.name(message.machine) {
             to.machine = name;

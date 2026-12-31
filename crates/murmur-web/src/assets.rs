@@ -67,7 +67,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/messages.js"),
     include_str!("../page/views/composer.js"),
     include_str!("../page/views/pasting.js"),
-    include_str!("../page/views/clipboard.js"),
     include_str!("../page/views/waiting.js"),
     include_str!("../page/views/questions.js"),
     include_str!("../page/views/approvals.js"),

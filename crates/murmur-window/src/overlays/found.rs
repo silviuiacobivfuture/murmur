@@ -88,7 +88,7 @@ pub fn line(
         }
         Found::Recipient(to @ Recipient::Agent(address)) => match app.model.agent(address) {
             Some((machine, agent)) => {
-                let state = look::agent(agent.status, machine.online);
+                let state = look::of(machine, agent);
                 let of = people::of(people::other(machine));
                 let about = format!("{of} · {}", state.word);
                 let about = about.trim_start_matches([' ', '·']).to_owned();

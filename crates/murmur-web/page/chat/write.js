@@ -6,7 +6,7 @@ const MOST_OFFERED = 6;
 function wordBefore(field) {
   const before = field.value.slice(0, field.selectionStart);
   const [, sign, letters] = /(?:^|[\s(])([@#])([\p{L}\p{N}@-]{0,40})$/u.exec(before) || [];
-  return sign && field.selectionStart === field.selectionEnd ? { sign, letters, from: before.length - letters.length - 1, to: before.length } : null;
+  return sign && field.selectionStart === field.selectionEnd ? { sign, letters, from: before.length - letters.length - 1, until: before.length } : null;
 }
 
 function offeredFor({ sign, letters }) {
@@ -21,12 +21,12 @@ function offeredFor({ sign, letters }) {
 function offerNames(to, field) {
   const found = wordBefore(field);
   const offered = found ? offeredFor(found) : [];
-  talk.names = offered.length ? { to, ...found, offered, chosen: 0 } : null;
+  talk.names = offered.length ? { ...found, to, offered, chosen: 0 } : null;
 }
 
 function putName(one, field, change) {
-  const { from, to } = talk.names;
-  const text = `${field.value.slice(0, from)}${one.put} ${field.value.slice(to).trimStart()}`;
+  const { from, until } = talk.names;
+  const text = `${field.value.slice(0, from)}${one.put} ${field.value.slice(until).trimStart()}`;
   talk.names = null;
   field.value = text;
   field.setSelectionRange(from + one.put.length + 1, from + one.put.length + 1);

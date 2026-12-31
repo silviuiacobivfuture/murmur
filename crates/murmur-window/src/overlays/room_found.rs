@@ -6,6 +6,7 @@ use super::room::RoomEdit;
 use crate::{
     icons,
     kit::{self, Button, Row, row},
+    text,
     theme::{self, Tone},
 };
 
@@ -42,6 +43,15 @@ impl RoomEdit {
                     self.chosen = index;
                     self.address.clear();
                 }
+            }
+            if self.silent > 0 {
+                let count = text::plural(self.silent as u64, "machine", "machines");
+                kit::note(
+                    ui,
+                    format!(
+                        "{count} did not answer. Turn on the one with your room, then look again."
+                    ),
+                );
             }
             let again = Button::new("Look again").icon(icons::ARROWS_CLOCKWISE);
             if ui.add(again.small()).clicked() {

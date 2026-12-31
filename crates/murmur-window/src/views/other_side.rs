@@ -13,6 +13,7 @@ use crate::{
     overlays::{Overlay, rename::Rename},
     people, text,
     theme::{self, Tone},
+    whose::Named,
 };
 
 /// What a tooltip in the overview says, for those who have no mouse.
@@ -38,12 +39,27 @@ pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
     }
 }
 
+/// On a small window: the name, and below it how it is and where.
+pub fn title(app: &mut App, ui: &mut Ui, with: &Recipient, named: &Named) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let font = theme::bold(theme::TITLE);
+        kit::text(ui, &named.title, font, None).on_hover_text(&named.title);
+        kit::line(ui, 18.0, |ui| {
+            about(app, ui, with);
+            if let Some(place) = &named.place {
+                kit::place_mark(ui, place);
+            }
+        });
+    });
+}
+
 /// Who is on the other side right now.
 pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     match with {
         Recipient::Agent(address) => {
             if let Some((machine, agent)) = app.model.agent(address) {
-                let look = look::agent(agent.status, machine.online);
+                let look = look::of(machine, agent);
                 kit::badge(ui, look.icon, &look.word, look.tone);
                 people::badge(ui, machine);
             } else {

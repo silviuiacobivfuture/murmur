@@ -193,7 +193,7 @@ fn now(ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
         false => &activity,
     };
     fact(ui, "Doing", doing);
-    let state = look::agent(agent.status, machine.online).word;
+    let state = look::of(machine, agent).word;
     let since = text::lasting(&state, agent.since, text::now());
     fact(ui, "Since", &since);
     if let Some(running) = fleet::subagents(machine, agent) {

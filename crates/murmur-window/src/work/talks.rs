@@ -105,6 +105,7 @@ impl Talks {
                 id: item.id,
                 to: to.clone(),
                 state: item.state,
+                taken: item.taken_back,
             };
             // What went to a group is stored once for each agent.
             if message.group.is_some()
@@ -121,6 +122,7 @@ impl Talks {
                 entry: Entry {
                     item: item.clone(),
                     copies: vec![copy],
+                    subagent: None,
                 },
             });
         }

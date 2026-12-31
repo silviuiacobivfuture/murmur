@@ -1,34 +1,44 @@
 //! One message: who wrote it, its text and files, and how far it got.
 
 use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Ui, UiBuilder,
-    Vec2,
+    Align, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Rect, Role, Sense, Ui, UiBuilder,
+    Vec2, WidgetInfo,
 };
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Attachment, EntryId, Message};
 
-use super::waiting::{self, buttons, is_answering};
+use super::{
+    message_foot,
+    painted::{self, Goes},
+    waiting::{self, buttons, is_answering},
+    ways::Way,
+};
 use crate::{
     app::App,
-    herdr, icons,
+    format::Block,
+    icons,
     kit::{self, Button},
-    look::{self, Look},
-    people, text,
+    look, people, text,
     theme::{self, Actor, Palette, Tone},
-    threads::Entry,
+    threads::{self, Entry},
     whose::Named,
 };
 
 /// Longer texts are cut until they are expanded.
 const EXCERPT: usize = 2_500;
-/// More recipients than this are summed up by state.
-const LISTED: usize = 4;
+/// How wide one's own words are at least beside a title.
+const LEAST: f32 = 300.0;
 
 /// What the Human asked for on a message.
 pub enum Wish {
-    Reply(EntryId, String),
+    Way(EntryId, Way),
     Expand(EntryId),
     Save(Attachment),
+    /// A picture, large.
+    See(Attachment),
+    /// To the message that this one answers.
+    Jump(EntryId),
+    Go(Goes),
     /// Whether these copies may be delivered.
     Answer(Vec<EntryId>, bool),
 }
@@ -36,19 +46,24 @@ pub enum Wish {
 /// What somebody said. The Human's own words, which are in `mine`, lie at the right
 /// on a tone, about as wide as they are. An empty text needs all of the room.
 pub fn said(ui: &mut Ui, mine: Option<&str>, contents: impl FnOnce(&mut Ui)) -> Rect {
-    const LEAST: f32 = 300.0;
+    match mine {
+        Some(words) => bubble(ui, words, LEAST, contents),
+        None => {
+            let margin = Margin {
+                top: 8,
+                bottom: 12,
+                ..Margin::ZERO
+            };
+            framed(ui, Frame::new().inner_margin(margin), contents)
+        }
+    }
+}
+
+fn bubble(ui: &mut Ui, words: &str, least: f32, contents: impl FnOnce(&mut Ui)) -> Rect {
     let p = Palette::of(ui);
-    let Some(words) = mine else {
-        let margin = Margin {
-            top: 8,
-            bottom: 12,
-            ..Margin::ZERO
-        };
-        return framed(ui, Frame::new().inner_margin(margin), contents);
-    };
     let margin = Margin::symmetric(14, 10);
     let all = ui.available_width();
-    let widest = all * 0.84;
+    let widest = (all * 0.84).min(theme::TEXT + margin.sum().x);
     let width = match words {
         "" => widest,
         words => {
@@ -56,7 +71,7 @@ pub fn said(ui: &mut Ui, mine: Option<&str>, contents: impl FnOnce(&mut Ui)) -> 
             let font = theme::regular(theme::BODY);
             let inside = widest - margin.sum().x;
             let words = ui.painter().layout(shown, font, p.text, inside);
-            (words.size().x + margin.sum().x + 2.0).clamp(LEAST.min(widest), widest)
+            (words.size().x + margin.sum().x + 2.0).clamp(least.min(widest), widest)
         }
     };
     let mut place = ui.available_rect_before_wrap();
@@ -92,28 +107,50 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     let author = app.model.names.author(&entry.item, message);
     let actor = actor(with, entry, author.as_ref());
     let id = mark(entry.id());
-    let mine = (actor == Actor::Human).then_some(match message.attachments.is_empty() {
-        true => message.text.as_str(),
-        false => "",
-    });
-    let rect = said(ui, mine, |ui| {
-        title(app, ui, with, entry, message, wish);
-        if let Some(answered) = message.reply_to {
-            quote(app, ui, answered);
+    let is_mine = actor == Actor::Human;
+    let margin = Margin::symmetric(0, 6);
+    let rect = framed(ui, Frame::new().inner_margin(margin), |ui| {
+        title(app, ui, with, entry, message);
+        let mut contents = |ui: &mut Ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            if let Some(answered) = message.reply_to {
+                quote(app, ui, answered, wish);
+            }
+            body(app, ui, entry, message, wish);
+            for file in &message.attachments {
+                attachment(app, ui, file, wish);
+            }
+        };
+        match is_mine {
+            true => {
+                let words = width_of(ui, message);
+                bubble(ui, words, 48.0, contents);
+            }
+            false => contents(ui),
         }
-        body(app, ui, entry, message, wish);
-        for file in &message.attachments {
-            attachment(app, ui, file, wish);
-        }
-        states(app, ui, entry, wish);
+        message_foot::show(app, ui, entry, is_mine, is_marked(ui, entry.id()), wish);
         question(app, ui, entry, wish);
     });
     if !ui.is_visible() {
         return;
     }
+    if app.talk.found == Some(entry.id()) {
+        let tone = Palette::of(ui).accent.gamma_multiply(0.12);
+        let rect = rect.expand2(Vec2::new(6.0, 0.0));
+        ui.painter().rect_filled(rect, theme::ROUND, tone);
+    }
     let response = ui.interact(rect, id, Sense::focusable_noninteractive());
     kit::marks::note(ui, id, rect, false);
     kit::focus_ring(ui, &response, theme::ROUND);
+}
+
+/// The words that decide how wide a message is, or none if it needs all of the room.
+fn width_of<'a>(ui: &Ui, message: &'a Message) -> &'a str {
+    let blocks = painted::blocks(ui, text::start(&message.text, EXCERPT));
+    let is_wide = |block: &Block| matches!(block, Block::Code { .. } | Block::Table(_));
+    let needs_all =
+        !message.attachments.is_empty() || message.reply_to.is_some() || blocks.iter().any(is_wide);
+    if needs_all { "" } else { &message.text }
 }
 
 /// Whether the pointer or the keyboard is on a message.
@@ -139,33 +176,18 @@ fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
     }
 }
 
-fn title(
-    app: &App,
-    ui: &mut Ui,
-    with: &Recipient,
-    entry: &Entry,
-    message: &Message,
-    wish: &mut Option<Wish>,
-) {
+/// Only where it is not plain already who wrote it, and to whom.
+fn title(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, message: &Message) {
+    if let Some(subagent) = &entry.subagent {
+        ui.with_layout(Layout::top_down(Align::Max), |ui| {
+            let words = format!("To its subagent {}", text::one_line(&subagent.title(), 80));
+            kit::badge(ui, icons::TREE_STRUCTURE, &words, Tone::Agent);
+        });
+        return;
+    }
     let author = app.model.names.author(&entry.item, message);
     let human = people::author(&entry.item);
     let actor = actor(with, entry, author.as_ref());
-    let name = match &author {
-        Some(address) => app.model.title(address),
-        None => human.clone().unwrap_or_else(|| "You".into()),
-    };
-    let is_agent = author.is_some();
-    // In its own conversation the title above says it already.
-    let elsewhere = author
-        .as_ref()
-        .filter(|author| !matches!(with, Recipient::Agent(here) if here == *author));
-    let named = match elsewhere {
-        Some(author) => app.model.named(author),
-        None => Named {
-            title: name,
-            place: None,
-        },
-    };
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.group, with) {
         // An answer to the Human is not addressed to the group.
@@ -174,46 +196,48 @@ fn title(
         (Some(_), None, Recipient::Agent(here)) if *here != to => {
             Some(format!("to {}", app.model.words(&to)))
         }
-        (None, ..) => Some(format!("on {}", entry.item.machine)),
+        (None, ..) if !app.model.is_this(&entry.item.machine) => {
+            Some(format!("on {}", entry.item.machine))
+        }
         _ => None,
     };
-    // Beside the time a small window has no room for it.
-    let is_below = theme::is_small(ui) && is_agent;
-    let is_here = is_marked(ui, entry.id());
+    if actor == Actor::Human {
+        if let Some(route) = route {
+            ui.with_layout(Layout::top_down(Align::Max), |ui| kit::faint(ui, route));
+        }
+        return;
+    }
+    let is_partner =
+        matches!((&author, with), (Some(author), Recipient::Agent(here)) if author == here);
+    // In its own conversation the title above says it already.
+    if is_partner && route.is_none() && human.is_none() {
+        return;
+    }
+    let named = match author.as_ref().filter(|_| !is_partner) {
+        Some(author) => app.model.named(author),
+        None => Named {
+            title: match &author {
+                Some(author) => app.model.title(author),
+                None => human.clone().unwrap_or_else(|| "You".into()),
+            },
+            place: None,
+        },
+    };
+    // Beside the name a small window has no room for it.
+    let is_below = theme::is_small(ui);
     kit::small_controls(ui, |ui| {
         let color = Palette::of(ui).actor(actor);
         kit::icon_in(ui, look::actor(actor), theme::ICON, color);
-        kit::right(ui, |ui| {
-            let time = entry.item.timestamp.millis;
-            kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
-            let reply = Button::new("Reply").icon(icons::ARROW_BEND_UP_LEFT);
-            // It shows where one is, and is otherwise only in the way.
-            let reply = ui.scope(|ui| {
-                if !is_here {
-                    ui.set_opacity(0.0);
-                }
-                ui.add(reply.small().tip("Reply (R)"))
-            });
-            let reply = reply.inner;
-            if reply.has_focus() && !is_here {
-                ui.ctx().request_repaint();
+        let shown = kit::agent_name(ui, &named, theme::bold(theme::BODY), "");
+        if let Some(address) = &author {
+            shown.on_hover_text(address.to_string());
+            if let Some(human) = human {
+                kit::guest_badge(ui, &format!("of {human}"));
             }
-            if reply.clicked() {
-                *wish = Some(Wish::Reply(entry.id(), text::one_line(&message.text, 80)));
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let shown = kit::agent_name(ui, &named, theme::bold(theme::BODY), "");
-                if let Some(address) = author {
-                    shown.on_hover_text(address.to_string());
-                }
-                if let Some(human) = human.filter(|_| is_agent) {
-                    kit::guest_badge(ui, &format!("of {human}"));
-                }
-                if let Some(route) = route.as_ref().filter(|_| !is_below) {
-                    kit::faint(ui, route);
-                }
-            });
-        });
+        }
+        if let Some(route) = route.as_ref().filter(|_| !is_below) {
+            kit::faint(ui, route);
+        }
     });
     if let Some(route) = route.filter(|_| is_below) {
         ui.add_space(-4.0);
@@ -221,21 +245,42 @@ fn title(
     }
 }
 
-fn quote(app: &App, ui: &mut Ui, answered: EntryId) {
-    let line = match app.model.history.get(answered).map(|item| &item.event) {
-        Some(murmur_proto::Event::Message(message)) => text::one_line(&message.text, 120),
-        Some(murmur_proto::Event::Answer(answer)) => text::one_line(&answer.text, 120),
-        _ => "an earlier message".into(),
-    };
-    ui.horizontal(|ui| {
+/// Leads to the message that this one answers.
+fn quote(app: &App, ui: &mut Ui, answered: EntryId, wish: &mut Option<Wish>) {
+    let item = app.model.history.get(answered).map(threads::as_message);
+    let said = item.as_ref().and_then(|item| {
+        let message = threads::message(item)?;
+        let who = match app.model.names.author(item, message) {
+            Some(author) => app.model.title(&author),
+            None => people::author(item).unwrap_or_else(|| "You".into()),
+        };
+        let words = match text::one_line(&message.text, 120) {
+            words if words.is_empty() => {
+                text::plural(message.attachments.len() as u64, "file", "files")
+            }
+            words => words,
+        };
+        Some(format!("{who}: {words}"))
+    });
+    let line = said.unwrap_or_else(|| "An earlier message".into());
+    let soft = Palette::of(ui).soft;
+    let shown = kit::small_controls(ui, |ui| {
         kit::icon(
             ui,
             icons::ARROW_BEND_UP_LEFT,
             theme::ICON_SMALL,
             Tone::Plain,
         );
-        kit::faint(ui, line);
+        kit::text_in(ui, &line, theme::regular(theme::SMALL), soft)
     });
+    let id = shown.id.with("quote");
+    let press = ui.interact(shown.rect, id, Sense::click());
+    press.widget_info(|| WidgetInfo::labeled(Role::Button, true, &line));
+    kit::focus_ring(ui, &press, theme::RADIUS);
+    let press = press.on_hover_cursor(CursorIcon::PointingHand);
+    if press.on_hover_text("Go to this message").clicked() {
+        *wish = Some(Wish::Jump(answered));
+    }
 }
 
 fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Option<Wish>) {
@@ -243,15 +288,18 @@ fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Opt
         return;
     }
     let expanded = app.talk.expanded.contains(&entry.id());
-    let limit = if expanded { usize::MAX } else { EXCERPT };
-    let (body, cut) = text::excerpt(&message.text, limit);
-    let color = Palette::of(ui).text;
-    let body = herdr::look::lined(RichText::new(body).color(color));
+    let shown = match expanded {
+        true => &message.text,
+        false => text::start(&message.text, EXCERPT),
+    };
+    let cut = shown.len() < message.text.len();
     // Lines longer than this are hard to read.
     let width = ui.available_width().min(theme::TEXT);
     ui.scope(|ui| {
         ui.set_max_width(width);
-        ui.add(Label::new(body).wrap().selectable(true));
+        if let Some(goes) = painted::show(app, ui, shown, &app.talk.finding()) {
+            *wish = Some(Wish::Go(goes));
+        }
     });
     if cut || expanded {
         let label = if expanded {
@@ -270,53 +318,34 @@ const PICTURE: Vec2 = Vec2::new(420.0, 260.0);
 
 fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>) {
     ui.push_id(file.hash, |ui| {
-        kit::small_controls(ui, |ui| {
-            kit::icon(ui, icons::PAPERCLIP, theme::ICON, Tone::Plain);
-            let save = Button::new("Save").icon(icons::DOWNLOAD_SIMPLE).small();
-            if ui.add(save.blocked(app.model.blocked())).clicked() {
-                *wish = Some(Wish::Save(file.clone()));
-            }
-            let line = look::attachment(file);
-            kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
-        });
         let space = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
-        app.loaded.file(ui, file, space);
-    });
-}
-
-fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
-    let many = entry.copies.len() > LISTED;
-    let each = !many || app.talk.expanded.contains(&entry.id());
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::new(12.0, 4.0);
-        if each {
-            for copy in &entry.copies {
-                let Some(state) = copy.state else { continue };
-                let (look, about) = app.model.delivery(state, &copy.to);
-                let word = match entry.copies.len() {
-                    1 => look.word.into_owned(),
-                    _ => format!("{}: {}", app.model.words(&copy.to), look.word),
-                };
-                let tip = format!("{}. {about}", copy.to);
-                kit::badge(ui, look.icon, &word, look.tone).on_hover_text(tip);
-            }
-        } else {
-            for (look, about, count) in counts(app, entry) {
-                let word = format!("{count} {}", look.word.to_lowercase());
-                kit::badge(ui, look.icon, &word, look.tone).on_hover_text(about);
+        if let Some(picture) = app.loaded.file(ui, file, space) {
+            let id = picture.id.with("see");
+            let press = ui.interact(picture.rect, id, Sense::click());
+            let name = format!("Open the picture {}", text::one_line(&file.name, 80));
+            press.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
+            kit::focus_ring(ui, &press, theme::RADIUS);
+            if press.on_hover_cursor(CursorIcon::ZoomIn).clicked() {
+                *wish = Some(Wish::See(file.clone()));
             }
         }
-        if many {
-            let label = if each {
-                "Show totals"
-            } else {
-                "Show each agent"
-            };
-            if ui.add(Button::new(label).small()).clicked() {
-                *wish = Some(Wish::Expand(entry.id()));
-            }
-        }
-        ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
+        kit::small_controls(ui, |ui| {
+            kit::icon(ui, icons::FILE, theme::ICON, Tone::Plain);
+            kit::right(ui, |ui| {
+                let name = format!("Save {}", text::one_line(&file.name, 80));
+                let save = Button::new("Save")
+                    .named(&name)
+                    .icon(icons::DOWNLOAD_SIMPLE);
+                let save = save.small().icon_only().tip(&name);
+                if ui.add(save.blocked(app.model.blocked())).clicked() {
+                    *wish = Some(Wish::Save(file.clone()));
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let line = look::attachment(file);
+                    kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
+                });
+            });
+        });
     });
 }
 
@@ -341,20 +370,4 @@ fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
         }
         kit::faint(ui, "Not delivered until you answer");
     });
-}
-
-fn counts(app: &App, entry: &Entry) -> Vec<(Look, &'static str, usize)> {
-    let mut counts: Vec<(Look, &'static str, usize)> = Vec::new();
-    for copy in &entry.copies {
-        let Some(state) = copy.state else { continue };
-        let (look, about) = app.model.delivery(state, &copy.to);
-        match counts
-            .iter_mut()
-            .find(|(known, ..)| known.word == look.word)
-        {
-            Some((.., count)) => *count += 1,
-            None => counts.push((look, about, 1)),
-        }
-    }
-    counts
 }

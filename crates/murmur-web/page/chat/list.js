@@ -37,6 +37,7 @@ function messageList(who) {
     'aria-label': `Messages with ${nameIn(who)}`,
     onscroll: ({ target }) => {
       if (more) moreMessages();
+      noteRest(target);
       const isAway = target.scrollHeight - target.scrollTop - target.clientHeight > 160;
       if (isAway === talk.away) return;
       talk.away = isAway;
@@ -90,7 +91,7 @@ function jumpButton(who) {
   const list = document.getElementById('messages');
   if (!talk.away || !list || list.getAttribute('data-with') !== who) return null;
   const news = unreadOf(who, entriesOf(who)).length;
-  return h('div', { key: 'jump', class: 'jump' }, button(news ? `${news} new` : 'Newest', toNewest, { icon: 'ARROW_DOWN', id: 'to-newest', tip: 'To the newest message (G)' }));
+  return h('div', { key: 'jump', class: 'newest' }, button(news ? `${news} new` : 'Newest', toNewest, { icon: 'ARROW_DOWN', id: 'to-newest', tip: 'To the newest message (G)' }));
 }
 
 function toNewest() {

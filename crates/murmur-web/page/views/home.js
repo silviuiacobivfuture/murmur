@@ -137,7 +137,7 @@ function contextTitle({ answer, human }) {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
+  const lines = [...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -145,9 +145,24 @@ function needsLook() {
   };
   return section('look', 'Needs a look', stuck.length > MAX_HOME_TASKS && button(`All ${stuck.length}`, showAll, { 'aria-label': `All ${stuck.length} tasks that do not go on` }),
     block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)),
-      lines.map(([glyph, title, about, open]) => row({ key: title, height: null, bleed: true, leads: true, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
-        h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about))))));
+      lines.map(([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+        h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about)), does && faint(does)))));
 }
+
+// Agents that do not work any more, and why.
+const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))
+  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who)]);
+
+const ROLE_ENDS = {
+  failed: 'You accepted it, but that machine did not take over. Ask again.',
+  expired: 'Nobody answered the request in time. Ask again if you want it.',
+  withdrawn: 'The request was withdrawn, or a machine went away.',
+  overtaken: 'It was moved in another way.',
+};
+
+// Requests to move a role that ended, until they were seen.
+const endedLines = () => ((state.status.roles || {}).ended || []).filter(({ id, how }) => ROLE_ENDS[how] && !isEndSeen(idOf(id))).map(({ id, role, to, how }) =>
+  ['ARROWS_LEFT_RIGHT', role === 'main' ? `${to} is not the main machine` : `New leads do not start on ${to}`, ROLE_ENDS[how], () => seeEnd(idOf(id)), 'Mark as read']);
 
 const awayLines = () => machines().filter(({ online }) => !online).map(({ name, queued }) => {
   const { since } = ((versionsNow() || {}).machines || []).find(({ machine }) => machine === name) || {};

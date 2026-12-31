@@ -142,7 +142,7 @@ fn other_words_replace_what_still_waits() {
 fn nobody_takes_back_what_an_agent_wrote_or_what_is_not_there() {
     let (mut a, mut b) = pair();
     sync(&mut a.engine, &mut b.engine);
-    let id = send(&mut a.engine, Some("sa"), TWO);
+    let id = send(&mut a.engine, Some("one"), TWO);
     let nothing = EntryId {
         sequence: 999,
         ..id

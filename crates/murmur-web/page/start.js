@@ -80,7 +80,7 @@ function currentView() {
     Task: () => taskView(),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Clipboard: clipboardView,
+    Clipboard: () => lateView(chat, 'clipboardView'),
     Transfers: () => lateView(chat, 'transfersView'),
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),

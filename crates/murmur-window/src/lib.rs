@@ -11,6 +11,7 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+mod format;
 #[doc(hidden)]
 pub mod gallery;
 mod going;
@@ -36,6 +37,7 @@ mod people;
 mod place;
 mod pointer;
 mod prefs;
+mod reads;
 mod results;
 mod rooms;
 mod router;

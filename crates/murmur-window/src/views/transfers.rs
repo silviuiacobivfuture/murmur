@@ -1,11 +1,13 @@
 //! Files, clips and messages moving between machines.
 
 use eframe::egui::{Align, Layout, Ui, Vec2};
-use murmur_proto::{Direction, Moving, Transfer};
+use murmur_proto::{Direction, Moving, Request, Transfer, TransferAsk};
 
 use crate::{
+    action::Action,
     app::App,
-    icons, kit,
+    icons,
+    kit::{self, Button},
     model::is_over,
     text,
     theme::{self, Tone},
@@ -28,22 +30,32 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         return;
     }
-    let app = &*app;
-    let (over, active): (Vec<_>, Vec<_>) = app.model.transfers.iter().partition(|t| is_over(t));
+    let shown = &*app;
+    let mut wish = None;
+    let (over, active): (Vec<_>, Vec<_>) = shown.model.transfers.iter().partition(|t| is_over(t));
     kit::column(ui, "transfers", theme::WIDEST, |ui| {
-        for (title, group) in [("In progress", active), ("Finished", over)] {
+        for (part, group) in [("In progress", active), ("Finished", over)] {
             if group.is_empty() {
                 continue;
             }
-            kit::heading(ui, title);
+            kit::heading(ui, part);
             kit::block(ui, |ui| {
                 for transfer in group {
-                    line(app, ui, transfer);
+                    if let Some(again) = line(shown, ui, transfer) {
+                        wish = Some((transfer.id, title(transfer), again));
+                    }
                 }
             });
             ui.add_space(8.0);
         }
     });
+    if let Some((id, name, again)) = wish {
+        let ask = match again {
+            true => TransferAsk::Again { id },
+            false => TransferAsk::Cancel { id },
+        };
+        app.act(Action::Transfer { name, again }, Request::Transfers(ask));
+    }
 }
 
 pub fn title(transfer: &Transfer) -> String {
@@ -58,7 +70,41 @@ pub fn title(transfer: &Transfer) -> String {
     }
 }
 
-fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
+/// A file that is fetched again is a new line, the newest first.
+fn is_fetched_again(app: &App, transfer: &Transfer) -> bool {
+    let newer = app.model.transfers.iter();
+    let mut newer = newer.take_while(|one| one.id != transfer.id);
+    newer.any(|one| {
+        one.what == Moving::File
+            && (&one.name, &one.machine) == (&transfer.name, &transfer.machine)
+            && one.direction == transfer.direction
+    })
+}
+
+fn why_stopped(transfer: &Transfer, may_retry: bool) -> &'static str {
+    match (transfer.cancelled, transfer.direction, may_retry) {
+        (true, _, true) => "You stopped it. The parts that arrived are kept.",
+        (true, ..) => "You stopped it.",
+        (_, Direction::Sending, _) => {
+            "It stopped before it was complete. The other machine fetches the rest when it is \
+             connected again."
+        }
+        (.., true) => {
+            "It stopped before it was complete. Check that the other machine is online. Then try \
+             again. murmur skips the parts that arrived."
+        }
+        _ => "It stopped before it was complete. Check that the other machine is online.",
+    }
+}
+
+/// Returns whether the Human wants the file again, or wants it to stop.
+fn line(app: &App, ui: &mut Ui, transfer: &Transfer) -> Option<bool> {
+    let mut wish = None;
+    let is_file = transfer.what == Moving::File;
+    let may_retry = transfer.failed
+        && is_file
+        && transfer.direction == Direction::Receiving
+        && !is_fetched_again(app, transfer);
     let (arrow, preposition) = match transfer.direction {
         Direction::Sending => (icons::ARROW_UP, "to"),
         Direction::Receiving => (icons::ARROW_DOWN, "from"),
@@ -72,7 +118,16 @@ fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
                 .picture(ui, &hash, &transfer.name, Vec2::splat(36.0));
         }
         kit::right(ui, |ui| {
-            if transfer.failed {
+            if is_file && !is_over(transfer) {
+                let name = format!("Stop {}", text::one_line(&transfer.name, 60));
+                let stop = kit::icon_button_if(ui, icons::X, &name, app.model.blocked());
+                if stop.clicked() {
+                    wish = Some(false);
+                }
+            }
+            if transfer.cancelled {
+                kit::badge(ui, icons::X_CIRCLE, "Stopped", Tone::Plain);
+            } else if transfer.failed {
                 kit::badge(ui, icons::X_CIRCLE, "Failed", Tone::Bad);
             } else if finished {
                 kit::badge(ui, icons::CHECK_CIRCLE, "Done", Tone::Good);
@@ -116,12 +171,17 @@ fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
         });
     });
     if transfer.failed {
-        kit::note(
-            ui,
-            "It stopped before it was complete. Check that the other machine is online. Then \
-             send it again. murmur skips the parts that arrived.",
-        );
+        kit::note(ui, why_stopped(transfer, may_retry));
+        if may_retry {
+            let name = format!("Try again: {}", title(transfer));
+            let again = Button::new("Try again").named(&name);
+            let again = again.icon(icons::ARROWS_CLOCKWISE).small();
+            if ui.add(again.blocked(app.model.blocked())).clicked() {
+                wish = Some(true);
+            }
+        }
     } else if !finished {
         kit::progress(ui, share as f32, Tone::Accent);
     }
+    wish
 }

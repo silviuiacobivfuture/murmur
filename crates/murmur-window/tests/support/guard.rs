@@ -28,6 +28,8 @@ pub fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
+            | Request::Messages(_)
+            | Request::Subagents(_)
             | Request::Work(_)
             | Request::Block(_)
             | Request::Machine(_)

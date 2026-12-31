@@ -87,7 +87,7 @@ function during(entry, action) {
 
 const takeBack = (entry) => during(entry, { kind: 'takeback', path: 'takeback', body: { messages: idsOf(waitingCopies(entry)) } });
 const sendAgain = (entry) => during(entry, { kind: 'again', path: 'again', body: { messages: idsOf(failedCopies(entry)) } });
-const sendThrough = ({ key, message }, agent) => during({ key }, { kind: 'through', agent, path: 'tell', body: { agent, subagent: message.subagent.id, text: message.text, through: true } });
+const sendThrough = ({ key, message }, agent) => during({ key }, { kind: 'through', agent, path: 'tell', body: { agent: address(agent), subagent: message.subagent.id, text: message.text, through: true } });
 
 // The text goes into the field, and what was there comes back afterwards.
 async function editMessage(entry) {
