@@ -41,7 +41,7 @@ const globalMenu = () => ({ label: 'Menu', items: [
   !isPhone() && ['hide sidebar', toggleSidebar],
   state.status && state.status.pin_set && [isLocked() ? 'unlock' : 'lock', toggleLock],
   ['reload', retryNow],
-  ['detach: back to murmur', () => setLayout('murmur')],
+  ['exit: back to murmur', () => setLayout('murmur')],
 ].filter(Boolean) });
 
 // `place` is the button that opened it, or where the mouse is.

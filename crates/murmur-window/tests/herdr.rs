@@ -72,12 +72,12 @@ fn it_is_chosen_in_settings_or_go_to_and_there_is_always_a_way_back() {
     assert_eq!(stage.panes(), ["Code reviewer, has the focus"]);
     stage.reopen();
     assert_eq!(stage.panes().len(), 1, "it is remembered");
-    for way in 0..5 {
+    for way in 0..6 {
         match way {
             0 => stage.after(Key::Q),
             1 => {
                 stage.click("Menu of murmur");
-                stage.click("detach: back to murmur");
+                stage.click("exit: back to murmur");
             }
             2 => {
                 stage.ctrl(Key::K);
@@ -88,6 +88,7 @@ fn it_is_chosen_in_settings_or_go_to_and_there_is_always_a_way_back() {
                 stage.after(Key::S);
                 choice(&mut stage, "murmur");
             }
+            4 => stage.click("Back to murmur"),
             _ => {
                 stage.after(Key::S);
                 stage.click("All settings of murmur");

@@ -296,7 +296,8 @@ several agents at the same time.
 - To open it, choose the layout in Settings, or type "layout" in the search with Ctrl+K. On the
   page, `/herdr` opens it too.
 - To see all keys, press Ctrl+B and then `?`. You can also use the menus.
-- To go back, press Ctrl+B and then `q`. Or choose "detach: back to murmur" in the menu.
+- To go back to the usual layout, press "× exit" at the top right. It is always there, on a phone
+  too. With the keys, press Ctrl+B and then `q`.
 
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.
