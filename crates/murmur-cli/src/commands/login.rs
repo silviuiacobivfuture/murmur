@@ -52,7 +52,18 @@ pub async fn run(env: &mut Env, args: args::Login) -> Outcome {
     let Some(way) = find(env, &mut daemon, args.through.as_deref()).await? else {
         return Err(CliError::Client(ClientError::Refused(nobody())));
     };
-    let password = become_own(env, &mut daemon, &way, args.machine.as_deref()).await?;
+    let current = match info.has_password {
+        true => {
+            env.note(
+                "This machine has a murmur password already. The one of the other machines \
+                 replaces it. Type the one of this machine first, and then the other one.",
+            );
+            Some(here(env, &mut daemon).await?)
+        }
+        false => None,
+    };
+    let name = args.machine.as_deref();
+    let password = become_own(env, &mut daemon, &way, (name, current)).await?;
     if env.can_ask() {
         rooms(env, &mut daemon, &password, None).await?;
     } else {
@@ -167,16 +178,21 @@ pub fn names(machines: &[Label]) -> String {
     names.join(", ")
 }
 
-/// Makes this machine one of the Human's, who types their password.
+/// Makes this machine one of the Human's, who types their password. `current` is the one of
+/// this machine, if it has one.
 pub async fn become_own(
     env: &mut Env,
     daemon: &mut Daemon,
     way: &Way,
-    name: Option<&str>,
+    (name, current): (Option<&str>, Option<Secret>),
 ) -> Result<Secret, CliError> {
     let mut taken = way.machines.clone();
     let mut machine = choose_machine(env, name, &taken).await?;
-    let mut password = typed(env, PASSWORD)?;
+    let prompt = match current {
+        Some(_) => "Password of the other machines: ",
+        None => PASSWORD,
+    };
+    let mut password = typed(env, prompt)?;
     let mut left = TRIES;
     loop {
         left -= 1;
@@ -185,6 +201,7 @@ pub async fn become_own(
             through: way.address,
             machine: machine.clone(),
             password: password.clone(),
+            current: current.clone(),
         });
         let error = match or_interrupted(daemon.here(env, &ask)).await {
             Ok(_) => {
@@ -204,7 +221,7 @@ pub async fn become_own(
             }
             _ if is_wrong(&error) && !env.is_piped => {
                 env.warn(&error.failure());
-                password = typed(env, PASSWORD)?;
+                password = typed(env, prompt)?;
             }
             _ => return Err(error),
         }

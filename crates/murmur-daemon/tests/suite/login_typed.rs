@@ -198,6 +198,7 @@ fn without_a_pin(join: Request) -> Vec<Row> {
         through: "127.0.0.1:9".parse().unwrap(),
         machine: label("alpha"),
         password: secret(TRAP),
+        current: some(PASSWORD),
     };
     let there = Request::Control(ControlAsk::Do {
         machine: label("beta"),

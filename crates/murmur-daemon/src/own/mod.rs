@@ -226,8 +226,10 @@ pub(crate) async fn handle(
             through,
             machine,
             password,
+            current,
         } => {
-            enter::join(house, through, machine, password).await?;
+            let passwords = (password, current);
+            enter::join(house, through, machine, passwords, compared).await?;
             LoginReply::State(info(house))
         }
         LoginAsk::Rooms => LoginReply::Rooms {

@@ -82,7 +82,7 @@ pub async fn own(
         let Some(way) = login::find(env, daemon, through).await? else {
             return Ok(None);
         };
-        let done = login::become_own(env, daemon, &way, entry.machine.as_deref()).await;
+        let done = login::become_own(env, daemon, &way, (entry.machine.as_deref(), None)).await;
         password = match done {
             Ok(password) => Some(password),
             // An address says nothing about how old the murmur there is.
