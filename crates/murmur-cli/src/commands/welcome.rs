@@ -1,9 +1,9 @@
 //! The end of setup and joining: what was achieved and what to do next.
 
 use murmur_core::Label;
-use murmur_proto::{Reply, Status};
+use murmur_proto::{Guide, Reply, Status};
 
-use super::{Outcome, success};
+use super::{Outcome, guide, success};
 use crate::{
     CliError, Env,
     daemon::this_machine,
@@ -20,6 +20,9 @@ pub struct Extras {
     /// The keys that open murmur, if they are set up.
     pub hotkey: Option<String>,
 }
+
+const MORE: &str = "`murmur setup` shows this list again. `murmur ui` opens the window. `murmur --help` \
+                    lists all commands. If something does not work, run `murmur fix`.";
 
 /// Says what was achieved and what to do next.
 pub fn show(env: &mut Env, status: Status) -> Outcome {
@@ -39,7 +42,12 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
     }
     let mut text = success(env, &done);
     if !env.more_follows {
-        text += &format!("\n\n{}", next_steps(&env.look(), Some(&status)));
+        let look = env.look();
+        text += "\n\n";
+        text += &match Guide::of(&status) {
+            Some(guide) => guide::view(&look, &guide) + "\n" + &look.hint(MORE),
+            None => next_steps(&look, Some(&status)),
+        };
     }
     env.print(&text)?;
     env.entered = Some(status);
@@ -101,7 +109,7 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
     text
 }
 
-/// The last page of setup: what there is now, and three things to do next.
+/// The last page of setup: what there is now. The list of what is left follows it.
 pub fn last_page(look: &Look, status: &Status, extras: &Extras) -> String {
     let names = Named::new(status);
     let join = join_command(status);
@@ -141,33 +149,7 @@ pub fn last_page(look: &Look, status: &Status, extras: &Extras) -> String {
         let body = look.commands(Tone::Plain, body.trim());
         text += &format!("{} {name}  {body}\n", there(is_there));
     }
-    text += "\n";
-    text += &look.heading("Three things to do next");
-    let steps = [
-        format!(
-            "Open Claude Code and type `{join}` in it. That Claude session is then an agent, and \
-             your other agents can write to it."
-        ),
-        names.next_machine(),
-        "Type `murmur` in any terminal. It shows what is there and what waits for you. \
-         `murmur ui` opens the window."
-            .into(),
-    ];
-    for (index, step) in steps.iter().enumerate() {
-        let number = look.paint(Tone::Title, &format!("{}", index + 1));
-        let lines = indent(step, 3, look.width.map(|width| width.min(WIDTH)));
-        let lines: Vec<_> = lines
-            .lines()
-            .map(|line| look.commands(Tone::Plain, line))
-            .collect();
-        text += &format!("{number}  {}\n", lines.join("\n").trim_start());
-    }
-    text += "\n";
-    text + &look.hint(
-        "Later, with several agents: one of them is the lead, which splits a task between the others, and \
-         `murmur send @all` writes to all of them. `murmur concepts` shows what is what, with your \
-         own names.",
-    )
+    text
 }
 
 const WIDTH: usize = 80;
@@ -215,19 +197,6 @@ impl<'a> Named<'a> {
             (None, _) => "off. `murmur web enable` shows murmur on your phone. The machine that \
                           serves it is your main machine"
                 .into(),
-        }
-    }
-
-    fn next_machine(&self) -> String {
-        let name = self.status.room.as_ref().map_or("", Label::as_str);
-        match foreign_owner(self.status) {
-            Some(_) => "For another machine of yours, run `murmur invite` here and `murmur \
-                        accept` there."
-                .into(),
-            None => format!(
-                "Install murmur on your other machine. Setup finds the room {name} there. \
-                 Choose Join, and type its password."
-            ),
         }
     }
 }

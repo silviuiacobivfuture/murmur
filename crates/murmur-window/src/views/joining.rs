@@ -1,6 +1,6 @@
 //! What to say when there is no agent to write to: how one joins.
 
-use eframe::egui::{Layout, Ui, Vec2};
+use eframe::egui::{FontId, Layout, Ui, Vec2};
 use murmur_core::Recipient;
 use murmur_proto::MachineInfo;
 
@@ -100,6 +100,25 @@ fn step(ui: &mut Ui, text: &str, command: &str) {
             ui.ctx().copy_text(command.to_owned());
         }
     });
+}
+
+/// A command in a field, with a button that copies it. Returns whether that was pressed.
+pub fn command_line(ui: &mut Ui, command: &str) -> bool {
+    let mut is_pressed = false;
+    kit::well(ui).show(ui, |ui| {
+        kit::controls(ui, |ui| {
+            kit::right(ui, |ui| {
+                let copy = icon_button(ui, icons::COPY, &format!("Copy {command}"));
+                is_pressed = copy.clicked();
+                ui.with_layout(Layout::left_to_right(eframe::egui::Align::Center), |ui| {
+                    ui.add_space(10.0);
+                    kit::text(ui, command, FontId::monospace(theme::SMALL), None)
+                        .on_hover_text(command);
+                });
+            });
+        });
+    });
+    is_pressed
 }
 
 /// The same in short, for a machine that is named already.

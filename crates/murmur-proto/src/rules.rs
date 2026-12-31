@@ -229,6 +229,8 @@ impl ArrangeAsk {
             Self::RenameAgent { .. } => PIN.waits(),
             // It names Claudes that never had to do with murmur.
             Self::RemoveConversation { .. } | Self::FindClaudes => PIN,
+            // Only what a list shows.
+            Self::SetGuide { .. } => OPEN,
         }
     }
 }

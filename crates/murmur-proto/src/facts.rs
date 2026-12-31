@@ -6,7 +6,7 @@ use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd};
+use crate::{EntryId, Failure, Release, RoleFacts, TaskId, Tools, TurnEnd};
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
 /// the enums in them. A part that cannot be read is no news about that part only.
@@ -47,6 +47,9 @@ pub struct Facts {
         deserialize_with = "readable_items"
     )]
     pub chosen: Vec<ChosenAgent>,
+    /// What is there for agents and for the Human.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub tools: Option<Tools>,
 }
 
 /// Nothing instead of what this version cannot read.
@@ -136,6 +139,7 @@ mod tests {
             "chosen":[
                 {"task":{"elsewhere":1},"agent":"api"},
                 {"task":{"plane":{"project":"p","item":"i"}},"agent":"web"}],
+            "tools":{"claude":"on_the_moon"},
             "weather":"rain"}"#;
         let facts: Facts = serde_json::from_str(said).unwrap();
         assert_eq!(facts.version, "9.0.0");
@@ -155,5 +159,6 @@ mod tests {
         );
         let chosen: Vec<_> = facts.chosen.iter().map(|one| one.agent.as_str()).collect();
         assert_eq!(chosen, ["web"]);
+        assert_eq!(facts.tools, None);
     }
 }

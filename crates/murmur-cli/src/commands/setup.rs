@@ -95,7 +95,9 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
         }
     }
     background::autostart(env, &args)?;
-    if is_new && !args.yes.yes {
+    // Otherwise the list at the end asks for them, once Claude Code knows murmur.
+    let is_asked_later = env.more_follows && status.guide.is_some();
+    if is_new && !args.yes.yes && !is_asked_later {
         members::after_creating(env, &mut daemon).await?;
         status = daemon.status().await?;
     }

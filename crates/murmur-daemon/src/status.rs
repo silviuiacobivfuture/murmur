@@ -7,7 +7,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, clipboard, guard,
+    DaemonError, changes, clipboard, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
     invite, main_role, nets, news, phones, plane,
@@ -132,6 +132,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
         status.tasks = tasks::open(hub, active);
+        status.guide = Some(guide::facts(engine));
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         // Another machine can say yes that is not in the other room, or join it later.
         for (project, room) in elsewhere {

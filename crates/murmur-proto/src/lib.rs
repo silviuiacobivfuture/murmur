@@ -12,6 +12,7 @@ mod codes;
 mod dialog;
 mod event;
 mod facts;
+mod guide;
 mod holds;
 mod inbox;
 mod invitation;
@@ -59,6 +60,10 @@ pub use event::{
     Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
+pub use guide::{
+    ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
+    INSTALL_WINDOWS, Step, Tools,
+};
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};

@@ -8,6 +8,8 @@ pub mod cards;
 pub mod data;
 pub mod defaults;
 mod guard;
+#[path = "../../../murmur-web/tests/common/guided.rs"]
+pub mod guided;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
@@ -34,7 +36,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
+    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
+    TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -313,6 +316,11 @@ impl State {
                     if known.name == *machine {
                         known.name = name.clone();
                     }
+                }
+            }
+            Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
+                if let Some(guide) = &mut self.status.guide {
+                    (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),

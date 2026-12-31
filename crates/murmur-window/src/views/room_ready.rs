@@ -100,7 +100,7 @@ fn choose(
     agents.get(chosen).cloned()
 }
 
-fn choose_lead(app: &mut App, ui: &mut Ui, word: &str, name: &str, now: Option<&Address>) {
+pub fn choose_lead(app: &mut App, ui: &mut Ui, word: &str, name: &str, now: Option<&Address>) {
     let guest = app.model.guest();
     let blocked = app.model.blocked().or(guest.as_deref());
     let agents = own(app, now);
@@ -109,7 +109,7 @@ fn choose_lead(app: &mut App, ui: &mut Ui, word: &str, name: &str, now: Option<&
     }
 }
 
-fn choose_worker(app: &mut App, ui: &mut Ui, status: &Status) {
+pub fn choose_worker(app: &mut App, ui: &mut Ui, status: &Status) {
     let agents = own(app, status.lead.as_ref());
     let blocked = app.model.blocked();
     let words = ("Choose a worker", "Choose a worker");

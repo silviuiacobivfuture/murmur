@@ -6,6 +6,7 @@ pub mod board;
 pub mod cards;
 pub mod data;
 mod guard;
+pub mod guided;
 pub mod http;
 pub mod inbox;
 pub mod managed;
@@ -329,6 +330,11 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::AnswerDialog { .. } => cards::answer(request, status),
+        Request::Arrange(murmur_proto::ArrangeAsk::SetGuide { hidden, skipped }) => {
+            if let Some(guide) = &mut status.guide {
+                (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
+            }
+        }
         Request::MarkRead { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {

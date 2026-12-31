@@ -65,6 +65,8 @@ pub enum Manage {
         with: Recipient,
         undo: bool,
     },
+    /// What the list of steps shows.
+    Guide,
 }
 
 impl Manage {
@@ -106,6 +108,7 @@ impl Manage {
             Self::Conversation { with, .. } => {
                 format!("The conversation with {with} is unchanged")
             }
+            Self::Guide => "The list is unchanged".into(),
         }
     }
 
@@ -147,6 +150,7 @@ impl Manage {
             }
             Self::SaveTemplate(name) => format!("Saved the template {name}"),
             Self::DeleteTemplate(name) => format!("Deleted the template {name}"),
+            Self::Guide => "Changed the list".into(),
             Self::Conversation { with, undo } => {
                 let done = if *undo { "Put back" } else { "Removed" };
                 format!("{done} the conversation with {with}")

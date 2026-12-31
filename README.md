@@ -142,6 +142,10 @@ irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/insta
 Setup starts by itself, explains each step, and creates a room. Answer with the arrow keys and Enter.
 Then do the same on your other machines. They find the room, and ask for its password once.
 
+A list, "Set up your room", then leads you to a room that works: your other machines, agents, a lead and
+a worker, and your first message. It is on Home in the window and on the page. In a terminal, run
+`murmur setup` again to continue.
+
 ## The first five minutes
 
 1. In a Claude Code session, type `/murmur api`. It is now the agent `api@desk`.
@@ -368,7 +372,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 
 | Command | What it does |
 |---|---|
-| `murmur setup` | Sets up this machine: creates a room, or joins one |
+| `murmur setup` | Sets up this machine: creates a room, or joins one. Later, it shows what is left to do |
 | `murmur join` | Joins a room that another machine created |
 | `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
 | `murmur room list` | Shows your rooms. `murmur room new` makes one more |

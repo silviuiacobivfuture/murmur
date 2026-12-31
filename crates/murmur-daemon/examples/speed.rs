@@ -58,6 +58,7 @@ async fn node(folder: &Path, peers: &Path) {
         updater: None,
         starter: None,
         find_claude: None,
+        find_tools: None,
         timing: Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: None,

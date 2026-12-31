@@ -9,7 +9,7 @@ mod waiting;
 use murmur_core::{Address, Label};
 use murmur_proto::{EntryId, Failure, Holding, Leading, Status};
 
-use super::{files, members, rooms, status, welcome::foreign_owner};
+use super::{files, guide, members, rooms, status, welcome::foreign_owner};
 use crate::{
     look::{Look, Tone},
     text::{clean, reflow, width, wrap},
@@ -222,7 +222,17 @@ fn head(rows: &mut Rows, status: &Status) {
         line.put(tone, &text)
     });
     rows.push(line, None);
-    if let Some(what) = members::missing(status) {
+    if let Some(step) = guide::next(status) {
+        let line = rows.label("Next step").put(Tone::Strong, step);
+        let line = match rows.live {
+            true => line,
+            false => line
+                .put(Tone::Plain, "  ")
+                .put(Tone::Code, "murmur setup")
+                .put(Tone::Quiet, " leads you"),
+        };
+        rows.push(line, None);
+    } else if let Some(what) = members::missing(status) {
         let line = rows.label("Not ready").put(Tone::Warn, "needs ");
         let line = line.put(Tone::Warn, what);
         let line = match rows.live {

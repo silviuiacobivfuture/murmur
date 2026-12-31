@@ -57,6 +57,8 @@ pub(crate) struct Fleet {
     /// This machine's part in the roles. `main_role` and `start` keep it up to
     /// date, each its own fields.
     pub(crate) roles: Mutex<RoleFacts>,
+    /// `None` until somebody looked, see `guide.rs`.
+    pub(crate) tools: Mutex<Option<murmur_proto::Tools>>,
     /// Where new leads of each room start, as far as this machine knows, by its
     /// key there.
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
@@ -145,6 +147,7 @@ impl Fleet {
             turns: tasks::turns::own(engine),
             chosen: tasks::chosen::load(engine),
             release: self.news.found(),
+            tools: *lock(&self.tools),
         }
     }
 

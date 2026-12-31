@@ -58,6 +58,8 @@ The first time, the browser asks if it may control murmur.
 The views are at the left. On a phone and in a narrow window they are at the bottom.
 
 - **Home** shows what waits for you, and beside it the agents that work now.
+- **Set up your room** is on Home until your room works. It shows what is done, what is next, and
+  one button for it. "Hide" removes it, and "Open the list" under Settings shows it again.
 - In all other views, a bar above the content shows what waits.
 - On a wide screen, everything stays in one frame in the middle, so that lines do not get too long.
 - To see the Reply button of a message, put the pointer over the message.

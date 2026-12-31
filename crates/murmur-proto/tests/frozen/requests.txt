@@ -119,6 +119,7 @@
 {"request":"arrange","ask":"rename_agent","agent":{"agent":"api","machine":"desk"},"name":null}
 {"request":"arrange","ask":"remove_conversation","with":"api@desk","undo":false}
 {"request":"arrange","ask":"find_claudes"}
+{"request":"arrange","ask":"set_guide","hidden":true,"skipped":["machines","keys"]}
 {"request":"updates","ask":"answer","version":"0.4.1","answer":"skip"}
 {"request":"updates","ask":"check"}
 {"request":"updates","ask":"look","enabled":false}

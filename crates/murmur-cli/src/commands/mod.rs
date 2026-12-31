@@ -11,6 +11,7 @@ mod defaults;
 mod doctor;
 mod files;
 mod fix;
+mod guide;
 mod history;
 mod humans;
 mod leading;
@@ -58,6 +59,7 @@ use crate::{
 
 type Outcome = Result<u8, CliError>;
 
+pub use guide::lead as lead_on;
 pub use machines::update as update_machines;
 pub use status::begin;
 pub use versions::answer as answer_update;
