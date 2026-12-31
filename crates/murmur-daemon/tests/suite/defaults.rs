@@ -150,9 +150,14 @@ async fn guessing_a_default_is_stopped() {
         }
     }
     assert_eq!(last, "pair.throttled");
-    // Not even the right one helps then, nor a new start.
+    // Not even the right one helps then.
+    assert_eq!(a.code(pin(None, Some(PIN))).await, "pair.throttled");
+    // Nor does a new start. The first wait is short, and may be over by then. If so,
+    // one more guess is checked, and begins a longer wait.
     a.stop().await;
     a.resume().await;
+    let first = a.code(pin(None, Some("0000"))).await;
+    assert!(["pin.wrong", "pair.throttled"].contains(&first.as_str()));
     assert_eq!(a.code(pin(None, Some(PIN))).await, "pair.throttled");
     assert_eq!(are_set(&a).await, (false, true));
 }
