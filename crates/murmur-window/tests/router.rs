@@ -307,3 +307,24 @@ fn the_layout_herdr_has_the_same_entry() {
     stage.wait_for("Sent to reports@desk in office");
     assert_eq!(sent(&stage, OFFICE), to("reports@desk"));
 }
+
+#[test]
+fn closing_it_while_murmur_looks_sends_nothing() {
+    for sure in [true, false] {
+        let mut stage = written(state(found(sure)), SIZE);
+        let daemon = stage.daemon.as_ref().unwrap().state.clone();
+        // It cannot answer meanwhile.
+        let held = daemon.lock().unwrap();
+        stage.key(Key::Enter);
+        stage.key(Key::Escape);
+        drop(held);
+        stage.wait_for("Your message was not sent. It is kept in New message");
+        assert_eq!(searches(&stage), 1);
+        assert_eq!(sent(&stage, OFFICE), []);
+        assert_eq!(sent(&stage, HOME), []);
+        hides(&stage, &[WHO]);
+        stage.ctrl(Key::N);
+        stage.key(Key::Enter);
+        assert!(stage.holds(WORDS));
+    }
+}

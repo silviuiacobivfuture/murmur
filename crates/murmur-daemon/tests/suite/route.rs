@@ -35,7 +35,12 @@ async fn rooms() -> (Machine, Machine, Claude) {
     let (mut a, b) = pair().await;
     let claude = Claude::install(&mut a, quick()).await;
     a.enable("s-one", "one").await;
-    a.until("a lead", |status| status.lead.is_some()).await;
+    // Else the first agent of `beta` could become it.
+    for machine in [&a, &b] {
+        machine
+            .until("a lead", |status| status.lead.is_some())
+            .await;
+    }
     b.enable("s-three", "three").await;
     a.until("three", |status| {
         let mut all = status.machines.iter().flat_map(|machine| &machine.agents);

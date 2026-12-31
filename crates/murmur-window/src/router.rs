@@ -231,6 +231,12 @@ impl App {
             sure,
             failure,
         } = routed;
+        // Whoever closed it meanwhile did not want it to be sent.
+        if !matches!(self.overlay, Some(Overlay::Router(_))) {
+            let kept = "Your message was not sent. It is kept in New message";
+            self.notices.done(kept.into(), None);
+            return;
+        }
         if sure && let Some(first) = places.first() {
             return self.send_routed(first.clone());
         }
@@ -239,15 +245,6 @@ impl App {
             failure,
             selected: 0,
         });
-        match &self.overlay {
-            Some(Overlay::Router(_)) => {}
-            None => self.overlay = Some(Overlay::Router(Unaddressed::default())),
-            // It is there as soon as the Human goes on with it.
-            Some(_) => {
-                let done = "Your message waits: choose who gets it in New message";
-                self.notices.done(done.into(), None);
-            }
-        }
     }
 
     fn sent_to(&mut self, place: RoutePlace, reply: &Reply) {

@@ -43,7 +43,7 @@ const status = {
 const items = [{ kind: 'change', change }, { kind: 'task', task: tasks[0], wish: 'finish' }].map((what) => ({ room: ROOM, room_name: 'home', what }));
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items, more: false }),
-  'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
+  'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
   'asks/plane': () => ({ projects: [SHOP, WEB].map((one) => ({ ...one, writes: true })) }), 'asks/task': () => ({ reply: 'task', ...tasks[0], text: '', written_by: null, url: null, result: null, rounds: 1, steps: [] }),
 };
 const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
