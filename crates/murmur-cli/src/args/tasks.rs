@@ -98,7 +98,7 @@ pub enum Tasks {
         #[arg(long)]
         later: bool,
     },
-    /// Write a task again
+    /// Write a task again, if it was written in murmur
     Edit {
         task: String,
         title: Option<String>,

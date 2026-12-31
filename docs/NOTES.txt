@@ -6,6 +6,7 @@ New
 - In the window and on the page it is under New message: "Let murmur choose". In a terminal: murmur tell "The search page is slow"
 - It chooses among your agents in all rooms of the machine where you write. A small Claude there does it, with your Claude Code login, in a few seconds. It uses a little of your plan.
 - To see who gets a message before every one, use the settings or: murmur router always
+- The guide is new, in simple English, and has every command. Start with all flows as short stories: murmur docs flows
 
 If you come from 0.4 or older
 
