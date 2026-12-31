@@ -90,8 +90,9 @@ murmur agents allow-start off --on laptop
 
 ## What you type to open a machine
 
-This is for SSH and for starting agents. The machine that you open checks everything itself. It
-never gets your PIN or your password, only a proof that you know them.
+This is for SSH and for starting agents, and when Claude writes a text for you on another machine.
+The machine that you open checks everything itself. It never gets your PIN or your password, only a
+proof that you know them.
 
 | What you do | What you type |
 |---|---|

@@ -10,7 +10,9 @@ use std::fmt;
 use murmur_core::{Diagnostic, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply};
+use crate::{
+    EntryId, HelpText, PeerHelp, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply,
+};
 
 /// Follows `PeerAsk::Proven`. Answered by a `ProofStep`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +80,8 @@ pub enum PeerAsked {
         agent: Label,
     },
     Ssh(PeerSsh),
+    /// Runs Claude there to write a text, see `HelpAsk`.
+    Help(PeerHelp),
     Allow {
         area: Area,
         /// The PIN of the room. `None` ends the yes.
@@ -99,6 +103,7 @@ pub enum PeerAnswer {
     Done,
     Start(StartReply),
     Ssh(PeerSshReply),
+    Help(HelpText),
     Unproven(ProofProblem),
     Failed(crate::Failure),
 }

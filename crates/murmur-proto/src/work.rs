@@ -6,7 +6,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, HelpText, MachineReply, MachineTopic, PeerHelp, PeerSsh, PeerSshReply};
+use crate::{MachineReply, MachineTopic, PeerSsh, PeerSshReply};
 
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
@@ -151,8 +151,7 @@ pub struct BlockText {
 pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
-    /// Runs Claude there, see `HelpAsk`.
-    Help(PeerHelp),
+    /// Ends what `PeerAsked::Help` began.
     StopHelp(String),
     Machine(MachineTopic),
     Ssh(PeerSsh),
@@ -163,7 +162,6 @@ impl PeerWork {
     pub fn reads(&self) -> bool {
         match self {
             Self::Work(_) | Self::Block(_) | Self::Ssh(_) => true,
-            Self::Help(help) => help.ask.folder,
             Self::StopHelp(_) | Self::Machine(_) => false,
         }
     }
@@ -175,9 +173,6 @@ impl PeerWork {
 pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
-    Help(HelpText),
-    /// It could not be done there, and why.
-    Failed(Failure),
     Stopped,
     Machine(Box<MachineReply>),
     Ssh(PeerSshReply),

@@ -1576,8 +1576,9 @@ whole text and a note. Nothing is saved.
   `Grep` only and without the settings, hooks and servers of the project. Files that usually
   hold secrets are denied.
 - Without it, it runs here. If there is no Claude or no login, another machine of the Human does
-  it (`PeerWork::Help`), which needs the same version. Only a look at a folder there needs a
-  PIN in the room, as every look at the work of an agent does.
+  it (`PeerAsked::Help`), which needs the same version. That starts a Claude there, so it needs
+  what a start needs: the open yes for starts on that machine, and a proof of the PIN. A machine
+  without the yes is left out, and the Human reads which one that was.
 - 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
 
 ### Removed conversations, templates and updates
