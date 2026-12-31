@@ -1,5 +1,5 @@
-// The first screen: what waits for the Human in all rooms, the rooms, and
-// where to go on. Nothing here changes the room that is shown, except going
+// The first screen: what waits for the Human in all rooms, the map of who is there
+// (in the folder map), and where to go on. Nothing here changes the room that is shown, except going
 // to a place in another one.
 
 // From this width on there are two columns.
@@ -9,7 +9,6 @@ const BESIDE = 860;
 const firstCards = () => (isPhone() ? 3 : 5);
 const FIRST_ANSWERS = 3;
 const MORE = 10;
-const MAX_WORKING = 5;
 // How many more the Human wants to see. `whole` has the messages that are shown in full.
 const unfolded = { cards: 0, answers: 0, whole: new Set() };
 
@@ -25,15 +24,15 @@ function homeView() {
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
     quiet: state.guide && state.guide.quiet && lateView(lazy, 'guideLine'),
-    rooms: roomsPart(),
   };
+  // What waits comes first, and the map has the whole width below it.
   const isWide = viewWidth() >= BESIDE;
+  const pair = (left, right) => (isWide && left.some(Boolean) && right.some(Boolean)
+    ? h('div', { class: 'line top beside' }, h('div', { class: 'column grow' }, left), h('div', { class: 'column aside' }, right))
+    : h('div', { class: 'home-read' }, left, right));
   return [
     header(isNarrow() ? roomChoice() : 'Home', about.filter(Boolean).join(', '), newMessage(isNarrow())),
-    isWide
-      ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.look, all.answers, all.tasks, all.quiet), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.waiting, all.look, all.answers, all.next, all.tasks, all.rooms, all.quiet),
+    column('home', null, pair([...all.waiting, all.look], all.answers), latePart(mapScript, 'mapPart', viewWidth()), pair([all.tasks, all.quiet], [all.next])),
   ];
 }
 
@@ -215,16 +214,10 @@ function homeRow(room, options, open, ...kids) {
   }, reason ? null : open, ...kids);
 }
 
-// Who is at work now in the room that is shown.
-const atWork = () => machines().filter(({ online }) => online).flatMap((machine) => machine.agents.filter(({ status }) => status === 'working').map((agent) => ({ machine, agent, to: `${agent.name}@${machine.name}` })));
-
-// Where the Human was last, without those that are in the list of who works now. On
-// a phone one line has to do while something waits.
+// Where the Human was last. On a phone one line has to do while something waits.
 function continuePart(waiting) {
-  // Only a wide view has that list.
-  const working = viewWidth() < BESIDE ? [] : atWork().slice(0, MAX_WORKING).map(({ to }) => to);
   const known = here.recent.filter(({ room, who }) => (room === here.id
-    ? !working.includes(who) && ( recipients().includes(who) || (sorted.byName.has(who) && !isRemoved(who))) : rooms().some(({ id }) => id === room)));
+    ? recipients().includes(who) || (sorted.byName.has(who) && !isRemoved(who)) : rooms().some(({ id }) => id === room)));
   const places = here.left ? [{ room: here.id, view: here.left }, ...known] : known;
   if (!places.length) return null;
   return section('continue', 'Continue', null,
@@ -243,39 +236,4 @@ function continueRow(place) {
   const [glyph, tone] = who ? isShown || isGroup(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [iconOfView(view), 'plain'];
   return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
     () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
-}
-
-// Beside what waits.
-function workingPart() {
-  const all = atWork();
-  if (!all.length) return null;
-  return section('working', 'Working now', all.length > MAX_WORKING && button(`All ${all.length}`, () => openView('Agents')),
-    block({ class: 'rows' }, all.slice(0, MAX_WORKING).map(({ agent, to }) => {
-      const about = oneLine(agent.activity, 160) || 'Working';
-      return row({ key: to, height: null, bleed: true, leads: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
-        icon('LIGHTNING', 20, 'agent'), h('span', { class: 'lines grow' }, agentName(to), h('span', { class: 'small agent cut' }, about)));
-    })));
-}
-
-function roomsPart() {
-  const all = rooms();
-  if (!all.length) return null;
-  return section('rooms', all.length > 1 ? 'Rooms' : 'Room', null,
-    block({ class: 'rows' }, all.map(roomRow)),
-    !allAgents().length && !isGuided() && explainMissing({}));
-}
-
-// Leads to the agents of a room.
-function roomRow(room) {
-  const { id, name, waiting, is_shown: isShown } = room;
-  const mark = markOf(room);
-  const answers = newAnswers().filter((entry) => entry.room === id).length;
-  const about = [onlineOf(room), answers && plural(answers, 'new answer', 'new answers')].filter(Boolean).join(' · ');
-  return homeRow(id, {
-    key: id, selected: isShown && rooms().length > 1, name: [name, mark, about, waiting && `${waiting} waiting`].filter(Boolean).join(', '),
-  }, () => goTo({ room: id, view: 'Agents' }),
-  icon('STACK', 18, mark ? 'guest' : 'plain'),
-  h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, word(name, 'medium'), mark && word(mark, 'small guest whose-mark')), faint(about)),
-  waiting > 0 && badge('BELL_RINGING', `${waiting} waiting`, 'warn'));
 }

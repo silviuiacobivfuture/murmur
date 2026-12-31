@@ -23,6 +23,7 @@ pub mod humans;
 pub mod joining;
 pub mod lead;
 pub mod machines;
+pub mod map;
 pub mod message;
 pub mod message_foot;
 pub mod message_lines;

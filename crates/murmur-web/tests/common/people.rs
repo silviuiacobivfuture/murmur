@@ -30,6 +30,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         pin_set: Some(false),
         is_ready: (owner == "dan").then_some(false),
         brief: None,
+        members: Vec::new(),
     };
     vec![
         one(HOME, "home", "dan", &["api-review", "release-notes"], 2),

@@ -25,7 +25,7 @@ const context = vm.createContext({
   Node, URL, console, setInterval() {}, setTimeout, clearTimeout, draw() {},
   document: {
     createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
-    getElementById: () => new Node(), addEventListener() {},
+    getElementById: () => new Node(), querySelector: () => ({}), addEventListener() {},
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   addEventListener() {},

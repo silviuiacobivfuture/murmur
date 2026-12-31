@@ -11,7 +11,7 @@ const isPending = (matches) => [...pending.values()].some(matches);
 // Whether an action is about a room that is not shown.
 const isAway = ({ room }) => isElsewhere(room);
 // Says so where the result is told. A takeover names its room itself.
-const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') ? ` in ${roomCalled(action.room)}` : '');
+const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') && action.kind !== 'move' ? ` in ${roomCalled(action.room)}` : '');
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.

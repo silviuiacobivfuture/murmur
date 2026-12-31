@@ -96,10 +96,11 @@ function sections(name, title, parts) {
       draw();
       showJump(next);
     } },
-      h('div', { class: 'column' }, shown.map(([id, , label, make, folded, about]) => {
+      h('div', { class: 'column' }, shown.map(([id, , label, make, folded, about], index) => {
         const isOpen = isOpenPart(name, id, folded);
         return h('section', { key: id, id: `part-${id}`, class: 'part', 'aria-labelledby': `title-${id}` },
-          folded === undefined ? h('h2', { id: `title-${id}`, class: 'heading', tabindex: '-1' }, label)
+          // The chosen button right above says the same.
+          folded === undefined ? h('h2', { id: `title-${id}`, class: index === 0 && isNarrow() ? 'hidden' : 'heading', tabindex: '-1' }, label)
             : row({ id: `title-${id}`, height: null, class: 'row bleed fold', 'aria-expanded': String(isOpen), name: `${label}: ${folded}` }, () => turnPart(name, id),
               icon('CARET_RIGHT'), h('span', { class: 'lines grow' }, word(label, 'heading'), h('span', { class: 'small soft' }, folded))),
           isOpen && [about && h('p', { class: 'small soft' }, about), make()]);

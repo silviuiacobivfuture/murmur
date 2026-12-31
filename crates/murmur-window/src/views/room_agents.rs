@@ -10,7 +10,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Row},
-    look, names, people,
+    look, moving, names, people,
     text::{self, one_line},
     theme::{self, Tone},
 };
@@ -180,6 +180,7 @@ fn line(app: &mut App, ui: &mut Ui, who: &Address) {
             }
         });
     });
+    moving::agent_shown(ui, pressed.rect, who);
     if pressed.clicked() {
         app.open_about(who.clone());
     }

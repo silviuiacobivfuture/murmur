@@ -1,6 +1,6 @@
 //! Things the Human asked for, and how their results are described.
 
-use std::borrow::Cow;
+mod sent;
 
 use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
@@ -9,12 +9,15 @@ use crate::{
     look,
     manage::Manage,
     model::Model,
+    moving::request::Moved,
     outbox::Change,
     router::Routing,
     starting::Starting,
     text,
     views::{humans::invited, updates},
 };
+
+use sent::{again, sent};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -119,6 +122,8 @@ pub enum Action {
     Router(Routing),
     /// Agents that start or stop, and words for a subagent.
     Starting(Starting),
+    /// An agent that goes to another room.
+    Move(Moved),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -197,6 +202,7 @@ impl Action {
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
+            Self::Move(moved) => moved.failed(),
         }
     }
 
@@ -305,6 +311,7 @@ impl Action {
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
+            Self::Move(moved) => moved.succeeded(reply),
         }
     }
 }
@@ -327,74 +334,6 @@ fn net(change: &NetChange) -> String {
     }
 }
 
-/// How a message fares that was written again.
-fn again(model: &Model, reply: &Reply) -> String {
-    match reply {
-        Reply::Sent { messages } => match messages.as_slice() {
-            [one] => sent(model, &Recipient::Agent(one.to.clone()), reply),
-            many => format!(
-                "Sent again to {}",
-                text::plural(many.len() as u64, "agent", "agents")
-            ),
-        },
-        _ => "Sent again".into(),
-    }
-}
-
-fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
-    let Reply::Sent { messages } = reply else {
-        return format!("Sent to {to}");
-    };
-    match messages.as_slice() {
-        [] => format!("Nobody received it: no agent is in {to}"),
-        [one] => format!(
-            "To {}: {}",
-            one.to,
-            model.delivery(one.state, &one.to).0.word.to_lowercase()
-        ),
-        many => {
-            let mut counts: Vec<(Cow<'static, str>, u64)> = Vec::new();
-            for message in many {
-                let word = model.delivery(message.state, &message.to).0.word;
-                match counts.iter_mut().find(|(known, _)| *known == word) {
-                    Some((_, count)) => *count += 1,
-                    None => counts.push((word, 1)),
-                }
-            }
-            let parts: Vec<_> = counts
-                .iter()
-                .map(|(word, count)| format!("{count} {}", word.to_lowercase()))
-                .collect();
-            format!("To {to}: {}", parts.join(", "))
-        }
-    }
-}
-
 pub fn show_path(path: &std::path::Path) -> String {
     text::one_line(&path.display().to_string(), 200)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use murmur_core::MachineId;
-    use murmur_proto::{Delivery, EntryId, Sent};
-
-    #[test]
-    fn a_message_to_a_group_counts_each_state() {
-        let messages = [Delivery::Delivered, Delivery::Queued, Delivery::Delivered]
-            .into_iter()
-            .map(|state| Sent {
-                id: EntryId {
-                    author: MachineId([0; 32]),
-                    sequence: 1,
-                },
-                to: "a@b".parse().unwrap(),
-                state,
-            })
-            .collect();
-        let text = Action::Send("@web".parse().unwrap())
-            .succeeded(&Model::new(), &Reply::Sent { messages });
-        assert_eq!(text, "To @web: 2 delivered, 1 queued");
-    }
 }

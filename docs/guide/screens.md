@@ -60,7 +60,7 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 
 | View | What you find there |
 |---|---|
-| **Home** | What waits for you, new answers, and the agents that work now |
+| **Home** | What waits for you, new answers, and the map: your machines, their agents and your other rooms |
 | **Agents** | All agents of the room, and what they do |
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
 | **Messages** | Your conversations with agents and groups |
@@ -80,6 +80,41 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 
 Home also shows "Needs a look". There you find what does not go on: tasks that cannot continue,
 machines that are off or have an old murmur, and a room without a lead or a worker.
+
+## The map on Home
+
+The map shows the machines of the open room and the agents on each. The mark and the words of an
+agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the lead. A small
+tree with a number shows how many subagents work now.
+
+- **Who talks to whom.** A line goes from one agent to another after a message. When a message
+  arrives, a dot moves along the line. The line goes away after 5 minutes. A dashed line is a
+  message that waits for your yes. The map does not move if your system asks for less motion.
+- **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
+  are behind one line for each machine. Press it to see them.
+- **On a phone,** the map is a list.
+- **Other rooms** are below. Each shows how many of its agents work, wait or are offline. Press one
+  to open it.
+
+Press an agent to open it. With the keyboard, Tab goes to the map, the arrows go from one agent to
+another, and Enter opens the marked one.
+
+### Move an agent to another room
+
+1. Drag the agent. On a phone, hold it for a moment first. Your rooms then come up at the bottom.
+2. Drop it on a room. To leave the agent where it is, drop it anywhere else or press Escape.
+3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
+4. Press "Move". Nothing happens before that.
+
+You can also press `m`, or choose "Move to a room" in the menu of an agent. The menu opens with the
+right mouse button, or if you hold the agent and let go.
+
+After the move, "Undo" brings the agent back for some seconds. Its roles and its project do not come
+back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" on Home
+shows it, with "Take back".
+
+If the room has projects, you can also drop the agent on a project. An agent of another Human stays:
+only they can move it.
 
 ## Find a place or do something: Ctrl+K
 
@@ -164,6 +199,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
+| `m` | move the marked or open agent to another room |
 | `s` | choose a room, or open "Rooms" if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 

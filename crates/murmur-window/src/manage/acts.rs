@@ -7,7 +7,7 @@ use murmur_proto::{
     NamedChange, Reply, Request, RoomAsk, RoomPatch, Sender, Waiting, WorkRole,
 };
 
-use super::Manage;
+use super::{Manage, Taken};
 use crate::{
     action::Action,
     app::{App, View},
@@ -303,7 +303,7 @@ impl App {
             "Removed the conversation with {}. Its messages stay until their time is over",
             self.model.words_of(&with)
         );
-        self.managing.undo = Some((Undo::new(words), with));
+        self.managing.undo = Some((Undo::new(words), Taken::Talk(with)));
     }
 
     /// Whether the Human is leaving the shown room, which then is done.

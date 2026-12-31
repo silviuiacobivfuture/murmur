@@ -8,6 +8,8 @@ home | Needs a look
 home | is offline
 home | is not ready
 home | Waits: the texts for the price list
+home | Agents in home
+home | Open the room
 room | Not ready
 room | It needs a lead, which splits up the work and gives it out.
 room | Until then the lead gives out no tasks. You still can.
@@ -83,7 +85,6 @@ rooms | Lead:
 rooms | Approvals: not set
 rooms | Tasks: 
 rooms | any network
-rooms | An agent moves to another room
 machines | Receive policy
 machines | for agents without their own
 machines | New versions

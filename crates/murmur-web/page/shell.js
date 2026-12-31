@@ -56,8 +56,8 @@ function loadFor(view) {
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
 // `inside.rs`, the machines, see `machines.rs`, a
-// conversation, see `chat.rs`, tasks and Plane, see `extra.rs`, and starting agents and their
-// subagents, see `agents.rs`. Each puts its parts into `made`, by their names.
+// conversation, see `chat.rs`, tasks and Plane, see `extra.rs`, starting agents and their
+// subagents, see `agents.rs`, and the map on Home with moving agents, see `map.rs`. Each puts its parts into `made`, by their names.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
@@ -65,6 +65,7 @@ const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
+const mapScript = laterScript('/map.js');
 
 function loadScript(script) {
   script.failure = null;
@@ -88,6 +89,33 @@ async function withScript(script, then) {
 // (control, starts or ssh) is chosen at the start, and without it all are. What is open
 // now comes back afterwards. `then` runs after the yes.
 const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
+
+// Everything that shows an agent takes files for it, and the agent itself can be taken
+// there too: dragged into another room, or with a menu.
+const agentUnder = (event) => {
+  const from = state.phase === 'ready' && !layout.isOpen && event.target.closest && event.target.closest('[data-drop]');
+  return from && !isGroup(from.getAttribute('data-drop')) ? from : null;
+};
+document.addEventListener('pointerdown', (event) => {
+  const from = agentUnder(event);
+  if (!from) return;
+  if (mapScript.made) mapScript.made.pressAgent(event, from);
+  else loadScript(mapScript);
+});
+document.addEventListener('contextmenu', (event) => {
+  const from = agentUnder(event);
+  if (!from) return;
+  event.preventDefault();
+  const place = { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY };
+  // A long press has its own way there.
+  if (event.pointerType !== 'touch') withScript(mapScript, ({ agentMenu }) => agentMenu(from.getAttribute('data-drop'), place));
+});
+// Moves the agent that has the focus or is open, or asks for one.
+function moveAgent() {
+  const near = document.activeElement.closest('[data-drop]');
+  const who = near ? near.getAttribute('data-drop') : openedWith();
+  withScript(mapScript, ({ openMove }) => openMove(who && !isGroup(who) && agentAt(who) ? who : null));
+}
 
 // A view of a script, and until it is there, what there is to say.
 function lateView(script, name, ...more) {

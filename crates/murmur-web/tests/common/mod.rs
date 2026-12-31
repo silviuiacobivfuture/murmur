@@ -5,6 +5,7 @@
 pub mod board;
 pub mod cards;
 pub mod chat;
+pub mod crowd;
 pub mod data;
 mod guard;
 pub mod guided;
@@ -12,6 +13,7 @@ pub mod http;
 pub mod inbox;
 pub mod machines;
 pub mod managed;
+pub mod map;
 pub mod nets;
 pub mod people;
 mod phones;
@@ -263,7 +265,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
         Request::SetLead { agent } => status.lead = Some(agent.clone()),
-        Request::RestartAgent { .. } | Request::ContinuePaste => {}
         Request::Update { .. } | Request::Task(_) | Request::Plane(_) | Request::Updates(_) => {
             return board::answer(status, request);
         }
@@ -312,7 +313,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             std::fs::write(&path, content).unwrap();
             return Reply::Saved { path };
         }
-        Request::CopyFiles { .. } => {}
         Request::RemoveMachine { machine } => status.machines.retain(|m| m.name != *machine),
         Request::RevokePhone { phone } => status.phones.retain(|other| other != phone),
         Request::SetWeb { enabled } => {
@@ -330,7 +330,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
-        Request::ChangeNets { .. } => {}
         Request::Preview { hash, .. } => return chat::preview(hash),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
@@ -345,7 +344,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
             }
         }
-        Request::MarkRead { .. } => {}
+        Request::RestartAgent { .. } | Request::ContinuePaste | Request::MarkRead { .. } => {}
+        Request::ChangeNets { .. } | Request::CopyFiles { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {
             return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));

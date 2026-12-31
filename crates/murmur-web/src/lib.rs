@@ -41,6 +41,7 @@ mod inside;
 mod limits;
 mod live;
 mod machines;
+mod map;
 mod messages;
 mod more;
 mod owner;

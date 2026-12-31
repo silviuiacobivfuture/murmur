@@ -6,6 +6,8 @@
 pub mod board;
 pub mod cards;
 pub mod chat;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -39,8 +41,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
-    TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -337,6 +338,10 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
+            _ if crowd::is_move(request) => {
+                let moved = crowd::answer(request, &mut self.status);
+                return moved.unwrap_or(Reply::Done);
+            }
             Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
@@ -391,8 +396,4 @@ impl State {
         }
         Reply::Done
     }
-}
-
-pub fn attachment(name: &str) -> Attachment {
-    data::file(name, 1_000)
 }

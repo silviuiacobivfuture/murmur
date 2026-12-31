@@ -233,7 +233,9 @@ fn page(
             if is_reached && part.folded.is_some() {
                 ui.data_mut(|data| data.insert_temp(opened(name, part.id), true));
             }
-            title(ui, name, part, is_reached, seen.height());
+            // On a narrow window the chosen word right above says the same.
+            let is_told = index == 0 && theme::is_narrow(ui.ctx()) && part.folded.is_none();
+            title(ui, name, part, (is_reached, is_told), seen.height());
             if part.is_open(ui, name) {
                 ui.push_id(part.id, |ui| contents(ui, part.id));
                 ui.add_space(12.0);
@@ -252,7 +254,13 @@ fn page(
 
 /// The title of a part, which has the focus after a jump: the keyboard and a
 /// screen reader go on from there.
-fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32) {
+fn title(
+    ui: &mut Ui,
+    name: &str,
+    part: &Part<'_>,
+    (is_reached, is_told): (bool, bool),
+    height: f32,
+) {
     let id = Id::unique(("part", name, part.id));
     let response = match &part.folded {
         Some(state) => {
@@ -264,8 +272,11 @@ fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32
             response
         }
         None => {
-            let drawn = super::heading(ui, part.title);
-            let response = ui.interact(drawn.rect, id, Sense::focusable_noninteractive());
+            let place = match is_told {
+                true => ui.allocate_exact_size(Vec2::splat(1.0), Sense::hover()).0,
+                false => super::heading(ui, part.title).rect,
+            };
+            let response = ui.interact(place, id, Sense::focusable_noninteractive());
             response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, part.title));
             response
         }

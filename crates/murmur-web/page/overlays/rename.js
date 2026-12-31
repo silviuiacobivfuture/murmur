@@ -55,6 +55,10 @@ function talkMenu(who) {
       name: 'Rename', about: 'Its conversation, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
     },
+    found && {
+      name: 'Move to a room', about: 'You see first what changes.', icon: 'STACK', run: () => withScript(mapScript, ({ openMove }) => openMove(who)),
+      blocked: blocked() || theirs(found.machine) || (rooms().length < 2 ? 'This machine is in no other room' : null),
+    },
     // For agents that were started with `murmur claude`.
     facts && facts.restartable.includes(found.agent.name) && {
       name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked(), run: withMachines('restartAgent'),
