@@ -76,9 +76,15 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
             "is in work, but {worker} was stopped by an error: {}",
             said(failed.map_or("", String::as_str))
         )),
-        TaskState::InWork if task.rounds >= 2 && !is_own => Some(format!(
+        TaskState::InWork if task.rounds >= 2 && !is_own && !info.place.goal => Some(format!(
             "was given back {} times{}",
             task.rounds,
+            note_of(task)
+        )),
+        // Nobody works on a goal itself, so nobody else hears of this.
+        TaskState::InWork if task.rounds > 0 && is_complete(task) => Some(format!(
+            "came back from the review of the whole. Create a task in it for what is missing, or \
+             open one of its tasks again{}",
             note_of(task)
         )),
         TaskState::InWork => None,
@@ -102,6 +108,43 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
     }
 }
 
+/// Of a goal: whether all its tasks are done.
+fn is_complete(goal: &Task) -> bool {
+    goal.info.place.parts.is_some_and(|(done, all)| done >= all)
+}
+
+/// Whether work on a task was taken up twice for nothing: it came back twice, or whoever
+/// had it stopped.
+fn was_hard(task: &Task) -> bool {
+    let mut steps = task
+        .steps
+        .iter()
+        .skip_while(|step| step.state != TaskState::InWork);
+    task.rounds >= 2 || steps.any(|step| step.state == TaskState::ToDo && !step.note.is_empty())
+}
+
+/// Asked once with the end of a goal in which something went wrong. What comes of it is
+/// only a proposal, which counts with the Human's yes.
+fn lesson(goal: &Task, all: &[Task]) -> String {
+    if !goal.info.place.goal || goal.info.state != TaskState::Done {
+        return String::new();
+    }
+    let is_part = |task: &&Task| task.info.place.part_of.as_ref() == Some(&goal.info.key);
+    let hard = all.iter().filter(is_part).filter(|task| was_hard(task));
+    let mut hard: Vec<_> = hard.map(|task| task.info.key.as_str()).collect();
+    if goal.rounds > 0 {
+        hard.push(&goal.info.key);
+    }
+    if hard.is_empty() {
+        return String::new();
+    }
+    format!(
+        ". Work was done twice in {}. Would one sentence in the text of the room have avoided \
+         that? If so, propose it with `context_propose`. If nothing comes to mind, do nothing",
+        hard.join(", ")
+    )
+}
+
 /// What is different from what the lead knows, and what it knows then.
 pub(super) fn news(
     tasks: &[Task],
@@ -123,7 +166,8 @@ pub(super) fn news(
         let what = for_lead(task, lead, chosen::of(chosen, task));
         let now = what.as_deref().map_or(0, hash);
         if let Some(what) = what.filter(|_| before != Some(now)) {
-            lines.push(format!("{} {what}", task.info.key));
+            let lesson = lesson(task, tasks);
+            lines.push(format!("{} {what}{lesson}", task.info.key));
         }
         told.push((id.clone(), now));
     }
