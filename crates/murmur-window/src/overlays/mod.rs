@@ -22,6 +22,7 @@ mod new_agent_folders;
 mod new_agent_form;
 mod new_agent_goes;
 pub mod pair;
+pub mod permit;
 pub mod pin;
 pub mod problem;
 pub mod rename;
@@ -67,6 +68,7 @@ pub enum Overlay {
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
+    Permit(permit::Permit),
     Pin(pin::PinPrompt),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
@@ -106,6 +108,7 @@ impl Overlay {
         matches!(
             self,
             Self::Pin(_)
+                | Self::Permit(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -159,6 +162,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        Overlay::Permit(permit) if close => permit.left(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>
@@ -258,6 +262,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
+        Overlay::Permit(permit) => permit.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),

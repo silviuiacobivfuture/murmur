@@ -13,6 +13,7 @@ const AGENT: &str = "api-refactor@desk";
 
 fn state() -> State {
     let mut state = data::busy();
+    state.starting.password = true;
     state.status.approvals.clear();
     assert!(board::play("tasks", &mut state.status));
     state.work = work::sample();
@@ -89,11 +90,14 @@ fn sheet(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> Str
         .get_by_role_and_label(Role::MenuItemRadio, "laptop")
         .click();
     stage.settle();
-    stage.wait_for("Allow agents on laptop?");
+    stage.wait_for("laptop does not start agents yet");
     shots.save(&mut stage, &name("allow"));
-    stage.write("9");
+    stage.click("Allow it");
+    shots.save(&mut stage, &name("permit"));
     stage.click("Allow");
-    shots.save(&mut stage, &name("allow-wrong"));
+    shots.save(&mut stage, &name("permit-password"));
+    stage.key(Key::Escape);
+    stage.wait_for("laptop does not start agents yet");
     stage.key(Key::Escape);
     stage.click("New agent");
     stage.wait_for("Choose another folder");
@@ -142,6 +146,18 @@ fn refused(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> S
     stage.click("New agent");
     stage.pick("Machine: ", "laptop");
     shots.save(&mut stage, &name("away"));
+
+    let mut members = data::busy();
+    members.starting.allowed.push("build-box".parse().unwrap());
+    for machine in &mut members.status.machines {
+        machine.online = true;
+    }
+    let mut stage = new(members);
+    stage.ctrl(Key::K);
+    stage.write("Add agents");
+    stage.key(Key::Enter);
+    stage.wait_for("Price list");
+    shots.save(&mut stage, &name("members"));
 
     let mut stage = new(people::shared());
     stage.click("New agent");

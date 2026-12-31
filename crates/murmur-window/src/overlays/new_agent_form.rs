@@ -130,7 +130,7 @@ impl NewAgent {
         });
         if pressed {
             match folder {
-                Some(one) if !one.allowed => self.allow_folder(Some(one.path.clone())),
+                Some(one) if !one.allowed => self.allow_folder(one.path.clone()),
                 one => self.choose(app, one.map(|one| one.path.clone()), false),
             }
         }

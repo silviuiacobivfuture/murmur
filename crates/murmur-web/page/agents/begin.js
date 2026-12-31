@@ -4,8 +4,8 @@
 // The sheet keeps all that was typed until the agent is there, also after a refusal.
 
 // A machine may have to be reached first, for which the computer waits a minute.
-const START_PATIENCE = 70000;
-const askStart = (body) => call('asks/start', body, START_PATIENCE);
+const START_PATIENCE = 80000;
+const askStart = (body, path = 'asks/start') => call(path, body, START_PATIENCE);
 
 const newAgent = (more = {}) => ({
   kind: 'new-agent', machine: null,
@@ -36,12 +36,12 @@ function unlockFor(sheet, then) {
 }
 
 // Asks a machine for something this sheet needs. Gives null if it did not work.
-async function askFor(sheet, body, then) {
+async function askFor(sheet, body, then, path) {
   Object.assign(sheet, { failure: null, isBusy: true });
   draw();
   let reply = null;
   try {
-    reply = await askStart(body);
+    reply = await askStart(body, path);
   } catch (failure) {
     if (failure.code === LOCKED && isOpenNow(sheet)) unlockFor(sheet, then);
     else sheet.failure = failure;
@@ -70,8 +70,7 @@ async function lookAt(sheet) {
   // Another machine was chosen meanwhile.
   if (!place || sheet.machine !== name) return;
   Object.assign(sheet, { place, window: sheet.window && !place.no_window });
-  if (!place.allowed || place.is_paused) beginAllow(sheet, null);
-  else if (!sheet.folder) {
+  if (place.allowed && !place.is_paused && !sheet.folder) {
     const first = place.recent.find(({ allowed }) => allowed);
     if (first) chooseFolder(sheet, first.path);
   }
@@ -158,6 +157,13 @@ function sheetParts(sheet, machine) {
   const { place } = sheet;
   if (!place) {
     return sheet.isBusy ? [stateNote('HOURGLASS', `Looking at ${machine.name}`, 'This usually takes a moment.'), null] : [null, { label: 'Try again', run: () => lookAt(sheet) }];
+  }
+  if (!place.allowed || place.is_paused) {
+    const { name } = machine;
+    return [place.is_paused
+      ? stateNote('HAND_PALM', `${name} waits for your yes again`, 'You allowed it before, and the PIN changed since.')
+      : stateNote('HAND_PALM', `${name} does not start agents yet`, 'One yes is enough. murmur shows first what it opens.'),
+    { label: 'Allow it', run: () => openPermit(name, 'starts', () => lookAt(sheet)) }];
   }
   if (sheet.allow) return allowParts(sheet, machine);
   if (place.missing) return [h('div', { key: 'missing', class: 'lines' }, failureLines(place.missing)), { label: 'Try again', run: () => lookAt(sheet) }];

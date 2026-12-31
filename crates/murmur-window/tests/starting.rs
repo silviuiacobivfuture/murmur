@@ -4,7 +4,7 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
-use murmur_proto::{Request, StartAsk, StartStep, SubagentAsk};
+use murmur_proto::{Area, ControlAsk, Request, StartAsk, StartStep, SubagentAsk};
 use support::{
     State, data, people,
     stage::Stage,
@@ -109,24 +109,59 @@ fn a_new_folder_is_made() {
 }
 
 #[test]
-fn a_machine_is_allowed_with_the_pin_which_is_not_kept() {
+fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     let mut state = data::busy();
-    state.starting = starts::Starting::default();
+    state.starting.password = true;
+    state.starting.allowed.clear();
     let mut stage = stage(state);
     stage.click("New agent");
     stage.click("Unlock");
     unlock(&mut stage);
-    stage.wait_for("Allow agents on desk?");
-    assert!(stage.shows("Each start needs the PIN."));
-    stage.write("9");
+    stage.wait_for("desk does not start agents yet");
+    stage.click("Allow it");
+    assert!(stage.shows("Open desk to your machines?"));
+    assert!(stage.shows("Your other machines can open a terminal on desk."));
+    // Only what the Human leaves on is in the yes.
+    stage.click("Open a terminal on it");
+    assert!(!stage.shows("Your other machines can open a terminal on desk."));
     stage.click("Allow");
-    stage.wait_for("that is not the PIN of this room");
-    assert!(!stage.holds("9"));
-    stage.write(starts::PIN);
+    stage.wait_for("proof.password");
+    stage.reach("Room password");
+    stage.write("secret of the room");
     stage.click("Allow");
+    // Back in the sheet, which looks again.
     stage.wait_for("Choose another folder");
-    let is_yes = |ask: &&StartAsk| matches!(ask, StartAsk::Allow { allowed: true, .. });
-    assert_eq!(asked(&stage).iter().filter(is_yes).count(), 2);
+    let permits = |request| match request {
+        Request::Control(ControlAsk::Permit {
+            parts, password, ..
+        }) => Some((parts, password.is_some())),
+        _ => None,
+    };
+    let all: Vec<_> = stage.seen().into_iter().filter_map(permits).collect();
+    let parts = vec![Area::Control, Area::Starts];
+    assert_eq!(all, [(parts.clone(), false), (parts, true)]);
+}
+
+#[test]
+fn sessions_of_another_machine_join_the_room() {
+    let mut stage = stage(data::busy());
+    stage.ctrl(Key::K);
+    stage.write("Add agents");
+    stage.key(Key::Enter);
+    unlock(&mut stage);
+    stage.wait_for("It does not show its sessions to your other machines yet.");
+    stage.click("Allow it on laptop");
+    assert!(stage.shows("Open laptop to your machines?"));
+    stage.click("Allow");
+    stage.wait_for("Price list");
+    stage.reach("Price list, not taken");
+    stage.click("Add 1 agent");
+    stage.wait_for("Added Price list");
+    let is_there = |request: &Request| {
+        matches!(request, Request::Control(ControlAsk::Do { machine, change, .. })
+            if machine.as_str() == "laptop" && matches!(**change, Request::EnableAgent { .. }))
+    };
+    assert!(stage.seen().iter().any(is_there));
 }
 
 #[test]

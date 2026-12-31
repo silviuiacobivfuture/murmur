@@ -122,7 +122,8 @@ pub(crate) struct Destination {
 enum With {
     /// The room is known, unless the other machine did not offer it.
     Password(Option<Offer>, Secret),
-    Invitation(Invitation),
+    /// With what checks the password, if it is into a room of this very Human.
+    Invitation(Invitation, Option<Vec<u8>>),
 }
 
 /// `known` are the rooms that this machine is in already.
@@ -166,12 +167,12 @@ pub(crate) async fn join(
 pub(crate) async fn accept(
     hub: &Arc<Hub>,
     net: &Net,
-    invitation: Invitation,
+    (invitation, brought): (Invitation, Option<Vec<u8>>),
     machine: Label,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
     let at = (invitation.through, Some(invitation.room));
-    let with = With::Invitation(invitation);
+    let with = With::Invitation(invitation, brought);
     come_in(hub, net, at, machine, with, known).await
 }
 
@@ -198,7 +199,7 @@ async fn come_in(
     // The room took it, so this machine can compare with it later.
     let proven = match with {
         With::Password(_, password) => Some(stretch(password).await?),
-        With::Invitation(_) => None,
+        With::Invitation(_, brought) => brought,
     };
     let enrolment = Enrolment {
         room: offer.room,
@@ -318,23 +319,23 @@ impl From<FoundRoom> for Offer {
     }
 }
 
-/// Proves that the Human knows the password or has an invitation. Learns the
-/// room's founder, and for an invitation whose machine this becomes.
-/// The exchange also proves that the other machine belongs to a room with
-/// this password, so what it says about the room afterwards can be believed.
+/// Proves that the Human knows the password or has an invitation. Learns the founder,
+/// and for an invitation whose machine this becomes. It also proves that the other
+/// machine is in a room with this password, so what it says of it can be believed.
 async fn prove(hub: &Hub, peer: &Peer, with: With, name: Label) -> Result<Proved, DaemonError> {
     let (mut send, mut receive) = open(peer).await?;
-    let password = match &with {
-        With::Password(_, password) => password.clone(),
-        With::Invitation(invitation) => invitation.password(),
+    let (password, is_own, is_brought) = match &with {
+        With::Password(_, password) => (password.clone(), false, false),
+        With::Invitation(invitation, brought) => {
+            (invitation.password(), invitation.is_own, brought.is_some())
+        }
     };
     let (joiner, request) = Joiner::start(&password.0)?;
-    let is_own = matches!(&with, With::Invitation(Invitation { is_own: true, .. }));
-    let is_new = matches!(&with, With::Invitation(_)) && !is_own;
+    let is_new = matches!(&with, With::Invitation(..)) && !is_own;
     let (start, offered) = match with {
         With::Password(Some(offer), _) => (JoinerMessage::Join { request }, Some(offer)),
         With::Password(None, _) => (JoinerMessage::JoinUnseen { request }, None),
-        With::Invitation(Invitation { id, .. }) => {
+        With::Invitation(Invitation { id, .. }, _) => {
             (JoinerMessage::UseInvitation { id, request }, None)
         }
     };
@@ -360,7 +361,7 @@ async fn prove(hub: &Hub, peer: &Peer, with: With, name: Label) -> Result<Proved
                 founder,
             },
             None,
-        ) if !is_own => {
+        ) if !is_own || is_brought => {
             let human = is_new.then(|| HumanId(hub.key.id()));
             Ok((Offer { room, name }, founder, human))
         }

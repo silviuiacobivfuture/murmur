@@ -198,7 +198,7 @@ impl NewAgent {
         match self.may_use(&path) {
             true => self.choose(app, Some(path), !new.is_empty()),
             // One that is not there yet cannot be allowed, but the one around it can.
-            false => self.allow_folder(Some(within)),
+            false => self.allow_folder(within),
         }
     }
 }

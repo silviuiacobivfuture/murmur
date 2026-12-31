@@ -6,7 +6,7 @@ use murmur_client::ClientError;
 use murmur_core::{Label, NameCheck, Named, check_name};
 use murmur_proto::{Failure, FoundRoom, Reply, Request, Secret};
 
-use super::{NO_ROOM, Outcome, finish, welcome};
+use super::{NO_ROOM, Outcome, finish, there, welcome};
 use crate::{
     CliError, Env, args, daemon::Daemon, env::machine_name, prompt::Offer, talk::or_interrupted,
     text::clean,
@@ -25,6 +25,9 @@ pub struct Choice {
 }
 
 pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
+    if args.on.is_some() {
+        return there::bring(env, args).await;
+    }
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     let is_another = status.room.is_some();
@@ -326,6 +329,11 @@ async fn join_any(
 
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
+    if let Some(machine) = env.on.clone() {
+        env.sure = yes;
+        let reply = daemon.perform(env, &Request::Leave).await?;
+        return finish(env, &reply, &format!("{machine} leaves the room now."));
+    }
     let status = daemon.status().await?;
     let Some(room) = &status.room else {
         return finish(env, &Reply::Done, NO_ROOM);

@@ -42,6 +42,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::Update { .. }
             | Request::Plane(_)
             | Request::Subagents(_)
+            | Request::Control(_)
             | Request::Route(RouteAsk::Set { .. })
             | Request::Task(TaskAsk::Act { .. })
             | Request::Updates(UpdateAsk::Answer { .. } | UpdateAsk::Look { .. })

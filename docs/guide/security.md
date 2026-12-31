@@ -46,6 +46,7 @@ You need the PIN also for these actions:
 - move the main machine, or the machine where new leads start
 - start an agent or a lead, or allow that on a machine
 - open another machine with a key of murmur, or let an agent run a command there
+- see or change the settings of another machine. See `murmur docs afar`
 
 You never need the PIN to say no. You can always deny or refuse.
 
@@ -74,7 +75,7 @@ password too, to show that you set it and not a program.
 You can let murmur start Claude on a machine. This is the widest permission in murmur, because a
 started Claude has your rights on that computer.
 
-- It is off until you allow it, once for each machine.
+- It is off until you allow it, once for each machine. "New agent" offers this when you need it.
 - Each start needs the PIN. The machine that starts the agent checks it. An agent cannot start
   another agent.
 - Agents start only in folders that you allowed, or where your agents worked before. Every folder

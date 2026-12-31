@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply, Request,
-    RoomAsk, RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply,
+    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -25,11 +25,11 @@ const CHOOSING: Duration = Duration::from_secs(55);
 /// Claude writes a text, perhaps on another machine, which gives up first.
 const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 
-/// Another machine may have to look first, for which the daemon waits a minute.
-const STARTING: Duration = Duration::from_secs(70);
+/// Another machine carries it out. The daemon gives up before.
+const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 11] = [
+pub(crate) const GROUPS: [&str; 13] = [
     "room",
     "change",
     "task",
@@ -39,7 +39,9 @@ pub(crate) const GROUPS: [&str; 11] = [
     "defaults",
     "route",
     "context",
+    "control",
     "start",
+    "ssh",
     "subagents",
 ];
 
@@ -53,19 +55,30 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
             *from = Sender::User
         }
         Request::Start(StartAsk::Wish { from, .. }) => *from = Sender::User,
-        // Only programs that murmur started, and hooks in a Claude, ask for these.
+        // By the desktop part and the window that it opened.
         Request::Start(
             StartAsk::Desktop { .. }
             | StartAsk::Opened { .. }
             | StartAsk::Take { .. }
             | StartAsk::Ran { .. },
         )
-        | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. }) => {
+        // They need a program with a key, or are for an agent.
+        | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
+        | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
             return Err(WebError::NotOffered);
         }
         _ => {}
     }
     Ok(request)
+}
+
+/// Whether it opens a machine for all that comes later.
+fn opens(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Start(StartAsk::Allow { allowed: true, .. })
+            | Request::Ssh(SshAsk::Allow { allowed: true, .. })
+    )
 }
 
 pub(crate) async fn handle(
@@ -85,11 +98,13 @@ pub(crate) async fn handle(
         "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
         "context" => read::<ContextAsk>(body, Request::Context),
         "route" => read::<RouteAsk>(body, Request::Route),
+        "control" => read::<ControlAsk>(body, Request::Control),
         "start" => read::<StartAsk>(body, Request::Start),
+        "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         _ => Err(WebError::NotOffered),
     }?;
-    if request.rule().manages {
+    if request.rule().manages || opens(&request) {
         let status = daemon.status().await?;
         let checked = owners.check_managing(daemon, &status, paired, is_here);
         checked.await?;
@@ -97,6 +112,10 @@ pub(crate) async fn handle(
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        // The other machine may need time, for example to test its hotkeys.
+        Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
+            owners.ask_within(daemon, &request, AFAR).await?
+        }
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
         // The PIN of another room is no way around that of the page.
         Request::Route(RouteAsk::Set { .. }) => {
@@ -104,7 +123,6 @@ pub(crate) async fn handle(
             owners.check_page(daemon, &status, paired).await?;
             owners.ask(daemon, &request).await?
         }
-        Request::Start(_) => owners.ask_within(daemon, &request, STARTING).await?,
         _ => owners.ask(daemon, &request).await?,
     };
     match reply {
@@ -124,7 +142,9 @@ pub(crate) async fn handle(
         | Reply::Release { .. }
         | Reply::Context(_)
         | Reply::Routed(_)
+        | Reply::Control(_)
         | Reply::Start(_)
+        | Reply::Ssh(_)
         | Reply::Router { .. }) => json(&reply),
         _ => Err(unexpected()),
     }

@@ -4,7 +4,7 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::Status;
 
-use super::{Outcome, background, create, doctor, look, members, network, room, welcome};
+use super::{Outcome, background, create, doctor, look, members, network, permits, room, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -100,6 +100,9 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
     if is_new && !args.yes.yes && !is_asked_later {
         members::after_creating(env, &mut daemon).await?;
         status = daemon.status().await?;
+    }
+    if !args.yes.yes {
+        permits::offer(env, &mut daemon, &status).await?;
     }
     welcome::show(env, status)
 }

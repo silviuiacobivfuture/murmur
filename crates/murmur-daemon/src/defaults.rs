@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{DefaultsAsk, FirstPin, Reply, Secret};
+use murmur_proto::{DefaultsAsk, FirstPin, Reply, Sealed, Secret};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -43,7 +43,7 @@ impl Defaults {
 }
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(crate) enum Kind {
     Password,
     Pin,
 }
@@ -57,7 +57,7 @@ impl Kind {
     }
 
     /// The form in which a room keeps it too.
-    fn store(self, secret: &Secret) -> Result<Vec<u8>, PairError> {
+    pub(crate) fn store(self, secret: &Secret) -> Result<Vec<u8>, PairError> {
         match self {
             Self::Password => Ok(Verifier::create(&secret.0)?.to_bytes().to_vec()),
             Self::Pin => hash_pin(&secret.0),
@@ -108,12 +108,64 @@ pub(crate) async fn handle(
         Some(new) => Some(blocking(move || kind.store(&new)).await?),
         None => None,
     };
+    set(&profile, all, kind, value)?;
+    Ok(Reply::Done)
+}
+
+fn set(
+    profile: &Profile,
+    mut all: Defaults,
+    kind: Kind,
+    value: Option<Vec<u8>>,
+) -> Result<(), DaemonError> {
     *all.of(kind) = Kept {
         value,
         attempts: Default::default(),
     };
-    profile.save(DEFAULTS, &all)?;
-    Ok(Reply::Done)
+    profile.save(DEFAULTS, &all)
+}
+
+pub(crate) fn is_set(house: &House, kind: Kind) -> Result<bool, DaemonError> {
+    Ok(load(&house.profile()?)?.of(kind).value.is_some())
+}
+
+/// For another machine, which made this form of it. `control` checked who asks.
+pub(crate) async fn put(
+    house: &House,
+    kind: Kind,
+    value: Option<Vec<u8>>,
+) -> Result<(), DaemonError> {
+    if let (Kind::Password, Some(value)) = (kind, &value) {
+        Verifier::from_bytes(value)?;
+    }
+    let _alone = house.defaults.lock().await;
+    let profile = house.profile()?;
+    set(&profile, load(&profile)?, kind, value)
+}
+
+/// As `protection`, for a room that another machine asked for. What is missing in it
+/// is the default one of this machine. For the PIN only if `default_pin` says so.
+pub(crate) async fn sealed(
+    house: &House,
+    sealed: Sealed,
+    default_pin: bool,
+) -> Result<Protection, DaemonError> {
+    let _alone = house.defaults.lock().await;
+    let kept = load(&house.profile()?)?;
+    let default = |kind: Kind, kept: Kept| {
+        let missing = || DefaultsError::NotSet(kind.name());
+        kept.value.ok_or_else(missing)
+    };
+    let password = match sealed.password {
+        Some(password) => password,
+        None => default(Kind::Password, kept.password)?,
+    };
+    Verifier::from_bytes(&password)?;
+    let pin = match sealed.pin {
+        None if default_pin => Some(default(Kind::Pin, kept.pin)?),
+        pin => pin,
+    };
+    Ok(Protection { password, pin })
 }
 
 /// Counted before it is checked, so that a crash cannot hide it.

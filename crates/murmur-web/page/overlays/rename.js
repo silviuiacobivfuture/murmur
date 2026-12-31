@@ -72,7 +72,7 @@ function talkMenu(who) {
 
 // For agents that ended, and for those that murmur started.
 function startEntries(found) {
-  if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine).starts) return [];
+  if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine)?.starts) return [];
   const { machine, agent } = found;
   const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
   const entry = (name, about, icon, does) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`)) });

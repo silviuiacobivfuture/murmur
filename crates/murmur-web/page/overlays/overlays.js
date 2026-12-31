@@ -35,7 +35,8 @@ const OVERLAY_FOCUS = {
 
 function closeOverlay() {
   const { overlay } = state;
-  state.overlay = null;
+  // Some open above another one, and go back there.
+  state.overlay = (overlay && overlay.under) || null;
   if (overlay && overlay.kind === 'pin') cancelPin(overlay);
   draw();
 }

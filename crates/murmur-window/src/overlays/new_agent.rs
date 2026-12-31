@@ -3,22 +3,23 @@
 //! wish. What was typed stays until the agent is there, also after a refusal.
 
 use eframe::egui::{Key, Modifiers, ScrollArea, Ui};
-use murmur_core::{Label, NameCheck, NameError, Named, slug};
+use murmur_core::Label;
 use murmur_proto::{
-    Failure, MachineInfo, ProjectRef, StartAsk, StartInfo, StartPlace, StartReply, WorkRole,
+    Area, Failure, MachineInfo, ProjectRef, StartAsk, StartInfo, StartPlace, WorkRole,
 };
 
 use super::{
     Next, Overlay, focus_once,
     new_agent_allow::Allow,
-    new_agent_asks::{base_name, state},
+    new_agent_asks::state,
     new_agent_folders::Folders,
     new_agent_goes::Begun,
+    permit,
     pin::{PinPrompt, Then},
 };
 use crate::{
     app::App,
-    control, icons,
+    icons,
     kit::{self, Button, Select},
     people,
     starting::Starting,
@@ -66,6 +67,9 @@ pub(super) enum Does {
     Look,
     SetPin,
     Start,
+    /// The yes for the machine.
+    Open,
+    /// The one for a folder.
     Allow,
     Wish,
 }
@@ -134,66 +138,6 @@ impl NewAgent {
         all.iter().find(|machine| machine.name == self.machine)
     }
 
-    pub fn waits_for(&self, starting: &Starting) -> bool {
-        self.waiting.as_ref() == Some(starting)
-    }
-
-    pub fn asks_secret(&self) -> bool {
-        self.allow.is_some()
-    }
-
-    pub fn refused(&mut self, failure: Failure) {
-        let waited = self.waiting.take();
-        self.stop_reading();
-        // The PIN was not given, and the sheet asks for it again.
-        if failure.code == control::LOCKED && matches!(waited, Some(Starting::Look(_))) {
-            return;
-        }
-        if let Some(allow) = &mut self.allow {
-            allow.refused(&failure.code);
-        }
-        self.failure = Some(failure);
-    }
-
-    /// Takes what this waited for, and asks for what comes next.
-    pub fn answered(&mut self, app: &mut App, reply: Option<StartReply>) {
-        let waited = self.waiting.take();
-        self.failure = None;
-        match (waited, reply) {
-            (Some(Starting::Look(_)), Some(StartReply::Place(place))) => self.placed(*place),
-            (Some(Starting::Browse(folder, _)), Some(StartReply::Folders(list))) => {
-                debug_assert_eq!(folder, self.machine);
-                self.listed(list);
-            }
-            (Some(Starting::Allow(_)), _) => {
-                // The folder that it was for is chosen once the machine said it.
-                if let Some(folder) = self.allow.take().and_then(|allow| allow.folder) {
-                    self.choose(app, Some(folder), false);
-                }
-                self.place = None;
-            }
-            (Some(Starting::New(machine)), Some(StartReply::Begun { id })) => {
-                self.begun = Some(Begun::new(machine, id, None));
-                self.wish = None;
-            }
-            (Some(Starting::Wish(_)), _) => self.is_asked = true,
-            _ => {}
-        }
-    }
-
-    fn placed(&mut self, place: StartPlace) {
-        self.window = self.window && place.no_window.is_none();
-        if !place.allowed || place.is_paused {
-            self.allow = Some(Allow::default());
-        } else if self.folder.is_none() {
-            let first = place.recent.iter().find(|folder| folder.allowed);
-            if let Some(first) = first {
-                self.folder = Some(first.path.clone());
-            }
-        }
-        self.place = Some(place);
-    }
-
     pub(super) fn look(&mut self, app: &mut App) {
         self.failure = None;
         let machine = self.machine.clone();
@@ -220,41 +164,6 @@ impl NewAgent {
         self.is_more = wanted.is_more;
         self.why = wanted.why;
         self.focused = true;
-    }
-
-    pub(super) fn taken(&self, app: &App) -> Vec<Label> {
-        let found = self.found(app);
-        found.map_or_else(Vec::new, |machine| {
-            machine.agents.iter().map(|one| one.name.clone()).collect()
-        })
-    }
-
-    pub(super) fn choose(&mut self, app: &App, folder: Option<String>, create: bool) {
-        self.folder = folder;
-        self.create = create;
-        self.list = None;
-        self.propose_name(app);
-    }
-
-    /// The name of the folder, unless somebody typed one.
-    pub(super) fn propose_name(&mut self, app: &App) {
-        if self.is_named {
-            return;
-        }
-        let folder = self.folder.as_deref().unwrap_or("agent");
-        let base = slug(base_name(folder));
-        let taken = self.taken(app);
-        let check = NameCheck::new(Named::Agent).taken(&taken);
-        self.name = match check.check(&base) {
-            Ok(name) => name.to_string(),
-            Err(error) => error.free.map_or(base, |free| free.to_string()),
-        };
-    }
-
-    pub(super) fn checked(&self, app: &App) -> Result<Label, NameError> {
-        let taken = self.taken(app);
-        let check = NameCheck::new(Named::Agent).taken(&taken);
-        check.check(&self.name)
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
@@ -310,7 +219,7 @@ impl NewAgent {
                     .add(Button::new("Allow this folder").icon(icons::CHECK))
                     .clicked()
             {
-                self.allow_folder(Some(folder));
+                self.allow_folder(folder);
             }
         }
         self.end(app, ui, main, submit)
@@ -345,6 +254,14 @@ impl NewAgent {
                 app.overlay = Some(Overlay::Pin(PinPrompt::set_then(then)));
             }
             Some(Does::Start) => self.start(app),
+            Some(Does::Open) => {
+                // It looks again once that is closed.
+                let own = std::mem::replace(self, Self::on(self.machine.clone()));
+                let own = Self { place: None, ..own };
+                let machine = own.machine.clone();
+                app.overlay = Some(Overlay::NewAgent(Box::new(own)));
+                permit::open(app, &machine, Area::Starts);
+            }
             Some(Does::Allow) => self.say_yes(app),
             Some(Does::Wish) => self.ask_owner(app),
             None => {}
@@ -428,6 +345,20 @@ impl NewAgent {
             }
             return Some(Main::new("Try again", Does::Look));
         };
+        if !place.allowed || place.is_paused {
+            let (title, help) = match place.is_paused {
+                true => (
+                    format!("{name} waits for your yes again"),
+                    "You allowed it before, and the PIN changed since.",
+                ),
+                false => (
+                    format!("{name} does not start agents yet"),
+                    "One yes is enough. murmur shows first what it opens.",
+                ),
+            };
+            state(ui, icons::HAND_PALM, &title, help);
+            return Some(Main::new("Allow it", Does::Open));
+        }
         if self.allow.is_some() {
             return self.allow_parts(ui, machine);
         }

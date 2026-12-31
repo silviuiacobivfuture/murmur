@@ -372,7 +372,7 @@ impl PinPrompt {
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
     let fields = ["current", "new", "repeated", "password", "room", "code"];
-    let start = super::new_agent_allow::SECRETS
+    let start = [super::new_agent_allow::SECRET, super::permit::SECRET]
         .map(|name| Id::unique(("field", Id::unique(("checked", name)))));
     let ids = fields.map(|name| Id::unique(("field", ("pin", name))));
     for id in ids

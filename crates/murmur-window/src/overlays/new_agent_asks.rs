@@ -1,16 +1,19 @@
 //! What the sheet for a new agent asks for: a start, or a wish to another Human.
 
 use eframe::egui::Ui;
-use murmur_core::NameProblem;
-use murmur_proto::{MachineInfo, NewAgent as Wanted, Sender, StartAsk};
+use murmur_core::{Label, NameCheck, NameError, NameProblem, Named, slug};
+use murmur_proto::{
+    Failure, MachineInfo, NewAgent as Wanted, Sender, StartAsk, StartPlace, StartReply,
+};
 
 use super::{
     new_agent::{Does, Main, NewAgent},
+    new_agent_goes::Begun,
     task_fields,
 };
 use crate::{
     app::App,
-    icons,
+    control, icons,
     kit::{self, Checked, Refused},
     people,
     starting::Starting,
@@ -19,6 +22,99 @@ use crate::{
 };
 
 impl NewAgent {
+    pub(super) fn taken(&self, app: &App) -> Vec<Label> {
+        let found = self.found(app);
+        found.map_or_else(Vec::new, |machine| {
+            machine.agents.iter().map(|one| one.name.clone()).collect()
+        })
+    }
+
+    pub(super) fn choose(&mut self, app: &App, folder: Option<String>, create: bool) {
+        self.folder = folder;
+        self.create = create;
+        self.list = None;
+        self.propose_name(app);
+    }
+
+    /// The name of the folder, unless somebody typed one.
+    pub(super) fn propose_name(&mut self, app: &App) {
+        if self.is_named {
+            return;
+        }
+        let folder = self.folder.as_deref().unwrap_or("agent");
+        let base = slug(base_name(folder));
+        let taken = self.taken(app);
+        let check = NameCheck::new(Named::Agent).taken(&taken);
+        self.name = match check.check(&base) {
+            Ok(name) => name.to_string(),
+            Err(error) => error.free.map_or(base, |free| free.to_string()),
+        };
+    }
+
+    pub(super) fn checked(&self, app: &App) -> Result<Label, NameError> {
+        let taken = self.taken(app);
+        let check = NameCheck::new(Named::Agent).taken(&taken);
+        check.check(&self.name)
+    }
+
+    pub fn waits_for(&self, starting: &Starting) -> bool {
+        self.waiting.as_ref() == Some(starting)
+    }
+
+    pub fn asks_secret(&self) -> bool {
+        self.allow.is_some()
+    }
+
+    pub fn refused(&mut self, failure: Failure) {
+        let waited = self.waiting.take();
+        self.stop_reading();
+        // The PIN was not given, and the sheet asks for it again.
+        if failure.code == control::LOCKED && matches!(waited, Some(Starting::Look(_))) {
+            return;
+        }
+        if let Some(allow) = &mut self.allow {
+            allow.refused(&failure.code);
+        }
+        self.failure = Some(failure);
+    }
+
+    /// Takes what this waited for, and asks for what comes next.
+    pub fn answered(&mut self, app: &mut App, reply: Option<StartReply>) {
+        let waited = self.waiting.take();
+        self.failure = None;
+        match (waited, reply) {
+            (Some(Starting::Look(_)), Some(StartReply::Place(place))) => self.placed(*place),
+            (Some(Starting::Browse(folder, _)), Some(StartReply::Folders(list))) => {
+                debug_assert_eq!(folder, self.machine);
+                self.listed(list);
+            }
+            (Some(Starting::Allow(_)), _) => {
+                // The folder that it was for is chosen once the machine said it.
+                if let Some(folder) = self.allow.take().map(|allow| allow.folder) {
+                    self.choose(app, Some(folder), false);
+                }
+                self.place = None;
+            }
+            (Some(Starting::New(machine)), Some(StartReply::Begun { id })) => {
+                self.begun = Some(Begun::new(machine, id, None));
+                self.wish = None;
+            }
+            (Some(Starting::Wish(_)), _) => self.is_asked = true,
+            _ => {}
+        }
+    }
+
+    fn placed(&mut self, place: StartPlace) {
+        self.window = self.window && place.no_window.is_none();
+        if self.folder.is_none() {
+            let first = place.recent.iter().find(|folder| folder.allowed);
+            if let Some(first) = first {
+                self.folder = Some(first.path.clone());
+            }
+        }
+        self.place = Some(place);
+    }
+
     pub(super) fn start(&mut self, app: &mut App) {
         let Ok(name) = self.checked(app) else {
             return;

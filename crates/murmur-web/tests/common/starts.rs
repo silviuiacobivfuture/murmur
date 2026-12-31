@@ -8,9 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::Label;
 use murmur_proto::{
-    Delivery, EntryId, Facts, Failure, Reply, Request, Sent, StartAsk, StartFolder, StartFolders,
-    StartInfo, StartList, StartPlace, StartReply, StartStep, StartWish, StartedAgent, Status,
-    SubagentAsk, start_terms,
+    ArrangeAsk, ControlAsk, ControlReply, Delivery, EntryId, Facts, Failure, FoundClaude,
+    Permitted, Reply, Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
+    StartPlace, StartReply, StartStep, StartWish, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
 pub const PIN: &str = "1234";
@@ -39,6 +39,8 @@ pub struct Starting {
     pub no_window: Option<Failure>,
     /// Answers each start with this.
     pub refuse: Option<Failure>,
+    /// The first yes from another machine needs the password.
+    pub password: bool,
     begun: u32,
 }
 
@@ -171,6 +173,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
                 }],
             };
         }
+        Request::Control(ask) => return control(starting, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
     };
@@ -192,26 +195,6 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
     Reply::Start(match ask {
         StartAsk::Look { machine } => StartReply::Place(Box::new(place(starting, machine))),
         StartAsk::Browse { folder, .. } => StartReply::Folders(browse(folder.as_deref())),
-        StartAsk::Allow {
-            machine,
-            allowed,
-            pin,
-            ..
-        } => {
-            if *allowed && pin.0 != PIN {
-                return Reply::Failed(failure(
-                    "proof.wrong_pin",
-                    "that is not the PIN of this room",
-                    "The PIN shows that it is you.",
-                    "Type it again",
-                ));
-            }
-            starting.allowed.retain(|one| one != machine);
-            if *allowed {
-                starting.allowed.push(machine.clone());
-            }
-            StartReply::Done
-        }
         StartAsk::New { machine, agent } => {
             begin(starting, machine, agent.name.as_ref(), agent.window)
         }
@@ -236,6 +219,71 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
     })
 }
 
+/// What another machine does for the page, as far as these screens need it.
+fn control(starting: &mut Starting, ask: &ControlAsk) -> Reply {
+    match ask {
+        ControlAsk::Permit {
+            machine,
+            allowed,
+            parts,
+            password,
+            ..
+        } => {
+            if starting.password && *allowed && password.is_none() {
+                return Reply::Failed(failure(
+                    "proof.password",
+                    &format!("{machine} wants the password of the room as well"),
+                    "it does not know yet that this PIN is yours",
+                    "type the password of the room",
+                ));
+            }
+            starting.allowed.retain(|one| one != machine);
+            if *allowed {
+                starting.allowed.push(machine.clone());
+            }
+            let parts = parts.iter().map(|part| Permitted {
+                part: *part,
+                problem: None,
+            });
+            Reply::Control(ControlReply::Permitted {
+                parts: parts.collect(),
+            })
+        }
+        ControlAsk::Do {
+            machine, change, ..
+        } => {
+            let answer = match &**change {
+                Request::Arrange(ArrangeAsk::FindClaudes)
+                    if !starting.allowed.contains(machine) =>
+                {
+                    return Reply::Failed(failure(
+                        "control.not_allowed",
+                        &format!("{machine} takes no changes from other machines"),
+                        "you did not say yes for that machine yet, or took it back",
+                        "allow it",
+                    ));
+                }
+                Request::Arrange(ArrangeAsk::FindClaudes) => Reply::Claudes {
+                    claudes: vec![FoundClaude {
+                        claude_session: format!("there-{machine}"),
+                        title: "Price list".into(),
+                        folder: "/home/dev/projects/prices".into(),
+                        is_open: true,
+                        agent: None,
+                    }],
+                    failure: None,
+                },
+                Request::EnableAgent { .. } => Reply::Done,
+                _ => return Reply::Control(ControlReply::Warns { lines: vec![] }),
+            };
+            Reply::Control(ControlReply::Done {
+                answer: Box::new(answer),
+            })
+        }
+        _ => Reply::Done,
+    }
+}
+
 /// Commands of `examples/preview.rs`.
 pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool {
     let this = status.machines[0].name.clone();
@@ -249,6 +297,7 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
         "start no-window" => starting.no_window = Some(no_screen()),
         "start refuse" => starting.refuse = Some(no_folder()),
         "start mend" => (starting.missing, starting.refuse) = (None, None),
+        "start password" => starting.password = true,
         "start wish" => wish(status, on),
         "start background" => started(status, on, agent.as_str(), false),
         "subagents" => subagents::subagents(status, on, agent.as_str()),

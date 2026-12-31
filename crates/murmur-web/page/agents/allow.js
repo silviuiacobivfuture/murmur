@@ -1,8 +1,7 @@
-// The yes for starting agents on a machine, with what it means before the PIN, and the
-// folders of a machine.
+// The yes for one more folder on a machine, and the folders there.
 
 function beginAllow(sheet, folder) {
-  sheet.allow = { folder, any: false, pin: '', before: '', password: '', asks: null };
+  sheet.allow = { folder, any: false, password: '', asks: false };
   sheet.failure = null;
   draw();
 }
@@ -10,59 +9,48 @@ function beginAllow(sheet, folder) {
 // What a yes for one more folder says, in the words of the machine for the others.
 function termsOf({ place, allow }) {
   if (allow.any) return place.terms_any;
-  if (!allow.folder) return place.terms;
   const all = [...place.folders.list, allow.folder];
   return place.terms.map((text, index) => (index === 1 ? `Agents can also start in ${all.join(', ')}, and in everything inside.` : text));
 }
 
 async function allowIt(sheet) {
   const { allow, machine, place } = sheet;
-  let folders = null;
-  if (allow.any) folders = { list: place.folders.list, any: true };
-  else if (allow.folder) folders = { list: [...place.folders.list, allow.folder], any: place.folders.any };
-  const body = { ask: 'allow', machine, allowed: true, folders, pin: allow.pin };
-  if (allow.before) body.before = allow.before;
+  const folders = { list: [...place.folders.list, allow.folder], any: place.folders.any || allow.any };
+  const body = { ask: 'permit', machine, allowed: true, parts: ['starts'], folders };
   if (allow.password) body.password = allow.password;
   // What was typed is gone from here, whatever comes back.
-  Object.assign(allow, { pin: '', before: '', password: '' });
-  const done = await askFor(sheet, body, () => draw());
-  if (done) {
-    addDone(`Agents can start on ${machine} now`);
-    const wanted = allow.folder;
+  allow.password = '';
+  const done = await askFor(sheet, body, () => allowIt(sheet), 'asks/control');
+  const wrong = done && done.parts.find(({ problem }) => problem);
+  if (wrong) sheet.failure = wrong.problem;
+  else if (done) {
+    addDone(`Agents can start there on ${machine} now`);
     await lookAt(sheet);
-    if (wanted && sheet.place) chooseFolder(sheet, wanted);
+    if (sheet.place) chooseFolder(sheet, allow.folder);
     return;
   }
   const { code } = sheet.failure || {};
-  if (['proof.paused', 'proof.password'].includes(code)) allow.asks = code.slice(6);
-  wantFocus('start-pin');
-  // Why it was refused takes room, so the field may be out of sight.
-  setTimeout(() => document.getElementById('start-pin')?.scrollIntoView({ block: 'center' }), 60);
+  if (['proof.paused', 'proof.password'].includes(code)) {
+    allow.asks = true;
+    wantFocus('start-password');
+  }
+  draw();
 }
 
 function allowParts(sheet, machine) {
-  const { allow, place, isBusy } = sheet;
-  const secret = (key, id, label, help) => checkedField(id, label, allow[key], (value) => { allow[key] = value; }, { type: 'password', help });
+  const { allow, isBusy } = sheet;
   const set = (any) => {
     allow.any = any;
     draw();
   };
-  const isPaused = place.is_paused;
-  let missing = null;
-  if (isBusy) missing = `Asking ${machine.name}`;
-  else if (!allow.pin) missing = 'Type the PIN first';
-  else if (allow.asks === 'paused' && !allow.before && !allow.password) missing = 'Type the PIN from before, or the room password';
-  else if (allow.asks === 'password' && !allow.password) missing = 'Type the room password';
+  const missing = (isBusy && `Asking ${machine.name}`) || (allow.asks && !allow.password && 'Type the room password') || null;
   return [[
-    h('div', { key: 'allow', class: 'lines' },
-      h('h3', { class: 'heading' }, allow.folder ? 'Allow this folder?' : `Allow agents on ${machine.name}?`),
-      note(isPaused ? 'You allowed it before, and the PIN changed since. So it needs your yes again.' : allow.folder ? `Agents on ${machine.name} cannot start in it yet. You can take your yes back in Machines.` : `${machine.name} does not start agents yet. One yes is enough, and you can take it back in Machines.`)),
-    !allow.folder && segmented('Where they may start', [[false, null, 'Where agents worked'], [true, null, 'Any folder']], allow.any, set),
+    h('div', { key: 'allow', class: 'lines' }, h('h3', { class: 'heading' }, 'Allow this folder?'),
+      note(`Agents on ${machine.name} cannot start in it yet. You can take your yes back in Machines.`)),
+    segmented('Where they may start', [[false, null, 'Only this one'], [true, null, 'Any folder']], allow.any, set),
     h('ul', { key: 'terms', class: 'plain-list happens' }, termsOf(sheet).map((text) => h('li', { key: text, class: 'line top' }, icon('CHECK', 16), note(text)))),
-    secret('pin', 'start-pin', 'PIN of this room', 'It goes with your yes, and is not kept.'),
-    allow.asks === 'paused' && secret('before', 'start-before', 'PIN from before'),
-    allow.asks && secret('password', 'start-password', allow.asks === 'paused' ? 'Or the room password' : 'Room password'),
-    allow.folder && line(button('Back to the folders', () => {
+    allow.asks && checkedField('start-password', 'Room password', allow.password, (value) => { allow.password = value; }, { type: 'password', help: 'It goes with your yes, and is not kept.' }),
+    line(button('Back to the folders', () => {
       sheet.allow = null;
       draw();
     }, { look: 'bare' })),

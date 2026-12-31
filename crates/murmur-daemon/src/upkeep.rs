@@ -100,15 +100,17 @@ pub(crate) fn set_fast_sending(house: &House, enabled: bool) -> Result<(), Daemo
         let save = |active: &mut Active| shared::save_here(&active.engine, FAST_SENDING, &enabled);
         room.hub.with(save)?;
     }
-    apply_sending(house)?;
-    for room in rooms {
-        // Connections keep the way they began with, so they begin again.
+    apply_sending(house)
+}
+
+/// Ends all connections, which begin again by themselves.
+pub(crate) fn reconnect(house: &House) {
+    for room in house.rooms() {
         for link in lock(&room.hub.links).values() {
             link.peer.connection.close(0_u32.into(), b"changed");
         }
         room.hub.changed();
     }
-    Ok(())
 }
 
 /// Makes new connections send the way the Human chose.

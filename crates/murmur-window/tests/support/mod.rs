@@ -336,7 +336,7 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
-            Request::Start(_) | Request::Subagents(_) => {
+            Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),

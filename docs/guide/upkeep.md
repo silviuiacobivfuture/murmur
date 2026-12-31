@@ -173,7 +173,7 @@ murmur storage keep --largest 0
 ## Settings of this machine
 
 `murmur config` shows the settings of this machine. `murmur config set` changes one of them. Each
-machine has its own settings.
+machine has its own settings. To see or change those of another machine, see `murmur docs afar`.
 
 | Setting | Values | What it does |
 |---|---|---|
