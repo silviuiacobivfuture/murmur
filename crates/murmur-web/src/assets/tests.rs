@@ -22,7 +22,7 @@ fn the_whole_page_stays_small() {
     ];
     let small = |part: &str| gzip(part.as_bytes(), Compression::best()).unwrap().len();
     let sent: usize = parts.into_iter().map(small).sum();
-    assert!(sent + icons < 129_000, "{} bytes sent", sent + icons);
+    assert!(sent + icons < 128_000, "{} bytes sent", sent + icons);
     // Browsers keep it, so it is loaded once.
     assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
 }
@@ -83,8 +83,10 @@ fn a_file_is_only_prepared_when_it_is_asked_for() {
 fn every_page_file_is_served() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
     // These have lists of their own, or none yet.
-    let apart =
-        ["agents", "app", "chat", "context", "herdr", "more", "room"].map(|name| folder.join(name));
+    let apart = [
+        "agents", "app", "chat", "context", "herdr", "more", "room", "sheets",
+    ]
+    .map(|name| folder.join(name));
     let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
     let late = [
         extra::SCRIPT,
@@ -96,6 +98,7 @@ fn every_page_file_is_served() {
         plane::SCRIPT,
         seek::SCRIPT,
         own::SCRIPT,
+        crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
         let text = std::fs::read_to_string(&path).unwrap_or_default();

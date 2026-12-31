@@ -3,7 +3,7 @@
 // Tells a phone that cannot connect from one that is not paired.
 const lastVisit = ([visit]) => (visit
   ? `Last opened from ${visit.address}, ${span(visit.at)} ago.`
-  : 'No other device has opened it yet. If a phone cannot, run `murmur web` in a terminal: it says why.');
+  : 'No other device has opened it yet.');
 
 // Shows a device that somebody let in without the Human.
 function pairedSince(devices, phone) {
@@ -11,14 +11,17 @@ function pairedSince(devices, phone) {
   return device && `Paired ${when(device.since)}${device.through ? ` through ${device.through}` : ''}`;
 }
 
-function mobileSettings({ web, phones, devices, visits }) {
+function mobileSettings(status) {
+  const { web, phones, devices, visits } = status;
   const on = Boolean(web);
+  if (on) renewReach(status);
+  const reached = on ? reachView(status) : [];
   const changing = isPending((action) => action.kind === 'page') ? 'Already changing' : null;
   return block({ key: 'mobile' },
     line(grow(on ? badge('CHECK_CIRCLE', 'On', 'good') : badge('CIRCLE_DASHED', 'Off', 'plain'),
       word(on ? oneLine(web, 200) : 'Nothing is reachable from a phone')),
     button(on ? 'Turn off' : 'Turn on', () => (on ? openOverlay(turnOff()) : act(setPage(true))), { blocked: blocked() || changing })),
-    on && note(lastVisit(visits || [])),
+    reached.length ? reached : on && note(lastVisit(visits || [])),
     h('div', { class: 'line wraps' }, grow(word('Paired devices', 'medium'),
       !phones.length && faint('None. To pair one, scan a code once')),
     button('Pair a phone', pairPhone, {

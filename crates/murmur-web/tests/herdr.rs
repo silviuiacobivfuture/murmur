@@ -38,6 +38,7 @@ async fn it_has_an_address_and_a_script_of_its_own() {
         "/herdr.js",
         "/herdr.css",
         "/more.js",
+        "/sheets.js",
         "/room.js",
         "/machines.js",
         "/machines.css",

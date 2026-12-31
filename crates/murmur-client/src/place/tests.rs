@@ -152,7 +152,7 @@ fn a_later_process_with_the_same_number_has_not_its_place() {
 fn what_a_claude_started_is_an_agent() {
     // Waits for what it is told.
     let mut child = std::process::Command::new(match cfg!(windows) {
-        true => "more",
+        true => "more.com",
         false => "cat",
     });
     let pipe = std::process::Stdio::piped;

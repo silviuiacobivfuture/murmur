@@ -7,7 +7,12 @@ use murmur_core::Diagnostic;
 use serde::{Deserialize, Serialize};
 
 use super::boot;
-use crate::{DaemonError, house::House, hub::now, own::save as store};
+use crate::{
+    DaemonError,
+    house::House,
+    hub::{Hub, now},
+    own::save as store,
+};
 
 const LOGINS: &str = "logins";
 const MINUTE: u64 = 60 * 1000;
@@ -91,6 +96,12 @@ pub(super) fn load(house: &House) -> Result<Kept, DaemonError> {
 
 fn load_from(engine: &murmur_engine::Engine) -> Result<Kept, DaemonError> {
     crate::own::load(engine, LOGINS)
+}
+
+/// To another group that this machine is about to be in.
+pub(crate) fn copy(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+    let kept = before.with(|active| load_from(&active.engine))?;
+    after.with(|active| store(&active.engine, LOGINS, &kept))
 }
 
 pub(super) fn save(house: &House, kept: &Kept) -> Result<(), DaemonError> {

@@ -64,6 +64,9 @@ mod phones;
 mod projects;
 #[cfg(unix)]
 mod proofs;
+// Its stand-in for Tailscale is a shell script.
+#[cfg(unix)]
+mod reach;
 mod removal;
 mod rooms;
 #[cfg(unix)]

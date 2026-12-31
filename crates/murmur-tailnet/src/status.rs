@@ -23,6 +23,14 @@ pub struct Node {
     pub online: bool,
     #[serde(rename = "Tags", default, deserialize_with = "null_as_empty")]
     pub tags: Vec<String>,
+    /// When the tailnet last heard of it, in Unix milliseconds. An online node or
+    /// one that never connected has none.
+    #[serde(
+        rename = "LastSeen",
+        default,
+        deserialize_with = "crate::when::optional"
+    )]
+    pub last_seen: Option<u64>,
 }
 
 /// The client writes empty Go slices as `null`.
@@ -66,7 +74,7 @@ pub struct Status {
 }
 
 impl Status {
-    pub(crate) fn parse(json: &[u8]) -> Result<Self, TailnetError> {
+    pub fn parse(json: &[u8]) -> Result<Self, TailnetError> {
         // Check the state first: other fields can be absent when logged out.
         let value: serde_json::Value = serde_json::from_slice(json).map_err(unreadable)?;
         let state = value["BackendState"].as_str().unwrap_or("unknown");

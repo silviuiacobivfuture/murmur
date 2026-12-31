@@ -237,6 +237,7 @@ Asked on 2026-12-26.
 | 186 | One password for murmur, for all rooms and machines. A PIN is for a room. Log in once after the computer starts | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The machines of a Human are one group, a new one logs in and chooses its rooms, `murmur login`, `logout` and `password` are there, and a forgotten password is replaced after 24 hours. An agent never has the login. Window and page have the password, the machines and the choice of rooms in Settings. Wrong passwords from the network count on after a restart, and 10 in a day are shown on all machines. An agent cannot take the key of a new agent. Not yet tried between real machines, on a Mac or on Windows |
 | 193 | A conversation as strong as a good chat program: formats, code to copy, long texts, pictures and files, reply, search, days, what is new, what the agent does now, names, drafts, and all of it with the keyboard | In progress | For the version after 0.6.0. In the window and on the page. Open: the window cannot paste a picture that is not a file, and does not show text files |
 | 194 | Never a dead end: take a message back, change it, send it again, stop or continue a file, a forgotten PIN at each place that asks for it, and why an agent stopped or a request ended | In progress | For the version after 0.6.0. In the window and on the page. Open: commands in the terminal for taking back and sending again |
+| 201 | The page opens reliably on a phone, without any setup | In progress | Asked for on 2026-12-31. For the version after 0.6.0. Found: the page worked, but the phone was not in the tailnet, and murmur said so only in the terminal of the main machine. Now every machine reads from its tailnet which of the Human's phones are connected, and the terminal (`murmur web`, `web pair`, `doctor`), the window and the page say it before the phone tries, with one line on how it stays connected. A machine without the page tests the port of the main one. The page says "loading" in its first bytes, and why it did not start. Tested with stand-ins for Tailscale and with servers that never answer. Not tried on a real phone |
 
 ## Waiting for a look on real machines
 
@@ -250,6 +251,7 @@ Asked on 2026-12-26.
 | 53, 116, 117 | The window and the shortcuts on macOS and Windows |
 | 54 | One machine updating another, from 0.1.3 to the version after it |
 | 44 | A run of several days |
+| 201 | The page on a real iPhone and Android phone, with Tailscale off and then on: the line in the pairing sheet must change by itself, and the page must open |
 
 ## Suggested, not agreed
 
