@@ -141,6 +141,11 @@ pub fn all(shots: &Shots) {
             save(&mut one, "again");
             save(&mut stage(many(1), height), "one-agent");
             save(&mut stage(many(50), 2600.0), "many");
+            let mut one = stage(plain(5), height);
+            one.view("Rooms");
+            save(&mut one, "rooms");
+            one.reach("Open home, ");
+            save(&mut one, "room");
             sheets(&stage, &save, height);
         }
     }
