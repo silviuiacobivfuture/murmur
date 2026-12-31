@@ -414,6 +414,20 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 A machine that served the page before keeps a **signpost** at its address. It
 shows no room, only where the page is now, and lets paired phones through.
 
+**Whether a phone can come** (`reach.rs`, `murmur_proto::Reach`). A phone outside
+the tailnet gets no byte from the page, so no page can explain itself there. Each
+machine therefore reads from its own Tailscale client which phones and tablets
+of the same user are connected, and puts that in `Status::reach` for its own
+screens. It is never sent to another machine, so no Guest sees it. A machine
+with a tag, or a tailnet that names no systems, gives "cannot tell" and no claim.
+A machine without the page also opens a TCP connection to the page's port on the
+main one, as a phone would: silence there means a firewall or a machine that is
+off. The tailnet is asked when a status is read and the answer is older than 3
+seconds, and every 3 seconds while a pairing code is valid. The sentences are in
+`murmur-proto/src/reach.rs`, for the terminal and the window, and again in
+`page/views/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
+before the page's own script and says why that one did not start.
+
 - **Each works it out alone** (`main_role/rule.rs`), from its connections and from
   what the others say: whether they can serve, whether they do, and for which
   choice (`RoleFacts::under`). A new choice therefore counts at once, and the page

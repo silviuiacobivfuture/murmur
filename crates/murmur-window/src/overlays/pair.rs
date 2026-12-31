@@ -15,6 +15,7 @@ use crate::{
     kit::{self, Button},
     text,
     theme::{self, Tone},
+    views,
 };
 
 const SIDE: f32 = 260.0;
@@ -129,15 +130,12 @@ impl Pair {
                         ui.ctx().copy_text(url.clone());
                     }
                 });
-                kit::note(
-                    ui,
-                    if arrived {
-                        "A device opened the page. Confirm on it to pair it."
-                    } else {
-                        "If the page does not open on the phone, run `murmur web` in a terminal: \
-                         it says why."
-                    },
-                );
+                // Before the phone tries: one outside the tailnet shows only a blank page.
+                if arrived {
+                    kit::note(ui, "A device opened the page. Confirm on it to pair it.");
+                } else if let Some(status) = app.model.status.clone() {
+                    views::phone_reach::show(ui, &status);
+                }
                 // The countdown needs one frame a second while it is visible.
                 ui.ctx().request_repaint_after(Duration::from_secs(1));
             }

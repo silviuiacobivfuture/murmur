@@ -123,9 +123,37 @@ murmur keeps what waits, also when it restarts.
 murmur web status
 ```
 
-`murmur web` alone shows the same. It shows if the page is on, if your phone is online in your
-tailnet, and if the phone ever reached the page. It tells you what to do in each case. If the phone
-is online and still cannot reach the page:
+`murmur web` alone shows the same, on each of your machines. The window and the page show it too, in
+the settings below "Web page" and below the pairing code.
+
+**A blank page, or a page that loads without end, almost always means that the phone is not in your
+tailnet at that moment.** The address of the page works only in the tailnet. A phone outside it gets
+no answer, so the browser shows nothing. murmur sees which of your phones are connected, and tells
+you before you try:
+
+| murmur says | What to do |
+|---|---|
+| The phone is not connected to your tailnet | Open the Tailscale app on the phone and switch it on. Then load the page again. |
+| No phone of yours is in the tailnet | Install the Tailscale app on the phone. Sign in with the same user as on the machine. |
+| The phone is connected, but has not opened the page | Open the address on it. If it does not load, switch Tailscale off and on again on the phone. |
+| This machine gets no answer from the page | Make sure that the main machine is on. Let TCP port 47801 in from the tailnet in its firewall. |
+| murmur cannot tell | The tailnet does not say which devices are yours. Make sure yourself that Tailscale is on, on the phone. |
+
+Phones switch Tailscale off again, for example to save power. To keep it connected:
+
+- **iPhone and iPad:** in the Tailscale app, tap your picture and turn on "VPN On Demand".
+- **Android:** in the settings of Android, turn on "Always-on VPN" for Tailscale.
+
+murmur shows only your own phones and tablets, and only on your own machines. A Guest of a room
+does not see them.
+
+The address in your home network does not open the page, and this is correct. The page controls
+all your machines, so it listens only in the tailnet.
+
+If the page says "murmur did not start in this browser", it tells you why. Load it again. If that
+does not help, update the browser of the phone.
+
+If the phone is connected and still cannot reach the page:
 
 1. Switch Tailscale off and on again, first on the phone, then on the machine.
 2. On the phone, log out of Tailscale. Log in again with the same user and server. An old login can

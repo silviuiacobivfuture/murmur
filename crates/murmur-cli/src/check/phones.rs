@@ -1,33 +1,24 @@
-//! Why a phone does or does not reach the web page, as far as this machine can
-//! tell.
+//! Why a phone does or does not reach the web page, as the daemon of this
+//! machine tells it. The window and the page say the same.
 
-use murmur_core::Diagnostic;
-use murmur_proto::Status;
-use murmur_tailnet::{Node, TailnetError};
+use murmur_proto::{ReachLine, ReachTone, Status};
 
 use super::{Check, Host, Level};
 use crate::look::Look;
 
-const NAME: &str = "Phone";
+const PHONE: &str = "Phone";
+const PAGE: &str = "Web page";
 const LOST: &str = "it cannot open the page";
 
+/// What the daemon found, in its words. Empty if it did not look yet.
+pub fn reach_lines(status: &Status, look: &Look) -> Vec<ReachLine> {
+    status.reach_lines(|at| look.since(at))
+}
+
 /// `shields_up` is `None` if Tailscale does not say.
-pub fn phones(
-    status: &Status,
-    tailnet: &Result<murmur_tailnet::Status, TailnetError>,
-    shields_up: Option<bool>,
-    host: &Host,
-    look: &Look,
-) -> Vec<Check> {
-    let tailnet = match tailnet {
-        Ok(tailnet) => tailnet,
-        Err(error) => {
-            let found = format!("{error}: {}", error.why());
-            return vec![Check::bad("Tailscale", error.code(), found, error.fix())];
-        }
-    };
+pub fn phones(status: &Status, shields_up: Option<bool>, host: &Host, look: &Look) -> Vec<Check> {
     let mut checks = Vec::new();
-    if shields_up == Some(true) {
+    if shields_up == Some(true) && status.web.is_some() {
         checks.push(Check::bad(
             "Incoming",
             "tailnet.shields_up",
@@ -35,82 +26,71 @@ pub fn phones(
             host.allow_incoming(),
         ));
     }
-    let own = &tailnet.this;
-    let is_phone = |node: &&Node| {
-        // A tagged machine has no owner to compare with.
-        let mine = !own.tags.is_empty() || node.owner == own.owner;
-        mine && matches!(node.os.as_str(), "iOS" | "android")
-    };
-    let before = checks.len();
-    checks.extend(
-        tailnet
-            .peers
-            .iter()
-            .filter(is_phone)
-            .map(|node| phone(status, node, look)),
-    );
-    if checks.len() == before {
-        checks.push(warning(
-            "web.no_phone",
-            "this machine sees no phone of yours in the tailnet",
-            "install Tailscale on the phone and sign in with the same user as here",
-        ));
-    }
+    checks.extend(reach_lines(status, look).into_iter().map(check));
     checks
 }
 
-fn phone(status: &Status, node: &Node, look: &Look) -> Check {
-    let name = name(node);
-    let visit = status
-        .visits
+fn check(line: ReachLine) -> Check {
+    let name = match line.code {
+        Some("web.page_silent" | "web.page_closed") => PAGE,
+        None if line.text.starts_with("This machine") => PAGE,
+        _ => PHONE,
+    };
+    // The advice to stay connected is a part of the way out.
+    let fix = match (line.fix, line.keep) {
+        (Some(fix), Some(keep)) => Some(format!("{fix} {keep}")),
+        (fix, keep) => fix.or(keep.map(str::to_owned)),
+    };
+    let basis = Check::ok(name, false, line.text);
+    match line.tone {
+        ReachTone::Good => basis,
+        ReachTone::Plain => Check {
+            level: Level::Warning,
+            fix,
+            code: line.code,
+            ..basis
+        },
+        ReachTone::Warn => Check {
+            level: Level::Warning,
+            lost: Some(LOST.into()),
+            fix,
+            code: line.code,
+            ..basis
+        },
+        ReachTone::Bad => Check {
+            level: Level::Problem,
+            required: true,
+            lost: Some("no phone can open the page".into()),
+            fix,
+            code: line.code,
+            ..basis
+        },
+    }
+}
+
+/// For `murmur doctor`. A phone that is away is no fault of this machine, so it is told and not
+/// counted. A page that no phone can reach is one.
+pub fn web(status: &Status, host: &Host, look: &Look) -> Vec<Check> {
+    let lines = reach_lines(status, look);
+    let away = lines
         .iter()
-        .find(|visit| node.addresses.contains(&visit.address));
-    if let Some(visit) = visit {
-        let ago = look.since(visit.at);
-        return Check::ok(NAME, true, format!("{name} reached the page {ago} ago"));
-    }
-    if !node.online {
-        return warning(
-            "web.phone_offline",
-            format!("{name} is in your tailnet, but offline"),
-            "open Tailscale on the phone and connect it",
-        );
-    }
-    let port = status.web.as_deref().and_then(port).unwrap_or("47801");
-    let check = warning(
-        "web.not_reached",
-        format!("{name} is online, but has not reached the page since it was turned on"),
-        format!(
-            "open the page's address on it. If it does not load, switch Tailscale off and on \
-             again on the phone. If that does not help, log out of Tailscale there and in again: \
-             an old login can look connected and reach nothing. Then allow TCP port {port} in \
-             this machine's firewall and in your tailnet's access rules"
-        ),
+        .find(|line| line.code == Some("web.phone_offline"));
+    let more = away.map_or_else(String::new, |line| {
+        let first = line.text.split(',').next().unwrap_or_default();
+        format!("; {first}: `murmur web` says what to do")
+    });
+    let found = if status.web.is_some() {
+        "on; if a phone cannot open it, `murmur web` says why"
+    } else if status.roles.page_url.is_some() {
+        "on another machine, since only the main one serves it"
+    } else {
+        "off; `murmur web pair` turns it on and connects a phone"
+    };
+    let mut checks = vec![Check::ok("Web page", false, format!("{found}{more}"))];
+    let all = phones(status, None, host, look);
+    checks.extend(
+        all.into_iter()
+            .filter(|check| check.level == Level::Problem),
     );
-    // Perhaps nobody has tried yet.
-    Check {
-        lost: None,
-        ..check
-    }
-}
-
-/// Phones often report "localhost" as their hostname.
-fn name(node: &Node) -> &str {
-    let dns = node.dns_name.as_deref();
-    let first = dns.and_then(|name| name.split('.').next());
-    first.unwrap_or(&node.hostname)
-}
-
-fn port(url: &str) -> Option<&str> {
-    url.trim_end_matches('/')
-        .rsplit_once(':')
-        .map(|(_, port)| port)
-}
-
-fn warning(code: &'static str, found: impl Into<String>, fix: impl Into<String>) -> Check {
-    Check {
-        level: Level::Warning,
-        lost: Some(LOST.into()),
-        ..Check::bad(NAME, code, found, fix)
-    }
+    checks
 }

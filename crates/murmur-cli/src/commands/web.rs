@@ -22,14 +22,13 @@ use crate::{
 /// The standard asks for four empty modules around a code.
 const MARGIN: usize = 4;
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
-/// Long enough to scan a code, in milliseconds.
-const EXPLAIN_AFTER: u64 = 25_000;
 
 pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     match command.unwrap_or(Web::Status) {
         Web::Status => {
             let status = daemon.status().await?;
+            let status = settled(&mut daemon, status).await;
             show(env, &status).await
         }
         Web::Enable => {
@@ -110,42 +109,75 @@ fn page(status: &Status) -> Option<&String> {
     status.web.as_ref().or(status.roles.page_url.as_ref())
 }
 
+/// How often to ask again: the tailnet answers in a moment, and a page behind a
+/// firewall that drops only after seconds.
+const TRIES: (u32, u32) = (5, 16);
+const ASK_AGAIN: Duration = Duration::from_millis(300);
+
+/// The daemon looks at the tailnet when it is asked, so the first status may
+/// come without what it finds. This waits for it, but not for an older daemon.
+pub(super) async fn settled(daemon: &mut Daemon, status: Status) -> Status {
+    let mut latest = status;
+    for tried in 0..TRIES.1 {
+        let elsewhere = latest.web.is_none() && latest.roles.page_url.is_some();
+        let waits = match &latest.reach {
+            None => tried < TRIES.0 && page(&latest).is_some(),
+            Some(reach) => elsewhere && reach.page.is_none(),
+        };
+        if !waits {
+            break;
+        }
+        sleep(ASK_AGAIN).await;
+        match daemon.status().await {
+            Ok(status) => latest = status,
+            Err(_) => break,
+        }
+    }
+    latest
+}
+
 /// What stands between a phone and the page.
-async fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
-    let tailnet = env.tailnet.status().await;
+fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
     let shields_up = check::shields_up(env);
-    check::phones(status, &tailnet, shields_up, &env.host, &env.look())
+    check::phones(status, shields_up, &env.host, &env.look())
 }
 
 async fn show(env: &mut Env, status: &Status) -> Outcome {
-    let checks = match status.web {
-        Some(_) => diagnose(env, status).await,
+    let checks = match page(status) {
+        Some(_) => diagnose(env, status),
         None => Vec::new(),
     };
     if env.json {
         env.print_json(&serde_json::json!({
-            "web": status.web, "phones": status.phones, "visits": status.visits, "checks": checks,
+            "web": status.web, "page_url": status.roles.page_url, "phones": status.phones,
+            "visits": status.visits, "checks": checks,
         }))?;
         return Ok(exit::OK);
     }
-    let text = match &status.web {
-        Some(address) => {
+    let found = match checks.is_empty() {
+        true => String::new(),
+        false => format!("\n\n{}", check::view(&env.look(), &checks)),
+    };
+    let text = match (&status.web, page(status)) {
+        (Some(address), _) => {
             let names: Vec<_> = status.phones.iter().map(Label::as_str).collect();
             let paired = match names.as_slice() {
                 [] => "none. Pair a phone with `murmur web pair`.".into(),
                 names => names.join(", "),
             };
+            let address = clean(address);
+            format!("The web page is on: {address}\nPaired devices: {paired}{found}")
+        }
+        (None, Some(address)) => {
+            let machine = status.page_machine();
+            let on = machine.map_or_else(|| "another machine".into(), |it| it.name.to_string());
             format!(
-                "The web page is on: {}\nPaired devices: {paired}\n\n{}",
-                clean(address),
-                check::view(&env.look(), &checks)
+                "The web page is on {on}: {}\nOnly your main machine serves it. Pair a phone \
+                 with `murmur web pair`.{found}",
+                clean(address)
             )
         }
-        None if page(status).is_some() => format!(
-            "The web page is on another machine: {}\nOnly your main machine serves it. Pair a phone with `murmur web pair`.",
-            clean(page(status).map_or("", String::as_str))
-        ),
-        None => "The web page is off. Turn it on with `murmur web enable`.".into(),
+        (None, None) => "The web page is off. Turn it on with `murmur web enable`.".into(),
     };
     env.print(&text)?;
     Ok(exit::OK)
@@ -179,6 +211,17 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
         return Err(CliError::UnexpectedReply);
     };
     let mut text = String::new();
+    // Before the phone tries: a phone outside the tailnet shows only a blank page.
+    let status = daemon.status().await?;
+    let status = settled(daemon, status).await;
+    let checks = diagnose(env, &status);
+    let in_the_way: Vec<_> = checks
+        .into_iter()
+        .filter(|check| check.lost.is_some())
+        .collect();
+    if !in_the_way.is_empty() {
+        text += &format!("{}\n", check::view(&env.look(), &in_the_way));
+    }
     // Nothing can scan a code from a pipe, and a wrapped one cannot be read.
     if let Some(width) = env.width {
         match qr(&url, env.out_color) {
@@ -199,17 +242,22 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
     );
     env.print(&text)?;
     if env.can_ask() && env.width.is_some() {
-        wait(env, daemon, expires).await?;
+        wait(env, daemon, expires, states(&status)).await?;
     }
     Ok(exit::OK)
 }
 
 /// Says what becomes of the code, and why nothing happens if nothing does.
-async fn wait(env: &mut Env, daemon: &mut Daemon, expires: u64) -> Result<(), CliError> {
+async fn wait(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    expires: u64,
+    mut told: Vec<String>,
+) -> Result<(), CliError> {
     env.note("Waiting for the phone. Ctrl+C stops waiting; the code keeps working.");
     let start = (env.now)();
     let known = daemon.status().await?.phones;
-    let (mut arrived, mut explained) = (false, false);
+    let mut arrived = false;
     while (env.now)() < expires {
         let status = daemon.status().await?;
         if let Some(phone) = status.phones.iter().find(|phone| !known.contains(phone)) {
@@ -223,18 +271,30 @@ async fn wait(env: &mut Env, daemon: &mut Daemon, expires: u64) -> Result<(), Cl
                 "A device ({address}) opened the page. Confirm on it to pair it."
             ));
         }
-        // Another machine that serves the page sees the phone, not this one.
-        let is_here = status.web.is_some();
-        if is_here && !arrived && !explained && (env.now)() >= start + EXPLAIN_AFTER {
-            explained = true;
-            let checks = diagnose(env, &status).await;
-            let text = check::view(&env.err_look(), &checks);
-            env.note(&format!("\nNo device has opened the page yet:\n{text}"));
+        // Each change once: a phone came into the tailnet, or left it.
+        let now = states(&status);
+        if !arrived && status.reach.is_some() && now != told {
+            let checks = check::phones(&status, None, &env.host, &env.err_look());
+            env.note(&check::view(&env.err_look(), &checks));
+            told = now;
         }
         sleep(LOOK_AGAIN).await;
     }
     env.note("The code has expired. Run `murmur web pair` for a new one.");
     Ok(())
+}
+
+/// What changes when a phone comes or goes, without the times.
+fn states(status: &Status) -> Vec<String> {
+    let Some(reach) = &status.reach else {
+        return Vec::new();
+    };
+    let phones = reach.phones.iter().flatten();
+    let mut all: Vec<_> = phones
+        .map(|one| format!("{} {:?}", one.name, one.state))
+        .collect();
+    all.push(format!("{:?}", reach.page));
+    all
 }
 
 /// A QR code with two rows of modules per line, and its width in columns.

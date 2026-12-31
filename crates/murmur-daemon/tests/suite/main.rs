@@ -60,6 +60,7 @@ mod phones;
 mod projects;
 #[cfg(unix)]
 mod proofs;
+mod reach;
 mod removal;
 mod rooms;
 #[cfg(unix)]
