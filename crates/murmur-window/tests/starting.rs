@@ -246,7 +246,7 @@ fn a_subagent_is_told_something() {
     assert!(stage.shows("Find where the login is checked"));
     assert!(stage.shows("Stopped by an error"));
     stage.click_on("Find where the login is checked, ");
-    stage.wait_for("Waiting. It gets this at its next tool use");
+    stage.wait_for("Waits for its next tool use");
     stage.click("Write to this subagent");
     stage.write("Look at the tests too.");
     stage.press(Modifiers::NONE, Key::Enter);

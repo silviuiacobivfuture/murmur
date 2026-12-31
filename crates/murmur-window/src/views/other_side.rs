@@ -62,7 +62,7 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
 
 /// What an entry of the menu does.
 enum Does {
-    Open(Overlay),
+    Open(Box<Overlay>),
     Remove,
     Run(starts::Does),
 }
@@ -96,7 +96,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
         add(
             [icons::PENCIL_SIMPLE, "Rename", about],
             own,
-            Does::Open(rename),
+            Does::Open(Box::new(rename)),
         );
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
@@ -104,7 +104,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
             add(
                 [icons::ARROWS_CLOCKWISE, "Restart", about],
                 blocked,
-                Does::Open(restart),
+                Does::Open(Box::new(restart)),
             );
         }
     }
@@ -125,14 +125,14 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
         let about = "Its Claude keeps running and can join again.";
         let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
         let words = [icons::TRASH, "Remove from the room", about];
-        add(words, own.or(leaving), Does::Open(dismiss));
+        add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
     }
     if entries.is_empty() {
         return;
     }
     let chosen = kit::action_menu(ui, "talk menu", &format!("More for {with}"), &entries);
     match chosen.map(|chosen| does.swap_remove(chosen)) {
-        Some(Does::Open(overlay)) => app.overlay = Some(overlay),
+        Some(Does::Open(overlay)) => app.overlay = Some(*overlay),
         Some(Does::Remove) => app.remove_talk(with.clone(), false),
         Some(Does::Run(what)) => {
             if let Recipient::Agent(who) = with {

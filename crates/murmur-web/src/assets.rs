@@ -57,7 +57,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/topline.js"),
     include_str!("../page/shell.js"),
     include_str!("../page/unpaired.js"),
-    include_str!("../page/views/overview.js"),
     include_str!("../page/views/home.js"),
     include_str!("../page/views/work-entry.js"),
     include_str!("../page/views/work-talks.js"),
@@ -374,7 +373,7 @@ mod tests {
         // These have lists of their own, or none yet.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
         let is_page = |path: &PathBuf| {
-            let mut apart = ["app", "herdr", "more", "room"].into_iter();
+            let mut apart = ["agents", "app", "herdr", "more", "room"].into_iter();
             !apart.any(|name| is_apart(path, name))
         };
         for path in files(&folder).into_iter().filter(is_page) {
@@ -384,7 +383,8 @@ mod tests {
                 Some("js") => {
                     let is_served = SCRIPT.contains(&text)
                         || extra::SCRIPT.contains(&text)
-                        || machines::SCRIPT.contains(&text);
+                        || machines::SCRIPT.contains(&text)
+                        || agents::SCRIPT.contains(&text);
                     assert!(is_served, "{}", path.display());
                 }
                 Some("css") => assert!(STYLE.contains(&text), "{}", path.display()),

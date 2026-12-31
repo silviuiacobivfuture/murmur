@@ -6,8 +6,9 @@ use std::sync::LazyLock;
 use crate::assets::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
-const SCRIPT: &str = concat!(
+pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/overlays/permit.js"),
+    include_str!("../page/agents/overview.js"),
     include_str!("../page/agents/begin.js"),
     include_str!("../page/agents/allow.js"),
     include_str!("../page/agents/starts.js"),
@@ -23,7 +24,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 44_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 50_000, "{} bytes", SERVED.len());
     }
 
     #[test]

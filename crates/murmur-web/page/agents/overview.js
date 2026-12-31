@@ -1,12 +1,6 @@
 // Machines and what their agents are doing.
 
 const COLUMN = 420;
-const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
-
-const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
-  icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
-});
-
 function overviewView() {
   const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
   const count = (tone) => agents.filter(({ machine, agent }) => agentLook(machine, agent).tone === tone).length;
@@ -75,13 +69,6 @@ function machineFacts(machine) {
   else if (machine.round_trip_micros !== null) facts.push(`Latency ${latency(machine.round_trip_micros)}`);
   if (machine.queued) facts.push(`${plural(machine.queued, 'message', 'messages')} queued for it`);
   return facts.join(' · ') || 'Latency not measured yet';
-}
-
-// Where an agent works and what it does there.
-function placeOf(to, agent) {
-  const { roles = [], project } = workOf(to) || {};
-  const folder = oneLine(agent.folder, 200);
-  return [folder && `Folder: ${folder}`, roles.length && `Roles: ${roles.join(', ')}`, project && `Project: ${project}`].filter(Boolean);
 }
 
 function agentPart(machine, agent) {

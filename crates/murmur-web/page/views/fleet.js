@@ -46,3 +46,16 @@ const startAgent = () => withScript(agentScript, ({ openNewAgent }) => openNewAg
 // What works for an agent right now, such as "2 Explore, 1 Plan".
 const subagentSummary = (list) => countBy(list.map((one) => oneLine(one.kind, 40)))
   .map(([kind, count]) => `${count} ${kind}`).join(', ');
+
+const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
+
+const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
+  icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+});
+
+// Where an agent works and what it does there.
+function placeOf(to, agent) {
+  const { roles = [], project } = workOf(to) || {};
+  const folder = oneLine(agent.folder, 200);
+  return [folder && `Folder: ${folder}`, roles.length && `Roles: ${roles.join(', ')}`, project && `Project: ${project}`].filter(Boolean);
+}

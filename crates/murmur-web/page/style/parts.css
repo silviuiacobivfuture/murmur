@@ -131,7 +131,8 @@ a.button { text-decoration: none; }
 .wish-ends { padding-left: 30px; }
 .start-row { min-height: 56px; }
 .two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.told + .told { margin-top: var(--s2); }
+.told { margin-top: var(--s2); }
+.start-fold { min-height: 44px; }
 .tree { list-style: none; margin-left: 9px; }
 .tree-root .icon { position: relative; }
 .tree > li { position: relative; padding: 0 0 0 26px; }

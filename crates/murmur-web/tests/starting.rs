@@ -32,7 +32,7 @@ async fn the_page_looks_and_starts() {
         "folder": "/home/dev/projects/shop", "name": "shop", "roles": ["worker"], "window": true,
     }});
     let begun = read(&setup.ask(&cookie, "start", &new).await);
-    assert_eq!(begun, json!({"start": "begun", "id": "s1"}));
+    assert_eq!(begun, json!({"reply": "start", "start": "begun", "id": "s1"}));
     let status = setup.get("/api/status", &cookie).await.text().to_owned();
     assert!(status.contains(r#""step":"asked""#), "{status}");
 }
@@ -54,15 +54,26 @@ async fn a_wish_comes_from_the_human() {
 }
 
 #[tokio::test]
-async fn a_wrong_pin_is_not_a_yes() {
+async fn the_yes_for_a_machine_needs_the_pin_and_perhaps_the_password() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
-    let allow = |pin: &str| json!({"ask": "allow", "machine": "laptop", "allowed": true, "folders": null, "pin": pin});
-    let refused = setup.ask(&cookie, "start", &allow("9999")).await;
-    assert!(refused.text().contains("proof.wrong_pin"));
-    assert!(!refused.text().contains("9999"));
-    let done = setup.ask(&cookie, "start", &allow(starts::PIN)).await;
-    assert_eq!(read(&done), json!({"start": "done"}));
+    let mut permit = json!({
+        "ask": "permit", "machine": "laptop", "allowed": true, "parts": ["starts"], "folders": null,
+    });
+    setup.daemon.world.lock().unwrap().pin = Some(starts::PIN.into());
+    let refused = setup.ask(&cookie, "control", &permit).await;
+    assert!(refused.text().contains("control.locked"));
+    {
+        let mut world = setup.daemon.world.lock().unwrap();
+        world.pin = None;
+        world.starting.password = true;
+    }
+    let refused = setup.ask(&cookie, "control", &permit).await;
+    assert!(refused.text().contains("proof.password"));
+    permit["password"] = "secret-of-the-room".into();
+    let done = setup.ask(&cookie, "control", &permit).await;
+    assert_eq!(read(&done)["result"], "permitted");
+    assert!(!done.text().contains("secret-of-the-room"));
 }
 
 #[tokio::test]

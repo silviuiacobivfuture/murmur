@@ -173,10 +173,13 @@ impl App {
                     return false;
                 }
             }
-            (Starting::Tell { draft, .. }, _) => {
-                if let Some(draft) = draft {
-                    self.work.told.remove(&draft);
-                }
+            (
+                Starting::Tell {
+                    draft: Some(draft), ..
+                },
+                _,
+            ) => {
+                self.work.told.remove(&draft);
             }
             _ => {}
         }

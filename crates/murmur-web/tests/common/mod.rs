@@ -189,10 +189,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return starts::answer(&mut world.starting, &mut world.status, request);
         }
-        Request::Ssh(_) => {
-            world.asked.push(request.clone());
-            return Reply::Control(murmur_proto::ControlReply::Warns { lines: vec![] });
-        }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),

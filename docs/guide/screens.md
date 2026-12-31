@@ -100,7 +100,8 @@ An action shows its key, if it has one. The search shows only the actions that y
 
 Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
 
-1. Choose the machine. If it does not let murmur start agents yet, you can allow it here.
+1. Choose the machine. If it does not let murmur start agents yet, press "Allow it". The same yes
+   can also open its settings and SSH, see `murmur docs afar`.
 2. Choose the folder: a recent one, another one, or a new one.
 3. Look at the name. Roles, project and model are optional.
 4. Press "Start agent". murmur first says what will happen.

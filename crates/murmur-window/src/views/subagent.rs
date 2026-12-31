@@ -152,7 +152,7 @@ pub fn told_line(app: &App, ui: &mut Ui, who: &Address, told: &Told, wish: &mut 
         Some(_) => (
             icons::CLOCK,
             Tone::Plain,
-            "Waiting. It gets this at its next tool use".into(),
+            "Waits for its next tool use".into(),
         ),
     };
     ui.add_space(8.0);

@@ -96,7 +96,7 @@ function subagentView(who) {
 function toldLine(who, item) {
   const { message } = item.event.to_subagent;
   const [glyph, tone, said] = {
-    queued: ['CLOCK', 'plain', 'Waits for its machine'], ready: ['CLOCK', 'plain', 'Waiting. It gets this at its next tool use'], received: ['CLOCK', 'plain', 'Waiting. It gets this at its next tool use'],
+    queued: ['CLOCK', 'plain', 'Waits for its machine'], ready: ['CLOCK', 'plain', 'Waits for its next tool use'], received: ['CLOCK', 'plain', 'Waits for its next tool use'],
     delivered: ['CHECKS', 'plain', 'It has this'], expired: ['WARNING', 'warn', 'It ended before this arrived'], rejected: ['PROHIBIT', 'bad', `${nameIn(who)} takes no messages`],
   }[item.state] || ['CLOCK', 'plain', 'Sent'];
   const again = () => tell(who, work.subagent, message.text, true);

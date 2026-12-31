@@ -82,7 +82,7 @@ function claudeGroup(edit, group, hasLead) {
   const title = h('div', { class: 'line' }, word(machine, 'medium'), isThis && faint('This machine'));
   if (needsYes(failure)) {
     return h('div', { key: machine, class: 'lines claudes' }, title, note('It does not show its sessions to your other machines yet.'),
-      line(button('Allow it', () => openPermitFor(machine, again), { icon: 'HAND_PALM', name: `Allow it on ${machine}` })));
+      line(button('Allow it', () => openPermitFor(machine, again), { icon: 'HAND_PALM', 'aria-label': `Allow it on ${machine}` })));
   }
   return h('div', { key: machine, class: 'lines claudes' }, title,
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
