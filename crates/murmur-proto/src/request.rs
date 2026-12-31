@@ -294,11 +294,10 @@ pub enum Request {
     SetPopups {
         popups: Popups,
     },
-    /// Newest first.
+    /// Newest first. `with` leaves only what this agent and any other or the Human said.
     History {
         before: Option<Timestamp>,
         limit: u16,
-        /// Only what this agent and the Human or another agent said to each other.
         #[serde(default)]
         with: Option<Address>,
     },
