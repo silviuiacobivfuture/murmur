@@ -1,6 +1,6 @@
 //! What can be set for one machine, and when it warns.
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Label, Layout, RichText, Ui};
 use murmur_proto::{MachineAsk, MachineInfo, MachineTopic, Request, WarningLimits};
 
 use crate::{
@@ -47,6 +47,10 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         && let Some(limits) = known.and_then(|known| known.limits.clone())
     {
         warn(app, ui, machine, &limits);
+    }
+    super::afar_more::waiting(app, ui, machine);
+    if app.silent(machine).is_none() {
+        super::afar::show(app, ui, machine);
     }
 }
 
@@ -96,22 +100,15 @@ fn shares(now: u16, others: &[u16]) -> Vec<(u16, String)> {
 }
 
 /// A setting with its choices beside it, or below on a phone.
-fn choice<T: Copy + PartialEq>(
+pub(super) fn choice<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
     about: &str,
-    options: &[(T, String)],
+    options: &[(T, impl AsRef<str>)],
     now: T,
 ) -> Option<T> {
-    let options: Vec<_> = options.iter().map(|(one, name)| (*one, name.as_str())).collect();
-    let words = |ui: &mut Ui| {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            kit::text(ui, name, theme::medium(theme::BODY), None);
-            let small = theme::regular(theme::SMALL);
-            kit::text(ui, about, small, Some(Tone::Plain));
-        });
-    };
+    let options: Vec<_> = options.iter().map(|(one, name)| (*one, name.as_ref())).collect();
+    let words = |ui: &mut Ui| words(ui, name, about);
     ui.push_id(name, |ui| {
         if ui.available_width() < NARROW {
             words(ui);
@@ -126,6 +123,36 @@ fn choice<T: Copy + PartialEq>(
                 words(ui);
             });
             segmented(ui, &options, Some(now))
+        })
+    })
+    .inner
+}
+
+fn words(ui: &mut Ui, name: &str, about: &str) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        kit::text(ui, name, theme::medium(theme::BODY), None);
+        let soft = theme::Palette::of(ui).soft;
+        let about = RichText::new(about).font(theme::regular(theme::SMALL)).color(soft);
+        ui.add(Label::new(about).wrap());
+    });
+}
+
+/// A setting with what can be done to it at the right, or below on a phone.
+pub(super) fn row<T>(ui: &mut Ui, name: &str, about: &str, end: impl FnOnce(&mut Ui) -> T) -> T {
+    ui.push_id(name, |ui| {
+        if ui.available_width() < NARROW {
+            words(ui, name, about);
+            return ui.horizontal(end).inner;
+        }
+        kit::line(ui, 56.0, |ui| {
+            kit::right(ui, |ui| {
+                let made = end(ui);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    words(ui, name, about);
+                });
+                made
+            })
         })
     })
     .inner

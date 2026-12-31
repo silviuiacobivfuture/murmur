@@ -1,4 +1,5 @@
-//! Updates that another machine or the window asked for.
+//! What goes on while the daemon restarts: updates that another machine or the window
+//! asked for, and restarts.
 
 use std::process::{Command as Process, Stdio};
 
@@ -10,8 +11,12 @@ pub const ASKED: &str = "asked";
 
 /// Starts `murmur update` so that it survives the daemon, which it restarts.
 pub fn start() -> std::io::Result<()> {
+    apart(&["update", &format!("--{ASKED}")])
+}
+
+/// Runs this program with `arguments`, so that it survives a restart of the daemon.
+pub fn apart(arguments: &[&str]) -> std::io::Result<()> {
     let program = std::env::current_exe()?;
-    let flag = format!("--{ASKED}");
     // systemd ends everything a service started when it restarts the service.
     if std::env::var_os("INVOCATION_ID").is_some() {
         // It starts with systemd's own variables, not with those of the daemon.
@@ -22,7 +27,7 @@ pub fn start() -> std::io::Result<()> {
             .args(kept.map(|name| format!("--setenv={name}")))
             .arg("--")
             .arg(&program)
-            .args(["update", &flag])
+            .args(arguments)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -33,7 +38,7 @@ pub fn start() -> std::io::Result<()> {
     }
     let mut process = Process::new(program);
     process
-        .args(["update", &flag])
+        .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

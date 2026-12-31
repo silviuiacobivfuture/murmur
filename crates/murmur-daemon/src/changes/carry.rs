@@ -62,7 +62,13 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
     }
 }
 
-fn move_away(house: &House, hub: &Hub, agent: &Label, to: &str) -> Result<(), DaemonError> {
+/// Takes an agent of `hub` to another room of this machine.
+pub(crate) fn move_away(
+    house: &House,
+    hub: &Hub,
+    agent: &Label,
+    to: &str,
+) -> Result<(), DaemonError> {
     let target = house.find(to)?;
     let (session, info) = hub.with(|active| {
         let engine = &active.engine;

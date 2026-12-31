@@ -1,6 +1,8 @@
 //! The page of one machine: how busy it is, what fills its disks, which agents load it,
 //! its terminals and its settings. One of another Human shows only its agents.
 
+mod afar;
+mod afar_more;
 mod agents;
 mod blocks;
 mod disk;

@@ -9,7 +9,7 @@ function machinesView() {
   const reason = own.some((machine) => machine.online) && listNote();
   return [
     header('Machines', `${plural(all.length, 'machine', 'machines')}${away ? `, ${away} offline` : ''}`),
-    column('machines', WIDEST, reason, h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
+    column('machines', WIDEST, reason, offerPart(), h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
       others.length > 0 && section('others', 'Of others', null, h('div', { class: 'rows' }, others.map(machineRow))),
       section('versions', 'New versions', null, updateAll(), lookSettings())),
   ];
@@ -68,6 +68,9 @@ function machineRow(machine) {
 function machineMenu(machine) {
   const entries = [
     !machine.is_foreign && { name: 'Rename', about: 'Its agents and messages stay.', icon: 'PENCIL_SIMPLE', blocked: blocked(), run: () => openOverlay(rename(machine)) },
+    !machine.is_foreign && {
+      name: 'Allow other machines here', about: 'They and your phone can then work on it.', icon: 'LOCK_OPEN', run: () => permitSheet(machine.name), blocked: blocked(),
+    },
     !(machine.is_foreign && guest()) && {
       name: 'Remove from the room', about: 'It must join again with the password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
       blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),

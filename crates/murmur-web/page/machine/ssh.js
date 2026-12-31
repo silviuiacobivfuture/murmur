@@ -37,52 +37,7 @@ const copyCommand = async (text) => {
 
 const commandLine = (text) => h('div', { class: 'line command-line' }, h('pre', { class: 'grow' }, text), iconButton('COPY', `Copy ${text}`, () => copyCommand(text)));
 
-function allowSsh(machine) {
-  const { ssh } = gaugesOf(hex(machine.id));
-  return { kind: 'allow-ssh', view: allowView, machine: hex(machine.id), isPaused: Boolean(ssh && ssh.is_paused), password: '', needsPassword: false, failure: null, waiting: false };
-}
-
-function allowView(overlay) {
-  const machine = machineById(overlay.machine);
-  if (!machine) return null;
-  const { needsPassword, failure } = overlay;
-  const { ssh } = gaugesOf(overlay.machine);
-  const reason = blocked() || (overlay.waiting ? 'Wait a moment' : needsPassword && !overlay.password ? 'Enter the room password first' : null);
-  overlay.submit = async () => {
-    if (reason) return;
-    const password = overlay.password || null;
-    const action = {
-      kind: 'ssh', allowed: true, machine: machine.name, path: 'asks/ssh', body: { ask: 'allow', machine: machine.name, allowed: true, password }, patience: 45000,
-      after: () => lookSsh(overlay.machine),
-    };
-    Object.assign(overlay, { sent: action, waiting: true, password: '', failure: null });
-    draw();
-    await act(action);
-    const wants = overlay.failure && ['proof.password', 'proof.paused', 'proof.wrong_password'].includes(overlay.failure.code);
-    if (wants && !overlay.needsPassword) Object.assign(overlay, { needsPassword: true, failure: null });
-    if (state.overlay === overlay) wantFocus(wants ? 'allow-password' : 'overlay-cancel');
-  };
-  return [
-    overlayTitle(`Allow terminals on ${machine.name}?`),
-    h('ul', { class: 'effects' }, [
-      `You can open a terminal there, as ${ssh ? oneLine(ssh.user, 60) : 'the user that runs murmur'}. Each one needs your PIN.`,
-      'Your agents may ask to run one command there. You see each command first.',
-      'You can take this back at any time.',
-    ].map((text) => h('li', null, text))),
-    overlay.isPaused && note('The PIN of the room changed since your last yes. So that yes does not count now.'),
-    needsPassword && [note(`${machine.name} wants the password of the room, because only you know it.`),
-      checkedField('allow-password', 'Room password', overlay.password, (value) => { overlay.password = value; }, { type: 'password', autocomplete: 'off' })],
-    failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
-    overlayButtons(button('Allow', overlay.submit, { id: 'ssh-yes', look: 'primary', blocked: reason })),
-  ];
-}
-
-const forbidSsh = (machine) => askFirst(`Forbid terminals on ${machine.name}?`, 'Terminals in this page end at once. SSH connections that are open now go on until you close them.', 'Forbid', {
-  kind: 'ssh', allowed: false, machine: machine.name, path: 'asks/ssh', body: { ask: 'allow', machine: machine.name, allowed: false }, after: () => lookSsh(hex(machine.id)),
-});
-
 Object.assign(CARD_TEXTS, {
-  ssh: [({ machine }) => `Terminals on ${machine} are unchanged`, ({ machine, allowed }) => `Terminals on ${machine} are ${allowed ? 'allowed' : 'forbidden'}`],
   'ssh-window': [({ on }) => `No terminal opened on ${on}`, ({ on }) => `The terminal opens on ${on}`],
 });
 
@@ -127,7 +82,7 @@ function terminalPart(machine) {
     return [
       stateLineOf('Terminals', badge('LOCK', ssh.is_paused ? 'Paused' : 'Not allowed yet', 'warn'), ssh.is_paused
         ? 'The PIN of the room changed. Allow it again to go on.' : `Nobody can open a terminal on ${machine.name} through murmur. You allow it once.`),
-      line(button(ssh.is_paused ? 'Allow again' : 'Allow', () => openWithPin(allowSsh(machine)), { id: 'ssh-allow', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
+      line(button(ssh.is_paused ? 'Allow again' : 'Allow', () => permitSheet(machine.name, ['ssh'], () => permitsChanged(hex(machine.id))), { id: 'ssh-allow', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
     ];
   }
   return [
@@ -135,6 +90,6 @@ function terminalPart(machine) {
     isWindows && note('Windows cannot show a terminal in this page. Open a window instead.'),
     h('div', { key: 'open', class: 'line wraps' }, !isWindows && button(isOpen ? 'Back to the terminal' : 'Open a terminal', () => toTerminal(machine), { id: 'terminal-open', icon: 'KEYBOARD', look: 'primary', blocked: blocked() }), windowButton(machine)),
     serverLines(machine, ssh),
-    line(button('Forbid terminals', () => openOverlay(forbidSsh(machine)), { id: 'ssh-forbid', look: 'danger', blocked: blocked() })),
+    line(button('Forbid terminals', () => openOverlay(forbidPart(machine, 'ssh')), { id: 'ssh-forbid', look: 'danger', blocked: blocked() })),
   ];
 }

@@ -6,6 +6,7 @@ pub mod board;
 pub mod cards;
 pub mod data;
 mod guard;
+pub mod afar;
 pub mod guided;
 pub mod http;
 pub mod inbox;
@@ -13,6 +14,7 @@ pub mod machines;
 pub mod managed;
 pub mod nets;
 pub mod people;
+pub mod permits;
 mod phones;
 pub mod router;
 pub mod steering;
@@ -35,6 +37,7 @@ pub use phones::Memory;
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
+    pub permits: permits::Open,
     pub status: Status,
     pub history: Vec<murmur_proto::Item>,
     /// Every request except status, history, unlocking and subscribe.
@@ -184,14 +187,14 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
         }
+        Request::Control(_) | Request::Start(_) | Request::Ssh(_) => {
+            world.asked.push(request.clone());
+            return permits::reply(&mut world.permits, &mut world.gauges, &mut world.status, request);
+        }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
         Request::Machine(ask) => return machines::about(&mut world.gauges, ask),
-        Request::Ssh(ask) => {
-            world.asked.push(request.clone());
-            return machines::ssh(&mut world.gauges, ask);
-        }
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());

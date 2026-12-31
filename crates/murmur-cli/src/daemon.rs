@@ -4,10 +4,12 @@ use std::{path::Path, time::Duration};
 
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
-use murmur_proto::{ChangeAsk, ContextAsk, HELP_SECONDS, Item, Reply, Request, Sender, Status};
+use murmur_proto::{
+    ChangeAsk, ContextAsk, ControlReply, HELP_SECONDS, Item, Reply, Request, Sender, Status,
+};
 use tokio::time::timeout;
 
-use crate::{CliError, Env};
+use crate::{CliError, Env, commands::there};
 
 const QUICK: Duration = Duration::from_secs(15);
 /// May derive keys or wait for a slow connection.
@@ -38,7 +40,11 @@ impl Daemon {
         let mut daemon = Self::open(&env.socket).await?;
         if let Some(room) = &env.room {
             let room = room.clone();
-            daemon.send(&Request::Select { room }).await?;
+            match daemon.send(&Request::Select { room }).await {
+                // Then it is a room that only the other machine is in.
+                Err(error) if env.on.is_some() && error.failure().code == "room.unknown" => {}
+                selected => selected.map(|_| ())?,
+            }
         }
         Ok(daemon)
     }
@@ -53,8 +59,20 @@ impl Daemon {
         })
     }
 
-    /// Sends a request. If only the Human may do this, asks for the PIN once.
+    /// Sends a request, or has the machine of `env.on` carry it out. If only the Human
+    /// may do this, asks for the PIN once.
     pub async fn request(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
+        match env.on.clone() {
+            Some(machine) => there::carry_out(self, env, machine, request).await,
+            None => self.here(env, request).await,
+        }
+    }
+
+    pub(crate) async fn here(
+        &mut self,
+        env: &mut Env,
+        request: &Request,
+    ) -> Result<Reply, CliError> {
         let locked = match self.send(request).await {
             Err(CliError::Client(ClientError::Refused(failure)))
                 if failure.code == "control.locked" =>
@@ -108,6 +126,10 @@ impl Daemon {
     pub async fn perform(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
         match self.request(env, request).await? {
             reply @ (Reply::Done | Reply::ChangeWaits { .. } | Reply::Sent { .. }) => Ok(reply),
+            // Of another machine: it is away, or tries it at first.
+            reply @ Reply::Control(ControlReply::Waits { .. } | ControlReply::Trying { .. }) => {
+                Ok(reply)
+            }
             _ => Err(CliError::UnexpectedReply),
         }
     }

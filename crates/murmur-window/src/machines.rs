@@ -2,6 +2,7 @@
 //! looks, one question after the other for each machine, and forgotten when the window
 //! is locked or shows another room. Nothing of it is ever stored here.
 
+pub mod afar;
 mod answers;
 mod reading;
 pub mod values;
@@ -61,6 +62,7 @@ pub struct Gauges {
     next: Option<Instant>,
     pub disk: Scanned,
     pub ssh: Terminals,
+    pub afar: afar::Afar,
 }
 
 /// What the scan of a disk says, and where the Human is in it.

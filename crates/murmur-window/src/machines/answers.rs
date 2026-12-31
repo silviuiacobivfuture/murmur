@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use murmur_core::MachineId;
-use murmur_proto::{DiskScan, Failure, Live, MachineReply, POINT_EVERY_MILLIS, Reply, SshInfo};
+use murmur_proto::{ControlReply, DiskScan, Failure, Live, MachineReply, POINT_EVERY_MILLIS, Reply, SshInfo};
 
 use super::{Gauges, reading::Asked, words};
 use crate::app::{App, View};
@@ -93,6 +93,16 @@ impl App {
                     Err(failure) => known.disk.failure = Some(failure),
                 }
             }
+            Asked::Settings => {
+                known.afar.is_busy = false;
+                match result {
+                    Ok(Reply::Control(ControlReply::Settings(settings))) => {
+                        (known.afar.settings, known.afar.failure) = (Some(*settings), None);
+                    }
+                    Ok(_) => {}
+                    Err(failure) => known.afar.failure = Some(failure),
+                }
+            }
             Asked::Ssh => {
                 known.ssh.is_busy = false;
                 match result {
@@ -120,6 +130,14 @@ impl App {
         };
         if let Reply::Machine(reply) = reply {
             self.machines.known.entry(id).or_default().take(reply);
+        }
+    }
+
+    /// What is allowed there is different now.
+    pub(crate) fn permits_changed(&mut self, name: &murmur_core::Label) {
+        if let Some(id) = self.machine_called(name) {
+            self.look_ssh(id);
+            self.look_settings(id);
         }
     }
 

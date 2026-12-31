@@ -122,6 +122,12 @@ pub(crate) async fn create(
             }
         }
     }
+    issue(room, human).await
+}
+
+/// For whoever checked that the Human wants it.
+pub(crate) async fn issue(room: &Room, human: Option<Label>) -> Result<Reply, DaemonError> {
+    let hub = &room.hub;
     let outdated = lock(&hub.links).iter().find_map(|(id, link)| {
         let is_old = link
             .protocol

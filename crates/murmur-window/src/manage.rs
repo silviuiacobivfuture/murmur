@@ -114,7 +114,7 @@ impl Manage {
 
     pub fn succeeded(&self, reply: &Reply) -> String {
         match self {
-            Self::Answer { info, allow, .. } if changes::is_run(info) => match allow {
+            Self::Answer { info, allow, .. } if crate::views::changes::is_run(info) => match allow {
                 true => "Allowed. It runs once".into(),
                 false => "Denied. Nothing ran".into(),
             },

@@ -2,6 +2,7 @@
 //! line leads to where it is solved.
 
 use eframe::egui::{Align, Id, Layout, Ui};
+use murmur_core::Label;
 use murmur_proto::Status;
 
 use super::{guide, home, home_rows, tasks};
@@ -20,7 +21,7 @@ const MAX_TASKS: usize = 5;
 
 /// Where a line leads.
 enum To {
-    Machines,
+    Machine(Label),
     Room,
 }
 
@@ -50,7 +51,7 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
             glyph: icons::WIFI_SLASH,
             title: format!("{} is offline", machine.name),
             about: about.join(" · "),
-            to: To::Machines,
+            to: To::Machine(machine.name.clone()),
         });
     }
     // Until the Human put them off, they have a card of their own.
@@ -64,7 +65,7 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
                 glyph: icons::DOWNLOAD_SIMPLE,
                 title: format!("{} has an old murmur", one.machine),
                 about: format!("It has {has}, the newest is {newest}"),
-                to: To::Machines,
+                to: To::Machine(one.machine.clone()),
             });
         }
     }
@@ -114,8 +115,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if !line(ui, one) {
                 continue;
             }
-            match one.to {
-                To::Machines => app.go(View::Settings),
+            match &one.to {
+                To::Machine(name) => app.open_machine(name),
                 To::Room => app.open_section(ui.ctx(), "state"),
             }
         }

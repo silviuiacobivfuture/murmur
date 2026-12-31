@@ -21,7 +21,7 @@ function homeView() {
     next: continuePart(open.length),
     // If nothing waits, there is only the list.
     waiting: [runningPart(), (open.length > 0 || !isGuided() || rolesNow().leading.state === 'starting') && waitingPart(open), isGuided() && lateView(lazy, 'guidePart')],
-    look: needsLook(),
+    look: [offerPart(), needsLook()],
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
     quiet: state.guide && state.guide.quiet && lateView(lazy, 'guideLine'),
@@ -135,6 +135,17 @@ function contextTitle({ answer, human }) {
 
 // What does not go on by itself in the shown room. Each line leads to where it is
 // solved.
+// Once, when it is time. "Not now" ends the question for good.
+function offerPart() {
+  const { name } = (state.status.offers_permits && machines().find((machine) => machine.is_this)) || {};
+  return name && block({ key: 'offer' }, h('p', { class: 'line medium' }, icon('LOCK_OPEN', 18, 'accent'), 'Work on this machine from your other ones?'),
+    note(`Your other machines and your phone can then set ${name}, start agents on it and open a terminal. You choose which of the three.`),
+    h('div', { class: 'line wraps' }, button('Choose what they may do', () => openPermit(name), { id: 'offer-yes', look: 'primary', blocked: blocked() }),
+      button('Not now', () => act({ kind: 'not-now', path: 'asks/control', body: { ask: 'not_now' } }), { id: 'offer-no', blocked: blocked() })));
+}
+
+Object.assign(CARD_TEXTS, { 'not-now': [() => 'The question stays', () => 'Not asked again. You find it on the page of the machine'] });
+
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
   const lines = [...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);

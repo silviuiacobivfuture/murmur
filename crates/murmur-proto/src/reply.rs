@@ -6,12 +6,13 @@ use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdic
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
-    BlockText, ChangeInfo, ContextReply, Delivery, Device, DialogReply, EntryId, Event, Facts,
-    Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets,
-    Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Ran, Reason,
-    Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess,
-    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer,
-    UpdateNotice, Versions, Visit, WorkPage, room::is_false,
+    BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
+    Event, Facts, Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
+    LocalReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck,
+    PlaneInfo, PlaneProject, Ran, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo,
+    RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
+    TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
+    WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +154,9 @@ pub enum Reply {
     SshAccess(SshAccess),
     Ran(Ran),
     Terminal(TerminalReply),
+    Control(ControlReply),
+    /// Answers `Local`.
+    Local(LocalReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +246,13 @@ pub struct Status {
     /// This machine does not look for new versions by itself.
     #[serde(default, skip_serializing_if = "is_false")]
     pub update_check_off: bool,
+    /// Changes for other machines that are away, see `ControlAsk::Waiting`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<WaitingChange>,
+    /// The Human was not asked yet what their other machines may do on this one, and it
+    /// is time to. `ControlAsk::Permit` or `ControlAsk::NotNow` answers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub offers_permits: bool,
     /// What lists of conversations leave out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub removed_talks: Vec<RemovedTalk>,

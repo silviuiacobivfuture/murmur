@@ -7,7 +7,7 @@ use std::{
 
 use eframe::egui::Context;
 use murmur_core::MachineId;
-use murmur_proto::{DiskAsk, MachineAsk, MachineInfo, MachineTopic, Request, SshAsk};
+use murmur_proto::{ControlAsk, DiskAsk, MachineAsk, MachineInfo, MachineTopic, Request, SshAsk};
 
 use super::{Gauges, Machines};
 use crate::app::{App, View};
@@ -39,12 +39,13 @@ pub(super) enum Asked {
     Warnings,
     Disk,
     Ssh,
+    Settings,
 }
 
 impl Asked {
     /// Those that follow one another.
     fn is_gauge(self) -> bool {
-        !matches!(self, Self::Disk | Self::Ssh)
+        !matches!(self, Self::Disk | Self::Ssh | Self::Settings)
     }
 }
 
@@ -180,7 +181,7 @@ impl App {
             return due.filter(|next| *next > now);
         }
         let known = self.machines.of(id);
-        let (disk, ssh) = (&known.disk, &known.ssh);
+        let (disk, ssh, afar) = (&known.disk, &known.ssh, &known.afar);
         let is_running = disk.scan.as_ref().is_some_and(|scan| scan.running.is_some());
         let wants_scan = disk.failure.is_none()
             && !disk.is_busy
@@ -189,12 +190,16 @@ impl App {
                 Some(_) => is_running && disk.next.is_none_or(|next| next <= now),
             };
         let wants_ssh = ssh.info.is_none() && ssh.failure.is_none() && !ssh.is_busy;
+        let wants_settings = afar.settings.is_none() && afar.failure.is_none() && !afar.is_busy;
         let scan_due = disk.next.filter(|_| is_running);
         if wants_scan {
             self.show_disk(id, None, Vec::new());
         }
         if wants_ssh {
             self.look_ssh(id);
+        }
+        if wants_settings {
+            self.look_settings(id);
         }
         let next = [due, scan_due].into_iter().flatten();
         next.filter(|next| *next > now).min()
@@ -253,6 +258,21 @@ impl App {
             self.machines.asked.insert(asked, (id, Asked::Ssh));
         }
         self.machines.of(id).ssh.is_busy = sent.is_some();
+    }
+
+    pub(crate) fn look_settings(&mut self, id: MachineId) {
+        let Some(machine) = self.model.machine(id).map(|one| one.name.clone()) else {
+            return;
+        };
+        let look = ControlAsk::Look {
+            machine,
+            room: None,
+        };
+        let sent = self.link.ask(Request::Control(look));
+        if let Some(asked) = sent {
+            self.machines.asked.insert(asked, (id, Asked::Settings));
+        }
+        self.machines.of(id).afar.is_busy = sent.is_some();
     }
 
     /// Asks again after a failure.

@@ -1,4 +1,4 @@
-use eframe::egui::{Align, Id, Layout, Rect, ScrollArea, Ui, UiBuilder, Vec2};
+use eframe::egui::{Align, Layout, Rect, ScrollArea, Ui, UiBuilder, Vec2};
 
 use crate::{
     herdr::look,

@@ -30,6 +30,28 @@ murmur ssh laptop --window --on desk
 If no window opens, nobody is logged in at that desktop, or murmur does not know its terminal. It
 then shows a notification there.
 
+## Open a terminal from the screens
+
+Open Machines, choose a machine and go to "Terminal". The part shows if terminals are allowed there,
+and has the button to allow them.
+
+- **In the window:** "Open a terminal" opens a terminal window on your desktop. "Open a window on"
+  opens it on another machine where you sit. Both need the SSH server of the machine.
+- **On the page, also on a phone:** "Open a terminal" opens the terminal inside the page. It needs no SSH
+  server. "Open a window on" is there too.
+
+These rules are for a terminal in the page:
+
+- Each new terminal needs the PIN. After 10 minutes without a key, it asks for the PIN again.
+- A machine has at most two of them at the same time.
+- It ends one minute after you close the page, and after 8 hours at the latest.
+- On a phone, a row above the keyboard has Esc, Tab, Ctrl and the arrows.
+- Windows cannot show a terminal in the page. Open a window there.
+- Agents cannot open one, and cannot see what you type.
+
+**Warning:** the machine that serves the page sees what you type and what the terminal shows. It is one
+of your own machines.
+
 ## Allow it once for each machine
 
 Before murmur makes a key for a machine, you allow it for that machine. The room needs a PIN.
@@ -47,6 +69,8 @@ murmur ssh laptop --forbid
   the room. On the machine itself, the PIN is enough. After an update from murmur 0.6 or older, the first
   time is possible only there. If its SSH server uses another port, add
   `--port 2222`.
+- `murmur machines allow on` gives this yes together with those for new agents and settings. See
+  `murmur docs afar`.
 - `--check` shows the server, the user and what is missing. It changes nothing.
 - `--forbid` ends it. This does not need the PIN. Connections that are open stay open.
 

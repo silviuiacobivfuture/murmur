@@ -4,6 +4,8 @@
 use murmur_core::Label;
 use murmur_proto::*;
 
+use super::permits::Open;
+
 const GB: u64 = 1_000_000_000;
 
 /// What the Human did with the machines.
@@ -12,7 +14,6 @@ pub struct Gauges {
     limits: WarningLimits,
     scan_began: Option<u64>,
     is_scanned: bool,
-    forbidden: Vec<Label>,
     terminal: String,
 }
 
@@ -402,7 +403,7 @@ const HELLO: &str = "\x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m
     ## \x1b[32mnext\x1b[m...\x1b[31morigin/next\x1b[m\r\n \x1b[31mM\x1b[m crates/api/src/routes.rs\r\n\
     \x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m$ ";
 
-pub fn ssh(gauges: &mut Gauges, ask: &SshAsk) -> Reply {
+pub fn ssh(gauges: &mut Gauges, open: &Open, ask: &SshAsk) -> Reply {
     match ask {
         SshAsk::Look { machine } => {
             let is_mac = machine.as_str() == "laptop";
@@ -414,19 +415,10 @@ pub fn ssh(gauges: &mut Gauges, ask: &SshAsk) -> Reply {
                 host_keys: Vec::new(),
                 server: (!is_mac).then(|| "OpenSSH_10.2".into()),
                 system: if is_mac { "macos" } else { "linux" }.into(),
-                allowed: !gauges.forbidden.contains(machine),
+                allowed: open.is_open(machine, Area::Ssh),
                 is_paused: false,
                 problem: None,
             })
-        }
-        SshAsk::Allow {
-            machine, allowed, ..
-        } => {
-            gauges.forbidden.retain(|one| one != machine);
-            if !allowed {
-                gauges.forbidden.push(machine.clone());
-            }
-            Reply::Done
         }
         SshAsk::Terminal { act, .. } => Reply::Terminal(terminal(&mut gauges.terminal, act)),
         _ => Reply::Done,

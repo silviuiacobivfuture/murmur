@@ -3,9 +3,9 @@
 
 use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::Label as Name;
-use murmur_proto::{MachineInfo, Request, Status, Update, Warning, WarningKind};
+use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
-use super::{fleet, home, overview::ALONE, updates};
+use super::{fleet, home, offer, overview::ALONE, updates};
 use crate::{
     action::Action,
     app::App,
@@ -17,7 +17,7 @@ use crate::{
         words,
     },
     outbox::Change,
-    overlays::{Overlay, confirm::Confirm, pin::PinPrompt, rename::Rename},
+    overlays::{Overlay, confirm::Confirm, permit, pin::PinPrompt, rename::Rename},
     people, text,
     theme::{self, Palette, Tone},
 };
@@ -48,6 +48,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 });
             });
         }
+        offer::show(app, ui);
         let (own, others): (Vec<_>, Vec<_>) = status.machines.iter().partition(|m| !m.is_foreign);
         for machine in in_order(app, &status, own) {
             line(app, ui, &status, machine);
@@ -283,6 +284,14 @@ pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             blocked,
         });
     }
+    if !machine.is_foreign {
+        entries.push(Entry {
+            glyph: icons::LOCK_OPEN,
+            name: "Allow other machines here",
+            about: "They and your phone can then work on it.",
+            blocked,
+        });
+    }
     if !machine.is_foreign || app.model.guest().is_none() {
         entries.push(Entry {
             glyph: icons::TRASH,
@@ -298,6 +307,7 @@ pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let chosen = kit::action_menu(ui, "machine menu", &name, &entries);
     match chosen.map(|chosen| entries[chosen].glyph) {
         Some(icons::PENCIL_SIMPLE) => app.overlay = Some(Overlay::Rename(Rename::new(machine))),
+        Some(icons::LOCK_OPEN) => permit::open_for(app, &machine.name, &Area::ALL),
         Some(_) => app.overlay = Some(Overlay::Confirm(remove_machine(machine))),
         None => {}
     }

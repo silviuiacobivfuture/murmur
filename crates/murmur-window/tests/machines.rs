@@ -6,9 +6,9 @@ mod support;
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
-    Change, ChangeInfo, DiskAsk, MachineTopic, Request, SshAsk,
+    Area, Change, ChangeInfo, ControlAsk, DiskAsk, LocalAsk, MachineTopic, Request, SshAsk,
 };
-use support::{State, data, stage::Stage};
+use support::{State, data, look::enabled, stage::Stage};
 
 const TALL: (f32, f32) = (1280.0, 4_000.0);
 
@@ -33,6 +33,31 @@ fn ssh(stage: &Stage) -> Vec<SshAsk> {
     let seen = stage.seen().into_iter();
     seen.filter_map(|one| match one {
         Request::Ssh(ask) if !matches!(ask, SshAsk::Look { .. }) => Some(ask),
+        _ => None,
+    })
+    .collect()
+}
+
+/// Each yes for a machine, or its end.
+fn permits(stage: &Stage) -> Vec<(String, bool, Vec<Area>)> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Control(ControlAsk::Permit {
+            machine,
+            allowed,
+            parts,
+            ..
+        }) => Some((machine.to_string(), allowed, parts)),
+        _ => None,
+    })
+    .collect()
+}
+
+/// What machines were asked to change, and whether the Human was sure.
+fn changes(stage: &Stage) -> Vec<(Request, bool)> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Control(ControlAsk::Do { change, sure, .. }) => Some((*change, sure)),
         _ => None,
     })
     .collect()
@@ -124,16 +149,78 @@ fn a_terminal_opens_there_and_is_forbidden_after_a_question() {
         [SshAsk::Window { machine, on: None }] if machine.as_str() == "build-box"
     ));
     stage.reach("Forbid terminals");
-    assert_eq!(ssh(&stage).len(), 1, "it asks first");
+    assert!(permits(&stage).is_empty(), "it asks first");
     stage.click("Forbid");
     stage.wait_for("Not allowed yet");
+    assert_eq!(permits(&stage), [("build-box".into(), false, vec![Area::Ssh])]);
     stage.reach("Allow");
-    assert!(stage.shows("Allow terminals on build-box?"));
-    stage.key(Key::Enter);
-    assert_eq!(ssh(&stage).len(), 2, "Enter is never yes at once");
-    stage.reach("Allow");
+    assert!(stage.shows("Allow your other machines to work on build-box?"));
+}
+
+#[test]
+fn another_machine_is_set_once_it_allows_that() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("laptop");
+    stage.wait_for("What your other machines may do here");
+    assert!(stage.shows("Default password for new rooms") && stage.shows("side-project"));
+    stage.reach("With buttons");
+    assert!(changes(&stage).is_empty(), "nobody allowed it yet");
+    assert!(stage.shows("Allow your other machines to work on laptop?"));
+    stage.reach("Room password");
+    stage.write("right");
     stage.window.get_all_by_label("Allow").last().unwrap().click();
-    stage.wait_for("Terminals on build-box are allowed");
+    stage.wait_for("Your other machines can work on laptop");
+    stage.wait_for("Forbid: Change its settings");
+    stage.reach("With buttons");
+    stage.wait_for("Notifications changed on laptop");
+    let popups = Request::SetPopups {
+        popups: murmur_core::Popups::Buttons,
+    };
+    assert_eq!(changes(&stage), [(popups, false)]);
+}
+
+#[test]
+fn what_ends_something_is_asked_twice() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Check and repair");
+    stage.reach("Restart murmur");
+    stage.wait_for("Restart murmur on desk?");
+    assert!(stage.shows("Its agents keep running."));
+    stage.click("Restart");
+    stage.wait_for("murmur starts again on desk");
+    let restart = Request::Local(LocalAsk::Restart);
+    assert_eq!(changes(&stage), [(restart.clone(), false), (restart, true)]);
+    stage.reach("Look for problems");
+    stage.wait_for("it is 40 seconds behind. Fix: turn on the time service");
+}
+
+#[test]
+fn a_limit_is_checked_before_it_is_sent() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Change: Keeps");
+    stage.reach("Change: Keeps");
+    assert!(stage.shows("What desk keeps") && !enabled(&stage, "Change"));
+    stage.reach("Newest clips");
+    stage.ctrl(Key::A);
+    stage.write("50");
+    stage.window.get_all_by_label("Change").last().unwrap().click();
+    stage.wait_for("Limits changed on desk");
+    assert!(stage.shows("the newest 50 clips"));
+}
+
+#[test]
+fn the_offer_is_made_once() {
+    let mut state = state();
+    state.status.offers_permits = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Home");
+    assert!(stage.shows("Work on this machine from your other ones?"));
+    stage.reach("Not now");
+    stage.wait_for("Not asked again");
+    assert!(!stage.shows("Work on this machine from your other ones?"));
+    assert!(permits(&stage).is_empty());
 }
 
 #[test]

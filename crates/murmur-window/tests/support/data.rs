@@ -193,6 +193,7 @@ pub fn empty() -> State {
         rounds: 0,
         routing: Default::default(),
         gauges: Default::default(),
+        permits: Default::default(),
     }
 }
 

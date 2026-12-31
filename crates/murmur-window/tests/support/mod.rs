@@ -8,6 +8,8 @@ pub mod cards;
 pub mod data;
 pub mod defaults;
 mod guard;
+#[path = "../../../murmur-web/tests/common/afar.rs"]
+pub mod afar;
 #[path = "../../../murmur-web/tests/common/guided.rs"]
 pub mod guided;
 pub mod herdr;
@@ -19,6 +21,8 @@ pub mod machines;
 pub mod managed;
 pub mod past;
 pub mod people;
+#[path = "../../../murmur-web/tests/common/permits.rs"]
+pub mod permits;
 pub mod reading;
 pub mod real;
 pub mod routing;
@@ -67,6 +71,8 @@ pub struct State {
     pub routing: routing::Routing,
     /// What the machines say about themselves.
     pub gauges: machines::Gauges,
+    /// What the machines are open for.
+    pub permits: permits::Open,
 }
 
 /// Runs until it is dropped.
@@ -340,6 +346,10 @@ impl State {
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
+            Request::Control(_) | Request::Ssh(_) => {
+                let (permits, gauges) = (&mut self.permits, &mut self.gauges);
+                return permits::reply(permits, gauges, &mut self.status, request);
+            }
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
                 let lacks = &mut self.status.settings.lacks;
@@ -356,7 +366,6 @@ impl State {
                 };
             }
             Request::Machine(ask) => return machines::about(&mut self.gauges, ask),
-            Request::Ssh(ask) => return machines::ssh(&mut self.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
             Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),

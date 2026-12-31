@@ -130,14 +130,16 @@ function settingsPart(machine, known) {
     h('div', { key: 'policy', class: 'line wraps setting' }, h('div', { class: 'lines grow' }, word('Receive policy', 'medium'), h('span', { class: 'small soft' }, policyReach(machine))), policyWaiting(machine, null), policyButton(machine, null, current, label)),
     setting('Version', versionOf(machine) || 'Not known while it is offline', updateButton(machine)),
     machine.is_this && rooms().length > 0 && note(inRooms()),
+    waitingLines(machine),
     limits && !noGauges(machine) && h('div', { key: 'limits', class: 'block' }, h('h3', { class: 'medium' }, 'Warn me'),
       setting('When a disk is almost full', `Less than this is free, and less than ${size(limits.disk_bytes)}.`, segmented('limit-disk', shares(limits.disk, 50, 100, 200), limits.disk, (disk) => set({ disk }))),
       setting('When little memory is left', 'Less than this is available.', segmented('limit-memory', shares(limits.memory, 50, 100), limits.memory, (memory) => set({ memory }))),
       setting('When it is too hot', 'A sensor is as hot as the system allows.', segmented('limit-heat', [[true, null, 'On'], [false, null, 'Off']], limits.heat, (heat) => set({ heat })))),
+    !noGauges(machine) && afarPart(machine),
   ];
 }
 
 Object.assign(CARD_TEXTS, { 'gauge-limits': [({ machine }) => `The warnings of ${machine} are unchanged`, ({ machine }) => `The warnings of ${machine} are changed`] });
 
 // What the page needs of these screens.
-machinesScript.made = { machinesView, machinePage, tendMachines, restartAgent, dismissAgent };
+machinesScript.made = { machinesView, machinePage, permitSheet, tendMachines, restartAgent, dismissAgent };

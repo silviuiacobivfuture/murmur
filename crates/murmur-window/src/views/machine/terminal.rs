@@ -2,15 +2,15 @@
 //! allowed for them. One in the page needs no window, so it is only there.
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_proto::{MachineInfo, Request, SshAsk, SshInfo};
+use murmur_proto::{Area, MachineInfo, Request, SshAsk, SshInfo};
 
-use super::title;
+use super::{afar::forbid, title};
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button, Select},
-    overlays::{Overlay, allow_ssh::AllowSsh, ask_first::AskFirst, failure_lines, pin},
+    overlays::{failure_lines, permit},
     text,
     theme::{self, Tone},
     views::joining::command_line,
@@ -67,9 +67,9 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     state(ui, "Terminals", mark, &about);
     open(app, ui, machine, &info);
     server(app, ui, machine, &info, is_busy);
-    let forbid = Button::new("Forbid terminals").danger();
-    if ui.add(forbid.blocked(blocked)).clicked() {
-        app.overlay = Some(Overlay::AskFirst(Box::new(forbidding(machine))));
+    let stop = Button::new("Forbid terminals").danger();
+    if ui.add(stop.blocked(blocked)).clicked() {
+        app.overlay = Some(forbid(machine, Area::Ssh, "Open a terminal"));
     }
 }
 
@@ -94,8 +94,7 @@ fn not_allowed(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo
     let blocked = app.model.blocked();
     let blocked = blocked.or(guest.as_ref().map(|_| "Only possible in a room of yours"));
     if ui.add(Button::new(yes).primary().blocked(blocked)).clicked() {
-        let sheet = AllowSsh::new(machine.id, info);
-        pin::before(app, Overlay::AllowSsh(Box::new(sheet)));
+        permit::open(app, &machine.name, Area::Ssh);
     }
 }
 
@@ -219,30 +218,4 @@ fn state(ui: &mut Ui, name: &str, (glyph, word, tone): (&str, &str, Tone), about
         )
         .wrap(),
     );
-}
-
-fn forbidding(machine: &MachineInfo) -> AskFirst {
-    let name = &machine.name;
-    let action = Action::Ssh {
-        machine: name.clone(),
-        allowed: false,
-    };
-    let ask = SshAsk::Allow {
-        machine: name.clone(),
-        allowed: false,
-        port: None,
-        before: None,
-        password: None,
-    };
-    let title = format!("Forbid terminals on {name}?");
-    AskFirst {
-        effects: Some((
-            "Good to know:".into(),
-            vec![
-                "Terminals in the page end at once.".into(),
-                "SSH connections that are open now go on until you close them.".into(),
-            ],
-        )),
-        ..AskFirst::new(title, "Forbid", action, Request::Ssh(ask))
-    }
 }

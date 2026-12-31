@@ -9,7 +9,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, needs_look, overview, places, questions,
+    approvals, changes, dialogs, guide, home_rows, lead, needs_look, offer, overview, places, questions,
     task_card, tasks, updates,
 };
 use crate::{
@@ -73,6 +73,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         if !wide {
             updates::running(app, ui);
             asked_first(app, ui, &open);
+            offer::show(app, ui);
             needs_look::show(app, ui);
             updates::part(app, ui);
             new_answers(app, ui, &answers);
@@ -89,6 +90,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             column(ui, all - aside - BETWEEN, |ui| {
                 updates::running(app, ui);
                 asked_first(app, ui, &open);
+                offer::show(app, ui);
                 needs_look::show(app, ui);
                 updates::part(app, ui);
                 new_answers(app, ui, &answers);

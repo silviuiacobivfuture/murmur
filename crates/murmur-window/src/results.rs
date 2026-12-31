@@ -1,13 +1,13 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request, SshAsk};
+use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
 
 use crate::{
     action::Action,
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, pin},
+    overlays::{Overlay, invite::Invite, permit, pin},
     people,
     views::cards,
 };
@@ -53,10 +53,12 @@ impl App {
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
-                | Request::Ssh(SshAsk::Allow {
-                    password: Some(_),
-                    ..
-                })
+                | Request::Control(
+                    ControlAsk::Permit {
+                        password: Some(_),
+                        ..
+                    } | ControlAsk::Bring { .. }
+                )
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
@@ -183,11 +185,17 @@ impl App {
                     return;
                 }
             }
-            Action::Ssh { allowed: true, .. } => {
-                if let Some(Overlay::AllowSsh(sheet)) = &mut self.overlay {
+            Action::Afar { .. } => {
+                if let Some(Overlay::Afar(sheet)) = &mut self.overlay {
                     sheet.refused(failure);
                     return;
                 }
+            }
+            // Without it the sheet only does not say what is open already.
+            Action::Permits => return,
+            Action::Permit { machine, .. } if permit::find(&mut self.overlay).is_some() => {
+                permit::answered(self, machine, Err(failure));
+                return;
             }
             Action::Accept => {
                 if let Some(Overlay::Accept(accept)) = &mut self.overlay {
@@ -300,14 +308,27 @@ impl App {
                     return;
                 }
             }
-            Action::Warnings(machine) => self.machine_changed(&machine, reply),
-            Action::Ssh { machine, .. } => {
-                self.overlay
-                    .take_if(|open| matches!(open, Overlay::AllowSsh(_)));
-                if let Some(id) = self.machine_called(&machine) {
-                    self.look_ssh(id);
+            Action::Permits => {
+                if let Reply::Control(ControlReply::Permits { machines }) = reply
+                    && let Some(sheet) = permit::find(&mut self.overlay)
+                {
+                    sheet.learned(machines);
+                }
+                return;
+            }
+            Action::Permit { machine, .. } => {
+                let is_last = permit::answered(self, &machine, Ok(&reply));
+                self.permits_changed(&machine);
+                if !is_last {
+                    return;
                 }
             }
+            Action::Afar { machine, again, .. } => {
+                if !self.set_done(&machine, again, reply) {
+                    return;
+                }
+            }
+            Action::Warnings(machine) => self.machine_changed(&machine, reply),
             Action::Limits => self.loaded.want_storage(),
             Action::Task { key, .. } => {
                 let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));

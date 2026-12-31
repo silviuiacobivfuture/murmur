@@ -27,7 +27,12 @@ const OFF: &str = "This room is not connected to Plane, so tasks are off. Plane 
 pub async fn run(env: &mut Env, command: Option<Plane>) -> Outcome {
     match command.unwrap_or(Plane::Status) {
         Plane::Status => status(env).await,
-        Plane::Connect { address, key_file } => {
+        Plane::Connect {
+            address,
+            key_file,
+            on,
+        } => {
+            crate::commands::there::set(env, on.on).await?;
             connect::run(env, address, key_file.as_deref()).await
         }
         Plane::Look => look(env).await,
