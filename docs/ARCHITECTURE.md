@@ -193,23 +193,30 @@ counter, so nobody can lock them out.
 
 An entry of the log has its author and a number as its ID. Each entry is signed alone. A machine that
 does not follow the rules can sign two entries with one ID, and give them to different machines. Each
-machine keeps the first one that it gets, and nothing compares them. So a yes that names only the ID
-can mean something else on another machine:
+machine keeps the first one that it gets, and nothing compares them. So an answer that names only the
+ID could mean something else on another machine. For this reason, each answer names the whole request:
 
-| Decision | What it names | Result |
-|---|---|---|
-| A command (`PeerSsh::Run`) | The ID and the full command | The target compares it with its own entry, and refuses another one |
-| Start, stop, wake, a new lead | All of it, in the request | Nothing is looked up by an ID |
-| The answer to a wish for an agent | The ID of the wish | The target made the ID and keeps the wish itself |
-| A proposal for a context text | The ID of the proposal | The machine where the Human answers writes the full text itself |
-| The answer to a question of Claude Code | The ID of the question | Only the machine that asked uses it |
-| A message that waits for the Human (`Event::Decision`) | Only the ID | **Open.** If the yes is given on another machine, the receiver delivers its own copy |
-| Another change that an agent asks for (`Event::ChangeAnswered`) | Only the ID | **Open.** Each machine applies its own copy |
-| Moving the main machine (`Event::RoleAnswered`) | Only the ID | **Open**, but only a machine of the same Human can ask |
+| Decision | How it names the request |
+|---|---|
+| A command (`PeerSsh::Run`) | With the ID and the full command. The target compares it with its own entry |
+| Start, stop, wake, a new lead, help with a text | All of it is in the request itself |
+| The answer to a wish for an agent | The target made the ID and keeps the wish itself |
+| A message that waits, a change, a role, a question of Claude Code, a proposal for a text | With a mark of the entry (`Event::Settled`) |
+| A yes for the text of a task | With a mark of the title and the text (`TaskInfo::seen`) |
 
-A machine of the Human can write such decisions itself, so there the open ones give it nothing new.
-For messages, a machine of another Human can use it too. The way to close them is a hash of the
-request in the answer.
+**The mark** is BLAKE3 with a context of its own, over all that the author of the request signed: the
+room, the author, the number, the time, and the hash of the body (`murmur-engine/src/bound.rs`). So
+it covers each field that is shown or used, and a mark is never good for something else.
+
+- A machine with another entry under that ID does nothing with the answer. The request there stays
+  open. The machine writes `Event::Altered` into the log, and all machines of the Human show
+  `request.altered` for 7 days. It says this at most 20 times in 7 days, so a stolen machine cannot
+  fill the log.
+- An answer can come before its request. Then it waits, and has to fit when the request comes.
+- Until 0.6, answers had only the ID. Those in the log still count, so nothing changes at the
+  update. New ones are never written like this.
+- What stays: the log itself still accepts both entries, one on each machine. Only an answer shows it.
+  A machine of the Human that somebody has can also write answers itself, until it is removed.
 
 ### Threats
 
@@ -217,7 +224,7 @@ request in the answer.
 |---|---|
 | An agent runs `murmur ssh` | In Claude Code it is refused, except to ask and to look. Elsewhere the PIN is missing |
 | An agent hides a part of a command | Control characters and invisible ones are refused. Line breaks, tabs and long spaces are shown as signs, other scripts as a warning |
-| Somebody changes the request after it was shown, or signs two with one ID | The proof has the full command that was seen. The target runs nothing if its own copy is another one |
+| Somebody changes the request after it was shown, or signs two with one ID | The proof has the full command that was seen, and each other answer has the mark of its request. A machine does nothing if its own copy is another one, and the Human reads `request.altered` |
 | A stolen machine that is still a member | It cannot open anything without the PIN. The target counts wrong ones, apart from those of the Human there |
 | It sets a new PIN, or a new password | Where there was a yes, it pauses. Where there was none, the first one needs the password that was proven there |
 | The target itself was stolen | It gets a proof, and not the PIN or the password |

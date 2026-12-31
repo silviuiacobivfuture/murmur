@@ -110,6 +110,17 @@ never gets your PIN or your password, only a proof that you know them.
 - After an update from murmur 0.6 or older, no machine trusts the password that it has. Allow each
   machine on that machine itself, once. murmur tells you the command.
 
+## If a request changed
+
+A yes counts only for the exact request that you read. If another machine has a different request
+with the same number, your yes does nothing there. All your machines then show a warning with the
+code `request.altered`. A correct murmur never causes this, so somebody may have the machine that
+asked.
+
+1. Run `murmur requests` on the machine that the warning names.
+2. Refuse the request there.
+3. If you do not know why this happened, remove the machine that asked.
+
 ## When you lose a machine
 
 Somebody who has the machine can try to guess the password and a short PIN from its files. Thus

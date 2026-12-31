@@ -8,8 +8,9 @@ mod order;
 pub use order::Order;
 
 use crate::{
-    AgentRef, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NamedSubagent, NetId,
-    Packed, PhoneId, Role, RoleEnd, RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NamedSubagent,
+    NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled, Talk, TaskEntry, TeamPatch,
+    Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -387,6 +388,9 @@ pub enum Event {
     },
     /// About texts for agents, as above.
     Context(ContextEvent),
+    /// An answer of the Human, as above.
+    Settled(Settled),
+    Altered(Altered),
 }
 
 #[cfg(test)]

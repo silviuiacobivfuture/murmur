@@ -49,6 +49,7 @@ mod transfer;
 mod trust;
 mod turn;
 mod updates;
+mod verdict;
 mod versions;
 mod warnings;
 mod wire;
@@ -160,6 +161,7 @@ pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,
 };
+pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
 pub use warnings::{Warning, WarningKind, WarningLimits};
 pub use wire::{
