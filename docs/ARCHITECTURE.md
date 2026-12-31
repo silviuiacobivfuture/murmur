@@ -104,7 +104,7 @@ rooms each one is in. To be in the group opens no room.
 
 | What | How |
 |---|---|
-| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`) |
+| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`). If the new machine has a password, `current` has to be it, since the other one replaces it |
 | Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
 | A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
 | Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
@@ -136,8 +136,11 @@ password changes, so 0.6 joins them, and going back loses no room and no message
   pipe. No file has it, since an agent could read that.
 - The page is let in by its pass, as before. It counts as logged in.
 - `LoginAsk::In { once }` counts for one connection. A script uses it with `--password-stdin`.
-- The PIN of a room is a second question (`guard.rs`). It logs in at a further place while the Human is
-  logged in somewhere on the machine.
+- The PIN of a room is a second question (`guard.rs`). It logs in nowhere: any program can make a room
+  with a PIN that it knows.
+- A request that carries the password logs its place in only if its handler compared it with the one of
+  the group, it was right, and the request was carried out (`login::Compared`). The first password that
+  somebody chooses is compared with nothing, so clients send `LoginAsk::In` after it.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
 
 ### What is typed in a Claude

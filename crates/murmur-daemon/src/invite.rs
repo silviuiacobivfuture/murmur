@@ -19,6 +19,7 @@ use crate::{
     guard::{self, blocking, stored_pin},
     house::{House, Room},
     hub::{Active, Hub, lock, now},
+    login::Compared,
     own,
     profile::random,
 };
@@ -90,9 +91,9 @@ pub(crate) fn list(active: &Active) -> Vec<InvitationInfo> {
 pub(crate) async fn create(
     house: &House,
     room: &Room,
-    human: Option<Label>,
-    owner: Option<Label>,
+    (human, owner): (Option<Label>, Option<Label>),
     password: Option<Secret>,
+    compared: &Compared,
 ) -> Result<Reply, DaemonError> {
     let hub = &room.hub;
     let is_owners = hub.with(|active| Ok::<_, DaemonError>(active.engine.is_owners()))?;
@@ -100,7 +101,7 @@ pub(crate) async fn create(
         (Some(human), true) => {
             // An agent can run commands too. It does not know the password.
             let password = password.ok_or(InvitationError::PasswordNeeded)?;
-            guard::check_password(hub, password).await?;
+            compared.note(&guard::compare(hub, password).await?);
             hub.update(|engine| {
                 engine.check_human_name(human)?;
                 if owner.as_ref() == Some(human) {
@@ -120,7 +121,7 @@ pub(crate) async fn create(
         // `login::check` and `guard::check` have made sure of both, if there are any.
         (None, false) => {
             if let Some(password) = password {
-                own::password::typed(house, password).await?;
+                compared.note(&own::password::typed(house, password).await?);
             } else if house.own.group().is_none()
                 && hub.with(|active| stored_pin(&active.engine))?.1.is_none()
             {

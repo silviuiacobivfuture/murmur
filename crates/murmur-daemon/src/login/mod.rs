@@ -12,7 +12,10 @@ mod kept;
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 
@@ -55,7 +58,7 @@ pub(crate) struct Seat {
     place: Option<Place>,
     /// It showed the key of a window.
     window: Option<String>,
-    /// The password was typed on it, or the PIN while the Human was logged in elsewhere.
+    /// The password was typed on it.
     is_in: bool,
     /// The password was typed, for one request that wants it each time.
     typed: bool,
@@ -120,7 +123,7 @@ impl Seat {
                 .is_some_and(|name| house.login.knows(house, &name))
     }
 
-    /// The password was right, or a PIN while the Human is logged in elsewhere.
+    /// The password of the Human was compared, and was right. Nothing else logs in.
     fn enter(&mut self, house: &House) -> Result<(), DaemonError> {
         self.is_in = true;
         match self.name(house) {
@@ -159,11 +162,6 @@ impl Logins {
 
     fn knows(&self, house: &House, name: &str) -> bool {
         self.with(house, |kept| kept.uses(name)).unwrap_or(false)
-    }
-
-    /// Whether the Human is logged in at any place of this machine.
-    fn is_anywhere(&self, house: &House) -> bool {
-        self.with(house, Kept::is_any).unwrap_or(false)
     }
 
     fn note(&self, house: &House, name: String) -> Result<(), DaemonError> {
@@ -247,8 +245,7 @@ fn in_use(house: &House) -> bool {
     house.own.group().is_some() || house.rooms().iter().any(|room| room.hub.is_in_room())
 }
 
-/// A client typed something for a room: its PIN, or the password of murmur. `has_pin` says
-/// that it was the PIN, and `None` that the room has none.
+/// A client typed something for a room: its PIN, or the password of murmur.
 pub(crate) fn typed(
     house: &House,
     hub: &Hub,
@@ -259,15 +256,14 @@ pub(crate) fn typed(
         return Err(LoginError::Agent.into());
     }
     match was {
-        Typed::Password => {
-            seat.enter(house)?;
-            seat.typed = true;
-        }
-        // The short way, while the Human is logged in at another place.
-        Typed::Pin(stored, typed) => {
-            if !seat.is_in(house) && house.login.is_anywhere(house) {
+        Typed::Password(password) => {
+            if password.is_humans {
                 seat.enter(house)?;
+                seat.typed = true;
             }
+        }
+        // It logs nobody in. Any program can make a room with a PIN that it knows.
+        Typed::Pin(stored, typed) => {
             if let (Some(place), Some(room)) = (seat.name(house), hub.room_id()) {
                 let pin = Pin {
                     stored,
@@ -282,7 +278,7 @@ pub(crate) fn typed(
 }
 
 pub(crate) enum Typed {
-    Password,
+    Password(password::Typed),
     Pin(StoredPin, Secret),
 }
 
@@ -368,26 +364,23 @@ pub(crate) fn seen(mut status: Status, by: &By) -> Status {
     status
 }
 
-/// Somebody typed the password for something else, so they are logged in as well.
-pub(crate) fn came_with(house: &House, seat: &mut Seat, request: &Request) -> bool {
-    let has_it = match request {
-        Request::CreateRoom { password, .. } => password.is_some(),
-        Request::Join { .. } | Request::ChangePassword { .. } | Request::ResetPin { .. } => true,
-        Request::SetPin { password, .. } | Request::Invite { password, .. } => password.is_some(),
-        Request::Login(ask) => matches!(
-            ask,
-            LoginAsk::Join { .. } | LoginAsk::Enter { .. } | LoginAsk::Remove { .. }
-        ),
-        _ => false,
-    };
-    has_it && !seat.is_agent(house)
-}
+/// Whether a request compared the password of the Human, and it was right. Only its
+/// handler knows that: a request can carry one that nobody looks at, that is of a room, or
+/// that somebody chooses just now.
+#[derive(Clone, Default)]
+pub(crate) struct Compared(Arc<AtomicBool>);
 
-/// See `came_with`. After the request, which checked it.
-pub(crate) fn is_right(house: &House, seat: &mut Seat) -> Result<(), DaemonError> {
-    match house.own.group().is_some() {
-        true => seat.enter(house),
-        false => Ok(()),
+impl Compared {
+    pub(crate) fn note(&self, typed: &password::Typed) {
+        self.0.fetch_or(typed.is_humans, Ordering::Relaxed);
+    }
+
+    /// After the request, and only if it was carried out.
+    pub(crate) fn enter(&self, house: &House, seat: &mut Seat) -> Result<(), DaemonError> {
+        match self.0.load(Ordering::Relaxed) && !seat.is_agent(house) {
+            true => seat.enter(house),
+            false => Ok(()),
+        }
     }
 }
 

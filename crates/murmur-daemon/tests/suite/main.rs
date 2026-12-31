@@ -44,6 +44,8 @@ mod humans;
 mod inbox;
 mod levels_login;
 mod login;
+mod login_attacks;
+mod login_typed;
 mod machine;
 mod main_role;
 mod news;

@@ -57,11 +57,6 @@ impl Kept {
         true
     }
 
-    pub(super) fn is_any(&mut self) -> bool {
-        self.tidy();
-        !self.all.is_empty()
-    }
-
     pub(super) fn note(&mut self, place: String) {
         self.all.retain(|login| login.place != place);
         let (since, used) = (now(), now());
@@ -201,7 +196,7 @@ mod tests {
         kept.end(Some("terminal 1 a"));
         assert!(!kept.uses("terminal 1 a") && kept.uses("window b"));
         kept.end(None);
-        assert!(!kept.is_any());
+        assert!(!kept.uses("window b"));
         for number in 0..MOST + 3 {
             kept.note(format!("window {number}"));
         }

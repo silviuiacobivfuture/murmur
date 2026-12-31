@@ -17,6 +17,7 @@ use crate::{
     house::House,
     hub::{Hub, lock},
     human::{self, Proven, keep_password, proven},
+    login::Compared,
     shared::{self, PASSWORD},
 };
 
@@ -31,6 +32,8 @@ const MAX_CHANGES: usize = 16;
 pub(crate) struct Typed {
     pub(crate) verifier: Vec<u8>,
     pub(crate) signer: MachineKey,
+    /// It was compared with the one of the Human, and not with that of a room.
+    pub(crate) is_humans: bool,
 }
 
 pub(super) fn key(engine: &Engine) -> Result<Option<MachineId>, DaemonError> {
@@ -82,7 +85,11 @@ pub(crate) fn keep(
 pub(crate) fn open(verifier: Vec<u8>, password: &Secret) -> Result<Typed, PairError> {
     let secret = Verifier::from_bytes(&verifier)?.open(&password.0)?;
     let signer = MachineKey::from_seed(&secret).map_err(|_| PairError::Internal)?;
-    Ok(Typed { verifier, signer })
+    Ok(Typed {
+        verifier,
+        signer,
+        is_humans: false,
+    })
 }
 
 /// Makes what checks a new password.
@@ -151,31 +158,44 @@ pub(crate) fn check_new(house: &House, new: &Secret) -> Result<(), DaemonError> 
     }
 }
 
+/// The password of now, for whatever puts another one in its place. `None` if there is
+/// none. The other way is `lost::forgot`, which takes a day.
+pub(super) async fn present(
+    house: &House,
+    current: Option<Secret>,
+) -> Result<Option<Typed>, DaemonError> {
+    adopt::begin(house).await?;
+    let Some(group) = house.own.group() else {
+        // The password of a room is on its way here.
+        return match own_rooms(house).is_empty() {
+            true => Ok(None),
+            false => Err(OwnError::OldNeeded.into()),
+        };
+    };
+    let current = current.ok_or(OwnError::OldNeeded)?;
+    match typed(house, current.clone()).await {
+        Ok(typed) => Ok(Some(typed)),
+        Err(error) => Err(adopt::explain(house, &group, error, current).await),
+    }
+}
+
 /// Changes it, or chooses the first one.
 pub(crate) async fn change(
     house: &Arc<House>,
     current: Option<Secret>,
     new: Secret,
+    compared: &Compared,
 ) -> Result<(), DaemonError> {
     let _alone = house.own.alone.lock().await;
     check_new(house, &new)?;
-    adopt::begin(house).await?;
-    let Some(group) = house.own.group() else {
-        // The password of a room is on its way here.
-        if !own_rooms(house).is_empty() {
-            return Err(OwnError::OldNeeded.into());
-        }
-        let made = make(new).await?;
+    let old = present(house, current.clone()).await?;
+    let made = make(new).await?;
+    let (Some(old), Some(group), Some(current)) = (old, house.own.group(), current) else {
         adopt::choose(house, made).await?;
         return told::refresh(house);
     };
-    let current = current.ok_or(OwnError::OldNeeded)?;
-    let old = match typed(house, current.clone()).await {
-        Ok(old) => old,
-        Err(error) => return Err(adopt::explain(house, &group, error, current).await),
-    };
-    let made = make(new).await?;
     replace(&group, &made, &old)?;
+    compared.note(&old);
     spread(house, &group)?;
     tell(&group, current, &made);
     told::refresh(house)

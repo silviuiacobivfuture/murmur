@@ -246,6 +246,7 @@
 {"request":"login","ask":"show"}
 {"request":"login","ask":"find"}
 {"request":"login","ask":"join","through":"100.64.0.1:47800","machine":"laptop","password":"p"}
+{"request":"login","ask":"join","through":"100.64.0.1:47800","machine":"laptop","password":"p","current":"c"}
 {"request":"login","ask":"rooms"}
 {"request":"login","ask":"enter","rooms":[[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],"password":"p"}
 {"request":"login","ask":"remove","machine":"laptop","password":"p"}

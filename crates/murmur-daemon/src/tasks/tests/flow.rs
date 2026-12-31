@@ -276,6 +276,7 @@ async fn with_a_pin_nobody_acts_as_the_human_without_it() {
         is_in: is_proven,
         is_agent: false,
         reads: 0,
+        compared: Default::default(),
     };
     let cancel = TaskAct::Cancel {
         task: key.clone(),

@@ -10,16 +10,16 @@ use crate::common::*;
 
 const PIN: &str = "4711";
 
-fn secret(text: &str) -> Secret {
+pub(super) fn secret(text: &str) -> Secret {
     Secret(text.into())
 }
 
-fn terminal(name: &str) -> Place {
+pub(super) fn terminal(name: &str) -> Place {
     Place::Terminal(name.into())
 }
 
 /// A connection from there. The daemon looks once for each one.
-async fn at(machine: &Machine, place: Place) -> Client {
+pub(super) async fn at(machine: &Machine, place: Place) -> Client {
     *machine.place.lock().unwrap() = place;
     let mut client = machine.client().await;
     is_in(&mut client).await;
@@ -34,16 +34,20 @@ async fn state(client: &mut Client, ask: LoginAsk) -> Result<LoginInfo, String> 
     }
 }
 
-async fn is_in(client: &mut Client) -> bool {
+pub(super) async fn is_in(client: &mut Client) -> bool {
     state(client, LoginAsk::Show).await.unwrap().logged_in
 }
 
-async fn log_in(client: &mut Client, password: &str, once: bool) -> Result<LoginInfo, String> {
+pub(super) async fn log_in(
+    client: &mut Client,
+    password: &str,
+    once: bool,
+) -> Result<LoginInfo, String> {
     let password = secret(password);
     state(client, LoginAsk::In { password, once }).await
 }
 
-async fn code(client: &mut Client, request: &Request) -> String {
+pub(super) async fn code(client: &mut Client, request: &Request) -> String {
     match client.request(request).await {
         Ok(_) => "done".into(),
         Err(error) => error.failure().code,
@@ -51,20 +55,20 @@ async fn code(client: &mut Client, request: &Request) -> String {
 }
 
 /// Needs a login, and nothing more.
-fn change() -> Request {
+pub(super) fn change() -> Request {
     Request::SetPopups {
         popups: murmur_core::Popups::Off,
     }
 }
 
 /// Needs the password each time.
-fn removal() -> Request {
+pub(super) fn removal() -> Request {
     Request::RemoveMachine {
         machine: "nobody".parse().unwrap(),
     }
 }
 
-async fn alone() -> Machine {
+pub(super) async fn alone() -> Machine {
     let machine = Machine::start(&Addresses::default()).await;
     *machine.place.lock().unwrap() = terminal("setup");
     machine.create("home").await;
@@ -176,33 +180,26 @@ async fn the_password_is_typed_each_time_for_what_cannot_be_undone() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_pin_is_the_short_way_only_while_somebody_is_logged_in() {
+async fn the_pin_is_a_second_question_and_logs_nobody_in() {
     let mut a = alone().await;
     a.pin_kept = Duration::from_secs(600);
     a.set_pin(None, Some(PIN)).await;
     a.stop().await;
     a.resume().await;
-    let mut out = at(&a, terminal("setup")).await;
-    state(&mut out, LoginAsk::Out { everywhere: true })
-        .await
-        .unwrap();
     let unlock = Request::Unlock { pin: secret(PIN) };
     let mut one = at(&a, terminal("one")).await;
-    let _ = one.request(&unlock).await;
-    assert_eq!(code(&mut one, &change()).await, "login.needed");
     log_in(&mut one, PASSWORD, false).await.unwrap();
-    // The PIN is a second question.
-    let mut three = at(&a, terminal("three")).await;
-    log_in(&mut three, PASSWORD, false).await.unwrap();
-    assert_eq!(code(&mut three, &change()).await, "control.locked");
+    assert_eq!(code(&mut one, &change()).await, "control.locked");
     one.request(&unlock).await.unwrap();
     assert_eq!(code(&mut one, &change()).await, "done");
     // Not again for a while in this terminal.
     let mut again = at(&a, terminal("one")).await;
     assert_eq!(code(&mut again, &change()).await, "done");
+    // Somebody is logged in elsewhere, and that is not enough.
     let mut two = at(&a, terminal("two")).await;
-    assert_ne!(code(&mut two, &change()).await, "done");
     two.request(&unlock).await.unwrap();
+    assert_eq!(code(&mut two, &change()).await, "login.needed");
+    log_in(&mut two, PASSWORD, false).await.unwrap();
     assert_eq!(code(&mut two, &change()).await, "done");
     // Not for an agent, which could have seen it.
     let mut agent = at(&a, Place::Agent).await;

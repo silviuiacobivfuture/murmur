@@ -57,7 +57,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "login.other_password",
         "Two of your machines chose their murmur passwords before they knew of each other. murmur cannot tell that both are yours.",
         &[
-            "On one of them, run `murmur login --through` with the address of the other one. Type the password of the other one. After that, both have that password.",
+            "On one of them, run `murmur login --through` with the address of the other one. Type the password of this machine first, and then the one of the other machine. After that, both have the password of the other one.",
+            NEW_PASSWORD,
         ],
     ),
     entry(
@@ -101,9 +102,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "password.old_needed",
-        "Whoever changes the password must know the one of now. Otherwise a program could take murmur from you.",
+        "Whoever changes the password, or brings the one of other machines here, must know the one of now. Otherwise a program could take murmur from you.",
         &[
-            "Run `murmur password`. Type the password of now first.",
+            "Run `murmur password`, or `murmur login --through` again. Type the password of this machine first.",
             NEW_PASSWORD,
         ],
     ),
