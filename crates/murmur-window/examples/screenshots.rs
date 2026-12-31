@@ -1,8 +1,10 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | guide | herdr | home | managing | readme | router | tasks | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | dialogs | gallery | guide | herdr | home | managing | readme | router | tasks | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "shots/agents.rs"]
+mod agents;
 #[path = "shots/dialogs.rs"]
 mod boxes;
 #[path = "shots/cards.rs"]
@@ -75,6 +77,7 @@ fn main() {
     support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
     match std::env::args().nth(2).as_deref() {
+        Some("agents") => return agents::all(&shots),
         Some("cards") => return cards::all(&shots),
         Some("dialogs") => return boxes::all(&shots),
         Some("gallery") => return gallery::all(&shots),
@@ -90,6 +93,7 @@ fn main() {
         Some("work") => return work::all(&shots),
         _ => {}
     }
+    agents::all(&shots);
     cards::all(&shots);
     gallery::all(&shots);
     herdr::all(&shots);

@@ -3,8 +3,8 @@
 use eframe::egui::Context;
 use murmur_core::{Address, Recipient};
 use murmur_proto::{
-    AgentRoles, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, Failure, NamedChange, Reply,
-    Request, RoomAsk, RoomPatch, Sender, Waiting, WorkRole,
+    AgentRoles, ArrangeAsk, Change, ChangeAsk, ChangeInfo, ControlReply, EntryId, Failure,
+    NamedChange, Reply, Request, RoomAsk, RoomPatch, Sender, Waiting, WorkRole,
 };
 
 use super::Manage;
@@ -179,9 +179,10 @@ impl App {
                     return None;
                 }
             }
-            Manage::Claudes => {
+            Manage::AddClaude(_) => self.add_next_claude(),
+            Manage::Claudes(machine) => {
                 if let Some(Overlay::Members(members)) = &mut self.overlay {
-                    members.refused(failure);
+                    members.refused(machine, failure);
                 }
                 return None;
             }
@@ -197,6 +198,11 @@ impl App {
 
     /// Returns whether the result is told in a line.
     pub(crate) fn managed(&mut self, room: Option<String>, manage: Manage, reply: Reply) -> bool {
+        // Another machine did it.
+        let reply = match reply {
+            Reply::Control(ControlReply::Done { answer }) => *answer,
+            reply => reply,
+        };
         match (manage, reply) {
             (Manage::Preview(change), Reply::Outcome(outcome)) => {
                 let sheet = Sheet::own(change, outcome);
@@ -225,9 +231,9 @@ impl App {
                 }
                 return false;
             }
-            (Manage::Claudes, Reply::Claudes { claudes, failure }) => {
+            (Manage::Claudes(machine), Reply::Claudes { claudes, failure }) => {
                 if let Some(Overlay::Members(members)) = &mut self.overlay {
-                    members.found(claudes, failure);
+                    members.found(&machine, claudes, failure);
                 }
                 return false;
             }
@@ -236,7 +242,7 @@ impl App {
                 | Manage::Look { .. }
                 | Manage::Why(_)
                 | Manage::Find
-                | Manage::Claudes,
+                | Manage::Claudes(_),
                 _,
             ) => {
                 return false;
@@ -265,6 +271,7 @@ impl App {
             (Manage::SaveTemplate(_) | Manage::DeleteTemplate(_), _) => {
                 self.loaded.want_templates();
             }
+            (Manage::AddClaude(_), _) => self.add_next_claude(),
             (Manage::Conversation { with, undo }, _) => self.talk_removed(with, undo),
             (
                 Manage::Ask { .. }
@@ -272,8 +279,7 @@ impl App {
                 | Manage::Texts
                 | Manage::Guide
                 | Manage::Roles(_)
-                | Manage::UseTemplate(_)
-                | Manage::AddClaude(_),
+                | Manage::UseTemplate(_),
                 _,
             ) => {}
         }
@@ -337,7 +343,14 @@ impl App {
         own.map_or_else(|| "this machine".into(), |own| own.name.to_string())
     }
 
-    /// Opens the dialog that adds Claudes of this machine to the shown room.
+    /// One after the other, since the first agent of a room leads it.
+    pub(crate) fn add_next_claude(&mut self) {
+        if let Some((name, request)) = self.managing.adding.pop_front() {
+            self.act(Manage::AddClaude(name).into(), request);
+        }
+    }
+
+    /// Opens the dialog that adds Claudes of any own machine to the shown room.
     pub(crate) fn choose_members(&mut self) {
         pin::before(self, Overlay::Members(Members::default()));
     }

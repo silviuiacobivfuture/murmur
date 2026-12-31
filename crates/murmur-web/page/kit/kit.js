@@ -30,6 +30,9 @@ const block = (props, ...kids) => h('section', { ...props, class: `block ${(prop
 const section = (key, title, action, ...kids) => h('section', { key, class: 'section' },
   h('div', { class: 'line part' }, grow(heading(title)), action), ...kids);
 
+// A name, what it means, and at the right what changes it.
+const setting = (name, about, control) => h('div', { key: `set ${name}`, class: 'line wraps' }, h('div', { class: 'lines grow' }, word(name, 'medium'), h('span', { class: 'small soft' }, about)), control);
+
 // An icon and a word, so that a state never depends on its colour.
 const badge = (glyph, text, tone, tip = null) =>
   h('span', { class: `badge ${tone}`, 'data-tip': tip }, icon(glyph, 16, tone), h('span', { class: 'cut' }, text));

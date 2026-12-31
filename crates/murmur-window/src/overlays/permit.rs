@@ -51,7 +51,6 @@ pub struct Permit {
 }
 
 /// Asks for one yes for `machine`, for a dialog that needs `part`, which is chosen already.
-#[allow(dead_code)]
 pub fn open(app: &mut App, machine: &Label, part: Area) {
     open_for(app, machine, &[part]);
 }

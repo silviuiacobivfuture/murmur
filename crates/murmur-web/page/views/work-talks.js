@@ -189,3 +189,22 @@ async function loadTalk(item) {
   }
   if (work.talks === talks) draw();
 }
+
+// Shows more when the start comes near.
+function moreWork(tab) {
+  // A subagent has a button for it.
+  if (tab === 'sub') return;
+  if (tab === 'with') {
+    if (talkEntries(workedBy()).length > work.shown) {
+      work.shown += WORK_STEP;
+      draw();
+    } else loadTalks(true);
+    return;
+  }
+  const track = trackOf(null);
+  if (track.failure || !track.loaded) return;
+  if (blocksOf(track).length > work.shown) {
+    work.shown += WORK_STEP;
+    draw();
+  } else loadWork(track);
+}

@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use murmur_core::{Line, Policy};
-use murmur_proto::{AgentStatus, Attachment, Delivery, Hold};
+use murmur_proto::{AgentInfo, AgentStatus, Attachment, Delivery, Hold, MachineInfo, TurnEnd};
 
 use crate::{
     icons,
@@ -99,6 +99,17 @@ pub fn agent(status: AgentStatus, machine_online: bool) -> Look {
         (true, AgentStatus::Idle) => look(icons::CHECK_CIRCLE, "Idle", Tone::Good),
         (true, AgentStatus::Offline) => look(icons::CIRCLE_DASHED, "Offline", Tone::Plain),
     }
+}
+
+/// The same with what is known of its last turn. After an error it waits for somebody.
+pub fn agent_of(machine: &MachineInfo, one: &AgentInfo) -> Look {
+    let turns = machine.facts.as_ref().map(|facts| &facts.turns);
+    let last = turns.and_then(|turns| turns.get(&one.name));
+    let has_failed = last.is_some_and(|last| matches!(last.end, TurnEnd::Error { .. }));
+    if machine.online && one.status == AgentStatus::Idle && has_failed {
+        return look(icons::WARNING, "Stopped by an error", Tone::Warn);
+    }
+    agent(one.status, machine.online)
 }
 
 pub fn policy(policy: Policy) -> Look {

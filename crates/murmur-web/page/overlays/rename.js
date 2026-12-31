@@ -59,6 +59,7 @@ function talkMenu(who) {
     facts && facts.restartable.includes(found.agent.name) && {
       name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked(), run: withMachines('restartAgent'),
     },
+    ...startEntries(found),
     sorted.byName.has(who) && {
       name: 'Remove conversation', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
     },
@@ -67,6 +68,17 @@ function talkMenu(who) {
       blocked: blocked() || theirs(found.machine) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
     },
   ].filter(Boolean));
+}
+
+// For agents that ended, and for those that murmur started.
+function startEntries(found) {
+  if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine)?.starts) return [];
+  const { machine, agent } = found;
+  const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
+  const entry = (name, about, icon, does) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`)) });
+  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain')];
+  if (!known) return [];
+  return [!known.window && entry('Show its window', `It opens on ${machine.name}.`, 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
 }
 
 async function removeTalk(who) {

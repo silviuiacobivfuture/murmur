@@ -17,14 +17,14 @@ pub mod look;
 pub mod managed;
 pub mod past;
 pub mod people;
-#[path = "../../../murmur-web/tests/common/permits.rs"]
-pub mod permits;
 pub mod reading;
 pub mod real;
 pub mod routing;
 pub mod sending;
 pub mod settings;
 pub mod stage;
+#[path = "../../../murmur-web/tests/common/starts.rs"]
+pub mod starts;
 pub mod talks;
 pub mod twins;
 pub mod work;
@@ -64,8 +64,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
-    /// What the machines are open for.
-    pub permits: permits::Open,
+    /// Where agents can start.
+    pub starting: starts::Starting,
 }
 
 /// Runs until it is dropped.
@@ -336,11 +336,11 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
+            Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
+                return starts::answer(&mut self.starting, &mut self.status, request);
+            }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
-            Request::Control(ask) => {
-                return permits::answer(&mut self.permits, &mut self.status, ask);
-            }
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
                 let lacks = &mut self.status.settings.lacks;
