@@ -816,7 +816,7 @@ The tests `frozen*`, `old_*` and `words` guard both sides.
 ## Rules that came with 0.4.0
 
 The types are in `murmur-proto`: `asks.rs` (requests), `room.rs`, `change.rs`,
-`task.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
+`task.rs`, `flow.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
 `refused.rs` with every reason to say no. What is not built yet answers
 `request.not_built`, or as if it was not set up.
 
@@ -1049,6 +1049,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   included only with its `Carried`, so one that is not written yet is never taken for
   written. What murmur writes while a project is read is in that list too, and
   `Desk::has_written` says so.
+- `TaskAsk::Flow` is the way of work of each project for a picture (`murmur_proto::flow`,
+  `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
+  medians of the last 14 days. It is worked out from the board when somebody asks, on any
+  machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
+  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
+  says what counts in all of them. There is no number about an agent in it.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

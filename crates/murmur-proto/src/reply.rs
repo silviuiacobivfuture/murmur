@@ -9,8 +9,8 @@ use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
     HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
     PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
-    RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
-    Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
+    RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskFlows, TaskInfo, TaskList,
+    TemplateInfo, Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +139,8 @@ pub enum Reply {
     Router {
         always_ask: bool,
     },
+    /// Answers `TaskAsk::Flow`.
+    Flows(TaskFlows),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -18,6 +18,9 @@ use super::{
 };
 use crate::members::Moment;
 
+/// What a task waits for that the Human did not understand.
+pub(super) const CLEARER: &str = "a clearer text: ";
+
 /// What the machine that asks Plane said about an act.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Fate {
@@ -69,6 +72,9 @@ pub(super) struct Fold {
     pub(super) given: Option<EntryId>,
     pub(super) steps: Vec<Step>,
     pub(super) since: u64,
+    /// When it was last opened again after it was done. Only for display, since some
+    /// machines may have deleted what was before.
+    pub(super) reopened: Option<u64>,
 }
 
 impl Fold {
@@ -224,7 +230,7 @@ impl Fold {
         people: &People,
     ) {
         if !from.is_open() && to.is_open() {
-            self.reopen();
+            self.reopen(from, at.0.millis);
         }
         let is_human = !entry.murmur && !matches!(entry.by, Author::Agent(_));
         // Anything but a remark about it ends what it waited for.
@@ -284,7 +290,7 @@ impl Fold {
                 }
             }
             TaskAct::Unclear { what, .. } => {
-                self.waits = Some(format!("a clearer text: {}", what.trim()));
+                self.waits = Some(format!("{CLEARER}{}", what.trim()));
             }
             TaskAct::Allow { .. } => self.allow(entry, true),
             TaskAct::Accept { .. }
@@ -312,8 +318,10 @@ impl Fold {
 
     /// A task that was closed begins anew. What was before may be deleted by now
     /// on some machines, so nothing may depend on it.
-    fn reopen(&mut self) {
+    fn reopen(&mut self, from: TaskState, at: u64) {
+        let is_back = from == TaskState::Done;
         *self = Self {
+            reopened: is_back.then_some(at).or(self.reopened),
             state: self.state,
             last: self.last,
             title: std::mem::take(&mut self.title),
@@ -327,8 +335,8 @@ impl Fold {
 
     /// Somebody moved it in Plane.
     fn moved(&mut self, to: TaskState, at: u64) {
-        if self.state.is_some_and(|state| !state.is_open()) && to.is_open() {
-            self.reopen();
+        if let Some(from) = self.state.filter(|from| !from.is_open() && to.is_open()) {
+            self.reopen(from, at);
         }
         if matches!(to, TaskState::ToDo | TaskState::Later) {
             self.worker = None;

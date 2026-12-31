@@ -202,7 +202,7 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
 }
 
 /// How the room works, with how much there is to do in each project.
-fn settings(hub: &Hub, active: &Active) -> RoomSettings {
+pub(crate) fn settings(hub: &Hub, active: &Active) -> RoomSettings {
     let mut settings = active.engine.room_settings();
     if settings.tasks {
         let tasks = tasks::all(hub, active);

@@ -98,6 +98,7 @@ subagent: nothing passes
 subscribe: nothing passes
 task act from="user": pin waits
 task act from={"agent":"api"}: nothing waits
+task flow: nothing passes
 task list: nothing passes
 task refresh: nothing passes
 task show: nothing passes

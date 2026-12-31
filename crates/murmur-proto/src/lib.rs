@@ -12,6 +12,7 @@ mod codes;
 mod dialog;
 mod event;
 mod facts;
+mod flow;
 mod holds;
 mod inbox;
 mod invitation;
@@ -59,6 +60,10 @@ pub use event::{
     Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
+pub use flow::{
+    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
+    MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+};
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
