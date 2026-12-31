@@ -25,7 +25,7 @@ murmur tell "Use this logo on the invoices" --file logo.png
 murmur tell "Fix the login" --dry-run
 ```
 
-In `murmur ui` and on the web page it is the first entry of New message: "Let murmur
+In `murmur ui` and on the web page, press `n` for a new message and take "Let murmur
 choose".
 
 - It looks at **your agents in all rooms of this machine**, at what each room is for, and
@@ -38,7 +38,8 @@ choose".
 - A room with a PIN asks for it, as always.
 - `--dry-run` only says who would get it.
 
-Sometimes it can be wrong. To see the address before every message, use the settings, or:
+Sometimes it can be wrong. To see the address before every message, choose "Always show
+me who gets a message first" in the settings, or run:
 
 ```
 murmur router always

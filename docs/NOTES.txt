@@ -1,28 +1,16 @@
-murmur 0.5.0
+murmur 0.6.0
 
 New
 
-- Rooms without teams. A room has one lead, workers and reviewers, a purpose, rules and one approval setting between its agents. The lead and one worker are enough to begin, and murmur says what is missing.
-- Each agent works in one project of Plane at a time. A room works on all projects that its agents have, so one room can have several.
-- The page of a room shows all of it: whether it is ready, its agents by project, their tasks, machines and people. The page of an agent shows its roles, project, task, folder, and who reaches it without asking you.
-- Home also shows what does not go on: stuck tasks, machines that are off or outdated, and rooms that lack somebody.
-- A default password and a default PIN for new rooms, under Settings or with: murmur defaults
-- After you create a room, murmur asks which agents take part, and which one leads.
-- Write to all agents with @all, and to those of a project with its key, such as @shop.
+- Write without an address. murmur finds the room and the agent for your message and sends your own words. If it is not sure, it asks you who gets it.
+- In the window and on the page it is under New message: "Let murmur choose". In a terminal: murmur tell "The search page is slow"
+- It chooses among your agents in all rooms of the machine where you write. A small Claude there does it, with your Claude Code login, in a few seconds. It uses a little of your plan.
+- To see who gets a message before every one, use the settings or: murmur router always
 
-Changed
+If you come from 0.4 or older
 
-- What a team had goes to its room by itself: texts, language, roles, projects and tasks. Nothing passes without you more easily than before. An agent that worked in several projects has none afterwards: choose one for it.
-- murmur teams is gone. Use murmur room, which has all of it.
-- The lead may move agents between projects that the room already has. A new project needs your yes and your PIN.
-- The old commands from 0.3, with session and orchestrator, are gone.
-- The skill of agents for tasks is now called murmur:asdlc.
-
-Fixed
-
-- An agent that finishes just while murmur restarts, for example during an update, is still woken by the next message.
-- An agent that a message woke is now reminded too if it ends its turn with its task still open.
-- Answering a question of an agent in the terminal no longer shows an error.
+- Teams are gone. Each room has one lead, workers and reviewers, and each agent works in one project at a time. What a team had goes to its room by itself. Use murmur room to see all of it.
+- A default password and PIN for new rooms: murmur defaults
 
 Update
 

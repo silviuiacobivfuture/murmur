@@ -61,7 +61,7 @@ Single letters work while you are not typing. Escape leaves a field:
 | `r` | reply to the marked message, or to the last one |
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds a view, agent or @group from anywhere |
-| `n`, or Alt+N | new message |
+| `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
 | `s` | choose a room, or open yours if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 

@@ -59,3 +59,5 @@ settings | Defaults for new rooms
 settings | Changing them changes no room that is there.
 settings | It lets a machine into the room as yours.
 settings | It proves that it is you who decides, and not an agent.
+settings | Always show me who gets a message first
+settings | Off: murmur sends at once when it is sure, and asks when it is not.
