@@ -38,7 +38,7 @@ Without a login, everything goes on: your agents work, messages arrive, and ques
 
 On Windows, murmur cannot see safely in which terminal a command runs. Thus each command there that
 needs you asks for the password or the PIN. The window asks once each time that you open it from a
-terminal. An update of murmur ends each login there.
+terminal.
 
 ## Agents cannot log in
 

@@ -95,9 +95,8 @@ async fn a_login_is_for_one_terminal_and_outlives_the_daemon_but_no_logout() {
 
     a.stop().await;
     a.resume().await;
-    // Where no start of the computer can be told from another, it ends with the daemon.
     let mut one = at(&a, terminal("one")).await;
-    assert_eq!(is_in(&mut one).await, cfg!(unix));
+    assert!(is_in(&mut one).await);
     log_in(&mut one, PASSWORD, false).await.unwrap();
     log_in(&mut at(&a, terminal("two")).await, PASSWORD, false)
         .await

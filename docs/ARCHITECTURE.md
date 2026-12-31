@@ -131,7 +131,9 @@ password changes, so 0.6 joins them, and going back loses no room and no message
 | Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
 
 - A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
-  The daemon writes it into the group with a mark of that start (`login/boot.rs`).
+  The daemon writes it into the group with a mark of that start (`login/boot.rs`). Windows
+  has no such mark. There it is the time of the start, worked out from how long the computer runs. The
+  clock can move it by 2 minutes, but never by as much as the computer ran before.
 - A window holds a key. `murmur desktop` keeps it in memory for the next window and gives it through a
   pipe. No file has it, since an agent could read that.
 - The page is let in by its pass, as before. It counts as logged in.
