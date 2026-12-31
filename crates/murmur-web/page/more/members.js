@@ -9,8 +9,6 @@ const aboutClaude = ({ agent, folder, is_open: isOpen }) => [
 
 const membersEdit = () => ({ kind: 'members', groups: null, taken: new Set(), lead: null, view: membersView, isSheet: true });
 
-const openPermitFor = (machine, then) => withScript(agentScript, ({ openPermit }) => openPermit(machine, 'control', then));
-
 // Another machine did not get the yes for this, or the PIN changed since.
 const needsYes = (failure) => failure && ['control.not_allowed', 'proof.paused'].includes(failure.code);
 
@@ -82,7 +80,7 @@ function claudeGroup(edit, group, hasLead) {
   const title = h('div', { class: 'line' }, word(machine, 'medium'), isThis && faint('This machine'));
   if (needsYes(failure)) {
     return h('div', { key: machine, class: 'lines claudes' }, title, note('It does not show its sessions to your other machines yet.'),
-      line(button('Allow it', () => openPermitFor(machine, again), { icon: 'HAND_PALM', 'aria-label': `Allow it on ${machine}` })));
+      line(button('Allow it', () => openPermit(machine, 'control', again), { icon: 'HAND_PALM', 'aria-label': `Allow it on ${machine}` })));
   }
   return h('div', { key: machine, class: 'lines claudes' }, title,
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),

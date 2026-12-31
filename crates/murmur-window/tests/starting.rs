@@ -119,13 +119,11 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     unlock(&mut stage);
     stage.wait_for("desk does not start agents yet");
     stage.click("Allow it");
-    assert!(stage.shows("Open desk to your machines?"));
-    assert!(stage.shows("Your other machines can open a terminal on desk."));
-    // Only what the Human leaves on is in the yes.
-    stage.click("Open a terminal on it");
-    assert!(!stage.shows("Your other machines can open a terminal on desk."));
+    stage.wait_for("Allow your other machines to work on desk?");
+    // What the sheet needs is chosen, and more can be.
+    stage.click("Change its settings");
     stage.click("Allow");
-    stage.wait_for("proof.password");
+    stage.wait_for("Another machine wants it");
     stage.reach("Room password");
     stage.write("secret of the room");
     stage.click("Allow");
@@ -138,7 +136,7 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
         _ => None,
     };
     let all: Vec<_> = stage.seen().into_iter().filter_map(permits).collect();
-    let parts = vec![Area::Control, Area::Starts];
+    let parts = vec![Area::Starts, Area::Control];
     assert_eq!(all, [(parts.clone(), false), (parts, true)]);
 }
 
@@ -151,7 +149,9 @@ fn sessions_of_another_machine_join_the_room() {
     unlock(&mut stage);
     stage.wait_for("It does not show its sessions to your other machines yet.");
     stage.click("Allow it on laptop");
-    assert!(stage.shows("Open laptop to your machines?"));
+    stage.wait_for("Allow your other machines to work on laptop?");
+    stage.reach("Room password");
+    stage.write("secret of the room");
     stage.click("Allow");
     stage.wait_for("Price list");
     stage.reach("Price list, not taken");

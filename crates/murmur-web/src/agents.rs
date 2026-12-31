@@ -7,7 +7,6 @@ use crate::assets::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
 pub(crate) const SCRIPT: &str = concat!(
-    include_str!("../page/overlays/permit.js"),
     include_str!("../page/agents/overview.js"),
     include_str!("../page/agents/begin.js"),
     include_str!("../page/agents/allow.js"),

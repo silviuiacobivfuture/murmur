@@ -1,6 +1,8 @@
 //! Starting agents on machines as a daemon answers about them. Also used
 //! by the tests of the window, so that both show the same.
 
+#[path = "permits.rs"]
+mod permits;
 #[path = "subagents.rs"]
 pub mod subagents;
 
@@ -8,9 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::Label;
 use murmur_proto::{
-    ArrangeAsk, ControlAsk, ControlReply, Delivery, EntryId, Facts, Failure, FoundClaude,
-    Permitted, Reply, Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
-    StartPlace, StartReply, StartStep, StartWish, StartedAgent, Status, SubagentAsk, start_terms,
+    ArrangeAsk, ControlAsk, ControlReply, Delivery, EntryId, Facts, Failure, FoundClaude, Reply,
+    Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList, StartPlace,
+    StartReply, StartStep, StartWish, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
 pub const PIN: &str = "1234";
@@ -42,6 +44,7 @@ pub struct Starting {
     /// The first yes from another machine needs the password.
     pub password: bool,
     begun: u32,
+    open: permits::Open,
 }
 
 impl Starting {
@@ -173,7 +176,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
                 }],
             };
         }
-        Request::Control(ask) => return control(starting, ask),
+        Request::Control(ask) => return control(starting, status, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
     };
@@ -220,12 +223,11 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
 }
 
 /// What another machine does for the page, as far as these screens need it.
-fn control(starting: &mut Starting, ask: &ControlAsk) -> Reply {
+fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Reply {
     match ask {
         ControlAsk::Permit {
             machine,
             allowed,
-            parts,
             password,
             ..
         } => {
@@ -237,17 +239,14 @@ fn control(starting: &mut Starting, ask: &ControlAsk) -> Reply {
                     "type the password of the room",
                 ));
             }
-            starting.allowed.retain(|one| one != machine);
-            if *allowed {
-                starting.allowed.push(machine.clone());
+            let reply = permits::answer(&mut starting.open, status, ask);
+            if matches!(reply, Reply::Control(_)) {
+                starting.allowed.retain(|one| one != machine);
+                if *allowed {
+                    starting.allowed.push(machine.clone());
+                }
             }
-            let parts = parts.iter().map(|part| Permitted {
-                part: *part,
-                problem: None,
-            });
-            Reply::Control(ControlReply::Permitted {
-                parts: parts.collect(),
-            })
+            reply
         }
         ControlAsk::Do {
             machine, change, ..
@@ -280,7 +279,7 @@ fn control(starting: &mut Starting, ask: &ControlAsk) -> Reply {
                 answer: Box::new(answer),
             })
         }
-        _ => Reply::Done,
+        _ => permits::answer(&mut starting.open, status, ask),
     }
 }
 

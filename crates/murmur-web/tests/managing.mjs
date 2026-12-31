@@ -227,6 +227,7 @@ answers['asks/arrange'] = () => [200, { claudes: [
   const asked = [];
   answers['asks/control'] = (body) => {
     asked.push(body);
+    if (body.ask === 'permits') return [200, { result: 'permits', machines: [{ machine: 'attic', is_this: false, parts: [{ part: 'control', allowed: 'no', terms: ['It opens attic.'] }] }] }];
     if (body.ask === 'permit') isOpen = true;
     if (body.ask === 'permit') return [200, { result: 'permitted', parts: body.parts.map((part) => ({ part })) }];
     if (!isOpen) return [409, { code: 'control.not_allowed', message: 'no', why: 'no', fix: 'allow it' }];
@@ -238,7 +239,8 @@ answers['asks/arrange'] = () => [200, { claudes: [
   has(overlay(), 'attic', 'It does not show its sessions to your other machines yet.');
   press(overlay(), 'Allow it on attic');
   await settled();
-  has(overlay(), 'Open attic to your machines?', 'Your other machines can open a terminal on attic.');
+  has(overlay(), 'Allow your other machines to work on attic?', 'It opens attic.');
+  run("state.overlay.password = 'the password'; draw()");
   press(overlay(), 'Allow');
   await settled();
   await settled();

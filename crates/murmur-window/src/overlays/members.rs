@@ -6,7 +6,7 @@ use eframe::egui::{Id, ScrollArea, Ui};
 use murmur_core::Label;
 use murmur_proto::{Area, ArrangeAsk, ControlAsk, Failure, FoundClaude, Request};
 
-use super::{Next, Overlay, permit};
+use super::{Next, permit};
 use crate::{
     app::App,
     icons,
@@ -157,11 +157,7 @@ impl Members {
         });
         if let Some(machine) = opens {
             // It looks again once that is closed. What was taken stays.
-            let own = std::mem::take(self);
-            app.overlay = Some(Overlay::Members(Self {
-                groups: Vec::new(),
-                ..own
-            }));
+            self.groups.clear();
             permit::open(app, &machine, Area::Control);
         }
         next

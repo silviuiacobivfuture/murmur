@@ -19,8 +19,6 @@ pub enum Starting {
     Browse(Label, Option<String>),
     /// One more folder there.
     Allow(Label),
-    /// What the other machines may do there.
-    Permit(Label),
     /// Also the yes to a wish.
     New(Label),
     /// To the owner of a machine, who has this name.
@@ -57,9 +55,7 @@ impl Starting {
             Self::Look(machine) | Self::Browse(machine, _) => {
                 format!("{machine} did not say what it has")
             }
-            Self::Allow(machine) | Self::Permit(machine) => {
-                format!("Nothing was changed on {machine}")
-            }
+            Self::Allow(machine) => format!("Nothing was changed on {machine}"),
             Self::New(machine) => format!("No agent was started on {machine}"),
             Self::Wish(owner) => format!("{owner} was not asked"),
             Self::No(_) => "Your answer did not count".into(),
@@ -76,7 +72,6 @@ impl Starting {
         match self {
             Self::Look(_) | Self::Browse(..) => String::new(),
             Self::Allow(machine) => format!("Agents can start there on {machine} now"),
-            Self::Permit(machine) => format!("{machine} is open to your machines"),
             Self::New(machine) => format!("Starting an agent on {machine}"),
             Self::Wish(owner) => format!("Asked {owner}"),
             Self::No(who) => format!("You said no to {}", one_line(who, 80)),
@@ -106,10 +101,6 @@ impl App {
         starting: &Starting,
         failure: Failure,
     ) -> Option<Failure> {
-        if let (Starting::Permit(_), Some(Overlay::Permit(sheet))) = (starting, &mut self.overlay) {
-            sheet.refused(failure);
-            return None;
-        }
         if !starting.is_of_sheet() {
             return Some(failure);
         }
@@ -126,22 +117,6 @@ impl App {
 
     /// Returns whether to say that it worked.
     pub(crate) fn started(&mut self, starting: Starting, reply: Reply) -> bool {
-        if let (Starting::Permit(_), Reply::Control(ControlReply::Permitted { parts })) =
-            (&starting, &reply)
-        {
-            let parts = parts.clone();
-            if let Some(Overlay::Permit(mut sheet)) = self
-                .overlay
-                .take_if(|open| matches!(open, Overlay::Permit(_)))
-            {
-                if !sheet.answered(parts) {
-                    self.overlay = Some(Overlay::Permit(sheet));
-                    return false;
-                }
-                sheet.left(self);
-            }
-            return true;
-        }
         if let Reply::Control(ControlReply::Permitted { parts }) = &reply
             && let Some(problem) = parts.iter().find_map(|part| part.problem.clone())
         {

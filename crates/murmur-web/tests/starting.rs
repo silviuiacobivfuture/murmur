@@ -32,7 +32,10 @@ async fn the_page_looks_and_starts() {
         "folder": "/home/dev/projects/shop", "name": "shop", "roles": ["worker"], "window": true,
     }});
     let begun = read(&setup.ask(&cookie, "start", &new).await);
-    assert_eq!(begun, json!({"reply": "start", "start": "begun", "id": "s1"}));
+    assert_eq!(
+        begun,
+        json!({"reply": "start", "start": "begun", "id": "s1"})
+    );
     let status = setup.get("/api/status", &cookie).await.text().to_owned();
     assert!(status.contains(r#""step":"asked""#), "{status}");
 }

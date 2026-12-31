@@ -1,0 +1,137 @@
+//! One yes for what the other machines may do on a machine.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use eframe::egui::Key;
+use egui_kittest::kittest::{By, Queryable};
+use murmur_proto::{Area, ControlAsk, Request};
+use support::{
+    State, data,
+    look::{enabled, hides, shows},
+    stage::Stage,
+};
+
+const SIZE: (f32, f32) = (1120.0, 1_400.0);
+const MENU: &str = "Allow other machines here";
+const DONE: &str = "Your other machines can work on";
+
+fn state(pin: Option<&str>) -> State {
+    let mut state = data::busy();
+    state.pin = pin.map(Into::into);
+    state.status.pin_set = pin.is_some();
+    state
+}
+
+fn opened(state: State, machine: &str) -> Stage {
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Machines");
+    stage.act(&format!("More for {machine}"), MENU);
+    stage
+}
+
+/// The machine, the parts, whether every folder is open, and the password of each yes.
+fn asked(stage: &Stage) -> Vec<(String, Vec<Area>, bool, Option<String>)> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Control(ControlAsk::Permit {
+            machine,
+            allowed: true,
+            parts,
+            folders,
+            password,
+        }) => {
+            let any = folders.is_some_and(|folders| folders.any);
+            Some((machine.to_string(), parts, any, password.map(|one| one.0)))
+        }
+        _ => None,
+    })
+    .collect()
+}
+
+/// What a part opens, which belongs to its box.
+fn says(stage: &Stage, text: &str) -> bool {
+    let said = By::new().predicate(|node| {
+        let about = node.description();
+        about.is_some_and(|about| about.contains(text))
+    });
+    stage.window.query_all(said).next().is_some()
+}
+
+fn allow(stage: &mut Stage) {
+    stage
+        .window
+        .get_all_by_label("Allow")
+        .last()
+        .unwrap()
+        .click();
+    stage.settle();
+}
+
+fn password(stage: &mut Stage, text: &str) {
+    stage.reach("Room password");
+    stage.write(text);
+}
+
+#[test]
+fn the_pin_comes_first_and_parts_can_be_left_out() {
+    let mut stage = opened(state(Some("1234")), "desk");
+    shows(&stage, &["Unlock"]);
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("Allow your other machines to work on desk?");
+    shows(&stage, &["Each use needs the PIN"]);
+    assert!(says(&stage, "can open a terminal on desk"));
+    stage.key(Key::Enter);
+    assert!(asked(&stage).is_empty(), "Enter alone is never a yes");
+    // The focus was on Cancel.
+    hides(&stage, &["Allow your other machines"]);
+    stage.act("More for desk", MENU);
+    stage.click("Open a terminal");
+    stage.click("In every folder");
+    assert!(says(&stage, "Agents can start in every folder"));
+    allow(&mut stage);
+    stage.wait_for(DONE);
+    let parts = vec![Area::Control, Area::Starts];
+    assert_eq!(asked(&stage), [("desk".into(), parts, true, None)]);
+}
+
+#[test]
+fn another_machine_wants_the_password_and_a_wrong_one_is_told() {
+    let mut stage = opened(state(Some("1234")), "laptop");
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("Another machine wants it");
+    assert!(!enabled(&stage, "Allow"));
+    password(&mut stage, "wrong");
+    allow(&mut stage);
+    stage.wait_for("that is not the password");
+    password(&mut stage, "right");
+    allow(&mut stage);
+    stage.wait_for(DONE);
+    hides(&stage, &["Allow your other machines"]);
+    assert_eq!(asked(&stage).len(), 2);
+}
+
+#[test]
+fn one_yes_is_enough_for_all_machines() {
+    let mut stage = opened(state(Some("1234")), "desk");
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("All of your machines");
+    stage.click("All of your machines");
+    password(&mut stage, "right");
+    allow(&mut stage);
+    stage.wait_for(DONE);
+    let machines: Vec<_> = asked(&stage).into_iter().map(|one| one.0).collect();
+    assert_eq!(machines, ["desk", "laptop", "build-box"]);
+    hides(&stage, &["work on each other?"]);
+}
+
+#[test]
+fn a_cancelled_pin_opens_nothing() {
+    let mut stage = opened(state(Some("1234")), "desk");
+    stage.key(Key::Escape);
+    hides(&stage, &["Unlock", "Allow your other machines"]);
+    assert!(asked(&stage).is_empty());
+}

@@ -31,6 +31,7 @@ const OVERLAY_FOCUS = {
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
   ask: () => 'ask-later',
+  permit: () => 'confirm-cancel',
 };
 
 function closeOverlay() {

@@ -82,6 +82,17 @@ pub fn all(shots: &Shots) {
             stage.key(Key::Escape);
         }
 
+        let mut state = data::busy();
+        state.pin = Some("1234".into());
+        state.status.pin_set = true;
+        let mut stage = new(state);
+        stage.view("Machines");
+        stage.act("More for laptop", "Allow other machines here");
+        stage.write("1234");
+        stage.key(Key::Enter);
+        stage.wait_for("Another machine wants it");
+        save(&mut stage, "dialog-permit");
+
         let mut stage = new(data::busy());
         stage.ctrl(Key::K);
         stage.write("@web");

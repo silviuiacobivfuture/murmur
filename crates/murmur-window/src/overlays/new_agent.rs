@@ -256,11 +256,8 @@ impl NewAgent {
             Some(Does::Start) => self.start(app),
             Some(Does::Open) => {
                 // It looks again once that is closed.
-                let own = std::mem::replace(self, Self::on(self.machine.clone()));
-                let own = Self { place: None, ..own };
-                let machine = own.machine.clone();
-                app.overlay = Some(Overlay::NewAgent(Box::new(own)));
-                permit::open(app, &machine, Area::Starts);
+                self.place = None;
+                permit::open(app, &self.machine, Area::Starts);
             }
             Some(Does::Allow) => self.say_yes(app),
             Some(Does::Wish) => self.ask_owner(app),

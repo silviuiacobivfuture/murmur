@@ -4,7 +4,7 @@
 use eframe::egui::{Id, Key, TextEdit, Ui};
 use murmur_proto::{EntryId, Failure, NamedChange, Request, Secret};
 
-use super::{Next, Overlay, focus_once};
+use super::{Next, Overlay, focus_once, permit};
 use crate::{
     action::{Action, PinChange},
     app::App,
@@ -27,9 +27,9 @@ pub struct PinPrompt {
     /// The ID of the room whose PIN it is, if that one is not shown.
     room: Option<String>,
     /// The dialog that was open when the PIN was needed.
-    under: Option<Box<Overlay>>,
+    pub(super) under: Option<Box<Overlay>>,
     /// The dialog to open once the PIN was given.
-    then: Option<Then>,
+    pub(super) then: Option<Then>,
     current: String,
     new: String,
     repeated: String,
@@ -108,9 +108,7 @@ pub fn take(overlay: &mut Option<Overlay>, room: Option<&str>) -> Option<PinProm
 /// Opens a dialog for something that needs the PIN, after asking for it.
 pub fn before(app: &mut App, dialog: Overlay) {
     app.overlay = Some(if app.model.is_locked() {
-        let mut prompt = PinPrompt::unlock();
-        prompt.then = Some(Then::Open(Box::new(dialog)));
-        Overlay::Pin(prompt)
+        Overlay::Pin(PinPrompt::unlock().and_then(Then::Open(Box::new(dialog))))
     } else {
         dialog
     });
@@ -141,12 +139,17 @@ impl PinPrompt {
         Self::new(Purpose::Edit(change))
     }
 
-    /// Sets the first one, and then goes on.
-    pub fn set_then(then: Then) -> Self {
+    /// Goes on once the PIN was given or set.
+    pub fn and_then(self, then: Then) -> Self {
         Self {
             then: Some(then),
-            ..Self::edit(PinChange::Set)
+            ..self
         }
+    }
+
+    /// Sets the first one, and then goes on.
+    pub fn set_then(then: Then) -> Self {
+        Self::edit(PinChange::Set).and_then(then)
     }
 
     pub fn renamed(&mut self, renames: &Renames) {
@@ -188,6 +191,7 @@ impl PinPrompt {
     /// Nothing that was waiting happens.
     pub fn cancelled(self, app: &mut App) {
         app.overlay = self.under.map(|under| *under);
+        permit::cancelled(self.then, app);
         let (held, failure) = match self.purpose {
             Purpose::Unlock(held) => (
                 held,
@@ -372,14 +376,16 @@ impl PinPrompt {
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
     let fields = ["current", "new", "repeated", "password", "room", "code"];
-    let start = [super::new_agent_allow::SECRET, super::permit::SECRET]
-        .map(|name| Id::unique(("field", Id::unique(("checked", name)))));
+    let start = Id::unique((
+        "field",
+        Id::unique(("checked", super::new_agent_allow::SECRET)),
+    ));
     let ids = fields.map(|name| Id::unique(("field", ("pin", name))));
     for id in ids
         .into_iter()
         .chain(super::room::secrets())
         .chain(super::defaults::secrets())
-        .chain(start)
+        .chain([start])
     {
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();

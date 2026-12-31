@@ -94,8 +94,6 @@ fn sheet(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> Str
     shots.save(&mut stage, &name("allow"));
     stage.click("Allow it");
     shots.save(&mut stage, &name("permit"));
-    stage.click("Allow");
-    shots.save(&mut stage, &name("permit-password"));
     stage.key(Key::Escape);
     stage.wait_for("laptop does not start agents yet");
     stage.key(Key::Escape);
