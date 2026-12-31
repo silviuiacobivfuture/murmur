@@ -37,6 +37,7 @@ mod phones;
 mod projects;
 mod removal;
 mod rooms;
+#[cfg(unix)]
 mod route;
 mod secrets;
 mod setup;
