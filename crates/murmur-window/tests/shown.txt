@@ -102,7 +102,6 @@ settings | On all your machines
 settings | The next sound plays on
 settings | Machine that plays
 settings | Can play
-settings | Passed over: The speakers are muted
 settings | What you hear
 settings | An agent needs you
 settings | Another person needs you
@@ -110,7 +109,7 @@ settings | Something went wrong
 settings | An agent answered you
 settings | A machine is away or needs care
 settings | Work is done
-settings | A file arrived, or there is a new version
+settings | New files and versions
 settings | When it is quiet
 settings | Quiet hours
 settings | No sound while I look at murmur

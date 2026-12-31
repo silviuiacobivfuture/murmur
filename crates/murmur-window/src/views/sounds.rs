@@ -79,11 +79,9 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
         }
     });
     let (glyph, tone, words) = says(state);
-    kit::block(ui, |ui| {
-        ui.horizontal_top(|ui| {
-            kit::icon(ui, glyph, theme::ICON, tone);
-            kit::note(ui, words);
-        });
+    ui.horizontal_top(|ui| {
+        kit::icon(ui, glyph, theme::ICON, tone);
+        kit::note(ui, words);
     });
     if !state.settings.on {
         return;

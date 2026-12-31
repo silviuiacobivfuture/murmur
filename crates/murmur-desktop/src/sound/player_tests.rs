@@ -1,4 +1,5 @@
 //! With players that only write down what they get. Nothing here makes a sound.
+#![allow(clippy::unwrap_used)]
 
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 

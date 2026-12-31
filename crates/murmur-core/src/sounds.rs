@@ -142,10 +142,8 @@ mod tests {
     use super::*;
 
     fn samples(wav: &[u8]) -> Vec<i16> {
-        let pairs = wav[44..].chunks_exact(2);
-        pairs
-            .map(|two| i16::from_le_bytes([two[0], two[1]]))
-            .collect()
+        let (pairs, _) = wav[44..].as_chunks::<2>();
+        pairs.iter().map(|two| i16::from_le_bytes(*two)).collect()
     }
 
     #[test]

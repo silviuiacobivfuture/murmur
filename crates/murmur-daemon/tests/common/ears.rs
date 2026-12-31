@@ -11,7 +11,8 @@ use std::{
 use murmur_core::{Diagnostic, Sound};
 use murmur_daemon::{SoundError, Speaker};
 use murmur_proto::{
-    Reply, Request, Sender, SoundAsk, SoundChange, SoundReply, SoundState, Status, TurnEnd,
+    Reply, Request, Sender, SoundAsk, SoundChange, SoundKind, SoundReply, SoundState, Status,
+    TurnEnd,
 };
 use tokio::time::{Instant, sleep};
 
@@ -114,6 +115,13 @@ pub async fn fleet(count: usize) -> (Arc<Wire>, Vec<Machine>, Ears) {
             there.count() == count
         };
         until_state(machine, "all machines answer", answers).await;
+    }
+    // This computer may be hot or its disk full, and machines go away on purpose here.
+    let (kind, sound) = (SoundKind::Machines, None);
+    set(&fleet[0], SoundChange::Kind { kind, sound }).await;
+    for machine in &fleet {
+        let is_off = |state: &SoundState| state.settings.of(kind).is_none();
+        until_state(machine, "no sound for machines", is_off).await;
     }
     (wire, fleet, ears)
 }

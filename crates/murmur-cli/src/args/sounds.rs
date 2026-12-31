@@ -121,7 +121,7 @@ pub enum KindWord {
     Machines,
     /// Work is done
     Done,
-    /// A file arrived, or there is a new version
+    /// New files and versions
     Files,
 }
 

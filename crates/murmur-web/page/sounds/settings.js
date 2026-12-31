@@ -40,7 +40,7 @@ const SOUND_KINDS = [
   ['answers', 'message', 'An agent answered you', 'The answer to a message that you wrote.'],
   ['machines', 'soft', 'A machine is away or needs care', 'One of your machines went offline, or its disk is almost full.'],
   ['done', null, 'Work is done', 'An agent ended its turn, or a task is finished.'],
-  ['files', null, 'A file arrived, or there is a new version', 'Files and pastes for this machine, and new versions of murmur.'],
+  ['files', null, 'New files and versions', 'Files and pastes for this machine, and new versions of murmur.'],
 ];
 const SOUND_NAMES = [[null, 'No sound'], ['call', 'Call'], ['message', 'Message'], ['done', 'Done'], ['problem', 'Problem'], ['soft', 'Soft']];
 const VOLUMES = [[0, 'None'], [30, 'Low'], [60, 'Medium'], [100, 'High']];
@@ -153,15 +153,15 @@ function soundSettings() {
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');
     })),
-    h('p', { class: 'line sound-now' }, icon(glyph, 20, tone), h('span', { class: 'grow' }, words)),
+    h('p', { class: 'line' }, icon(glyph, 20, tone), h('span', { class: 'grow' }, words)),
     settings.on && [
       line(known.silence === 'paused' ? button('End the pause', () => setSounds({ set: 'pause', until: 0 }, 'Sounds are on again')) : pause),
       machineChoice(known),
       known.machines.map(machineSound),
       thisPage(),
-      h('h4', { key: 'hear', class: 'medium sound-part' }, 'What you hear'),
+      h('h4', { key: 'hear', class: 'medium', css: { 'margin-top': '16px' } }, 'What you hear'),
       SOUND_KINDS.map((kind) => kindRow(known, kind)),
-      h('h4', { key: 'quiet', class: 'medium sound-part' }, 'When it is quiet'),
+      h('h4', { key: 'quiet', class: 'medium', css: { 'margin-top': '16px' } }, 'When it is quiet'),
       quietRows(known),
       h('label', { key: 'look', class: 'line permission' }, h('input', { type: 'checkbox', id: 'sound-look', checked: settings.not_in_front, disabled: Boolean(blocked()), onchange: look }),
         word('No sound while I look at murmur', 'medium')),

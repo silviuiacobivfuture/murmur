@@ -102,7 +102,7 @@ async fn the_human_can_choose_a_machine_and_it_counts_everywhere() {
     assert_eq!(ears.next(1).await.0, 2);
 }
 
-/// `m0` and `m1` hear nothing of each other, but both of `m2`. What `m0` says reaches
+/// In the room `m0` and `m1` hear nothing of each other, but both of `m2`. What `m0` says reaches
 /// `m1` on that way.
 #[tokio::test(flavor = "multi_thread")]
 async fn two_machines_without_a_way_to_each_other_play_once() {
@@ -119,10 +119,10 @@ async fn two_machines_without_a_way_to_each_other_play_once() {
     ears.silence(1).await;
 }
 
-/// Each half has a Human as far as it knows, and none may be silent. Together again,
-/// nothing sounds twice.
+/// The room does not reach `m1`, where the Human is, but the own machines find each other.
+/// So it plays what it has not heard of yet, and not again once it does.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_divided_network_that_heals_does_not_play_again() {
+async fn what_the_room_brings_later_does_not_sound_again() {
     let (wire, fleet, ears) = fleet(2).await;
     touch(&fleet[1], 0).await;
     wire.cut(&fleet[0], &fleet[1]);
@@ -131,11 +131,10 @@ async fn a_divided_network_that_heals_does_not_play_again() {
     fleet[0].until("m1 is away", sees(1)).await;
     fleet[1].until("m0 is away", sees(1)).await;
     // A message would wait for `m1`, where its reader is.
-    asks(&fleet[0], "Which half am I?").await;
-    let (machine, ..) = ears.next(0).await;
-    assert_eq!(machine, 0);
+    asks(&fleet[0], "Do you hear me?").await;
+    assert_eq!(ears.next(0).await, (1, Sound::Call, 60));
+    assert!(fleet[1].status().await.questions.is_empty());
     wire.heal();
-    // The Human is there, and it hears of the question only now.
     let is_there = |status: &Status| !status.questions.is_empty();
     fleet[1].until("the question", is_there).await;
     ears.silence(1).await;
@@ -384,4 +383,21 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
 
     asks(&fleet[0], "Which branch?").await;
     assert_eq!(ears.next(2).await.1, Sound::Call);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_went_away_is_heard_once() {
+    let (_wire, mut fleet, ears) = fleet(2).await;
+    let (kind, sound) = (SoundKind::Machines, Some(Sound::Soft));
+    set(&fleet[0], SoundChange::Kind { kind, sound }).await;
+    fleet[0].timing.missing = Duration::from_secs(2);
+    fleet[0].stop().await;
+    fleet[0].resume().await;
+    let sees_both = |status: &Status| status.machines.iter().all(|machine| machine.online);
+    fleet[0].until("m1", sees_both).await;
+    let answers = |state: &murmur_proto::SoundState| state.machines[1].volume.is_some();
+    until_state(&fleet[0], "m1 answers", answers).await;
+    fleet[1].stop().await;
+    assert_eq!(ears.next(0).await.0, 0);
+    ears.silence(1).await;
 }

@@ -76,7 +76,7 @@ impl SoundKind {
             Self::Answers => "An agent answered you",
             Self::Machines => "A machine is away or needs care",
             Self::Done => "Work is done",
-            Self::Files => "A file arrived, or there is a new version",
+            Self::Files => "New files and versions",
         }
     }
 
