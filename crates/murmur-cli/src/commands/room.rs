@@ -112,12 +112,11 @@ pub async fn find(
 /// Which of the Human's computers could have answered, but had no room.
 pub async fn seen(env: &Env) -> String {
     let Ok(tailnet) = env.tailnet.status().await else {
-        return "Tailscale does not say which computers there are".into();
+        return "Tailscale does not say which machines there are".into();
     };
     let names: Vec<_> = tailnet.candidates().map(|node| &node.hostname).collect();
     match names.as_slice() {
-        [] => "no other computer of yours is online on this tailnet. Tailscale must be \
-               connected there too, with the same user"
+        [] => "no other machine of yours is online on this tailnet. Tailscale must be connected there too, with the same user"
             .into(),
         [first, rest @ ..] => {
             let mut names = clean(first);
@@ -207,8 +206,8 @@ async fn suggestion(env: &Env, taken: &[Label]) -> Option<(Label, &'static str)>
     let (name, source) = tailnet
         .and_then(|status| machine_name(&status.this.hostname))
         .filter(|name| name.as_str() != "localhost")
-        .map(|name| (name, "this computer's name on your tailnet"))
-        .or_else(|| Some((machine_name(&env.hostname)?, "this computer's hostname")))?;
+        .map(|name| (name, "the name of this machine on your tailnet"))
+        .or_else(|| Some((machine_name(&env.hostname)?, "the hostname of this machine")))?;
     let rule = NameCheck::new(Named::Machine).taken(taken);
     if rule.check(name.as_str()).is_ok() {
         return Some((name, source));
@@ -236,7 +235,7 @@ pub async fn choose_machine(
         env.concept(
             "Machine",
             &format!(
-                "this computer, under a name that tells it apart from your others. A Claude agent \
+                "this machine, under a name that no other machine of yours has. A Claude agent \
                  called \"docs\" on it would then be docs@{example}."
             ),
         );

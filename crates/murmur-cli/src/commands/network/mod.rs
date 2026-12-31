@@ -159,8 +159,7 @@ fn choose(env: &mut Env) -> Result<Server, CliError> {
         ),
         Offer::new(
             "A private server (Headscale)",
-            "The list of machines stays with you or your organization. Someone must run that \
-             server and keep it up to date. You need its address.",
+            "The list of machines stays with you or your organization. Somebody must run that server and update it. You need its address.",
         ),
     ];
     env.note(

@@ -16,8 +16,8 @@ use super::{Outcome, finish};
 use crate::{CliError, Env, args::Asker, daemon::Daemon, ids::short};
 
 /// The reason is not proven, unlike what follows from a change.
-pub const CARE: &str = "An agent could have written the reason. Say yes only if you want it \
-                        yourself.";
+pub const CARE: &str =
+    "An agent could have written the reason. If you do not want the change yourself, say no.";
 
 /// The same error as the daemon has for it.
 pub fn refused(error: &Refused) -> CliError {

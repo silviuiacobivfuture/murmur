@@ -87,7 +87,7 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
     };
     tokio::select! {
         () = paired => env.note("This browser is paired. `murmur ui` opens it at once from now on."),
-        () = tokio::time::sleep(PATIENCE) => env.note("It is not paired yet. Run `murmur ui` again to try once more."),
+        () = tokio::time::sleep(PATIENCE) => env.note("It is not paired yet. To try again, run `murmur ui`."),
         _ = &mut stopped => {}
     }
     Ok(exit::OK)

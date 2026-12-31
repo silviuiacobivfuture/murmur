@@ -1,10 +1,12 @@
-//! The guide keeps its sentences short, as `docs/STYLE.md` says.
+//! The guide and the explanations keep their sentences short, as `docs/STYLE.md` says.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::{fs, path::Path};
 
 /// Words in one sentence.
 const MOST: usize = 25;
+/// Words in a sentence of a step.
+const MOST_IN_STEP: usize = 20;
 
 /// The paragraphs, list items and headings of a page, without code and tables.
 fn parts(text: &str) -> Vec<String> {
@@ -51,6 +53,10 @@ fn without_code(part: &str) -> String {
 }
 
 fn too_long(text: &str) -> Vec<String> {
+    longer_than(MOST, text)
+}
+
+fn longer_than(most: usize, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for part in parts(text) {
         let part = without_code(&part);
@@ -64,7 +70,7 @@ fn too_long(text: &str) -> Vec<String> {
         }
         found.push(sentence.join(" "));
     }
-    found.retain(|sentence| sentence.split(' ').count() > MOST);
+    found.retain(|sentence| sentence.split(' ').count() > most);
     found
 }
 
@@ -86,10 +92,27 @@ fn no_sentence_of_the_guide_is_too_long() {
 }
 
 #[test]
+fn no_sentence_of_an_explanation_is_too_long() {
+    let mut wrong = Vec::new();
+    for entry in murmur_cli::explanations() {
+        let mut long = too_long(entry.meaning);
+        let steps = entry.steps.iter();
+        long.extend(steps.flat_map(|step| longer_than(MOST_IN_STEP, step)));
+        wrong.extend(long.iter().map(|one| format!("{}: {one}", entry.code)));
+    }
+    assert!(
+        wrong.is_empty(),
+        "more than {MOST} words, or {MOST_IN_STEP} in a step:\n{}",
+        wrong.join("\n")
+    );
+}
+
+#[test]
 fn a_long_sentence_is_found() {
     let words = |count: usize| vec!["word"; count].join(" ");
     assert!(too_long(&words(MOST)).is_empty());
     assert_eq!(too_long(&words(MOST + 1)).len(), 1);
+    assert_eq!(longer_than(MOST_IN_STEP, &words(MOST_IN_STEP + 1)).len(), 1);
     assert_eq!(too_long(&format!("- {}\n  one more", words(MOST))).len(), 1);
     let two = format!("{}. {}", words(MOST), words(MOST));
     assert!(too_long(&two).is_empty());

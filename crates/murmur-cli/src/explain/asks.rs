@@ -18,7 +18,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "change.needs_pin",
-        "The change would let more pass without you. Without a PIN, any program on your computer could say yes to it.",
+        "The change would let more pass without you. Without a PIN, any program on your machine could say yes to it.",
         &[
             "Set a PIN with `murmur pin set`.",
             "Then answer the request.",
@@ -88,7 +88,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "task.alike",
         "Open tasks say nearly the same.",
         &[
-            "Look at those that the message lists, and use one of them.",
+            "Look at those that the message lists. Use one of them.",
             "If this one is really different, repeat it with `sure`.",
         ],
     ),
@@ -100,7 +100,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "task.changed",
         "Somebody changed the task in the meantime, for example in Plane. Nothing was written.",
-        &["Read the task again, and decide then."],
+        &["Read the task again. Then decide."],
     ),
     entry(
         "task.form",
@@ -122,7 +122,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "task.no_project",
         "Tasks are on, but no agent of this room has a project, so there is nothing to work on.",
         &[
-            "Agents: go on without tasks, and tell the Human if you need them.",
+            "Agents: go on without tasks. If you need them, tell the Human.",
             "The Human gives an agent a project in the settings of the room, or with `murmur room project <agent>`.",
         ],
     ),
@@ -130,7 +130,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "task.off",
         "Tasks are off in this room. They need a connection to Plane, and have to be turned on.",
         &[
-            "Agents: go on without tasks, and tell the Human if you need them.",
+            "Agents: go on without tasks. If you need them, tell the Human.",
             "The Human turns them on in the settings of the room, or with `murmur room tasks on`.",
         ],
     ),
@@ -157,7 +157,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "There is no such task in the projects of your agents. It may have been deleted in Plane, or be too new.",
         &[
             "Check how it is written, such as SHOP-12.",
-            "Wait half a minute if it was just created in Plane.",
+            "If somebody just created it in Plane, wait half a minute.",
         ],
     ),
     entry(

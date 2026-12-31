@@ -212,7 +212,7 @@ impl DaemonError {
                 "file.unavailable",
                 "the file is not here yet",
                 "no machine that has it is online",
-                "bring the machine that sent it online, then try again",
+                "switch on the machine that sent it, then try again",
             ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());

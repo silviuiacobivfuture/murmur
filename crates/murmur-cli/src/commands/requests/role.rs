@@ -161,9 +161,9 @@ pub fn what_next(request: &RoleRequest, own: Option<&Label>) -> String {
             (holder, given)
         };
         return match has_accepted {
-            true => format!(
-                "{other} accepted already. {there} accepts it for {own}, and then it moves."
-            ),
+            true => {
+                format!("{other} accepted already. {there} accepts it for {own}. Then it moves.")
+            }
             false => format!(
                 "{there} accepts it for {own}. Nothing moves until you do that on {other} too. \
                  {page}"

@@ -107,7 +107,7 @@ async fn none_offered(env: &mut Env, computers: &[Computer]) {
         let why = room::seen(env).await;
         return env.note(&format!("\nNo room was found: {why}."));
     }
-    env.note("\nNo room was found. murmur asked your other computers:");
+    env.note("\nNo room was found. murmur asked your other machines:");
     let widest = computers.iter().map(|it| width(&it.name)).max();
     let look = env.err_look();
     for computer in computers {
@@ -120,9 +120,7 @@ async fn none_offered(env: &mut Env, computers: &[Computer]) {
     }
     if computers.iter().any(|computer| computer.silent) {
         env.note(
-            "\nIf your room is on one that did not answer, run `murmur fix` there. It \
-             finds out whether murmur runs, and whether that computer's firewall blocks it. Then \
-             look again.",
+            "\nIf your room is on one that did not answer, run `murmur fix` there. It finds out if murmur runs, and if the firewall of that machine blocks it. Then look again.",
         );
     }
 }
@@ -198,8 +196,8 @@ async fn by_address(env: &mut Env) -> Result<SocketAddr, CliError> {
         Some(_) => Ok(()),
         None => Err(Failure {
             code: "room.not_found".into(),
-            message: format!("{:?} is no address and no computer of yours", clean(text)),
-            why: "murmur needs an address in your network, or the name of a computer there".into(),
+            message: format!("{:?} is no address and no machine of yours", clean(text)),
+            why: "murmur needs an address in your network, or the name of a machine there".into(),
             fix: "run `tailscale ip -4` on the other machine to see it".into(),
         }),
     };

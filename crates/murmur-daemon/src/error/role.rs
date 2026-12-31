@@ -54,7 +54,7 @@ impl RoleError {
                 "role.denied",
                 "you refused to move this role".into(),
                 "one refusal on either machine ends the request",
-                "ask again if that was a mistake",
+                "if that was a mistake, ask again",
             ),
             Self::Expired => (
                 "role.expired",
@@ -102,13 +102,13 @@ impl RoleError {
                 "role.taken",
                 format!("{name} tried to take a role from this machine"),
                 "you did not accept that here, so everything stayed as it was",
-                "ask for it again if it was you; otherwise remove that machine",
+                "if it was you, ask for it again; otherwise remove that machine",
             ),
             Self::Unknown => (
                 "role.unknown",
                 "this request is not open any more".into(),
                 "it was answered, withdrawn or replaced",
-                "ask again if the role still has to move",
+                "if the role still has to move, ask again",
             ),
             Self::Held(name) => (
                 "role.held",

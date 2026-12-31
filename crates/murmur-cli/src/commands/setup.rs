@@ -27,8 +27,7 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
         // Friendlier than an error, and it says how to go on.
         Err(error @ (CliError::Interrupted | CliError::Declined)) if env.draws() => {
             env.note(
-                "\nStopped. What was done until here stays, and nothing else was changed. To go \
-                 on, run `murmur setup` again.",
+                "\nStopped. murmur keeps what is done until here, and changed nothing else. To go on, run `murmur setup` again.",
             );
             Err(CliError::Reported(Box::new(error)))
         }
@@ -61,7 +60,9 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
                 env.step();
                 entered(env, &status);
                 env.step();
-                env.finished("Nothing to do: the PIN belongs to the room, which is there already.");
+                env.finished(
+                    "There is nothing to do: the PIN belongs to the room, which is there already.",
+                );
             }
         }
         None => {
@@ -182,7 +183,7 @@ async fn firewall(env: &mut Env) -> Result<(), CliError> {
     env.weigh(
         &["Your other machines can find and reach this one."],
         &[
-            "Other computers on your networks can reach murmur's port. murmur still turns away \
+            "Other machines on your networks can reach murmur's port. murmur still turns away \
            every machine that does not prove who it is.",
         ],
         "yes. macOS asks for your password, which murmur does not see.",

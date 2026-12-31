@@ -22,8 +22,7 @@ pub async fn run(env: &mut Env, args: args::Yes) -> Outcome {
     }
     env.part(
         "Repair",
-        "murmur checks this computer and repairs what it can. It asks before each change, and at \
-         the end it says what is left for you.",
+        "murmur checks this machine and repairs what it can. It asks before each change. At the end it says what is left for you.",
     );
     let mut checks = wrong(env).await;
     if checks.iter().any(|check| check.repair.is_some()) {
@@ -37,7 +36,7 @@ pub async fn run(env: &mut Env, args: args::Yes) -> Outcome {
         status.is_some_and(|status| status.room.is_some())
     };
     if !is_in_room(&status) && status.is_some() && !args.yes {
-        env.note("\nThis computer is not in a room yet, so setup comes next.");
+        env.note("\nThis machine is not in a room yet, so setup comes next.");
         setup::run(env, args::Setup::default()).await?;
         checks = wrong(env).await;
         status = self::status(env).await;
@@ -94,7 +93,7 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
             (None, Some(known)) => known.steps.join(" "),
             (None, None) => String::new(),
         };
-        steps.push(format!("On this computer: {}\n   {does}", check.found));
+        steps.push(format!("On this machine: {}\n   {does}", check.found));
     }
     let Some(status) = status.filter(|status| status.room.is_some()) else {
         return steps;
@@ -114,7 +113,7 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
     let no_plugin = checks.iter().any(|check| check.name == "Claude Code");
     if !no_plugin && here.is_some_and(|machine| machine.agents.is_empty()) {
         steps.push(format!(
-            "On this computer: no agent has joined yet.\n   Open a terminal, run `claude`, and \
+            "On this machine: no agent has joined yet.\n   Open a terminal, run `claude`, and \
              type {} in it. If Claude was open already, close it first.",
             super::join_command(status)
         ));
@@ -137,7 +136,7 @@ async fn alone(env: &mut Env, status: &Status) -> Vec<String> {
     }
     if found.is_empty() {
         return vec![
-            "On your other computer: this one is alone in its room.\n   Install murmur there, \
+            "On your other machine: this one is alone in its room.\n   Install murmur there, \
              open a terminal and run `murmur setup`. If it finds no room, run `murmur fix` \
              there."
                 .into(),
@@ -145,11 +144,8 @@ async fn alone(env: &mut Env, status: &Status) -> Vec<String> {
     }
     let step = |choice: room::Choice| {
         format!(
-            "Two separate rooms: this computer is alone in {own}, and there is also {}.\n   \
-             They do not see each other. To bring this computer into {other}, run `murmur join \
-             {other}` here and type the password of {other}. If you do not need {own} any more, \
-             run `murmur --room {own} leave` after that. It deletes the history of {own} \
-             here.",
+            "Two separate rooms: this machine is alone in {own}, and there is also {}.\n   \
+             They do not see each other. To bring this machine into {other}, run `murmur join {other}` here. Type the password of {other}. The next command deletes the history of {own} here. If you do not need {own} any more, run `murmur --room {own} leave` after that.",
             room::describe(&choice),
             other = choice.name,
         )

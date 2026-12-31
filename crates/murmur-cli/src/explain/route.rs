@@ -5,7 +5,7 @@ use super::{Explanation, entry};
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "route.empty",
-        "There was no message to find somebody for.",
+        "The message is empty, so murmur cannot look for its agent.",
         &["Write something, or attach a file."],
     ),
     entry(
@@ -18,7 +18,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "route.no_claude",
-        "A small Claude on this machine reads a message without an address and names the agent for it. This murmur has none to ask.",
+        "If a message has no address, a small Claude on this machine reads it and names the agent for it. This murmur cannot find a Claude to ask.",
         &["Choose the agent yourself, for example with `murmur send api@laptop \"...\"`."],
     ),
     entry(
@@ -27,7 +27,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "Choose the agent yourself this time.",
             "Run `claude` in a terminal on that machine. It says if you have to log in.",
-            "Run `claude update` if your Claude Code is old.",
+            "If your Claude Code is old, run `claude update`.",
         ],
     ),
 ];

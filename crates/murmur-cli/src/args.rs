@@ -172,7 +172,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Service>,
     },
-    /// Repair murmur on this computer step by step, and say what is left to do
+    /// Repair murmur on this machine step by step, and say what is left to do
     Fix(Yes),
     /// Find problems and how to fix them
     Doctor(Doctor),

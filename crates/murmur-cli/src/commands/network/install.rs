@@ -52,7 +52,7 @@ pub async fn offer(env: &mut Env) -> Result<bool, CliError> {
     env.weigh(
         &["You need no other instructions, and it comes from the official source."],
         &["One more system service runs all the time, with administrator rights."],
-        "yes, unless someone else looks after the programs on this machine.",
+        "yes, unless somebody else manages the programs on this machine.",
     );
     if !env.agree("Install Tailscale now?", false, "a terminal")? {
         env.note("Nothing was installed.");

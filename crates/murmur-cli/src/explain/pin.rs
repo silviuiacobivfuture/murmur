@@ -5,7 +5,7 @@ use super::{Explanation, entry, network::NEW_PASSWORD};
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "defaults.not_set",
-        "The new room was to take the default password or PIN of this machine, and there is none. No room was created.",
+        "You chose the default password or PIN of this machine for the new room, but there is none. No room was created.",
         &[
             "Type a password or a PIN for this room instead.",
             "Or set the default first, with `murmur defaults password` or `murmur defaults pin`.",
@@ -13,9 +13,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "defaults.old_needed",
-        "A default password or PIN is only changed or removed by somebody who knows it. Otherwise a program could choose what protects your next room.",
+        "Only somebody who knows a default password or PIN can change or remove it. Otherwise a program could choose what protects your next room.",
         &[
-            "Run `murmur defaults password` or `murmur defaults pin` in a terminal, and type the current one first.",
+            "Run `murmur defaults password` or `murmur defaults pin` in a terminal. Type the current one first.",
             "Your rooms do not depend on it. If you forgot it, type a password and a PIN for each new room.",
         ],
     ),
@@ -40,7 +40,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "pin.mismatch",
-        "The new PIN was typed differently the second time, so it was not used.",
+        "The two PINs that you typed are different, so murmur did not use them.",
         &["Run the command again."],
     ),
     entry(
@@ -63,7 +63,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "pin.password_replaced",
-        "The room password was changed on this machine by somebody who did not enter the old one. It lets machines join, but does not show that you ask for a PIN.",
+        "Somebody changed the room password on this machine and did not enter the old one. It lets machines join, but does not show that you ask for a PIN.",
         &[
             "Set the PIN on another machine of this room, with the new password. You can add one with `murmur join`.",
         ],
@@ -71,7 +71,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "pin.several_machines",
         "You were invited to this room, so you have no password for it. murmur cannot tell whether you or a program sets a PIN that also counts on your other machines.",
-        &["Remove your other machines from the room, run `murmur pin set`, and invite them again."],
+        &[
+            "Remove your other machines from the room. Run `murmur pin set`. Then invite them again.",
+        ],
     ),
     entry(
         "pin.too_short",
@@ -82,9 +84,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "pin.wrong",
         "The PIN does not match the one set for this room. Each wrong attempt adds a delay.",
         &[
-            "Try again, after the time shown, if any.",
+            "If the error shows a time, wait for it. Then try again.",
             "If it is forgotten, run `murmur pin reset`. It asks for the room password instead.",
-            "If the password is forgotten too, nothing can prove who you are. Stop murmur with `murmur service stop` and delete its data folder on each machine, then run `murmur setup`. This deletes the history.",
+            "If the password is forgotten too, nothing can prove who you are. The next steps delete the history. Stop murmur with `murmur service stop` on each machine. Delete its data folder there. Then run `murmur setup`.",
         ],
     ),
 ];

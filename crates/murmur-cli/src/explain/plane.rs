@@ -13,7 +13,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "An answer of Plane makes no sense to murmur.",
         &[
             "Try again.",
-            "If it stays, report it with the version of Plane.",
+            "If it repeats, report it with the version of Plane.",
         ],
     ),
     entry(
@@ -21,7 +21,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "This machine does not trust the certificate of the server.",
         &[
             "If it is from your own authority, install that authority on this machine.",
-            "Else check that the address is right.",
+            "Otherwise check that the address is right.",
         ],
     ),
     entry(
@@ -32,7 +32,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "plane.conflict",
         "The change contradicts something that Plane already has.",
-        &["Look at it in Plane, and change it there if needed."],
+        &["Look at it in Plane. If it is wrong, change it there."],
     ),
     entry(
         "plane.forbidden",
@@ -42,11 +42,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "plane.input",
         "Something in the request cannot be sent to Plane. The message says what.",
-        &["Correct it, then try again."],
+        &["Correct it. Then try again."],
     ),
     entry(
         "plane.insecure",
-        "The address begins with http://, and the key would cross the internet readable for everybody on the way.",
+        "The address begins with http://, and everybody on the way could read the key.",
         &[
             "Use https://.",
             "Or use the address of the server in your tailnet.",
@@ -64,7 +64,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.key_form",
         "This does not look like a key of Plane.",
         &[
-            "Make a new one in Plane, under Profile settings, Personal access tokens, and copy it whole.",
+            "Make a new one in Plane, under Profile settings, Personal access tokens. Copy all of it.",
         ],
     ),
     entry(
@@ -77,7 +77,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.no_key",
-        "No machine that may ask Plane now has its key. Only the main machine asks, and those that stand in for it, and each gets the key only once you allowed that on a machine that has it.",
+        "No machine that may ask Plane now has its key. Only the main machine asks, and those that stand in for it. Each of them gets the key only after you allow it on a machine that has the key.",
         &[
             "On a machine that has the key, run `murmur requests` and say yes to the entry about the key.",
             "Or switch the main machine on. What waits is sent then.",
@@ -119,8 +119,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.open_projects",
-        "Some projects are public in the workspace. murmur's account can see that they exist, and join them in Plane's own pages.",
-        &["Make projects that agents have no business in private, in their settings in Plane."],
+        "Some projects are public in the workspace. murmur's account can see that they exist. It can also join them in Plane's own pages.",
+        &["If agents do not need a project, make it private in its settings in Plane."],
     ),
     entry(
         "plane.other",
@@ -144,7 +144,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.state",
         "The project in Plane lacks a state that a task needs next. Plane sorts the states of a project into groups: Backlog is Later here, Unstarted is To do, Started is In work, Completed is Done and Cancelled is Cancelled.",
         &[
-            "Add a state of that group to the project in Plane, then run `murmur tasks refresh`.",
+            "Add a state of that group to the project in Plane. Then run `murmur tasks refresh`.",
             "Do it again afterwards. Nothing was changed until then.",
         ],
     ),
@@ -158,7 +158,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Plane has no such project for murmur any more. It was deleted, or it is private and murmur's account was taken out of it.",
         &[
             "If it still exists, add murmur's account to it in Plane.",
-            "Else take it from its agents, with `murmur room project <agent@machine> none`.",
+            "Otherwise take it from its agents, with `murmur room project <agent@machine> none`.",
         ],
     ),
     entry(
@@ -193,25 +193,28 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "plane.rejected",
         "Plane did not accept the change. The message has its reason.",
-        &["Correct what it names, then try again."],
+        &["Correct what it names. Then try again."],
     ),
     entry(
         "plane.server",
         "The server of Plane has a problem of its own.",
         &[
             "Try again later.",
-            "If it stays, look at the logs of the server.",
+            "If it repeats, look at the logs of the server.",
         ],
     ),
     entry(
         "plane.timeout",
         "The server of Plane did not answer in time.",
-        &["Try again.", "If it stays, look at how busy the server is."],
+        &[
+            "Try again.",
+            "If it repeats, look at the load of the server.",
+        ],
     ),
     entry(
         "plane.too_large",
         "An answer of Plane is larger than murmur reads.",
-        &["Shorten what is so long in Plane, such as a description."],
+        &["Shorten the long text in Plane, such as a description."],
     ),
     entry(
         "plane.too_old",
@@ -240,13 +243,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.workspace",
         "The key does not open this workspace. Either there is none with this name, or the account is not a member of it.",
         &[
-            "The name stands in the address of Plane, after the server.",
+            "The name is in the address of Plane, after the server.",
             "Add the account to the workspace.",
         ],
     ),
     entry(
         "plane.wide",
-        "The key opens more projects than your agents use. Agents do not reach those, but whoever gets hold of the key does.",
+        "The key opens more projects than your agents use. Agents do not reach those, but everybody who gets the key does.",
         &[
             "Take murmur's account out of the projects that agents do not need.",
             "Or use an account of its own for murmur. `murmur docs plane` shows how.",

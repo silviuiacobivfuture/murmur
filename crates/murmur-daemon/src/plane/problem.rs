@@ -80,16 +80,13 @@ impl Diagnostic for PlaneProblem {
             Self::Guest(_) => "a guest cannot change tasks",
             Self::NoProjects => "the account is in no project, or is only a guest",
             Self::Wide(_) => {
-                "agents reach only the projects that you gave them, but whoever gets hold of the key \
-                 reaches them all"
+                "agents reach only the projects that you gave them, but everybody who gets the key reaches them all"
             }
             Self::Open(_) => {
-                "these projects are public there; murmur's account can see that they exist, and \
-                 join them in Plane's own pages"
+                "these projects are public there; murmur's account can see that they exist, and can join them in Plane's own pages"
             }
             Self::Other(_) => {
-                "you allowed another Plane for this room since the key was typed, and murmur \
-                 never sends a key to an address that it was not typed for"
+                "you allowed another Plane for this room after you typed the key; murmur never sends a key to another address"
             }
             Self::Lost(_) => "it was removed from the room, and may still have it",
         }
@@ -111,7 +108,7 @@ impl Diagnostic for PlaneProblem {
                  account of its own"
             }
             Self::Open(_) => {
-                "make projects that agents have no business in private, in their settings in Plane"
+                "if agents do not need a project, make it private in its settings in Plane"
             }
             Self::Other(_) => "connect the room again, with a key for its Plane",
             Self::Lost(_) => {

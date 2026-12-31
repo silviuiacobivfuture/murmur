@@ -81,6 +81,6 @@ async fn what_was_refused_stays_on_the_list() {
     world.person(&["n"]);
     world.run(&["fix"], daemon(status(), vec![])).await;
     let text = world.out.text();
-    assert!(text.contains("1. On this computer:"), "{text}");
+    assert!(text.contains("1. On this machine:"), "{text}");
     assert!(text.contains("answer yes"), "{text}");
 }

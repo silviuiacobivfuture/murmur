@@ -53,7 +53,7 @@ impl Diagnostic for ClipboardError {
             Self::Gone(_) => "murmur keeps copies for a limited time, and this one is gone".into(),
             Self::AlreadyPasting => "large files take a while to arrive".into(),
             Self::Replaced => "only one paste goes on at a time".into(),
-            Self::NothingToContinue => "it has ended, or was given up".into(),
+            Self::NothingToContinue => "it has ended, or you gave it up".into(),
         }
     }
 

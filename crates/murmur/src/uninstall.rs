@@ -71,11 +71,9 @@ fn agree(env: &mut Env, (yes, delete): (bool, bool)) -> Result<bool, CliError> {
     }
     env.note(&format!(
         "\nThe history, received files, settings and keys are in {}.\n\
-         Keep them: murmur continues where it was if you install it again, but whoever can \
-         read your files can read them, and this machine stays in the room.\n\
-         Delete them: nothing is left here, but it cannot be undone, and if no other machine \
-         is in the room, the room is lost.\n\
-         Recommended: keep them, unless you are giving this computer away.",
+         Keep them: if you install murmur again, it continues where it was. This machine stays in the room. Everybody who can read your files can read them.\n\
+         Delete them: nothing is left here, and you cannot undo it. If no other machine is in the room, the room is lost.\n\
+         Recommended: keep them. If you give this machine away, delete them.",
         folder.display()
     ));
     env.agree("Delete them too?", false, "--delete-data")
@@ -223,7 +221,7 @@ async fn wait_until_stopped(socket: &Path) -> Result<(), Failure> {
             return Err(Failure {
                 code: "uninstall.running".into(),
                 message: "murmur is still running".into(),
-                why: "`murmur daemon` was started by hand, outside the service".into(),
+                why: "somebody started `murmur daemon` in a terminal, outside the service".into(),
                 fix: "stop it with Ctrl+C in its terminal, then run `murmur uninstall` again"
                     .into(),
             });

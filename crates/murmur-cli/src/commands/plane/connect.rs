@@ -219,8 +219,7 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
         env.note(&format!("1. Open {keys} in Plane."));
     } else {
         env.note(&format!(
-            "1. Sign in to Plane as murmur's account, best in a private window, since you are \
-             signed in as yourself in the other one. Then open {keys} there."
+            "1. Sign in to Plane as murmur's account, best in a private window, because you are signed in as yourself in the other one. Then open {keys} there."
         ));
     }
     env.note(

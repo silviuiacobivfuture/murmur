@@ -131,6 +131,6 @@ pub fn view(look: &Look, waiting: &[Item]) -> String {
         column("FOR"),
         column("MESSAGE").flexible().optional(2),
     ];
-    let hint = "Read them with `murmur approvals`, then allow or deny each ID.";
+    let hint = "Read them with `murmur approvals`. Then allow or deny each ID.";
     table(look, &columns, &rows) + &look.hint(hint)
 }

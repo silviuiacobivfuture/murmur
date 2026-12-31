@@ -79,8 +79,7 @@ fn concepts(status: &Status) -> Vec<Concept> {
         concept(
             "Human",
             Tone::Title,
-            "You. You own machines and rooms, and only you approve something. Other people can \
-             be invited, and then decide about their own agents.",
+            "You. You own machines and rooms, and only you approve something. You can invite other people. They decide about their own agents.",
             others
                 .filter_map(|it| it.name.as_ref())
                 .map(|name| format!("with you: {name}"))
@@ -96,7 +95,7 @@ fn concepts(status: &Status) -> Vec<Concept> {
         concept(
             "Machine",
             Tone::Strong,
-            "A computer that joined a room with its password. murmur runs there in the \
+            "A machine that joined a room with its password. murmur runs there in the \
              background.",
             names(true),
         ),

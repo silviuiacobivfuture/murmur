@@ -31,7 +31,7 @@ pub const ENTRIES: &[Explanation] = &[
         "Each machine works only on the nets it is registered for, and this one is not registered for this net.",
         &[
             "On a machine that is in the room, run `murmur net allow <net> <machine>`.",
-            "If the room moved while this machine was off, run `murmur net move <net>` here, then `murmur net use <net>`.",
+            "If the room moved while this machine was off, run `murmur net move <net>` here. Then run `murmur net use <net>`.",
         ],
     ),
     entry(
@@ -53,7 +53,7 @@ pub const ENTRIES: &[Explanation] = &[
         "murmur compares the server and name of the network, and Tailscale gave neither.",
         &[
             "Run `tailscale status` to see whether it is connected.",
-            "Update Tailscale if it is old, then run `murmur doctor`.",
+            "If Tailscale is old, update it. Then run `murmur doctor`.",
         ],
     ),
     entry("net.unknown", "No trusted net has this name.", &[LIST]),

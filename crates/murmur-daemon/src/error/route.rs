@@ -52,7 +52,7 @@ impl Diagnostic for RouteError {
             Self::Nobody => "type `/murmur` in a Claude Code session, then try again",
             Self::NoClaude => "choose the agent yourself",
             Self::Failed(_) => {
-                "choose the agent yourself; if it stays, run `claude update` and `claude` there"
+                "choose the agent yourself; if it repeats, run `claude update` and `claude` there"
             }
         }
         .into()

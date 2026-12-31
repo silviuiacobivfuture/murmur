@@ -7,20 +7,20 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "tailnet.denied",
         "On Linux, Tailscale lets only root and one chosen account, its operator, list, add or switch networks. The operator is a setting of each network, so a new one starts without it.",
         &[
-            "Run `sudo tailscale set --operator=$USER` once for this network. Programs that run as you can then control Tailscale too.",
+            "Programs that run as you can control Tailscale after this. Run `sudo tailscale set --operator=$USER` once for this network.",
             "Otherwise run the command with sudo yourself.",
         ],
     ),
     entry(
         "tailnet.login_cancelled",
-        "The login was stopped before the network accepted this machine. If Tailscale was connected to another network before, murmur has switched back to it.",
+        "The login ended before the network accepted this machine. If Tailscale was connected to another network before, murmur has switched back to it.",
         &["Run `murmur setup` to try again."],
     ),
     entry(
         "tailnet.login_failed",
         "The Tailscale client or the network's server refused the login. The reason is in the message.",
         &[
-            "Check the address of the server, then run `murmur setup` again.",
+            "Check the address of the server. Then run `murmur setup` again.",
             "On a private network, ask the server's administrator whether this machine may join.",
         ],
     ),
@@ -78,12 +78,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "tailnet.timed_out",
         "The Tailscale service did not answer in time.",
-        &["Restart the Tailscale service, then try again."],
+        &["Restart the Tailscale service. Then try again."],
     ),
     entry(
         "tailnet.too_old",
         "The installed Tailscale client does not know a command that murmur needs, for example to list its networks. Version 1.96 and newer have it.",
-        &["Update Tailscale, then try again."],
+        &["Update Tailscale. Then try again."],
     ),
     entry(
         "tailnet.unreadable",

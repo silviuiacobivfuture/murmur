@@ -177,7 +177,7 @@ async fn a_missing_room_says_which_machines_were_asked() {
     assert_eq!(world.run(&["join"], nothing).await, 1);
     let shown = world.err.text();
     assert!(
-        shown.contains("no other computer of yours is online"),
+        shown.contains("no other machine of yours is online"),
         "{shown}"
     );
 

@@ -100,11 +100,11 @@ impl Diagnostic for NetError {
             Self::Bind(_) => "stop the program using the port, or choose another port",
             Self::Unreachable => "run `murmur doctor` on both machines",
             Self::WrongMachine => "if it was reinstalled, remove it and join it again",
-            Self::NotMember => "if it stays, run `murmur leave`, then `murmur join`",
+            Self::NotMember => "if it repeats, run `murmur leave`, then `murmur join`",
             Self::Incompatible => "run `murmur update` on both machines",
             Self::Outdated { here: true } => "run `murmur update` on this machine",
             Self::Outdated { here: false } => "run `murmur update` on the other machine",
-            Self::Lost(_) => "murmur reconnects by itself; run `murmur doctor` if it does not",
+            Self::Lost(_) => "murmur reconnects by itself; if it does not, run `murmur doctor`",
             Self::FrameTooLarge(_) => "send it as a file attachment",
         }
         .into()

@@ -4,7 +4,7 @@ use super::{Explanation, entry};
 
 const AGAIN: &str = "Try again.";
 const DOCTOR: &str = "Run `murmur doctor`.";
-const NEW_CODE: &str = "Run `murmur web pair` on a computer and scan the new code.";
+const NEW_CODE: &str = "Run `murmur web pair` on a machine. Then scan the new code.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
@@ -22,7 +22,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Claude Code is installed on this machine, but does not know /murmur, so no agent can join from here.",
         &[
             "Run `murmur plugin install`.",
-            "Close Claude Code, start it again with `claude`, and type /murmur in it.",
+            "Close Claude Code. Start it again with `claude`. Type /murmur in it.",
         ],
     ),
     entry(
@@ -88,7 +88,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "skill.option",
-        "/murmur was given an option it does not know.",
+        "/murmur does not know this option.",
         &["Run /murmur without options."],
     ),
     entry(
@@ -119,7 +119,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "tool.arguments",
-        "A murmur tool was called with missing or wrong values.",
+        "Claude called a murmur tool with missing or wrong values.",
         &["Correct the values named in the error."],
     ),
     entry(
@@ -130,7 +130,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "clipboard.empty",
         "Nothing has been copied yet.",
-        &["Copy something, then try again."],
+        &["Copy something. Then try again."],
     ),
     entry(
         "clipboard.failed",
@@ -140,12 +140,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "clipboard.timeout",
         "The program that holds the clipboard did not answer. It may be busy or frozen.",
-        &["Copy it again, then retry."],
+        &["Copy it again. Then try again."],
     ),
     entry(
         "clipboard.too_large",
         "The clipboard holds more than murmur reads from it.",
-        &["Save it to a file, then run `murmur clip copy --file <path>`."],
+        &["Save it to a file. Then run `murmur clip copy --file <path>`."],
     ),
     entry(
         "clipboard.unsupported",
@@ -170,7 +170,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "hotkey.failed",
         "The system or your desktop did not accept the hotkey, or you did not allow it when it asked.",
         &[
-            "Run `murmur hotkeys install` again, and allow the keys if your desktop asks.",
+            "Run `murmur hotkeys install` again. If your desktop asks, allow the keys.",
             "If it fails again, choose other keys, such as `murmur hotkeys install --copy Super+Alt+C`.",
         ],
     ),
@@ -187,12 +187,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "i3.no_config",
         "i3 has no configuration file that murmur could add its hotkeys to.",
-        &["Run `i3-config-wizard`, then try again."],
+        &["Run `i3-config-wizard`. Then try again."],
     ),
     entry(
         "i3.not_ours",
         "murmur wanted to write a file, but one that it did not write is already there. It never replaces those.",
-        &["Move or rename that file, then try again."],
+        &["Move or rename that file. Then try again."],
     ),
     entry(
         "i3.unsafe_command",
@@ -214,25 +214,25 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.no_room",
-        "A file from the page was refused because this computer's disk is almost full.",
-        &["Free some space, then send the file again."],
+        "A file from the page was refused because the disk of this machine is almost full.",
+        &["Free some space. Then send the file again."],
     ),
     entry(
         "web.unknown_item",
-        "The page asked for an older entry that was deleted meanwhile to keep within the storage limits.",
+        "The page asked for an older entry. murmur deleted it, to stay within the storage limits.",
         &[
-            "Look for it on another machine, which may keep more. `murmur storage` shows the limits.",
+            "Look for it on another machine. That one possibly keeps more. `murmur storage` shows the limits.",
         ],
     ),
     entry(
         "web.unknown_upload",
-        "Uploaded files are deleted after an hour, and when the page restarts.",
+        "murmur deletes uploaded files after an hour, and when the page restarts.",
         &["Attach the file again."],
     ),
     entry(
         "window.already_open",
         "The murmur window is open, but i3 could not bring it to the front.",
-        &["Close the other window, then open it again."],
+        &["Close the window. Then open it again."],
     ),
     entry(
         "window.background",
@@ -242,7 +242,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "window.busy",
         "The window has more actions waiting than it can hold.",
-        &["Wait a moment, then repeat the last action."],
+        &["Wait a moment. Then repeat the last action."],
     ),
     entry(
         "window.lock",
@@ -253,7 +253,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "ui.browser",
         "Outside i3, murmur is a page in your browser, and the browser did not start.",
         &[
-            "Run `murmur web pair` and open the link it shows.",
+            "Run `murmur web pair`. Open the link that it shows.",
             "Or name a browser in the environment variable MURMUR_BROWSER.",
         ],
     ),
@@ -285,12 +285,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "web.address_in_use",
         "Another program uses the port of the web page.",
-        &["Stop that program, then run `murmur web enable`."],
+        &["Stop that program. Then run `murmur web enable`."],
     ),
     entry(
         "web.address_missing",
         "The web page listens only on this machine's tailnet address, which is missing now.",
-        &["Connect Tailscale, then run `murmur web enable`."],
+        &["Connect Tailscale. Then run `murmur web enable`."],
     ),
     entry(
         "web.bad_code",
@@ -305,7 +305,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "web.busy",
         "Too many connections to the web page are open.",
-        &["Close other murmur tabs, then try again."],
+        &["Close other murmur tabs. Then try again."],
     ),
     entry(
         "web.invalid",
@@ -320,11 +320,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "web.no_phone",
         "A phone reaches the web page only through Tailscale. This machine sees no phone in your tailnet that belongs to you.",
-        &["Install Tailscale on the phone and sign in with the same user as here."],
+        &["Install Tailscale on the phone. Sign in with the same user as here."],
     ),
     entry(
         "web.not_offered",
-        "Setup, passwords and membership can be changed only on a computer.",
+        "Setup, passwords and membership can be changed only on a machine, not on a phone.",
         &["Use the murmur command there."],
     ),
     entry(
@@ -338,14 +338,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "Open the address shown by `murmur web` on the phone.",
             "Switch Tailscale off and on again on the phone.",
-            "Log out of Tailscale on the phone and in again, with the same user and server. An old login can look connected and reach nothing.",
+            "Log out of Tailscale on the phone. Log in again with the same user and server. An old login can look connected and reach nothing.",
             "Allow the port in that address in this machine's firewall, for example with `sudo ufw allow in on tailscale0`.",
             "If your tailnet has its own access rules, let the phone reach this machine.",
         ],
     ),
     entry(
         "web.off",
-        "A phone can only be paired while the web page is on.",
+        "You can pair a phone only while the web page is on.",
         &["Run `murmur web pair`, which offers to turn it on."],
     ),
     entry(
@@ -369,12 +369,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "web.throttled",
         "There were too many failed attempts from this device.",
-        &["Wait for the time shown, then scan a new code."],
+        &["Wait for the time shown. Then scan a new code."],
     ),
     entry(
         "web.too_large",
         "The message is too long to send from the web page.",
-        &["Shorten it, or send it from a computer."],
+        &["Shorten it, or send it from a machine."],
     ),
     entry(
         "web.too_many_phones",
@@ -394,7 +394,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.wrong_origin",
-        "Another web page tried to act as murmur, and was stopped.",
+        "Another web page tried to act as murmur. murmur stopped it.",
         &["Open murmur's own page and try there."],
     ),
 ];

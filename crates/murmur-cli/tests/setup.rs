@@ -125,7 +125,7 @@ async fn a_room_that_is_not_found_can_be_joined_by_address() {
     world.person(&["", "2", "somewhere", "100.64.0.7", "", "right one", "n"]);
     let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
-    assert!(world.err.text().contains("no computer of yours"));
+    assert!(world.err.text().contains("no machine of yours"));
     assert!(matches!(world.changes().as_slice(),
         [Request::Join { through, .. }] if through.to_string() == "100.64.0.7:47800"));
 }

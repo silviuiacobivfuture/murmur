@@ -4,8 +4,8 @@ use super::{Explanation, entry};
 
 const AGAIN: &str = "Try again.";
 const DOCTOR: &str = "Run `murmur doctor` on both machines.";
-const UPDATE: &str = "Run `murmur update` on both machines, then `murmur service restart`.";
-pub(super) const NEW_PASSWORD: &str = "If it is forgotten, set a new one with `murmur room password` on a machine in the room. That needs the PIN, if there is one.";
+const UPDATE: &str = "Run `murmur update` on both machines. Then run `murmur service restart`.";
+pub(super) const NEW_PASSWORD: &str = "If it is forgotten, set a new one with `murmur room password` on a machine in the room. If the room has a PIN, that needs it.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
@@ -44,7 +44,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The other machine refused this one. Most likely this machine was removed from the room. It can also be that the other machine was offline when this one joined, and has not heard of it yet.",
         &[
             "If it was offline until now, wait a minute. It catches up by itself.",
-            "Otherwise run `murmur leave`, then `murmur join`. Leaving deletes the history on this machine, and joining brings back what the room has.",
+            "Otherwise run `murmur leave`. Then run `murmur join`. Leaving deletes the history on this machine, and joining brings back what the room has.",
         ],
     ),
     entry(
@@ -59,7 +59,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "net.wrong_machine",
         "A machine answered with a different key than the one that joined. This happens after reinstalling it, and would also happen if something pretended to be it.",
         &[
-            "If you reinstalled it, run `murmur machines remove <machine>` and join it again.",
+            "If you reinstalled it, run `murmur machines remove <machine>`. Then join it again.",
             "If you did not, check which machine has that tailnet address.",
         ],
     ),
@@ -90,14 +90,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "pair.throttled",
         "There were too many wrong passwords or PINs, so new attempts are blocked for a while. This stops guessing. The count survives a restart for PINs.",
         &[
-            "Wait for the time shown in the error, then try again.",
+            "Wait for the time shown in the error. Then try again.",
             NEW_PASSWORD,
             "If the PIN is forgotten, run `murmur pin reset`.",
         ],
     ),
     entry(
         "password.mismatch",
-        "The new password was typed differently the second time, so it was not used.",
+        "The two passwords that you typed are different, so murmur did not use them.",
         &["Run the command again."],
     ),
     entry(
@@ -110,7 +110,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "room.already_joined",
-        "This machine is in a room already, or in this very one. More than one has to be asked for.",
+        "This machine is in a room already, or in this very one. To be in one more, you must ask for it.",
         &[
             "Run `murmur status` to see the rooms of this machine.",
             "To switch instead, run `murmur leave` first. It deletes the room's data from this machine.",
@@ -136,7 +136,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "room.none_found",
-        "None of your other machines offered a room. Only online machines of the same tailnet user are asked, never tagged ones.",
+        "None of your other machines offered a room. murmur asks only online machines of the same tailnet user, and never tagged ones.",
         &[
             "Check that murmur runs on the other machine: `murmur status` there.",
             DOCTOR,
@@ -159,7 +159,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "room.removed",
         "Another machine removed this one from the room. It no longer receives anything.",
-        &["Run `murmur leave`, then `murmur join` to come back with a new key."],
+        &["Run `murmur leave`. Then run `murmur join` to come back with a new key."],
     ),
     entry(
         "name.invalid",
@@ -174,7 +174,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "machine.alone",
         "The room has only this machine.",
-        &["Run `murmur setup` on another machine and choose to join."],
+        &["Run `murmur setup` on another machine. Choose to join."],
     ),
     entry(
         "machine.is_this",
@@ -198,7 +198,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "agent.not_enabled",
-        "This Claude instance was not added to murmur. Agents take part only after someone enables them.",
+        "This Claude instance does not take part in murmur. Agents take part only after somebody enables them.",
         &["Run /murmur in that Claude session."],
     ),
     entry(
@@ -223,7 +223,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "approval.already_decided",
-        "The message was already allowed, denied or delivered, possibly from another screen. The first answer counts.",
+        "Somebody already answered this message, possibly on another screen, or murmur delivered it. The first answer counts.",
         &["Run `murmur history` to see the outcome."],
     ),
     entry(
@@ -268,12 +268,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "file.not_a_file",
-        "Only files and folders can be sent, not devices for example.",
+        "You can send only files and folders. A device, for example, is neither.",
         &["Check the path."],
     ),
     entry(
         "clipboard.interrupted",
-        "The files you wanted to paste did not all arrive, because the machine where you copied them went offline or the connection broke. What has arrived is kept.",
+        "The files you wanted to paste did not all arrive, because the connection to the machine where you copied them ended. murmur keeps what arrived.",
         &[
             "Bring that machine online. murmur then asks you whether to continue.",
             "Or continue yourself with `murmur paste --continue`.",
@@ -292,12 +292,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "clipboard.replaced",
-        "You pasted something newer before this had arrived. Only one paste goes on at a time.",
-        &["Nothing to do. What had arrived is kept for a while."],
+        "You pasted something newer before this arrived. Only one paste can run at a time.",
+        &["There is nothing to do. murmur keeps what arrived for some time."],
     ),
     entry(
         "clipboard.nothing_to_continue",
-        "No paste was interrupted, or it was given up.",
+        "There is no interrupted paste, or you gave it up.",
         &["Run `murmur paste` for what you copied last."],
     ),
     entry(
@@ -319,7 +319,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "file.unavailable",
         "The entry is here, but the file's contents are not, and no machine that has them is online.",
-        &["Turn on the machine that sent it, then try again."],
+        &["Turn on the machine that sent it. Then try again."],
     ),
     entry(
         "file.unusable",
@@ -340,7 +340,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "room.clock",
         "The clocks of two machines are more than a day apart, or the last change of the password or PIN lies in the future. The newest change wins, so with a wrong clock it is not clear which one that is, and murmur changes nothing.",
         &[
-            "Set the date and time automatically on both machines, then try again.",
+            "Set the date and time automatically on both machines. Then try again.",
             "If this machine is right and alone, turn on another machine of the room and try again.",
             "If one machine keeps showing a wrong time, remove it with `murmur machines remove <machine>`.",
         ],

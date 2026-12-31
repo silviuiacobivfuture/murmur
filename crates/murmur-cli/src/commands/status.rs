@@ -155,7 +155,7 @@ fn view(look: &Look, status: &Status) -> String {
     let asked = asked(look, status);
     if !asked.is_empty() {
         text += &format!("\n{asked}");
-        text += &look.hint("Look at it with `murmur requests`, then say yes or no.");
+        text += &look.hint("Look at it with `murmur requests`. Then say yes or no.");
     }
     if !status.role_requests.is_empty() {
         text += "\n";
@@ -163,7 +163,7 @@ fn view(look: &Look, status: &Status) -> String {
             let title = format!("? {}", requests::title(request));
             text += &format!("{}\n", look.paint(Tone::Move, &title));
         }
-        text += &look.hint("Look at it with `murmur requests`, then accept or refuse it.");
+        text += &look.hint("Look at it with `murmur requests`. Then accept or refuse it.");
     }
     if status.plane.is_some() && !status.tasks.is_empty() {
         text += &format!("\nTasks: {}\n", tasks::summary(&status.tasks));

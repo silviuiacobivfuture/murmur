@@ -19,7 +19,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "cli.declined",
         "You answered no to a confirmation, so murmur changed nothing.",
-        &["Run the command again if you want the change. In scripts, add --yes."],
+        &["If you want the change, run the command again. In scripts, add --yes."],
     ),
     entry(
         "cli.input",
@@ -45,7 +45,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "cli.terminal",
         "murmur asks for passwords without showing them, and this terminal does not let it read what you type.",
         &[
-            "Open a new terminal window and run the command there. To finish the setup: `murmur setup`.",
+            "Open a new terminal window. Run the command there. To finish the setup: `murmur setup`.",
         ],
     ),
     entry(
@@ -67,22 +67,22 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "daemon.busy",
         "The daemon serves 256 local programs at once, and that many are connected. Each open window, phone and waiting agent counts, so normally there are only a few.",
         &[
-            "Close what you do not need, then try again.",
+            "Close what you do not need. Then try again.",
             RESTART,
             REPORT,
         ],
     ),
     entry(
         "daemon.disconnected",
-        "The daemon stopped or restarted while a command was waiting for it. The request may or may not have been carried out.",
+        "The daemon stopped or restarted while a command was waiting for it. It is not known if the daemon did what you asked.",
         &[
-            "Check the result with `murmur history`, then try again if needed.",
+            "Check the result with `murmur history`. If it is not there, try again.",
             DOCTOR,
         ],
     ),
     entry(
         "daemon.internal",
-        "Something failed inside the daemon that should not have. This is a bug in murmur.",
+        "Something failed inside the daemon. This is a bug in murmur.",
         &[AGAIN, REPORT],
     ),
     entry(
@@ -126,7 +126,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "daemon.path_too_long",
-        "Programs on this computer talk to the daemon through a socket, and systems limit its path to about 100 characters. The folder it is in has a longer name.",
+        "Programs on this machine talk to the daemon through a socket, and systems limit its path to about 100 characters. The folder it is in has a longer name.",
         &[
             "Set MURMUR_SOCKET to a shorter path, where every murmur program gets it.",
             RESTART,
@@ -134,7 +134,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "daemon.not_yours",
-        "Programs on this computer talk to the daemon through a socket. It is in a folder that other users can write to, and one of them has put a folder or program of their own there. murmur stops, because it would send your password and PIN to that program.",
+        "Programs on this machine talk to the daemon through a socket. It is in a folder that other users can write to, and one of them has put a folder or program of their own there. murmur stops, because it would send your password and PIN to that program.",
         &[
             "Set MURMUR_SOCKET to a path in a folder of your own, such as ~/.murmur/daemon.sock, where every murmur program gets it.",
             RESTART,
@@ -157,10 +157,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "engine.overruled",
-        "The newest change wins on every machine. The present value claims to be from the end of time, so nothing can be newer. A machine with a broken clock set it.",
+        "The newest change wins on every machine. The present value has a date so far in the future that nothing can be newer. A machine with a broken clock set it.",
         &[
             "Find that machine: its clock is far in the future.",
-            "Remove it with `murmur machines remove <machine>`, then make the change again.",
+            "Remove it with `murmur machines remove <machine>`. Then make the change again.",
         ],
     ),
     entry(
@@ -198,17 +198,17 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "setup.install_failed",
-        "A step of installing Tailscale did not succeed, or you stopped it. What the step printed stands above the error.",
+        "A step of the Tailscale installation failed, or you stopped it. The output of the step is above the error.",
         &[
-            "On Arch Linux the list of packages may be old: run `sudo pacman -Syu`, then `murmur setup` again.",
-            "Install it yourself from https://tailscale.com/download, then run `murmur setup` again.",
+            "On Arch Linux the list of packages may be old. Run `sudo pacman -Syu`. Then run `murmur setup` again.",
+            "Install it yourself from https://tailscale.com/download. Then run `murmur setup` again.",
         ],
     ),
     entry(
         "setup.requirements",
         "Setup checks the machine before it changes anything. A required item is missing, so it stopped.",
         &[
-            "Follow the instruction next to each problem. Only Tailscale can be installed by setup itself, after you say yes in a terminal.",
+            "Follow the instruction next to each problem. Setup itself can install only Tailscale, after you say yes in a terminal.",
             "Run `murmur setup` again. It continues from there.",
         ],
     ),
@@ -226,7 +226,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "Compare the address with the one your other machines use: `tailscale debug prefs` shows it there as ControlURL.",
             "Open the address in a browser on this machine. A warning there means that its certificate is wrong.",
-            "Ask the person who runs the server whether it is up.",
+            "Ask the person who runs the server if it works.",
         ],
     ),
     entry(
@@ -259,7 +259,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "store.other_format",
-        "The data was written by a version of murmur that stores it in another form, usually a newer one that was then replaced by an older one. The data was not changed.",
+        "Another version of murmur wrote the data, in a form that this version cannot read. Usually an older version replaced a newer one. The data was not changed.",
         &[
             "Run `murmur update`.",
             "Otherwise run `murmur leave` and join the room again. Other machines still hold the shared history.",
@@ -290,14 +290,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "system.folder_blocked",
         "murmur cannot write to the folder where it keeps its history and keys.",
         &[
-            "Make yourself the owner of the folder and allow writing.",
+            "Make yourself the owner of the folder. Allow writing.",
             "Do not run murmur with sudo: it leaves files that you cannot open later.",
         ],
     ),
     entry(
         "system.low_space",
         "The disk has too little free space for history and received files.",
-        &["Free some space on that disk, then run the command again."],
+        &["Free some space on that disk. Then run the command again."],
     ),
     entry(
         "system.port_blocked",
@@ -308,7 +308,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "system.port_taken",
         "Other machines connect to murmur on a fixed UDP port, and another program is using it.",
         &[
-            "Find that program with the command shown by `murmur doctor`, and stop it.",
+            "`murmur doctor` shows a command that finds that program. Stop the program.",
             "If it is another murmur, run `murmur service restart`.",
         ],
     ),

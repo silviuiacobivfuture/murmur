@@ -167,8 +167,7 @@ impl Diagnostic for AgentError {
             Self::Core(error) => return error.fix(),
             Self::Refused(refused) | Self::Form { refused, .. } => return refused.fix(),
             Self::NotTyped => {
-                "type the command again; if it repeats, run `murmur plugin install` and start a new \
-                 Claude session"
+                "type the command again; if that does not help, run `murmur plugin install` and start a new Claude session"
             }
             Self::NoInstance => "ask the Human to run /murmur in this Claude instance",
             Self::Timeout => "check the result with `murmur history` before trying again",

@@ -26,7 +26,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "update.address",
-        "Releases are only downloaded over HTTPS. The configured address, or one the server redirected to, is something else.",
+        "murmur downloads releases only over HTTPS. The configured address, or one the server redirected to, is something else.",
         &["Use an address that starts with https://.", REPORT],
     ),
     entry(
@@ -44,18 +44,18 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "update.busy",
-        "Another update or rollback is running. Two at once could mix up the versions.",
-        &["Wait for it to finish, then run `murmur --version`."],
+        "Another update or rollback is running. Two at once could damage the installation.",
+        &["Wait for it to finish. Then run `murmur --version`."],
     ),
     entry(
         "update.checksum",
-        "The downloaded file is not the one that was signed. Usually the download was damaged. It was not unpacked or run.",
+        "The downloaded file is not the one that was signed. Usually the download is damaged. murmur did not unpack or run it.",
         &[AGAIN, REPORT],
     ),
     entry(
         "update.disk_full",
         "There is not enough space for the new version. The installed one is unchanged.",
-        &["Free some space, then run the command again."],
+        &["Free some space. Then run the command again."],
     ),
     entry(
         "update.downgrade",
@@ -69,13 +69,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "update.download",
         "A file of the release could not be fetched. Nothing was changed.",
         &[
-            "Check the internet connection, then try again.",
+            "Check the internet connection. Then try again.",
             "If you use a proxy, check that HTTPS_PROXY is set.",
         ],
     ),
     entry(
         "update.start",
-        "A daemon was asked to update, but could not start the update. The error names the reason.",
+        "A daemon got the order to update, but could not start the update. The error names the reason.",
         &["Run `murmur update` in a terminal on that machine."],
     ),
     entry(
@@ -85,16 +85,16 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "agent.not_restartable",
-        "Nothing can restart a program in somebody's terminal from outside, so murmur has to be the one that starts Claude.",
+        "murmur can restart only a Claude that it started itself.",
         &[
             "Start agents with `murmur claude` instead of `claude`. It takes the same options.",
-            "To move a running one, end it and use `murmur claude --continue` in the same folder.",
+            "If one runs already, end it. Then run `murmur claude --continue` in the same folder.",
         ],
     ),
     entry(
         "update.io",
         "A file in the program's folder could not be read or written. The error names it and the reason.",
-        &["Check the folder and the disk, then try again."],
+        &["Check the folder and the disk. Then try again."],
     ),
     entry(
         "update.malformed",

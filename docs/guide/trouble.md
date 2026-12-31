@@ -69,7 +69,7 @@ alone in its room. Keep one room, here with the name `home`. On the computer tha
 
 1. Run `murmur join home` and type the password of `home`.
 2. If you do not need the other room any more, here `spare`, run `murmur --room spare leave`.
-   **This deletes the history of that room on this computer.**
+   **This deletes the history of that room on this machine.**
 
 ## Tailscale is missing or not logged in
 

@@ -295,7 +295,7 @@ impl Diagnostic for Refused {
             Self::TaskPrivate(_) => "everybody in the project can read it in Plane",
             Self::PlaneNotConnected => "tasks are kept in Plane, and murmur has no key for one",
             Self::PlaneProject(_) => "agents only reach projects that the Human gave to one of them",
-            Self::PlaneNoKey => "only the main machine and those that stand in for it ask Plane, and another machine gives them the key only once the Human says so there",
+            Self::PlaneNoKey => "only the main machine and those that stand in for it ask Plane; another machine gives them the key only after the Human allows it there",
             Self::PlaneState { .. } => {
                 "a task has the same state in Plane as here, so nothing was changed"
             }

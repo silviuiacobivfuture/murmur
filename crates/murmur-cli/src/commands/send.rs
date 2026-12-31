@@ -179,7 +179,7 @@ fn line(env: &Env, sent: &Sent, away: bool, until: Option<String>) -> String {
         }
         Delivery::Received => "the agent reads it on its next turn".into(),
         Delivery::Ready => "the agent is being woken".into(),
-        Delivery::AwaitingApproval => format!("someone must allow it on {machine}"),
+        Delivery::AwaitingApproval => format!("somebody must allow it on {machine}"),
         Delivery::Delivered => "the agent has it".into(),
         Delivery::Rejected => "its receive policy blocks messages".into(),
         Delivery::Expired => "it was not delivered in time".into(),

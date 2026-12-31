@@ -153,8 +153,7 @@ async fn add(
     }
     if is_asleep {
         env.note(
-            "A Claude session that was open already gets messages from its next prompt on, so \
-             type something in each of them once.",
+            "If a Claude session was open already, it gets messages from its next prompt on. Type something in each of them once.",
         );
     }
     Ok(())

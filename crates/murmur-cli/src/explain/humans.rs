@@ -21,13 +21,13 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "invite.invalid",
         "An invitation is one long word that begins with murmur-. A letter is wrong or missing.",
-        &["Copy all of it again, and paste it when `murmur accept` asks for it."],
+        &["Copy all of it again. When `murmur accept` asks for it, paste it."],
     ),
     entry(
         "invite.joins_inviter",
         "This invitation is for another machine of the person who made it. They could then read its messages and decide for its agents.",
         &[
-            "If you made it yourself, run `murmur accept` and confirm that.",
+            "If you made it yourself, run `murmur accept`. Confirm that there.",
             "If somebody else sent it, ask them to run `murmur invite` with your name.",
         ],
     ),
@@ -47,12 +47,12 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "invite.password_needed",
         "Only the Human knows the room password. So no agent can let somebody in.",
-        &["Run `murmur invite <name>` in a terminal, and type the password there."],
+        &["Run `murmur invite <name>` in a terminal. Type the password there."],
     ),
     entry(
         "invite.pin_needed",
         "In a room that you were invited to you have no password. The PIN shows that it is you, and not an agent, who adds a machine.",
-        &["Run `murmur pin set`, then `murmur invite` again."],
+        &["Run `murmur pin set`. Then run `murmur invite` again."],
     ),
     entry(
         "invite.too_many",
@@ -77,7 +77,7 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "web.elsewhere",
         "All rooms of a machine share one web page. It is protected by the PIN of the room that it belongs to.",
-        &["Choose that room, enter its PIN, then do it again."],
+        &["Choose that room. Enter its PIN. Then do it again."],
     ),
     entry(
         "web.pair_there",
@@ -90,7 +90,7 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "web.first_pin",
         "In a room that you were invited to, the first PIN cannot be set on the page. A lost phone could otherwise bring machines into the room in your name.",
-        &["On the computer, run `murmur pin set`. With several rooms, add --room and the name."],
+        &["On the machine, run `murmur pin set`. With several rooms, add --room and the name."],
     ),
     entry(
         "human.name_taken",
