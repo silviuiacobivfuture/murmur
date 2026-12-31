@@ -1,11 +1,14 @@
 //! `murmur tasks`: what is to do, kept in Plane, and the Human's part in it.
 
 mod act;
+mod flow;
 mod possible;
 mod show;
 mod write;
 
-use murmur_proto::{ProjectInfo, Reply, Request, Status, Task, TaskAsk, TaskInfo, TaskList};
+use murmur_proto::{
+    Failure, ProjectInfo, Reply, Request, Status, Task, TaskAsk, TaskInfo, TaskList,
+};
 
 pub use act::answer;
 pub use show::{card, question, wish};
@@ -37,6 +40,7 @@ pub async fn run(env: &mut Env, command: Option<Tasks>) -> Outcome {
             env.print(&text)?;
             Ok(exit::OK)
         }
+        Tasks::Flow { project } => flow::run(env, project).await,
         Tasks::Refresh => {
             let mut daemon = Daemon::connect(env).await?;
             let ask = Request::Task(TaskAsk::Refresh);
@@ -94,6 +98,19 @@ const NO_PROJECT: &str = "No agent has a project yet. Choose one with `murmur ro
 const NONE: &str = "No open tasks. Write what you want to have with `murmur tasks new`. The lead \
                     gives it to an agent.";
 
+/// Says why there are no tasks, or why they may be old. `at` is when Plane last
+/// answered, if that is known.
+fn warn(env: &mut Env, problem: &Failure, at: Option<u64>) {
+    if problem.code.starts_with("plane.") {
+        let old = match at {
+            Some(at) => format!("This is from {}.", env.look().time(at)),
+            None => "This list may be old.".into(),
+        };
+        env.note(&format!("Plane does not answer. {old}"));
+    }
+    env.warn(problem);
+}
+
 /// Why there can be none, if that is so.
 fn off(status: &Status) -> Option<&'static str> {
     if status.room.is_none() {
@@ -138,10 +155,7 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         return Ok(exit::OK);
     }
     if let Some(problem) = &list.problem {
-        if problem.code.starts_with("plane.") {
-            env.note("Plane does not answer. This list may be old.");
-        }
-        env.warn(problem);
+        warn(env, problem, None);
     }
     let look = env.look();
     let is_filtered = filter.project.is_some() || filter.state.is_some();

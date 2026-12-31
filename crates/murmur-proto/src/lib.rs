@@ -13,6 +13,7 @@ mod dialog;
 mod disk;
 mod event;
 mod facts;
+mod flow;
 mod guide;
 mod holds;
 mod inbox;
@@ -66,6 +67,10 @@ pub use event::{
     Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
+pub use flow::{
+    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
+    MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+};
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,

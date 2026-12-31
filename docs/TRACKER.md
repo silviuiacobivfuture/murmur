@@ -218,6 +218,8 @@ Asked on 2026-12-26.
 | 171 | Copy and paste keys that are easy to trust and to debug | Done | Reported on 2026-12-31. For the version after 0.6.0. Each press says what it did or why it failed. `murmur hotkeys test` shows which keys arrive. `murmur doctor` and `murmur fix` check the keys, and the guide has a section "Copy and paste do nothing". An update adds the usual keys beside Super+Alt+Shift by itself, and says what it changed |
 | 172 | A guided setup of machines, rooms and agents, for people who are not technical | Done | For the version after 0.6.0. One list, "Set up your room", worked out from the real state. The same words on Home in the window and on the page, and with `murmur setup` |
 | 184 | Machines tell all about themselves: what they are, how busy they are, and what fills their disks, with warnings | In progress | For the version after 0.6.0. Asked for on 2026-12-31. The daemon, the page's `/api/about` and the terminal have it: `murmur machines show`, `disk` and `warnings`. The screens with gauges and charts are missing. Not yet tried on a real Mac or Windows machine. It deletes nothing; a clean-up is only proposed |
+| 189 | See the way of work of each Plane project: stages, whose turn it is, what waits for the Human, and what is stuck | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The facts and `murmur tasks flow` are there. The picture in the window and on the page is missing |
+| 190 | A more mature way of work | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The facts name the checks that are on. New checks, goals and the setting for each project are missing |
 
 ## Waiting for a look on real machines
 

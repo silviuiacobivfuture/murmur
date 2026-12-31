@@ -33,7 +33,9 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
     let find = |typed: &str| key(&status, typed);
     let done = match command {
         // Handled before, since they decide nothing.
-        Tasks::List(_) | Tasks::Show { .. } | Tasks::Refresh => Err(CliError::UnexpectedReply),
+        Tasks::List(_) | Tasks::Show { .. } | Tasks::Flow { .. } | Tasks::Refresh => {
+            Err(CliError::UnexpectedReply)
+        }
         Tasks::New {
             title,
             draft,

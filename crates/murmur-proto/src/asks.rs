@@ -90,6 +90,12 @@ pub enum TaskAsk {
     },
     /// Asks Plane now.
     Refresh,
+    /// The way of work of each project, for a picture of it. `Reply::Flows`.
+    Flow {
+        /// The key of a project. `None` for all.
+        #[serde(default)]
+        project: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

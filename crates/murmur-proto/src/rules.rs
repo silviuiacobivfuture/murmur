@@ -204,7 +204,7 @@ impl ChangeAsk {
 impl TaskAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::List { .. } | Self::Show { .. } | Self::Refresh => OPEN,
+            Self::List { .. } | Self::Show { .. } | Self::Refresh | Self::Flow { .. } => OPEN,
             Self::Act {
                 from: Sender::User, ..
             } => PIN.waits(),

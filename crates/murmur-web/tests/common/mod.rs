@@ -13,6 +13,7 @@ pub mod machines;
 pub mod managed;
 pub mod nets;
 pub mod people;
+mod phones;
 pub mod router;
 pub mod steering;
 pub mod twins;
@@ -29,7 +30,8 @@ use murmur_proto::{
     Activity, DefaultsAsk, Delivery, EntryId, Failure, Reply, Request, Scope, Secret, Sent, Status,
     Storage,
 };
-use murmur_web::{Book, Config, Phone, PhoneStore, Phones, Server};
+use murmur_web::{Book, Config, Phones, Server};
+pub use phones::Memory;
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
@@ -344,19 +346,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
     }
     Reply::Done
-}
-
-#[derive(Default, Clone)]
-pub struct Memory(pub Arc<Mutex<Vec<Phone>>>);
-
-impl PhoneStore for Memory {
-    fn load(&self) -> Result<Vec<Phone>, String> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    fn save(&self, phones: &[Phone]) -> Result<(), String> {
-        *self.0.lock().unwrap() = phones.to_vec();
-        Ok(())
-    }
 }
 
 /// A server on a free local port, with its own daemon and folder.

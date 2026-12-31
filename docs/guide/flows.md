@@ -485,6 +485,17 @@ murmur tasks refresh
 The task goes from To do to In work, then to Review and Done. `edit` writes it again, and `refresh`
 looks in Plane at once.
 
+### See how the work of a project goes
+
+I want to see where each task is, so that I know what is stuck and what waits for me.
+
+```
+murmur tasks flow
+murmur tasks flow SHOP
+```
+
+It shows the stages, whose turn it is, and what does not go on.
+
 ### Allow a task that somebody else wrote
 
 I want to read a task from others first, so that nobody else controls my agents.

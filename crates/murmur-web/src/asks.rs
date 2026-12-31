@@ -79,6 +79,7 @@ pub(crate) async fn handle(
         | Reply::Why(_)
         | Reply::Tasks(_)
         | Reply::Task(_)
+        | Reply::Flows(_)
         | Reply::PlaneCheck(_)
         | Reply::PlaneProjects { .. }
         | Reply::Templates { .. }

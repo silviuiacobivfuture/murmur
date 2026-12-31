@@ -8,12 +8,14 @@
 //! - `unmet`: what Plane did not take, for whoever did it.
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
+//! - `flow`: the way of work of each project, for a picture.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
 //! of a task to be the same everywhere.
 
 mod around;
 pub(crate) mod chosen;
+mod flow;
 mod give;
 mod lead;
 mod tell;
@@ -34,6 +36,7 @@ use murmur_core::{Label, MachineId};
 use murmur_proto::{Facts, Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
 
 pub(crate) use self::{
+    flow::flows,
     give::{act, agent_ref},
     tell::{News, has_news, news},
     watch::run,

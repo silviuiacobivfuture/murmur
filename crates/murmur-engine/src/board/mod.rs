@@ -11,6 +11,7 @@
 
 mod acts;
 mod checks;
+mod flow;
 mod notes;
 mod people;
 mod refusals;
@@ -28,14 +29,15 @@ use murmur_proto::{
     EntryId, PlaneInfo, ProjectRef, Refused, SharedTasks, TaskAct, TaskEntry, TaskId,
 };
 
-use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{
+    flow::{FlowRoom, LEAD_AWAY, flow},
     refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
     telling::Telling,
     text::{task_text, text_mark},
 };
+use self::{people::People, state::Fate, view::KEEP_MILLIS};
 use crate::{Engine, members::Moment};
 
 /// What the machine that asks Plane said about an act: the task it made, and why
