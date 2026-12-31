@@ -163,7 +163,7 @@ fn scroll(
         list.sign = Some(sign);
         list.lines = make(app, who);
     }
-    let width = ui.available_width() - 6.0;
+    let width = (ui.available_width() - 6.0).max(0.0);
     if (list.width - width).abs() > 0.5 {
         list.width = width;
         list.heights.clear();

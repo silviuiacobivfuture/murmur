@@ -54,14 +54,14 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         TaskWish::Refused => (Act::PutAway, None),
     };
     let refusal = board::refusal(task);
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
             kit::icon(ui, icons::CHECK_SQUARE, theme::ICON_CARD, Tone::Warn);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                let words = RichText::new(title(task, wish)).font(theme::bold(theme::BODY));
+                let words = RichText::new(title(task, wish)).font(kit::strong(ui));
                 ui.add(Label::new(words).wrap());
                 let time = text::when(task.since, text::now());
                 kit::faint(ui, format!("{} · {time}", task.key));

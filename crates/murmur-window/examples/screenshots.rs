@@ -149,7 +149,7 @@ fn rooms(shots: &Shots) {
     shots.save(&mut stage, "rooms-message-of-bob");
     for (size, name) in [((1120.0, 1900.0), "rooms"), (SMALL, "rooms-small")] {
         let mut stage = open(Some(people::shared()), size);
-        stage.ctrl(Key::Num6);
+        stage.ctrl(Key::Num8);
         shots.save(&mut stage, &format!("{name}-settings"));
         for (button, dialog) in [
             ("Invite somebody", "invite"),
@@ -164,7 +164,7 @@ fn rooms(shots: &Shots) {
         }
     }
     let mut stage = open(Some(people::shared()), (1120.0, 1900.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     stage.click("Invite somebody");
     stage.write("erin");
     stage.key(Key::Tab);
@@ -183,7 +183,7 @@ fn nets(shots: &Shots) {
     let mut state = data::busy();
     state.status.net = Some("home".parse().unwrap());
     let mut stage = open(Some(state), (1120.0, 1500.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     shots.save(&mut stage, "nets-settings");
     stage.click("Switch this machine to home");
     shots.save(&mut stage, "nets-switch");
@@ -214,7 +214,7 @@ fn views(shots: &Shots) {
     shots.save(&mut stage, "09-conversation-group-draft");
     stage.key(Key::Enter);
     shots.save(&mut stage, "10-conversation-group-sent");
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     stage.ctrl(Key::F);
     stage.write("service-7 ");
     std::thread::sleep(Duration::from_millis(300));
@@ -246,7 +246,7 @@ fn dialogs(shots: &Shots) {
     stage.reach("New room");
     shots.save(&mut stage, "22-new-room");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     // Only what can be seen can be clicked.
     let pair = stage.window.get_by_label("Pair a phone");
     pair.scroll_to_me();
@@ -255,10 +255,12 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.click("Rename");
+    stage.view("Machines");
+    stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
-    stage.click("Remove api-refactor@desk from the room");
+    stage.about("api-refactor@desk");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num4);
@@ -369,10 +371,10 @@ fn pictures(shots: &Shots) {
     let clip = data::item(data::LAPTOP, "laptop", 990, 60_000, clip);
     state.history.insert(0, clip);
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num7);
     shots.save(&mut stage, "pictures-clipboard");
     let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num8);
     shots.save(&mut stage, "pictures-settings");
     stage.click("Change the limits for Files");
     shots.save(&mut stage, "pictures-limits");

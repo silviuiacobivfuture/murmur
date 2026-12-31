@@ -10,9 +10,9 @@ use super::{fleet, joining};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button, icon_button_if, row},
+    kit::{self, Button, Row, row},
     look, model, names,
-    overlays::{Overlay, finder::Finder, rename::Rename},
+    overlays::{Overlay, finder::Finder},
     people, text,
     theme::{self, Actor, Palette, Tone},
 };
@@ -39,14 +39,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         text::plural(agents.len() as u64, "agent", "agents"),
         text::plural(status.machines.len() as u64, "machine", "machines"),
     );
-    let small = theme::is_small(ui);
+    let small = theme::is_narrow(ui.ctx());
     super::header(app, ui, "Agents", &about, |app, ui| {
         new_message(app, ui, small);
     });
-    // Who never used tasks finds them in the settings.
-    if status.plane.is_some() {
-        super::parts(app, ui, false);
-    }
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -58,7 +54,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// The button is the same wherever a message can be started.
 pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
-    let write = Button::new("New message").icon(icons::PLUS).primary();
+    let write = Button::new("New message").icon(icons::CHAT_TEXT);
     let write = match icon_only {
         true => write.icon_only().tip("New message (N)"),
         false => write.tip("N"),
@@ -70,7 +66,7 @@ pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
 
 /// Fills the columns evenly: each card goes to the shortest one.
 fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
-    let gap = 16.0;
+    let gap = 32.0;
     let width = ui.available_width();
     let count = ((width + gap) / (COLUMN + gap)).floor().clamp(1.0, 3.0);
     let column = (width - gap * (count - 1.0)) / count;
@@ -89,9 +85,9 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         );
         let used = ui.scope_builder(
             UiBuilder::new().id_salt(machine.id.0).max_rect(place),
-            |ui| kit::card_of_rows(ui, |ui| card(app, ui, machine)),
+            |ui| kit::block(ui, |ui| card(app, ui, machine)),
         );
-        bottoms[shortest] = used.response.rect.bottom() + gap;
+        bottoms[shortest] = used.response.rect.bottom() + 16.0;
     }
     let bottom = bottoms.into_iter().fold(top.y, f32::max);
     ui.expand_to_include_rect(Rect::from_min_max(
@@ -106,16 +102,11 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
-            match machine.online {
-                true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
-            };
-            people::badge(ui, machine);
-            if !machine.is_foreign
-                && icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked()
-            {
-                app.overlay = Some(Overlay::Rename(Rename::new(machine)));
+            // Its name is changed in Machines.
+            if !machine.online {
+                kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain);
             }
+            people::badge(ui, machine);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str()).on_hover_text(machine.name.as_str());
             });
@@ -125,14 +116,12 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     kit::faint(ui, facts(machine));
     ui.add_space(12.0);
     if machine.agents.is_empty() {
-        kit::divider(ui);
         ui.add_space(12.0);
         kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
     }
     for agent in &machine.agents {
-        kit::divider(ui);
         ui.add_space(4.0);
-        with_pencil(app, ui, machine, agent);
+        agent_row(app, ui, machine, agent);
         ui.add_space(4.0);
     }
 }
@@ -141,34 +130,6 @@ fn row_height(machine: &MachineInfo, agent: &AgentInfo) -> f32 {
     match fleet::subagents(machine, agent) {
         Some(_) => 94.0,
         None => 76.0,
-    }
-}
-
-/// The line of an agent, and the button for its name at the end.
-fn with_pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    if machine.is_foreign {
-        return agent_row(app, ui, machine, agent);
-    }
-    kit::line(ui, row_height(machine, agent), |ui| {
-        kit::right(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = kit::PADDING;
-            pencil(app, ui, machine, agent);
-            let place = ui.available_rect_before_wrap();
-            let down = Layout::top_down(Align::Min);
-            ui.scope_builder(UiBuilder::new().max_rect(place).layout(down), |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                agent_row(app, ui, machine, agent);
-            });
-        });
-    });
-}
-
-/// Gives an agent another name.
-pub fn pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    let name = format!("Rename {}", names::address(machine, agent));
-    let blocked = app.model.blocked();
-    if icon_button_if(ui, icons::PENCIL_SIMPLE, &name, blocked).clicked() {
-        app.overlay = Some(Overlay::Rename(Rename::agent(machine, agent)));
     }
 }
 
@@ -296,7 +257,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
 /// Only work stands out, since being idle needs nobody.
 fn quiet(tone: Tone) -> Tone {
     match tone {
-        Tone::Accent => Tone::Accent,
+        Tone::Agent => Tone::Agent,
         _ => Tone::Plain,
     }
 }

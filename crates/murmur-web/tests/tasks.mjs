@@ -89,6 +89,7 @@ answers.history = () => [200, []];
 // The screens that few people open come later.
 assert.match(drawn("lateView(extra, 'plane')").text, /Opening|not loaded/);
 vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, readPlane, setup, planePage, actsOf, TASK_ACTS }; })()`, context);
+vm.runInContext(`(() => { ${text(listed('src/machines.rs'))} })()`, context);
 const { inside } = context;
 
 // Off until Plane is connected, and then until the room has tasks.
@@ -317,7 +318,8 @@ const tell = (more = {}) => {
 show({ tasks: all });
 tell();
 assert.equal(run('blocking()[0].what.kind'), 'versions');
-assert.match(drawn('versionsBar()').text, /Different versions: 3 machines need 0\.4\.0/);
+run("state.view = 'Agents'; notices.problems = []");
+assert.match(drawn('topLine()').text, /Different versions: 3 machines need 0\.4\.0/);
 const card = drawn('waitingCard(blocking()[0])');
 assert.match(card.text, /desk0\.4\.0This machine · OnlineNewest.*laptop0\.3\.0.*3 things wait until laptop has 0\.4\.0.*studio0\.1\.1 or older.*Away for/);
 press(card, 'Update all to 0.4.0');
@@ -327,7 +329,9 @@ await settled();
 assert.ok(!find(card, 'Ask Ann to update box').attributes['aria-disabled']);
 tell({ later: true });
 assert.equal(run('blocking().length'), 1, 'it does not wait for the Human any more');
-assert.match(drawn('updatesPart()').text, /Different versions.*Show/);
+assert.match(drawn('updatesPart()').text, /Different versions/);
+press(drawn('updatesPart()'), 'Different versions: 3 machines need 0.4.0');
+assert.match(drawn('updatesPart()').text, /Update all to 0\.4\.0/);
 tell({ running: true, machines: [versions.machines[0], { ...versions.machines[1], update: 'running' }, versions.machines[2]] });
 assert.match(drawn('runningPart()').text, /laptop.*Updating.*Its agents keep running.*studio.*When it is back/);
 // A message that waits because of it says so, and one between equals does not.
@@ -346,7 +350,7 @@ press(notice, 'Install everywhere');
 press(notice, 'Skip this version');
 assert.deepEqual(sent(), [['update', { machines: [] }], ['asks/updates', { ask: 'answer', version: '0.4.1', answer: 'skip' }]]);
 await settled();
-const settings = drawn('lookSettings()');
+const settings = drawn('machinesScript.made.machinesView()');
 const [off] = settings.all.filter(({ nodeName, text: name }) => nodeName === 'button' && name === 'Off');
 off.onclick();
 assert.deepEqual(sent(), [['asks/updates', { ask: 'look', enabled: false }]]);

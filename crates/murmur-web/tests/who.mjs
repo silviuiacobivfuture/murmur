@@ -35,7 +35,7 @@ const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(pa
 vm.runInContext(listed.slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
-for (const file of ['more', 'inside']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+for (const file of ['more', 'inside', 'machines']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const draw = (code) => run(`h('div', null, ${code})`);
 
 const policy = { policy: 'ask', source: 'default' };
@@ -86,7 +86,7 @@ says("composer('api@laptop')", 'Write to api@laptop');
 says("conversation('api@laptop')", 'api@laptop');
 says('roomScript.made.roomPage()', 'api@desk', 'api@laptop', 'Include api@laptop');
 says("roomScript.made.aboutView('api@laptop')", 'Roles of api@laptop');
-says('statusLine()', 'Served by desk');
+says('navigation()', 'Served by desk');
 
 // One machine has nothing to tell apart.
 show([both[0]]);

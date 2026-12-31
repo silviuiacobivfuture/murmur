@@ -3,12 +3,11 @@
 function humanSettings({ humans, invitations, pin_set: pinSet }) {
   const own = humans.find((human) => human.is_you);
   const isOwner = !own || own.is_owner;
-  const divided = (key, content) => [content, h('div', { key: `line ${key}`, class: 'divider' })];
   // Otherwise an agent that runs commands could invite a machine as the Human.
   const noPin = pinSet ? null : `Only on ${thisMachine()}: run \`murmur pin set\` there first`;
-  return card({ key: 'humans' },
-    humans.map((human, index) => divided(`human ${index}`, humanLine(human, isOwner, index))),
-    invitations.map((invitation, index) => divided(`invitation ${index}`, invitationLine(invitation, index))),
+  return block({ key: 'humans' },
+    humans.map((human, index) => humanLine(human, isOwner, index)),
+    invitations.map((invitation, index) => invitationLine(invitation, index)),
     isOwner
       ? [line(button('Invite somebody', () => openWithPin(inviteHuman(own && own.name)), { icon: 'USER_PLUS', blocked: blocked() })),
         note('They take part with their own machines and agents and decide about those themselves. To add a machine of your own, run `murmur setup` on it.')]

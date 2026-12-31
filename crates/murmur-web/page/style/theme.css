@@ -8,29 +8,30 @@
 }
 
 :root {
-  --page: #131418; --side: #0d0e11; --card: #1a1c21; --raised: #25282f;
-  --chosen: #2b2f38; --edge: #282b33; --border: #757b88; --text: #eceef2; --soft: #b3b8c3; --faint: #989eab;
+  --page: #131418; --side: #0f1013; --card: #1c1e24; --raised: #262930;
+  --chosen: #2b2f38; --edge: #282b33; --border: #757b88; --text: #eceef2; --soft: #b3b8c3; --tool: #b3b8c3; --faint: #989eab;
   --accent: #82aaf5; --on-accent: #0f1420; --good: #7ccb97; --warn: #f0b254; --bad: #f58a8f;
-  --human: #82aaf5; --agent: #5fc9c4; --peer: #c3a0f5; --guest: #f09ac8; --tool: #b3b8c3; --takeover: #d3ee6a; --update: #62cbea;
-  --ink: #e9ebf0; --on-ink: #15171b;
+  --human: #82aaf5; --agent: #5fc9c4; --guest: #f09ac8; --ink: #e9ebf0; --on-ink: #15171b;
   --dim: rgb(0 0 0 / 60%); --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 45%);
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --page: #f7f7f9; --side: #eeeff2; --card: #ffffff; --raised: #eeeff3;
-  --chosen: #e3e6ec; --edge: #dfe1e7; --border: #7b818d; --text: #16181d; --soft: #474d59; --faint: #5b626f;
+  --page: #f7f7f9; --side: #f0f1f4; --card: #ffffff; --raised: #eceef2;
+  --chosen: #e3e6ec; --edge: #dfe1e7; --border: #7b818d; --text: #16181d; --soft: #474d59; --tool: #474d59; --faint: #5b626f;
   --accent: #2a5cc9; --on-accent: #ffffff; --good: #1d6f42; --warn: #8a4b00; --bad: #b3263a;
-  --human: #2a5cc9; --agent: #0b6b68; --peer: #6f3fb8; --guest: #a32a6d; --tool: #474d59; --takeover: #4f6b00; --update: #0a6379;
-  --ink: #1b1e25; --on-ink: #ffffff;
+  --human: #2a5cc9; --agent: #0b6b68; --guest: #a32a6d; --ink: #1b1e25; --on-ink: #ffffff;
   --dim: rgb(20 23 30 / 32%); --shadow: 0 1px 2px rgb(20 23 30 / 10%), 0 12px 32px rgb(20 23 30 / 16%);
   color-scheme: light;
 }
+
+/* Space between things, and how round a tone, a code and a sheet are. */
+:root { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --r1: 10px; --r2: 16px; --r3: 24px; }
 
 /* Everything is inside one frame of this width, in the middle of what is right
    of the navigation. `--pad` is the room beside it. Lists scroll at the edge of
    the screen, so `--bar`, the width of a scroll bar (see start.js), is a part of
    that room. shell.js knows the same numbers. */
-:root { --nav: 208px; --frame: 1360px; --bar: 0px; --pad: max(24px, (100vw - var(--nav) - var(--frame)) / 2); }
+:root { --nav: 224px; --frame: 1360px; --bar: 0px; --pad: max(32px, (100vw - var(--nav) - var(--frame)) / 2); }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
@@ -38,7 +39,7 @@
 html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   height: 100dvh; overflow: hidden; background: var(--page); color: var(--text);
-  font: 410 14px/1.45 Sans, system-ui, sans-serif;
+  font: 410 1rem/1.4 Sans, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 button, input, textarea { font: inherit; color: inherit; background: none; border: 0; }
@@ -47,31 +48,31 @@ h1, h2, h3 { font: inherit; }
 dd, dt { display: block; }
 ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 ::placeholder { color: var(--faint); opacity: 1; }
-* { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--chosen) transparent; }
 
 /* Tones, for icons and words. */
 .plain, .soft { color: var(--soft); }
-.faint { color: var(--faint); font-size: 12.5px; }
+.faint { color: var(--faint); font-size: .8125rem; line-height: 1.35; }
 .accent { color: var(--accent); }
 .good { color: var(--good); }
 .warn { color: var(--warn); }
 .bad { color: var(--bad); }
-.takeover { color: var(--takeover); }
 
 /* Who did something. Not the same as a tone, which says how it is going. A
    subagent has the colour of its agent, and what failed that of `bad`. */
 .human { color: var(--human); }
 .agent { color: var(--agent); }
-.peer { color: var(--peer); }
+.peer { color: var(--soft); }
 .guest { color: var(--guest); }
 .tool { color: var(--tool); }
 
-.small { font-size: 12.5px; }
-.medium { font-weight: 520; }
-.strong, .heading, .title, .overlay-title, .name { font-weight: 630; }
-.heading { font-size: 15px; }
-.title { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; }
-.overlay-title, .name { font-size: 16px; line-height: 1.35; }
+.small { font-size: .8125rem; line-height: 1.35; }
+.medium { font-weight: 580; }
+.small.medium { font-weight: 520; }
+.strong, .name { font-weight: 600; }
+.heading { font-size: 1.0625rem; font-weight: 630; line-height: 1.35; }
+.title { font-size: 1.625rem; font-weight: 660; line-height: 1.2; letter-spacing: -.01em; }
+.overlay-title { font-size: 1.3125rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .note { color: var(--soft); overflow-wrap: anywhere; }

@@ -3,7 +3,7 @@
 // to a place in another one.
 
 // From this width on there are two columns.
-const BESIDE = 900;
+const BESIDE = 860;
 // Cards and answers that are shown at first. On a phone the rooms would
 // otherwise be far below.
 const firstCards = () => (isPhone() ? 3 : 5);
@@ -29,17 +29,15 @@ function homeView() {
   };
   const isWide = viewWidth() >= BESIDE;
   return [
-    header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
+    header(isNarrow() ? roomChoice() : 'Home', about.filter(Boolean).join(', '), newMessage(isNarrow())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
         h('div', { class: 'column grow' }, all.waiting, all.look, all.answers, all.tasks, all.quiet), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.next, all.waiting, all.look, all.answers, all.tasks, all.rooms, all.quiet),
+      : column('home', WIDEST, all.waiting, all.look, all.answers, all.next, all.tasks, all.rooms, all.quiet),
   ];
 }
 
 const atLeast = (number) => `${number}${inbox.more ? '+' : ''}`;
-const homePart = (key, title, action, ...kids) => h('section', { key, class: 'home-part' },
-  h('div', { class: 'line part' }, grow(heading(title)), action), ...kids);
 const moreButton = (left, more) => left > 0 && button(`Show ${left} more`, more, { key: 'more' });
 
 // Names the room of something, if there are several.
@@ -58,46 +56,46 @@ function whoWaits({ kind, item, change }) {
   return kind === 'dialog' ? dialogFrom(item) : null;
 }
 
-// A card, whose it is, and the way to what the agent did before it asked. The keys
-// act on the card that is marked.
-function waitsView(entry, first) {
+// What waits, whose it is, and the way to what the agent did before it asked. The
+// keys act on the one that is marked. Only in the first the main button is filled
+// and the names are strong.
+function waitsView(entry, first, isTop) {
   const { room, room_name: name, what } = entry;
   const who = whoWaits(what);
   const made = waitingCard(entry, first);
   const whose = whoseRoom(room, name);
-  if (made && who) {
-    // There is room beside the buttons of most cards.
-    const isBeside = what.kind === 'approval' || (isPermission(entry) && !isPhone());
-    made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ room, view: 'Work', who }), {
-      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${nameIn(who, room)}`, tip: 'V',
-    })));
-  }
+  // A message has it beside its answers.
+  if (made && who && !(what.kind === 'approval' && !givenAnswer(idOf(what.item.id)))) made.append(h('div', { key: 'its work', class: 'its-work' }, itsWork(room, who)));
   return h('div', {
-    key: keyOf(entry), id: `card ${keyOf(entry)}`, class: 'waits', role: 'group', 'aria-label': titleOfWaiting(entry), tabindex: 0, 'data-item': '', 'data-card': keyOf(entry),
+    key: keyOf(entry), id: `card ${keyOf(entry)}`, class: `waits ${isTop ? 'top' : ''}`, role: 'group', 'aria-label': titleOfWaiting(entry), tabindex: 0, 'data-item': '', 'data-card': keyOf(entry),
   }, whose, made);
 }
+
+const itsWork = (room, who) => button('See its work', () => goTo({ room, view: 'Work', who }), {
+  icon: 'WRENCH', look: 'bare', blocked: whyNotGo(room), 'aria-label': `See the work of ${nameIn(who, room)}`, tip: 'V',
+});
 
 function waitingPart(open) {
   const shown = open.slice(0, firstCards() + unfolded.cards);
   const first = shown.find(({ what }) => what.kind === 'approval' && !isAnswering(what.item));
-  return homePart('waiting', 'Waiting for you', null,
+  return section('waiting', 'Waiting for you', null,
     inbox.failure && isOnline() && h('div', { key: 'failure', class: 'line wraps' }, icon('WARNING', 16, 'warn'),
       grow(h('p', { class: 'note' }, `Other rooms may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
     rolesNow().leading.state === 'starting' && leadCard(rolesNow()),
     !open.length && nothingWaits(),
-    h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) => waitsView(entry, first && first.what.item))),
+    h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry, index) => waitsView(entry, first && first.what.item, index === 0))),
     endedCards(),
     moreButton(open.length - shown.length, () => {
       unfolded.cards += MORE;
       draw();
     }),
     open.some(({ what }) => what.kind === 'approval')
-      && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto under Settings. Messages from your other agents then reach it at once, and can start work before you have read them."));
+      && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto on its page. Messages from your other agents then reach it at once, and can start work before you have read them."));
 }
 
 function nothingWaits() {
-  if (!inbox.items && !inbox.failure) return card({ key: 'none', class: 'awaited' }, faint('Looking in all rooms'));
-  return card({ key: 'none' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
+  if (!inbox.items && !inbox.failure) return block({ key: 'none', class: 'awaited' }, faint('Looking in all rooms'));
+  return block({ key: 'none' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
     note('Questions from your agents appear here, and messages between agents that need your approval, from every room.'));
 }
 
@@ -109,6 +107,8 @@ function waitingCard({ room, what }, first) {
   if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
+  // It has no card yet.
+  if (kind === 'context') return block({ key: keyOf({ room, what }) }, word(contextTitle(what.proposal), 'medium wrapped'), note('Run `murmur requests` in a terminal to read it and to answer.'));
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
@@ -123,28 +123,15 @@ function titleOfWaiting({ room, what }) {
     case 'change': return wisherIn(what.change, room);
     case 'task': return taskTitle(what);
     case 'versions': return versionsTitle(what.versions);
+    case 'context': return contextTitle(what.proposal);
     default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }
 
-// The oldest of what waits, on one line above the other views of a small screen.
-function waitingLine() {
-  if (state.view === 'Home') return null;
-  const open = blocking().filter(({ what }) => !(what.item && isAnswering(what.item)));
-  if (!open.length) return null;
-  const [first] = open;
-  const place = rooms().length > 1 ? ` · ${first.room_name}` : '';
-  const text = `${titleOfWaiting(first)}${place}`;
-  const [glyph, tone] = first.what.kind === 'versions' ? ['ARROWS_CLOCKWISE', 'update'] : ['BELL_RINGING', 'warn'];
-  return noticeLine('waiting', glyph, tone, text, atLeast(open.length), () => openView('Home'));
+function contextTitle({ answer, human }) {
+  if (answer) return 'Your proposal for a text has an answer';
+  return human ? `${clean(human)} proposes a text for one of your agents` : 'One of your agents proposes a text';
 }
-
-// A notice on one line that can be pressed as a whole.
-// The kinds of a line are named after what it is about.
-const KINDS_OF_TONE = { update: ['versions', 'versions'], warn: ['warn', 'urgent'] };
-const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
-  key, type: 'button', class: `notice ${(KINDS_OF_TONE[tone] || [tone])[0]} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
-}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${(KINDS_OF_TONE[tone] || [0, tone])[1]}` }, count));
 
 // What does not go on by itself in the shown room. Each line leads to where it is
 // solved.
@@ -156,30 +143,30 @@ function needsLook() {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
     openView('Tasks');
   };
-  return homePart('look', 'Needs a look', stuck.length > MAX_HOME_TASKS && button(`All ${stuck.length}`, showAll, { look: 'bare', small: true, 'aria-label': `All ${stuck.length} tasks that do not go on` }),
-    card({ class: 'home-rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)),
-      lines.map(([glyph, title, about, open]) => row({ key: title, height: null, bleed: true, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+  return section('look', 'Needs a look', stuck.length > MAX_HOME_TASKS && button(`All ${stuck.length}`, showAll, { 'aria-label': `All ${stuck.length} tasks that do not go on` }),
+    block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)),
+      lines.map(([glyph, title, about, open]) => row({ key: title, height: null, bleed: true, leads: true, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
         h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about))))));
 }
 
 const awayLines = () => machines().filter(({ online }) => !online).map(({ name, queued }) => {
   const { since } = ((versionsNow() || {}).machines || []).find(({ machine }) => machine === name) || {};
   const about = [since && `Since ${span(since)}`, queued > 0 && `${plural(queued, 'message waits', 'messages wait')} for it`];
-  return ['WIFI_SLASH', `${name} is offline`, about.filter(Boolean).join(' · '), () => openView('Settings')];
+  return ['WIFI_SLASH', `${name} is offline`, about.filter(Boolean).join(' · '), () => openMachine(name)];
 });
 
 // Until the Human put them off, they have a card of their own.
 function oldLines() {
   const { later, target, machines: all } = versionsNow() || {};
   return later ? all.filter(({ is_newest: isNewest, online }) => !isNewest && online).map(({ machine, version }) =>
-    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openView('Settings')]) : [];
+    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openMachine(machine)]) : [];
 }
 
 function answersPart(all) {
   if (!all.length) return null;
   const shown = all.slice(0, FIRST_ANSWERS + unfolded.answers);
-  return homePart('answers', 'New answers', button('Mark all as read', () => markRead(all, true), { icon: 'CHECKS', look: 'bare', blocked: blocked() }),
-    card({ class: 'home-rows' }, shown.map(answerRow)),
+  return section('answers', 'New answers', button('Mark all as read', () => markRead(all, true), { blocked: blocked() }),
+    block({ class: 'rows' }, shown.map(answerRow)),
     moreButton(all.length - shown.length, () => {
       unfolded.answers += MORE;
       draw();
@@ -204,19 +191,25 @@ function answerRow(entry) {
 function homeRow(room, options, open, ...kids) {
   const reason = whyNotGo(room);
   return row({
-    height: null, bleed: true, ...options, tip: reason || options.tip,
+    height: null, bleed: true, leads: true, ...options, tip: reason || options.tip,
     'aria-disabled': reason ? 'true' : null, 'data-why': reason ? '' : null,
   }, reason ? null : open, ...kids);
 }
 
-// Where the Human was last. On a phone one line has to do while something waits.
+// Who is at work now in the room that is shown.
+const atWork = () => machines().filter(({ online }) => online).flatMap((machine) => machine.agents.filter(({ status }) => status === 'working').map((agent) => ({ machine, agent, to: `${agent.name}@${machine.name}` })));
+
+// Where the Human was last, without those that are in the list of who works now. On
+// a phone one line has to do while something waits.
 function continuePart(waiting) {
+  // Only a wide view has that list.
+  const working = viewWidth() < BESIDE ? [] : atWork().slice(0, MAX_WORKING).map(({ to }) => to);
   const known = here.recent.filter(({ room, who }) => (room === here.id
-    ? recipients().includes(who) || (sorted.byName.has(who) && !isRemoved(who)) : rooms().some(({ id }) => id === room)));
+    ? !working.includes(who) && ( recipients().includes(who) || (sorted.byName.has(who) && !isRemoved(who))) : rooms().some(({ id }) => id === room)));
   const places = here.left ? [{ room: here.id, view: here.left }, ...known] : known;
   if (!places.length) return null;
-  return homePart('continue', 'Continue', null,
-    card({ class: 'home-rows' }, places.slice(0, isPhone() && waiting ? 1 : MAX_RECENT).map(continueRow)));
+  return section('continue', 'Continue', null,
+    block({ class: 'rows' }, places.slice(0, isPhone() && waiting ? 1 : MAX_RECENT).map(continueRow)));
 }
 
 function continueRow(place) {
@@ -228,29 +221,28 @@ function continueRow(place) {
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
     rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
-  const [glyph, tone] = who ? isShown || isGroup(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
+  const [glyph, tone] = who ? isShown || isGroup(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [iconOfView(view), 'plain'];
   return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
     () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
 }
 
-// Beside what waits: who is at work now in the room that is shown.
+// Beside what waits.
 function workingPart() {
-  const all = machines().filter(({ online }) => online).flatMap((machine) => machine.agents.filter(({ status }) => status === 'working').map((agent) => ({ machine, agent })));
+  const all = atWork();
   if (!all.length) return null;
-  return homePart('working', 'Working now', all.length > MAX_WORKING && button(`All ${all.length}`, () => openView('Agents'), { look: 'bare', small: true }),
-    card({ class: 'home-rows' }, all.slice(0, MAX_WORKING).map(({ machine, agent }) => {
-      const to = `${agent.name}@${machine.name}`;
+  return section('working', 'Working now', all.length > MAX_WORKING && button(`All ${all.length}`, () => openView('Agents')),
+    block({ class: 'rows' }, all.slice(0, MAX_WORKING).map(({ agent, to }) => {
       const about = oneLine(agent.activity, 160) || 'Working';
-      return row({ key: to, height: null, bleed: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
-        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, agentName(to), h('span', { class: 'small soft cut' }, about)));
+      return row({ key: to, height: null, bleed: true, leads: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
+        icon('LIGHTNING', 20, 'agent'), h('span', { class: 'lines grow' }, agentName(to), h('span', { class: 'small agent cut' }, about)));
     })));
 }
 
 function roomsPart() {
   const all = rooms();
   if (!all.length) return null;
-  return homePart('rooms', all.length > 1 ? 'Rooms' : 'Room', null,
-    card({ class: 'home-rows' }, all.map(roomRow)),
+  return section('rooms', all.length > 1 ? 'Rooms' : 'Room', null,
+    block({ class: 'rows' }, all.map(roomRow)),
     !allAgents().length && !isGuided() && explainMissing({}));
 }
 

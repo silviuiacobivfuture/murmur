@@ -1,14 +1,14 @@
 //! One long page instead of tabs, with a button for each part that leads there.
 
 use eframe::egui::{
-    Align, Context, Id, Layout, Rect, Response, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
-    scroll_area::ScrollBarVisibility, vec2,
+    Align, Align2, Context, CornerRadius, Id, Key, Layout, Modifiers, Rect, Response, Role,
+    ScrollArea, Sense, Ui, Vec2, WidgetInfo, scroll_area::ScrollBarVisibility, vec2,
 };
 
-use super::{CardRow, PADDING, Row, column, focus_ring, icon, row};
+use super::{CardRow, column, focus_ring, icon};
 use crate::{
     icons,
-    theme::{self, Tone},
+    theme::{self, Palette, Tone},
 };
 
 /// One part of the page. The id tells it from the others.
@@ -32,9 +32,7 @@ fn opened(name: &str, part: &str) -> Id {
 }
 
 /// How wide the buttons are beside the page.
-const BESIDE: f32 = 204.0;
-/// Below this width of the window they are above it.
-const TWO_COLUMNS: f32 = 900.0;
+const BESIDE: f32 = 248.0;
 /// How far below the upper edge a part may begin to be the one that is read.
 const NEAR: f32 = 24.0;
 
@@ -75,18 +73,18 @@ pub fn sections(
             is_held: true,
         };
     }
-    let is_wide = ui.ctx().content_rect().width() >= TWO_COLUMNS;
+    let is_wide = !theme::is_narrow(ui.ctx());
     let before = read.now;
     let place = ui.available_rect_before_wrap();
     if is_wide {
         let (left, right) = place.split_left_right_at_x(place.left() + BESIDE);
         within(ui, left, |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            for (index, part) in parts.iter().enumerate() {
-                jump(ui, name, part, index, &mut read, BESIDE);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for index in 0..parts.len() {
+                jump(ui, name, parts, index, &mut read, true);
             }
         });
-        let right = right.with_min_x(right.left() + NEAR);
+        let right = right.with_min_x(right.left() + 32.0);
         within(ui, right, |ui| {
             page(ui, name, parts, &mut read, &mut contents)
         });
@@ -97,10 +95,9 @@ pub fn sections(
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    for (index, part) in parts.iter().enumerate() {
-                        let width = needed(ui, part);
-                        jump(ui, name, part, index, &mut read, width);
+                    ui.spacing_mut().item_spacing.x = 24.0;
+                    for index in 0..parts.len() {
+                        jump(ui, name, parts, index, &mut read, false);
                     }
                 });
             });
@@ -119,49 +116,97 @@ fn within(ui: &mut Ui, place: Rect, contents: impl FnOnce(&mut Ui)) {
     contents(&mut ui.new_child(builder));
 }
 
-fn needed(ui: &Ui, part: &Part<'_>) -> f32 {
-    let font = theme::medium(theme::BODY);
-    let unset = eframe::egui::Color32::PLACEHOLDER;
-    let word = ui
-        .painter()
-        .layout_no_wrap(part.title.into(), font, unset)
-        .size();
-    word.x + theme::ICON + 10.0 + 2.0 * PADDING + 1.0
-}
-
-fn jump(ui: &mut Ui, name: &str, part: &Part<'_>, index: usize, read: &mut Read, width: f32) {
-    let height = theme::control(ui);
+/// One word that leads to its part, in a list beside the page or on a line above
+/// it. They are one stop of the Tab key, and the arrows go from one to the next.
+fn jump(
+    ui: &mut Ui,
+    name: &str,
+    parts: &[Part<'_>],
+    index: usize,
+    read: &mut Read,
+    is_beside: bool,
+) {
+    let p = Palette::of(ui);
+    let part = &parts[index];
+    let id = |index: usize| Id::unique(("jump", name, parts[index].id));
     let selected = read.now == index;
-    let down = Layout::top_down(Align::Min);
-    let line = Row {
-        id: Id::unique(("jump", name, part.id)),
-        height,
-        selected,
-        bleed: 0.0,
-        name: part.title,
+    let is_marked = ui.memory(|memory| memory.has_focus(id(index)));
+    let color = if selected { p.text } else { p.soft };
+    let font = theme::medium(theme::BODY);
+    let word = ui.painter().layout_no_wrap(part.title.into(), font, color);
+    let size = match is_beside {
+        true => vec2(BESIDE, theme::pressable(ui, 40.0)),
+        false => vec2(word.size().x, 44.0),
     };
-    let pressed = ui
-        .allocate_ui_with_layout(vec2(width, height), down, |ui| {
-            row(ui, &line, |ui| {
-                icon(ui, part.glyph, theme::ICON, Tone::Plain);
-                let tone = (!selected).then_some(Tone::Plain);
-                super::text(ui, part.title, theme::medium(theme::BODY), tone);
-            })
-        })
-        .inner;
-    if pressed.clicked() {
+    let (_, place) = ui.allocate_space(size);
+    let place = match is_beside {
+        true => place.translate(vec2(-8.0, 0.0)),
+        false => place,
+    };
+    let sense = match selected || is_marked {
+        true => Sense::click(),
+        // The arrows lead there.
+        false => Sense::CLICK,
+    };
+    let pressed = ui.interact(place, id(index), sense);
+    pressed.widget_info(|| WidgetInfo::selected(Role::Tab, true, selected, part.title));
+    let painter = ui.painter();
+    if is_beside {
+        let fill = match selected {
+            true => p.selected,
+            false => p.raised.gamma_multiply(super::button::warmth(ui, &pressed)),
+        };
+        painter.rect_filled(place, CornerRadius::same(theme::RADIUS), fill);
+        let middle = Align2::LEFT_CENTER;
+        let at = place.left_center() + vec2(8.0, 0.0);
+        painter.text(at, middle, part.glyph, theme::icon(theme::ICON_LIST), color);
+        let at = at + vec2(theme::ICON_LIST + 12.0, -word.size().y / 2.0);
+        painter.galley(at, word, color);
+    } else {
+        if selected {
+            let mut line = place;
+            line.min.y = place.bottom() - 6.0;
+            line.set_height(2.5);
+            painter.rect_filled(line, CornerRadius::same(2), p.accent);
+        }
+        let at = place.left_center() - vec2(0.0, word.size().y / 2.0);
+        painter.galley(at, word, color);
+    }
+    focus_ring(ui, &pressed, theme::RADIUS);
+    let mut chosen = pressed.clicked().then_some(index);
+    if is_marked {
+        super::marks::note_choice(ui.ctx(), pressed.id);
+        chosen = stepped(ui, index, parts.len()).or(chosen);
+    }
+    if let Some(next) = chosen {
+        if next != index {
+            ui.memory_mut(|memory| memory.request_focus(id(next)));
+        }
         *read = Read {
-            now: index,
-            jump: Some(index),
+            now: next,
+            jump: Some(next),
             is_held: true,
         };
     }
     let shown = Id::unique(("shown", name));
-    // On a phone the buttons are wider than the window.
+    // On a phone the words are wider than the window.
     if selected && ui.data(|data| data.get_temp::<usize>(shown)) != Some(index) {
         ui.data_mut(|data| data.insert_temp(shown, index));
         pressed.scroll_to_me(Some(Align::Center));
     }
+}
+
+/// Where the arrows lead from the word that has the keyboard.
+fn stepped(ui: &Ui, index: usize, count: usize) -> Option<usize> {
+    let pressed = |key| ui.input_mut(|input| input.consume_key(Modifiers::NONE, key));
+    let last = count.saturating_sub(1);
+    if pressed(Key::ArrowDown) || pressed(Key::ArrowRight) {
+        return Some((index + 1).min(last));
+    }
+    if pressed(Key::ArrowUp) || pressed(Key::ArrowLeft) {
+        return Some(index.saturating_sub(1));
+    }
+    None
 }
 
 fn page(
@@ -174,6 +219,8 @@ fn page(
     let is_turned = ui.input(|input| input.smooth_scroll_delta() != Vec2::ZERO);
     column(ui, name, theme::WIDEST, |ui| {
         let seen = ui.clip_rect();
+        // Room for the frame around the first title.
+        ui.add_space(4.0);
         let top = ui.cursor().top();
         let mut begun = 0;
         let jump = read.jump.take();
@@ -189,7 +236,7 @@ fn page(
             title(ui, name, part, is_reached, seen.height());
             if part.is_open(ui, name) {
                 ui.push_id(part.id, |ui| contents(ui, part.id));
-                ui.add_space(NEAR);
+                ui.add_space(12.0);
             }
         }
         let is_scrolled = top < seen.top() - 1.0;
@@ -208,7 +255,14 @@ fn page(
 fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32) {
     let id = Id::unique(("part", name, part.id));
     let response = match &part.folded {
-        Some(state) => fold(ui, (name, id), part, state),
+        Some(state) => {
+            // The frame around it begins left of what scrolls.
+            let clip = ui.clip_rect();
+            ui.set_clip_rect(clip.expand2(vec2(12.0, 0.0)));
+            let response = fold(ui, (name, id), part, state);
+            ui.set_clip_rect(clip);
+            response
+        }
         None => {
             let drawn = super::heading(ui, part.title);
             let response = ui.interact(drawn.rect, id, Sense::focusable_noninteractive());
@@ -242,7 +296,7 @@ fn fold(ui: &mut Ui, (name, id): (&str, Id), part: &Part<'_>, state: &str) -> Re
     let verb = if is_open { "Close" } else { "Open" };
     let line = CardRow {
         id,
-        height: 24.0,
+        height: 28.0,
         name: &format!("{verb} {}: {state}", part.title),
         blocked: None,
     };

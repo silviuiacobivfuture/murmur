@@ -16,7 +16,6 @@ use crate::{
 };
 
 /// How wide the menu for a machine is.
-const MOVE: f32 = 150.0;
 /// Below this width the menu goes under the name.
 const NARROW: f32 = 480.0;
 
@@ -82,16 +81,12 @@ fn state(holder: &Holder) -> Option<(String, String)> {
     })
 }
 
-/// One quiet line above every view while another machine does the work.
-pub fn stand_in(ui: &mut Ui, status: &Status) {
-    let main = status.roles.main.as_ref();
-    let Some(main) = main.filter(|main| main.state == Holding::Replaced) else {
-        return;
-    };
-    if let (Some(_), Some((word, about))) = (&main.standing_in, state(main)) {
-        let word = format!("{word} for {}", main.machine);
-        kit::badge(ui, icons::DESKTOP, &word, Tone::Warn).on_hover_text(about);
-    }
+/// Said above every view while another machine does the work.
+pub fn stand_in(status: &Status) -> Option<String> {
+    let main = status.roles.main.as_ref()?;
+    let is_known = main.state == Holding::Replaced && main.standing_in.is_some();
+    let (word, _) = state(main).filter(|_| is_known)?;
+    Some(format!("{word} for {}", main.machine))
 }
 
 /// Which machine serves the page, and who stands in for it.
@@ -112,12 +107,12 @@ pub fn leads_in_short(status: &Status) -> String {
 
 /// Where new leads start, and whether that is allowed here.
 pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         let about = "Unless you choose another machine when you start one. It need not be the \
                      main machine.";
         role(app, ui, status, Role::Lead, about);
     });
-    kit::card(ui, |ui| begin::settings(app, ui, status));
+    kit::block(ui, |ui| begin::settings(app, ui, status));
 }
 
 fn role(app: &mut App, ui: &mut Ui, status: &Status, role: Role, about: &str) {
@@ -190,8 +185,9 @@ fn condition(ui: &mut Ui, holder: Option<&Holder>) {
     match state(holder) {
         Some((word, _)) => {
             match holder.state {
-                Holding::Moving => kit::takeover_badge(ui, icons::DESKTOP, &word),
-                Holding::Returning => kit::badge(ui, icons::DESKTOP, &word, Tone::Plain),
+                Holding::Moving | Holding::Returning => {
+                    kit::badge(ui, icons::DESKTOP, &word, Tone::Plain)
+                }
                 _ => kit::badge(ui, icons::DESKTOP, &word, Tone::Warn),
             };
         }
@@ -212,10 +208,9 @@ fn change(
     fit: &[&Label],
 ) {
     if let Some(request) = request {
-        let color = crate::theme::Palette::of(ui).takeover;
         let answer = Button::new("Answer the request")
             .icon(icons::ARROWS_LEFT_RIGHT)
-            .primary_in(color);
+            .primary();
         if ui.add(answer).clicked() {
             app.overlay = Some(Overlay::Takeover(request.id));
         }
@@ -236,7 +231,6 @@ fn change(
             Role::Lead => "Start new leads on another machine",
         },
         word: "Move to",
-        width: MOVE,
         blocked: app.model.blocked(),
     };
     if let Some(to) = menu
@@ -260,7 +254,6 @@ fn order(app: &mut App, ui: &mut Ui, status: &Status) {
     if names.is_empty() {
         return;
     }
-    kit::divider(ui);
     let title = format!("If {} is away", main.map_or("it", |main| main.as_str()));
     kit::text(ui, title, theme::medium(theme::BODY), None);
     kit::note(

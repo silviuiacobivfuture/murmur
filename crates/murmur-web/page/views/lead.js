@@ -14,13 +14,13 @@ const isLeaderless = () => rolesNow().leading.state === 'away';
 function leadCard({ leading }, room) {
   const { state: how, agent, since } = leading;
   if (how === 'starting') {
-    return card({ key: 'lead', class: 'ask-card' },
+    return block({ key: 'lead', class: 'ask-card' },
       cardTitle('HOURGLASS', 'accent', `A new lead is starting on ${leading.machine}`, 'This takes up to 90 seconds'),
       note('It first reads what the old one was working on, and then leads your agents. You need not do anything.'));
   }
   if (how !== 'away' && how !== 'waiting') return null;
   const waits = how === 'waiting';
-  return card({ key: 'lead', class: 'ask-card' },
+  return block({ key: 'lead', class: 'ask-card' },
     cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the lead' : 'The lead is away',
       `${at(agent)}${since ? ` · for ${span(since)}` : ''}`),
     note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. You decide what to do.'),
@@ -113,7 +113,7 @@ function startSettings() {
   const allowed = Boolean(facts && facts.start_allowed);
   const others = ownMachines().filter((machine) => !machine.is_this);
   const options = [[false, 'PROHIBIT', 'No'], [true, 'ROBOT', 'Yes']];
-  return card({ key: 'start' },
+  return block({ key: 'start' },
     h('div', { class: 'line wraps' }, word(`May start Claude on ${thisMachine()}`, 'medium'), facts
       ? segmented('May start Claude', options, allowed, (next) => { if (next !== allowed && isOnline()) allowStart(next); })
       : faint('Not known yet')),

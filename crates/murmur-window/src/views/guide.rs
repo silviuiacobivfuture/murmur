@@ -46,7 +46,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         if icon_button(ui, icons::ARROW_LEFT, "Back (Esc)").clicked() {
             app.go_back();
         }
-        kit::text(ui, GUIDE, theme::bold(theme::TITLE), None);
+        kit::text(ui, GUIDE, theme::bold(theme::PAGE), None);
         if let Some((_, guide)) = &found {
             kit::faint(ui, guide.progress());
         }
@@ -59,9 +59,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 12.0;
         let (extra, needed): (Vec<_>, Vec<_>) =
             guide.steps.iter().cloned().partition(|step| step.is_extra);
-        kit::card(ui, |ui| list(app, ui, &status, &needed, true));
-        home::part(ui, "If you want", |_| {});
-        kit::card(ui, |ui| list(app, ui, &status, &extra, true));
+        kit::block(ui, |ui| list(app, ui, &status, &needed, true));
+        kit::section_title(ui, "If you want", |_| {});
+        kit::block(ui, |ui| list(app, ui, &status, &extra, true));
         if guide.hidden && !guide.is_ready {
             let show = Button::new("Show this list on Home");
             if ui.add(show.blocked(app.model.blocked())).clicked() {
@@ -76,15 +76,15 @@ pub fn part(app: &mut App, ui: &mut Ui) {
     let Some((status, guide)) = of(app).filter(|(_, guide)| guide.is_on_home()) else {
         return;
     };
-    home::part(ui, GUIDE, |ui| {
-        let hide = Button::new("Hide").bare().small();
+    kit::section_title(ui, GUIDE, |ui| {
+        let hide = Button::new("Hide").small();
         let hide = hide.tip("You find the list again under Settings");
         if ui.add(hide.blocked(app.model.blocked())).clicked() {
             set(app, true, skipped(&guide));
         }
         kit::faint(ui, guide.progress());
     });
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         let needed = guide.steps.iter().filter(|step| !step.is_extra);
         list(
             app,
@@ -93,7 +93,6 @@ pub fn part(app: &mut App, ui: &mut Ui) {
             &needed.cloned().collect::<Vec<_>>(),
             false,
         );
-        kit::divider(ui);
         ui.horizontal_wrapped(|ui| {
             if ui.add(Button::new("Show all steps")).clicked() {
                 app.go(View::Guide);
@@ -110,10 +109,10 @@ pub fn quiet(app: &mut App, ui: &mut Ui) {
     let Some(text) = &guide.quiet else { return };
     ui.horizontal_wrapped(|ui| {
         kit::faint(ui, text);
-        if ui.add(Button::new("Open").bare().small()).clicked() {
+        if ui.add(Button::new("Open").small()).clicked() {
             app.go(View::Guide);
         }
-        let hide = Button::new("Hide").bare().small();
+        let hide = Button::new("Hide").small();
         if ui.add(hide.blocked(app.model.blocked())).clicked() {
             set(app, true, skipped(&guide));
         }
@@ -205,7 +204,7 @@ fn skip(app: &mut App, ui: &mut Ui, status: &Status, step: &GuideStep) {
     let is_skipped = step.mark == GuideMark::Skipped;
     let word = if is_skipped { "Do not skip" } else { "Skip" };
     let name = format!("{word}: {}", step.title);
-    let button = Button::new(word).bare().named(&name);
+    let button = Button::new(word).named(&name);
     if !ui.add(button.blocked(app.model.blocked())).clicked() {
         return;
     }

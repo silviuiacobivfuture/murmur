@@ -1121,6 +1121,9 @@ in the browser.
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
+- The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
+  are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
+  `/machines.js`, `/more.js`).
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1671,7 +1674,7 @@ channel that fails is skipped and reported by `murmur doctor`. Approval requests
 always also use a system notification, and stay listed until answered. On Linux
 that notification closes after 15 seconds.
 
-Each machine has its own setting, under Settings or with
+Each machine has its own setting, in Settings or with
 `murmur config set notifications`:
 
 - `simple`, the default: no buttons. A click opens murmur, where the reason stands.
@@ -1681,8 +1684,18 @@ Each machine has its own setting, under Settings or with
 
 ## Window
 
-- Views: overview (machines and their agents), conversations, clipboard history,
-  transfers, approvals and settings.
+- Eight views: Home, Agents, Tasks, Messages, Rooms, Machines, Clipboard with the transfers, and
+  Settings. Below 900 points the list at the left becomes a bar at the bottom with Home, Agents,
+  Messages, Tasks and More. A control is in one place only.
+- `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
+  that is wrong or waits, and says how many there are. Nothing else may add a banner.
+- `actions.rs` (`actions.js`) is the one list of actions. The search with Ctrl+K and the list of
+  keys both read it, so a new action is one more entry. Each says when it is possible.
+- `kit` holds the shared parts, in both programs under the same names. Space and type keep things
+  apart, not frames. A surface of its own have only what floats, a field and quoted text, and none
+  lies in another. The first thing that waits has the strong names and the one filled button.
+- What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
+  `actionMenu`), and not on a row beside it.
 - The Human can write directly to any agent in the room. The sender is recorded as
   the Human on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,

@@ -8,9 +8,9 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, icon_button},
+    kit::{self, Button},
     look,
-    overlays::{Overlay, confirm::Confirm},
+    overlays::confirm::Confirm,
     text,
     theme::{self, Tone},
 };
@@ -116,25 +116,24 @@ fn describe(machine: &MachineInfo) -> Option<(String, Tone)> {
     })
 }
 
-/// Shown for agents that were started with `murmur claude`.
-pub fn restart(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &Address) {
+/// Whether it can be started again: it was started with `murmur claude`.
+pub fn can_restart(machine: &MachineInfo, agent: &AgentInfo) -> bool {
     let facts = machine.facts.as_ref().filter(|_| machine.online);
-    if !facts.is_some_and(|facts| facts.restartable.contains(&agent.agent)) {
-        return;
-    }
-    if icon_button(ui, icons::ARROWS_CLOCKWISE, &format!("Restart {agent}")).clicked() {
-        app.overlay = Some(Overlay::Confirm(Confirm::act(
-            format!("Restart {agent}?"),
-            "Its Claude ends and starts again with the same options, and continues the \
-             conversation. What it is doing right now is interrupted."
-                .into(),
-            "Restart agent",
-            Action::Restart(agent.clone()),
-            Request::RestartAgent {
-                agent: agent.clone(),
-            },
-        )));
-    }
+    facts.is_some_and(|facts| facts.restartable.contains(&agent.name))
+}
+
+pub fn restart(agent: &Address) -> Confirm {
+    Confirm::act(
+        format!("Restart {agent}?"),
+        "Its Claude ends and starts again with the same options, and continues the \
+         conversation. What it is doing right now is interrupted."
+            .into(),
+        "Restart agent",
+        Action::Restart(agent.clone()),
+        Request::RestartAgent {
+            agent: agent.clone(),
+        },
+    )
 }
 
 /// What works for an agent right now, such as "2 Explore, 1 Plan".

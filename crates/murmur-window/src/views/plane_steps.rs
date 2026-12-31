@@ -1,8 +1,7 @@
 //! What each step of connecting Plane shows and asks for.
 
 use eframe::egui::{
-    Align, Key, Label, Layout, OpenUrl, Rect, RichText, Sense, Shape, Stroke, StrokeKind, TextEdit,
-    Ui, UiBuilder, Vec2, epaint::RectShape, pos2, text::LayoutJob, vec2,
+    Align, Key, Label, Layout, OpenUrl, RichText, TextEdit, Ui, Vec2, text::LayoutJob, vec2,
 };
 use murmur_proto::PlaneCheck;
 
@@ -75,42 +74,22 @@ pub fn why(ui: &mut Ui) {
         sign(ui, "–", words);
     };
     if !beside {
-        kit::card(ui, own);
-        kit::card(ui, yours);
+        kit::block(ui, own);
+        kit::block(ui, yours);
         return;
     }
-    // Both are as high as the higher one, which is known only afterwards. So what
-    // is behind the words is painted last, into places kept for it.
-    let p = Palette::of(ui);
-    let width = (all - 12.0) / 2.0;
-    let start = ui.cursor().min;
-    let one = |ui: &mut Ui, left: f32, contents: &dyn Fn(&mut Ui)| {
-        let behind = ui.painter().add(Shape::Noop);
-        let place = Rect::from_min_size(start + vec2(left, 0.0), vec2(width, 0.0));
-        let inner = UiBuilder::new().max_rect(place.shrink2(vec2(16.0, 0.0)));
-        let mut inner = ui.new_child(inner.layout(Layout::top_down(Align::Min)));
-        inner.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        inner.add_space(16.0);
-        contents(&mut inner);
-        (behind, place, inner.min_rect().bottom() + 16.0)
-    };
-    let both = [one(ui, 0.0, &own), one(ui, width + 12.0, &yours)];
-    let bottom = both[0].2.max(both[1].2);
-    for (behind, place, _) in both {
-        let edge = Stroke::new(1.0, p.line);
-        let card = RectShape::new(
-            place.with_max_y(bottom),
-            theme::ROUND,
-            p.card,
-            edge,
-            StrokeKind::Inside,
-        );
-        ui.painter().set(behind, card);
-    }
-    ui.allocate_rect(
-        Rect::from_min_max(start, pos2(start.x + all, bottom)),
-        Sense::hover(),
-    );
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 32.0;
+        let width = (all - 32.0) / 2.0;
+        for one in [&own as &dyn Fn(&mut Ui), &yours] {
+            let down = Layout::top_down(Align::Min);
+            ui.allocate_ui_with_layout(vec2(width, 0.0), down, |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                one(ui);
+            });
+        }
+    });
 }
 
 pub fn place_field(app: &mut App, ui: &mut Ui) {
@@ -309,7 +288,7 @@ fn own_account(app: &mut App, ui: &mut Ui, is_yours: bool) {
              is enough.",
         ),
     };
-    kit::notice(ui, Palette::of(ui).warn, |ui| {
+    kit::block(ui, |ui| {
         warning(ui, |ui| {
             kit::text(ui, title, theme::bold(theme::BODY), None);
             kit::note(ui, words);
@@ -345,7 +324,6 @@ fn you(app: &mut App, ui: &mut Ui, found: &PlaneCheck) {
                 id: "plane-you",
                 name: &format!("Who are you there: {word}"),
                 word,
-                width: 176.0,
                 blocked: None,
             };
             if let Some(chosen) = select.show(ui, &options, now) {
@@ -362,8 +340,7 @@ fn you(app: &mut App, ui: &mut Ui, found: &PlaneCheck) {
 
 pub fn what_is_sent(ui: &mut Ui) {
     let p = Palette::of(ui);
-    kit::well(ui).inner_margin(12.0).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    kit::well(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         for (before, words) in [("Goes to Plane: ", SENT), ("Never goes there: ", NOT_SENT)] {
             let mut job = LayoutJob::default();

@@ -206,7 +206,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     hides(&stage, &["Waiting for you"]);
     shows(&stage, &["With others", "Write to docs"]);
     stage.click("Back");
-    shows(&stage, &["Rename this machine"]);
+    shows(&stage, &[" agents on "]);
 }
 
 #[test]
@@ -219,11 +219,11 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("Back");
     shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
     // From the row of an agent, and from its conversation.
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num2);
     stage.click_on("API refactor, api-refactor@desk");
     shows(&stage, &["With others", "Write to API refactor"]);
     stage.click("Back");
-    shows(&stage, &["Rename this machine"]);
+    shows(&stage, &[" agents on "]);
     write_to_reviewer(&mut stage);
     hides(&stage, &at_work);
     stage.click("See the work of Code reviewer on desk");
@@ -262,19 +262,13 @@ fn a_place_of_the_version_before_opens_too() {
 #[test]
 fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
     let mut stage = Stage::new(Some(shared()), PHONE);
-    for tab in [
-        "Home, 3 waiting",
-        "Agents",
-        "Messages",
-        "Clipboard",
-        "Settings",
-    ] {
+    for tab in ["Home, 3 waiting", "Agents", "Messages", "Tasks", "More"] {
         let mut all = stage.window.get_all_by_label_contains(tab);
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
-    hides(&stage, &["· home, 3 waiting"]);
-    stage.ctrl(Key::Num3);
-    stage.click_on(" · home, 3 waiting");
+    hides(&stage, &["Look at it"]);
+    stage.ctrl(Key::Num2);
+    stage.click_on("Look at it");
     shows(&stage, &["Waiting for you"]);
 }
 
@@ -320,7 +314,7 @@ fn without_the_list_the_shown_room_can_still_be_answered() {
 fn views_are_found_by_their_former_names() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     for (name, shown) in [
-        ("overview", "Rename this machine"),
+        ("overview", " agents on "),
         ("approvals", "Waiting for you"),
         ("conversations", "Find by name"),
     ] {

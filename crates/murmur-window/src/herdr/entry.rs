@@ -92,7 +92,7 @@ pub fn draw(app: &App, ui: &mut Ui, line: &Line, wish: &mut Option<Wish>) -> boo
                 write(ui, sign, &[bit("❯", p.faint)]);
             } else if is_other {
                 let bar = all.with_max_x(all.left() + 2.0);
-                ui.painter().rect_filled(bar, 0.0, p.peer);
+                ui.painter().rect_filled(bar, 0.0, look::extra(ui).purple);
             }
         }
         What::Runs(what) => {

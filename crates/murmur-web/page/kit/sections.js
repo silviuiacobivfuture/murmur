@@ -1,4 +1,5 @@
-// One long page instead of tabs, with a button for each part that leads there.
+// One long page instead of tabs, with a button for each part that leads there. The
+// buttons are one stop for Tab, and the arrows go from one to the next.
 
 // The part each page was sent to, and where that was. A short part near the end
 // cannot reach the top, so its place alone would not tell which one was meant.
@@ -30,7 +31,7 @@ function turnPart(name, id) {
   draw();
 }
 
-function jumpTo(name, id) {
+function jumpTo(name, id, isFromList = false) {
   const fold = document.getElementById(`title-${id}`);
   if (fold.getAttribute('aria-expanded') === 'false') {
     openedParts.add(`${name} ${id}`);
@@ -42,7 +43,7 @@ function jumpTo(name, id) {
   document.getElementById(`part-${id}`).scrollIntoView({ block: 'start' });
   jumps.set(name, { id, top: document.getElementById(`scroll-${name}`).scrollTop });
   // The keyboard and a screen reader go on from there.
-  title.focus({ preventScroll: true });
+  if (!isFromList) title.focus({ preventScroll: true });
   draw();
   showJump(id);
 }
@@ -66,31 +67,41 @@ function showJump(id) {
   document.getElementById(`jump-${id}`).scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
+function stepJump(name, ids, event) {
+  const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+  const next = by && document.getElementById(`jump-${ids[ids.indexOf(event.target.id.slice(5)) + by]}`);
+  if (!by) return;
+  event.preventDefault();
+  if (!next) return;
+  if (document.getElementById(`title-${next.id.slice(5)}`).getAttribute('aria-expanded') !== 'false') jumpTo(name, next.id.slice(5), true);
+  next.focus({ focusVisible: true });
+}
+
 // Each part is an id, an icon, a title and what makes its contents. One with a
-// fifth thing is closed at first, and says that meanwhile. The name of the page
-// is said to screen readers.
+// fifth thing is closed at first, and says that meanwhile. A sixth says for whom it
+// counts. The name of the page is said to screen readers.
 function sections(name, title, parts) {
   const shown = parts.filter(Boolean);
   const ids = shown.map(([id]) => id);
   const now = partAt(name, ids);
   return h('div', { key: name, class: 'sections' },
-    h('nav', { class: 'jumps', 'aria-label': `Parts of ${title}` }, shown.map(([id, glyph, label]) =>
+    h('nav', { class: 'jumps', 'aria-label': `Parts of ${title}`, onkeydown: (event) => stepJump(name, ids, event) }, shown.map(([id, glyph, label]) =>
       h('button', {
         type: 'button', id: `jump-${id}`, class: `row jump ${id === now ? 'selected' : ''}`,
-        'aria-current': id === now ? 'true' : null, onclick: () => jumpTo(name, id),
-      }, icon(glyph), word(label)))),
+        'aria-current': id === now ? 'true' : null, tabindex: id === now ? 0 : -1, onclick: () => jumpTo(name, id),
+      }, icon(glyph, 20), word(label)))),
     h('div', { id: `scroll-${name}`, class: 'scroll edge', onscroll: () => {
       const next = partAt(name, ids);
       if (next === now) return;
       draw();
       showJump(next);
     } },
-      h('div', { class: 'column' }, shown.map(([id, , label, make, folded]) => {
+      h('div', { class: 'column' }, shown.map(([id, , label, make, folded, about]) => {
         const isOpen = isOpenPart(name, id, folded);
         return h('section', { key: id, id: `part-${id}`, class: 'part', 'aria-labelledby': `title-${id}` },
           folded === undefined ? h('h2', { id: `title-${id}`, class: 'heading', tabindex: '-1' }, label)
-            : row({ id: `title-${id}`, height: null, class: 'row card fold', 'aria-expanded': String(isOpen), name: `${label}: ${folded}` }, () => turnPart(name, id),
-              icon('CARET_RIGHT'), h('span', { class: 'line grow wraps' }, word(label, 'heading'), word(folded, 'small soft'))),
-          isOpen && make());
+            : row({ id: `title-${id}`, height: null, class: 'row bleed fold', 'aria-expanded': String(isOpen), name: `${label}: ${folded}` }, () => turnPart(name, id),
+              icon('CARET_RIGHT'), h('span', { class: 'lines grow' }, word(label, 'heading'), h('span', { class: 'small soft' }, folded))),
+          isOpen && [about && h('p', { class: 'small soft' }, about), make()]);
       }))));
 }

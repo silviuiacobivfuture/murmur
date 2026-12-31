@@ -26,7 +26,7 @@ function pairBody(overlay) {
   const seconds = codeSeconds(overlay);
   if (!seconds) {
     return [
-      icon('HOURGLASS', 28, 'warn'),
+      icon('HOURGLASS', 20, 'warn'),
       note('This code has expired. Codes work once and only for a short time.'),
       line(button('New code', () => renewCode(overlay), { icon: 'QR_CODE', look: 'primary' })),
     ];

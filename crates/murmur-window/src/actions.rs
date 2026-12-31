@@ -1,0 +1,245 @@
+//! What can be done from anywhere, in one list: the palette finds it by its name,
+//! the keys run it and the help lists them. A new action is one more row here, and
+//! one in `actions.js` of the page, where the same names are in the same order.
+
+use eframe::egui::Context;
+use murmur_core::{EVERYBODY, Recipient};
+use murmur_proto::{Request, UpdateAsk};
+
+use crate::{
+    action::Action,
+    app::{App, View},
+    icons, keys,
+    model::Connection,
+    overlays::{
+        Overlay, accept::Accept, files::FilePicker, finder::Finder, pair::Pair, pin, room::What,
+        task::TaskSheet,
+    },
+    prefs::Look,
+};
+
+pub struct Deed {
+    pub name: &'static str,
+    /// More words to find it by.
+    pub words: &'static str,
+    pub icon: &'static str,
+    /// The keys, those apart by a space do the same. Empty if there are none.
+    pub keys: &'static str,
+    /// Whether it is offered now.
+    pub may: fn(&App) -> bool,
+    /// What needs the PIN asks for it itself.
+    pub run: fn(&mut App, &Context),
+}
+
+fn always(_: &App) -> bool {
+    true
+}
+
+/// Whether something can be changed in the shown room.
+fn may_work(app: &App) -> bool {
+    let status = app.model.status.as_ref();
+    app.model.blocked().is_none() && status.is_some_and(|status| status.room.is_some())
+}
+
+fn is_online(app: &App) -> bool {
+    app.model.blocked().is_none()
+}
+
+fn may_write_task(app: &App) -> bool {
+    let is_on = app
+        .model
+        .settings()
+        .is_some_and(|now| !now.projects.is_empty());
+    let has_plane = app.model.status.as_ref().is_some_and(|s| s.plane.is_some());
+    may_work(app) && has_plane && is_on
+}
+
+const fn deed(
+    (name, words): (&'static str, &'static str),
+    icon: &'static str,
+    keys: &'static str,
+    may: fn(&App) -> bool,
+    run: fn(&mut App, &Context),
+) -> Deed {
+    Deed {
+        name,
+        words,
+        icon,
+        keys,
+        may,
+        run,
+    }
+}
+
+pub const ACTIONS: [Deed; 19] = [
+    deed(
+        ("New message", "write send"),
+        icons::CHAT_TEXT,
+        "n alt+n",
+        always,
+        |app, _| app.overlay = Some(Overlay::Finder(Finder::write())),
+    ),
+    deed(
+        ("New task", "write work"),
+        icons::CHECK_SQUARE,
+        "",
+        may_write_task,
+        |app, _| app.overlay = Some(Overlay::Task(Box::new(TaskSheet::new_task(&app.here())))),
+    ),
+    deed(
+        ("Message all agents", "everybody"),
+        icons::USERS_THREE,
+        "",
+        |app| app.model.agents().next().is_some(),
+        |app, _| {
+            if let Ok(all) = EVERYBODY.parse() {
+                app.open(Recipient::Group(all));
+            }
+        },
+    ),
+    deed(
+        ("Go to what waits for you", "answer allow deny"),
+        icons::BELL_RINGING,
+        "o",
+        |app| !app.inbox.open().is_empty(),
+        |app, ctx| {
+            keys::open_waiting(app, ctx);
+        },
+    ),
+    deed(
+        ("Add agents", "claude session member"),
+        icons::ROBOT,
+        "",
+        may_work,
+        |app, _| app.choose_members(),
+    ),
+    deed(
+        ("New room", "create"),
+        icons::STACK,
+        "",
+        is_online,
+        |app, _| app.edit_room(What::Create),
+    ),
+    deed(
+        ("Join a room", "password"),
+        icons::SIGN_IN,
+        "",
+        is_online,
+        |app, _| app.edit_room(What::Join),
+    ),
+    deed(
+        ("Accept an invitation", "code join"),
+        icons::SIGN_IN,
+        "",
+        is_online,
+        |app, _| {
+            let accept = Accept::new(app.model.status.as_deref());
+            pin::before(app, Overlay::Accept(accept));
+        },
+    ),
+    deed(
+        ("Pair a phone", "device browser code"),
+        icons::QR_CODE,
+        "",
+        |app| {
+            let status = app.model.status.as_ref();
+            may_work(app) && status.is_some_and(|status| status.web.is_some())
+        },
+        |app, _| {
+            if let Some(status) = app.model.status.clone() {
+                app.overlay = Some(Overlay::Pair(Pair::new(status.phones.clone())));
+                app.act(Action::Pair, Request::PairPhone);
+            }
+        },
+    ),
+    deed(
+        ("Share files", "clipboard upload"),
+        icons::PAPERCLIP,
+        "",
+        may_work,
+        |app, ctx| app.overlay = Some(Overlay::Files(FilePicker::share(ctx))),
+    ),
+    deed(
+        ("Update every machine", "version install"),
+        icons::DOWNLOAD_SIMPLE,
+        "",
+        may_work,
+        |app, _| {
+            let machines = Vec::new();
+            app.act(Action::Update(None), Request::Update { machines });
+        },
+    ),
+    deed(
+        ("Look for new versions", "update"),
+        icons::ARROWS_CLOCKWISE,
+        "",
+        may_work,
+        |app, _| {
+            app.act(Action::CheckUpdates, Request::Updates(UpdateAsk::Check));
+        },
+    ),
+    deed(
+        ("Connect Plane", "tasks"),
+        icons::PLUGS,
+        "",
+        |app| may_work(app) && app.model.status.as_ref().is_some_and(|s| s.plane.is_none()),
+        |app, _| app.go(View::Plane),
+    ),
+    deed(
+        ("Lock or unlock", "pin"),
+        icons::LOCK,
+        "l",
+        |app| app.model.status.as_ref().is_some_and(|s| s.pin_set),
+        |app, _| app.toggle_lock(),
+    ),
+    deed(
+        ("Dismiss the shown problem", "error"),
+        icons::X,
+        "x",
+        |app| !app.notices.problems.is_empty(),
+        |app, _| {
+            app.notices.problems.remove(0);
+        },
+    ),
+    deed(
+        ("Connect again now", "reconnect"),
+        icons::PLUGS,
+        "alt+r",
+        |app| !matches!(app.model.connection, Connection::Online),
+        |app, _| app.link.retry(),
+    ),
+    deed(
+        ("Use the dark theme", "colours"),
+        icons::MOON,
+        "",
+        |app| app.prefs.theme != Look::Dark,
+        |app, ctx| app.use_theme(ctx, Look::Dark),
+    ),
+    deed(
+        ("Use the light theme", "colours"),
+        icons::SUN,
+        "",
+        |app| app.prefs.theme != Look::Light,
+        |app, ctx| app.use_theme(ctx, Look::Light),
+    ),
+    deed(
+        ("Keyboard shortcuts", "help keys"),
+        icons::KEYBOARD,
+        "? f1",
+        always,
+        |app, _| app.overlay = Some(Overlay::Help),
+    ),
+];
+
+/// Those that are offered now.
+pub fn now(app: &App) -> impl Iterator<Item = &'static Deed> + use<'_> {
+    ACTIONS.iter().filter(|deed| (deed.may)(app))
+}
+
+impl App {
+    pub(crate) fn use_theme(&mut self, ctx: &Context, theme: Look) {
+        self.prefs.theme = theme;
+        ctx.set_theme(theme);
+        self.save_prefs();
+    }
+}

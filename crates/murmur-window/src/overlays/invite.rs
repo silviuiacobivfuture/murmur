@@ -175,8 +175,7 @@ fn show_code(ui: &mut Ui, made: &Made, room: Option<&Label>) -> Next {
             text::exact(made.expires)
         ),
     );
-    kit::well(ui).inner_margin(12).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    kit::well(ui, |ui| {
         let color = Palette::of(ui).text;
         let code = RichText::new(&made.code.0).color(color).monospace();
         ui.add(Text::new(code).wrap().selectable(true));

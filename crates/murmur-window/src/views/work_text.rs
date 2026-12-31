@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    Align, Color32, FontFamily, FontId, Label, Layout, Margin, Rect, RichText, ScrollArea, Ui, Vec2,
+    Align, Color32, FontFamily, FontId, Label, Layout, Rect, RichText, ScrollArea, Ui, Vec2,
 };
 use murmur_proto::WorkKind;
 
@@ -70,18 +70,15 @@ pub fn entry(
         return;
     }
     if matches!(entry.kind, WorkKind::Tool | WorkKind::Result) {
-        kit::well(ui)
-            .inner_margin(Margin::symmetric(10, 8))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ScrollArea::vertical()
-                    .id_salt("text")
-                    .max_height(TALLEST - 16.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        long(ui, &entry.text, FontId::monospace(theme::SMALL), color);
-                    });
-            });
+        kit::well(ui, |ui| {
+            ScrollArea::vertical()
+                .id_salt("text")
+                .max_height(TALLEST - 16.0)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    long(ui, &entry.text, FontId::monospace(theme::SMALL), color);
+                });
+        });
     } else {
         long(ui, &entry.text, theme::regular(theme::BODY), color);
     }

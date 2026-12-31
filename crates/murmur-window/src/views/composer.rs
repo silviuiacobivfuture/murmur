@@ -48,6 +48,8 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         },
     };
     let entry = kit::entry(ui, focused).corner_radius(theme::ROUND);
+    // The ring is outside of what the panel shows.
+    ui.set_clip_rect(ui.clip_rect().expand(2.0));
     entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -56,7 +58,6 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             kit::line(ui, height, |ui| {
                 kit::right(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    send |= send_button(app, ui, with, &draft);
                     attach(app, ui, with, draft.sending);
                     let across = egui::Layout::left_to_right(egui::Align::Center);
                     ui.with_layout(across, |ui| {
@@ -136,11 +137,7 @@ fn write(app: &mut App, ui: &mut Ui, (id, hint, rows): (Id, &str, usize), draft:
 
 fn attach(app: &mut App, ui: &mut Ui, with: &Recipient, sending: bool) {
     let attach = Button::new("Attach files").icon(icons::PAPERCLIP);
-    let attach = attach
-        .bare()
-        .small()
-        .icon_only()
-        .tip("Attach files (Ctrl+O)");
+    let attach = attach.small().icon_only().tip("Attach files (Ctrl+O)");
     let blocked = sending.then_some("It is being sent");
     if ui.add(attach.blocked(blocked)).clicked() {
         app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
@@ -207,7 +204,7 @@ pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
     let tip = "On: agents may message each other about this task at once. It ends with your \
                next message, and policies such as Block still apply.\nOff: you allow each of \
                those messages, as the receiving agent's policy says.";
-    kit::check(ui, &mut together, label).on_hover_text(tip);
+    kit::tip(kit::check(ui, &mut together, label), tip);
     *ask_each = !together;
 }
 

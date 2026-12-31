@@ -27,7 +27,7 @@ const setRoles = (who, roles) => patchRoom({ roles: [{ agent: address(who), role
 function textsPart() {
   const now = roomNow();
   return [
-    card({ key: 'texts' }, ROOM_TEXTS.map((text) => roomText(now, text)),
+    block({ key: 'texts' }, ROOM_TEXTS.map((text) => roomText(now, text)),
       setting('Language', 'The agents write their tasks in it', menuButton('room-language', 'Language of the room', new Map(LANGUAGES).get(now.language), LANGUAGES.map((one) => [...one, '']), now.language,
         (language) => patchRoom({ language }), guest()))),
     templatesCard(now),
@@ -47,7 +47,7 @@ function roomText(now, [key, name, most, none, help]) {
 
 function templatesCard(now) {
   const all = state.templates || [];
-  return card({ key: 'templates' },
+  return block({ key: 'templates' },
     setting('Template', 'Brings purpose, rules and roles. It replaces the texts above.', menuButton('room-template', 'Use a template', 'Use a template',
       all.map(({ template: { name, about } }) => [name, name, oneLine(about, 200)]), null, (name) => openOverlay(useTemplate(name, now)), guest() || (all.length ? null : 'There are no templates'))),
     all.filter(({ built_in: isBuiltIn }) => !isBuiltIn).map(({ template: { name } }) => h('div', { key: name, class: 'line' }, icon('FILE', 18), grow(word(name, 'medium'), faint('yours')),
@@ -76,14 +76,13 @@ function approvalLines() {
   const options = [[null, 'Not set', none], ...['ask', 'auto', 'inbox', 'block'].map((policy) => [policy, look('policy', policy).word, look('policy', policy).about])];
   const late = approval ? agents.filter(({ counts }) => !counts).map(({ agent }) => at(agent)) : [];
   return [
-    setting('Approvals', approval ? look('policy', approval).about : "Not set: each agent's own setting counts.",
-      menuButton('room-approval', 'Approvals between the agents of this room', policyWord(approval, 'Not set'), options, approval, (policy) => {
+    stateLine('Approvals', null,
+      menuButton('room-approval', `Approvals between the agents of this room: ${policyWord(approval, 'Not set')}`, policyWord(approval, 'Not set'), options, approval, (policy) => {
         if (policy !== approval) propose({ change: 'approval', of: 'room', policy });
       })),
     late.length > 0 && [word('It does not count yet for:', 'medium'),
       late.map((who) => h('div', { key: who, class: 'line wraps' }, grow(agentName(who, { full: true })), button('Include', () => propose({ change: 'include', agent: address(who) }), { blocked: blocked(), 'aria-label': `Include ${who}` }))),
-      note('They came after you decided. Until you include them, their own setting counts.')],
-    note('This is only for messages between your agents. More freedom needs your PIN, and you see first what would pass.')];
+      note('They came after you decided. Until you include them, their own setting counts.')]];
 }
 
 // Of those that do not go on, for each project.
@@ -92,13 +91,13 @@ const MAX_STUCK = 3;
 function projectsPart() {
   const now = roomNow();
   if (!plane()) {
-    return card(null, note('Tasks come from Plane, which is not connected. Once it is, your agents can work on projects of yours.'),
+    return block(null, note('Tasks come from Plane, which is not connected. Once it is, your agents can work on projects of yours.'),
       line(button('Connect Plane', () => openView('Plane'))));
   }
   const reason = fixedRoom();
   const turn = now.tasks ? 'Turn off' : 'Turn on';
   return [
-    card({ key: 'work' },
+    block({ key: 'work' },
       setting('Work on tasks', now.tasks ? 'On: agents take tasks from their project' : 'Off', button(turn, () => propose({ change: 'room_tasks', on: !now.tasks }), { blocked: reason, 'aria-label': `${turn} tasks` })),
       now.tasks && [setting('Who finishes a task', now.finisher === 'human' ? 'Each one waits for you' : 'Done once a reviewer accepts it',
         menuButton('room-finisher', 'Who finishes a task', FINISHERS[now.finisher], [['reviewer', 'A reviewer', 'Done once a reviewer accepts it.'], ['human', 'You', 'Each finished task waits for you.']], now.finisher,
@@ -106,7 +105,7 @@ function projectsPart() {
       setting('Tasks that others write', now.lead_begins ? 'The lead begins them' : 'murmur asks you before one begins',
         button(now.lead_begins ? 'Ask me first' : 'Let the lead begin', () => propose({ change: 'room_lead_begins', allowed: !now.lead_begins }), { blocked: reason }))]),
     now.projects.map(projectCard),
-    !now.projects.length && card({ key: 'none' }, note('No agent has a project yet. Open an agent and choose one.')),
+    !now.projects.length && block({ key: 'none' }, note('No agent has a project yet. Open an agent and choose one.')),
   ];
 }
 
@@ -119,11 +118,11 @@ function projectCard({ id, key, name }) {
     Object.assign(tasksHere(), { project: key, group: '' });
     openView('Tasks');
   };
-  return card({ key: `project ${id}`, 'aria-label': `${key} · ${oneLine(name, 60)}` },
+  return block({ key: `project ${id}`, 'aria-label': `${key} · ${oneLine(name, 60)}` },
     h('div', { key: 'title', class: 'line wraps' }, grow(word(`${key} · ${oneLine(name, 60)}`, 'strong')), outside('Open in Plane', planePage(to, `${workspace}/projects/${id}/issues`))),
     note(`Agents: ${inGroup(groupOfKey(key)).map((who) => nameIn(who)).join(', ') || 'none'}`),
     note(states.map(([how, count]) => `${how} ${count}`).join(' · ') || 'No open tasks'),
-    stuck.length > 0 && h('div', { key: 'stuck', class: 'stuck' }, stuck.map((task) => taskLine(task))),
+    stuck.length > 0 && h('div', { key: 'stuck', class: 'rows stuck' }, stuck.map((task) => taskLine(task))),
     open.length > 0 && line(button('Show its tasks', show, { 'aria-label': `Show the tasks of ${key}` })));
 }
 

@@ -81,4 +81,16 @@ rooms | Approvals: not set
 rooms | Tasks: 
 rooms | any network
 rooms | An agent moves to another room
-rooms | Defaults for new rooms
+machines | Receive policy
+machines | for agents without their own
+machines | New versions
+machines | Look for new versions
+machines | Look now
+machines | More for 
+machines | Offline. Changes apply when it is back
+settings | Notifications
+settings | Web page
+settings | Tasks and Plane
+settings | Messages without an address
+settings | Rarely needed
+settings | Faster sending, keys of one letter

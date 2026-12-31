@@ -1,10 +1,10 @@
 //! The rows of the first screen, each of which leads to a place in a room.
 
-use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Label, Layout, Margin, RichText, Stroke, Ui, text::LayoutJob,
-};
+use eframe::egui::{Align, Id, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_core::{Address, Recipient};
-use murmur_proto::{AgentInfo, AgentStatus, Event, InboxItem, RoomInfo, Waiting};
+use murmur_proto::{
+    AgentInfo, AgentStatus, Event, InboxItem, MachineInfo, RoomInfo, Status, Waiting,
+};
 
 use super::{
     conversations, guide, home,
@@ -32,23 +32,13 @@ const MAX_WORKING: usize = 5;
 const SMALL_LINE: f32 = 16.0;
 const LINE: f32 = 18.0;
 
-/// A card that holds rows.
+/// Rows one below the other, without anything between them.
 pub fn list(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    let p = Palette::of(ui);
-    let margin = match theme::is_small(ui) {
-        true => Margin::symmetric(14, 4),
-        false => Margin::symmetric(16, 6),
-    };
-    Frame::new()
-        .fill(p.card)
-        .stroke(Stroke::new(1.0, p.line))
-        .corner_radius(CornerRadius::same(theme::ROUND))
-        .inner_margin(margin)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 0.0;
-            contents(ui);
-        });
+    ui.vertical(|ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        contents(ui);
+    });
 }
 
 /// Returns whether it was chosen. It says why if its room cannot be shown
@@ -71,7 +61,7 @@ fn row(app: &App, ui: &mut Ui, room: &str, line: &Row<'_>, contents: impl FnOnce
     });
     match reason {
         Some(reason) => {
-            response.on_hover_text(reason);
+            kit::tip(response, reason);
             false
         }
         None => response.clicked(),
@@ -86,13 +76,20 @@ fn few_lines(ui: &Ui, text: String, color: eframe::egui::Color32, width: f32) ->
     (job, height)
 }
 
-/// Where the Human was last. On a small window one line has to do while
-/// something waits.
-pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
+/// Where the Human was last, without those that are in the list of who works now,
+/// if there is one.
+/// On a small window one line has to do while something waits.
+pub fn places(app: &mut App, ui: &mut Ui, waiting: usize, has_working: bool) {
+    let status = app.model.status.clone();
+    let working: Vec<_> = at_work(status.as_deref())
+        .take(if has_working { MAX_WORKING } else { 0 })
+        .map(|(machine, agent)| Recipient::Agent(names::address(machine, agent)))
+        .collect();
     let is_known = |spot: &&Spot| match (&spot.who, app.is_here(&spot.room)) {
         (Some(who), true) => {
             let has_messages = app.model.sorted.thread(who).is_some();
-            (has_messages && !app.model.is_removed(who)) || app.model.recipients().contains(who)
+            let is_there = app.model.recipients().contains(who);
+            !working.contains(who) && (is_there || has_messages && !app.model.is_removed(who))
         }
         _ => app.rooms().iter().any(|room| room.id == spot.room),
     };
@@ -104,7 +101,7 @@ pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
         true => 1,
         false => MAX_RECENT,
     };
-    home::part(ui, "Continue", |_| {});
+    kit::section_title(ui, "Continue", |_| {});
     let mut chosen = None;
     list(ui, |ui| {
         for spot in known.into_iter().take(most) {
@@ -216,26 +213,29 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     })
 }
 
-/// Beside what waits: who is at work now in the room that is shown.
-pub fn working(app: &mut App, ui: &mut Ui) {
-    let Some(status) = app.model.status.clone() else {
-        return;
-    };
-    let online = status.machines.iter().filter(|machine| machine.online);
-    let agents = online.flat_map(|machine| {
+/// Who is at work now in the room that is shown.
+fn at_work(status: Option<&Status>) -> impl Iterator<Item = (&MachineInfo, &AgentInfo)> {
+    let machines = status.into_iter().flat_map(|status| &status.machines);
+    let online = machines.filter(|machine| machine.online);
+    online.flat_map(|machine| {
         let working = |agent: &&AgentInfo| agent.status == AgentStatus::Working;
         let agents = machine.agents.iter().filter(working);
         agents.map(move |agent| (machine, agent))
-    });
-    let all: Vec<_> = agents.collect();
+    })
+}
+
+/// Beside what waits.
+pub fn working(app: &mut App, ui: &mut Ui) {
+    let status = app.model.status.clone();
+    let all: Vec<_> = at_work(status.as_deref()).collect();
     if all.is_empty() {
         return;
     }
     let mut wants_all = false;
-    home::part(ui, "Working now", |ui| {
+    kit::section_title(ui, "Working now", |ui| {
         if all.len() > MAX_WORKING {
             let name = format!("All {}", all.len());
-            wants_all = ui.add(Button::new(&name).bare().small()).clicked();
+            wants_all = ui.add(Button::new(&name).small()).clicked();
         }
     });
     let mut chosen = None;
@@ -274,7 +274,7 @@ fn works(app: &App, ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
         name: &format!("{}, {address}, {about}", named.title),
     };
     let response = kit::row(ui, &line, |ui| {
-        kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Accent);
+        kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Agent);
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space((ui.available_height() - LINE - SMALL_LINE - 2.0) / 2.0);
@@ -282,7 +282,7 @@ fn works(app: &App, ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
                 kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
             });
             let small = theme::regular(theme::SMALL);
-            kit::text(ui, about, small, Some(Tone::Plain));
+            kit::text(ui, about, small, Some(Tone::Agent));
         });
     });
     let since = text::lasting("Working", agent.since, text::now());
@@ -298,7 +298,7 @@ pub fn rooms(app: &mut App, ui: &mut Ui) {
     }
     let several = all.len() > 1;
     let title = if several { "Rooms" } else { "Room" };
-    home::part(ui, title, |_| {});
+    kit::section_title(ui, title, |_| {});
     let mut chosen = None;
     list(ui, |ui| {
         for one in &all {

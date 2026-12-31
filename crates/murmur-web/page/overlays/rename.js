@@ -45,21 +45,26 @@ function renameAgent(machine, agent) {
   });
 }
 
-// The pencil beside an agent.
-const agentPencil = (machine, agent) => !machine.is_foreign && iconButton('PENCIL_SIMPLE', `Rename ${agent}@${machine.name}`, () => openOverlay(renameAgent(machine, agent)), {
-  blocked: blocked(), tip: 'Rename this agent',
-});
-
 // What can be done with an agent or a group besides writing to it.
 function talkMenu(who) {
   const found = !isGroup(who) && agentAt(who);
+  const facts = found && factsOf(found.machine);
+  const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return actionMenu('talk-menu', `More for ${who}`, [
     found && {
       name: 'Rename', about: 'Its conversation, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
     },
+    // For agents that were started with `murmur claude`.
+    facts && facts.restartable.includes(found.agent.name) && {
+      name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked(), run: withMachines('restartAgent'),
+    },
     sorted.byName.has(who) && {
       name: 'Remove conversation', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
+    },
+    found && {
+      name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
+      blocked: blocked() || theirs(found.machine) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
     },
   ].filter(Boolean));
 }

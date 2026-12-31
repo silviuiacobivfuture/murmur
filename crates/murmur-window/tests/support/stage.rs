@@ -22,6 +22,9 @@ use murmur_window::{App, Options};
 use super::{Fake, State};
 
 /// The parts of the page of a room that are closed at first.
+/// What the window says while the daemon is away.
+pub const LOST: &str = "Not connected";
+
 pub const FOLDED: [&str; 6] = [
     "People and machines",
     "What it is for",
@@ -175,10 +178,21 @@ impl Stage {
     /// Stops the daemon and starts another one with the same state.
     pub fn restart(&mut self, while_down: impl FnOnce(&mut Self)) {
         let state = self.daemon.take().unwrap().state.clone();
-        self.wait_for("Disconnected");
+        self.wait_for(LOST);
         while_down(self);
         self.daemon = Some(Fake::share(self.socket(), state));
-        self.wait_for("Connected");
+        self.wait_until_connected();
+        self.settle();
+    }
+
+    /// The window says nothing while it is connected.
+    pub fn wait_until_connected(&mut self) {
+        let start = Instant::now();
+        while self.shows(LOST) || self.shows("Connecting") {
+            assert!(start.elapsed() < Duration::from_secs(8), "not connected");
+            std::thread::sleep(Duration::from_millis(10));
+            self.window.step();
+        }
         self.settle();
     }
 
@@ -212,13 +226,15 @@ impl Stage {
     pub fn view(&mut self, name: &str) {
         let (key, is_part) = match name {
             "Home" => (Key::Num1, false),
-            "Rooms" => (Key::Num2, false),
-            "Agents" => (Key::Num3, false),
-            "Tasks" => (Key::Num3, true),
+            "Agents" => (Key::Num2, false),
+            "Tasks" => (Key::Num3, false),
             "Messages" => (Key::Num4, false),
-            "Clipboard" => (Key::Num5, true),
-            "Transfers" => (Key::Num5, true),
-            _ => (Key::Num6, false),
+            "Rooms" => (Key::Num5, false),
+            "Machines" => (Key::Num6, false),
+            "Clipboard" | "Items" => (Key::Num7, name == "Items"),
+            "Transfers" => (Key::Num7, true),
+            "Settings" => (Key::Num8, false),
+            other => panic!("no view is called {other}"),
         };
         self.ctrl(key);
         if is_part {
@@ -246,6 +262,13 @@ impl Stage {
     pub fn open_work(&mut self, who: &str) {
         let app = self.window.state_mut().as_mut().unwrap();
         app.open_work(who.parse().unwrap());
+        self.settle();
+    }
+
+    /// Shows what an agent may do and who may reach it.
+    pub fn about(&mut self, who: &str) {
+        self.open_work(who);
+        self.click("About");
         self.settle();
     }
 
@@ -325,6 +348,14 @@ impl Stage {
         self.reach(menu);
         let role = Role::MenuItemRadio;
         self.window.get_by_role_and_label(role, option).click();
+        self.settle();
+    }
+
+    /// Opens a menu of actions and does one of them.
+    pub fn act(&mut self, menu: &str, action: &str) {
+        self.reach(menu);
+        let role = Role::MenuItem;
+        self.window.get_by_role_and_label(role, action).click();
         self.settle();
     }
 

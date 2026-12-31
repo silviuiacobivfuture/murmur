@@ -17,7 +17,7 @@ fn pressed(press: &str) -> bool {
 
 #[test]
 fn every_key_of_the_list_can_be_pressed() {
-    for one in KEYS.iter().filter(|one| one.run.is_some()) {
+    for one in all().filter(|one| one.run.is_ours()) {
         for press in one.presses.split(' ') {
             assert!(pressed(press), "{press}");
         }
@@ -27,12 +27,12 @@ fn every_key_of_the_list_can_be_pressed() {
 #[test]
 fn without_letters_only_those_with_another_key_are_told() {
     let shown = |presses: &str| -> Vec<&str> {
-        let one = KEYS.iter().find(|one| one.presses == presses).unwrap();
-        one.shown(false).collect()
+        let one = all().find(|one| one.presses == presses).unwrap();
+        one.shown(false).collect::<Vec<_>>()
     };
     assert_eq!(shown("j down"), ["down"]);
     assert_eq!(shown("n alt+n"), ["alt+n"]);
-    assert_eq!(shown("1–6 ctrl+1–6"), ["ctrl+1–6"]);
+    assert_eq!(shown("1–8 ctrl+1–8"), ["ctrl+1–8"]);
     assert_eq!(shown("? f1"), ["?", "f1"]);
     assert_eq!(shown("o"), [""; 0]);
 }

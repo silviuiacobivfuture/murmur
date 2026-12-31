@@ -91,7 +91,7 @@ impl Unaddressed {
             () => app.model.blocked(),
         };
         kit::controls(ui, |ui| {
-            let attach = Button::new("Attach files").icon(icons::PAPERCLIP).bare();
+            let attach = Button::new("Attach files").icon(icons::PAPERCLIP);
             let attach = attach.blocked(busy.then_some("It is on its way"));
             if ui.add(attach).clicked() {
                 app.overlay = Some(Overlay::Files(FilePicker::unaddressed(ui.ctx())));
@@ -156,7 +156,7 @@ fn choose(app: &mut App, ui: &mut Ui) {
     let mut back = false;
     kit::controls(ui, |ui| {
         let change = Button::new("Change the message").icon(icons::PENCIL_SIMPLE);
-        let change = change.bare().blocked(busy.then_some("It is on its way"));
+        let change = change.blocked(busy.then_some("It is on its way"));
         back = ui.add(change).clicked();
         if busy {
             kit::right(ui, |ui| kit::faint(ui, "Sending it"));
