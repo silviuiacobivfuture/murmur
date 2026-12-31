@@ -110,7 +110,7 @@ impl<'a> Button<'a> {
         self.wide()
     }
 
-    pub(super) fn opens(mut self) -> Self {
+    pub fn opens(mut self) -> Self {
         self.opens = true;
         self
     }

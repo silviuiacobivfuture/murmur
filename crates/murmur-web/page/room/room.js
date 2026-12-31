@@ -42,7 +42,7 @@ const netWords = () => (state.status.net ? `Only on ${state.status.net}` : 'On a
 const storageWords = () => (state.storage ? `${size(state.storage.bytes + state.storage.received)} used on ${thisMachine()}` : 'Asking');
 
 // One line: its name, how it is, and what changes it or leads to it.
-const stateLine = (name, now, ...controls) => h('div', { key: `state ${name}`, class: 'line wraps' }, h('div', { class: 'line grow named' }, word(name, 'medium'), now), h('div', { class: 'line' }, controls));
+const stateLine = (name, now, ...controls) => h('div', { key: `state ${name}`, class: 'line state-line' }, h('div', { class: 'line grow named' }, word(name, 'medium'), now), controls);
 const leadsTo = (id, name) => button('Show', () => jumpTo('room', id), { 'aria-label': name });
 
 // How the room is, before anything is opened.
@@ -53,9 +53,9 @@ function statePart() {
   const seen = mark && agentLook(mark.machine, mark.agent);
   const reason = whyNotManage();
   const count = machines().reduce((sum, { agents }) => sum + agents.length, 0);
-  return block({ key: 'state' },
+  return [block({ key: 'state', class: 'state-lines' },
     stateLine('State', lacks.length ? badge('WARNING', 'Not ready', 'warn') : badge('CHECK_CIRCLE', 'Ready', 'good'), lacks.includes('worker') && chooseWorker()),
-    lacks.length ? Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])) : note('It has a lead and at least one worker.'),
+    lacks.length > 0 && Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])),
     lacks.length > 0 && note('Until then the lead gives out no tasks. You still can.'),
     stateLine('Lead', [lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'), seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)],
       lead ? chooseLead('Change', 'Change the lead') : chooseLead('Choose the lead', 'Choose the lead')),
@@ -63,10 +63,10 @@ function statePart() {
     stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('people', 'Show the people and machines')),
     pinLines(state.status.pin_set),
     passwordLines(reason),
-    PASSWORD_OR_PIN.map(note),
     approvalLines(),
     stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
-    stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks')));
+    stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks'))),
+  whatIsThis()];
 }
 
 // The PIN: whether there is one, whether it is unlocked now, and what can be done.
@@ -75,12 +75,14 @@ function pinLines(isSet) {
   let mark = badge('LOCK_OPEN', 'No PIN', 'warn');
   if (isSet) mark = isLocked() ? badge('LOCK', 'Set, locked', 'good') : badge('LOCK_OPEN', 'Set, unlocked now', 'accent');
   const isTheirs = guest();
-  const change = (label, purpose, name, why) => button(label, edit(purpose), { id: `pin-${purpose}`, blocked: blocked() || why, 'aria-label': name });
+  const change = (purpose, name, about, why = null) => [purpose, name, about, 'LOCK', blocked() || why];
+  const changes = [change('change', 'Change the PIN', 'You type the PIN of now first.'), change('remove', 'Remove the PIN', 'You type it once more.'),
+    change('forgot', 'Forgot the PIN', 'The password of the room sets a new one.', isTheirs && 'Only the owner of a room knows its password')];
   return [
     stateLine('PIN', mark, isSet
-      ? [change('Change', 'change', 'Change the PIN'), change('Remove', 'remove', 'Remove the PIN'), change('Forgot it', 'forgot', 'Forgot the PIN', isTheirs && 'Only the owner of a room knows its password')]
+      ? menuButton('pin-change', 'Change or remove the PIN', 'Change', changes, null, (purpose) => edit(purpose)(), null, true)
       : button('Set a PIN', edit('set'), { id: 'pin-set', icon: 'LOCK', look: 'primary', blocked: blocked() || (isTheirs && `Only on ${thisMachine()}: run \`murmur pin set\` there`) })),
-    note(isSet ? (isHome() ? PIN_HOME : PIN_AWAY) : 'Without a PIN, an agent that runs commands could allow its own messages or write as you.'),
+    !isSet && note('Without a PIN, an agent that runs commands could allow its own messages or write as you.'),
     !isSet && isTheirs && note(`Only on ${thisMachine()}: run \`murmur pin set\` there. With the PIN, a lost phone could bring machines into this room in your name.`),
   ];
 }
@@ -89,6 +91,11 @@ const passwordLines = (reason) => [
   stateLine('Password', badge('CHECK', 'Set', 'plain'), button('Change', () => openRooms('roomEdit', 'password'), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' })),
   !guest() && reason && reason !== blocked() && note(`${reason}.`),
 ];
+// What the lines above mean, for whom asks.
+const whatIsThis = () => block({ key: 'what' },
+  line(button('What is this?', () => turnPart('room', 'what'), { id: 'room-what', 'aria-expanded': String(isOpenPart('room', 'what', '')) })),
+  isOpenPart('room', 'what', '') && [note('A room is ready if it has a lead and at least one worker.'), PASSWORD_OR_PIN.map(note), state.status.pin_set && note(isHome() ? PIN_HOME : PIN_AWAY),
+    note('Approvals are only for messages between your agents. More freedom needs your PIN, and you see first what would pass.')]);
 // What each is for and when it is typed, in the words of the guide. Said only here.
 const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.',
   'The password lets a machine into the room as yours. You type it when you add a machine.'];

@@ -8,6 +8,7 @@ mod check;
 mod commands;
 mod daemon;
 mod docs;
+mod editor;
 mod env;
 mod error;
 mod explain;

@@ -4,11 +4,11 @@
 mod support;
 
 use eframe::egui::{Key, accesskit::Role};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{By, NodeT as _, Queryable};
 use murmur_proto::{Request, Sender};
 use support::{
     data,
-    look::seen_in as seen,
+    look::{self, seen_in as seen},
     people::{HOME, OFFICE, invitation, shared},
     stage::Stage,
 };
@@ -39,9 +39,17 @@ fn what_is_done_after_switching_happens_in_the_other_room() {
     to_office(&mut stage);
     stage.ctrl(Key::Num2);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
-    stage.view("Messages");
-    stage.click_on("Monthly reports");
-    stage.click("Allow");
+    stage.view("Home");
+    // Those of the other room are before it.
+    for is_click in [false, true] {
+        let all = stage.window.get_all_by_label("Allow");
+        let last = all.last().unwrap();
+        match is_click {
+            true => last.click(),
+            false => last.scroll_to_me(),
+        }
+        look::wait_until_steady(&mut stage);
+    }
     stage.settle();
     let decided = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
     assert!(seen(&stage, OFFICE).iter().any(decided));
@@ -91,8 +99,11 @@ fn a_room_that_is_gone_gives_way_to_the_usual_one() {
 fn a_small_window_says_whose_room_it_is() {
     let mut stage = Stage::new(Some(shared()), (460.0, 620.0));
     to_office(&mut stage);
-    let named =
-        |stage: &Stage| stage.shows("office. Choose a room") && stage.shows("of ann, not yours");
+    // Home has the choice of rooms, all other views only say the name.
+    let named = |stage: &Stage| {
+        let is_named = stage.shows("office. Choose a room") || stage.shows("In office");
+        is_named && stage.shows("of ann, not yours")
+    };
     assert!(named(&stage));
     for key in [Key::Num4, Key::Num1, Key::Num8] {
         stage.ctrl(key);
@@ -111,20 +122,19 @@ fn others_are_named_and_only_their_own_human_controls_their_machines() {
     stage.view("Machines");
     assert!(stage.shows("Only bob decides about policies"));
     assert!(stage.shows("Receive policy for desk"));
-    for gone in [
-        "Receive policy for laptop",
-        "Remove frontend@laptop from the room",
-        "Restart frontend@laptop",
-    ] {
+    for gone in ["Receive policy for laptop", "Open frontend"] {
         assert!(!stage.shows(gone), "{gone}");
     }
     // The owner of a room chooses who leads, and nobody else.
     stage.room("home");
-    assert!(stage.shows("Change the lead"));
+    assert!(stage.shows("Choose the lead"));
     to_office(&mut stage);
     stage.room("office");
-    assert!(!stage.shows("Change the lead") && !stage.shows("Choose the lead"));
-    stage.room("office");
+    let change = By::new().predicate(|node| {
+        node.role() != Role::Label && node.label().is_some_and(|label| label == "Change the lead")
+    });
+    let change = stage.window.get(change);
+    assert!(change.accesskit_node().is_disabled());
     assert!(stage.shows("This room belongs to ann"));
     assert!(!stage.shows("Invite somebody"));
 }
@@ -232,7 +242,7 @@ fn humans_and_invitations_can_be_taken_away() {
 fn the_window_opens_again_where_it_was_left() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num8);
+    stage.ctrl(Key::Num6);
     assert!(stage.shows("Receive policy"));
     stage.reopen();
     stage.wait_for("of ann, not yours");

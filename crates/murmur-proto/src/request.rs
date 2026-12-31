@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure,
-    FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
+    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, EntryId,
+    Failure, FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
     RouteAsk, Scope, Secret, Sender, StartAsk, SubagentAsk, TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
@@ -382,7 +382,6 @@ pub enum Request {
         claude_session: String,
         path: PathBuf,
     },
-    /// What an agent on any of the Human's machines did.
     Work(WorkAsk),
     Block(BlockAsk),
     Room(RoomAsk),
@@ -393,6 +392,7 @@ pub enum Request {
     Updates(UpdateAsk),
     Defaults(DefaultsAsk),
     Route(RouteAsk),
+    Context(ContextAsk),
     Machine(MachineAsk),
     App(AppAsk),
     Subagents(SubagentAsk),

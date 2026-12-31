@@ -51,6 +51,7 @@ pub mod room_tasks;
 pub mod router;
 pub mod sending;
 pub mod settings;
+mod short_flows;
 pub mod storage;
 pub mod takeovers;
 pub mod talk;

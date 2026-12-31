@@ -58,7 +58,7 @@ fn party(ui: &mut Ui, name: &str, title: String, place: Option<&Place>, about: &
     kit::labelled(ui, name, |ui| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            let title = RichText::new(title).font(theme::bold(theme::BODY));
+            let title = RichText::new(title).font(kit::strong(ui));
             ui.add(Label::new(title).wrap());
             if let Some(place) = place {
                 kit::place_mark(ui, place);
@@ -190,7 +190,7 @@ fn request(
                         kit::faint(ui, when).on_hover_text(text::exact(time));
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, title, theme::bold(theme::BODY), None);
+                        kit::text(ui, title, kit::strong(ui), None);
                         if let Some(place) = &place {
                             kit::place_mark(ui, place);
                         }

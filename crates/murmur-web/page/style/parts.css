@@ -12,6 +12,10 @@ section.part { display: flex; flex-direction: column; gap: var(--s3); padding-bo
 .fold > .icon { transition: transform .12s; }
 .fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 .fold { min-height: 48px; }
+/* What a page says about something, one line below the other, each as high. */
+.state-lines { gap: 0; }
+.state-line { min-height: 48px; }
+.state-lines > .note { padding: 0 0 var(--s2); }
 .named > .medium:first-child { flex: none; min-width: 104px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: var(--s6); }

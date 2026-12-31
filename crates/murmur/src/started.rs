@@ -62,6 +62,7 @@ async fn begin(id: &str, run: StartRun) -> Result<Ended, Failure> {
         program: OsString::from(&run.program),
         path: path.ok(),
         key: Some(run.key.0).filter(|key| !key.is_empty()),
+        marks: Some(run.marks).filter(|marks| !marks.is_empty()),
         restarts: run.own,
         is_new: true,
     };

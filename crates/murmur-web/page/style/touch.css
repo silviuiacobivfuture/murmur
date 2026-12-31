@@ -45,10 +45,8 @@
   .wraps { flex-wrap: wrap; }
   /* The name gets the first line for itself. */
   .wraps > .grow { flex: 1 0 70%; max-width: 100%; }
-  .member.wraps > .grow { flex-basis: 100%; }
   .notice .strong, dialog .overlay-title { white-space: normal; }
   .machine-line > .grow { flex-wrap: wrap; gap: 0 8px; }
-  .member.wraps { padding: 4px 0; }
   /* Who asks, and for whom, must be readable before it is allowed. */
   .party > .grow { flex-wrap: wrap; gap: 0 8px; }
   .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }

@@ -2,6 +2,9 @@
 //! whoever runs this.
 #![allow(dead_code)]
 
+#[path = "../address/mod.rs"]
+mod address;
+
 use std::{
     fs,
     net::UdpSocket,
@@ -145,6 +148,7 @@ impl Home {
         let tailscale = self.path("bin/tailscale");
         let status = r#"{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux",
             "UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}"#;
+        let status = status.replace("127.0.0.1", &address::own());
         fs::write(&tailscale, format!("#!/bin/sh\necho '{status}'\n")).unwrap();
         fs::set_permissions(&tailscale, fs::Permissions::from_mode(0o755)).unwrap();
         let free = UdpSocket::bind("0.0.0.0:0").unwrap();

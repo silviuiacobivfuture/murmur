@@ -206,7 +206,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     hides(&stage, &["Waiting for you"]);
     shows(&stage, &["With others", "Write to docs"]);
     stage.click("Back");
-    shows(&stage, &["Rename api-refactor@desk"]);
+    shows(&stage, &[" agents on "]);
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click_on("API refactor, api-refactor@desk");
     shows(&stage, &["With others", "Write to API refactor"]);
     stage.click("Back");
-    shows(&stage, &["Rename api-refactor@desk"]);
+    shows(&stage, &[" agents on "]);
     write_to_reviewer(&mut stage);
     hides(&stage, &at_work);
     stage.click("See the work of Code reviewer on desk");
@@ -314,7 +314,7 @@ fn without_the_list_the_shown_room_can_still_be_answered() {
 fn views_are_found_by_their_former_names() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     for (name, shown) in [
-        ("overview", "Rename api-refactor@desk"),
+        ("overview", " agents on "),
         ("approvals", "Waiting for you"),
         ("conversations", "Find by name"),
     ] {

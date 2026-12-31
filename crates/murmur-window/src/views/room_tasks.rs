@@ -9,13 +9,15 @@ use murmur_proto::{
 use super::{
     changes,
     fields::{approval_menu, setting},
-    home_rows, task, tasks,
+    home_rows,
+    room_state::{line, wrong},
+    task, tasks,
 };
 use crate::{
     app::{App, View},
     board::{Group, Listed},
     kit::{self, Button, Select},
-    look, setup,
+    setup,
     text::one_line,
     theme,
 };
@@ -23,17 +25,18 @@ use crate::{
 /// Of those that do not go on, for each project.
 const MAX_STUCK: usize = 5;
 
-/// Between the agents of the room, as lines of a card.
+/// Between the agents of the room.
 pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
-    let about = now.approval.map_or(
-        "Not set: each agent's own setting counts.",
-        look::explain_policy,
+    line(
+        ui,
+        "Approvals",
+        |_| {},
+        |ui| {
+            let name = "Approvals between the agents of this room";
+            let none = ("Not set", "Each agent's own setting counts.");
+            approval_menu(app, ui, name, now.approval, none, ApprovalOf::Room);
+        },
     );
-    setting(ui, "Approvals", about, |ui| {
-        let name = "Approvals between the agents of this room";
-        let none = ("Not set", "Each agent's own setting counts.");
-        approval_menu(app, ui, name, now.approval, none, ApprovalOf::Room);
-    });
     let late = now.agents.iter().filter(|one| !one.counts);
     let late: Vec<_> = late.filter(|_| now.approval.is_some()).collect();
     if !late.is_empty() {
@@ -46,16 +49,11 @@ pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
         for one in late {
             include(app, ui, &one.agent);
         }
-        kit::note(
+        wrong(
             ui,
             "They came after you decided. Until you include them, their own setting counts.",
         );
     }
-    kit::note(
-        ui,
-        "This is only for messages between your agents. More freedom needs your PIN, and you \
-         see first what would pass.",
-    );
 }
 
 fn include(app: &mut App, ui: &mut Ui, agent: &murmur_core::Address) {

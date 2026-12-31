@@ -10,29 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Policy, Verdict, resolve};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, EntryId, Finisher, Language, PlanePerson, ProjectRef,
-    RoomPatch, WorkRole,
+    AgentRef, ApprovalOf, Change, EntryId, Finisher, Language, PlanePerson, ProjectRef, RoomPatch,
+    WorkRole,
 };
 
-/// Who wrote a text, on which machine, and when.
-pub(crate) type By = (Author, MachineId, u64);
-
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Text {
-    pub(crate) text: String,
-    pub(crate) by: Option<By>,
-    pub(crate) before: Option<String>,
-}
-
-impl Text {
-    pub(crate) fn write(&mut self, new: Option<&String>, by: &By) {
-        if let Some(new) = new.filter(|new| **new != self.text) {
-            let old = std::mem::replace(&mut self.text, new.clone());
-            self.before = self.by.is_some().then_some(old);
-            self.by = Some(by.clone());
-        }
-    }
-}
+pub(crate) use crate::contexts::text::{By, Stamp, Text};
 
 /// One yes to an approval setting. `id` is the request.
 #[derive(Debug, Clone)]
@@ -64,6 +46,11 @@ pub(crate) struct State {
     pub(crate) renamed: BTreeMap<AgentRef, Label>,
     pub(crate) plane: Option<(String, String)>,
     pub(crate) you: Option<PlanePerson>,
+    /// What the Human of an agent wrote for it alone. It stays with the name while the
+    /// agent is away or turned off.
+    pub(crate) texts: BTreeMap<AgentRef, Text>,
+    /// What other Humans may read of those.
+    pub(crate) shown: BTreeMap<AgentRef, String>,
 }
 
 /// What counts between two agents, see the top of this file.
@@ -89,6 +76,8 @@ impl State {
             renamed: std::mem::take(&mut self.renamed),
             plane: self.plane.take(),
             you: self.you.take(),
+            texts: std::mem::take(&mut self.texts),
+            shown: std::mem::take(&mut self.shown),
             ..teams
         };
     }
@@ -154,10 +143,19 @@ impl State {
         led_here.map(|old| old.agent.clone()).collect()
     }
 
-    pub(crate) fn patch(&mut self, patch: &RoomPatch, by: &By) {
-        self.purpose.write(patch.purpose.as_ref(), by);
-        self.done.write(patch.done.as_ref(), by);
-        self.rules.write(patch.rules.as_ref(), by);
+    /// `id` names the versions that this makes.
+    pub(crate) fn patch(&mut self, patch: &RoomPatch, by: &By, id: &str) {
+        let stamp = |over: &Option<String>, from: &Option<String>| Stamp {
+            id: id.to_owned(),
+            over: over.clone(),
+            from: from.clone(),
+        };
+        self.purpose
+            .write(patch.purpose.as_ref(), by, stamp(&None, &None));
+        self.done
+            .write(patch.done.as_ref(), by, stamp(&None, &None));
+        self.rules
+            .write(patch.rules.as_ref(), by, stamp(&patch.over, &patch.from));
         if let Some(language) = patch.language {
             self.language = language;
         }
@@ -194,6 +192,14 @@ impl State {
         };
         // The name now belongs to the one that was renamed.
         self.remove_agent(&new);
+        self.texts.remove(&new);
+        self.shown.remove(&new);
+        if let Some(text) = self.texts.remove(from) {
+            self.texts.insert(new.clone(), text);
+        }
+        if let Some(text) = self.shown.remove(from) {
+            self.shown.insert(new.clone(), text);
+        }
         if let Some(roles) = self.roles.remove(from) {
             self.roles.insert(new.clone(), roles);
         }

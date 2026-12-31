@@ -75,7 +75,7 @@ await run('loadInbox()');
 const SCREENS = {
   home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", machines: "openView('Machines')", settings: "openView('Settings')",
 };
-run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
+run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name', 'what']) openedParts.add(`room ${id}`)");
 const draw = () => run("h('div', null, currentView())").text;
 const shown = {};
 for (const [screen, open] of Object.entries(SCREENS)) {

@@ -128,10 +128,11 @@ pub fn approval_menu(
         }
     });
     let word = current.map(|policy| look::policy(policy).word);
+    let word = word.as_deref().unwrap_or(none.0);
     let select = Select {
         id: "approval",
-        name,
-        word: word.as_deref().unwrap_or(none.0),
+        name: &format!("{name}: {word}"),
+        word,
         blocked: app.model.blocked(),
     };
     let now = policies.iter().position(|policy| *policy == current);

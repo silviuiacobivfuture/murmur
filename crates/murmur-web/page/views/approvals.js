@@ -109,9 +109,11 @@ function approvalAnswer(item, message, first, room) {
     return h('div', { key: 'given', class: 'line top' }, icon('CLOCK', 16), note(`${given.allow ? 'Allowed' : 'Denied'}. ${until}`));
   }
   const reason = blocked() || (isAnswering(item) ? 'Your answer is on its way' : null);
+  const asks = authorOf(item, message);
   return [
     noteField(idOf(item.id), 'Add a note (optional): why not, or what to do instead'),
     h('div', { key: 'answer', class: 'line' }, answerButtons((allow) => decide(item, allow, room), reason),
-      first && prefs.letters && !isTouch.matches && !isPhone() && h('span', { class: 'line faint key-hint' }, keys('J'), 'marks it, then', keys('A'), 'allows and', keys('D'), 'denies')),
+      first && prefs.letters && !isTouch.matches && !isPhone() && h('span', { class: 'line faint key-hint' }, keys('J'), 'marks it, then', keys('A'), 'allows and', keys('D'), 'denies'),
+      asks && [h('span', { class: 'grow' }), itsWork(room, asks)]),
   ];
 }

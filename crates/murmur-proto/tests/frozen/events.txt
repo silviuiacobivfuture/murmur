@@ -114,3 +114,8 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"room_lead_begins\",\"allowed\":true}"}}
 {"task":"{\"by\":\"human\",\"saw\":null,\"act\":{\"act\":\"new\",\"project\":\"p1\",\"draft\":{\"title\":\"t\",\"why\":\"w\",\"done_when\":\"d\",\"not\":\"\"},\"module\":null,\"later\":false}}"}
 {"to_subagent":{"message":{"from":"user","to":{"agent":"api","machine":"desk"},"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"team":null,"text":"t","attachments":[],"reply_to":null,"hops":0},"subagent":"{\"id\":\"s1\",\"kind\":\"Explore\",\"task\":\"t\"}"}}
+{"context":{"set":"{\"agent\":null,\"text\":\"t\",\"by\":\"human\",\"machine\":\"desk\",\"at\":5,\"over\":\"\"}"}}
+{"context":{"set":"{\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"text\":\"t\",\"by\":\"somebody\",\"machine\":\"desk\",\"at\":5,\"over\":null,\"from\":\"ana\",\"subagents\":true}"}}
+{"context":{"shown":{"agent":{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"agent":"api"},"text":"t"}}}
+{"context":{"wished":{"of":{"agent":{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"agent":"api"}},"by":"human","wish":"{\"way\":\"add\",\"text\":\"t\",\"why\":\"w\"}"}}}
+{"context":{"answered":{"wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"answer":"{\"how\":\"accepted\",\"note\":\"n\",\"at\":0}"}}}

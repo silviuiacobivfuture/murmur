@@ -225,6 +225,12 @@ Asked on 2026-12-26.
 | 171 | "Rooms" as a view of its own, and a page of a room that shows all its states and the PIN | Done | For the version after 0.6.0. An overview comes first, and closed parts say how things are. A forgotten PIN can be reset in the window and on the page |
 | 191 | A new look of the window and the page: flat, without boxes and frames, the same on both, made for phones first, and usable with the keyboard alone | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The frame is there: shared flat parts, eight views, one line for all that waits, and a search with Ctrl+K that also does things. The single screens follow |
 
+## For the version after 0.6.0
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | In progress | The core, the agents and the terminal have it: `murmur context`. The editor in window and page follows. Every own machine and the phone can do all of it. See Context texts in ARCHITECTURE.md |
+
 ## Waiting for a look on real machines
 
 | Request | What to look at |

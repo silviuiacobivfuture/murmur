@@ -13,7 +13,8 @@ use murmur_proto::{Codes, Facts, Failure, Order, Reply, Request, RoleFacts, Star
 use tokio::sync::watch;
 
 use crate::{
-    DaemonError,
+    DaemonError, FindClaude,
+    contexts::help,
     house::House,
     hub::{Hub, lock, now},
     lines::Lines,
@@ -75,12 +76,18 @@ pub(crate) struct Fleet {
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
+    pub(crate) helps: help::State,
     pub(crate) gauges: machine::State,
 }
 
 impl Fleet {
-    pub(crate) fn new(updater: Option<Updater>, version: String) -> Self {
+    pub(crate) fn new(
+        updater: Option<Updater>,
+        version: String,
+        claude: Option<FindClaude>,
+    ) -> Self {
         Self {
+            helps: help::State::new(claude),
             updater,
             version,
             ..Self::default()

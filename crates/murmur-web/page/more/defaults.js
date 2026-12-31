@@ -32,7 +32,7 @@ function defaultView(edit) {
   ];
 }
 
-const FROMS = { default: ['LOCK', 'Default'], new: ['PENCIL_SIMPLE', 'New'], none: ['LOCK_OPEN', 'None'] };
+const FROMS = { default: ['LOCK', 'Default'], new: ['PLUS', 'New'], none: ['LOCK_OPEN', 'None'] };
 
 // Where the password or PIN of a new room comes from: the default if there is one,
 // as long as the Human chose nothing else.

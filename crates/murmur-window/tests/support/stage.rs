@@ -351,6 +351,14 @@ impl Stage {
         self.settle();
     }
 
+    /// Opens a menu of actions and does one of them.
+    pub fn act(&mut self, menu: &str, action: &str) {
+        self.reach(menu);
+        let role = Role::MenuItem;
+        self.window.get_by_role_and_label(role, action).click();
+        self.settle();
+    }
+
     /// Clicks the first widget with exactly this name.
     pub fn click(&mut self, label: &str) {
         self.window.get_all_by_label(label).next().unwrap().click();

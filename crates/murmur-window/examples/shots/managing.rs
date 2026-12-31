@@ -106,8 +106,8 @@ pub fn all(shots: &Shots) {
             one.reach("Change the default password");
             save(&mut one, "default");
             one.key(Key::Escape);
-            one.view("Agents");
-            one.reach("Rename reviewer");
+            one.open_work("reviewer@desk");
+            one.act("More for reviewer@desk", "Rename");
             one.press(egui::Modifiers::COMMAND, Key::A);
             one.write("lead");
             save(&mut one, "rename");

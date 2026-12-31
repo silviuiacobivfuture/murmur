@@ -157,8 +157,9 @@ fn a_conversation_is_taken_out_and_comes_back() {
 fn an_agent_is_renamed() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.view("Agents");
-    stage.reach("Rename one");
+    stage.view("Machines");
+    stage.reach("Open one, ");
+    stage.act("More for one@", "Rename");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("api");
     stage.click("Rename");

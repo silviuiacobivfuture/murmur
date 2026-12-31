@@ -76,7 +76,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             needs_look::show(app, ui);
             updates::part(app, ui);
             new_answers(app, ui, &answers);
-            home_rows::places(app, ui, open.len());
+            home_rows::places(app, ui, open.len(), false);
             tasks::part(app, ui);
             home_rows::rooms(app, ui);
             guide::quiet(app, ui);
@@ -96,7 +96,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 guide::quiet(app, ui);
             });
             column(ui, aside, |ui| {
-                home_rows::places(app, ui, open.len());
+                home_rows::places(app, ui, open.len(), true);
                 home_rows::working(app, ui);
                 home_rows::rooms(app, ui);
             });
@@ -149,13 +149,10 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     let shown = open.len().min(first + app.home.cards);
     let next = approvals::next(app).map(|entry| key_of(&entry));
     for (index, entry) in open[..shown].iter().enumerate() {
-        if index > 0 {
-            ui.add_space(16.0);
-        }
         let first = next.as_ref() == Some(&key_of(entry));
-        // Only the first of them lies on a tone of its own.
+        // The first is the one to answer now.
         match index {
-            0 => kit::surface(ui, |ui| waits(app, ui, entry, first)),
+            0 => waits(app, ui, entry, first),
             _ => kit::later(ui, |ui| waits(app, ui, entry, first)),
         }
     }
@@ -322,6 +319,14 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         }
         Waiting::Change { change } => changes::card(app, ui, room, change),
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
+        // It has no card yet.
+        Waiting::Context { .. } => {
+            kit::text(ui, top::title(app, entry), theme::medium(theme::BODY), None);
+            kit::note(
+                ui,
+                "Run `murmur requests` in a terminal to read it and to answer.",
+            );
+        }
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
         Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }

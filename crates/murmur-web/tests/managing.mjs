@@ -241,10 +241,15 @@ has(overlay(), 'This is no address');
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');
-has(view, 'Overview', 'Set, unlocked now', 'Change the PIN', 'Remove the PIN', 'Forgot the PIN', 'If you forget the PIN, set a new one with the password.', 'Networks: On any network', 'Name and leaving: Its name is home');
-hasNot(view, 'Leave this room', 'Defaults for new rooms');
+has(view, 'Overview', 'Set, unlocked now', 'Change or remove the PIN', 'What is this?', 'Networks: On any network', 'Name and leaving: Its name is home');
+hasNot(view, 'Leave this room', 'Defaults for new rooms', 'If you forget the PIN');
+press(view, 'What is this?');
+view = draw('currentView()');
+has(view, 'If you forget the PIN, set a new one with the password.', 'A room is ready if it has a lead');
+press(view, 'Change or remove the PIN');
+assert.deepEqual(plain(run('state.menu.options')).map(([, name]) => name), ['Change the PIN', 'Remove the PIN', 'Forgot the PIN']);
 // A forgotten PIN is replaced with the password of the room.
-press(view, 'Forgot the PIN');
+run("state.menu.choose('forgot')");
 has(overlay(), 'The room password replaces the PIN');
 assert.equal(buttonIn(overlay(), 'Set new PIN').attributes['data-tip'], 'Enter the room password first');
 run("Object.assign(state.overlay, { password: 'the password', fresh: '1234', repeated: '1234' })");
@@ -302,6 +307,17 @@ answers['asks/change'] = ({ ask }) => ({ preview: [200, outcome], ask: [200, { r
 context.change = change;
 await run('propose(change)');
 view = overlay();
+{
+  // The same names are said once, and each line on request.
+  const [one, two, three, away] = ['one', 'two', 'three', 'away'].map((agent) => ({ agent, machine: 'desk' }));
+  const among = [[[two, three], one], [[one, three], two], [[one, two], three]].map(([from, to]) => ({ from, to }));
+  context.flows = among;
+  assert.deepEqual(plain(run('inShort(flows, true).map((says) => says(String))')), ['These 3 agents may write to each other: two@desk, three@desk, one@desk']);
+  context.flows = among.slice(0, 2);
+  assert.deepEqual(plain(run('inShort(flows, true).map((says) => says(String))')), ['two@desk, three@desk, one@desk → one@desk, two@desk']);
+  context.flows = [...among, { from: [one], to: away }, { from: [two], to: away }];
+  assert.deepEqual(plain(run('inShort(flows, false).map((says) => says(String))')), ['Messages between these 3 agents: two@desk, three@desk, one@desk', 'one@desk → away@desk', 'two@desk → away@desk']);
+}
 has(view, 'Between the agents of this room', 'Ask', 'Auto', 'From then on, without asking you', 'the lead → web on laptop', 'laptop has murmur 0.3');
 press(view, 'Yes, change it');
 await settled();

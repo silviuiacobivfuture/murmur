@@ -219,6 +219,8 @@ fn page(
     let is_turned = ui.input(|input| input.smooth_scroll_delta() != Vec2::ZERO);
     column(ui, name, theme::WIDEST, |ui| {
         let seen = ui.clip_rect();
+        // Room for the frame around the first title.
+        ui.add_space(4.0);
         let top = ui.cursor().top();
         let mut begun = 0;
         let jump = read.jump.take();
@@ -234,7 +236,7 @@ fn page(
             title(ui, name, part, is_reached, seen.height());
             if part.is_open(ui, name) {
                 ui.push_id(part.id, |ui| contents(ui, part.id));
-                ui.add_space(NEAR);
+                ui.add_space(12.0);
             }
         }
         let is_scrolled = top < seen.top() - 1.0;

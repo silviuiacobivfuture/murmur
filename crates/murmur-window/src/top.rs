@@ -175,6 +175,11 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
         },
         Waiting::Change { change } => changes::wisher_in(app, room, change),
         Waiting::Task { task, wish } => tasks::title(task, *wish),
+        Waiting::Context { proposal } => match (&proposal.answer, &proposal.human) {
+            (Some(_), _) => "Your proposal for a text has an answer".into(),
+            (None, Some(human)) => format!("{human} proposes a text for one of your agents"),
+            (None, None) => "One of your agents proposes a text".into(),
+        },
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),

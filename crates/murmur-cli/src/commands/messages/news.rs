@@ -1,6 +1,8 @@
 //! Entries that are new in 0.4.0, in one line each.
 
-use murmur_proto::{Author, Change, Event, Item, RoomPatch, Talk, TaskAct, UpdateAnswer};
+use murmur_proto::{
+    Author, Change, ContextEvent, Event, Item, RoomPatch, Talk, TaskAct, UpdateAnswer,
+};
 
 use super::{Names, short};
 use crate::text::clean;
@@ -61,6 +63,22 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         Event::Task(entry) => match entry.read() {
             Ok(entry) => format!("{} {}", author(&entry.by), task(&entry.act)),
             Err(_) => format!("{who} changed a task"),
+        },
+        Event::Context(event) => match event {
+            ContextEvent::Set(_) => format!("{who} changed a text about how agents work"),
+            ContextEvent::Shown { agent, text } => {
+                let verb = if text.is_some() {
+                    "shares"
+                } else {
+                    "no longer shares"
+                };
+                format!(
+                    "{who} {verb} the text of {}",
+                    format_args!("{}@{}", agent.agent, names.get(agent.machine))
+                )
+            }
+            ContextEvent::Wished { by, .. } => format!("{} proposed a text", author(by)),
+            ContextEvent::Answered { .. } => format!("{who} answered a proposal for a text"),
         },
         Event::Later { since, .. } => {
             format!("{who} wrote something for murmur {}", clean(since))

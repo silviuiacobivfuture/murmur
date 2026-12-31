@@ -229,7 +229,7 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 let title = format!("murmur {} is there", one_line(version, 40));
-                kit::text(ui, title, theme::bold(theme::BODY), None);
+                kit::text(ui, title, kit::strong(ui), None);
                 let about = format!("For {}. Your agents keep running", names.join(", "));
                 kit::details(ui, about);
             });

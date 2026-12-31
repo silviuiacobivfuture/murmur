@@ -15,6 +15,7 @@ mod desk;
 mod joined;
 mod known;
 mod open;
+mod options;
 mod places;
 mod run;
 mod state;
@@ -36,7 +37,7 @@ pub(crate) use self::{
     begin::require_pin,
     joined::handover,
     open::{Open, claude_with, open_ones},
-    run::run_with,
+    run::{run_with, run_within},
     state::State,
     watch::leading,
 };

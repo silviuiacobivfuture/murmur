@@ -85,7 +85,10 @@ says('n', 'open finder');
 says('/', 'open finder');
 says('?', 'open help', { shiftKey: true });
 says('F1', 'open help');
+leaves('r', { altKey: true });
+run("state.connection = 'offline'");
 says('r', 'retry', { altKey: true });
+run("state.connection = 'online'");
 
 // What the browser, the system or a screen reader uses is left to them.
 for (const more of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) for (const name of ['a', 'j', 'w', 's', 'v']) leaves(name, more);

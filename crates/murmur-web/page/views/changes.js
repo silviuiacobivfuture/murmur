@@ -57,12 +57,32 @@ function approvalFacts({ of, policy }, isKnown) {
 
 const FLOWS = [['auto', 'From then on, without asking you:'], ['inbox', 'Without asking you, on its next turn:'], ['ask', 'You are asked first:'], ['block', 'No longer possible:']];
 
-// Who may then write to whom, in groups by what happens.
-function flowsOf(outcome, room) {
+// The same said once: who writes to whom, without a line for each receiver. Nobody
+// writes to itself, so a line with all names on both sides leaves nothing out.
+function inShort(flows, isAllowed) {
+  const names = (list) => [...list].sort().join('\n');
+  const together = (list, keyFor) => [...list.reduce((all, one) => all.set(keyFor(one), [...(all.get(keyFor(one)) || []), one]), new Map()).values()];
+  const everybody = ({ from, to }) => [...from.map(at), at(to)];
+  const groups = together(flows, (flow) => names(everybody(flow)));
+  const some = groups.filter((group) => group.length > 1).map((group) => {
+    const all = everybody(group[0]);
+    return { all, to: group.map(({ to }) => at(to)), isAll: all.length === group.length };
+  });
+  const single = groups.filter((group) => group.length === 1).flat();
+  const rest = together(single, ({ from }) => names(from.map(at))).map((group) => ({ all: group[0].from.map(at), to: group.map(({ to }) => at(to)) }));
+  return [...some, ...rest].map(({ all, to, isAll }) => (called) => (isAll
+    ? `${isAllowed ? `These ${all.length} agents may write to each other` : `Messages between these ${all.length} agents`}: ${all.map(called).join(', ')}`
+    : `${all.map(called).join(', ')} → ${to.map(called).join(', ')}`));
+}
+
+// Who may then write to whom, in groups by what happens: in short, or each.
+function flowsOf(outcome, room, isShort) {
   const lead = room === here.id && state.status.lead && at(state.status.lead);
-  const named = (agent) => (at(agent) === lead ? 'the lead' : nameIn(at(agent), room));
+  const named = (who) => (who === lead ? 'the lead' : nameIn(who, room));
   return FLOWS.map(([policy, title]) => ({
-    title, lines: outcome.flows.filter(({ after }) => after === policy).map(({ from, to }) => `${from.map(named).join(', ')} → ${nameIn(at(to), room)}`),
+    title, flows: outcome.flows.filter(({ after }) => after === policy), isAllowed: ['auto', 'inbox'].includes(policy),
+  })).map(({ title, flows, isAllowed }) => ({
+    title, lines: isShort ? inShort(flows, isAllowed).map((says) => says(named)) : flows.map(({ from, to }) => `${from.map(at).map(named).join(', ')} → ${nameIn(at(to), room)}`),
   })).filter(({ lines }) => lines.length);
 }
 
@@ -71,10 +91,14 @@ function flowsOf(outcome, room) {
 function changeSheet(change, outcome, room, again, more) {
   const { what, before, after, means, rest, isTrust } = changeFacts(change, room);
   const notes = [means, isTrust && 'This trusts every program on the machines of these agents.', ...(outcome ? outcome.notes : [])].filter(Boolean);
+  const good = notes.length > 0 && { title: 'Good to know:', lines: notes };
+  const flows = (isShort) => [...flowsOf(outcome || { flows: [] }, room, isShort), good].filter(Boolean);
+  const count = (list) => list.reduce((sum, { lines }) => sum + lines.length, 0);
+  const isShorter = count(flows(true)) < count(flows(false));
   const needsPin = outcome && outcome.loosens && room === here.id && !state.status.pin_set;
   return askChange({
     changes: [[what, before, after]], rest, yes: 'Yes, change it',
-    effects: [...flowsOf(outcome || { flows: [] }, room), notes.length && { title: 'Good to know:', lines: notes }].filter(Boolean),
+    effects: flows(isShorter), each: isShorter && flows(false),
     blocked: needsPin && 'This room has no PIN', ...more,
     also: needsPin && [note('More would pass without you. So it needs a PIN first, or any program here could allow it.'),
       line(button('Set a PIN', () => openOverlay({ ...pinPrompt('set'), then: again }), { icon: 'LOCK', blocked: guest() }))],

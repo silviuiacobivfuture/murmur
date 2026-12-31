@@ -148,7 +148,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
 fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.view("Machines");
-    stage.click("Rename desk");
+    stage.act("More for desk", "Rename");
     stage.ctrl(Key::A);
     stage.write("laptop");
     stage.key(Key::Enter);
@@ -167,11 +167,12 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
 fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.view("Machines");
+    stage.reach("Open API refactor, ");
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
-    stage.click("Remove api-refactor@desk from the room");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     stage.key(Key::Enter);
     assert_eq!(count(&stage, is_dismiss), 0, "Enter means cancel");
-    stage.click("Remove api-refactor@desk from the room");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     stage.click("Remove agent");
     assert_eq!(count(&stage, is_dismiss), 1);
 }
@@ -291,6 +292,7 @@ fn with_facts() -> State {
         since: data::now() - 240_000,
         ..murmur_proto::Subagent::default()
     };
+    state.status.machines[1].facts = None;
     state.status.machines[0].facts = Some(murmur_proto::Facts {
         version: "0.1.2".into(),
         subagents: [(
@@ -312,7 +314,8 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
     stage.view("Machines");
     assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
     stage.reach("Update every machine");
-    stage.reach("Restart api-refactor@desk");
+    stage.reach("Open API refactor, ");
+    stage.act("More for api-refactor@desk", "Restart");
     stage.click("Restart agent");
     let is_update =
         |request: &Request| matches!(request, Request::Update { machines } if machines.is_empty());

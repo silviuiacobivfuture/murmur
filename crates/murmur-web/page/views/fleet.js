@@ -34,13 +34,6 @@ function versionOf(machine) {
   return word(version, 'small soft');
 }
 
-const leadButton = (machine, agent) => {
-  const to = `${agent}@${machine.name}`;
-  return iconButton('CROWN', `Make ${to} the lead`, () => act({
-    kind: 'lead', path: 'lead', agent: to, body: { agent: { agent, machine: machine.name } },
-  }), { blocked: blocked() });
-};
-
 const subagentsOf = (machine, agent) => {
   const facts = factsOf(machine);
   return (facts && facts.subagents[agent]) || [];

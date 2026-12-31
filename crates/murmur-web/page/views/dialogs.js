@@ -177,7 +177,7 @@ function choiceView(id, { text, header: topic, options, several }, pick, about, 
       : h('div', { key: 'add', class: 'line' }, button('Add a note', () => {
         change({ noted: true });
         wantFocus(`note ${id}`);
-      }, { icon: 'PENCIL_SIMPLE', look: 'bare', small: true, blocked: reason })));
+      }, { icon: 'PLUS', look: 'bare', small: true, blocked: reason })));
 }
 
 // Compares what is open with what was open before. What ended elsewhere while

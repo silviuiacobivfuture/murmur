@@ -2,7 +2,7 @@
 
 use eframe::egui::{
     Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, Margin, Modifiers, Order, Popup,
-    Role, Ui, accesskit, vec2,
+    Response, Role, Ui, accesskit, vec2,
 };
 
 use super::{Button, icon, icon_button, menu};
@@ -28,8 +28,13 @@ pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> 
     let open = ui
         .push_id(id, |ui| icon_button(ui, icons::DOTS_THREE_VERTICAL, name))
         .inner;
+    actions(&open, entries)
+}
+
+/// The menu of actions that a button opens. Returns the place of the one to do.
+pub fn actions(open: &Response, entries: &[Entry<'_>]) -> Option<usize> {
     let mut chosen = None;
-    Popup::menu(&open).show(|ui| {
+    Popup::menu(open).show(|ui| {
         menu(ui);
         for (index, entry) in entries.iter().enumerate() {
             let words = [entry.name, entry.blocked.unwrap_or(entry.about)];

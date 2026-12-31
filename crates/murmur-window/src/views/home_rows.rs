@@ -2,7 +2,9 @@
 
 use eframe::egui::{Align, Id, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_core::{Address, Recipient};
-use murmur_proto::{AgentInfo, AgentStatus, Event, InboxItem, RoomInfo, Waiting};
+use murmur_proto::{
+    AgentInfo, AgentStatus, Event, InboxItem, MachineInfo, RoomInfo, Status, Waiting,
+};
 
 use super::{
     conversations, guide, home,
@@ -74,13 +76,20 @@ fn few_lines(ui: &Ui, text: String, color: eframe::egui::Color32, width: f32) ->
     (job, height)
 }
 
-/// Where the Human was last. On a small window one line has to do while
-/// something waits.
-pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
+/// Where the Human was last, without those that are in the list of who works now,
+/// if there is one.
+/// On a small window one line has to do while something waits.
+pub fn places(app: &mut App, ui: &mut Ui, waiting: usize, has_working: bool) {
+    let status = app.model.status.clone();
+    let working: Vec<_> = at_work(status.as_deref())
+        .take(if has_working { MAX_WORKING } else { 0 })
+        .map(|(machine, agent)| Recipient::Agent(names::address(machine, agent)))
+        .collect();
     let is_known = |spot: &&Spot| match (&spot.who, app.is_here(&spot.room)) {
         (Some(who), true) => {
             let has_messages = app.model.sorted.thread(who).is_some();
-            (has_messages && !app.model.is_removed(who)) || app.model.recipients().contains(who)
+            let is_there = app.model.recipients().contains(who);
+            !working.contains(who) && (is_there || has_messages && !app.model.is_removed(who))
         }
         _ => app.rooms().iter().any(|room| room.id == spot.room),
     };
@@ -204,18 +213,21 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     })
 }
 
-/// Beside what waits: who is at work now in the room that is shown.
-pub fn working(app: &mut App, ui: &mut Ui) {
-    let Some(status) = app.model.status.clone() else {
-        return;
-    };
-    let online = status.machines.iter().filter(|machine| machine.online);
-    let agents = online.flat_map(|machine| {
+/// Who is at work now in the room that is shown.
+fn at_work(status: Option<&Status>) -> impl Iterator<Item = (&MachineInfo, &AgentInfo)> {
+    let machines = status.into_iter().flat_map(|status| &status.machines);
+    let online = machines.filter(|machine| machine.online);
+    online.flat_map(|machine| {
         let working = |agent: &&AgentInfo| agent.status == AgentStatus::Working;
         let agents = machine.agents.iter().filter(working);
         agents.map(move |agent| (machine, agent))
-    });
-    let all: Vec<_> = agents.collect();
+    })
+}
+
+/// Beside what waits.
+pub fn working(app: &mut App, ui: &mut Ui) {
+    let status = app.model.status.clone();
+    let all: Vec<_> = at_work(status.as_deref()).collect();
     if all.is_empty() {
         return;
     }

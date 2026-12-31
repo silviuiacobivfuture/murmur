@@ -3,7 +3,9 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{ChangeInfo, Item, RoleRequest, TaskInfo, TaskWish, UpdateNotice, Versions};
+use crate::{
+    ChangeInfo, ContextProposal, Item, RoleRequest, TaskInfo, TaskWish, UpdateNotice, Versions,
+};
 
 pub const INBOX_ITEMS: usize = 200;
 /// The answers a machine remembers as read. The newest ones stay.
@@ -67,6 +69,12 @@ pub enum Waiting {
     Update {
         notice: UpdateNotice,
     },
+    // Only for clients that read 3.
+    /// Somebody proposes another text for agents. With an answer: the Human proposed it
+    /// for another one's agent, and has not read the answer yet.
+    Context {
+        proposal: ContextProposal,
+    },
 }
 
 impl Waiting {
@@ -83,6 +91,7 @@ impl Waiting {
             | Self::Task { .. }
             | Self::Versions { .. }
             | Self::Update { .. } => reads >= 2,
+            Self::Context { .. } => reads >= 3,
         }
     }
 }

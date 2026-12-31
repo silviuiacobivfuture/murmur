@@ -10,9 +10,9 @@ use super::{fleet, joining};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button_if, row},
+    kit::{self, Button, Row, row},
     look, model, names,
-    overlays::{Overlay, finder::Finder, rename::Rename},
+    overlays::{Overlay, finder::Finder},
     people, text,
     theme::{self, Actor, Palette, Tone},
 };
@@ -54,7 +54,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// The button is the same wherever a message can be started.
 pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
-    let write = Button::new("New message").icon(icons::PENCIL_SIMPLE);
+    let write = Button::new("New message").icon(icons::CHAT_TEXT);
     let write = match icon_only {
         true => write.icon_only().tip("New message (N)"),
         false => write.tip("N"),
@@ -121,7 +121,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
     for agent in &machine.agents {
         ui.add_space(4.0);
-        with_pencil(app, ui, machine, agent);
+        agent_row(app, ui, machine, agent);
         ui.add_space(4.0);
     }
 }
@@ -130,34 +130,6 @@ fn row_height(machine: &MachineInfo, agent: &AgentInfo) -> f32 {
     match fleet::subagents(machine, agent) {
         Some(_) => 94.0,
         None => 76.0,
-    }
-}
-
-/// The line of an agent, and the button for its name at the end.
-fn with_pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    if machine.is_foreign {
-        return agent_row(app, ui, machine, agent);
-    }
-    kit::line(ui, row_height(machine, agent), |ui| {
-        kit::right(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = kit::PADDING;
-            pencil(app, ui, machine, agent);
-            let place = ui.available_rect_before_wrap();
-            let down = Layout::top_down(Align::Min);
-            ui.scope_builder(UiBuilder::new().max_rect(place).layout(down), |ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                agent_row(app, ui, machine, agent);
-            });
-        });
-    });
-}
-
-/// Gives an agent another name.
-pub fn pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
-    let name = format!("Rename {}", names::address(machine, agent));
-    let blocked = app.model.blocked();
-    if icon_button_if(ui, icons::PENCIL_SIMPLE, &name, blocked).clicked() {
-        app.overlay = Some(Overlay::Rename(Rename::agent(machine, agent)));
     }
 }
 

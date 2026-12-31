@@ -76,7 +76,8 @@ fn a_refused_message_stays_in_the_field_with_the_reason_and_fix() {
         assert!(stage.shows(part), "{part}");
     }
     stage.click("Dismiss");
-    assert!(!stage.shows("turn it on") && !stage.shows("Look at it"));
+    // The line above the view goes on with what waits.
+    assert!(!stage.shows("turn it on") && !stage.shows("was not sent"));
     assert!(stage.holds("Keep me"));
 }
 

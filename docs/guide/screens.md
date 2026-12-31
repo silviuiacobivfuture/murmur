@@ -65,7 +65,7 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
 | **Messages** | Your conversations with agents and groups |
 | **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
-| **Machines** | The computers of the room: their agents, names, versions and policies |
+| **Machines** | The computers of the room: their agents, names, versions and policies. The three dots at a machine have "Rename" and "Remove from the room" |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | What counts for this window, page or computer |
 
@@ -100,6 +100,9 @@ Open an agent to see three parts:
 - **About:** its roles, project and task, its machine and folder, and since when it works. It also
   shows who reaches the agent without your yes, and why. You can change the roles, the project and
   that setting here.
+
+The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
+conversation with it, or remove it from the room.
 
 ## Without the mouse
 

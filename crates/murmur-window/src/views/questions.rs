@@ -55,7 +55,7 @@ fn contents(
                 eframe::egui::Layout::left_to_right(eframe::egui::Align::Center),
                 |ui| {
                     let named = app.named_in(room, &from);
-                    kit::agent_name(ui, &named, theme::bold(theme::BODY), "asks you");
+                    kit::agent_name(ui, &named, kit::strong(ui), "asks you");
                 },
             );
         });

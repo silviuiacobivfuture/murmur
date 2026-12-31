@@ -6,7 +6,6 @@ use eframe::egui::{self, Color32, FontFamily, FontId};
 /// and a dialog.
 pub const RADIUS: u8 = 10;
 pub const ROUND: u8 = 14;
-pub const SURFACE: u8 = 20;
 pub const DIALOG: u8 = 24;
 pub const GAP: f32 = 8.0;
 /// Height of buttons and fields where there is room. `control` gives the one to

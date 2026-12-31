@@ -36,8 +36,8 @@ Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
 If you rename the Claude session, the agent gets the new name too. You can also rename the
-agent itself. In the window and on the page, press the pencil beside it. In a terminal, use
-any of your machines:
+agent itself. In the window and on the page, open the agent and press the three dots at its
+name. In a terminal, use any of your machines:
 
 ```
 murmur agents rename api@desk server
@@ -57,6 +57,16 @@ Some names are not free:
   asks you to give it another one.
 - **`lead`:** only the agent that leads can have it. After the update from 0.3, another
   agent with that name gets a different one. murmur tells you for a day.
+
+## Make an agent a specialist
+
+Give the agent a text of its own. It reads the text at each start, and a change on its next turn:
+
+```
+murmur context edit review@desk
+```
+
+Claude can write the text with you. See `murmur docs context`.
 
 ## States
 
@@ -177,7 +187,8 @@ murmur can only restart a Claude that it started. On the machine of the agent, u
 murmur claude --model sonnet
 ```
 
-Then you can restart it from any machine:
+Then you can restart it from any machine. In the window and on the page, open the agent and press
+the three dots at its name. In a terminal:
 
 ```
 murmur agents restart api@desk
@@ -189,6 +200,9 @@ terminal and continues the conversation.
 Agents that murmur started itself can be restarted too.
 
 ## Remove an agent from another machine
+
+In the window and on the page, open the agent, press the three dots at its name and choose
+"Remove from the room". In a terminal:
 
 ```
 murmur agents remove web@laptop

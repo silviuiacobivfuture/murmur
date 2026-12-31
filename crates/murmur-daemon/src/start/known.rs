@@ -39,6 +39,9 @@ pub(super) struct Started {
     /// It ended, rather than being put to sleep. Only the Human starts it again.
     #[serde(default)]
     pub(super) ended: bool,
+    /// Of the texts in the system prompt with which it began, see `CONTEXT_MARKS`.
+    #[serde(default)]
+    pub(super) marks: String,
 }
 
 /// Those at one place that are still agents of this room.
@@ -67,6 +70,13 @@ pub(super) fn place_of(engine: &Engine, session: &str) -> Option<Place> {
         all.any(|one| one.claude_session == session)
     };
     Place::BOTH.into_iter().find(is_in)
+}
+
+/// See `Started::marks`.
+pub(super) fn marks_of(engine: &Engine, session: &str) -> String {
+    let mut all = Place::BOTH.into_iter().flat_map(|place| all(engine, place));
+    let found = all.find(|one| one.claude_session == session);
+    found.map(|one| one.marks).unwrap_or_default()
 }
 
 /// It is at this place from now on, and at no other.

@@ -11,7 +11,7 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button_if},
+    kit::{self, Entry, Row},
     look, model, names,
     outbox::Change,
     overlays::{Overlay, confirm::Confirm, rename::Rename},
@@ -94,45 +94,39 @@ fn part(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         let top = Rect::from_min_size(rect.min, vec2(1.0, height));
         ui.scroll_to_rect(top, Some(Align::TOP));
     }
-    ui.add_space(24.0);
+    ui.add_space(8.0);
 }
 
-/// From the right end, or from the left if they continue below.
-fn buttons(app: &mut App, ui: &mut Ui, machine: &MachineInfo, from_left: bool) {
-    let mut buttons = [remove_button, rename_button, fleet::update_button];
-    if from_left {
-        buttons.reverse();
-    }
-    for button in buttons {
-        button(app, ui, machine);
-    }
-}
-
-fn remove_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    // The owner of a room can send any machine away.
-    if machine.is_foreign && app.model.guest().is_some() {
-        return;
-    }
+/// What is seldom done with a machine. The owner of a room can send any away.
+fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    let blocked = app.model.blocked();
     let own = "Remove this machine from another one, or leave the room on its page";
-    let refused = match machine.is_this {
-        true => Some(own),
-        false => app.model.blocked(),
-    };
-    let name = format!("Remove {}", machine.name);
-    let remove = Button::new("Remove").named(&name).danger();
-    if ui.add(remove.blocked(refused)).clicked() {
-        app.overlay = Some(Overlay::Confirm(remove_machine(machine)));
+    let mut entries = Vec::new();
+    if !machine.is_foreign {
+        entries.push(Entry {
+            glyph: icons::PENCIL_SIMPLE,
+            name: "Rename",
+            about: "Its agents and messages stay.",
+            blocked,
+        });
     }
-}
-
-fn rename_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    if machine.is_foreign {
+    if !machine.is_foreign || app.model.guest().is_none() {
+        entries.push(Entry {
+            glyph: icons::TRASH,
+            name: "Remove from the room",
+            about: "It must join again with the password.",
+            blocked: machine.is_this.then_some(own).or(blocked),
+        });
+    }
+    if entries.is_empty() {
         return;
     }
-    let name = format!("Rename {}", machine.name);
-    let rename = Button::new("Rename").named(&name);
-    if ui.add(rename.blocked(app.model.blocked())).clicked() {
-        app.overlay = Some(Overlay::Rename(Rename::new(machine)));
+    let name = format!("More for {}", machine.name);
+    let chosen = kit::action_menu(ui, "machine menu", &name, &entries);
+    match chosen.map(|chosen| entries[chosen].glyph) {
+        Some(icons::PENCIL_SIMPLE) => app.overlay = Some(Overlay::Rename(Rename::new(machine))),
+        Some(_) => app.overlay = Some(Overlay::Confirm(remove_machine(machine))),
+        None => {}
     }
 }
 
@@ -142,8 +136,9 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
+            machine_menu(app, ui, machine);
             if !narrow {
-                buttons(app, ui, machine, false);
+                fleet::update_button(app, ui, machine);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str());
@@ -169,10 +164,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     });
     if narrow {
         fleet::version(ui, machine);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            buttons(app, ui, machine, true);
-        });
+        fleet::update_button(app, ui, machine);
     }
     if let Some(status) = app.model.status.as_ref().filter(|_| machine.is_this)
         && !status.rooms.is_empty()
@@ -192,7 +184,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-/// The way to the page of an agent, and what is done to it as a program.
+/// The way to the page of an agent, where everything is done to it.
 fn agent_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
@@ -204,14 +196,6 @@ fn agent_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentIn
     let height = 48.0;
     kit::line(ui, height, |ui| {
         kit::right(ui, |ui| {
-            let name = format!("Remove {address} from the room");
-            let leaving = is_leaving.then_some("murmur removes it when its machine is back");
-            let refused = app.model.blocked().or(leaving);
-            if icon_button_if(ui, icons::TRASH, &name, refused).clicked() {
-                app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
-            }
-            fleet::restart(app, ui, machine, &address);
-            ui.add_space(8.0);
             let row = Row {
                 id: Id::unique(("agent of machine", &address)),
                 height,
@@ -262,7 +246,7 @@ fn theirs(app: &App, ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
+pub fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
     let address = murmur_core::Address {
         agent: agent.clone(),
         machine: machine.name.clone(),

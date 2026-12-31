@@ -275,7 +275,7 @@ fn escape_closes_a_menu_and_chooses_nothing() {
     shows(&stage, &["Who reaches it"]);
     assert!(!stage.wishes.lock().unwrap().close);
     stage.view("Machines");
-    stage.click("Rename desk");
+    stage.act("More for desk", "Rename");
     let sets = |request: &Request| matches!(request, Request::SetPolicy { .. });
     assert!(!stage.seen().iter().any(sets));
 }

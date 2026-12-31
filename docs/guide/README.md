@@ -14,6 +14,7 @@ Work with agents:
 - [Messages and files](messages.md): how to send, and what the states mean
 - [Approvals](approvals.md): what agents may do without you, and their questions
 - [How a room works](work.md): the lead, roles, projects, purpose and rules
+- [Context texts](context.md): tell your agents how to work, with help from Claude
 - [Plane](plane.md): an account for murmur, and where its key is
 - [Tasks](tasks.md): what your agents have to do, and your part in it
 

@@ -31,7 +31,10 @@ fn texts(screen: &str) -> Vec<&'static str> {
 fn open(stage: &mut Stage, screen: &str) {
     match screen {
         "home" => stage.view("Home"),
-        "room" => stage.room("home"),
+        "room" => {
+            stage.room("home");
+            stage.click("What is this?");
+        }
         "rooms" => stage.view("Rooms"),
         "agent" => {
             stage.open_work("api-refactor@desk");

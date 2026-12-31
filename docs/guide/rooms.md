@@ -20,11 +20,12 @@ or leads to it:
 - **State.** It says if the room has a lead and a worker, and what to do if not.
   After you create or join a room, Home shows the list "Set up your room" with all steps.
 - **Lead, Agents, Machines.** Here you choose the lead and add agents.
-- **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Forgot it" and type the
-  password of the room.
-- **Password.** Here you change it. The page also says what the password and the PIN are for.
+- **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
+  the PIN", and type the password of the room.
+- **Password.** Here you change it.
 - **Approvals.** What passes between your agents without you. See `murmur docs work`.
 - **Tasks, Network.** They lead to their parts of the page.
+- **What is this?** It says what the lines mean, and what the password and the PIN are for.
 
 Below it are these parts. The closed ones say how things are. Press one to open it:
 

@@ -30,7 +30,7 @@
 
 /* Lines longer than this are hard to read, so words end there. */
 .message > .text, .entry-text > .text { max-width: 760px; }
-.messages { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; overflow-anchor: none; }
+.messages { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; padding-bottom: 4px; overflow-anchor: none; mask-image: linear-gradient(transparent, #000 20px); }
 /* Fewer messages than fit start at the top, as in the window. */
 .earlier { flex: none; display: flex; justify-content: center; min-height: 28px; }
 .message { flex: none; display: flex; flex-direction: column; gap: 4px; max-width: 100%; padding: var(--s2) 0 var(--s3); border-radius: var(--r2); position: relative; }
@@ -78,7 +78,6 @@ pre {
 .part > .heading { flex: none; }
 .transfer { display: flex; flex-direction: column; gap: var(--s2); }
 .member { min-height: 48px; }
-.member > .row { flex: 1 1 0; width: auto; min-height: 48px; margin: 0 0 0 -8px; }
 .theirs { min-height: 32px; }
 .place { gap: 4px; }
 .joining { display: flex; flex: 0 1 auto; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
@@ -105,6 +104,3 @@ pre {
 .picture.whole { align-self: flex-start; max-height: 480px; }
 .why-waits { align-self: flex-start; }
 .room-card { padding-top: 10px; padding-bottom: 10px; }
-.with-pencil { position: relative; }
-.with-pencil > .button { position: absolute; top: 50%; right: 0; transform: translateY(-50%); }
-.with-pencil .row { padding-right: 44px; }

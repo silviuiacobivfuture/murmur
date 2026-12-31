@@ -255,10 +255,12 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.click("Rename");
+    stage.view("Machines");
+    stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
-    stage.click("Remove api-refactor@desk from the room");
+    stage.about("api-refactor@desk");
+    stage.act("More for api-refactor@desk", "Remove from the room");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num4);

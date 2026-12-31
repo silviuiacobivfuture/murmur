@@ -32,6 +32,8 @@ pub struct Ask<'a> {
     pub is_agent: bool,
     /// What it means in plain words, in groups with a title.
     pub effects: &'a [(&'a str, &'a [&'a str])],
+    /// The exact list if `effects` says it shorter. It is shown on request.
+    pub each: &'a [(&'a str, &'a [&'a str])],
     /// What stays as it is.
     pub rest: Option<&'a str>,
     /// For what cannot be undone: a text to type first, and what has that name.
@@ -57,6 +59,7 @@ pub struct Ask<'a> {
 pub struct Asking {
     typed: String,
     focused: bool,
+    is_exact: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -114,7 +117,12 @@ impl Ask<'_> {
                 ui.add(Label::new(look::lined(words)).wrap());
             });
         }
-        for (title, lines) in self.effects {
+        let has_exact = !self.each.is_empty();
+        let effects = match has_exact && asking.is_exact {
+            true => self.each,
+            false => self.effects,
+        };
+        for (title, lines) in effects {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 text(ui, *title, theme::medium(theme::BODY), None);
@@ -123,6 +131,13 @@ impl Ask<'_> {
                     effect(ui, words);
                 }
             });
+        }
+        if has_exact {
+            let word = match asking.is_exact {
+                true => "Show it in short",
+                false => "Show each",
+            };
+            asking.is_exact ^= ui.add(Button::new(word)).clicked();
         }
         if let Some(rest) = self.rest {
             note(ui, format!("Still as before: {rest}"));

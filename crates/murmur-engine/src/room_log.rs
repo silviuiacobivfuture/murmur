@@ -6,10 +6,15 @@ use std::{collections::BTreeMap, sync::OnceLock};
 
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, EntryId, OldChange, RoomPatch, TeamPatch,
+    AgentRef, ApprovalOf, Author, Change, ContextEntry, EntryId, OldChange, RoomPatch, TeamPatch,
 };
 
-use crate::{members::Moment, old_teams::OldTeams, room_state::State};
+use crate::{
+    contexts::text::{Stamp, version_id},
+    members::Moment,
+    old_teams::OldTeams,
+    room_state::State,
+};
 
 /// An entry that counts here.
 #[derive(Debug)]
@@ -23,6 +28,16 @@ pub(crate) enum Step {
         to: Label,
     },
     Gone(AgentRef),
+    /// A text for one agent.
+    Context {
+        agent: AgentRef,
+        entry: ContextEntry,
+    },
+    /// What other Humans may read of it.
+    Shown {
+        agent: AgentRef,
+        text: Option<String>,
+    },
     Asked {
         by: Author,
         why: String,
@@ -155,7 +170,26 @@ impl Folded {
         match step {
             Step::Set { by, patch } => {
                 self.is_new = true;
-                state.patch(patch, &(by.clone(), author, shown));
+                let id = version_id(author, sequence);
+                state.patch(patch, &(by.clone(), author, shown), &id);
+            }
+            Step::Context { agent, entry } => {
+                let agent = state.new_name(agent).unwrap_or_else(|| agent.clone());
+                let stamp = Stamp {
+                    id: version_id(author, sequence),
+                    over: entry.over.clone(),
+                    from: entry.from.clone(),
+                };
+                let by = (entry.by.clone(), author, shown);
+                let held = state.texts.entry(agent).or_default();
+                held.write(Some(&entry.text), &by, stamp);
+            }
+            Step::Shown { agent, text } => {
+                let agent = state.new_name(agent).unwrap_or_else(|| agent.clone());
+                match text {
+                    Some(text) => _ = state.shown.insert(agent, text.clone()),
+                    None => _ = state.shown.remove(&agent),
+                }
             }
             Step::Renamed { from, to } => {
                 self.old.rename_agent(from, to);

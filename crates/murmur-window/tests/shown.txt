@@ -86,7 +86,7 @@ machines | for agents without their own
 machines | New versions
 machines | Look for new versions
 machines | Look now
-machines | Rename
+machines | More for 
 machines | Offline. Changes apply when it is back
 settings | Notifications
 settings | Web page

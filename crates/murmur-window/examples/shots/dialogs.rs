@@ -60,8 +60,8 @@ pub fn all(shots: &Shots) {
         save(&mut stage, "dialog-menu");
         stage.key(Key::Escape);
         for (view, button, name) in [
-            ("Agents", "Rename api-refactor@desk", "dialog-rename"),
-            ("Machines", "Remove laptop", "dialog-confirm"),
+            ("Machines", "More for desk", "dialog-rename"),
+            ("Machines", "More for laptop", "dialog-confirm"),
             ("room", "Set a PIN", "dialog-pin"),
             ("room", "Invite somebody", "dialog-invite"),
             ("Settings", "Pair a phone", "dialog-pair"),
@@ -71,6 +71,11 @@ pub fn all(shots: &Shots) {
                 view => stage.view(view),
             }
             press(&mut stage, button);
+            match name {
+                "dialog-rename" => stage.reach("Rename"),
+                "dialog-confirm" => stage.reach("Remove from the room"),
+                _ => {}
+            }
             save(&mut stage, name);
             stage.key(Key::Escape);
         }

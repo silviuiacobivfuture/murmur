@@ -1,7 +1,8 @@
-//! Runs a program to its end, and reads what it says.
+//! Runs a program such as Claude Code to its end, and says why it failed.
 
 use std::{process::Stdio, time::Duration};
 
+use serde::Deserialize;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
@@ -18,6 +19,11 @@ const LIMIT: Duration = Duration::from_secs(45);
 const DRAIN: Duration = Duration::from_millis(500);
 const MAX_WHY: usize = 200;
 
+#[derive(Deserialize)]
+struct Failed {
+    result: String,
+}
+
 /// Reads `backgrounded · 1a2b3c4d`, whatever is around it.
 pub(super) fn started_id(said: &str) -> Option<String> {
     let (_, rest) = said.split_once("backgrounded")?;
@@ -32,7 +38,16 @@ pub(super) async fn run(command: Command) -> Result<String, DaemonError> {
 }
 
 /// As `run`, for a program that reads `input`.
-pub(crate) async fn run_with(mut command: Command, input: Vec<u8>) -> Result<String, DaemonError> {
+pub(crate) async fn run_with(command: Command, input: Vec<u8>) -> Result<String, DaemonError> {
+    run_within(command, input, LIMIT).await
+}
+
+/// As `run_with`, for one that may take longer.
+pub(crate) async fn run_within(
+    mut command: Command,
+    input: Vec<u8>,
+    limit: Duration,
+) -> Result<String, DaemonError> {
     if !input.is_empty() {
         command.stdin(Stdio::piped());
     }
@@ -60,7 +75,7 @@ pub(crate) async fn run_with(mut command: Command, input: Vec<u8>) -> Result<Str
                 }
             }
         };
-        timeout(LIMIT, both).await
+        timeout(limit, both).await
     };
     let status = match ended {
         Ok(status) => status.map_err(|e| failed(&e.to_string()))?,
@@ -77,6 +92,9 @@ pub(crate) async fn run_with(mut command: Command, input: Vec<u8>) -> Result<Str
     {
         return Err(RoleError::Untrusted.into());
     }
+    // With `--output-format json` it says there why.
+    let result = serde_json::from_str::<Failed>(&said).map(|failed| failed.result);
+    let said = result.unwrap_or(said);
     let mut lines = complained.lines().chain(said.lines()).map(str::trim);
     let why = lines.find(|line| !line.is_empty());
     let why = why.unwrap_or("it gave no reason").chars();

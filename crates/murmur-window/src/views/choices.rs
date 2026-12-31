@@ -228,7 +228,7 @@ fn question(
     }
     let note = Id::unique(("note", id));
     if !draft.noted {
-        let add = Button::new("Add a note").icon(icons::PENCIL_SIMPLE);
+        let add = Button::new("Add a note").icon(icons::PLUS);
         let blocked = (!enabled).then_some("It cannot be changed now");
         if !ui.add(add.small().blocked(blocked)).clicked() {
             return;

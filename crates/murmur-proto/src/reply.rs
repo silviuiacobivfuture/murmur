@@ -6,12 +6,12 @@ use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdic
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
-    BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, Failure,
-    FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets, Outcome,
-    Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Reason, Release,
-    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, StartReply, Storage,
-    Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice, Versions, Visit,
-    WorkPage, room::is_false,
+    BlockText, ChangeInfo, ContextReply, Delivery, Device, DialogReply, EntryId, Event, Facts,
+    Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets,
+    Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Reason,
+    Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, StartReply,
+    Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice, Versions,
+    Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +143,7 @@ pub enum Reply {
     Router {
         always_ask: bool,
     },
+    Context(ContextReply),
     Machine(MachineReply),
     /// Answers `TaskAsk::Flow`.
     Flows(TaskFlows),

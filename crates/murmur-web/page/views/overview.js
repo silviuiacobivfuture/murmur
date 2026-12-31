@@ -4,7 +4,7 @@ const COLUMN = 420;
 const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
 
 const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
-  icon: 'PENCIL_SIMPLE', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+  icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
 });
 
 function overviewView() {
@@ -38,7 +38,7 @@ function machineCard(machine) {
       !machine.online && badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
-      ? machine.agents.map((agent) => h('div', { key: agent.name, class: 'with-pencil' }, agentPart(machine, agent), agentPencil(machine, agent.name)))
+      ? machine.agents.map((agent) => agentPart(machine, agent))
       : note(joiningHint(machine)));
 }
 

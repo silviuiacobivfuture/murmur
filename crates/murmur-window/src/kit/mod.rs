@@ -49,7 +49,7 @@ pub use sections::{Part, go_to, sections};
 pub use segments::segmented;
 pub use steps::{Step, Went, role_chips, role_choice, steps};
 pub use tip::tip;
-pub use undo::{Entry, Undo, Undone, action_menu};
+pub use undo::{Entry, Undo, Undone, action_menu, actions};
 pub use versions::{Chosen, Updating, Versioned, versions};
 pub use whose::{agent_name, is_tight, machine_icon, place_mark};
 
@@ -171,7 +171,7 @@ pub fn section<R>(
         ui.spacing_mut().item_spacing.y = 8.0;
         section_title(ui, title, action);
         let result = contents(ui);
-        ui.add_space(16.0);
+        ui.add_space(4.0);
         result
     })
     .inner
@@ -189,23 +189,6 @@ pub fn section_title(ui: &mut Ui, title: &str, action: impl FnOnce(&mut Ui)) {
     });
 }
 
-/// The one thing that waits for the Human now. Nothing in it has a tone of its
-/// own, except a field.
-pub fn surface<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
-    if look::is_on(ui) {
-        return block(ui, contents);
-    }
-    Frame::new()
-        .fill(Palette::of(ui).card)
-        .corner_radius(CornerRadius::same(theme::SURFACE))
-        .inner_margin(Margin::same(16))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            contents(ui)
-        })
-        .inner
-}
-
 /// What waits after the first one. The main button of a view is in the first, so
 /// here a main button is a word like the others.
 pub fn later<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
@@ -218,6 +201,14 @@ const LATER: &str = "later";
 
 fn is_later(ui: &Ui) -> bool {
     ui.stack().iter().any(|part| part.info.tags.contains(LATER))
+}
+
+/// For the names in what waits: strong in the first, which is the one to answer now.
+pub fn strong(ui: &Ui) -> FontId {
+    match is_later(ui) {
+        true => theme::medium(theme::BODY),
+        false => theme::bold(theme::BODY),
+    }
 }
 
 /// What is behind something, which tells a sheet or a menu from a view.

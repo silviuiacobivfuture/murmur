@@ -13,7 +13,7 @@ pub(crate) use arrange::{check_room_name, room_name};
 use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 
-use crate::{DaemonError, clients::By, house::House, hub::Hub};
+use crate::{DaemonError, clients::By, contexts, house::House, hub::Hub};
 
 pub(crate) async fn handle(
     house: &House,
@@ -27,6 +27,7 @@ pub(crate) async fn handle(
         Request::Task(ask) => task::handle(house, hub, ask, by).await,
         Request::Plane(ask) => plane::handle(house, hub, ask, by).await,
         Request::Arrange(ask) => arrange::handle(house, hub, ask, by).await,
+        Request::Context(ask) => contexts::handle(house, hub, ask, by).await,
         Request::Updates(ask) => updates::handle(house, hub, ask, by).await,
         // `requests` names those that come here.
         _ => Err(EngineError::Internal.into()),

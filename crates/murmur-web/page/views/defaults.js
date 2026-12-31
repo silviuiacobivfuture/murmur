@@ -30,7 +30,3 @@ function defaultsSettings() {
       (now[kept] ? ['Change', 'Remove'] : ['Set']).map((word) => change(kept, word))),
     note(about)]));
 }
-
-// The same in a few words, for the page of a room.
-const defaultsWords = () => (state.defaults
-  ? `Password: ${state.defaults.password ? 'set' : 'not set'} · PIN: ${state.defaults.pin ? 'set' : 'not set'}` : defaultsFailure ? 'Not known' : 'Asking');

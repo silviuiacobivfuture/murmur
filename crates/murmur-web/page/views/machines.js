@@ -16,7 +16,7 @@ function machinesView() {
 function machinePart(machine) {
   const id = hex(machine.id);
   const busy = [...pending.values()].filter(({ kind }) => ['restart', 'policy', 'dismiss', 'update'].includes(kind)).length;
-  const sign = [namesNow(), JSON.stringify([machine.online, machine.facts, machine.agents.map(({ name, title, status, policy }) => [name, title, status, policy])]), JSON.stringify(outbox),
+  const sign = [isPhone(), namesNow(), JSON.stringify([machine.online, machine.facts, machine.agents.map(({ name, title, status, policy }) => [name, title, status, policy])]), JSON.stringify(outbox),
     blocked(), busy, guest(), JSON.stringify(state.status.lead), state.menu && state.menu.id].join('|');
   return part('section', id, sign, () => machineSettings(machine));
 }
@@ -28,19 +28,27 @@ function machineSettings(machine) {
   const current = machinePolicy(machine);
   const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
   return h('section', { key: id, class: 'section', 'data-machine': machine.name, 'data-item': '', tabindex: -1, 'aria-label': machine.name },
-    h('div', { class: 'line wraps machine-line' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
-      grow(heading(machine.name), humanBadge(machine), place && (machine.online ? faint(place) : badge('WIFI_SLASH', place, 'plain')), versionOf(machine)),
-      !machine.is_foreign && [updateButton(machine),
-        button('Rename', () => openOverlay(rename(machine)), { blocked: blocked(), 'aria-label': `Rename ${machine.name}` })],
-      // The owner of a room can send any machine away.
-      !(machine.is_foreign && guest()) && button('Remove', () => openOverlay(removeMachine(machine)), {
-        look: 'danger', 'aria-label': `Remove ${machine.name}`,
-        blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
-      })),
+    h('div', { class: 'line machine-line' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
+      grow(heading(machine.name), humanBadge(machine), place && (machine.online ? faint(place) : badge('WIFI_SLASH', place, 'plain')), !isPhone() && versionOf(machine)),
+      !machine.is_foreign && !isPhone() && updateButton(machine),
+      machineMenu(machine)),
+    isPhone() && [versionOf(machine), !machine.is_foreign && line(updateButton(machine))],
     machine.is_this && rooms().length > 0 && note(inRooms()),
     machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line' }, h('div', { class: 'lines grow' }, word('Receive policy', 'medium'), h('span', { class: 'small soft' }, policyReach(machine))),
       policyWaiting(machine, null), policyButton(machine, null, current, label)),
     machine.agents.map((agent) => agentSettings(machine, agent))]);
+}
+
+// What is seldom done with a machine. The owner of a room can send any away.
+function machineMenu(machine) {
+  const entries = [
+    !machine.is_foreign && { name: 'Rename', about: 'Its agents and messages stay.', icon: 'PENCIL_SIMPLE', blocked: blocked(), run: () => openOverlay(rename(machine)) },
+    !(machine.is_foreign && guest()) && {
+      name: 'Remove from the room', about: 'It must join again with the password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
+      blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
+    },
+  ].filter(Boolean);
+  return entries.length > 0 && actionMenu(`machine-menu-${hex(machine.id)}`, `More for ${machine.name}`, entries);
 }
 
 // The agents of another Human, to look at only.
@@ -53,19 +61,14 @@ const theirAgents = (machine) => [
   }),
 ];
 
-// One agent: the way to its page, and what is done to it as a program.
+// One agent: the way to its page, where everything is done to it.
 function agentSettings(machine, agent) {
   const to = `${agent.name}@${machine.name}`;
   const leaving = isLeaving(hex(machine.id), agent.name);
   const seen = agentLook(machine, agent);
-  return h('div', { key: agent.name, class: 'line member' },
-    row({ height: null, bleed: true, leads: true, class: 'row bleed', name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
+  return row({ key: agent.name, height: null, bleed: true, leads: true, class: 'row bleed member', name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
       h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), word([titleOfAgent(agent) !== agent.name && agent.name, seen.word].filter(Boolean).join(' · '), 'small soft')),
-      isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn')),
-    restartButton(machine, agent.name),
-    iconButton('TRASH', `Remove ${to} from the room`, () => openOverlay(dismissAgent(machine, agent.name)), {
-      blocked: blocked() || (leaving ? 'murmur removes it when its machine is back' : null),
-    }));
+      isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
 }
 
 const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
@@ -94,15 +97,12 @@ const lookSettings = () => block({ key: 'look' },
   note(`Once a day, ${thisMachine()} asks GitHub which version is the newest. That says nothing about you. Nothing is installed before you say so.`));
 
 // Shown for agents that were started with `murmur claude`.
-function restartButton(machine, agent) {
-  const facts = factsOf(machine);
-  if (!facts || !facts.restartable.includes(agent)) return null;
+function restartAgent(machine, agent) {
   const to = `${agent}@${machine.name}`;
-  return iconButton('ARROWS_CLOCKWISE', `Restart ${to}`, () => openOverlay(askFirst(`Restart ${to}?`,
+  return askFirst(`Restart ${to}?`,
     'Its Claude ends and starts again with the same options, and continues the conversation. What it is doing right now is interrupted.',
-    'Restart agent', { kind: 'restart', path: 'restart', agent: to, body: { agent: { agent, machine: machine.name } } })),
-  { blocked: blocked() });
+    'Restart agent', { kind: 'restart', path: 'restart', agent: to, body: { agent: { agent, machine: machine.name } } });
 }
 
 // Gives the page what it needs of these screens.
-machinesScript.made = { machinesView };
+machinesScript.made = { machinesView, restartAgent, dismissAgent };

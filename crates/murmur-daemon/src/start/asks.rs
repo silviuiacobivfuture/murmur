@@ -17,10 +17,11 @@ use tokio::time::{Duration, timeout};
 
 use super::{
     begin::{self, address, begin, check},
-    claude::{Runner, check_model},
+    claude::Runner,
     consent::{Proof, human_decides},
     known::{self, Place},
     open::Listed,
+    options::check_model,
     places,
     state::{Wanted, What},
 };
@@ -256,10 +257,11 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
     }
     let folder = places::usable(house, hub, agent.folder.as_deref(), agent.create)?;
     if agent.lead {
-        // It leaves the same trace as any other choice of a lead.
+        // It leaves the same trace as any other choice of a lead, and ends a request of
+        // an agent for the same.
         let change = Change::StartLead {
             machine: hub.key.id(),
-            folder: Some(folder.to_string_lossy().into_owned()),
+            folder: agent.folder.clone(),
         };
         hub.update(|engine| engine.make_change(Author::Human, change, now()))?;
     }
