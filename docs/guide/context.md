@@ -17,6 +17,27 @@ A text gives no agent a right. Your approval settings and your rules in Claude C
 
 ## Write a text
 
+In the window and on the page, open one of these. Each has the button "Open the text":
+
+- **For all agents:** Settings, "Text for all agents".
+- **For a room:** Rooms, the room, "What it is for", "Rules".
+- **For one agent:** the agent, "About", "How it works".
+
+The editor has the text at the left, and what helps you at the right. On a phone, these parts are
+behind tabs:
+
+- **Text.** Write here. Below it you see the length, what the text costs, and when it counts.
+  Press "Save" or Ctrl+S.
+- **Claude helps.** Say what you want, and see what the proposal of Claude changes.
+- **What counts.** All texts that one agent gets, in their order. The lower one wins.
+- **Versions.** Who wrote each text, where and when, and the way back.
+- **Proposals.** What agents and other people propose. You see it only if there is something.
+
+What you did not save stays in the window, also after you close it. The page asks before it closes.
+If somebody saves another text while you write, you see both and choose one.
+
+In a terminal:
+
 ```
 murmur context
 murmur context edit global
@@ -51,7 +72,9 @@ machine is off, it gets the text when it is back.
 - **A subagent** gets them only if you want that. It costs tokens each time that one starts:
   `murmur context subagents on`.
 
-To see exactly what one agent gets:
+The editor says below the text who gets it now, and who gets it at the next start.
+
+To see exactly what one agent gets, open "What counts", or use:
 
 ```
 murmur context show api@desk --as-read
@@ -65,6 +88,10 @@ them well, but it can make mistakes. If something must never happen, forbid it i
 of Claude Code.
 
 ## Let Claude help you
+
+In the editor, open "Claude helps". Say what you want and press "Ask Claude". Removed lines are
+crossed out, and new lines have a plus. "Use this text" puts it into the editor, where you can still
+change it. You can also say what to change and ask again. In a terminal:
 
 ```
 murmur context help-me api@desk "It reviews Rust code and never pushes"
@@ -88,7 +115,8 @@ murmur context help-me api@desk "Describe this project briefly" --folder
 
 ## Go back to an older text
 
-murmur keeps the last 20 versions of each text, with who wrote them, when and where.
+murmur keeps the last 20 versions of each text, with who wrote them, when and where. In the editor,
+open "Versions" and choose one. You see what it would change, and "Go back to this". In a terminal:
 
 ```
 murmur context show room --versions
@@ -101,7 +129,9 @@ later text counts. The other one stays in the list, and murmur tells you.
 
 ## What agents can change
 
-An agent cannot change these texts. It can propose a text with a reason, and you decide:
+An agent cannot change these texts. It can propose a text with a reason, and you decide. The
+proposal waits on Home. Press "Look at it" to see the reason and what would change. Then accept it,
+change it first, or say no. In a terminal:
 
 ```
 murmur requests
@@ -119,9 +149,10 @@ change it first. The agent hears your answer on a later turn.
 - **The text of the room** belongs to the owner of the room. All agents in the room get it, also
   those of invited people. For their agents, the texts of their own Human come first.
 - **The text of an agent** belongs to its Human. Others cannot read it, unless you share it:
-  `murmur context share api@desk on`.
+  `murmur context share api@desk on`. In the editor, this is in the menu with the three dots.
 
-You cannot change the text of an agent that belongs to somebody else. But you can ask:
+You cannot change the text of an agent that belongs to somebody else. But you can ask. Open the
+agent, "About", "Open the text", and write your proposal and the reason. In a terminal:
 
 ```
 murmur context propose web@laptop "Answer me in English" --why "I read no French"

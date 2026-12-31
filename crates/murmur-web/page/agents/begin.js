@@ -108,7 +108,7 @@ async function startIt(sheet) {
 async function askOwner(sheet) {
   const { machine, name, why } = sheet;
   const reply = await askFor(sheet, { ask: 'wish', machine, from: 'user', name: name.trim() || null, why: why.trim() }, () => askOwner(sheet));
-  if (reply) sheet.isAsked = true;
+  if (reply) sheet.isAsked = reply.id || true;
   draw();
 }
 
@@ -280,6 +280,11 @@ function whatHappens(sheet, machine) {
 function wishParts(sheet, machine) {
   const owner = otherOf(machine);
   if (sheet.isAsked) {
+    const said = askedFor(machine).find(({ id, answer }) => id === sheet.isAsked && answer);
+    if (said) {
+      const [glyph, , title, help] = answerWords(said.answer, owner);
+      return [stateNote(glyph, title, help), null];
+    }
     return [stateNote('CHECK_CIRCLE', `Asked ${owner}`, `The agent starts only if they say yes, and then appears on ${machine.name}. The question stays there for 24 hours.`), null];
   }
   const wrong = sheet.name.trim() ? nameProblem(sheet) : null;

@@ -171,6 +171,9 @@ fn refused(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> S
     };
     stage.pick("Machine: ", &theirs);
     shots.save(&mut stage, &name("foreign"));
+    let mut state = people::shared();
+    starts::asked(&mut state.status);
+    shots.save(&mut new(state), &name("answers"));
 }
 
 fn pages(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> String) {

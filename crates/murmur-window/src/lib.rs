@@ -50,6 +50,7 @@ mod single;
 mod starting;
 mod target;
 mod text;
+mod texts;
 mod theme;
 mod threads;
 mod top;

@@ -17,6 +17,8 @@ const kindOf = ({ kind }) => oneLine(kind || '', 40) || 'Subagent';
 
 // Those that run first, and then the newest that ended.
 function subagentsView(who) {
+  // It reads the formats of what they said.
+  if (!chat.made) return lateView(chat);
   const found = agentAt(who);
   if (!found) return empty('ROBOT', 'This agent is not enabled now', 'Its subagents appear again once it is back.');
   const { machine, agent } = found;
@@ -38,7 +40,7 @@ function subagentsView(who) {
 function branch(one, [glyph, tone, state]) {
   const { id, task, doing, since, at: end, said } = one;
   const time = end ? `${state} ${when(end)}, after ${tookOf(since, end)}` : `${state} for ${span(since)}`;
-  const last = oneLine((end ? said : doing) || '', 160);
+  const last = oneLine(end ? chat.made.plainText(said || '') : doing || '', 160);
   return row({ height: null, bleed: true, leads: true, 'data-item': '', name: `${kindOf(one)}, ${oneLine(task || '', 80)}, ${time}` }, () => openSubagent(id),
     icon(glyph, 18, tone), h('span', { class: 'lines grow' },
       h('span', { class: 'medium two-lines' }, oneLine(task || '', 160) || kindOf(one)),
@@ -73,6 +75,7 @@ function subagentOfWork(who) {
 }
 
 function subagentView(who) {
+  if (!chat.made) return lateView(chat);
   const id = work.subagent;
   const one = subagentOfWork(who) || { id, kind: '', gone: true };
   const [glyph, tone, state] = one.gone ? ['CIRCLE_DASHED', 'plain', 'Ended'] : one.how ? ENDS[one.how] || ENDS.done : ['LIGHTNING', 'agent', 'Works'];
@@ -88,21 +91,18 @@ function subagentView(who) {
     !isOver && one.doing && h('p', { key: 'doing', class: 'small soft cut' }, `Last: ${oneLine(one.doing, 200)}`),
     reason ? h('div', { key: 'none', class: 'fills' }, reason) : workScroll('sub', 'What the subagent did',
       !(isOver && one.said && track.loaded && !track.entries.size) && trackView({ at: `sub ${id}`, track, name: kindOf(one) }, !isOver),
-      isOver && one.said && !track.entries.size && h('div', { key: 'said', class: 'lines' }, word('Its last words', 'small soft'), h('p', { class: 'text' }, clean(one.said))),
+      isOver && one.said && !track.entries.size && h('div', { key: 'said', class: 'lines' }, word('Its last words', 'small soft'), h('div', { class: 'said-text' }, chat.made.paintText(clean(one.said)))),
       messages.map((item) => toldLine(who, item))),
     !reason && writeTo(who, one, isOver));
 }
 
 function toldLine(who, item) {
   const { message } = item.event.to_subagent;
-  const [glyph, tone, said] = {
-    queued: ['CLOCK', 'plain', 'Waits for its machine'], ready: ['CLOCK', 'plain', 'Waits for its next tool use'], received: ['CLOCK', 'plain', 'Waits for its next tool use'],
-    delivered: ['CHECKS', 'plain', 'It has this'], expired: ['WARNING', 'warn', 'It ended before this arrived'], rejected: ['PROHIBIT', 'bad', `${nameIn(who)} takes no messages`],
-  }[item.state] || ['CLOCK', 'plain', 'Sent'];
+  const mark = chat.made.markOfAside(item.state);
   const again = () => tell(who, work.subagent, message.text, true);
   return h('div', { key: item.key, class: 'message mine told' },
     h('p', { class: 'small soft' }, `You, ${when(item.timestamp.millis)}`), h('p', { class: 'text' }, clean(message.text)),
-    h('div', { class: 'line wraps' }, badge(glyph, said, tone), item.state === 'expired' && button(`Send through ${shortOf(who)}`, again, { small: true, blocked: blocked() })));
+    h('div', { class: 'line wraps' }, badge(mark.icon, mark.word, mark.tone), item.state === 'expired' && button(`Send through ${shortOf(who)}`, again, { small: true, blocked: blocked() })));
 }
 
 function tell(who, id, text, through, after) {

@@ -17,7 +17,7 @@ const idsOf = (copies) => copies.map(({ key }) => {
 // Its state in words. For a subagent they are others, because it can end.
 function markOfCopy(copy, entry) {
   const { subagent } = entry.message;
-  if (subagent && !isTaken(copy)) return SUBAGENT_MARKS[copy.state] || SUBAGENT_MARKS.queued;
+  if (subagent && !isTaken(copy)) return markOfAside(copy.state);
   if (sorted.answered.has(copy.key) && copy.state === 'delivered') return { icon: 'ARROW_BEND_UP_LEFT', word: 'Answered', tone: 'plain', about: 'The agent answered it' };
   return look('delivery', deliveryOf(copy));
 }
@@ -29,6 +29,8 @@ const SUBAGENT_MARKS = {
   rejected: { icon: 'PROHIBIT', word: 'Not possible there', tone: 'bad', about: 'This needs a newer murmur on its machine.' },
   expired: { icon: 'WARNING_CIRCLE', word: 'It ended before this arrived', tone: 'bad', about: 'Its agent can still pass it on.' },
 };
+
+const markOfAside = (state) => SUBAGENT_MARKS[state] || SUBAGENT_MARKS.queued;
 
 // Whether a text for a subagent that ended can go through its agent.
 const wayToSubagent = ({ message, copies: [copy] }) => (copy.state === 'expired' && !isTaken(copy) && message.subagent.id ? agentAt(copy.to) && copy.to : null);

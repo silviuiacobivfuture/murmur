@@ -186,6 +186,9 @@ murmur agents start --wish 1a2b --folder ~/code/shop
 murmur agents start --refuse 1a2b
 ```
 
+"Agents" in the window and on the page then shows you the answer for one day: "said yes", "said no",
+or that it waits. You see only this answer, and not the folder that the owner chose.
+
 ## Restart an agent from another machine
 
 murmur can only restart a Claude that it started. On the machine of the agent, use

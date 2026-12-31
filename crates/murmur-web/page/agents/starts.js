@@ -78,9 +78,28 @@ function startingView(sheet) {
 
 const startSheet = (begun) => newAgent({ begun: { at: now(), ...begun }, machine: begun.machine });
 
+// What this Human asked the owner of a machine for, and still wants to know about.
+const askedFor = (machine) => (machine.is_foreign ? startsOf(machine).asked_for || [] : [])
+  .filter(({ answer, name }) => answer !== 'yes' || !name || !machine.agents.some((agent) => agent.name === name));
+
+// What became of a wish: a picture, its colour, and words.
+function answerWords(answer, owner) {
+  if (answer === 'yes') return ['CHECK_CIRCLE', 'good', `${owner} said yes`, 'The agent appears here when it is in the room.'];
+  if (answer === 'no') return ['X_CIRCLE', '', `${owner} said no`, 'No agent starts. You can ask again.'];
+  return ['HOURGLASS', '', `You asked ${owner} for an agent`, 'It waits for their answer for 24 hours.'];
+}
+
+function askedRow(machine, { id, name, since, answer }) {
+  const [glyph, tone, title, help] = answerWords(answer, otherOf(machine));
+  return h('div', { key: `asked ${id}`, class: 'lines wish', role: 'group', 'aria-label': title },
+    h('div', { class: 'line top' }, icon(glyph, 18, tone), h('div', { class: 'lines grow' },
+      h('p', { class: 'medium' }, title), h('p', { class: 'small soft' }, `${name ? `Name: ${name} · ` : ''}${when(since)}`), note(help))));
+}
+
 // What goes on, below its machine. An agent that joined is in the list itself.
 function startRows(machine) {
-  return startsOf(machine).now.filter(({ step }) => step !== 'joined').map((info) => (info.step === 'wished' ? wishRow(machine, info) : startRow(machine, info)));
+  return startsOf(machine).now.filter(({ step }) => step !== 'joined').map((info) => (info.step === 'wished' ? wishRow(machine, info) : startRow(machine, info)))
+    .concat(askedFor(machine).map((one) => askedRow(machine, one)));
 }
 
 function startRow(machine, info) {

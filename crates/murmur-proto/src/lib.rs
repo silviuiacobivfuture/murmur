@@ -163,8 +163,9 @@ pub use ssh::{
 };
 pub use ssh_problem::{SshProblem, server_steps};
 pub use start::{
-    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
-    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+    AskedFor, MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo,
+    StartList, StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts,
+    WishAnswer, start_terms,
 };
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{

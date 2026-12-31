@@ -180,6 +180,7 @@ impl State {
         Starts {
             now,
             agents: known::agents(engine),
+            asked_for: Vec::new(),
         }
     }
 

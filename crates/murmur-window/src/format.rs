@@ -133,6 +133,22 @@ pub fn read(text: &str) -> Vec<Block> {
     blocks
 }
 
+/// The words alone, without any marks, for a preview.
+pub fn plain(text: &str) -> String {
+    let words = |spans: &[Span]| spans.iter().map(|span| span.text.as_str()).collect();
+    let line = |block: &Block| match block {
+        Block::Text(spans) | Block::Head(_, spans) | Block::Quote(spans) => words(spans),
+        Block::Item { spans, .. } => words(spans),
+        Block::Code { text, .. } => text.clone(),
+        Block::Table(rows) => {
+            let cells: Vec<String> = rows.iter().flatten().map(|cell| words(cell)).collect();
+            cells.join(" ")
+        }
+        Block::Rule => String::new(),
+    };
+    read(text).iter().map(line).collect::<Vec<_>>().join("\n")
+}
+
 fn follow(text: &mut String, line: &str) {
     text.push('\n');
     text.push_str(line);
@@ -247,6 +263,14 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+
+    #[test]
+    fn a_preview_has_the_words_without_marks() {
+        let text =
+            "# Plan\n**Begin** with `the list`.\n- [x] _one_\n\n| a | b |\n|---|---|\n| c | d |";
+        assert_eq!(plain(text), "Plan\nBegin with the list.\none\na b c d");
+        assert_eq!(plain("2 * 3 ** 4"), "2 * 3 ** 4");
+    }
 
     fn told(spans: &[Span]) -> Value {
         let one = |span: &Span| {

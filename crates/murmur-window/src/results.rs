@@ -244,6 +244,10 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Telling(telling) => match self.telling_refused(telling, failure) {
+                Some(rest) => failure = rest,
+                None => return,
+            },
             _ => {}
         }
         // This one names the room itself.
@@ -345,6 +349,11 @@ impl App {
             }
             Action::Starting(starting) => {
                 if !self.started(starting, reply) {
+                    return;
+                }
+            }
+            Action::Telling(telling) => {
+                if !self.told_text(*telling, reply) {
                     return;
                 }
             }

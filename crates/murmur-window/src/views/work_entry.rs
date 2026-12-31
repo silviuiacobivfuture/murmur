@@ -10,6 +10,7 @@ use murmur_core::Address;
 
 use super::{
     message,
+    painted::{self, Goes},
     work_lines::{At, Fold, Line, What},
     work_talks,
     work_text::entry,
@@ -34,6 +35,7 @@ pub enum Wish {
     EarlierTalks,
     /// Sends a text for a subagent through its agent.
     Through(String),
+    Go(Goes),
 }
 
 /// How far the bar and the contents of something open are from its left.
@@ -119,6 +121,11 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             kit::text(ui, name, theme::medium(theme::SMALL), Some(tone));
         }
         What::Note(text) | What::Runs(text) => drop(kit::note(ui, text)),
+        What::Spoken(text) => {
+            if let Some(goes) = painted::show(app, ui, text, "") {
+                *wish = Some(Wish::Go(goes));
+            }
+        }
         What::Faint(text) => drop(kit::details(ui, text)),
         What::Warn(text) => {
             let text = RichText::new(text::clean(text)).font(theme::regular(theme::SMALL));
