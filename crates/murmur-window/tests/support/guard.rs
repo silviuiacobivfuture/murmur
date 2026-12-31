@@ -45,7 +45,6 @@ pub fn protected(request: &Request) -> bool {
             | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
             | Request::Update { .. }
             | Request::Plane(_)
-            | Request::Subagents(_)
             | Request::Control(ControlAsk::Permit { allowed: true, .. } | ControlAsk::Do { .. },)
             | Request::Route(RouteAsk::Set { .. })
             | Request::Task(TaskAsk::Act { .. })
