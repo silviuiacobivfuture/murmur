@@ -20,6 +20,8 @@ async fn the_page_learns_who_gets_a_message_and_sends_it_there() {
     // As long as a message can be.
     let text = "ă".repeat(200_000);
     let find = json!({"ask": "find", "text": text, "files": ["plan.pdf"]});
+    // A longer one may be cut off before it is sent, since nobody reads it.
+    let short = json!({"ask": "find", "text": "hi", "files": []});
     let found = setup
         .post("/api/asks/route", &cookie, &find.to_string())
         .await;
@@ -59,7 +61,7 @@ async fn the_page_learns_who_gets_a_message_and_sends_it_there() {
     assert_eq!(sent(), 1);
     assert_eq!(
         setup
-            .post("/api/asks/route", "", &find.to_string())
+            .post("/api/asks/route", "", &short.to_string())
             .await
             .status,
         401
