@@ -13,7 +13,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Reply, Request, RouteAsk, Secret};
+use murmur_proto::{ContextAsk, Reply, Request, RouteAsk, Secret};
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
@@ -35,6 +35,8 @@ pub struct Control {
     target: Arc<Target>,
     /// Set while unlocked. Requests on it are answered one after the other.
     client: Mutex<Option<Client>>,
+    /// Another one, on which Claude writes texts for minutes. Away while it does.
+    writer: Mutex<Option<Client>>,
     pub work: WorkLink,
     /// The last input, in Unix milliseconds, so that sleep counts as well.
     touched: Arc<AtomicU64>,
@@ -46,6 +48,7 @@ impl Control {
             work: WorkLink::new(target.clone()),
             target,
             client: Mutex::new(None),
+            writer: Mutex::new(None),
             touched,
         }
     }
@@ -65,6 +68,7 @@ impl Control {
             Request::AcceptInvitation { .. }
             | Request::CreateRoom { .. }
             | Request::Join { .. } => (self.target.enter(request).await, None),
+            Request::Context(ContextAsk::Help(_)) => (self.write(request).await, None),
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
@@ -84,10 +88,24 @@ impl Control {
         }
     }
 
+    async fn write(&self, request: &Request) -> Result<Reply, ClientError> {
+        let Some(mut client) = self.writer.lock().await.take() else {
+            return self.target.send(request).await;
+        };
+        let result = on(&mut client, request).await;
+        let is_usable = matches!(result, Ok(_) | Err(ClientError::Refused(_)));
+        // The window may have locked itself meanwhile.
+        if is_usable && self.client.lock().await.is_some() {
+            *self.writer.lock().await = Some(client);
+        }
+        result
+    }
+
     async fn unlock(&self, pin: &Secret) -> Result<(), ClientError> {
         let client = self.target.unlocked(pin).await?;
         self.touched.store(text::now(), Ordering::Relaxed);
         *self.client.lock().await = Some(client);
+        *self.writer.lock().await = self.target.unlocked(pin).await.ok();
         self.work.unlock(pin).await;
         Ok(())
     }
@@ -125,11 +143,15 @@ impl Control {
     pub async fn lock(&self) {
         self.work.lock();
         *self.client.lock().await = None;
+        *self.writer.lock().await = None;
     }
 
     /// Forgets the connection after the daemon has gone. True if there was one.
     pub fn lost(&self) -> bool {
         self.work.lock();
+        if let Ok(mut writer) = self.writer.try_lock() {
+            *writer = None;
+        }
         // A request in progress holds the lock and finds out by itself.
         self.client
             .try_lock()
@@ -222,5 +244,12 @@ fn is_controlled(request: &Request) -> bool {
             | Request::MarkRead { .. }
             // Takes seconds, and sends nothing.
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
+            // Claude takes long to write, and can be stopped meanwhile.
+            | Request::Context(
+                ContextAsk::Show { .. }
+                    | ContextAsk::AsRead { .. }
+                    | ContextAsk::Proposals
+                    | ContextAsk::StopHelp { .. }
+            )
     )
 }

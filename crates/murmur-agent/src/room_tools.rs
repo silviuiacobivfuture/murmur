@@ -4,14 +4,16 @@
 
 use murmur_core::{Address, Label, Policy};
 use murmur_proto::{
-    AgentRoles, ApprovalOf, ChangeAsk, ChangeInfo, Finisher, Language, MAX_WHY, NamedChange,
-    ProjectInfo, ProjectRef, Refused, Reply, Request, RoomAsk, RoomPatch, RoomSettings, Sender,
-    WorkRole, group_of,
+    AgentRoles, ApprovalOf, ChangeAsk, ChangeInfo, ContextReply, Finisher, Language, MAX_WHY,
+    NamedChange, ProjectInfo, ProjectRef, Refused, Reply, Request, RoomAsk, RoomPatch,
+    RoomSettings, Sender, WorkRole, group_of, room_texts,
 };
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 
-use crate::{AgentError, frame, identity::Identity, ids, overview, room_text, text, tools::Caller};
+use crate::{
+    AgentError, frame, how, identity::Identity, ids, overview, room_text, text, tools::Caller,
+};
 
 /// For the names of agents that a setting does not count for, in bytes.
 const NAMES: usize = 1_000;
@@ -41,7 +43,7 @@ pub(crate) struct RoomChangeArguments {
     /// How all can tell that work is finished, up to 1000 characters
     #[serde(default)]
     done: Option<String>,
-    /// What to do and what not, up to 4000 characters
+    /// What to do and what not, up to 4000 characters. It waits for the Human's yes, see context_propose
     #[serde(default)]
     rules: Option<String>,
     /// The language of its tasks: ro, en, de, fr, es or it
@@ -138,6 +140,8 @@ fn patch(asked: RoomChangeArguments) -> Result<RoomPatch<Address>, AgentError> {
         purpose: asked.purpose,
         done: asked.done,
         rules: asked.rules,
+        over: None,
+        from: None,
     };
     patch.check()?;
     match patch == RoomPatch::default() {
@@ -231,6 +235,10 @@ impl Caller<'_> {
         let request = Request::Room(RoomAsk::Change { from, patch });
         match self.client.request(&request).await? {
             Reply::Done => Ok("Changed. The Human sees that it was you.\n".into()),
+            Reply::Context(ContextReply::Waits { .. }) => Ok(format!(
+                "Changed, all but the rules. The Human sees that it was you. About the rules: {}",
+                how::WAITS
+            )),
             _ => Err(AgentError::UnexpectedReply),
         }
     }
@@ -334,7 +342,10 @@ fn whole(me: &Identity, max: usize) -> String {
         ),
         false => "Tasks: off\n".into(),
     };
-    match room_text::room_frame(status, max.saturating_sub(out.len())) {
+    let owner = status.humans.iter().find(|human| human.is_owner);
+    let is_foreign = owner.is_some_and(|owner| !owner.is_you);
+    let max = max.saturating_sub(out.len());
+    match room_texts(status.room.as_ref(), is_foreign, settings, max) {
         Some(texts) => out + &texts,
         None => out + "It has no purpose, \"done means\" or rules yet.\n",
     }

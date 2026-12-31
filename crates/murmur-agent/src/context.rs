@@ -5,7 +5,7 @@ use std::{future::Future, path::PathBuf, time::Duration};
 use murmur_client::{Client, instances::parent};
 use murmur_proto::{Reply, Request, START_KEY, Status};
 
-use crate::AgentError;
+use crate::{AgentError, Texts};
 
 /// The environment variable by which `murmur claude` is known to the hooks.
 pub const LAUNCHER: &str = "MURMUR_LAUNCHER";
@@ -28,6 +28,7 @@ pub struct Context {
     /// with `claude -p` or in an editor, it takes no prompt before every hook of
     /// its start has ended, also those that run in the background.
     pub has_terminal: bool,
+    pub texts: Texts,
 }
 
 impl Context {
@@ -49,6 +50,7 @@ impl Context {
             launcher: text(LAUNCHER),
             start_key: text(START_KEY),
             has_terminal: text("CLAUDE_CODE_ENTRYPOINT").as_deref() == Some("cli"),
+            texts: Texts::from_env(),
         }
     }
 }

@@ -49,6 +49,7 @@ impl Event {
             | Self::TeamChanged { .. }
             | Self::TeamSet { .. }
             | Self::RoomSet { .. }
+            | Self::Context(_)
             | Self::Template { .. }
             | Self::ConversationRemoved { .. }
             | Self::UpdateAnswered { .. }

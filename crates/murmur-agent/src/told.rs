@@ -9,7 +9,7 @@ use std::{
     collections::BTreeMap,
     fs,
     hash::{DefaultHasher, Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use murmur_client::instances::folder;
@@ -97,14 +97,18 @@ fn remember(context: &Context, session: &str, parts: &[Part]) {
         claude_session: session.into(),
         parts: numbers.collect(),
     };
-    let (Some(folder), Ok(json)) = (path.parent(), serde_json::to_vec(&told)) else {
-        return;
-    };
+    if let Ok(json) = serde_json::to_vec(&told) {
+        write(&path, &json);
+    }
+}
+
+pub(crate) fn write(path: &Path, json: &[u8]) {
+    let Some(folder) = path.parent() else { return };
     let _ = fs::create_dir_all(folder);
     // Two hooks can write at once, so each has a draft of its own.
     let draft = path.with_extension(format!("{}.draft", std::process::id()));
     if fs::write(&draft, json).is_ok() {
-        let _ = fs::rename(&draft, &path);
+        let _ = fs::rename(&draft, path);
     }
 }
 

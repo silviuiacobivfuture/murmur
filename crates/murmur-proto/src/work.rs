@@ -6,7 +6,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{MachineReply, MachineTopic};
+use crate::{Failure, HelpText, MachineReply, MachineTopic, PeerHelp};
 
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
@@ -151,7 +151,21 @@ pub struct BlockText {
 pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
+    /// Runs Claude there, see `HelpAsk`.
+    Help(PeerHelp),
+    StopHelp(String),
     Machine(MachineTopic),
+}
+
+impl PeerWork {
+    /// Whether the answer shows what an agent did or has, which needs a PIN in the room.
+    pub fn reads(&self) -> bool {
+        match self {
+            Self::Work(_) | Self::Block(_) => true,
+            Self::Help(help) => help.ask.folder,
+            Self::StopHelp(_) | Self::Machine(_) => false,
+        }
+    }
 }
 
 /// The answer to it, inside `WorkAnswer::Given`.
@@ -160,5 +174,9 @@ pub enum PeerWork {
 pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
+    Help(HelpText),
+    /// It could not be done there, and why.
+    Failed(Failure),
+    Stopped,
     Machine(Box<MachineReply>),
 }

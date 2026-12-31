@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use murmur_core::{Address, MachineId};
+use murmur_core::{Address, Label, MachineId};
 use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_proto::{
@@ -41,6 +41,15 @@ pub(crate) async fn exchange(
     machine: MachineId,
     ask: &PeerWork,
 ) -> Result<WorkAnswer, Silence> {
+    exchange_within(hub, machine, ask, PATIENCE).await
+}
+
+async fn exchange_within(
+    hub: &Hub,
+    machine: MachineId,
+    ask: &PeerWork,
+    patience: Duration,
+) -> Result<WorkAnswer, Silence> {
     versions::require_same(hub, machine)?;
     let peer = lock(&hub.links).get(&machine).map(|link| link.peer.clone());
     let peer = peer.ok_or(Silence::Away)?;
@@ -55,33 +64,52 @@ pub(crate) async fn exchange(
         let _ = send.finish();
         hear::<WorkAnswer>(&mut receive).await
     };
-    let answer = timeout(PATIENCE, exchange).await;
+    let answer = timeout(patience, exchange).await;
     answer
         .map_err(|_| Silence::Away)?
         .map_err(|_| Silence::Away)
 }
 
+/// Asks the machine of an agent about it.
 pub(super) async fn ask(
     hub: &Hub,
     machine: MachineId,
     agent: &Address,
     ask: &PeerWork,
 ) -> Result<PeerWorkReply, DaemonError> {
-    let answer = exchange(hub, machine, ask).await.map_err(|silence| {
-        let name = agent.machine.clone();
-        match silence {
-            Silence::Away => WorkError::Away(name).into(),
-            Silence::Outdated => WorkError::Outdated(name).into(),
-            Silence::Other(error) => error,
-        }
+    let answer = exchange(hub, machine, ask).await;
+    let reply = read(answer, &agent.machine)?;
+    reply.ok_or_else(|| EngineError::UnknownAgent(agent.clone()).into())
+}
+
+/// Asks a machine for something that is not about one agent.
+pub(crate) async fn ask_machine(
+    hub: &Hub,
+    machine: MachineId,
+    name: &Label,
+    ask: &PeerWork,
+    patience: Duration,
+) -> Result<PeerWorkReply, DaemonError> {
+    let answer = exchange_within(hub, machine, ask, patience).await;
+    Ok(read(answer, name)?.ok_or_else(|| WorkError::Away(name.clone()))?)
+}
+
+/// `None` if the machine does not want to say why it refuses.
+fn read(
+    answer: Result<WorkAnswer, Silence>,
+    name: &Label,
+) -> Result<Option<PeerWorkReply>, DaemonError> {
+    let answer = answer.map_err(|silence| match silence {
+        Silence::Away => WorkError::Away(name.clone()).into(),
+        Silence::Outdated => WorkError::Outdated(name.clone()).into(),
+        Silence::Other(error) => error,
     })?;
     match answer {
         WorkAnswer::Given(reply) => {
-            serde_json::from_str(&reply).map_err(|_| NetError::Incompatible.into())
+            let reply = serde_json::from_str(&reply);
+            reply.map(Some).map_err(|_| NetError::Incompatible.into())
         }
-        WorkAnswer::Refused(WorkRefusal::Unknown) => {
-            Err(EngineError::UnknownAgent(agent.clone()).into())
-        }
+        WorkAnswer::Refused(WorkRefusal::Unknown) => Ok(None),
         WorkAnswer::Refused(WorkRefusal::PinNeeded) => Err(WorkError::PinNeeded.into()),
         WorkAnswer::Refused(WorkRefusal::Busy) => Err(WorkError::Busy.into()),
     }

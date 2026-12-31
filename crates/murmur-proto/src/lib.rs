@@ -9,6 +9,7 @@ mod asks;
 mod change;
 mod claudes;
 mod codes;
+mod context;
 mod dialog;
 mod disk;
 mod event;
@@ -16,6 +17,7 @@ mod facts;
 mod failure;
 mod flow;
 mod guide;
+mod help;
 mod holds;
 mod inbox;
 mod invitation;
@@ -59,6 +61,13 @@ pub use change::{
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use codes::Codes;
+pub use context::{
+    CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
+    ContextEnd, ContextEntry, ContextEvent, ContextInfo, ContextOf, ContextPart, ContextProposal,
+    ContextRead, ContextRefused, ContextReply, ContextTexts, ContextVersion, ContextWay,
+    ContextWish, KEPT_CONTEXTS, MAX_CONTEXT, MAX_CONTEXT_NOTE, check_context, context_gone,
+    room_texts,
+};
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
@@ -79,6 +88,9 @@ pub use flow::{
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
     INSTALL_WINDOWS, Step, Tools,
+};
+pub use help::{
+    HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
@@ -104,8 +116,8 @@ pub use reply::{
 };
 pub use request::Request;
 pub use roles::{
-    Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId, ROLE_REQUEST_MILLIS, Role,
-    RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
+    CONTEXT_MARKS, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
+    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
 };
 pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,

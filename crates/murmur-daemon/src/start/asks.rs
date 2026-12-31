@@ -17,10 +17,11 @@ use tokio::time::{Duration, timeout};
 
 use super::{
     begin::{self, address, begin, check},
-    claude::{Runner, check_model},
+    claude::Runner,
     consent::{Proof, human_decides},
     known::{self, Place},
     open::Listed,
+    options::check_model,
     places,
     state::{Wanted, What},
 };

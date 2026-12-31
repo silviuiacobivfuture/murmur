@@ -74,6 +74,8 @@ pub(super) struct Attempt {
     /// Whoever shows it is the new one.
     pub(super) key: String,
     pub(super) window: bool,
+    /// See `known::Started::marks`.
+    pub(super) marks: String,
     pub(super) step: StartStep,
     since: u64,
     /// It joined or failed.
@@ -243,6 +245,7 @@ impl State {
             over: None,
             failure: None,
             hint: None,
+            marks: String::new(),
             run: None,
         });
         Ok(Some(id))
@@ -314,6 +317,7 @@ impl State {
             over: Some(Instant::now()),
             failure: Some(why),
             hint: None,
+            marks: String::new(),
             run: None,
         });
     }

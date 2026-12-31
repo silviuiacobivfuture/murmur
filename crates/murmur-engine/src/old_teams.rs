@@ -281,7 +281,7 @@ impl OldTeams {
         Text {
             text: all.chars().take(most).collect(),
             by: other.or(last),
-            before: None,
+            ..Text::default()
         }
     }
 }

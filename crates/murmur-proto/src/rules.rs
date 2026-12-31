@@ -3,8 +3,8 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk,
-    RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
+    Request, RoomAsk, RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -173,6 +173,7 @@ impl Request {
             Self::Updates(ask) => ask.rule(),
             Self::Defaults(ask) => ask.rule(),
             Self::Route(ask) => ask.rule(),
+            Self::Context(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
             Self::Subagents(ask) => ask.rule(),
             Self::Start(ask) => ask.rule(),
@@ -253,6 +254,40 @@ impl RouteAsk {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
             Self::Set { .. } => PIN,
+        }
+    }
+}
+
+impl ContextAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            Self::Show { .. }
+            | Self::AsRead { .. }
+            | Self::Proposals
+            // It ends only what somebody with the PIN began.
+            | Self::StopHelp { .. }
+            | Self::Seen { .. } => OPEN,
+            // From an agent both only leave a proposal.
+            Self::Set {
+                from: Sender::Agent(_),
+                ..
+            }
+            | Self::Propose {
+                from: Sender::Agent(_),
+                ..
+            } => OPEN,
+            // A no is always possible. A note is in the Human's name.
+            Self::Refuse { note, .. } if note.trim().is_empty() => OPEN,
+            Self::Set { .. }
+            | Self::Propose { .. }
+            | Self::Back { .. }
+            | Self::Accept { .. }
+            | Self::Refuse { .. }
+            | Self::Withdraw { .. }
+            | Self::Share { .. }
+            | Self::Subagents { .. }
+            // It costs something, and can read a folder.
+            | Self::Help(_) => PIN,
         }
     }
 }

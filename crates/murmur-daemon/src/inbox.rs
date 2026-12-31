@@ -12,7 +12,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes,
+    DaemonError, changes, contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
     news, start, takeover, tasks, versions,
@@ -47,6 +47,7 @@ fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
         .chain(takeover::requests(house, hub, active).into_iter().map(role))
         .chain(tasks::waiting(hub, active))
+        .chain(contexts::waiting(engine))
         .chain(leaderless(start::leading(house, hub, active)))
         .chain(updates(hub, engine))
         .collect();

@@ -1,4 +1,5 @@
 mod defaults;
+mod help;
 mod machine;
 mod role;
 mod route;
@@ -19,8 +20,8 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    defaults::DefaultsError, machine::MachineError, role::RoleError, route::RouteError,
-    start::StartError, work::WorkError,
+    defaults::DefaultsError, help::HelpError, machine::MachineError, role::RoleError,
+    route::RouteError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
 
@@ -51,6 +52,7 @@ pub enum DaemonError {
     Role(RoleError),
     Defaults(DefaultsError),
     Route(RouteError),
+    Help(HelpError),
     Start(StartError),
     Dialog(DialogError),
     Work(WorkError),
@@ -115,6 +117,7 @@ macro_rules! wrap {
 }
 
 wrap!(
+    Help(HelpError),
     Engine(EngineError),
     Store(StoreError),
     Net(NetError),

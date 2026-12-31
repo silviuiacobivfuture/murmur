@@ -60,14 +60,22 @@ pub enum Requests {
     /// Show the requests that wait for you
     List,
     /// Say yes, after murmur showed what it does
-    Accept { id: String },
+    Accept {
+        id: String,
+        /// For a text about how agents work: change it first, in your editor
+        #[arg(long)]
+        edit: bool,
+        /// For such a text: what to tell the one who asked
+        #[arg(long, value_name = "TEXT")]
+        note: Option<String>,
+    },
     /// Say no, which ends the request on all machines
     Deny {
         id: String,
-        /// For a task: what is missing, or why it is cancelled
+        /// For a task or a text about how agents work: what is missing, or why not
         why: Option<String>,
     },
-    /// Take back a request to move a role that was made here
+    /// Take back your own request to move a role, or your proposal for a text
     Withdraw { id: String },
 }
 

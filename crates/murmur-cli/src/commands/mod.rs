@@ -6,6 +6,7 @@ mod background;
 mod changes;
 mod clip;
 mod concepts;
+mod contexts;
 mod create;
 mod defaults;
 mod doctor;
@@ -79,6 +80,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Join(args) => room::join(env, args).await,
         Command::Leave(args) => room::leave(env, args.yes).await,
         Command::Room { command } => rooms::run(env, command).await,
+        Command::Context { command } => contexts::run(env, command).await,
         Command::Defaults { command } => defaults::run(env, command).await,
         Command::Invite(args) => humans::invite(env, args).await,
         Command::Accept(args) => humans::accept(env, args).await,

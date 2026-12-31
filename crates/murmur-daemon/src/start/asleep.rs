@@ -219,7 +219,9 @@ async fn care_for(
         return Ok(Found::Running);
     }
     if is_wanted {
-        runner.wake(session, Path::new(&one.folder)).await?;
+        runner
+            .wake(session, Path::new(&one.folder), &one.marks)
+            .await?;
         seen(false)?;
         return Ok(Found::Woken);
     }

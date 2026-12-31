@@ -17,7 +17,10 @@ const MORE: &str = r#"{"request":"send","from":{"agent":"api"},"to":"@shop","tex
 {"request":"answer_dialog","dialog":{"author":[ID],"sequence":3},"reply":{"allow":false}}
 {"request":"answer_dialog","dialog":{"author":[ID],"sequence":3},"reply":{"allow":true}}
 {"request":"answer_role","id":{"author":[ID],"sequence":3},"allow":false}
-{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":false}"#;
+{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":false}
+{"request":"context","ask":"set","from":{"agent":"api"},"of":"room","text":"t"}
+{"request":"context","ask":"propose","from":{"agent":"api"},"of":"room","way":"add","text":"t"}
+{"request":"context","ask":"refuse","id":{"author":[ID],"sequence":3},"note":" "}"#;
 
 /// `rules.txt` has one line for each request in `frozen/requests.txt`.
 #[test]
@@ -64,6 +67,11 @@ fn depends(request: &Request) -> bool {
             | Request::EnableAgent { .. }
             | Request::Task(murmur_proto::TaskAsk::Act { .. })
             | Request::Change(murmur_proto::ChangeAsk::Answer { .. })
+            | Request::Context(
+                murmur_proto::ContextAsk::Set { .. }
+                    | murmur_proto::ContextAsk::Propose { .. }
+                    | murmur_proto::ContextAsk::Refuse { .. }
+            )
     )
 }
 

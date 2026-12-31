@@ -138,6 +138,7 @@ mod tests {
             launcher: None,
             start_key: None,
             has_terminal: true,
+            texts: Default::default(),
         };
         let folder = folder(&context.socket).unwrap();
         fs::create_dir_all(&folder).unwrap();

@@ -224,6 +224,12 @@ Asked on 2026-12-26.
 | 183 | Start a new agent on any machine from anywhere, in a terminal window there, on by default | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The mechanism and the terminal commands are there: `murmur agents start`, `stop`, `resume`, `window`, `folders` and `allow-start --on`. Window, page and phone do not have it yet |
 | 171 | "Rooms" as a view of its own, and a page of a room that shows all its states and the PIN | Done | For the version after 0.6.0. An overview comes first, and closed parts say how things are. A forgotten PIN can be reset in the window and on the page |
 
+## For the version after 0.6.0
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | In progress | The core, the agents and the terminal have it: `murmur context`. The editor in window and page follows. Every own machine and the phone can do all of it. See Context texts in ARCHITECTURE.md |
+
 ## Waiting for a look on real machines
 
 | Request | What to look at |

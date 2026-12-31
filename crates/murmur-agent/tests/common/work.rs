@@ -2,8 +2,9 @@
 
 use murmur_core::{Address, Policy};
 use murmur_proto::{
-    Author, ChangeAsk, ChangeInfo, Failure, Language, Mark, PlaneId, ProjectInfo, Refused, Reply,
-    Request, RoomAsk, RoomSettings, Task, TaskAsk, TaskInfo, TaskList, TaskState, Template,
+    Author, CONTEXT_BUDGET, ChangeAsk, ChangeInfo, ContextAsk, ContextProposal, ContextRead,
+    ContextReply, ContextTexts, Failure, Language, Mark, PlaneId, ProjectInfo, Refused, Reply,
+    Request, RoomAsk, RoomSettings, Sender, Task, TaskAsk, TaskInfo, TaskList, TaskState, Template,
     TemplateInfo, Work as Part, WorkRole, Written,
 };
 
@@ -14,6 +15,10 @@ pub struct Work {
     pub settings: RoomSettings,
     pub tasks: Vec<TaskInfo>,
     pub lead: Option<Address>,
+    /// The text for all agents, and the one for the agent that asks.
+    pub global: Written,
+    pub own: Written,
+    pub subagents: bool,
     /// Refuses the next requests about the room and tasks, one after the other.
     pub refusals: Vec<Failure>,
 }
@@ -43,6 +48,51 @@ impl Work {
                 Some(info) => Reply::Task(whole(info.clone())),
                 None => Reply::Failed(Failure::from(&Refused::TasksOff)),
             },
+            Request::Context(ContextAsk::AsRead { agent, whole }) => {
+                let texts = ContextTexts {
+                    room: "home".parse().ok(),
+                    purpose: self.settings.purpose.clone(),
+                    done: self.settings.done.clone(),
+                    rules: self.settings.rules.clone(),
+                    global: self.global.clone(),
+                    agent: (agent.to_string(), self.own.clone()),
+                    is_foreign: false,
+                };
+                let max = if *whole { 60_000 } else { CONTEXT_BUDGET };
+                Reply::Context(ContextReply::Read(ContextRead {
+                    intro: texts.intro(),
+                    parts: texts.parts(max),
+                    subagents: self.subagents,
+                    notes: Vec::new(),
+                }))
+            }
+            Request::Context(ContextAsk::Propose {
+                from,
+                of,
+                way,
+                text,
+                why,
+            }) => Reply::Context(ContextReply::Waits {
+                proposal: ContextProposal {
+                    id: id(DESK, 6),
+                    of: of.clone(),
+                    by: match from {
+                        Sender::Agent(name) => Author::Agent(name.clone()),
+                        Sender::User => Author::Human,
+                    },
+                    machine: "desk".parse().unwrap(),
+                    human: None,
+                    at: 6,
+                    way: *way,
+                    text: text.clone(),
+                    why: why.clone(),
+                    is_yours: true,
+                    now: None,
+                    result: None,
+                    over: String::new(),
+                    answer: None,
+                },
+            }),
             _ => Reply::Done,
         }
     }

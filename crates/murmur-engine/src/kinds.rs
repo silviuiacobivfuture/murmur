@@ -30,6 +30,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::PhonePass { .. }
         | Event::TeamSet { .. }
         | Event::RoomSet { .. }
+        | Event::Context(_)
         | Event::AgentRenamed { .. }
         | Event::ChangeAsked { .. }
         | Event::ChangeAnswered { .. }

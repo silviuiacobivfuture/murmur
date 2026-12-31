@@ -11,14 +11,14 @@ fn beta() -> murmur_core::Label {
     "beta".parse().unwrap()
 }
 
-fn new(agent: NewAgent) -> Request {
+pub(super) fn new(agent: NewAgent) -> Request {
     Request::Start(StartAsk::New {
         machine: beta(),
         agent,
     })
 }
 
-fn named(name: &str) -> NewAgent {
+pub(super) fn named(name: &str) -> NewAgent {
     NewAgent {
         name: Some(name.parse().unwrap()),
         ..NewAgent::default()
@@ -32,7 +32,7 @@ fn started(reply: Reply) -> StartReply {
     }
 }
 
-async fn begin(machine: &Machine, request: Request) -> String {
+pub(super) async fn begin(machine: &Machine, request: Request) -> String {
     match started(human(machine, request).await.unwrap()) {
         StartReply::Begun { id } => id,
         other => panic!("unexpected {other:?}"),
@@ -45,7 +45,11 @@ fn info(status: &Status, id: &str) -> Option<StartInfo> {
     now.into_iter().find(|one| one.id == id)
 }
 
-async fn until(machine: &Machine, id: &str, done: impl Fn(&StartInfo) -> bool) -> StartInfo {
+pub(super) async fn until(
+    machine: &Machine,
+    id: &str,
+    done: impl Fn(&StartInfo) -> bool,
+) -> StartInfo {
     let is_done = |status: &Status| info(status, id).is_some_and(|one| done(&one));
     let status = machine.until("a step of the start", is_done).await;
     info(&status, id).unwrap()
@@ -57,10 +61,10 @@ async fn fails(machine: &Machine, id: &str) -> String {
 }
 
 /// The desktop part, with the terminal that it would open.
-struct Desktop(Client);
+pub(super) struct Desktop(Client);
 
 impl Desktop {
-    async fn new(machine: &Machine, terminal: Option<&str>) -> Self {
+    pub(super) async fn new(machine: &Machine, terminal: Option<&str>) -> Self {
         let mut client = machine.client().await;
         let offered = Request::Start(StartAsk::Desktop {
             terminal: terminal.map(Into::into),
@@ -72,7 +76,12 @@ impl Desktop {
         Self(client)
     }
 
-    async fn opens(&mut self, machine: &Machine, locked: bool, failure: Option<Failure>) -> String {
+    pub(super) async fn opens(
+        &mut self,
+        machine: &Machine,
+        locked: bool,
+        failure: Option<Failure>,
+    ) -> String {
         let next = tokio::time::timeout(PATIENCE, self.0.next()).await;
         let StartReply::Open { id } = started(next.unwrap().unwrap()) else {
             panic!("no window is wanted");
@@ -87,7 +96,7 @@ impl Desktop {
     }
 }
 
-async fn take(machine: &Machine, id: &str) -> StartRun {
+pub(super) async fn take(machine: &Machine, id: &str) -> StartRun {
     let take = Request::Start(StartAsk::Take { id: id.into() });
     match started(machine.ask(take).await.unwrap()) {
         StartReply::Run(run) => run,
@@ -95,7 +104,7 @@ async fn take(machine: &Machine, id: &str) -> StartRun {
     }
 }
 
-async fn runs(machine: &Machine, id: &str) {
+pub(super) async fn runs(machine: &Machine, id: &str) {
     let ran = Request::Start(StartAsk::Ran {
         id: id.into(),
         failure: None,
@@ -126,7 +135,7 @@ async fn in_window(a: &Machine, b: &Machine, desktop: &mut Desktop) -> Client {
     launcher
 }
 
-fn api() -> murmur_core::Address {
+pub(super) fn api() -> murmur_core::Address {
     "api@beta".parse().unwrap()
 }
 

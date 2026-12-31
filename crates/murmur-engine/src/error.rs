@@ -4,7 +4,7 @@ use std::fmt;
 
 use murmur_core::{Address, Diagnostic, Label, NameError};
 use murmur_net::NetError;
-use murmur_proto::{NamedSubagent, Refused};
+use murmur_proto::{ContextRefused, NamedSubagent, Refused};
 use murmur_store::StoreError;
 
 pub use self::dialog::DialogError;
@@ -16,6 +16,7 @@ pub enum EngineError {
     Dialog(DialogError),
     Name(NameError),
     Refused(Refused),
+    Context(ContextRefused),
     UnknownMachine(Label),
     UnknownAgent(Address),
     UnknownSubagent(String),
@@ -78,6 +79,12 @@ impl From<NameError> for EngineError {
     }
 }
 
+impl From<ContextRefused> for EngineError {
+    fn from(error: ContextRefused) -> Self {
+        Self::Context(error)
+    }
+}
+
 impl From<Refused> for EngineError {
     fn from(error: Refused) -> Self {
         Self::Refused(error)
@@ -92,6 +99,7 @@ impl fmt::Display for EngineError {
             Self::Dialog(error) => error.fmt(f),
             Self::Name(error) => error.fmt(f),
             Self::Refused(error) => error.fmt(f),
+            Self::Context(error) => error.fmt(f),
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
             Self::UnknownSubagent(id) => write!(f, "there is no subagent {}", id.escape_debug()),
@@ -135,6 +143,7 @@ impl Diagnostic for EngineError {
             Self::Dialog(error) => error.code(),
             Self::Name(error) => error.code(),
             Self::Refused(error) => error.code(),
+            Self::Context(error) => error.code(),
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
             Self::UnknownSubagent(_) => "subagent.unknown",
@@ -172,6 +181,7 @@ impl Diagnostic for EngineError {
             Self::Dialog(error) => return error.why(),
             Self::Name(error) => return error.why(),
             Self::Refused(error) => return error.why(),
+            Self::Context(error) => return error.why(),
             Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
             Self::UnknownSubagent(_) => "this agent has none with that ID, or it ended long ago",
@@ -212,6 +222,7 @@ impl Diagnostic for EngineError {
             Self::Dialog(error) => return error.fix(),
             Self::Name(error) => return error.fix(),
             Self::Refused(error) => return error.fix(),
+            Self::Context(error) => return error.fix(),
             Self::UnknownMachine(_) => "run `murmur status` to list machines",
             Self::UnknownAgent(_) => {
                 "run `murmur agents` to list agents; a missing one joins with /murmur in its \

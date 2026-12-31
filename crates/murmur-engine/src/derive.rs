@@ -12,6 +12,7 @@ use crate::{
     Engine, EngineError,
     answers::Answers,
     arrange::Arranged,
+    contexts::Contexts,
     conversation::Talks,
     dialogs::{Dialogs, Here},
     history::{Bucket, History, Weight},
@@ -244,6 +245,7 @@ impl Engine {
                     self.templates.learn(moment, name, body.as_ref());
                 }
             }
+            Event::Context(event) => self.learn_context(moment, received, event),
             // Kept for the version that understands it.
             Event::Later { .. } => {}
             Event::ClipText(_)
@@ -348,6 +350,7 @@ impl Engine {
         self.answers = Answers::default();
         self.arranged = Arranged::default();
         self.templates = Templates::default();
+        self.contexts = Contexts::default();
         self.releases.begin();
         self.board.clear();
         self.read = Some(VersionVector::default());

@@ -226,6 +226,9 @@ pub struct StartRun {
     /// It is a Claude of its own, which murmur can restart and end. Otherwise it only
     /// shows one that runs in the background.
     pub own: bool,
+    /// See `CONTEXT_MARKS`. Empty if its system prompt has no texts.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub marks: String,
 }
 
 /// What a machine tells the Human's other ones about starts, for one room.
