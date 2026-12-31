@@ -16,7 +16,7 @@ use eframe::egui::{
 use image::imageops;
 use murmur_proto::{
     Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, RoomAsk,
-    Storage, TemplateInfo,
+    RouteAsk, Storage, TemplateInfo,
 };
 
 use crate::{link::Link, text};
@@ -54,6 +54,7 @@ enum Asked {
     Templates,
     Projects,
     Defaults,
+    Router,
 }
 
 #[derive(Default)]
@@ -66,6 +67,8 @@ pub struct Loaded {
     templates: Slot<Vec<TemplateInfo>>,
     projects: Slot<Vec<PlaneProject>>,
     defaults: Slot<Defaults>,
+    /// Whether the Human always chooses who gets a message.
+    router: Slot<bool>,
 }
 
 /// Whether new rooms can begin with a password and a PIN of this machine.
@@ -198,6 +201,14 @@ impl Loaded {
         self.defaults.get()
     }
 
+    pub fn want_router(&self) {
+        self.router.is_wanted.set(true);
+    }
+
+    pub fn router(&self) -> Option<&Result<bool, Failure>> {
+        self.router.get()
+    }
+
     /// Called after each frame. What does not fit now is wanted again by the
     /// next one, which every answer causes.
     pub fn ask(&mut self, link: &mut Link) {
@@ -231,6 +242,11 @@ impl Loaded {
                 self.defaults.is_wanted.take(),
                 Asked::Defaults,
                 Request::Defaults(DefaultsAsk::Show),
+            ),
+            (
+                self.router.is_wanted.take(),
+                Asked::Router,
+                Request::Route(RouteAsk::Show),
             ),
         ];
         for (is_wanted, what, request) in wanted {
@@ -276,6 +292,10 @@ impl Loaded {
             })),
             Some(Asked::Projects) => self.projects.set(result.map(|reply| match reply {
                 Reply::PlaneProjects { projects } => Some(projects),
+                _ => None,
+            })),
+            Some(Asked::Router) => self.router.set(result.map(|reply| match reply {
+                Reply::Router { always_ask } => Some(always_ask),
                 _ => None,
             })),
             Some(Asked::Defaults) => self.defaults.set(result.map(|reply| match reply {

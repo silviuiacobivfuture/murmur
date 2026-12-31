@@ -46,6 +46,8 @@ pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> 
 /// Says what was done, and how to take it back.
 pub struct Undo {
     words: String,
+    /// It opens what it is about, and nothing is taken back.
+    opens: bool,
     until: Option<f64>,
 }
 
@@ -61,7 +63,16 @@ impl Undo {
     pub fn new(words: impl Into<String>) -> Self {
         Self {
             words: words.into(),
+            opens: false,
             until: None,
+        }
+    }
+
+    /// Its button opens something instead.
+    pub fn to_open(words: impl Into<String>) -> Self {
+        Self {
+            opens: true,
+            ..Self::new(words)
         }
     }
 
@@ -120,10 +131,13 @@ impl Undo {
             ui.ctx().accesskit_node_builder(said.id, |node| {
                 node.set_live(accesskit::Live::Polite);
             });
-            let button = Button::new("Undo").icon(icons::ARROW_BEND_UP_LEFT);
+            let button = match self.opens {
+                true => Button::new("Open").icon(icons::CHAT_TEXT),
+                false => Button::new("Undo").icon(icons::ARROW_BEND_UP_LEFT),
+            };
             let button = ui.add(button);
             // What had the focus is often gone.
-            if is_new {
+            if is_new && !self.opens {
                 button.request_focus();
             }
             if button.clicked() {

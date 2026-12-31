@@ -27,6 +27,7 @@ use crate::{
     place::{Place, Spot},
     prefs::Prefs,
     results::Pending,
+    router::Router,
     shell, text, theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
     work::Work,
@@ -65,6 +66,7 @@ pub struct App {
     pub(crate) prefs: Prefs,
     pub(crate) options: Options,
     pub(crate) talk: Talk,
+    pub(crate) router: Router,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
     pub(crate) board: Board,
@@ -91,6 +93,7 @@ impl App {
         let mut elsewhere = kept.map(drafts::take).unwrap_or_default();
         let place = Place::load(kept);
         let talk = place.open(&mut elsewhere);
+        let router = kept.map(Router::load).unwrap_or_default();
         let room = place.room.clone();
         Ok(Self {
             link: Link::start(options.socket.clone(), room.clone(), ctx.clone())?,
@@ -119,6 +122,7 @@ impl App {
             prefs,
             options,
             talk,
+            router,
             clips: Clips::default(),
             work: Work::default(),
             board: Board::default(),
@@ -291,6 +295,11 @@ impl App {
     /// Attaches files to the message being written to somebody.
     pub(crate) fn attach(&mut self, to: Recipient, files: Vec<PathBuf>) {
         self.talk.attach(&to, files);
+        self.write_to(to);
+    }
+
+    /// Opens the place where the Human writes to somebody.
+    pub(crate) fn write_to(&mut self, to: Recipient) {
         match to {
             // There every agent has a line to write in.
             Recipient::Agent(who) if self.herdr.is_open => self.open_agent(who),

@@ -190,8 +190,16 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Router(routing) => {
+                let Some(rest) = self.route_refused(routing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             _ => {}
         }
+        // This one names the room itself.
+        let room = room.filter(|_| !matches!(action, Action::Router(_)));
         let place = self.place_of(room);
         self.notices
             .problem(format!("{}{place}", action.failed()), failure);
@@ -273,6 +281,11 @@ impl App {
             }
             Action::Manage(manage) => {
                 if !self.managed(room, *manage, reply) {
+                    return;
+                }
+            }
+            Action::Router(routing) => {
+                if !self.routed(routing, reply) {
                     return;
                 }
             }

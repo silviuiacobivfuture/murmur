@@ -37,6 +37,7 @@ mod pointer;
 mod prefs;
 mod results;
 mod rooms;
+mod router;
 mod screen;
 mod setup;
 mod shell;

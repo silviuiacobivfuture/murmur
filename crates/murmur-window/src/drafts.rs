@@ -68,7 +68,8 @@ pub fn keep<'a>(preferences: &Path, talks: impl Iterator<Item = (&'a String, &'a
     }
 }
 
-fn write(path: &Path, kept: &[Kept]) -> std::io::Result<()> {
+/// Only for the Human to read.
+pub fn write(path: &Path, kept: &impl Serialize) -> std::io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

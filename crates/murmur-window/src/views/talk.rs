@@ -68,6 +68,17 @@ impl Talk {
         }
     }
 
+    /// Adds what was written to what is there for somebody.
+    pub fn give(&mut self, to: &Recipient, more: Draft) {
+        let draft = self.drafts.entry(to.clone()).or_default();
+        if draft.is_empty() {
+            *draft = more;
+        } else {
+            draft.text = format!("{}\n{}", draft.text, more.text);
+            draft.files.extend(more.files);
+        }
+    }
+
     /// A message was sent, or failed and stays to be sent again.
     pub fn sent(&mut self, to: &Recipient, ok: bool) {
         if ok {
@@ -96,13 +107,7 @@ impl Talk {
             *selected = renames.recipient(selected);
         }
         for (with, old) in std::mem::take(&mut self.drafts) {
-            let draft = self.drafts.entry(renames.recipient(&with)).or_default();
-            if draft.is_empty() {
-                *draft = old;
-            } else {
-                draft.text = format!("{}\n{}", draft.text, old.text);
-                draft.files.extend(old.files);
-            }
+            self.give(&renames.recipient(&with), old);
         }
     }
 }

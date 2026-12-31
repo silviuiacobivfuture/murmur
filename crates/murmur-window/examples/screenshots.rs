@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | managing | readme | tasks | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | managing | readme | router | tasks | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/dialogs.rs"]
@@ -17,6 +17,8 @@ mod home;
 mod managing;
 #[path = "shots/readme.rs"]
 mod readme;
+#[path = "shots/router.rs"]
+mod router;
 #[path = "../tests/support/mod.rs"]
 mod support;
 #[path = "shots/tasks.rs"]
@@ -78,6 +80,7 @@ fn main() {
         Some("home") => return home::all(&shots),
         Some("managing") => return managing::all(&shots),
         Some("readme") => return readme::all(&shots),
+        Some("router") => return router::all(&shots),
         Some("tasks") => return tasks::all(&shots),
         Some("twins") => return twins::all(&shots),
         Some("widths") => return widths::all(&shots),
@@ -90,6 +93,7 @@ fn main() {
     home::all(&shots);
     managing::all(&shots);
     work::all(&shots);
+    router::all(&shots);
     tasks::all(&shots);
     twins::all(&shots);
     widths::all(&shots);

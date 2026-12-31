@@ -43,6 +43,7 @@ pub mod room_page;
 pub mod room_people;
 pub mod room_ready;
 pub mod room_tasks;
+pub mod router;
 pub mod sending;
 pub mod settings;
 pub mod storage;
