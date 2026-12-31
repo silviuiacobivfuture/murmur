@@ -21,6 +21,7 @@ mod help;
 mod holds;
 mod inbox;
 mod invitation;
+mod level;
 mod machine;
 mod net;
 mod old;
@@ -44,6 +45,7 @@ mod storage;
 mod subagents;
 mod talk;
 mod task;
+mod task_shown;
 mod template;
 mod transfer;
 mod trust;
@@ -86,8 +88,8 @@ pub use event::{
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
 pub use flow::{
-    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
-    MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+    FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS, ProjectFlow,
+    Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
 };
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
@@ -99,6 +101,7 @@ pub use help::{
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
     LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
@@ -147,10 +150,10 @@ pub use subagents::{
 };
 pub use talk::{RemovedTalk, Talk};
 pub use task::{
-    MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, Mark, NamedAct, REVIEW_ROUNDS,
-    TASKS_PER_HOUR, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo, TaskList, TaskPart,
-    TaskState, TaskStep, TaskWish,
+    MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, NamedAct, REVIEW_ROUNDS,
+    TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState,
 };
+pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskStep, TaskWish};
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };

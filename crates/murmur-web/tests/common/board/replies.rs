@@ -52,6 +52,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
         }
         TaskAsk::Refresh => return Reply::Done,
         TaskAsk::Flow { .. } => return Reply::Flows(murmur_proto::TaskFlows::default()),
+        TaskAsk::Levels { .. } => return Reply::Levels(murmur_proto::ProjectLevels::default()),
         TaskAsk::Act { act, sure, .. } => (act, *sure),
     };
     if let TaskAct::New { project, draft, .. } = act {

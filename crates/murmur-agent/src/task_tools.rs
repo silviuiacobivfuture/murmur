@@ -2,7 +2,9 @@
 //! table in `TaskAct::allowed`. What only the Human or murmur may do is not
 //! offered here, so that no text can talk an agent into it.
 
+mod free;
 mod refusals;
+mod way;
 
 use murmur_core::Address;
 use murmur_proto::{
@@ -12,6 +14,7 @@ use murmur_proto::{
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 
+use free::{is_free, is_free_project, let_pass};
 pub(crate) use refusals::Refusals;
 use refusals::number;
 
@@ -36,6 +39,9 @@ pub(crate) struct TasksArguments {
     /// Also those that are done or cancelled
     #[serde(default)]
     closed: bool,
+    /// Instead of tasks, read how to work with them here
+    #[serde(default)]
+    how: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -128,6 +134,9 @@ fn project(settings: &RoomSettings, typed: Option<&str>) -> Result<Option<PlaneI
 
 impl Caller<'_> {
     pub(crate) async fn tasks(&mut self, asked: TasksArguments) -> Result<String, AgentError> {
+        if asked.how {
+            return Ok(way::text().to_owned());
+        }
         let me = self.identify().await?;
         if let Some(task) = asked.task {
             let task = task.trim().to_owned();
@@ -175,7 +184,13 @@ impl Caller<'_> {
         };
         let texts = [&draft.title, &draft.why, &draft.done_when, &draft.not];
         let texts = number(&texts.map(String::as_str));
-        let sure = refusals.judge(texts, check_draft(&draft, language), asked.sure, language)?;
+        let project = project(&me.status.settings, asked.project.as_deref())?;
+        let is_free = match &asked.rewrite {
+            Some(task) => is_free(&me, task),
+            None => is_free_project(&me.status.settings, project.as_ref()),
+        };
+        let checked = let_pass(check_draft(&draft, language), is_free);
+        let sure = refusals.judge(texts, checked, asked.sure, language)?;
         let act = match asked.rewrite {
             Some(task) => TaskAct::Edit {
                 task: task.trim().into(),
@@ -183,7 +198,7 @@ impl Caller<'_> {
             },
             None => TaskAct::New {
                 team: None,
-                project: project(&me.status.settings, asked.project.as_deref())?,
+                project,
                 draft,
                 module: None,
                 later: asked.later,
@@ -191,6 +206,7 @@ impl Caller<'_> {
         };
         let is_lead = me.status.lead.as_ref() == Some(&me.address);
         let next = match (&act, is_lead) {
+            _ if is_free => "",
             (TaskAct::New { later: true, .. }, true) => "Nobody begins it now.",
             (TaskAct::New { .. }, true) => "Give it with task_give to a worker of its project.",
             (TaskAct::New { .. }, false) => {
@@ -250,11 +266,13 @@ impl Caller<'_> {
                     .into(),
             ));
         }
+        let is_free = is_free(&me, &task);
         let texts = number(&[&task, text, checked]);
         let mut sure = false;
         if has_text {
-            let mut result = check_note("text", text, language, is_finished);
-            if is_finished {
+            let result = check_note("text", text, language, is_finished);
+            let mut result = let_pass(result, is_free);
+            if is_finished && !(is_free && checked.is_empty()) {
                 result = result.and_then(|()| check_note("checked", checked, language, false));
             }
             sure = refusals.judge(texts, result, asked.sure, language)?;
@@ -323,6 +341,7 @@ impl Caller<'_> {
                 (act, "Its worker is told to stop.")
             }
         };
+        let next = if is_free { "" } else { next };
         let answer = self.act(&me, act, sure, next).await;
         refusals.note(texts, &answer);
         answer
@@ -344,7 +363,10 @@ impl Caller<'_> {
                     true => "",
                     false => " It is not in Plane yet; murmur takes care of that.",
                 };
-                Ok(format!("{key} is now in \"{state}\".{plane} {next}\n"))
+                Ok(format!("{key} is now in \"{state}\".{plane} {next}")
+                    .trim_end()
+                    .to_owned()
+                    + "\n")
             }
             Reply::Done => Ok(format!("Done. {next}\n")),
             _ => Err(AgentError::UnexpectedReply),

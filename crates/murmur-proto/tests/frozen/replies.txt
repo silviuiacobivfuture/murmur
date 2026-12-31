@@ -79,3 +79,4 @@
 {"reply":"ran","state":"running"}
 {"reply":"ran","state":"done","code":0,"output":"o","errors":"e","is_cut":true,"too_long":true,"millis":5}
 {"reply":"ran","state":"failed","failure":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}
+{"reply":"levels","projects":[{"id":"p1","project":"SHOP","name":"Shop","level":{"preset":"own","checks":["ready"]},"rules":{"preset":"own","checks":[{"check":"ready","on":true}],"lead_begins":false,"most_rounds":3}}]}

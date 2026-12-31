@@ -7,11 +7,12 @@
 //!
 //! `state` folds the acts of one task, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, `refusals` knows what Plane did not take, and `review` says what follows as time goes by.
+//! after messages about tasks, `free` is for projects without checks, `refusals` knows what Plane did not take, and `review` says what follows as time goes by.
 
 mod acts;
 mod checks;
 mod flow;
+mod free;
 mod notes;
 mod people;
 mod refusals;

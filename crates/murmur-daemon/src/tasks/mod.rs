@@ -9,6 +9,7 @@
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
 //! - `flow`: the way of work of each project, for a picture.
+//! - `levels`: how strictly it is checked.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
 //! of a task to be the same everywhere.
@@ -18,6 +19,7 @@ pub(crate) mod chosen;
 mod flow;
 mod give;
 mod lead;
+mod levels;
 mod tell;
 pub(crate) mod turns;
 mod unmet;
@@ -33,11 +35,14 @@ use std::{
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{Facts, Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
+use murmur_proto::{
+    Facts, Mark, RoomSettings, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting,
+};
 
 pub(crate) use self::{
     flow::flows,
     give::{act, agent_ref},
+    levels::levels,
     tell::{News, has_news, news},
     watch::run,
 };
@@ -130,11 +135,18 @@ pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
     tasks.filter(is_listed).collect()
 }
 
+/// Whether agents work free of all this in the project of a task.
+fn is_free(settings: &RoomSettings, task: &TaskInfo) -> bool {
+    settings.is_free(&task.project)
+}
+
 /// What only the Human can say about tasks, and since when it waits.
 pub(crate) fn waiting(hub: &Hub, active: &Active) -> Vec<(u64, Waiting)> {
+    let settings = active.engine.room_settings();
     let wish = |task: TaskInfo| {
         let wish = match task.state {
             _ if refused(&task) => TaskWish::Refused,
+            _ if is_free(&settings, &task) => return None,
             _ if task.marks.contains(&Mark::Rewritten) => TaskWish::Allow,
             TaskState::Review if task.marks.contains(&Mark::NeedsFinish) => TaskWish::Finish,
             TaskState::ToDo if task.marks.contains(&Mark::Foreign) => TaskWish::Allow,

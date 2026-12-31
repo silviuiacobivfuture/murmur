@@ -29,6 +29,16 @@ pub(crate) fn tidy(mut change: Change) -> Change {
             tidy(&mut project.id.0);
             tidy(&mut project.key);
         }
+        Change::Level {
+            project,
+            key,
+            level,
+            ..
+        } => {
+            tidy(&mut project.0);
+            tidy(key);
+            *level = level.clone().tidy();
+        }
         Change::You {
             person: Some(person),
         } => tidy(&mut person.name),
@@ -129,6 +139,13 @@ impl Engine {
                     false => Ok(()),
                 }
             }
+            Change::Level { project, key, .. } => {
+                let known = self.projects();
+                match known.iter().any(|one| one.id == *project) {
+                    true => Ok(()),
+                    false => Err(Refused::PlaneProject(key.clone()).into()),
+                }
+            }
             _ => Ok(()),
         }
     }
@@ -163,6 +180,7 @@ impl Engine {
             Change::RoomTasks { on } => state.tasks == *on,
             Change::RoomFinisher { finisher } => state.finisher == *finisher,
             Change::RoomLeadBegins { allowed } => state.lead_begins == *allowed,
+            Change::Level { project, level, .. } => state.level_of(project) == *level,
             Change::Plane { address, workspace } => {
                 state.plane.as_ref() == Some(&(address.clone(), workspace.clone()))
             }

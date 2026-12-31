@@ -248,7 +248,7 @@ fn list() -> Vec<Tool> {
         .with_annotations(adds().destructive(true)),
         Tool::new(
             "tasks",
-            "List the open tasks of the room, or read one in full.",
+            "List the open tasks of the room, read one in full, or read how to work with them.",
             schema_for_type::<task_tools::TasksArguments>(),
         )
         .with_annotations(reads()),

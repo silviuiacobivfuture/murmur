@@ -103,6 +103,8 @@ impl Engine {
             TaskAct::GiveBack { .. } => view.state == TaskState::InWork,
             _ => view.state == TaskState::Review,
         };
+        // There nobody has to do one after the other.
+        let is_free = self.rules_of(view).is_off();
         let is_busy = |other: &View<'_>| {
             other.id != task
                 && other.state == TaskState::InWork
@@ -111,7 +113,9 @@ impl Engine {
         match is_current {
             false => Place::Over,
             true if must_wait => Place::Later,
-            true if view.state == TaskState::ToDo && views.iter().any(is_busy) => Place::Later,
+            true if !is_free && view.state == TaskState::ToDo && views.iter().any(is_busy) => {
+                Place::Later
+            }
             true => Place::Now,
         }
     }
@@ -160,6 +164,12 @@ impl Engine {
             let Some(task) = subject(*act, &entry.act) else {
                 continue;
             };
+            let id = self.board.canonical(&task);
+            let views = self.board.views();
+            let view = views.iter().find(|view| view.id == id);
+            if view.is_some_and(|view| self.rules_of(view).is_off()) {
+                continue;
+            }
             // A yes to another text comes only to the one that has the task.
             if !matches!(entry.act, TaskAct::Give { .. } | TaskAct::Allow { .. }) {
                 continue;

@@ -4,6 +4,7 @@
 mod aside;
 mod context;
 mod groups;
+mod levels;
 mod machines;
 mod plane;
 mod roles;
@@ -20,6 +21,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
+pub use levels::{CheckWord, LevelWord};
 pub use machines::*;
 pub use plane::*;
 pub use roles::*;

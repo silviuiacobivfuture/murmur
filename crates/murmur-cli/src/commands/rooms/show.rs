@@ -158,10 +158,11 @@ fn works(look: &Look, settings: &RoomSettings) -> String {
             None => "a label marks Review".into(),
         };
         let line = format!(
-            "- {}, {}: {}, {review}",
+            "- {}, {}: {}, {}, {review}",
             clean(&project.key),
             clean(&project.name),
-            count(project.open, "open task", "open tasks")
+            count(project.open, "open task", "open tasks"),
+            super::level::word(&project.level)
         );
         text += &indent(&line, 4, look.width);
     }

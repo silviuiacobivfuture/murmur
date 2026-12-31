@@ -171,7 +171,7 @@ pub fn flows(tasks: &[TaskInfo]) -> TaskFlows {
     let flow = ProjectFlow {
         project: "SHOP".into(),
         name: "The \x1b[31mshop".into(),
-        rules: FlowRules::of_room(&murmur_proto::RoomSettings::default()),
+        rules: FlowRules::default(),
         stages: vec![
             of(Stage::ToDo, TaskState::ToDo, Turn::You),
             of(Stage::InWork, TaskState::InWork, Turn::Agent { agent }),

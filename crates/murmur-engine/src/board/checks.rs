@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AgentRef, Author, Finisher, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, ProjectRef,
+    AgentRef, Author, Check, FlowRules, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, ProjectRef,
     REVIEW_ROUNDS, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskPart, TaskState,
     WorkRole,
 };
@@ -31,11 +31,12 @@ impl Engine {
         let TaskAct::New { project, draft, .. } = &mut entry.act else {
             return Err(EngineError::Internal);
         };
-        if by_agent.is_some() && self.present_lead() != by_agent {
-            let (state, who) = (TaskState::ToDo, &[TaskPart::Human, TaskPart::Lead]);
-            return Err(Refused::TaskNotAllowed { state, who }.into());
-        }
-        if by_agent.is_some() {
+        let is_free = by_agent.is_some() && self.is_free_project(project.as_ref());
+        if by_agent.is_some() && !is_free {
+            if self.present_lead() != by_agent {
+                let (state, who) = (TaskState::ToDo, &[TaskPart::Human, TaskPart::Lead]);
+                return Err(Refused::TaskNotAllowed { state, who }.into());
+            }
             self.require_ready()?;
         }
         let projects = self.task_projects();
@@ -55,8 +56,10 @@ impl Engine {
             }
             _ => {}
         }
-        check_draft(draft)?;
-        if !is_sure {
+        let rules = project.as_ref().map(|id| self.room_state().rules_for(id));
+        let rules = rules.unwrap_or_default();
+        check_draft(draft, rules.has(Check::Ready))?;
+        if !is_sure && !rules.is_off() {
             self.check_alike(&draft.title)?;
         }
         let is_recent = |(at, entry): &&(crate::members::Moment, TaskEntry)| {
@@ -68,6 +71,7 @@ impl Engine {
         if matches!(entry.by, Author::Agent(_)) && recent >= TASKS_PER_HOUR {
             return Err(Refused::TaskTooMany(TASKS_PER_HOUR).into());
         }
+        entry.free = is_free;
         Ok(())
     }
 
@@ -119,7 +123,11 @@ impl Engine {
         all: &[View<'_>],
     ) -> Result<(), EngineError> {
         let project = self.project_for(view).ok_or(Refused::TasksOff)?;
-        check_texts(&entry.act)?;
+        let rules = self.rules_of(view);
+        // What murmur adds to the act of a free agent says nothing.
+        if !(entry.free && entry.murmur) {
+            check_texts(&entry.act, &rules)?;
+        }
         let only_human = Refused::TaskNotAllowed {
             state: view.state,
             who: HUMAN,
@@ -129,6 +137,13 @@ impl Engine {
             Author::Human | Author::Somebody => None,
         };
         match &entry.act {
+            TaskAct::Give { to, .. } if entry.free => self.require_own(to)?,
+            TaskAct::Cancel { .. } | TaskAct::Edit { .. }
+                if actor.is_some() && !view.fold.by_agent =>
+            {
+                return Err(only_human.into());
+            }
+            _ if entry.free => {}
             TaskAct::Give { to, .. } => {
                 // In the state it has, nobody could give it.
                 if entry.act.allowed(view.state).is_none() {
@@ -179,16 +194,10 @@ impl Engine {
                 if view.fold.has_worked(actor) || self.has_begun(actor, view) {
                     return Err(Refused::TaskOwnWork.into());
                 }
-                let is_humans = self.room_state().finisher == Finisher::Human
-                    || view.fold.rounds >= REVIEW_ROUNDS;
+                let is_humans = rules.has(Check::YouFinish) || view.fold.rounds >= REVIEW_ROUNDS;
                 if is_humans && matches!(entry.act, TaskAct::Accept { .. }) {
                     return Err(only_human.into());
                 }
-            }
-            TaskAct::Cancel { .. } | TaskAct::Edit { .. }
-                if actor.is_some() && !view.fold.by_agent =>
-            {
-                return Err(only_human.into());
             }
             _ => {}
         }
@@ -254,7 +263,7 @@ fn form(what: impl Into<String>) -> Result<(), Refused> {
 }
 
 /// Only what no list could show. The tools check how it is written.
-fn check_draft(draft: &TaskDraft) -> Result<(), Refused> {
+fn check_draft(draft: &TaskDraft, is_checked: bool) -> Result<(), Refused> {
     let title = draft.title.trim();
     let count = title.chars().count();
     if title.is_empty() {
@@ -268,7 +277,7 @@ fn check_draft(draft: &TaskDraft) -> Result<(), Refused> {
             "the title has {count} characters, not {MAX_TITLE} at most"
         ));
     }
-    if draft.done_when.trim().is_empty() {
+    if is_checked && draft.done_when.trim().is_empty() {
         return form("it does not say how one can tell that it is done");
     }
     let size = task_text(draft).len();
@@ -280,9 +289,9 @@ fn check_draft(draft: &TaskDraft) -> Result<(), Refused> {
     Ok(())
 }
 
-fn check_texts(act: &TaskAct) -> Result<(), Refused> {
+fn check_texts(act: &TaskAct, rules: &FlowRules) -> Result<(), Refused> {
     let (texts, missing): (&[&String], _) = match act {
-        TaskAct::Edit { draft, .. } => return check_draft(draft),
+        TaskAct::Edit { draft, .. } => return check_draft(draft, rules.has(Check::Ready)),
         TaskAct::Finish {
             result, checked, ..
         } => (&[result, checked], "it does not say what is possible now"),

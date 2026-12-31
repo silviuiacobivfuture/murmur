@@ -1,7 +1,7 @@
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
-    AgentRef, Author, EntryId, Finisher, Language, Mark, Task, TaskAct, TaskDraft, TaskEntry,
-    TaskId, TaskInfo, TaskPart, TaskState,
+    AgentRef, Author, EntryId, Finisher, FlowRules, Language, Level, Mark, Task, TaskAct,
+    TaskDraft, TaskEntry, TaskId, TaskInfo, TaskPart, TaskState,
 };
 
 use super::{
@@ -44,6 +44,7 @@ fn entry(by: Author, act: TaskAct) -> TaskEntry {
         after: None,
         murmur: false,
         text: None,
+        free: false,
         act,
     }
 }
@@ -299,7 +300,7 @@ fn seen(look: Look, since: u64) -> Seen {
         worker: Some(AgentSeen { look, since, fits }),
         reviewer: None,
         reviewers: vec!["api@laptop".parse().unwrap(), "eye@laptop".parse().unwrap()],
-        finisher: Finisher::Reviewer,
+        rules: FlowRules::default(),
         language: Language::English,
         is_sure: true,
         refused: false,
@@ -385,7 +386,8 @@ fn a_reviewer_is_found_and_nobody_left_means_the_human() {
     assert_eq!(due(&review, 1, &around), [Due::Mark(Mark::NeedsFinish)]);
     for (rounds, finisher) in [(3, Finisher::Reviewer), (0, Finisher::Human)] {
         around.reviewers = vec!["eye@laptop".parse().unwrap()];
-        (review.rounds, around.finisher) = (rounds, finisher);
+        review.rounds = rounds;
+        around.rules = FlowRules::new(&Level::default(), finisher, false);
         assert_eq!(due(&review, 1, &around), [Due::Mark(Mark::NeedsFinish)]);
     }
 }

@@ -7,7 +7,7 @@ mod common;
 use common::{memory::Memory, shop::*, *};
 use murmur_core::{Entry, VersionVector};
 use murmur_engine::{Engine, Retention};
-use murmur_proto::{Author, TaskAct, TaskId, TaskState};
+use murmur_proto::{Author, Level, Preset, TaskAct, TaskId, TaskState};
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
 
@@ -120,8 +120,13 @@ fn shuffled(engine: &Engine, dice: &mut Dice) -> Vec<Entry> {
 #[test]
 fn any_order_of_entries_leads_to_the_same_tasks() {
     let mut states = std::collections::BTreeSet::new();
-    for seed in 1..=6 {
+    for seed in 1..=9 {
         let (mut a, mut b) = shop();
+        // In the last three the Human turned the checks off.
+        if seed > 6 {
+            change(&mut a.engine, level(Level::of(Preset::Off)));
+            sync(&mut a.engine, &mut b.engine);
+        }
         let done = play(seed, &mut a.engine, &mut b.engine);
         assert!(done > 30, "seed {seed}: only {done} things happened");
         let agreed = a.engine.tasks();

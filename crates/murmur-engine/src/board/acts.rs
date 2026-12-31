@@ -55,9 +55,21 @@ impl Engine {
             after: None,
             murmur: false,
             text: None,
+            free: false,
             act,
         };
-        self.write_act(entry, tell, now)
+        let around = self.around(&entry.by, &entry.act);
+        let by = entry.by.clone();
+        self.transact(now, |engine| {
+            for act in around.before {
+                engine.act_alone(by.clone(), act, Vec::new(), now)?;
+            }
+            let id = engine.write_act(entry, tell, now)?;
+            for act in around.after {
+                engine.act_alone(by.clone(), act, Vec::new(), now)?;
+            }
+            Ok(id)
+        })
     }
 
     /// What murmur does by itself because of the rules for tasks. That it says so
@@ -76,6 +88,7 @@ impl Engine {
             after: None,
             murmur: true,
             text: None,
+            free: false,
             act,
         };
         self.write_act(entry, tell, now)
@@ -106,6 +119,7 @@ impl Engine {
                 after: None,
                 murmur: true,
                 text: Some(text.clone()),
+                free: false,
                 act: TaskAct::Allow {
                     task: task.clone(),
                     text: None,
@@ -160,6 +174,7 @@ impl Engine {
                 let never = "Plane never took it, so it has to be created again".to_owned();
                 return Err(Refused::TaskChanged(never).into());
             }
+            entry.free = self.is_free_act(view, &entry);
             self.check_act(view, &entry, &views)?;
             let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
             if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {

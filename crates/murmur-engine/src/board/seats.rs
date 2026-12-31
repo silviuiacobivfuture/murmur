@@ -1,7 +1,7 @@
 //! Who has to do with a task, by its project and the roles of agents.
 
 use murmur_core::Address;
-use murmur_proto::{AgentRef, Delivery, Finisher, Task, TaskState, WorkRole};
+use murmur_proto::{AgentRef, Delivery, FlowRules, Task, TaskState, WorkRole};
 
 use super::view::View;
 use crate::Engine;
@@ -15,7 +15,8 @@ pub struct Seats {
     /// Who could review it, in no order. Without anybody else it is the lead, and
     /// that is not in here.
     pub reviewers: Vec<Address>,
-    pub finisher: Finisher,
+    /// Of its project.
+    pub rules: FlowRules,
     /// The message with it was refused, by the Human or since its agent left.
     pub refused: bool,
     /// What it is called now is no stand-in, so agents can be told of it.
@@ -32,7 +33,13 @@ impl Engine {
             // Nobody has to do with most of them yet.
             let is_given = task.info.worker.is_some() || view.state == TaskState::Review;
             let seats = is_given.then(|| self.seats(view, &task));
-            Some((task, seats.unwrap_or_default()))
+            Some((
+                task,
+                seats.unwrap_or_else(|| Seats {
+                    rules: self.rules_of(view),
+                    ..Seats::default()
+                }),
+            ))
         });
         open.collect()
     }
@@ -66,7 +73,7 @@ impl Engine {
             reviewer: holds(&task.info.reviewer, WorkRole::Reviewer)
                 || (lead.is_some() && task.info.reviewer == lead),
             reviewers,
-            finisher: self.room_state().finisher,
+            rules: self.rules_of(view),
             refused: told.any(|message| self.messages.state(message) == Some(Delivery::Rejected)),
             has_key: view.has_key(),
         }

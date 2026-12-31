@@ -1,5 +1,6 @@
 //! `murmur room`: all about a room, and what changes it.
 
+mod level;
 mod show;
 mod work;
 
@@ -65,6 +66,12 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         } => work::project(env, &agent, project, review.as_deref(), &asker).await,
         Room::Tasks { switch, asker } => work::tasks(env, switch, &asker).await,
         Room::Finisher { who, asker } => work::finisher(env, who, &asker).await,
+        Room::Level { project, level } => level::level(env, project, level).await,
+        Room::Check {
+            project,
+            check,
+            switch,
+        } => level::check(env, &project, check, switch).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,

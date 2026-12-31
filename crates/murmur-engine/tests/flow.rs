@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use common::{shop::*, sync};
 use murmur_engine::{Engine, FlowRoom, LEAD_AWAY, flow};
 use murmur_proto::{
-    Check, Finisher, FlowAgent, FlowRules, Mark, Preset, ProjectFlow, ProjectInfo, RoomSettings,
-    Stage, StuckWhy, Task, TaskAct, TaskPart, TaskState, TaskStep, Turn, Wanted, WorkRole,
+    Check, Finisher, FlowAgent, FlowRules, Level, Mark, Preset, ProjectFlow, ProjectInfo,
+    RoomSettings, Stage, StuckWhy, Task, TaskAct, TaskPart, TaskState, TaskStep, Turn, Wanted,
+    WorkRole,
 };
 
 const HOUR: u64 = 60 * 60 * 1000;
@@ -18,6 +19,7 @@ const NOW: u64 = 100 * DAY;
 
 fn info() -> ProjectInfo {
     ProjectInfo {
+        level: murmur_proto::Level::default(),
         id: project(),
         key: "SHOP".into(),
         name: "Shop".into(),
@@ -36,7 +38,7 @@ fn room() -> FlowRoom {
     };
     FlowRoom {
         project: info(),
-        rules: FlowRules::of_room(&RoomSettings::default()),
+        rules: FlowRules::default(),
         people: vec![
             person("two@beta", WorkRole::Worker),
             person("eye@beta", WorkRole::Reviewer),
@@ -193,7 +195,7 @@ fn the_human_as_finisher_takes_the_place_of_the_review() {
         ..RoomSettings::default()
     };
     let room = FlowRoom {
-        rules: FlowRules::of_room(&settings),
+        rules: FlowRules::new(&Level::default(), settings.finisher, settings.lead_begins),
         ..room()
     };
     assert!(room.rules.has(Check::YouFinish));

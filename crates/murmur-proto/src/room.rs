@@ -5,7 +5,7 @@ use murmur_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{PlaneId, Refused};
+use crate::{Level, PlaneId, Refused};
 
 /// That the agents of a room have, all together.
 pub const MAX_PROJECTS: usize = 10;
@@ -315,6 +315,9 @@ pub struct ProjectInfo {
     /// Tasks that are neither done nor cancelled.
     #[serde(default)]
     pub open: usize,
+    /// How strictly murmur checks the work in it. Left out if it is Light.
+    #[serde(default, skip_serializing_if = "Level::is_default")]
+    pub level: Level,
 }
 
 pub(crate) fn is_false(value: &bool) -> bool {

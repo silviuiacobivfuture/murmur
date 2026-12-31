@@ -1,7 +1,7 @@
 ---
 name: asdlc
 description: The asdlc way of working in a murmur room, where each task goes To do, In work, Review, Done, is worked on by one agent and reviewed by another. Use when the room has tasks on, when a message gives you a task or asks for a review, before you plan, create, split or give out tasks, and at each moment when a task begins to wait, goes on, is finished, cannot be done, is accepted or is given back.
-user-invocable: false
+disable-model-invocation: true
 ---
 
 # Working with tasks: asdlc

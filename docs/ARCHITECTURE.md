@@ -1459,8 +1459,20 @@ entries of one task in the order of their time, so every machine comes to the sa
   `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
   medians of the last 14 days. It is worked out from the board when somebody asks, on any
   machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
-  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
-  says what counts in all of them. There is no number about an agent in it.
+  and the preset. There is no number about an agent in it.
+- How strictly a project is checked is a `Level` (`murmur_proto::level`): a preset, or each
+  check. It is a change of the room like others (`Change::Level`), so all machines agree.
+  `FlowRules::new` works out what counts, together with who finishes tasks in the room. A
+  project without a level is Light, as before there were levels. With the yes that brings a
+  project into the room for the first time, murmur also writes Normal, marked as `first`,
+  which counts only as long as nobody set anything. `TaskAsk::Levels` reads and sets it.
+  Fewer checks than before is a change that loosens, so it needs the PIN.
+- With the level Off, `due` finds nothing to do, no news is told, `Stop` holds nobody back,
+  and the text at the start has no word about tasks. An agent that uses a task there all the
+  same gets what it asks for in one go (`board/free.rs`). `TaskEntry::free` tells the other
+  machines not to look for a role. Only the machine that writes sets it, by the level, as it
+  checks roles. Approvals, the PIN, the list of projects for Plane and private texts are not
+  part of the level, and stay.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

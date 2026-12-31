@@ -291,6 +291,9 @@ impl Engine {
         let Some(task) = view.plane.filter(|_| !view.is_ours) else {
             return false;
         };
+        if self.rules_of(view).is_off() {
+            return false;
+        }
         let is_new = matches!(view.state, TaskState::Later | TaskState::ToDo);
         let fold = &view.fold;
         if fold.allowed.contains(&fold.seen) || !(is_new || fold.is_rewritten()) {

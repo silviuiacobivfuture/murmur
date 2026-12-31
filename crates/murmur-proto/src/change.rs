@@ -6,7 +6,8 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope, StartAsk,
+    AgentRef, Author, EntryId, Failure, Finisher, Level, PlaneId, PlanePerson, ProjectRef, Request,
+    Scope, StartAsk, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -68,6 +69,17 @@ pub enum Change<A = AgentRef, M = MachineId> {
     /// Whether the lead may begin tasks that others wrote, without asking.
     RoomLeadBegins {
         allowed: bool,
+    },
+    /// How strictly murmur checks the work in one project.
+    Level {
+        project: PlaneId,
+        /// Such as SHOP. For display.
+        key: String,
+        level: Level,
+        /// By murmur, for a project that is new here. It counts only as long as
+        /// nobody set anything for it.
+        #[serde(default, skip_serializing_if = "is_false")]
+        first: bool,
     },
     /// Which Plane. The key never is in an entry.
     Plane {
@@ -237,6 +249,17 @@ impl<A, M> Change<A, M> {
             Self::RoomTasks { on } => Change::RoomTasks { on },
             Self::RoomFinisher { finisher } => Change::RoomFinisher { finisher },
             Self::RoomLeadBegins { allowed } => Change::RoomLeadBegins { allowed },
+            Self::Level {
+                project,
+                key,
+                level,
+                first,
+            } => Change::Level {
+                project,
+                key,
+                level,
+                first,
+            },
             Self::Plane { address, workspace } => Change::Plane { address, workspace },
             Self::You { person } => Change::You { person },
             Self::MoveAgent { agent: one, room } => Change::MoveAgent {

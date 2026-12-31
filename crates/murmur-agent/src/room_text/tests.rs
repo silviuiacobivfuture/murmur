@@ -64,6 +64,7 @@ fn full(is_lead: bool) -> (Status, Address) {
         }],
         projects: (0..10)
             .map(|place| ProjectInfo {
+                level: murmur_proto::Level::default(),
                 id: PlaneId(place.to_string()),
                 key: key.clone(),
                 name: key.clone(),
@@ -235,4 +236,63 @@ fn whoever_has_a_task_knows_how_to_answer_it() {
     status.tasks[0].worker = status.tasks[0].reviewer.clone();
     let told = tasks(&status, &me).unwrap();
     assert!(!told.contains(ANSWER), "{told}");
+}
+
+fn level(status: &mut Status, level: murmur_proto::Level) {
+    status.settings.projects[0].level = level;
+}
+
+/// The Human turned the checks off, so that agents work as if there were no tasks.
+#[test]
+fn where_checks_are_off_an_agent_reads_nothing_of_tasks() {
+    use murmur_proto::{Level, Preset};
+    let (mut status, me) = usual(&[WorkRole::Worker, WorkRole::Reviewer], false);
+    status.tasks = full(false).0.tasks;
+    for task in &mut status.tasks {
+        task.worker = Some(me.clone());
+        task.project = "SHOP".into();
+        task.marks.clear();
+    }
+    assert!(text_of(&status, &me, "tasks").is_some());
+    assert!(crate::task_hook::reminder(&status, &me).is_some());
+    level(&mut status, Level::of(Preset::Off));
+    assert_eq!(
+        text_of(&status, &me, "work").unwrap(),
+        "Your project: SHOP."
+    );
+    let all: Vec<_> = parts(&status, &me)
+        .into_iter()
+        .map(|part| part.key)
+        .collect();
+    assert_eq!(all, ["you", "work"]);
+    assert_eq!(crate::task_hook::reminder(&status, &me), None);
+
+    // The lead of only such projects neither.
+    status.lead = Some(me.clone());
+    let all: String = parts(&status, &me)
+        .into_iter()
+        .map(|part| part.text)
+        .collect();
+    assert!(!all.contains("task_") && !all.contains("asdlc"), "{all}");
+    assert!(!all.contains("Tasks are"), "{all}");
+    // With another project it is told where not to make any.
+    let mut other = status.settings.projects[0].clone();
+    (other.key, other.level) = ("PAY".into(), Level::of(Preset::Normal));
+    status.settings.projects.push(other);
+    let work = text_of(&status, &me, "work").unwrap();
+    assert!(work.contains("In SHOP agents work without tasks"), "{work}");
+    assert!(text_of(&status, &me, "steps").unwrap().contains("You lead"));
+}
+
+#[test]
+fn a_reviewer_has_no_part_where_nobody_reviews() {
+    use murmur_proto::Level;
+    let (mut status, me) = usual(&[WorkRole::Reviewer], false);
+    level(&mut status, Level::default().with(Check::Review, false));
+    assert_eq!(text_of(&status, &me, "steps"), None);
+    let work = text_of(&status, &me, "work").unwrap();
+    assert!(work.contains("finished by its worker"), "{work}");
+    level(&mut status, Level::default().with(Check::YouFinish, true));
+    let steps = text_of(&status, &me, "steps").unwrap();
+    assert!(steps.contains(LEAVE), "{steps}");
 }

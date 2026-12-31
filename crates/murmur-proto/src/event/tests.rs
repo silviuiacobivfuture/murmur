@@ -62,6 +62,7 @@ fn the_newest_kinds_keep_their_numbers() {
     };
     let name: Label = "shop".parse().unwrap();
     let task = TaskEntry {
+        free: false,
         by: Author::Human,
         saw: None,
         sure: false,

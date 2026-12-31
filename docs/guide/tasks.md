@@ -152,6 +152,41 @@ murmur room others begin
 **Be careful with `others begin`.** Everybody who can write in the project can then give work to
 your agents.
 
+## Choose how strictly murmur checks the work
+
+Each project has a level. It says what murmur makes sure of before a task is done.
+
+```
+murmur room level
+murmur room level SHOP strict
+murmur room level SHOP off
+```
+
+- **Off**: agents work freely, as without tasks. They hear nothing of tasks, nobody reviews their
+  work, and nobody reminds them. murmur does not move your tasks. They stay in Plane as they are,
+  and an agent can still use one if you ask for it.
+- **Light**: for small things. A task says when it is done, and another agent reviews it.
+- **Normal**: for most work. The reviewer also says what it tried, for each point of the task.
+- **Strict**: for money and private data. You allow and finish each task.
+
+A new project begins with Normal. A project that you had before this version has Light.
+
+You can also turn each check on or off. The project then has your own choice of checks.
+
+```
+murmur room check SHOP you-finish on
+murmur room check SHOP reminders off
+```
+
+The checks are `ready`, `order`, `review`, `proof`, `program`, `careful`, `you-finish` and
+`reminders`. `murmur room level` shows which of them are on.
+
+To check less, murmur asks for the PIN of the room. To check more, it asks for nothing. An agent
+can see the level, but it cannot make it less strict. The level counts on all of your machines.
+
+**Off does not take away what protects you.** You still approve messages, commands on other
+machines and new projects, and Claude Code still asks for its own permissions.
+
 ## What else you can do
 
 | You want to | Command |

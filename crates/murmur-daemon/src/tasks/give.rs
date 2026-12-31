@@ -134,7 +134,9 @@ pub(crate) fn act(
         if let Some(missing) = engine.no_tasks_because(is_connected) {
             return Err(missing.into());
         }
-        if let (Sender::Agent(agent), TaskAct::New { .. }) = (&from, &act) {
+        if let (Sender::Agent(agent), TaskAct::New { project, .. }) = (&from, &act)
+            && !engine.is_free_project(project.as_ref())
+        {
             let own = engine.last_name(engine.id());
             let lead = engine.lead();
             let is_lead = lead

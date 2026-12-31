@@ -159,6 +159,7 @@ fn is_about_room(change: &Change) -> bool {
             | Change::RoomTasks { .. }
             | Change::RoomFinisher { .. }
             | Change::RoomLeadBegins { .. }
+            | Change::Level { .. }
     )
 }
 

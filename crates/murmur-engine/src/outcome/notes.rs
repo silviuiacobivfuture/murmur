@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, Policy, command_notes, show_command};
-use murmur_proto::{ApprovalOf, Change, ProjectRef};
+use murmur_proto::{ApprovalOf, Change, Preset, ProjectRef};
 
 use crate::Engine;
 
@@ -54,6 +54,10 @@ impl Engine {
                     project.id.0
                 ));
             }
+            Change::Level { level, .. } if level.preset == Preset::Off => notes.push(
+                "Agents then work without tasks there, and nobody reviews their work. Open                  tasks stay in Plane as they are."
+                    .into(),
+            ),
             Change::MoveAgent { .. } => notes.push(
                 "Its roles, project and settings here end. In the other room, what is set \
                  for its machine there counts."

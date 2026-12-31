@@ -298,6 +298,9 @@ impl Engine {
             Change::RoomTasks { on } => *on,
             Change::Work { project, .. } => project.is_some(),
             Change::RoomLeadBegins { allowed } => *allowed,
+            Change::Level { project, level, .. } => {
+                level.is_looser_than(&before.room.level_of(project))
+            }
             Change::RoomFinisher { finisher } => *finisher == Finisher::Reviewer,
             _ => false,
         }

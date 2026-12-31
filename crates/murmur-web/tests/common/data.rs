@@ -125,6 +125,7 @@ pub fn transfer(done: u64) -> Transfer {
 
 pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
         key: key.into(),
         name: name.into(),

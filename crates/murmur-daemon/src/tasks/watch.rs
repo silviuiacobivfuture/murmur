@@ -79,6 +79,10 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         let lead = engine.last_lead().map(|lead| lead.machine);
         let has_no_lead = lead.is_some_and(|lead| around.is_gone(lead, missing));
         for (task, seats) in engine.open_tasks() {
+            // Agents are free there, so nothing follows.
+            if seats.rules.is_off() {
+                continue;
+            }
             let has_key = seats.has_key;
             let seen = seen(hub, engine, &around, &task, seats);
             let all = due(&task, now(), &seen);
@@ -150,7 +154,7 @@ fn seen(hub: &Hub, engine: &Engine, around: &Around, task: &Task, seats: Seats) 
         worker: agent(&task.info.worker, seats.worker),
         reviewer: agent(&task.info.reviewer, seats.reviewer),
         reviewers,
-        finisher: seats.finisher,
+        rules: seats.rules,
         language: engine.room_settings().language,
         is_sure: around.is_sure,
         refused: seats.refused,

@@ -55,6 +55,7 @@ fn kinds() -> Vec<(Event, bool, bool)> {
     };
     let team = || "shop".parse().unwrap();
     let act = TaskEntry {
+        free: false,
         by: Author::Human,
         saw: None,
         sure: false,

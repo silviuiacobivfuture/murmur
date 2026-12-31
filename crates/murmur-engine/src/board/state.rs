@@ -175,6 +175,11 @@ impl Fold {
         if is_worker && matches!(entry.act, TaskAct::Begin { .. }) {
             parts.push(TaskPart::Murmur);
         }
+        if entry.free {
+            use TaskPart::{Lead, Murmur, Reviewer, Worker};
+            parts.extend([Worker, Reviewer, Lead, Murmur]);
+            return parts;
+        }
         // What murmur does in the name of an agent is never its work or review.
         if !entry.murmur {
             if is_worker {
@@ -191,9 +196,10 @@ impl Fold {
     fn fits(&self, entry: &TaskEntry, at: Moment, part: Option<TaskPart>, people: &People) -> bool {
         let is_human = part == Some(TaskPart::Human);
         match &entry.act {
-            TaskAct::Review { by, .. } => !self.has_worked(&people.present(by, at)),
+            TaskAct::Review { by, .. } => entry.free || !self.has_worked(&people.present(by, at)),
             TaskAct::Accept { .. } => {
                 is_human
+                    || entry.free
                     || (self.rounds < REVIEW_ROUNDS
                         && self
                             .reviewer
@@ -202,6 +208,7 @@ impl Fold {
             }
             TaskAct::GiveBack { .. } => {
                 is_human
+                    || entry.free
                     || self
                         .reviewer
                         .as_ref()

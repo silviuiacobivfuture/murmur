@@ -148,6 +148,7 @@ fn wish(change: &Change) -> &'static str {
         Change::RoomTasks { .. } | Change::RoomFinisher { .. } | Change::RoomLeadBegins { .. } => {
             "how the room works on tasks"
         }
+        Change::Level { .. } => "how murmur checks the work in a project",
         Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
             "the connection to Plane"
         }

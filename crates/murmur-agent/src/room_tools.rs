@@ -329,7 +329,11 @@ fn whole(me: &Identity, max: usize) -> String {
     for one in &settings.projects {
         let (key, name) = (frame::key(&one.key), text::quoted(&one.name, 60));
         let group = group_of(&key);
-        out += &format!("  {key} {name}, open tasks: {}, group @{group}\n", one.open);
+        out += &format!(
+            "  {key} {name}, open tasks: {}, group @{group}, checks: {}\n",
+            one.open,
+            one.level.preset.word()
+        );
     }
     if settings.projects.is_empty() {
         out += "  none, since no agent has one\n";
@@ -338,7 +342,7 @@ fn whole(me: &Identity, max: usize) -> String {
         true => format!(
             "Tasks: on, written in {}, finished by {}\n",
             settings.language.name(),
-            room_text::finisher(settings)
+            room_text::finisher(settings, None)
         ),
         false => "Tasks: off\n".into(),
     };
