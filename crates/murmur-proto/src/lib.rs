@@ -10,12 +10,14 @@ mod change;
 mod claudes;
 mod codes;
 mod dialog;
+mod disk;
 mod event;
 mod facts;
 mod guide;
 mod holds;
 mod inbox;
 mod invitation;
+mod machine;
 mod net;
 mod old;
 mod packed;
@@ -38,6 +40,7 @@ mod transfer;
 mod turn;
 mod updates;
 mod versions;
+mod warnings;
 mod wire;
 mod work;
 
@@ -55,6 +58,9 @@ pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
 };
+pub use disk::{
+    DiskAsk, DiskScan, Found, Group, GroupKind, MAX_LEVELS, MAX_PARTS, Measure, Part, Progress,
+};
 pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
@@ -67,6 +73,12 @@ pub use guide::{
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use machine::{
+    AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
+    LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
+    Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
+    SwapPlace,
+};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
@@ -109,6 +121,7 @@ pub use updates::{
     UpdateNotice,
 };
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
+pub use warnings::{Warning, WarningKind, WarningLimits};
 pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, GUESTS_PROTOCOL, Greeting, HostMessage, JoinerMessage,
     OLDEST_PROTOCOL, Outdated, PROTOCOL, PeerAsk, PeerMessage, TASKS_PROTOCOL, WORK_PROTOCOL,

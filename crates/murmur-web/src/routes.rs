@@ -211,6 +211,7 @@ impl Context {
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
             "/api/work" => roles::work(daemon, body).await,
+            "/api/about" => roles::machine(daemon, body).await,
             "/api/block" => roles::block(daemon, body).await,
             "/api/wait" => api::forward::<roles::Wait>(daemon, body).await,
             "/api/claude" => owners.forward::<roles::AddClaude>(daemon, body).await,

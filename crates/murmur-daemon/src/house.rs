@@ -24,7 +24,7 @@ use crate::{
     fleet::Fleet,
     guard, guide,
     hub::{Hub, Net, lock, now},
-    inbox, main_role, nets,
+    inbox, machine, main_role, nets,
     news::{self, Checker},
     phones, plane, presence,
     profile::Profile,
@@ -136,6 +136,7 @@ impl House {
         house.spawn(news::run(house.clone()));
         house.spawn(guide::run(house.clone()));
         house.spawn(plane::run(house.clone()));
+        house.spawn(machine::run(house.clone()));
         Ok(house)
     }
 

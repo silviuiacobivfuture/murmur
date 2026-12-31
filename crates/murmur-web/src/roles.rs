@@ -8,7 +8,7 @@
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_proto::{BlockAsk, DialogReply, EntryId, Reply, Request, Role, WorkAsk};
+use murmur_proto::{BlockAsk, DialogReply, EntryId, MachineAsk, Reply, Request, Role, WorkAsk};
 use serde::Deserialize;
 
 use crate::{
@@ -214,6 +214,16 @@ pub(crate) async fn block(daemon: &Daemon, body: &[u8]) -> Result<Response, WebE
     let request = Request::Block(parse::<BlockAsk>(body)?);
     match daemon.ask_within(&request, WORK_PATIENCE).await? {
         Reply::Block(text) => json(&text),
+        _ => Err(unexpected()),
+    }
+}
+
+/// What a machine is, how busy it is, and what fills its disks.
+pub(crate) async fn machine(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError> {
+    needs_pin(daemon).await?;
+    let request = Request::Machine(parse::<MachineAsk>(body)?);
+    match daemon.ask_within(&request, WORK_PATIENCE).await? {
+        Reply::Machine(reply) => json(&reply),
         _ => Err(unexpected()),
     }
 }

@@ -9,6 +9,7 @@ mod guard;
 pub mod guided;
 pub mod http;
 pub mod inbox;
+pub mod machines;
 pub mod managed;
 pub mod nets;
 pub mod people;
@@ -183,6 +184,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
+        Request::Machine(_) => return machines::no_warnings(),
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());

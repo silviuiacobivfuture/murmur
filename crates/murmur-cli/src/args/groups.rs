@@ -181,20 +181,6 @@ pub enum Policy {
     },
 }
 
-#[derive(Debug, Subcommand)]
-pub enum Machines {
-    /// Show the machines in the room
-    List,
-    /// Give a machine another name
-    Rename { machine: String, name: String },
-    /// Remove a machine from the room for good
-    Remove {
-        machine: String,
-        #[command(flatten)]
-        yes: Yes,
-    },
-}
-
 /// The room password is always typed on a terminal, so none of these takes
 /// it.
 #[derive(Debug, Subcommand)]

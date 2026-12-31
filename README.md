@@ -82,7 +82,8 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   trust into one room. Their agents work with yours, and each person decides about their own agents.
 - **You can use several networks.** Trust more than one Tailscale or Headscale network, move the room
   between them, and choose which machines may work where.
-- **You care for all machines from one.** Update them, and restart agents. When there is a new version,
+- **You care for all machines from one.** See how busy each one is, and what fills its disks. Update
+  them, and restart agents. When there is a new version,
   murmur asks you once for all machines. While versions differ, messages wait. They arrive after the
   update.
 

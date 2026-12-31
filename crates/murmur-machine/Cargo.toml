@@ -1,0 +1,30 @@
+[package]
+name = "murmur-machine"
+description = "What this machine is, how busy it is, and what fills its disks."
+version.workspace = true
+license-file.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+murmur-core.workspace = true
+murmur-proto.workspace = true
+sysinfo = { version = "0.40.5", default-features = false, features = ["network", "system"] }
+
+# On Linux murmur reads these itself: sysinfo would wait for ever for a network drive
+# that does not answer, and load graphics drivers into the daemon.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+sysinfo = { version = "0.40.5", default-features = false, features = ["component", "disk", "gpu"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+# Runs the code for macOS and Windows on Linux as well.
+sysinfo = { version = "0.40.5", default-features = false, features = ["component", "disk"] }
+tempfile = "3"
+
+[lints]
+workspace = true

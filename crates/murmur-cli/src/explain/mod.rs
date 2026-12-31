@@ -5,6 +5,7 @@ mod asks;
 mod humans;
 mod keys;
 mod local;
+mod machines;
 mod names;
 mod nets;
 mod network;
@@ -51,6 +52,7 @@ pub fn all() -> Vec<Explanation> {
         humans::ENTRIES,
         keys::ENTRIES,
         local::ENTRIES,
+        machines::ENTRIES,
         names::ENTRIES,
         nets::ENTRIES,
         network::ENTRIES,

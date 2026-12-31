@@ -16,7 +16,7 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    news, start, tasks,
+    machine, news, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -64,6 +64,7 @@ pub(crate) struct Fleet {
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
+    pub(crate) gauges: machine::State,
 }
 
 impl Fleet {
@@ -148,6 +149,7 @@ impl Fleet {
             chosen: tasks::chosen::load(engine),
             release: self.news.found(),
             tools: *lock(&self.tools),
+            warnings: self.gauges.warnings(),
         }
     }
 

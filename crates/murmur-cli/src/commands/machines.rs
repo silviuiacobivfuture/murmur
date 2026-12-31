@@ -3,7 +3,7 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Request, Status, Update};
 
-use super::{NO_ROOM, Outcome, finish, versions};
+use super::{NO_ROOM, Outcome, finish, gauges, versions};
 use crate::{
     Env,
     args::Machines,
@@ -41,6 +41,9 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
             env.print(&text)?;
             Ok(exit::OK)
         }
+        Machines::Show { machine, live } => gauges::show(env, &mut daemon, machine, live).await,
+        Machines::Disk(args) => gauges::disk(env, &mut daemon, args).await,
+        Machines::Warnings(args) => gauges::warnings(env, &mut daemon, args).await,
         Machines::Rename { machine, name } => {
             let machine: Label = machine.parse()?;
             let name = check_name(Named::Machine, &name)?;

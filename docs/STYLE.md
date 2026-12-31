@@ -43,6 +43,8 @@ word.
 | password | lets a machine join a room |
 | PIN | proves that the Human decides, and not a program |
 | policy | what happens when a message arrives for an agent |
+| scan | the look at what fills a disk |
+| warning | the notice that a machine is not well |
 
 Do not use other words for these. "Session" is only a session of Claude Code.
 

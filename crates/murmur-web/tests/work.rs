@@ -44,14 +44,20 @@ async fn reading_needs_the_pin_also_where_the_page_has_its_pass() {
         world.pin = Some("1234".into());
         world.status.pin_set = true;
     }
-    for (path, body) in [("/api/work", &newest), ("/api/block", &block)] {
+    let machine = json!({"machine": "station", "about": "warnings"}).to_string();
+    let asks = [
+        ("/api/work", &newest),
+        ("/api/block", &block),
+        ("/api/about", &machine),
+    ];
+    for (path, body) in asks {
         let answer = setup.post(path, &cookie, body).await;
         assert_eq!(answer.status, 409, "{path}");
         assert!(answer.text().contains("control.locked"), "{path}");
     }
     let pin = json!({"pin": "1234"}).to_string();
     assert_eq!(setup.post("/api/unlock", &cookie, &pin).await.status, 204);
-    for (path, body) in [("/api/work", &newest), ("/api/block", &block)] {
+    for (path, body) in asks {
         assert_eq!(setup.post(path, &cookie, body).await.status, 200, "{path}");
     }
     let lock = setup.post("/api/lock", &cookie, "{}").await;

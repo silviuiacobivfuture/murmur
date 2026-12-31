@@ -50,6 +50,7 @@ join: proof passes manages
 launch: nothing passes
 launched: nothing passes
 leave: pin passes manages
+machine: pin refused
 mark_read: nothing passes
 name_human: pin passes
 nets: nothing passes

@@ -5,8 +5,8 @@ use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 
 use crate::{
-    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, main_role, phones, start,
-    takeover, work,
+    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, machine, main_role, phones,
+    start, takeover, work,
 };
 
 pub(crate) async fn handle(
@@ -43,6 +43,7 @@ pub(crate) async fn handle(
         } => work::remember(hub, &claude_session, &path)?,
         Request::Work(ask) => return Ok(Reply::Work(work::page(hub, ask).await?)),
         Request::Block(ask) => return Ok(Reply::Block(work::block(hub, ask).await?)),
+        Request::Machine(ask) => return machine::reply(hub, ask).await,
         // `requests` names those that come here.
         _ => return Err(EngineError::Internal.into()),
     }

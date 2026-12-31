@@ -68,6 +68,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Select { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Machine(_)
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
     )

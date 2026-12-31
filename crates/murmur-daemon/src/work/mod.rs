@@ -10,7 +10,7 @@ mod local;
 mod notes;
 mod open;
 mod parse;
-mod remote;
+pub(crate) mod remote;
 mod said;
 mod time;
 
@@ -38,6 +38,7 @@ use crate::{
     DaemonError, WorkError,
     guard::stored_pin,
     hub::{Hub, is_removed},
+    machine,
     slots::{Slot, Slots},
 };
 
@@ -75,6 +76,11 @@ impl Default for State {
 }
 
 impl State {
+    /// A place for a machine that waits for something new.
+    pub(crate) fn waiting(&self, machine: MachineId) -> Option<Slot<MachineId>> {
+        self.waiting.take(machine)
+    }
+
     async fn reader(&self, machine: MachineId) -> Result<Slot<MachineId>, WorkError> {
         let end = Instant::now() + PLACE_PATIENCE;
         loop {
@@ -135,7 +141,7 @@ pub(crate) async fn page(hub: &Hub, ask: WorkAsk) -> Result<WorkPage, DaemonErro
             Err(WorkError::Missing.into())
         }
         PeerWorkReply::Work(page) => Ok(page),
-        PeerWorkReply::Block(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -144,7 +150,7 @@ pub(crate) async fn block(hub: &Hub, ask: BlockAsk) -> Result<BlockText, DaemonE
     let agent = ask.agent.clone();
     match reply(hub, &agent, PeerWork::Block(ask)).await? {
         PeerWorkReply::Block(text) => Ok(text),
-        PeerWorkReply::Work(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -166,13 +172,21 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 }
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
-/// machines of this Human, and only if the room has a PIN.
+/// machines of this Human. What an agent did needs a room with a PIN.
 pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
-    if let Err(refusal) = may_ask(hub, peer.id) {
+    let may = may_ask(hub, peer.id);
+    if may == Err(WorkRefusal::Unknown) {
+        return WorkAnswer::Refused(WorkRefusal::Unknown);
+    }
+    let ask = serde_json::from_str::<PeerWork>(ask);
+    if let Ok(PeerWork::Machine(topic)) = ask {
+        return machine::answer(hub, peer, topic).await;
+    }
+    if let Err(refusal) = may {
         return WorkAnswer::Refused(refusal);
     }
-    let Ok(ask) = serde_json::from_str::<PeerWork>(ask) else {
+    let Ok(ask) = ask else {
         return WorkAnswer::Refused(WorkRefusal::Unknown);
     };
     let read = tokio::select! {
@@ -198,7 +212,7 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
 
 /// Whether a machine may read here. Only one of this Human is told about the
 /// PIN.
-fn may_ask(hub: &Hub, machine: MachineId) -> Result<(), WorkRefusal> {
+pub(crate) fn may_ask(hub: &Hub, machine: MachineId) -> Result<(), WorkRefusal> {
     let checked = hub.with(|active| {
         let engine = &active.engine;
         if machine == engine.id() {
@@ -241,6 +255,8 @@ async fn read_here(
             };
             Ok(PeerWorkReply::Block(text))
         }
+        // `answer` gives it to `machine`, and `reply` is only about agents.
+        PeerWork::Machine(_) => Err(EngineError::Internal.into()),
     }
 }
 

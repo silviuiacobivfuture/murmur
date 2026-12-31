@@ -6,6 +6,8 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
+use crate::{MachineReply, MachineTopic};
+
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
 /// Bytes of one page as JSON. A frame between machines allows 1 MiB.
@@ -143,12 +145,13 @@ pub struct BlockText {
     pub state: WorkState,
 }
 
-/// What one machine asks another, inside `PeerAsk::Work`.
+/// What one machine asks another, inside `PeerAsk::Work`: about an agent, or itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
+    Machine(MachineTopic),
 }
 
 /// The answer to it, inside `WorkAnswer::Given`.
@@ -157,4 +160,5 @@ pub enum PeerWork {
 pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
+    Machine(Box<MachineReply>),
 }

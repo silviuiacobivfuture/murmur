@@ -150,3 +150,11 @@
 {"request":"route","ask":"find","text":"x","files":["a"]}
 {"request":"route","ask":"show"}
 {"request":"route","ask":"set","always_ask":true}
+{"request":"machine","machine":null,"about":"specs"}
+{"request":"machine","machine":"laptop","about":{"live":{"after":7,"wait_ms":10000}}}
+{"request":"machine","machine":"laptop","about":"history"}
+{"request":"machine","machine":null,"about":{"disk":{"scan":{"place":"/home"}}}}
+{"request":"machine","machine":null,"about":{"disk":"stop"}}
+{"request":"machine","machine":null,"about":{"disk":{"show":{"place":null,"under":["a"],"levels":2,"wait_ms":0}}}}
+{"request":"machine","machine":null,"about":"warnings"}
+{"request":"machine","machine":null,"about":{"set_warnings":{"disk":100,"disk_bytes":50000000000,"heat":true,"memory":50}}}

@@ -195,6 +195,7 @@ impl Server {
                     | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
+                    | Request::Machine(_)
                     | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
