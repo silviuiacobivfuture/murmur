@@ -123,10 +123,10 @@ fn storage_limits() -> [Request; 2] {
 fn simple() -> Vec<Request> {
     let mut all = storage_limits().to_vec();
     all.extend([
+        Request::SetFastSending { enabled: true },
         Request::SetPopups {
             popups: Popups::Off,
         },
-        Request::SetFastSending { enabled: true },
         Request::Updates(UpdateAsk::Look { enabled: false }),
         Request::Route(RouteAsk::Set { always_ask: true }),
     ]);
@@ -165,6 +165,18 @@ async fn what_beta_keeps_for_itself_is_set_from_alpha_after_a_yes() {
         }
         let is_there = |status: &Status| all_online(2)(status) && status.waiting.is_empty();
         a.until("beta has it", is_there).await;
+    }
+    // The last end of a connection may only come now.
+    let ask = Request::Control(ControlAsk::Look {
+        machine: beta(),
+        room: None,
+    });
+    for _ in 0..100 {
+        match human.request(&ask).await {
+            Ok(_) => break,
+            Err(error) => assert_eq!(error.failure().code, "control.away"),
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     let now = look(&mut human).await;
     assert_eq!(now.control, Allowed::Yes);
@@ -266,6 +278,9 @@ async fn the_program_there_does_its_part() {
     let warned = control(&mut human, on_beta(Request::Local(LocalAsk::Restart))).await;
     assert!(matches!(warned, ControlReply::Warns { lines } if !lines.is_empty()));
     assert!(!asked.lock().unwrap().contains(&LocalAsk::Restart));
+    let page = on_beta(Request::SetWeb { enabled: false });
+    let warned = control(&mut human, page).await;
+    assert!(matches!(warned, ControlReply::Warns { lines } if lines.len() == 1));
     let sure = wanted(Request::Local(LocalAsk::Restart), None, true, None);
     done(&mut human, sure).await;
     let asked = asked.lock().unwrap().clone();

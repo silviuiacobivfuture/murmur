@@ -198,6 +198,9 @@ impl Request {
                 | LocalAsk::RemoveKeys
                 | LocalAsk::TestKeys { .. },
             ) => ControlKind::Now,
+            // It is one for all machines. From here it says first what ends.
+            Self::SetWeb { enabled: true } => ControlKind::Now,
+            Self::SetWeb { enabled: false } => ControlKind::Cuts,
             Self::Leave | Self::Local(LocalAsk::Restart | LocalAsk::Repair) => ControlKind::Cuts,
             Self::ChangeNets {
                 change: NetChange::Use { .. },

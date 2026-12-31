@@ -185,6 +185,11 @@ pub(super) fn warnings(
                 ));
             }
         }
+        Request::SetWeb { .. } => lines.push(
+            "No phone and no browser can open murmur after this. You turn the page on again at \
+             one of your computers."
+                .into(),
+        ),
         Request::ChangeNets {
             change: NetChange::Use { net },
             ..
