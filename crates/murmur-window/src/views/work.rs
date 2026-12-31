@@ -5,8 +5,8 @@ use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::{Address, Recipient};
 
 use super::{
-    agent_about, composer, fleet, other_side, subagent, subagents, work_entry::Wish, work_lines,
-    work_list, work_talks, work_tree,
+    agent_about, composer, fleet, other_side, painted, subagent, subagents, work_entry::Wish,
+    work_lines, work_list, work_talks, work_tree,
 };
 use crate::{
     action::PinChange,
@@ -155,7 +155,7 @@ pub fn list(
         below(app, ui, place);
     }
     if let Some(wish) = wish {
-        carry_out(app, wish);
+        carry_out(app, ui, wish);
     } else if is_near {
         earlier(app, ui, who);
     }
@@ -189,7 +189,7 @@ fn below(app: &mut App, ui: &mut Ui, list: Rect) {
     }
 }
 
-fn carry_out(app: &mut App, wish: Wish) {
+fn carry_out(app: &mut App, ui: &Ui, wish: Wish) {
     match wish {
         Wish::Toggle(place) => app.work.toggle(place),
         Wish::More(track, piece) => app.load_block(&track, &piece),
@@ -203,6 +203,7 @@ fn carry_out(app: &mut App, wish: Wish) {
                 app.tell(who, id, text, true);
             }
         }
+        Wish::Go(goes) => painted::go(app, ui, goes),
         Wish::EarlierTalks => {
             app.work.talks.failure = None;
             app.load_talks(true);

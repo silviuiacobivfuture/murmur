@@ -4,6 +4,7 @@
 
 pub mod board;
 pub mod cards;
+pub mod chat;
 pub mod crowd;
 pub mod data;
 mod guard;
@@ -204,6 +205,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         _ => world.asked.push(request.clone()),
     }
+    if let Some(reply) = chat::answer(request, world) {
+        return reply;
+    }
     let status = &mut world.status;
     // An offline machine applies changes when it returns, so nothing changes.
     let online = |status: &Status, name: &murmur_core::Label| {
@@ -326,11 +330,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
-        Request::Preview { hash, .. } => {
-            // Only what starts with this is a picture.
-            let picture = (hash[0] == 7).then(data::picture);
-            return Reply::Preview { picture };
-        }
+        Request::Preview { hash, .. } => return chat::preview(hash),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }

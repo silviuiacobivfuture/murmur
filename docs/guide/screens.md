@@ -75,7 +75,8 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
   how many things there are. Press it to go to them.
 - **No connection.** The same line shows this, and how old the shown values are. Press it to see
   the cause and to try again.
-- To see the Reply button of a message on a computer, put the pointer over the message.
+- To see the Reply button of a message on a computer, put the pointer over the message. On a phone,
+  press the three dots below it.
 
 Home also shows "Needs a look". There you find what does not go on: tasks that cannot continue,
 machines that are off or have an old murmur, and a room without a lead or a worker.
@@ -190,6 +191,11 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
 | `r` | reply to the marked message, or to the last one |
+| `y` | copy the marked message |
+| `e` | change the marked message, if no agent has it yet |
+| `m` | everything that you can do with the marked message |
+| `f` | search in the open conversation |
+| `g` | go to the newest message |
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |

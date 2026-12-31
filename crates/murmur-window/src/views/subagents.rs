@@ -61,7 +61,7 @@ impl One {
         match self {
             Self::Runs(one) => one_line(&one.doing, 160),
             Self::Ended(one) if one.said.is_empty() => String::new(),
-            Self::Ended(one) => format!("“{}”", one_line(&text::unmarked(&one.said), 160)),
+            Self::Ended(one) => format!("“{}”", one_line(&crate::format::plain(&one.said), 160)),
         }
     }
 

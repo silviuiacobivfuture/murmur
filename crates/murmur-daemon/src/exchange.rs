@@ -388,6 +388,7 @@ fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direction: Direct
             total: 1,
             failed: false,
             picture: None,
+            cancelled: false,
         });
     }
 }

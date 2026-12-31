@@ -13,6 +13,7 @@ use crate::{
     overlays::{Overlay, moving::MoveSheet, rename::Rename},
     people, text,
     theme::{self, Tone},
+    whose::Named,
 };
 
 /// What a tooltip in the overview says, for those who have no mouse.
@@ -36,6 +37,22 @@ pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
         ui.add_space(if theme::is_small(ui) { -4.0 } else { -10.0 });
         kit::details(ui, about.join(" · "));
     }
+}
+
+/// On a small window: the name, and below it how it is and where.
+pub fn title(app: &mut App, ui: &mut Ui, with: &Recipient, named: &Named) {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let font = theme::bold(theme::TITLE);
+        kit::text(ui, &named.title, font, None).on_hover_text(&named.title);
+        kit::line(ui, 18.0, |ui| {
+            about(app, ui, with);
+            let is_room = ui.available_width() > 64.0;
+            if let Some(place) = named.place.as_ref().filter(|_| is_room) {
+                kit::place_mark(ui, place);
+            }
+        });
+    });
 }
 
 /// Who is on the other side right now.

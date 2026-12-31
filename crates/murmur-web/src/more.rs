@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use crate::shorten::without_comments;
+use crate::short::without_comments;
 
 /// A module, so that its names stay apart from those of the page. It uses what
 /// the page has. Only `start.js`, which runs it, must be last.

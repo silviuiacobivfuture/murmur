@@ -56,6 +56,8 @@ pub enum What {
         is_bad: bool,
     },
     Note(String),
+    /// A text with its formats.
+    Spoken(String),
     /// What the agent is doing now, in the layout herdr.
     Runs(String),
     Faint(String),

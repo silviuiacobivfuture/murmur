@@ -48,7 +48,11 @@ pub fn keep<'a>(preferences: &Path, talks: impl Iterator<Item = (&'a String, &'a
             let messages = unsent.map(|(to, draft)| Kept::Message {
                 room: room.clone(),
                 to: to.clone(),
-                text: draft.text.clone(),
+                // Of a message that is changed, what was there before stays.
+                text: match &draft.edit {
+                    Some(edit) => edit.before.clone(),
+                    None => draft.text.clone(),
+                },
                 files: draft.files.clone(),
                 ask_each: draft.ask_each,
             });

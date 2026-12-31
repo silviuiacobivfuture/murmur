@@ -285,6 +285,7 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         reason: None,
         other_human: None,
         by_murmur: true,
+        taken_back: false,
     };
     let session = session.to_owned();
     Some(News {

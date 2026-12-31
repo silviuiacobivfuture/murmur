@@ -233,6 +233,8 @@ Asked on 2026-12-26.
 |---|---|---|---|
 | 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | Done | Window, web page and terminal (`murmur context`) have it, and the agents get it. Every own machine and the phone can do all of it. Help from Claude on another machine needs what a start there needs. See Context texts in ARCHITECTURE.md |
 | 185 | Open any own machine by SSH, from the command line and from the screens. Agents can ask for it too, and always need the Human's yes | In progress | `murmur ssh`, the requests for the screens and the tools for agents are built, and tested with whole daemons and a real SSH server on Linux. The screens follow. Each answer of the Human now names the exact request, for all kinds of requests, so no machine can swap one after the yes. Not yet tried: a real Mac, Windows, Tailscale SSH and a phone |
+| 193 | A conversation as strong as a good chat program: formats, code to copy, long texts, pictures and files, reply, search, days, what is new, what the agent does now, names, drafts, and all of it with the keyboard | In progress | For the version after 0.6.0. In the window and on the page. Open: the window cannot paste a picture that is not a file, and does not show text files |
+| 194 | Never a dead end: take a message back, change it, send it again, stop or continue a file, a forgotten PIN at each place that asks for it, and why an agent stopped or a request ended | In progress | For the version after 0.6.0. In the window and on the page. Open: commands in the terminal for taking back and sending again |
 
 ## Waiting for a look on real machines
 

@@ -136,6 +136,7 @@ mod tests {
             reason: None,
             other_human: None,
             by_murmur: false,
+            taken_back: false,
         }
     }
 

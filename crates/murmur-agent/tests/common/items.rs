@@ -31,6 +31,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 

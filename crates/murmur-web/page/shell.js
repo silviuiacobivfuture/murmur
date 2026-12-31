@@ -17,6 +17,7 @@ function openView(name) {
     trail.push(state.view);
     // It opens at its end again, so nothing further up has to be made.
     talk.shown = STEP;
+    talk.fresh = null;
   }
   trail.splice(0, trail.length - 20);
   Object.assign(state, { view, menu: null, opened: false, direct: false });
@@ -54,14 +55,16 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, tasks and Plane, see `extra.rs`, and starting
-// agents and their subagents, see `agents.rs`, the texts for agents, see `context.rs`, and the map
-// on Home with moving agents, see `map.rs`. Each puts its parts into `made`, by their names.
+// `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks and
+// Plane, see `extra.rs`, starting agents and their subagents, see `agents.rs`, the texts for
+// agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. Each puts
+// its parts into `made`, by their names.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
+const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');

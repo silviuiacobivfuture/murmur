@@ -74,6 +74,17 @@ pub struct RoleRequest {
     pub holder_away: bool,
 }
 
+/// A request to move a role that is over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndedRequest {
+    pub id: EntryId,
+    pub role: Role,
+    pub to: Label,
+    pub how: RoleEnd,
+    /// When that was known here, in Unix milliseconds.
+    pub at: u64,
+}
+
 /// How the main machine, or the one where new leads start, is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -144,6 +155,9 @@ pub struct Roles {
     #[serde(rename = "home")]
     pub lead_on: Option<Holder>,
     pub leading: Leading,
+    /// Requests that ended in the last day, newest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<EndedRequest>,
 }
 
 /// What a machine tells the Human's other ones about its part in the roles.

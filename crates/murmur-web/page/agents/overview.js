@@ -3,8 +3,9 @@
 const COLUMN = 420;
 function overviewView() {
   const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
-  const count = (tone) => agents.filter(({ machine, agent }) => agentLook(machine, agent).tone === tone).length;
-  const about = [plural(agents.length, 'agent', 'agents'), `${count('agent')} working`, count('warn') && `${count('warn')} stopped`].filter(Boolean).join(', ');
+  const count = (is) => agents.filter(({ machine, agent }) => is(machine, agent)).length;
+  const [working, stopped] = [count((machine, agent) => agentLook(machine, agent).tone === 'agent'), count(stoppedOf)];
+  const about = [plural(agents.length, 'agent', 'agents'), `${working} working`, stopped && `${stopped} stopped`].filter(Boolean).join(', ');
   const { projects } = roomNow();
   const isByProject = projects.length > 0 && prefs.agentsBy === 'project';
   const order = (by) => {

@@ -80,7 +80,8 @@ context.given = {
 };
 run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = true');
 answers.status = () => [204];
-vm.runInContext(`(() => { ${text(listed('src/agents.rs'))}\n;globalThis.unmarked = unmarked; })()`, context);
+vm.runInContext(`(() => { ${text(listed('src/chat.rs'))} })()`, context);
+vm.runInContext(`(() => { ${text(listed('src/agents.rs'))} })()`, context);
 
 // Each wish to somebody else says what became of it, and nobody decides that here.
 const all = drawn('agentScript.made.overviewView()').text;
@@ -92,7 +93,7 @@ assert.ok(!all.includes('never'));
 
 // One line has no marks of Markdown.
 context.words = '**Begin** with `the list`.';
-const plain = run('unmarked(words)');
+const plain = run('chat.made.plainText(words)');
 assert.ok(!/[*`]/.test(plain) && plain.startsWith('Begin with the list'), plain);
 console.log('The rows for new agents work');
 process.exit(0);

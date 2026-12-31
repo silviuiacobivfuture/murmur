@@ -109,6 +109,7 @@ fn moved(what: Moving, done: u64) -> Activity {
 fn transfer(what: Moving, done: u64) -> Transfer {
     Transfer {
         picture: None,
+        cancelled: false,
         id: 1,
         direction: Direction::Receiving,
         what,
@@ -144,6 +145,7 @@ fn item() -> Item {
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 

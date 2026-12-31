@@ -9,9 +9,9 @@ use hyper::{
 };
 
 use crate::{
-    agents, context, extra, herdr, inside, machines, map, more,
+    agents, chat, context, extra, herdr, inside, machines, map, more,
     respond::{Response, bytes, cached},
-    shorten::{without_comments, without_style_comments},
+    short::{short_style, without_comments},
     squeeze::Lasting,
 };
 
@@ -28,6 +28,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/prefs.js"),
     include_str!("../page/people.js"),
     include_str!("../page/rooms.js"),
+    include_str!("../page/kept.js"),
     include_str!("../page/net.js"),
     include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
@@ -64,11 +65,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/work.js"),
     include_str!("../page/views/conversations.js"),
     include_str!("../page/views/messages.js"),
-    include_str!("../page/views/message.js"),
     include_str!("../page/views/composer.js"),
     include_str!("../page/views/pasting.js"),
-    include_str!("../page/views/clipboard.js"),
-    include_str!("../page/views/transfers.js"),
     include_str!("../page/views/waiting.js"),
     include_str!("../page/views/questions.js"),
     include_str!("../page/views/approvals.js"),
@@ -118,7 +116,7 @@ const FONT: &[u8] = include_bytes!("../page/sans.woff");
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
 /// The styles, made smaller in the same way, and without spaces that mean nothing.
-static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
+static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| short_style(STYLE));
 
 /// Changes with every part of the page that has to fit the others.
 static VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -130,6 +128,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &SERVED_STYLE,
         &herdr::SERVED,
         &herdr::SERVED_STYLE,
+        &chat::SERVED,
+        &chat::SERVED_STYLE,
         &more::SERVED,
         &inside::SERVED,
         &machines::SERVED,
@@ -166,7 +166,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 19] = [
+static LASTING: [(&str, Part); 21] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -203,6 +203,14 @@ static LASTING: [(&str, Part); 19] = [
         Part::new(|| Lasting::new(map::SERVED_STYLE.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
+    (
+        "/chat.js",
+        Part::new(|| Lasting::new(chat::SERVED.as_bytes())),
+    ),
+    (
+        "/chat.css",
+        Part::new(|| Lasting::new(chat::SERVED_STYLE.as_bytes())),
+    ),
     (
         "/more.js",
         Part::new(|| Lasting::new(more::SERVED.as_bytes())),
@@ -258,6 +266,8 @@ fn whole(path: &str) -> Option<Response> {
         "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
         "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
         "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
+        "/chat.js" => bytes("text/javascript; charset=utf-8", chat::SERVED.as_str()),
+        "/chat.css" => bytes("text/css; charset=utf-8", chat::SERVED_STYLE.as_str()),
         "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
@@ -288,6 +298,11 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     #[test]
+    fn no_text_of_the_styles_has_signs_that_are_made_shorter() {
+        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
+    }
+
+    #[test]
     fn the_whole_page_stays_small() {
         let page = include_str!("../page/index.html").len() + SERVED.len() + SERVED_STYLE.len();
         let icons = include_str!("../page/icon.svg").len()
@@ -315,16 +330,6 @@ mod tests {
             is_text ^= !is_comment && line.matches('`').count() % 2 == 1;
         }
         assert!(!is_text);
-    }
-
-    #[test]
-    fn styles_lose_only_spaces_that_mean_nothing() {
-        let style =
-            "/* Why. */\n.a :hover, .b { top: 0; left: 1px; }\n@media x {\n  .c { top: 0; }\n}\n";
-        let kept = ".a :hover, .b{top: 0;left: 1px}\n@media x{\n.c{top: 0}\n}";
-        assert_eq!(without_style_comments(style), kept);
-        // They would be missed in a text.
-        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
     }
 
     fn files(folder: &Path) -> Vec<PathBuf> {
@@ -368,8 +373,8 @@ mod tests {
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own, or none yet.
-        let apart =
-            ["agents", "app", "context", "herdr", "more", "room"].map(|name| folder.join(name));
+        let apart = ["agents", "app", "chat", "context", "herdr", "more", "room"]
+            .map(|name| folder.join(name));
         let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
         let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];
         for path in files(&folder).into_iter().filter(is_page) {

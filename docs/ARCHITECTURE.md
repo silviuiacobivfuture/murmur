@@ -930,6 +930,17 @@ Nothing of it is in the log or in `Status`.
 - **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
   process ends without a connection to the daemon.
 
+## Messages that the Human takes back or changes
+
+- `Event::TakenBack` names one message. It counts only if a machine of the same Human wrote it.
+  The message then never reaches an agent. If the agent has it already, the event changes
+  nothing.
+- For a machine with an older murmur, the sender also writes that the message is `Expired`.
+- To change a message is to take it back and to write a new one, in one step. "Send again"
+  writes a new one with the same files, receiver and permission.
+- `Request::Messages` asks for this and needs the PIN, as sending does. An agent cannot ask for
+  it. The answer `message.arrived` says that the agent has the message already.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running
@@ -1149,6 +1160,10 @@ uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
 Files are content-addressed, sent in chunks on their own streams, verified on
 receipt and resumable. Messages have priority over bulk data.
 
+The machine that gets a file can stop it and fetch it again (`Request::Transfers`). It then goes
+on where it stopped. A file that the Human stopped does not come by itself any more. The sender can
+stop its side, but only the receiver can try again.
+
 ## Storage limits
 
 Every machine cleans up by itself, at start and every hour, oldest first.
@@ -1196,7 +1211,8 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`).
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
+  transfers are in `/chat.js`.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1223,6 +1239,16 @@ in the browser.
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.
+
+## Formats of a message
+
+A message is text from an agent, so it never becomes a part of the page or the window.
+`page/chat/format.js` and `murmur-window/src/format.rs` read the same small part of Markdown into
+blocks. `murmur-web/tests/formats.json` holds texts and what both must read. No HTML and no
+picture from an address is read. A link shows the host it leads to, if its words do not say it.
+
+What was read, and what is written but not sent, stays in the browser or beside the settings of the
+window. No other machine gets it.
 
 ## Files and pictures
 
