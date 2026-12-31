@@ -38,7 +38,8 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             });
         });
     });
-    if status.web.is_some() {
+    // Also on a machine that does not serve the page: the Human may sit there.
+    if on && !super::phone_reach::show(ui, status) && status.web.is_some() {
         kit::note(ui, visit(status));
     }
     kit::controls(ui, |ui| {
@@ -156,8 +157,6 @@ fn visit(status: &Status) -> String {
             visit.address,
             text::span(visit.at, text::now())
         ),
-        None => "No other device has opened it yet. If a phone cannot, run `murmur web` in a \
-                 terminal: it says why."
-            .into(),
+        None => "No other device has opened it yet.".into(),
     }
 }

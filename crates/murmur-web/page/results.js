@@ -73,11 +73,11 @@ function refused(action, failure) {
   }
   if (action.kind === 'pair') return;
   if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
-    refuseInvite(overlay, failure);
+    sheets.made.refuseInvite(overlay, failure);
     return;
   }
   if (action.kind === 'accept' && overlay && overlay.kind === 'accept') {
-    refuseAccept(overlay, failure);
+    sheets.made.refuseAccept(overlay, failure);
     return;
   }
   if (overlay && overlay.sent === action) {
@@ -132,7 +132,7 @@ function succeeded(action, reply) {
     if (action.kind === 'pin') state.status.pin_set = action.pin !== 'remove';
     acceptPin(action.room);
   }
-  if (action.kind === 'invite') showInvitation(action.human, reply);
+  if (action.kind === 'invite') withScript(sheets, ({ showInvitation }) => showInvitation(action.human, reply));
   if (action.kind === 'accept') {
     if (state.overlay && state.overlay.kind === 'accept') state.overlay = null;
     here.entered = reply.room;

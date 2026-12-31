@@ -39,6 +39,7 @@ mod plan;
 mod plane;
 mod points;
 mod proof;
+mod reach;
 mod refused;
 mod reply;
 mod request;
@@ -153,6 +154,10 @@ pub use points::{
     points,
 };
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
+pub use reach::{
+    AWAY_FIX, CANNOT_TELL, CANNOT_TELL_FIX, IDLE_FIX, KEEP_ANDROID, KEEP_IOS, NO_PHONE,
+    NO_PHONE_FIX, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, ReachLine, ReachTone,
+};
 pub use refused::Refused;
 pub use reply::{
     Activity, AgentInfo, AgentStatus, FoundRoom, Item, MachineInfo, Reply, Sent, Status,

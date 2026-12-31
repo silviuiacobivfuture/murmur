@@ -9,6 +9,7 @@ mod profiles;
 #[cfg(test)]
 mod stand_in;
 mod status;
+mod when;
 
 pub use client::Client;
 pub use error::TailnetError;

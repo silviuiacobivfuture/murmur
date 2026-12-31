@@ -324,12 +324,33 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Use this machine's tailnet address."],
     ),
     entry(
+        "web.page_closed",
+        "The machine that serves the web page answers, but the page does not run there.",
+        &["Run `murmur fix` on that machine."],
+    ),
+    entry(
+        "web.page_silent",
+        "This machine sent a request over the tailnet to the page on your main machine and got no answer. A phone gets none either, and shows a blank page.",
+        &[
+            "Make sure that the main machine is on and awake.",
+            "Let TCP port 47801 in from the tailnet in its firewall, for example with `sudo ufw allow in on tailscale0`.",
+            "If your tailnet has its own access rules, let your devices reach that port.",
+        ],
+    ),
+    entry(
         "web.phone_offline",
-        "The phone belongs to your tailnet, but Tailscale is not connected on it now.",
+        "The phone belongs to your tailnet, but Tailscale is not connected on it now. An address in the tailnet gets no answer there, so the browser shows a blank page.",
         &[
             "Open Tailscale on the phone and connect it.",
             "Phones allow one VPN at a time. Turn off any other.",
+            "To stay connected on an iPhone: in the Tailscale app, tap your picture and turn on VPN On Demand.",
+            "To stay connected on Android: in the settings of Android, turn on Always-on VPN for Tailscale.",
         ],
+    ),
+    entry(
+        "web.phone_unknown",
+        "The Tailscale client of this machine does not say which devices are yours: this machine has a tag in place of a user, or the tailnet names no systems.",
+        &["Make sure yourself that Tailscale is on, on the phone, in the same tailnet."],
     ),
     entry(
         "web.store",

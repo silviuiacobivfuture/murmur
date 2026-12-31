@@ -18,6 +18,7 @@ fn good(host: Host) -> Facts {
         addresses: vec!["100.64.0.1".parse().unwrap()],
         online: true,
         tags: Vec::new(),
+        last_seen: None,
     };
     Facts {
         has_plugin: true,

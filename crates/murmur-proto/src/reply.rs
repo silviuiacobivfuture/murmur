@@ -9,10 +9,10 @@ use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
     Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, Past, PasteInfo, Pasted,
-    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reason, Release, RemovedTalk,
-    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply,
-    Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer,
-    UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
+    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, Reason, Release,
+    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo,
+    StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
+    Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +266,10 @@ pub struct Status {
     /// For the list of what a new room still needs, see `Guide`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<GuideFacts>,
+    /// Whether the Human's phones can open the page now. `None` if the page is off,
+    /// if there is no tailnet, or from an older version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
     /// About the password and the machines of the Human. `None` from an older version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login: Option<LoginInfo>,
