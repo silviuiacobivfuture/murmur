@@ -19,6 +19,8 @@ pub(super) struct View<'a> {
     pub(super) state: TaskState,
     /// What Plane said last, if it lists it.
     pub(super) plane: Option<&'a Task>,
+    /// What Plane called it, also after it is done.
+    called: Option<&'a str>,
     /// Acts that count and are not in Plane, in order.
     pub(super) unsent: Vec<EntryId>,
     /// What Plane did not take of it, see `Board::refusals`.
@@ -40,13 +42,15 @@ impl View<'_> {
         match (&self.plane, &self.id) {
             (Some(plane), _) => plane.info.key.clone(),
             (None, TaskId::New(entry)) => short(*entry),
-            (None, TaskId::Plane { item, .. }) => stand_in(item),
+            (None, TaskId::Plane { item, .. }) => self
+                .called
+                .map_or_else(|| stand_in(item), ToOwned::to_owned),
         }
     }
 
     /// Whether `key` stays what people call it.
     pub(super) fn has_key(&self) -> bool {
-        self.plane.is_some() || matches!(self.id, TaskId::New(_))
+        self.plane.is_some() || self.called.is_some() || matches!(self.id, TaskId::New(_))
     }
 
     /// Whether somebody made it with murmur, and not in Plane.
@@ -76,6 +80,7 @@ impl Board {
                 fold,
                 state: TaskState::Cancelled,
                 plane: None,
+                called: None,
                 unsent: Vec::new(),
                 refusals: vec![refusal],
                 is_unmade: true,
@@ -115,6 +120,7 @@ impl Board {
             id: id.clone(),
             state,
             plane,
+            called: self.keys.get(id).map(String::as_str),
             unsent,
             refusals: self.refusals(acts, &fold, state),
             is_unmade: false,

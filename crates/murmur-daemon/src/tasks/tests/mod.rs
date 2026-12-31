@@ -25,7 +25,7 @@ use std::{
     time::Duration,
 };
 
-use murmur_client::{Client, ClientError};
+use murmur_client::{Client, ClientError, place::Place};
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
@@ -55,6 +55,8 @@ type Addresses = Arc<Mutex<Vec<SocketAddr>>>;
 
 struct Machine {
     folder: TempDir,
+    /// Where its clients sit from now on.
+    place: Arc<Mutex<Place>>,
     hub: Arc<Hub>,
     stop: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<Result<(), DaemonError>>>,
@@ -95,10 +97,10 @@ impl Machine {
     }
 
     async fn on(folder: TempDir, addresses: &Addresses, timing: Timing, version: &str) -> Self {
+        let place = Arc::new(Mutex::new(Place::Terminal("tests".into())));
+        let at = place.clone();
         let config = Config {
-            find_place: Some(std::sync::Arc::new(|_| {
-                murmur_client::place::Place::Terminal("tests".into())
-            })),
+            find_place: Some(Arc::new(move |_| at.lock().unwrap().clone())),
             folder: folder.path().join("data"),
             socket: socket(&folder),
             network: Network::Fixed(addresses.clone()),
@@ -126,6 +128,7 @@ impl Machine {
         let machine = Self {
             folder,
             hub,
+            place,
             stop: Some(stop),
             task: Some(task),
         };

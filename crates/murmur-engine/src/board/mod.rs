@@ -54,6 +54,9 @@ use crate::{Engine, members::Moment};
 /// it wrote nothing.
 type Said = (Option<TaskId>, Option<String>);
 
+/// Far more than Plane lists at once.
+const MOST_KEYS: usize = 4_000;
+
 #[derive(Debug, Default)]
 pub(crate) struct Board {
     acts: BTreeMap<EntryId, (Moment, TaskEntry)>,
@@ -63,6 +66,9 @@ pub(crate) struct Board {
     plane: Option<SharedTasks>,
     /// A newer one, for which entries are still on their way.
     coming: Option<SharedTasks>,
+    /// What Plane called tasks. It lists only open ones, and people go on naming those
+    /// that are done.
+    keys: BTreeMap<TaskId, String>,
 }
 
 /// The acts of one task, in order.
@@ -191,6 +197,17 @@ impl Board {
             seen.all(|seen| versions.seen(seen.author) >= seen.sequence)
         };
         if let Some(list) = self.coming.take_if(has_all) {
+            let named = list.tasks.iter();
+            let named = named.filter_map(|task| Some((task.id.clone()?, task.info.key.clone())));
+            self.keys.extend(named);
+            if self.keys.len() > MOST_KEYS {
+                let is_known = |id: &TaskId| {
+                    self.acts
+                        .values()
+                        .any(|(_, entry)| entry.act.task() == Some(id))
+                };
+                self.keys.retain(|id, _| is_known(id));
+            }
             self.plane = Some(list);
         }
     }
