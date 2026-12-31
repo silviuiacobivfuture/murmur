@@ -61,9 +61,7 @@ pub fn take(overlay: &mut Option<Overlay>, room: Option<&str>) -> Option<PinProm
 /// Opens a dialog for something that needs the PIN, after asking for it.
 pub fn before(app: &mut App, dialog: Overlay) {
     app.overlay = Some(if app.model.is_locked() {
-        let mut prompt = PinPrompt::unlock();
-        prompt.then = Some(Then::Open(Box::new(dialog)));
-        Overlay::Pin(prompt)
+        Overlay::Pin(PinPrompt::unlock().and_then(Then::Open(Box::new(dialog))))
     } else {
         dialog
     });

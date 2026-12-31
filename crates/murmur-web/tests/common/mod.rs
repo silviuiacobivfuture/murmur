@@ -14,6 +14,7 @@ pub mod machines;
 pub mod managed;
 pub mod nets;
 pub mod people;
+pub mod permits;
 mod phones;
 pub mod router;
 pub mod steering;
@@ -36,6 +37,7 @@ pub use phones::Memory;
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
+    pub permits: permits::Open,
     pub status: Status,
     pub history: Vec<murmur_proto::Item>,
     /// Every request except status, history, unlocking and subscribe.
@@ -186,7 +188,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::Control(_) | Request::Start(_) | Request::Ssh(_) => {
             world.asked.push(request.clone());
-            return Reply::Control(murmur_proto::ControlReply::Warns { lines: vec![] });
+            return permits::reply(&mut world.permits, &mut world.status, request);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
@@ -329,12 +331,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
         Request::ChangeNets { .. } => {}
-        Request::Preview { hash, .. } => {
-            // Only what starts with this is a picture.
-            let small = (hash[0] == 7).then(data::picture);
-            let picture = small.or_else(|| chat::picture(hash));
-            return Reply::Preview { picture };
-        }
+        Request::Preview { hash, .. } => return chat::preview(hash),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }

@@ -17,7 +17,6 @@ use crate::{
     icons,
     kit::{self, Button, icon_button},
     overlays::{Overlay, files::FilePicker},
-    text,
     theme::{self, Palette, Tone},
     views::talk::Draft,
 };

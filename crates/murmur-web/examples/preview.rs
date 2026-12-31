@@ -110,7 +110,7 @@ async fn main() {
                 world.lock().unwrap().work.refuse = Some(failure);
             }
             "work-answer" => world.lock().unwrap().work.refuse = None,
-            "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
+            "progress" => activity = Activity::Moved(common::chat::transfer(41_000_000)),
             "problem" => {
                 activity = Activity::Problem(Failure {
                     code: "net.unreachable".into(),

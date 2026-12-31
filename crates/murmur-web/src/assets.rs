@@ -11,6 +11,7 @@ use hyper::{
 use crate::{
     chat, extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
+    short::{short_style, without_comments},
     squeeze::Lasting,
 };
 
@@ -115,53 +116,8 @@ const FONT: &[u8] = include_bytes!("../page/sans.woff");
 /// are left out, so no text of the page is touched.
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
-pub(crate) fn without_comments(script: &str) -> String {
-    let is_kept = |line: &&str| !line.starts_with("//") || line.contains("License");
-    let lines = script.split_inclusive('\n');
-    lines
-        .map(|line| line.trim_start_matches(' '))
-        .filter(is_kept)
-        .collect()
-}
-
 /// The styles, made smaller in the same way, and without spaces that mean nothing.
 static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| short_style(STYLE));
-
-/// Without comments, and without spaces that mean nothing.
-pub(crate) fn short_style(style: &str) -> String {
-    let style = without_style_comments(style).replace('\n', "");
-    [
-        (" {", "{"),
-        ("{ ", "{"),
-        (" }", "}"),
-        (": ", ":"),
-        ("; ", ";"),
-        (", ", ","),
-        (" > ", ">"),
-        (";}", "}"),
-    ]
-    .iter()
-    .fold(style, |style, (long, short)| style.replace(long, short))
-}
-
-fn without_style_comments(style: &str) -> String {
-    let mut kept = String::new();
-    let mut rest = style;
-    while let Some((before, after)) = rest.split_once("/*") {
-        kept.push_str(before);
-        rest = after.split_once("*/").map_or("", |(_, after)| after);
-    }
-    kept.push_str(rest);
-    let lines = kept.lines().map(str::trim_start);
-    lines
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
-        .replace("; }", "}")
-        .replace("; ", ";")
-        .replace(" { ", "{")
-        .replace(" {\n", "{\n")
-}
 
 /// Changes with every part of the page that has to fit the others.
 static VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -313,6 +269,11 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     #[test]
+    fn no_text_of_the_styles_has_signs_that_are_made_shorter() {
+        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
+    }
+
+    #[test]
     fn the_whole_page_stays_small() {
         let page = include_str!("../page/index.html").len() + SERVED.len() + SERVED_STYLE.len();
         let icons = include_str!("../page/icon.svg").len()
@@ -340,16 +301,6 @@ mod tests {
             is_text ^= !is_comment && line.matches('`').count() % 2 == 1;
         }
         assert!(!is_text);
-    }
-
-    #[test]
-    fn styles_lose_only_spaces_that_mean_nothing() {
-        let style =
-            "/* Why. */\n.a :hover, .b { top: 0; left: 1px; }\n@media x {\n  .c { top: 0; }\n}\n";
-        let kept = ".a :hover, .b{top: 0;left: 1px}\n@media x{\n.c{top: 0}\n}";
-        assert_eq!(without_style_comments(style), kept);
-        // They would be missed in a text.
-        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
     }
 
     fn files(folder: &Path) -> Vec<PathBuf> {

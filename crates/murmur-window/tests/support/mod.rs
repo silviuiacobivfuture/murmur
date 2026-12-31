@@ -18,6 +18,8 @@ pub mod look;
 pub mod managed;
 pub mod past;
 pub mod people;
+#[path = "../../../murmur-web/tests/common/permits.rs"]
+pub mod permits;
 pub mod reading;
 pub mod real;
 pub mod routing;
@@ -63,6 +65,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
+    /// What the machines are open for.
+    pub permits: permits::Open,
 }
 
 /// Runs until it is dropped.
@@ -335,6 +339,9 @@ impl State {
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
+            Request::Control(ask) => {
+                return permits::answer(&mut self.permits, &mut self.status, ask);
+            }
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
                 let lacks = &mut self.status.settings.lacks;

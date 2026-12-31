@@ -16,6 +16,7 @@ pub mod members;
 pub mod name;
 pub mod net;
 pub mod pair;
+pub mod permit;
 pub mod picture;
 pub mod pin;
 pub mod problem;
@@ -61,6 +62,7 @@ pub enum Overlay {
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
+    Permit(Box<permit::Permit>),
     /// A picture of a message, large.
     Picture(Attachment),
     Pin(pin::PinPrompt),
@@ -91,6 +93,7 @@ impl Overlay {
         match self {
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
+            Self::Permit(sheet) => sheet.renamed(renames),
             _ => {}
         }
     }
@@ -99,6 +102,7 @@ impl Overlay {
         matches!(
             self,
             Self::Pin(_)
+                | Self::Permit(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -151,8 +155,16 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     if overlay.holds_secret() {
         pin::forget(ctx);
     }
+    let overlay = match close {
+        true => overlay,
+        false => match permit::keep_below(app, overlay) {
+            Some(overlay) => overlay,
+            None => return,
+        },
+    };
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        Overlay::Permit(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>
@@ -251,6 +263,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
+        Overlay::Permit(sheet) => sheet.show(app, ui),
         Overlay::Picture(file) => picture::show(app, ui, file),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),

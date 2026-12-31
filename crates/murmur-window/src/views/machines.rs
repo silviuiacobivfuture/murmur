@@ -4,7 +4,7 @@
 
 use eframe::egui::{Align, Context, Id, Layout, Rect, Role, Sense, Ui, WidgetInfo, vec2};
 use murmur_core::Label as Name;
-use murmur_proto::{AgentInfo, MachineInfo, Request};
+use murmur_proto::{AgentInfo, Area, MachineInfo, Request};
 
 use super::{fleet, home, overview::ALONE, policies, updates};
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
     kit::{self, Entry, Row},
     look, model, names,
     outbox::Change,
-    overlays::{Overlay, confirm::Confirm, rename::Rename},
+    overlays::{Overlay, confirm::Confirm, permit, rename::Rename},
     people, text,
     theme::{self, Tone},
 };
@@ -110,6 +110,14 @@ fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             blocked,
         });
     }
+    if !machine.is_foreign {
+        entries.push(Entry {
+            glyph: icons::LOCK_OPEN,
+            name: "Allow other machines here",
+            about: "They and your phone can then work on it.",
+            blocked,
+        });
+    }
     if !machine.is_foreign || app.model.guest().is_none() {
         entries.push(Entry {
             glyph: icons::TRASH,
@@ -125,6 +133,7 @@ fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let chosen = kit::action_menu(ui, "machine menu", &name, &entries);
     match chosen.map(|chosen| entries[chosen].glyph) {
         Some(icons::PENCIL_SIMPLE) => app.overlay = Some(Overlay::Rename(Rename::new(machine))),
+        Some(icons::LOCK_OPEN) => permit::open_for(app, &machine.name, &Area::ALL),
         Some(_) => app.overlay = Some(Overlay::Confirm(remove_machine(machine))),
         None => {}
     }

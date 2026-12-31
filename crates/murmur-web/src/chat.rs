@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use crate::assets::{short_style, without_comments};
+use crate::short::{short_style, without_comments};
 
 /// A module, so that its names stay apart from those of the page. It uses what the page
 /// has. Only `start.js`, which tells the page what there is, must be last.

@@ -233,8 +233,7 @@ pub enum Event {
         machine: MachineId,
         human: HumanId,
     },
-    /// What a Human is called. `None` is the owner of the room. The latest
-    /// name wins.
+    /// What a Human is called. `None` is the owner of the room. The latest name wins.
     HumanNamed {
         human: Option<HumanId>,
         name: Label,
@@ -391,8 +390,7 @@ pub enum Event {
     /// An answer of the Human, as above.
     Settled(Settled),
     Altered(Altered),
-    /// By the Human who wrote a message, before the agent had it, as above. If the agent
-    /// got it first after all, this does nothing.
+    /// By the Human who wrote it, as above. Nothing happens if its agent already has it.
     TakenBack {
         message: EntryId,
     },

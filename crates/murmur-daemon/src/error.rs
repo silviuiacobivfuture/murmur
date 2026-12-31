@@ -1,5 +1,6 @@
 mod control;
 mod defaults;
+mod files;
 mod help;
 mod machine;
 mod role;
@@ -231,24 +232,6 @@ impl DaemonError {
                     "set the time automatically on both machines, then try again",
                 );
             }
-            Self::FileUnavailable => (
-                "file.unavailable",
-                "the file is not here yet",
-                "no machine that has it is online",
-                "switch on the machine that sent it, then try again",
-            ),
-            Self::Cancelled => (
-                "file.cancelled",
-                "the file did not arrive, because you stopped it",
-                "murmur does not fetch a file that you stopped",
-                "fetch the rest in Transfers, or save the file",
-            ),
-            Self::TransferOver => (
-                "file.transfer_over",
-                "this file is not on its way any more",
-                "it arrived, or it ended before murmur started again",
-                "to get the file, save it from the message or the clipboard",
-            ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());
                 let why = "it is no file or folder, or its path is not absolute";
@@ -365,12 +348,7 @@ impl DaemonError {
                     "check the folder's permissions and free space",
                 );
             }
-            _ => (
-                "daemon.internal",
-                "murmur failed",
-                "",
-                "run `murmur doctor`",
-            ),
+            other => files::parts(other),
         };
         (code, message.into(), why.into(), fix)
     }

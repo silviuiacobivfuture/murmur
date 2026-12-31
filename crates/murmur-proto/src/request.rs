@@ -83,7 +83,6 @@ pub enum Request {
     NameHuman {
         name: Label,
     },
-    /// Removes an invited Human with all of their machines.
     RemoveHuman {
         human: Label,
     },
@@ -271,7 +270,6 @@ pub enum Request {
         /// At most this many pixels for the longer side.
         side: u16,
     },
-    /// Turns the web page on or off.
     SetWeb {
         enabled: bool,
     },

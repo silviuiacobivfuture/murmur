@@ -1,13 +1,13 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
 
 use crate::{
     action::Action,
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, pin},
+    overlays::{Overlay, invite::Invite, permit, pin},
     people,
     views::cards,
 };
@@ -53,6 +53,10 @@ impl App {
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
+                | Request::Control(ControlAsk::Permit {
+                    password: Some(_),
+                    ..
+                })
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
@@ -191,6 +195,12 @@ impl App {
                     return;
                 }
             }
+            // Without it the sheet only does not say what is open already.
+            Action::Permits => return,
+            Action::Permit { machine, .. } if permit::find(&mut self.overlay).is_some() => {
+                permit::answered(self, machine, Err(failure));
+                return;
+            }
             Action::Accept => {
                 if let Some(Overlay::Accept(accept)) = &mut self.overlay {
                     accept.refused(failure);
@@ -300,6 +310,19 @@ impl App {
             }
             Action::Router(routing) => {
                 if !self.routed(routing, reply) {
+                    return;
+                }
+            }
+            Action::Permits => {
+                if let Reply::Control(ControlReply::Permits { machines }) = reply
+                    && let Some(sheet) = permit::find(&mut self.overlay)
+                {
+                    sheet.learned(machines);
+                }
+                return;
+            }
+            Action::Permit { machine, .. } => {
+                if !permit::answered(self, &machine, Ok(&reply)) {
                     return;
                 }
             }

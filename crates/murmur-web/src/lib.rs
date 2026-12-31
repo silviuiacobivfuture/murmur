@@ -52,6 +52,7 @@ mod roles;
 mod rooms;
 mod routes;
 mod server;
+mod short;
 mod signature;
 mod signpost;
 mod squeeze;

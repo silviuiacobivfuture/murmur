@@ -2,13 +2,14 @@
 //! the Human takes one back or writes it again.
 
 use murmur_proto::{
-    AgentStatus, Attachment, Delivery, EndedSubagent, Event, Item, LastTurn, MessageAsk,
-    NamedSubagent, Packed, Reply, Sent, SubagentAsk, SubagentEnd, Transfer, TransferAsk, TurnEnd,
+    AgentStatus, Attachment, Delivery, Direction, EndedSubagent, Event, Item, LastTurn, MessageAsk,
+    Moving, NamedSubagent, Packed, Reply, Sent, SubagentAsk, SubagentEnd, Transfer, TransferAsk,
+    TurnEnd,
 };
 
 use super::{
     World,
-    data::{MINUTE, id, message, now},
+    data::{self, MINUTE, id, label, message, now},
 };
 
 /// A drawing of a page to sign in.
@@ -188,7 +189,7 @@ pub fn transfers(world: &mut World) {
         name: name.into(),
         failed,
         cancelled,
-        ..super::data::transfer(done)
+        ..transfer(done)
     };
     world.status.transfers = vec![
         one(81, 20_000_000, false, false, "murmur-0.1.0-x86_64.tar.zst"),
@@ -270,4 +271,26 @@ pub fn play(name: &str, world: &mut World) -> bool {
         _ => return false,
     }
     true
+}
+
+pub fn preview(hash: &[u8; 32]) -> Reply {
+    // Only what starts with this is a picture.
+    let small = (hash[0] == 7).then(data::picture);
+    let picture = small.or_else(|| picture(hash));
+    Reply::Preview { picture }
+}
+
+pub fn transfer(done: u64) -> Transfer {
+    Transfer {
+        picture: None,
+        cancelled: false,
+        id: 71,
+        direction: Direction::Receiving,
+        what: Moving::File,
+        machine: label("build-box"),
+        name: "murmur-0.1.0-x86_64.tar.zst".into(),
+        done,
+        total: 48_300_000,
+        failed: false,
+    }
 }

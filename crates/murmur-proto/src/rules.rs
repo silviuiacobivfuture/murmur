@@ -2,10 +2,11 @@
 //! request has a line, or this does not compile. `tests/rules.rs` holds a copy
 //! in words, so nobody loosens a line without noticing.
 
+mod agents;
+
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply, LocalAsk,
-    MessageAsk, Passage, PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk,
-    SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply, LocalAsk, Passage,
+    PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -295,35 +296,6 @@ impl ContextAsk {
             | Self::Subagents { .. }
             // It costs something, and can read a folder.
             | Self::Help(_) => PIN,
-        }
-    }
-}
-
-impl AppAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Set { .. } => PIN,
-        }
-    }
-}
-
-impl SubagentAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // As a message of the Human to the agent.
-            Self::Tell { .. } => PIN.waits(),
-            Self::Take { .. } | Self::Stop { .. } => OPEN,
-        }
-    }
-}
-
-impl MessageAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // What the Human wrote is not for a program to stop.
-            Self::TakeBack { .. } => PIN,
-            // As any message of the Human.
-            Self::Again { .. } => PIN.waits(),
         }
     }
 }
