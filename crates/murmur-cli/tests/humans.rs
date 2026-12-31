@@ -33,6 +33,7 @@ fn room(name: &str, owner: Option<&str>, is_own: bool) -> RoomInfo {
         pin_set: None,
         is_ready: None,
         brief: None,
+        members: Vec::new(),
     }
 }
 

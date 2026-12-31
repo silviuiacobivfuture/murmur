@@ -37,6 +37,7 @@ mod lines;
 mod link;
 mod machine;
 mod main_role;
+mod members;
 mod nets;
 mod network;
 mod news;

@@ -112,6 +112,7 @@ fn room_of(status: &Status) -> Option<RoomInfo> {
             tasks: status.settings.tasks,
             net: status.net.clone(),
         }),
+        members: Vec::new(),
     })
 }
 

@@ -252,6 +252,7 @@ async fn what_waits_in_another_room_is_answered_there() {
             pin_set: Some(false),
             is_ready: None,
             brief: None,
+            members: Vec::new(),
         });
     }
     let item = InboxItem {

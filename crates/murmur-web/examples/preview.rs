@@ -169,6 +169,9 @@ async fn main() {
                     common::starts::play(start, &mut world.starting, &mut world.status)
                 } => {}
             board if common::board::play(board, &mut world.lock().unwrap().status) => {}
+            map if common::crowd::play(map, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }
