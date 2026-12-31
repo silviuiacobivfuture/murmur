@@ -73,7 +73,7 @@ fn some_things_need_the_password_each_time() {
         let is_it = |request: &Request| matches!(request, Request::RemoveMachine { .. });
         stage.seen().into_iter().filter(is_it).count()
     };
-    stage.view("Machines");
+    stage.machine("laptop");
     stage.act("More for laptop", "Remove from the room");
     stage.click("Remove machine");
     shows(
