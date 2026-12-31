@@ -80,3 +80,63 @@ async fn the_page_speaks_for_the_human_and_not_for_programs() {
     }
     assert_eq!(setup.daemon.asked().len(), before);
 }
+
+/// Each of them comes through as it is, and what comes back is readable for the page.
+#[tokio::test]
+async fn all_that_the_settings_of_a_machine_ask_comes_through() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let asks = [
+        json!({"ask": "look", "machine": "desk"}),
+        json!({"ask": "bring", "machine": "desk", "into": "shop", "name": null, "password": "p"}),
+        json!({"ask": "allow", "machine": "desk", "allowed": true, "password": "p"}),
+        json!({"ask": "permits"}),
+        json!({
+            "ask": "permit", "machine": "desk", "allowed": true, "parts": ["control", "ssh"],
+            "folders": {"any": true, "list": []}, "password": "p",
+        }),
+        json!({"ask": "permit", "machine": "desk", "allowed": false}),
+        json!({"ask": "not_now"}),
+        json!({"ask": "keep", "machine": "desk", "id": "1"}),
+        json!({"ask": "waiting"}),
+        json!({"ask": "take_back", "id": "1"}),
+    ];
+    let mut results = Vec::new();
+    for ask in &asks {
+        let body = ask.to_string();
+        let answer = setup.post("/api/asks/control", &cookie, &body).await;
+        assert!(
+            matches!(answer.status, 200 | 204),
+            "{ask}: {}",
+            answer.text()
+        );
+        let shown = serde_json::from_slice::<Value>(&answer.body).unwrap_or_default();
+        results.push(shown["result"].as_str().unwrap_or_default().to_owned());
+    }
+    assert_eq!(results[3], "permits");
+    assert_eq!(results[4], "permitted");
+    let asked = setup.daemon.asked();
+    let came = asked.iter().filter_map(|request| match request {
+        Request::Control(ask) => Some(ask.clone()),
+        _ => None,
+    });
+    let expected = asks.map(|ask| serde_json::from_value::<ControlAsk>(ask).unwrap());
+    assert_eq!(came.collect::<Vec<_>>(), expected);
+}
+
+#[tokio::test]
+async fn without_the_pin_no_machine_is_opened() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    {
+        let mut world = setup.daemon.world.lock().unwrap();
+        world.pin = Some("1234".into());
+        world.status.pin_set = true;
+    }
+    let ask = json!({"ask": "permit", "machine": "desk", "allowed": true});
+    let body = ask.to_string();
+    let answer = setup.post("/api/asks/control", &cookie, &body).await;
+    assert_eq!(answer.status, 409);
+    assert!(answer.text().contains("control.locked"));
+    assert!(setup.daemon.asked().is_empty());
+}

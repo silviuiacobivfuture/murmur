@@ -349,6 +349,7 @@ pub fn world() -> World {
     }
     history.sort_by_key(|item| std::cmp::Reverse(item.timestamp));
     World {
+        permits: Default::default(),
         status: Status {
             version: "0.1.0".into(),
             room: Some(label("home")),
