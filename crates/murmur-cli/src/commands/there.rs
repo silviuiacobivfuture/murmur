@@ -10,7 +10,7 @@ use murmur_proto::{ControlAsk, ControlReply, LocalAsk, LocalReply, Reply, Reques
 use super::{Outcome, finish};
 use crate::{
     CliError, Env, args,
-    daemon::{Daemon, this_machine},
+    daemon::{Daemon, PASSWORD, this_machine},
     error::exit,
     look::Tone,
     text::{clean, clean_lines},
@@ -85,7 +85,7 @@ pub async fn carry_out(
                 if failure.code == "control.password_needed" && password.is_none() =>
             {
                 env.note(&format!("{}. {}.", failure.message, failure.why));
-                let typed = env.pin("Password of the room: ")?;
+                let typed = env.pin(PASSWORD)?;
                 password = typed.filter(|typed| !typed.0.is_empty());
                 if password.is_none() {
                     return Err(CliError::Client(ClientError::Refused(failure)));

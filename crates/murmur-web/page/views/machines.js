@@ -44,7 +44,7 @@ function machineMenu(machine) {
   const entries = [
     !machine.is_foreign && { name: 'Rename', about: 'Its agents and messages stay.', icon: 'PENCIL_SIMPLE', blocked: blocked(), run: () => openOverlay(rename(machine)) },
     !(machine.is_foreign && guest()) && {
-      name: 'Remove from the room', about: 'It must join again with the password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
+      name: 'Remove from the room', about: 'It can join again with your murmur password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
       blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
     },
   ].filter(Boolean);
@@ -79,7 +79,7 @@ const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.nam
   });
 
 const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the room?`,
-  'This cannot be undone. The machine must join again with the password. It keeps what it already received, but gets nothing new.',
+  'This cannot be undone. The machine can join again with your murmur password. It keeps what it already received, but gets nothing new.',
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
 
 // One button for the whole room.

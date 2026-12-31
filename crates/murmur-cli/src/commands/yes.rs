@@ -3,10 +3,13 @@
 use murmur_client::ClientError;
 use murmur_proto::{Reply, Request, Secret};
 
-use crate::{CliError, Env, daemon::Daemon};
+use crate::{
+    CliError, Env,
+    daemon::{Daemon, PASSWORD},
+};
 
-/// Sends it, and asks for what that machine wants to see besides the PIN: the password
-/// of the room, or the PIN from before it changed. `make` gets both, in that order.
+/// Sends it, and asks for what that machine wants to see besides the PIN: the murmur
+/// password, or the PIN from before it changed. `make` gets both, in that order.
 pub async fn say(
     env: &mut Env,
     daemon: &mut Daemon,
@@ -31,7 +34,7 @@ pub async fn say(
             _ => return Err(CliError::Client(ClientError::Refused(failure))),
         }
         if before.is_none() {
-            password = typed(env, "Password of the room: ")?;
+            password = typed(env, PASSWORD)?;
         }
         if password.is_none() && before.is_none() {
             return Err(CliError::Client(ClientError::Refused(failure)));

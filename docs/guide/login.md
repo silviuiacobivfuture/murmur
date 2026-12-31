@@ -1,0 +1,131 @@
+# Your password, and logging in
+
+murmur has one password for you. It is the same for all your machines and rooms. A room has no
+password of its own. It can have a PIN: see `murmur docs security`.
+
+## When murmur asks for it
+
+| What you do | What murmur asks for |
+|---|---|
+| Look at the state, copy and paste, say no | Nothing |
+| Send a message, say yes, change a setting, start an agent | A login here, and the PIN if the room has one |
+| Remove a machine or a person, invite somebody, set the first PIN or a forgotten one, change a net | The password, each time |
+| Add a machine, or bring it into a room | The password |
+
+You log in once after the computer starts. The login counts for one place:
+
+- **A terminal:** until you close it, or do not use murmur there for 12 hours.
+- **The window:** until the computer restarts, also if you close the window. After 30 days murmur
+  asks again.
+- **The page:** a phone that you paired is logged in. In a room without a PIN, it cannot let more
+  messages pass without your yes. See `murmur docs screens`.
+
+In a new terminal, murmur asks when it needs you. If the room has a PIN and you are logged in
+somewhere else on this machine, type the PIN there. That is enough.
+
+```
+murmur login
+murmur logout
+murmur logout --everywhere
+```
+
+You do not need the first command. If a login is missing, each command asks for it.
+
+Without a login, everything goes on: your agents work, messages arrive, and questions wait.
+
+On Windows, murmur cannot see safely in which terminal a command runs. Thus each command there that
+needs you asks for the password or the PIN. The window asks once each time that you open it from a
+terminal. An update of murmur ends each login there.
+
+## Agents cannot log in
+
+A Claude that you start in your terminal does not have your login. murmur asks the system which
+programs started a command. If a Claude is one of them, only you can do it, in another terminal or in
+the window. This is also true if the Claude opens a terminal of its own or changes its environment. A
+program that a Claude left running is in no terminal of yours, so it has no login.
+
+**What this cannot stop:** a program that runs as you can type into another terminal, read the
+keyboard or change the files of murmur. The login stops agents that use murmur, and mistakes. It does
+not stop a program that wants to attack you.
+
+## Add a machine
+
+Install murmur there and run `murmur setup`. It finds your other machines and asks for the password.
+Then you choose the rooms for this machine. To do the same later:
+
+```
+murmur login
+murmur join home
+```
+
+If murmur finds no machine, name one or give its address:
+
+```
+murmur login --through 100.64.0.7 --machine laptop
+```
+
+If all machines of a room are off, the new machine comes in when one of them is on again. You have 24
+hours for that.
+
+## Change the password
+
+```
+murmur password
+```
+
+`murmur password change` does the same. Type the password of now, and then a new one with at least 10
+characters. murmur refuses passwords that many people use. All your machines take the new one. If a
+machine was off, it takes the new one when it is on again.
+
+If you were only invited to a room so far, you have no password. The same command sets the first one.
+
+## If you forgot the password
+
+```
+murmur password forgot
+```
+
+Choose a new password. It counts after 24 hours, and all your machines show that it waits. Leave
+murmur running until then. If you did not do this, or if you remember the old password, stop it on any of
+your machines:
+
+```
+murmur password stop
+```
+
+Nobody can take murmur from you in a minute at your open computer. Until the new password counts,
+everything works as before.
+
+## If a machine is lost
+
+```
+murmur machines remove laptop --everywhere --stolen
+```
+
+The machine leaves all your rooms, and is not yours any more. `--stolen` also asks for a new password,
+because somebody can try to guess the old one from the files of that machine. Without `--everywhere`,
+the machine leaves only one room.
+
+## In a script
+
+Add `--password-stdin` to a command. murmur then reads the password from the first line, and the PIN of
+the room from the second one. This counts only for that command:
+
+```
+cat secret.txt | murmur send api@desk "Good morning" --password-stdin
+```
+
+For `murmur password`, the first line is the password of now, and the second one is the new one.
+**Warning:** everybody who can read the file can use murmur as you, also your agents.
+
+## After an update from murmur 0.6
+
+murmur asks nothing. The password of your room is now your murmur password. If your rooms had
+different passwords, the one of the room with your page counts. The next login names that room.
+
+- Your other rooms stay as they are. Machines with murmur 0.6 still join them with their old password,
+  until you change your murmur password.
+- If your machines had different passwords, `murmur status` tells you. On the machine with the wrong
+  one, run `murmur login --through desk` and type the password of `desk`.
+- A script that changes something needs `--password-stdin` now.
+- You can go back to murmur 0.6. Your rooms and messages stay.

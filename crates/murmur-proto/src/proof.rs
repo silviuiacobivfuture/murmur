@@ -11,8 +11,8 @@ use murmur_core::{Diagnostic, Label};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ControlReply, EntryId, HelpText, PeerControl, PeerHelp, PeerSsh, PeerSshReply, StartAsk,
-    StartFolders, StartReply,
+    ControlReply, EntryId, HelpText, PeerControl, PeerHelp, PeerOwn, PeerOwnAnswer, PeerSsh,
+    PeerSshReply, StartAsk, StartFolders, StartReply,
 };
 
 /// Follows `PeerAsk::Proven`. Answered by a `ProofStep`.
@@ -95,10 +95,8 @@ pub enum PeerAsked {
         /// Where agents may start. `None` keeps those that there are.
         folders: Option<StartFolders>,
     },
-    /// The Human changed the password, and showed the one of before.
-    Password {
-        verifier: Vec<u8>,
-    },
+    /// About the machines of the Human, see `own`.
+    Own(PeerOwn),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +107,7 @@ pub enum PeerAnswer {
     Ssh(PeerSshReply),
     Control(ControlReply),
     Help(HelpText),
+    Own(PeerOwnAnswer),
     Unproven(ProofProblem),
     Failed(crate::Failure),
 }
@@ -137,10 +136,7 @@ impl fmt::Display for ProofProblem {
         match self {
             Self::Missing => f.write_str("that machine needs proof that you decide this"),
             Self::Password(machine) => {
-                write!(
-                    f,
-                    "the first yes for {machine} needs the password of the room"
-                )
+                write!(f, "the first yes for {machine} needs your murmur password")
             }
             Self::OnlyThere(machine, _) => {
                 write!(

@@ -82,7 +82,8 @@ fn inviting(status: Status) -> impl FnMut(&Request) -> Reply + Send + 'static {
 #[tokio::test]
 async fn an_invitation_explains_what_is_shared_before_it_asks() {
     let mut world = World::new();
-    world.person(&["y", "ann", "correct horse battery"]);
+    world.person(&["y", "ann"]);
+    world.pins(&["correct horse battery"]);
     assert_eq!(world.run(&["invite", "bo"], inviting(alone())).await, 0);
     assert_eq!(world.out.text().trim(), code().0);
     let shown = world.err.text();
@@ -263,7 +264,8 @@ async fn a_guest_is_told_how_their_agents_take_part() {
     assert!(!shown.contains("asks for the password"), "{shown}");
 
     let mut world = World::new();
-    world.person(&["y", "ann", "correct horse battery"]);
+    world.person(&["y", "ann"]);
+    world.pins(&["correct horse battery"]);
     world.run(&["invite", "bo"], inviting(alone())).await;
     assert!(world.err.text().contains("`/murmur in home`"));
 }

@@ -6,12 +6,12 @@ machine. Read the part about the PIN before you let agents work without your yes
 ## What murmur protects
 
 - murmur encrypts everything between your machines from end to end. There is no server.
-- A machine needs the password of the room to join. The password never crosses the network. After
+- A machine needs your murmur password to become yours. The password never crosses the network. After
   that, machines know each other by key.
 - What an agent does stays on its machine. Only you can look at it. See `murmur docs agents`.
 - It is not enough to be on your tailnet. Unknown machines and phones get nothing.
 - A room belongs to one trusted net, and machines take part only on that net. Each change of nets
-  needs the password of the room. See `murmur docs nets`.
+  needs your murmur password. See `murmur docs nets`.
 - murmur encrypts history, files and settings on the disk.
 
 ## What murmur does not protect
@@ -60,15 +60,17 @@ murmur pin remove
 murmur pin reset
 ```
 
-If you forgot the PIN, use `reset`. It asks for the password of the room. The first PIN needs this
+If you forgot the PIN, use `reset`. It asks for your murmur password. The first PIN needs this
 password too, to show that you set it and not a program.
 
 ### Password or PIN?
 
 | | What it is for | When you type it |
 |---|---|---|
-| Password | It lets a machine into the room as yours. It also shows other machines that a new PIN is really yours | When you add a machine, and when you open a machine to your others for the first time |
-| PIN | It proves that you decide, on a machine that is in the room already | When you decide something |
+| Password | It is for you, and the same for all rooms and machines. It shows that you are there | Once in each terminal and window after the computer starts, on a new machine, and each time for what cannot be undone |
+| PIN | It protects one room, also at an open screen and on your phone | When you decide something in that room |
+
+`murmur docs login` tells you more about the password, and why an agent cannot use your login.
 
 ## Starting agents on your machines
 
@@ -98,7 +100,7 @@ proof that you know them.
 | What you do | What you type |
 |---|---|
 | Allow it on the machine itself | The PIN |
-| Allow it from another machine, for the first time | The PIN, then the password of the room |
+| Allow it from another machine, for the first time | The PIN, then your murmur password |
 | Allow it again after the PIN changed, from another machine | The PIN, then the old PIN or the password |
 | Connect, start an agent, or say yes to a command | The PIN |
 | Take it back | Nothing |
@@ -108,7 +110,6 @@ proof that you know them.
 - If you have several rooms with a PIN on a machine, allow it in each of them within 10 minutes. A
   room that you make or enter later does not get the permission.
 - If you removed a machine and it came back, allow it again.
-- A machine that joined with an invitation does not know the password. Allow it there.
 - After an update from murmur 0.6 or older, no machine trusts the password that it has. Allow each
   machine on that machine itself, once. murmur tells you the command.
 
@@ -126,16 +127,15 @@ asked.
 ## When you lose a machine
 
 Somebody who has the machine can try to guess the password and a short PIN from its files. Thus
-remove the machine and change the password, on any other machine:
+remove the machine and change the password, on any other machine. This command does both:
 
 ```
-murmur machines remove laptop
-murmur room password
+murmur machines remove laptop --everywhere --stolen
 ```
 
-If your PIN does not work any more, somebody could have changed it with the lost machine. Then type the
-password of the room where murmur asks for the PIN. This works for these two commands and to leave the
-room. After that, set a new PIN with `murmur pin reset`.
+If your PIN does not work any more, somebody could have changed it with the lost machine. Then type your
+murmur password where murmur asks for the PIN. This works for this command, for `murmur password` and
+to leave the room. After that, set a new PIN with `murmur pin reset`.
 
 Do this at once, and change the PIN too. With the right PIN, a lost machine can open each machine
 where you allowed SSH, and start agents where you allowed that. A long PIN gives you more time.

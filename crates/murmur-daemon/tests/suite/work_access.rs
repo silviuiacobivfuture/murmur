@@ -119,11 +119,7 @@ async fn a_removed_machine_reads_no_more_even_if_it_waits() {
     let remove = async {
         tokio::time::sleep(Duration::from_millis(500)).await;
         let machine = "beta".parse().unwrap();
-        let mut client = unlocked(&a).await;
-        client
-            .request(&Request::RemoveMachine { machine })
-            .await
-            .unwrap();
+        a.ask(Request::RemoveMachine { machine }).await.unwrap();
         append(&path, "after it was removed");
     };
     let waiting = as_json(after("one@alpha", &start, 20_000));

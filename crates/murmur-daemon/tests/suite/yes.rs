@@ -26,8 +26,8 @@ fn change(password: &str, current: Option<&str>) -> Request {
     }
 }
 
-/// A change by the Human reaches the machines that are there. One that was made
-/// without the old password does not count for a yes from afar.
+/// A change by the Human reaches the machines that are there. Without the old password
+/// there is none, also not with the PIN.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_password_counts_where_the_old_one_was_shown() {
     let (a, _b) = with_pin().await;
@@ -43,14 +43,8 @@ async fn a_new_password_counts_where_the_old_one_was_shown() {
         }
     };
     tokio::time::timeout(PATIENCE, told).await.unwrap();
-    client
-        .request(&change("one more of them", None))
-        .await
-        .unwrap();
-    assert_eq!(
-        code(&mut client, say("one more of them")).await,
-        "proof.wrong_password"
-    );
+    let refused = code(&mut client, change("one more of them", None)).await;
+    assert_eq!(refused, "password.old_needed");
     client.request(&say("a new and long one")).await.unwrap();
 }
 
@@ -59,6 +53,7 @@ async fn a_new_password_counts_where_the_old_one_was_shown() {
 async fn a_machine_that_knows_no_password_is_opened_there() {
     let (a, mut b) = with_pin().await;
     b.stop().await;
+    b.as_own = true;
     raw::set(&b, "password_proven", &(0_u64, None::<Vec<u8>>));
     b.resume().await;
     a.until("beta is back", all_online(2)).await;

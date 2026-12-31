@@ -19,7 +19,7 @@ you (the Human)
 
 - **You are the Human.** Only you approve messages, change policies and add machines.
 - **A room** needs a lead and at least one worker. Then it is ready.
-- **A machine** joins with the password of the room.
+- **You** have one murmur password, for all your machines and rooms.
 - **An agent** has an address, such as `api@desk`: the agent api on the machine desk.
 - **A project** is only for tasks. You do not need Plane for messages.
 
@@ -50,7 +50,7 @@ The room is there. This machine is now its main machine.
 I want to add my laptop, so that agents on both machines can work together.
 
 1. Install murmur on the laptop.
-2. Choose Join when setup finds the room, and type its password.
+2. Choose "Log in with your murmur password", type it, and choose the rooms.
 
 ```
 murmur join home
@@ -140,8 +140,8 @@ murmur plugin install
 
 I want a new agent on another machine, so that I do not go there and type.
 
-1. Once for each machine, allow it with the first command. This needs the PIN and the password of
-   the room. On the machine itself, the PIN is enough.
+1. Once for each machine, allow it with the first command. This needs the PIN and your murmur
+   password. On the machine itself, the PIN is enough.
 2. Look for a folder with the second command.
 3. Start the agent with the third command. A window opens on that machine.
 
@@ -785,16 +785,15 @@ murmur room list
 murmur status --room client-work
 ```
 
-### Use the same password and PIN for new rooms
+### Use the same PIN for new rooms
 
-I want to type them once, so that a new room is quick to make.
+I want to type it once, so that a new room is quick to make.
 
 - Screen: Settings, "Defaults for new rooms".
 
 ```
-murmur defaults password
 murmur defaults pin
-murmur room new studio --default-password --default-pin
+murmur room new studio --default-pin
 ```
 
 ### Move an agent to another room
@@ -904,8 +903,8 @@ murmur ssh laptop
 murmur ssh laptop -- uptime
 ```
 
-The first command is necessary only once for each machine. It asks for the PIN and for the password
-of the room. If your own SSH setup works, you do not
+The first command is necessary only once for each machine. It asks for the PIN and for your murmur
+password. If your own SSH setup works, you do not
 need it.
 
 ### Change a machine without going to it
@@ -920,8 +919,8 @@ murmur hotkeys install --on desk
 murmur doctor --on desk
 ```
 
-The first command is necessary only once for each machine. It asks for the PIN and for the password
-of the room. It also lets you start agents and open a terminal there. If the machine is off, small changes wait: `murmur machines waiting`. Details:
+The first command is necessary only once for each machine. It asks for the PIN and for your murmur
+password. It also lets you start agents and open a terminal there. If the machine is off, small changes wait: `murmur machines waiting`. Details:
 `murmur docs afar`.
 
 ### Let my machines work on each other
@@ -970,16 +969,43 @@ murmur pin remove
 
 `reset` is for a PIN that you forgot.
 
-The password lets a machine in. The PIN proves that you decide.
+The password is for you and all rooms. The PIN protects one room.
 
 ### Remove a lost machine
 
 I want to lock out a stolen laptop, so that it gets nothing new.
 
 ```
-murmur machines remove laptop
-murmur room password
+murmur machines remove laptop --everywhere --stolen
 ```
+
+murmur asks for your password, and then for a new one.
+
+### Log in
+
+I want to type my password once, so that murmur knows me in this terminal.
+
+```
+murmur login
+murmur logout
+```
+
+The first command that needs you asks as well. A Claude in the same terminal is not logged in.
+Details: `murmur docs login`.
+
+### Change my password, or replace a forgotten one
+
+I want another password, so that nobody who knows the old one gets in.
+
+- Screen: "Rooms", open a room, "Password".
+
+```
+murmur password
+murmur password forgot
+murmur password stop
+```
+
+`forgot` needs no old password. The new one counts after 24 hours, and `stop` ends that on any machine.
 
 ## Updates and storage
 

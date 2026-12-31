@@ -94,7 +94,7 @@ async fn a_change_works_whatever_stamps_other_machines_sent() {
         let password = secret("completely new words");
         a.ask(Request::ChangePassword {
             password,
-            current: None,
+            current: Some(secret(PASSWORD)),
         })
         .await
         .unwrap();

@@ -1,66 +1,28 @@
 //! Serves local clients. Each is with one room at a time, and moves to
 //! another one if it asks for it, or if its Claude instance is there.
 
+mod seat;
+
 use std::sync::{Arc, atomic::Ordering};
 
-use murmur_client::{ClientError, Stream};
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, Secret, StartAsk};
-use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
+use murmur_client::ClientError;
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, StartAsk};
+use tokio::sync::broadcast::error::RecvError;
 
+pub(crate) use self::seat::{By, Visitor};
 use crate::{
     DaemonError, changes, contexts, control, dialogs,
     dispatch::instance,
     fleet,
-    guard::{self, Unlocked},
     handover::{Handed, next_request, wait},
     house::{House, Room},
     hub::Hub,
     inbox::{self, Pile},
     lines::Lines,
+    login,
     requests::{After, handle},
-    upkeep, web,
+    upkeep,
 };
-
-/// What is known about the client.
-pub(crate) struct By {
-    /// It showed the pass of this machine's page.
-    pub(crate) is_page: bool,
-    /// It showed the PIN, or is the page. In a room without a PIN nobody can show
-    /// that the Human asks, see `Author::Somebody`.
-    pub(crate) is_proven: bool,
-    /// It showed the PIN itself. The page alone is open to whoever holds the phone.
-    pub(crate) gave_pin: bool,
-    /// That PIN, to show it to another machine. See `human`.
-    pub(crate) pin: Option<Secret>,
-    /// See `Asked`.
-    pub(crate) reads: u16,
-}
-
-pub(crate) struct Visitor {
-    lines: Lines,
-    unlocked: Unlocked,
-    pin: Option<Secret>,
-    /// It showed the pass of this machine's page, whichever room it is with
-    /// now. What the Human accepts there counts for both sides of a role.
-    is_page: bool,
-    /// It said which room it means.
-    chose: bool,
-    /// Its place among those served at once.
-    _place: OwnedSemaphorePermit,
-}
-
-impl Visitor {
-    pub(crate) fn new(stream: Stream, place: OwnedSemaphorePermit) -> Self {
-        Self {
-            lines: Lines::new(stream),
-            unlocked: Unlocked::No,
-            pin: None,
-            is_page: false,
-            chose: false,
-            _place: place,
-        }
-    }
-}
 
 /// Serves a client in a room, as one of the tasks that end with it. `request`
 /// was read already, but is for this room.
@@ -106,7 +68,7 @@ async fn serve(
             Ok(None) => {}
             Ok(Some(other)) => {
                 // What it has shown counts only for the room it was in.
-                visitor.unlocked = Unlocked::No;
+                visitor.seat.lock();
                 if let Request::Select { .. } = request {
                     visitor.chose = true;
                     if visitor.lines.write(&Reply::Done).await.is_ok() {
@@ -150,41 +112,39 @@ async fn serve(
                 .await
                 .map(|()| None),
             Request::Unlock { pin } => {
-                let page = web::room(&house);
-                visitor.is_page |= page.hub.web.issued(&pin);
-                let given = pin.clone();
-                let reply = match guard::unlock_client(&house, hub, &page.hub, pin).await {
-                    Ok(shown) => {
-                        // The pass of the page is none.
-                        let is_pin = matches!(shown, Unlocked::With(_));
-                        visitor.pin = is_pin.then_some(given);
-                        visitor.unlocked = shown;
-                        Reply::Done
-                    }
-                    Err(error) => {
-                        visitor.unlocked = Unlocked::No;
-                        Reply::Failed(Failure::from(&error))
-                    }
+                let reply = match visitor.seat.unlock(&house, hub, pin).await {
+                    Ok(()) => Reply::Done,
+                    Err(error) => Reply::Failed(Failure::from(&error)),
+                };
+                lines.write(&reply).await.map(|()| None)
+            }
+            Request::Login(ask) if ask.is_here() => {
+                let answer = login::ask(&house, &mut visitor.seat.login, ask).await;
+                let reply = match answer {
+                    Ok(reply) => Reply::Login(reply),
+                    Err(error) => Reply::Failed(error.failure()),
                 };
                 lines.write(&reply).await.map(|()| None)
             }
             request => {
                 dialogs::end_with(hub, &request);
-                let by = By {
-                    is_page: visitor.is_page,
-                    is_proven: guard::is_proven(hub, &visitor.unlocked),
-                    gave_pin: guard::gave_pin(hub, &visitor.unlocked),
-                    pin: visitor.pin.clone(),
-                    reads: lines.reads,
-                };
                 let help = contexts::help::id_of(&request);
-                let result = match guard::check(hub, &visitor.unlocked, &request) {
+                let has_password = visitor.seat.has_password(&house, &request);
+                let result = match visitor.seat.check(&house, hub, &request) {
                     Ok(()) => {
+                        let by = visitor.seat.by(&house, hub, &request, lines.reads);
                         let done = handle(&house, &room, request, by);
                         contexts::help::attended(hub, lines, help, done).await
                     }
                     Err(error) => Err(error),
                 };
+                // What was typed for that shows the Human, also for what comes next.
+                let result = result.and_then(|answer| {
+                    if has_password {
+                        login::is_right(&house, &mut visitor.seat.login)?;
+                    }
+                    Ok(answer)
+                });
                 let (reply, after) = match result {
                     Ok(answer) => answer,
                     Err(error) => (Reply::Failed(error.failure()), After::Nothing),
@@ -198,7 +158,7 @@ async fn serve(
                     Then::Stay(next) => written.map(|()| next),
                     Then::Move(other) => {
                         if written.is_ok() {
-                            visitor.unlocked = Unlocked::No;
+                            visitor.seat.lock();
                             attend(&house, other, visitor, None);
                         }
                         return;

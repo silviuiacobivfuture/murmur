@@ -2,12 +2,13 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod apart;
 mod sealed;
 
 use std::{fs, path::Path};
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{LocalAsk, LocalReply, Reply, Request};
+use murmur_proto::{LocalAsk, LocalReply, LoginAsk, Reply, Request, Secret};
 use sealed::Home;
 
 /// As the daemon gets it from another machine once that one showed the PIN.
@@ -15,6 +16,11 @@ fn ask(socket: &Path, ask: LocalAsk) -> Result<LocalReply, String> {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {
         let mut client = Client::connect(socket).await.unwrap();
+        let login = LoginAsk::In {
+            password: Secret("correct horse battery".into()),
+            once: true,
+        };
+        client.request(&Request::Login(login)).await.unwrap();
         match client.request(&Request::Local(ask)).await {
             Ok(Reply::Local(reply)) => Ok(reply),
             Err(ClientError::Refused(failure)) => Err(failure.code),
@@ -25,6 +31,9 @@ fn ask(socket: &Path, ask: LocalAsk) -> Result<LocalReply, String> {
 
 #[test]
 fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
+    if !apart::is_outside() {
+        return;
+    }
     let home = Home::new();
     fs::write(home.path(".config/i3/config"), "").unwrap();
     let _daemon = home.daemon();

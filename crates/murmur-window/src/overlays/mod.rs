@@ -12,6 +12,7 @@ mod found;
 pub mod help;
 pub mod invite;
 pub mod limits;
+pub mod login;
 pub mod members;
 pub mod name;
 pub mod net;
@@ -61,6 +62,7 @@ pub enum Overlay {
     Net(net::NetEdit),
     Pair(pair::Pair),
     Pin(pin::PinPrompt),
+    LogIn(login::LogIn),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
@@ -96,6 +98,7 @@ impl Overlay {
         matches!(
             self,
             Self::Pin(_)
+                | Self::LogIn(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -112,6 +115,7 @@ impl Overlay {
             | Self::Confirm(_)
             | Self::Pair(_)
             | Self::Pin(_)
+            | Self::LogIn(_)
             | Self::Default(_)
             | Self::Name(_)
             | Self::Rename(_)
@@ -149,6 +153,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        Overlay::LogIn(login) if close => login.cancelled(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>
@@ -248,6 +253,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
+        Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),

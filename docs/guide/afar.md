@@ -27,7 +27,7 @@ murmur machines allow off --on desk
 
 - Without `on` or `off`, the command shows what is open on each machine.
 - `on` says what it opens. Then it asks where new agents can start, and for the PIN.
-- For another machine, it also asks for the password of the room. You type both only once, also with
+- For another machine, it also asks for your murmur password. You type both only once, also with
   `--on-all`.
 - `--on-all` tells you the result for each machine. If one is off, murmur names it. Run the command
   again when it is back.
@@ -79,7 +79,6 @@ The first command shows all settings in one list. To look needs the PIN, but not
 | `murmur hotkeys remove --on desk` | Takes the hotkeys out |
 | `murmur storage keep --files 20GB --on desk` | Changes how much the machine keeps |
 | `murmur router always --on desk` | Changes when `murmur tell` asks you |
-| `murmur defaults password --on desk` | Sets the default password for new rooms |
 | `murmur defaults pin --on desk` | Sets the default PIN for new rooms |
 | `murmur room new shop --on desk` | Creates a room there |
 | `murmur room rename shop store --on desk` | Gives a room there another name |
@@ -90,8 +89,8 @@ The first command shows all settings in one list. To look needs the PIN, but not
 | `murmur plane connect --on desk` | Gives the key of Plane to that machine |
 | `murmur doctor --on desk` | Looks for problems |
 
-Nobody can see a default password or PIN again, also not from afar. If one is set already, murmur
-asks for the password of the room before it replaces it.
+Nobody can see a default PIN again, also not from afar. If one is set already, murmur asks for your
+murmur password before it replaces it.
 
 You can bring a machine only into a room that is yours. For the room of another Human, use
 `murmur invite` and `murmur accept`.
@@ -140,7 +139,7 @@ If murmur starts again before the machine is back, run the command for the chang
 
 - **The page:** `murmur web enable`, `murmur web disable`, `murmur web pair` and `murmur web revoke`
   work from each of your machines.
-- **The PIN and the password** of a room count for all machines in it.
+- **The PIN** of a room counts for all machines in it, and **your password** for all your machines.
 - **Names and updates:** `murmur machines rename` and `murmur update --machine`.
 
 ## What needs somebody at the machine

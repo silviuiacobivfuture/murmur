@@ -6,10 +6,10 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Activity, Event, Item, Reply, Request, Status};
+use murmur_proto::{Activity, Event, Item, LoginAsk, Reply, Request, Status};
 use tokio::{sync::Notify, task::JoinHandle};
 
-use super::RETRY;
+use super::{RETRY, windows};
 
 pub(super) enum News {
     Activity(Box<Activity>),
@@ -87,6 +87,10 @@ pub(super) async fn connect(room: &str) -> Result<Client, ClientError> {
     if !room.is_empty() {
         let room = room.to_owned();
         client.request(&Request::Select { room }).await?;
+    }
+    if let Some(key) = windows::key() {
+        let ask = Request::Login(LoginAsk::Use { key });
+        client.request(&ask).await?;
     }
     Ok(client)
 }

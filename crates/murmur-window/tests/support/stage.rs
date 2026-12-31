@@ -82,6 +82,7 @@ impl Stage {
             preferences: Some(folder.path().join("window.json")),
             downloads: "/home/dev/Downloads".into(),
             hotkeys: vec![("Super+Alt+Shift+C".into(), "Share what you copied")],
+            key: Default::default(),
         };
         let wishes = Arc::new(Mutex::new(Wishes::default()));
         let noted = wishes.clone();

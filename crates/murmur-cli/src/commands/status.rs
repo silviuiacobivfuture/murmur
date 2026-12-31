@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, permits,
-    questions, requests, rooms, setup, tasks, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, password,
+    permits, questions, requests, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -34,7 +34,7 @@ fn show(env: &mut Env, status: &Status) -> Outcome {
         (Some(_), Some(_)) => overview::view(&look, status),
         (Some(_), None) => view(&look, status),
     };
-    env.print(&text)?;
+    env.print(&(password::news(&look, status) + &text))?;
     Ok(exit::OK)
 }
 

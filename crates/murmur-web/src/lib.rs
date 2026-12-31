@@ -64,3 +64,4 @@ pub use phones::{Given, Phone, PhoneStore, Phones};
 pub use server::{Config, PairCode, Server};
 pub use signature::PhoneKey;
 pub use signpost::Signpost;
+pub use unlocked::CLOSED;

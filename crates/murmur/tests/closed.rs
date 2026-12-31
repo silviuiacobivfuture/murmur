@@ -10,6 +10,7 @@ mod lead;
 mod steps;
 
 mod address;
+mod apart;
 
 use std::{
     fs,
@@ -141,6 +142,12 @@ impl Desk {
         String::from_utf8(output.stdout).unwrap()
     }
 
+    /// What only the Human can do, as a script of theirs does it.
+    fn human(&self, arguments: &[&str]) -> String {
+        let arguments = [arguments, &["--password-stdin"]].concat();
+        self.ok(&arguments, "correct horse battery\n")
+    }
+
     fn command_of(&self, claude: &Process, arguments: &[&str]) -> Command {
         let mut command = self.command(arguments);
         command.env("CLAUDE_PID", claude.0.id().to_string());
@@ -244,13 +251,16 @@ fn install_tailscale(home: &Path, status: &str) {
 
 #[test]
 fn one_that_is_killed_at_work_is_closed_and_its_messages_wait_for_it() {
+    if !apart::is_outside() {
+        return;
+    }
     let desk = Desk::new();
     let mut claude = desk.agent();
     // Not waited for, as in a terminal that does not look after its processes.
     claude.0.kill().unwrap();
     desk.until("offline");
 
-    let sent = desk.ok(&["send", "builder@desk", "Is it done?"], "");
+    let sent = desk.human(&["send", "builder@desk", "Is it done?"]);
     assert!(sent.contains("opened again"), "{sent}");
     assert!(!sent.contains("wak") && !sent.contains("woken"), "{sent}");
     let history = desk.ok(&["history"], "");

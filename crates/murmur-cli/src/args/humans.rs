@@ -15,7 +15,7 @@ pub struct Invite {
     /// Make an invitation useless that nobody has used yet
     #[arg(long)]
     pub cancel: bool,
-    /// Read the room password from the first line of standard input
+    /// Read your murmur password from the first line of standard input
     #[arg(long)]
     pub password_stdin: bool,
     #[command(flatten)]

@@ -2,21 +2,25 @@
 //! request has a line, or this does not compile. `tests/rules.rs` holds a copy
 //! in words, so nobody loosens a line without noticing.
 
+mod machines;
+
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply, LocalAsk,
-    Passage, PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
-    UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
+    Request, RoomAsk, RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk,
 };
 
-/// What a client has to show first, in a room that has a PIN.
+/// What a client has to show first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Needs {
     /// Anybody may ask, agents and hooks too.
     Nothing,
     /// Its handler checks a password, a PIN or a code in it, or the connection.
     Proof,
-    /// The PIN, or the page. It is the Human's.
-    Pin,
+    /// The Human is logged in where the client is, or it is the page. If the room has a
+    /// PIN, that too.
+    Login,
+    /// The password of murmur each time. It takes something away for good.
+    Password,
     /// It loosens something, or would. Only by a yes to a request, see
     /// `Change`. Until then nothing changes, whoever asks.
     Human,
@@ -30,7 +34,7 @@ pub struct Rule {
     /// what only concerns this machine it says `Passes`.
     pub passage: Passage,
     /// It manages the room itself. The page may ask for it only if the page has
-    /// a PIN, or is open on the machine that serves it.
+    /// a LOGIN, or is open on the machine that serves it.
     pub manages: bool,
 }
 
@@ -43,7 +47,7 @@ const fn rule(needs: Needs) -> Rule {
 }
 
 const OPEN: Rule = rule(Needs::Nothing);
-const PIN: Rule = rule(Needs::Pin);
+const LOGIN: Rule = rule(Needs::Login);
 const HUMAN: Rule = rule(Needs::Human);
 
 impl Rule {
@@ -116,49 +120,51 @@ impl Request {
             | Self::Unlock { .. }
             // Only the page may ask.
             | Self::PhonePasses { .. } => rule(Needs::Proof),
-            Self::ChangePassword { .. } | Self::Leave => PIN.manages(),
+            // Its handler wants the one of now.
+            Self::ChangePassword { .. } => rule(Needs::Proof).manages(),
+            Self::Leave => LOGIN.manages(),
 
             Self::Send {
                 from: Sender::User, ..
-            } => PIN.waits(),
+            } => LOGIN.waits(),
             Self::Send { .. } => OPEN.waits(),
             // Saying no is always possible. A note is a message in the Human's
             // name, also when it goes with a no.
             // That note waits, and the no does not.
             Self::Decide { allow, note, .. } => match (allow, note.trim().is_empty()) {
-                (true, _) => PIN.waits(),
-                (false, false) => PIN,
+                (true, _) => LOGIN.waits(),
+                (false, false) => LOGIN,
                 (false, true) => OPEN,
             },
             Self::AnswerDialog { reply, .. } => match reply {
                 DialogReply::Allow(false) => OPEN,
-                _ => PIN.waits(),
+                _ => LOGIN.waits(),
             },
             Self::AnswerRole { allow: false, .. } => OPEN,
             Self::AnswerRole { .. } | Self::AskRole { .. } | Self::RestartAgent { .. } => {
-                PIN.refused()
+                LOGIN.refused()
             }
             // They can hold secrets, or say much about the Human.
-            Self::Work(_) | Self::Block(_) | Self::Machine(_) => PIN.refused(),
+            Self::Work(_) | Self::Block(_) | Self::Machine(_) => LOGIN.refused(),
 
             Self::DismissAgent { .. }
             | Self::Update { .. }
             | Self::RenameMachine { .. }
-            | Self::RemoveMachine { .. }
             | Self::SetLimits { .. }
             | Self::SetFileLimits { .. }
             | Self::SetPopups { .. }
             | Self::Invite { .. }
             | Self::CancelInvitation { .. }
             | Self::NameHuman { .. }
-            | Self::RemoveHuman { .. }
             | Self::SetWeb { .. }
             | Self::PairPhone
             | Self::RevokePhone { .. }
             | Self::CancelRole { .. }
             | Self::SetMainOrder { .. }
             | Self::WaitForLead
-            | Self::AllowStart { .. } => PIN,
+            | Self::AllowStart { .. } => LOGIN,
+
+            Self::RemoveMachine { .. } | Self::RemoveHuman { .. } => rule(Needs::Password),
 
             Self::SetPolicy { .. } => HUMAN,
             Self::SetLead { .. } | Self::StartLead { .. } => HUMAN.refused(),
@@ -181,6 +187,7 @@ impl Request {
             Self::Ssh(ask) => ask.rule(),
             Self::Control(ask) => ask.rule(),
             Self::Local(ask) => ask.rule(),
+            Self::Login(ask) => ask.rule(),
         }
     }
 }
@@ -204,7 +211,7 @@ impl ChangeAsk {
             Self::Ask { .. } | Self::Preview { .. } | Self::Answer { allow: false, .. } => OPEN,
             // The yes itself. The daemon also refuses it without a PIN in the
             // room, if the outcome loosens something.
-            Self::Answer { allow: true, .. } => PIN,
+            Self::Answer { allow: true, .. } => LOGIN,
         }
     }
 }
@@ -215,7 +222,7 @@ impl TaskAsk {
             Self::List { .. } | Self::Show { .. } | Self::Refresh | Self::Flow { .. } => OPEN,
             Self::Act {
                 from: Sender::User, ..
-            } => PIN.waits(),
+            } => LOGIN.waits(),
             // What an agent may do to a task is in `TaskAct::allowed`.
             Self::Act { .. } => OPEN.waits(),
         }
@@ -225,7 +232,7 @@ impl TaskAsk {
 impl PlaneAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::Check { .. } | Self::Connect { .. } | Self::Disconnect | Self::Projects => PIN,
+            Self::Check { .. } | Self::Connect { .. } | Self::Disconnect | Self::Projects => LOGIN,
         }
     }
 }
@@ -233,10 +240,10 @@ impl PlaneAsk {
 impl ArrangeAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::RenameRoom { .. } => PIN.manages(),
-            Self::RenameAgent { .. } => PIN.waits(),
+            Self::RenameRoom { .. } => LOGIN.manages(),
+            Self::RenameAgent { .. } => LOGIN.waits(),
             // It names Claudes that never had to do with murmur.
-            Self::RemoveConversation { .. } | Self::FindClaudes | Self::MoveAgent { .. } => PIN,
+            Self::RemoveConversation { .. } | Self::FindClaudes | Self::MoveAgent { .. } => LOGIN,
             // Only what a list shows.
             Self::SetGuide { .. } => OPEN,
         }
@@ -257,7 +264,7 @@ impl RouteAsk {
         match self {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
-            Self::Set { .. } => PIN,
+            Self::Set { .. } => LOGIN,
         }
     }
 }
@@ -291,7 +298,7 @@ impl ContextAsk {
             | Self::Share { .. }
             | Self::Subagents { .. }
             // It costs something, and can read a folder.
-            | Self::Help(_) => PIN,
+            | Self::Help(_) => LOGIN,
         }
     }
 }
@@ -299,7 +306,7 @@ impl ContextAsk {
 impl AppAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::Set { .. } => PIN,
+            Self::Set { .. } => LOGIN,
         }
     }
 }
@@ -308,7 +315,7 @@ impl SubagentAsk {
     fn rule(&self) -> Rule {
         match self {
             // As a message of the Human to the agent.
-            Self::Tell { .. } => PIN.waits(),
+            Self::Tell { .. } => LOGIN.waits(),
             Self::Take { .. } | Self::Stop { .. } => OPEN,
         }
     }
@@ -327,7 +334,7 @@ impl StartAsk {
             | Self::Again { .. }
             | Self::Show { .. }
             | Self::Stop { .. }
-            | Self::Answer { .. } => PIN.refused(),
+            | Self::Answer { .. } => LOGIN.refused(),
             // It starts nothing.
             Self::Wish { .. } => OPEN.refused(),
             // By programs that murmur started, which know no PIN. All they can get is
@@ -335,65 +342,6 @@ impl StartAsk {
             Self::Desktop { .. } | Self::Opened { .. } | Self::Take { .. } | Self::Ran { .. } => {
                 OPEN
             }
-        }
-    }
-}
-
-impl SshAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Look { .. } | Self::Result { .. } => OPEN.refused(),
-            // It only takes something away.
-            Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
-            // The other machine wants to see the PIN as well.
-            Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
-        }
-    }
-}
-
-impl ControlAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // As what machines tell about themselves. Only what the Human began can stay.
-            Self::Look { .. } | Self::Keep { .. } => PIN.refused(),
-            // The other machine wants to see the PIN as well.
-            Self::Do { .. } | Self::Bring { .. } | Self::Allow { allowed: true, .. } => {
-                PIN.refused().manages()
-            }
-            Self::Permit { allowed: true, .. } => PIN.refused().manages(),
-            Self::Allow { allowed: false, .. } | Self::Permit { allowed: false, .. } => {
-                OPEN.refused()
-            }
-            Self::Permits => PIN,
-            // It opens nothing.
-            Self::NotNow => OPEN,
-            Self::Waiting => OPEN,
-            Self::TakeBack { .. } => PIN,
-        }
-    }
-}
-
-impl LocalAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Look | Self::Check => OPEN,
-            Self::Cursor { .. }
-            | Self::Terminal { .. }
-            | Self::InstallKeys { .. }
-            | Self::RemoveKeys
-            | Self::TestKeys { .. }
-            | Self::Repair
-            | Self::Restart
-            | Self::Rollback => PIN.manages(),
-        }
-    }
-}
-
-impl UpdateAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Answer { .. } | Self::Look { .. } => PIN,
-            Self::Check => OPEN,
         }
     }
 }

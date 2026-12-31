@@ -19,7 +19,7 @@ use crate::{
 
 const COLUMN: f32 = 420.0;
 pub const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
-    run `murmur setup`. It finds this room and asks for its password.";
+    run `murmur setup`. It finds this machine and asks for your murmur password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {

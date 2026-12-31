@@ -61,7 +61,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "You decide for each machine if your other machines may change its settings. For this one you did not say yes.",
         &[
             "Run `murmur machines allow on --on laptop`, with the name of the machine.",
-            "The first time, murmur asks for the PIN and for the password of the room.",
+            "The first time, murmur asks for the PIN and for your murmur password.",
         ],
     ),
     entry(
@@ -89,8 +89,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "control.password_needed",
-        "That machine has a default password or PIN already. The old one must not travel, so the password of the room shows that it is you.",
-        &["Run the command again in a terminal, and type the password of the room."],
+        "That machine has a default password or PIN already. The old one must not travel, so your murmur password shows that it is you.",
+        &["Run the command again in a terminal, and type your murmur password."],
     ),
     entry(
         "control.silent",

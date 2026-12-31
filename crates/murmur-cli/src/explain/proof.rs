@@ -21,7 +21,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "proof.only_there",
-        "Your first yes for a machine needs the password of the room, if you say it from another machine. Nobody typed the password on that machine yet, so it cannot check one. This is so after an update from murmur 0.6 or older, or if it joined with an invitation.",
+        "Your first yes for a machine needs your murmur password, if you say it from another machine. Nobody typed the password on that machine yet, so it cannot check one. This is so after an update from murmur 0.6 or older, or if it joined with an invitation.",
         &[
             "Go to that machine. For SSH, run `murmur ssh laptop --allow` there, with its own name.",
             "To start agents there, run `murmur agents allow-start on` on that machine.",
@@ -32,7 +32,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "proof.password",
         "This is your first yes for that machine from another one. A machine that somebody took can change the PIN for all your machines. It does not know the password, so the password shows that it is you.",
         &[
-            "Run the command again in a terminal, and type the password of the room when murmur asks.",
+            "Run the command again in a terminal, and type your murmur password when murmur asks.",
             "Or say yes on that machine itself. The PIN is enough there.",
         ],
     ),
@@ -40,7 +40,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "proof.paused",
         "The PIN of the room is not the one that you had when you said yes for that machine. Somebody with one of your machines could have changed it.",
         &[
-            "Say yes again with `murmur ssh laptop --allow` or `murmur agents allow-start on --on laptop`. Give the old PIN or the password of the room.",
+            "Say yes again with `murmur ssh laptop --allow` or `murmur agents allow-start on --on laptop`. Give the old PIN or your murmur password.",
             "If you know neither, run the same command on that machine itself.",
             "If you did not change the PIN, remove the machine that you lost with `murmur machines remove`.",
         ],
@@ -57,7 +57,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "proof.wrong_password",
         "A machine compares the password with the one that somebody proved on it. It was another one.",
         &[
-            "Try again with the password of the room.",
+            "Try again with your murmur password.",
             "If you changed the password while that machine was away, try the one of before.",
             "Or say yes on that machine itself. The PIN is enough there.",
         ],

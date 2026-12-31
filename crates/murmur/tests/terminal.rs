@@ -139,7 +139,7 @@ fn setup_reads_a_password_when_its_input_is_the_controlling_terminal() {
     let (shown, code) = typed(
         home,
         setup,
-        "New room password=correct horse battery<enter>\n\
+        "New murmur password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>",
     );
     assert_eq!(code, 0, "{shown}");
@@ -174,10 +174,9 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
          What would you like?=<down><down><enter>\n\
          Name of the new room=<enter>\n\
          Machine name=<ctrl-u>tower<enter>\n\
-         New room password=correct horse battery<enter>\n\
+         New murmur password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>\n\
          Set a PIN now?=<enter>\n\
-         Keep this password as the default=y\n\
          Add murmur to Claude Code?=n";
     // Then the list of what is left: skip the machines, and stop at the agents.
     let list = "\nWhat do you want to do?=<down><enter>\nWhat do you want to do?=<esc>";
@@ -185,7 +184,6 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
     assert_eq!(code, 0, "{shown}");
     for part in [
         "Step 5 of 5",
-        "Kept as the default",
         "murmur is ready",
         "Set up your room",
         "No agent is in the room.",

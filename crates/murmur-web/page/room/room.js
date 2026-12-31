@@ -77,7 +77,7 @@ function pinLines(isSet) {
   const isTheirs = guest();
   const change = (purpose, name, about, why = null) => [purpose, name, about, 'LOCK', blocked() || why];
   const changes = [change('change', 'Change the PIN', 'You type the PIN of now first.'), change('remove', 'Remove the PIN', 'You type it once more.'),
-    change('forgot', 'Forgot the PIN', 'The password of the room sets a new one.', isTheirs && 'Only the owner of a room knows its password')];
+    change('forgot', 'Forgot the PIN', 'Your murmur password sets a new one.', isTheirs && 'Only the owner of a room knows its password')];
   return [
     stateLine('PIN', mark, isSet
       ? menuButton('pin-change', 'Change or remove the PIN', 'Change', changes, null, (purpose) => edit(purpose)(), null, true)
@@ -86,7 +86,7 @@ function pinLines(isSet) {
     !isSet && isTheirs && note(`Only on ${thisMachine()}: run \`murmur pin set\` there. With the PIN, a lost phone could bring machines into this room in your name.`),
   ];
 }
-// The password of the room, on one line.
+// The murmur password, on one line.
 const passwordLines = (reason) => [
   stateLine('Password', badge('CHECK', 'Set', 'plain'), button('Change', () => openRooms('roomEdit', 'password'), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' })),
   !guest() && reason && reason !== blocked() && note(`${reason}.`),
@@ -98,7 +98,7 @@ const whatIsThis = () => block({ key: 'what' },
     note('Approvals are only for messages between your agents. More freedom needs your PIN, and you see first what would pass.')]);
 // What each is for and when it is typed, in the words of the guide. Said only here.
 const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.',
-  'The password lets a machine into the room as yours. You type it when you add a machine.'];
+  'Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.'];
 const PIN_AWAY = 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.';
 const PIN_HOME = 'This page asks for it once before you change who has access, storage limits or the main machine. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.';
 

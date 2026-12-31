@@ -16,7 +16,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Start here",
         &[
-            "setup", "join", "accept", "docs", "fix", "doctor", "explain",
+            "setup", "login", "logout", "password", "join", "accept", "docs", "fix", "doctor",
+            "explain",
         ],
     ),
     (

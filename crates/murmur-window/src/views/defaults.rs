@@ -1,5 +1,5 @@
-//! The password and the PIN that new rooms of this machine can begin with, as
-//! part of the settings. Nobody can read them, only use them.
+//! The PIN that new rooms of this machine can begin with, as part of the settings. Nobody
+//! can read it, only use it.
 
 use eframe::egui::{Align, Layout, Ui};
 
@@ -22,8 +22,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             return;
         }
     };
-    one(app, ui, Kept::Password, now.password);
     one(app, ui, Kept::Pin, now.pin);
+    // Until 0.6. It counts for nothing now, and can only go.
+    if now.password {
+        one(app, ui, Kept::Password, true);
+    }
 }
 
 fn one(app: &mut App, ui: &mut Ui, kept: Kept, is_set: bool) {
@@ -32,9 +35,10 @@ fn one(app: &mut App, ui: &mut Ui, kept: Kept, is_set: bool) {
     let mut wanted = None;
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
-            let changes: &[_] = match is_set {
-                true => &[PinChange::Remove, PinChange::Change],
-                false => &[PinChange::Set],
+            let changes: &[_] = match (is_set, kept) {
+                (true, Kept::Password) => &[PinChange::Remove],
+                (true, Kept::Pin) => &[PinChange::Remove, PinChange::Change],
+                (false, _) => &[PinChange::Set],
             };
             for change in changes {
                 let word = word(*change);

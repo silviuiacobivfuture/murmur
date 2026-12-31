@@ -1,0 +1,144 @@
+//! Opens murmur's window, and keeps it logged in from one time to the next: the key that
+//! the daemon gave to a window is held here in memory, and handed to the next one through
+//! a pipe. No file has it, and no command shows it.
+//!
+//! Others only ask for a window to open, which an agent may do as well. It appears on the
+//! screen of the Human.
+
+use std::{
+    io::{BufRead, BufReader, Write},
+    path::PathBuf,
+    process::{Command, Stdio},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use murmur_client::{ClientError, Lines, Listener};
+use murmur_proto::Secret;
+use tokio::time::{sleep, timeout};
+
+/// The window reads its key from standard input, and writes a new one to its output.
+pub const HELD: &str = "--held";
+
+static KEY: Mutex<Option<Secret>> = Mutex::new(None);
+/// Whether this process is the one that keeps it.
+static KEEPS: AtomicBool = AtomicBool::new(false);
+const PATIENCE: Duration = Duration::from_secs(2);
+const RETRY: Duration = Duration::from_secs(5);
+/// What others may ask for.
+const KNOWN: [&str; 6] = ["ui", "--toggle", "--notify", "--at", "middle", "edge"];
+
+pub(super) fn key() -> Option<Secret> {
+    KEY.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+fn address() -> PathBuf {
+    let socket = murmur_client::default_path();
+    let name = socket.file_stem().unwrap_or_default().to_string_lossy();
+    socket.with_file_name(format!("{name}-desktop"))
+}
+
+/// Opens a window with the key, if this process keeps it.
+pub(super) fn open(arguments: &[&str]) -> bool {
+    if !KEEPS.load(Ordering::Relaxed) {
+        return false;
+    }
+    let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
+    let started = Command::new(program)
+        .args(arguments)
+        .arg(HELD)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn();
+    let Ok(mut process) = started else {
+        return false;
+    };
+    if let Some(mut input) = process.stdin.take() {
+        let key = key().map_or(String::new(), |key| key.0);
+        // Without it the window asks for the password.
+        let _ = writeln!(input, "{key}");
+    }
+    let output = process.stdout.take();
+    std::thread::spawn(move || {
+        let lines = output
+            .into_iter()
+            .flat_map(|out| BufReader::new(out).lines());
+        for line in lines.map_while(Result::ok).filter(|line| is_key(line)) {
+            *KEY.lock().unwrap_or_else(PoisonError::into_inner) = Some(Secret(line));
+        }
+        process.wait()
+    });
+    true
+}
+
+/// As the daemon makes them.
+fn is_key(line: &str) -> bool {
+    line.len() == 64 && line.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Asks the companion of this desktop for a window. `false` if none answers.
+pub async fn ask(arguments: &[&str]) -> bool {
+    let asked = async {
+        let mut lines = Lines::new(murmur_client::connect(&address()).await?);
+        lines.write(&arguments).await?;
+        lines.read::<bool>().await
+    };
+    matches!(timeout(PATIENCE, asked).await, Ok(Ok(Some(true))))
+}
+
+/// Opens windows for others, as long as this process runs.
+pub(super) async fn keep() {
+    KEEPS.store(true, Ordering::Relaxed);
+    loop {
+        if let Ok(listener) = Listener::bind(&address()).await {
+            let _ = serve(listener).await;
+        }
+        sleep(RETRY).await;
+    }
+}
+
+async fn serve(mut listener: Listener) -> Result<(), ClientError> {
+    loop {
+        let mut lines = Lines::new(listener.accept().await?);
+        let Ok(Ok(Some(asked))) = timeout(PATIENCE, lines.read::<Vec<String>>()).await else {
+            continue;
+        };
+        let asked: Vec<_> = asked.iter().map(String::as_str).collect();
+        let is_known = asked.first() == Some(&"ui") && asked.iter().all(|one| KNOWN.contains(one));
+        let is_open = is_known && open(&asked);
+        let _ = timeout(PATIENCE, lines.write(&is_open)).await;
+    }
+}
+
+/// What a window that was opened here is logged in with.
+pub fn held() -> murmur_window::Key {
+    let mut line = String::new();
+    let read = std::io::stdin().read_line(&mut line);
+    let key = read.is_ok().then(|| line.trim().to_owned());
+    let key = key.filter(|key| is_key(key)).map(Secret);
+    murmur_window::Key::new(key, |key| {
+        let mut output = std::io::stdout();
+        // If the companion is gone, the next window asks for the password.
+        let _ = writeln!(output, "{}", key.0).and_then(|()| output.flush());
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_key_is_taken_from_what_a_window_says() {
+        assert!(is_key(&"a0".repeat(32)));
+        assert!(!is_key("murmur: warning"));
+        assert!(!is_key(&"zz".repeat(32)));
+    }
+
+    #[test]
+    fn no_window_with_a_key_opens_outside_the_companion() {
+        assert!(!open(&["ui"]));
+    }
+}

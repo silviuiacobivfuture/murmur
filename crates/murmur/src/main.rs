@@ -16,6 +16,7 @@ mod typed;
 mod uninstall;
 mod update;
 mod welcome;
+mod window;
 
 use std::{
     io::Write,
@@ -174,8 +175,9 @@ fn extras() -> Vec<Extra> {
                         .conflicts_with_all(["page", "toggle"])
                         .help("Open the window in the middle or at the right edge, from now on"),
                 )
+                .arg(flag("held").hide(true))
                 .arg(on_error),
-            window,
+            window::run,
         ),
         extra(hotkeys::command(), hotkeys::run),
         extra(settings::command(), settings::run),
@@ -290,51 +292,6 @@ async fn version(matches: ArgMatches) -> Outcome {
         env.print(&format!("murmur {version}"))
     };
     shown.map(|()| exit::OK).map_err(|error| failure(&error))
-}
-
-async fn window(matches: ArgMatches) -> Outcome {
-    let clicked = matches.get_flag("notify");
-    if matches.get_flag("page") || !murmur_window::is_possible() {
-        return page::open(&mut Env::real(), !clicked).await;
-    }
-    let wish = if matches.get_flag("toggle") {
-        murmur_window::Wish::Toggle
-    } else {
-        murmur_window::Wish::Show
-    };
-    let home = std::env::home_dir().unwrap_or_default();
-    let options = murmur_window::Options {
-        socket: murmur_client::default_path(),
-        preferences: Some(murmur_cli::data_folder().join("window.json")),
-        downloads: home.join("Downloads"),
-        hotkeys: hotkeys::for_window(),
-    };
-    let wish = match matches.get_one::<String>("at").map(String::as_str) {
-        None => wish,
-        Some(at) => {
-            let at = match at {
-                "middle" => murmur_window::At::Middle,
-                _ => murmur_window::At::Edge,
-            };
-            murmur_window::remember(at, &options).map_err(|error| failure(&error))?;
-            if murmur_window::i3_is_running() {
-                Env::real().note("Saved, but i3 decides itself where the window is.");
-            }
-            murmur_window::Wish::Anew
-        }
-    };
-    match murmur_window::run(options, wish) {
-        Ok(_) => Ok(exit::OK),
-        // Such as without a graphics driver. The page needs only a browser.
-        Err(murmur_window::WindowError::Open(why)) => {
-            let mut env = Env::real();
-            env.note(&format!(
-                "The window could not be opened ({why}). Opening murmur's page instead."
-            ));
-            page::open(&mut env, !clicked).await
-        }
-        Err(error) => Err(failure(&error)),
-    }
 }
 
 fn plugin_command() -> Command {

@@ -96,7 +96,7 @@ impl Diagnostic for ControlError {
             Self::OtherRoom(_) => "each room with a PIN has to agree to changes from afar",
             Self::Away(_) => "murmur keeps only harmless changes until a machine is back",
             Self::PasswordNeeded(_) => {
-                "only the password of the room shows that you may replace it from afar"
+                "only your murmur password shows that you may replace it from afar"
             }
             Self::NotYourRoom(_) => "you do not know its password, so you cannot show it",
             Self::ChooseRoom(_) => "each room has its own PIN",
@@ -128,7 +128,7 @@ impl Diagnostic for ControlError {
             Self::NotOffered => "do it on that machine itself",
             Self::NoPin => "run `murmur pin set`",
             Self::Away(_) => "switch it on, then try again",
-            Self::PasswordNeeded(_) => "give the password of the room as well",
+            Self::PasswordNeeded(_) => "give your murmur password as well",
             Self::NotYourRoom(_) => {
                 "run `murmur invite` here, and `murmur accept` on the other machine"
             }

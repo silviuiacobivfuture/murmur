@@ -7,7 +7,7 @@ use crate::{
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, pin},
+    overlays::{Overlay, invite::Invite, login, pin},
     people,
     views::cards,
 };
@@ -44,12 +44,16 @@ impl App {
         let secret = matches!(
             request,
             Request::Unlock { .. }
+                | Request::Login(_)
                 | Request::SetPin { .. }
                 | Request::ResetPin { .. }
                 | Request::ChangeNets { .. }
                 | Request::Invite { .. }
                 | Request::AcceptInvitation { .. }
-                | Request::CreateRoom { .. }
+                | Request::CreateRoom {
+                    password: Some(_),
+                    ..
+                }
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
                 | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
@@ -127,6 +131,13 @@ impl App {
                     pin::hold(&mut self.overlay, room, action, request);
                 }
             }
+            Err(failure) if control::NEEDS_LOGIN.contains(&failure.code.as_str()) => {
+                let held = repeat.map(|request| (room.clone(), action.clone(), request));
+                if held.is_none() {
+                    self.refused(room.as_deref(), &action, failure.clone());
+                }
+                login::hold(&mut self.overlay, held, &failure.code);
+            }
             Err(failure)
                 if failure.code == control::NEEDS_PIN
                     && room.is_none()
@@ -151,6 +162,11 @@ impl App {
                     pair.answered(Err(failure));
                 }
                 return;
+            }
+            Action::LogIn => {
+                if let Some(Overlay::LogIn(open)) = &mut self.overlay {
+                    return open.refused(failure);
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::of(&mut self.overlay, room) {
@@ -236,6 +252,13 @@ impl App {
                     pair.answered(Ok(reply));
                 }
                 return;
+            }
+            Action::LogIn => {
+                self.model.logins += 1;
+                match self.overlay.take() {
+                    Some(Overlay::LogIn(open)) => open.accepted(self),
+                    other => self.overlay = other,
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::take(&mut self.overlay, room.as_deref()) {

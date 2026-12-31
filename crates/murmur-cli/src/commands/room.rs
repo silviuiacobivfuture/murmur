@@ -4,15 +4,21 @@ use std::net::SocketAddr;
 
 use murmur_client::ClientError;
 use murmur_core::{Label, NameCheck, Named, check_name};
-use murmur_proto::{Failure, FoundRoom, Reply, Request, Secret};
+use murmur_proto::{Failure, FoundRoom, Reply, Request, RoomState, RoomThere, Secret};
 
-use super::{NO_ROOM, Outcome, finish, there, welcome};
+use super::{NO_ROOM, Outcome, changes, finish, login, there, welcome};
 use crate::{
-    CliError, Env, args, daemon::Daemon, env::machine_name, prompt::Offer, talk::or_interrupted,
+    CliError, Env, args,
+    daemon::{Daemon, PASSWORD},
+    env::machine_name,
+    prompt::Offer,
+    talk::or_interrupted,
     text::clean,
 };
 
 const TRIES: usize = 3;
+const NOT_IN: &str = "This machine is one of yours, but came into no other room. `murmur join` shows \
+                      the rooms of your machines, and `murmur room new` creates one.";
 
 /// A room, with every machine it can be joined through.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,16 +46,55 @@ pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
             return Err(CliError::Declined);
         }
     }
-    let choice = find(
-        env,
-        &mut daemon,
-        args.room.as_deref(),
-        args.through.as_deref(),
-    )
-    .await?;
+    let (room, through) = (args.room.as_deref(), args.through.as_deref());
+    if let Some(is_in) = own(env, &mut daemon, (room, through), &args.entry).await? {
+        let status = daemon.status().await?;
+        return match (is_in, &status.room) {
+            (true, Some(_)) => welcome::show(env, status),
+            _ => finish(env, &Reply::Done, NOT_IN),
+        };
+    }
+    let choice = find(env, &mut daemon, room, through).await?;
     enter(env, &mut daemon, &choice, &args.entry, is_another).await?;
     let status = daemon.status().await?;
     welcome::show(env, status)
+}
+
+/// Gets into rooms of the Human's own machines, after one login. `None` if there are no
+/// such machines, or they are too old for it. Else whether this one is in a room then, or
+/// will be.
+pub async fn own(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    (room, through): (Option<&str>, Option<&str>),
+    entry: &args::Entry,
+) -> Result<Option<bool>, CliError> {
+    let has_password = daemon.login_info().await?.has_password;
+    let mut password = None;
+    if has_password {
+        let is_there = |one: &RoomThere| {
+            one.state != RoomState::Here && room.is_none_or(|name| one.name.as_str() == name)
+        };
+        if !login::list(daemon).await?.iter().any(is_there) {
+            return Ok(None);
+        }
+    } else {
+        let Some(way) = login::find(env, daemon, through).await? else {
+            return Ok(None);
+        };
+        let done = login::become_own(env, daemon, &way, entry.machine.as_deref()).await;
+        password = match done {
+            Ok(password) => Some(password),
+            // An address says nothing about how old the murmur there is.
+            Err(error) if changes::code(&error) == "login.nobody_there" => return Ok(None),
+            Err(error) => return Err(error),
+        };
+    }
+    let password = match password {
+        Some(password) => password,
+        None => super::password::typed(env, PASSWORD)?,
+    };
+    Ok(Some(login::rooms(env, daemon, &password, room).await? > 0))
 }
 
 /// Reads an address, which may leave out the usual port.

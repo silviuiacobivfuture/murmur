@@ -1,4 +1,4 @@
-//! Changes a trusted net. Each change needs the room password, which is held
+//! Changes a trusted net. Each change needs the murmur password, which is held
 //! only while this is open.
 
 use eframe::egui::{Key, Ui};
@@ -145,7 +145,7 @@ impl NetEdit {
             let field = Field::new("net name", "Name, such as home").show(ui, &mut self.name);
             focus_once(&mut self.focused, &field);
         }
-        let field = Field::new(("pin", "room"), "Room password").secret();
+        let field = Field::new(("pin", "room"), "Murmur password").secret();
         let field = field.show(ui, &mut self.password);
         focus_once(&mut self.focused, &field);
         if let Some(failure) = &self.failure {
@@ -155,7 +155,7 @@ impl NetEdit {
         let missing = match &change {
             _ if self.waiting => Some("Working on it"),
             Err(reason) => Some(reason.as_str()),
-            Ok(_) if self.password.is_empty() => Some("Enter the room password first"),
+            Ok(_) if self.password.is_empty() => Some("Enter your murmur password first"),
             Ok(_) => None,
         };
         if self.waiting {

@@ -1,0 +1,165 @@
+//! What a local client has shown, in the room that it is with.
+
+use murmur_client::{Stream, process_of};
+use murmur_proto::{Needs, Request, Secret};
+use tokio::sync::OwnedSemaphorePermit;
+
+use crate::{
+    DaemonError,
+    guard::{self, Shown, Unlocked},
+    house::House,
+    hub::Hub,
+    lines::Lines,
+    login::{self, Seat as Login, Typed},
+    web,
+};
+
+/// What is known about the client.
+pub(crate) struct By {
+    /// It showed the pass of this machine's page.
+    pub(crate) is_page: bool,
+    /// It showed the PIN, or is the page. In a room without a PIN: the Human is logged in
+    /// there. Else see `Author::Somebody`.
+    pub(crate) is_proven: bool,
+    /// It showed the PIN itself. The page alone is open to whoever holds the phone.
+    pub(crate) gave_pin: bool,
+    /// That PIN, to show it to another machine. See `human`.
+    pub(crate) pin: Option<Secret>,
+    /// The Human is logged in where it is. Never the page.
+    pub(crate) is_in: bool,
+    /// It is a Claude, or below one.
+    pub(crate) is_agent: bool,
+    /// See `Asked`.
+    pub(crate) reads: u16,
+}
+
+pub(crate) struct Visitor {
+    pub(super) lines: Lines,
+    pub(super) seat: Seat,
+    /// It said which room it means.
+    pub(super) chose: bool,
+    /// Its place among those served at once.
+    _place: OwnedSemaphorePermit,
+}
+
+impl Visitor {
+    pub(crate) fn new(stream: Stream, place: OwnedSemaphorePermit) -> Self {
+        let login = Login::new(process_of(&stream));
+        Self {
+            lines: Lines::new(stream),
+            seat: Seat {
+                login,
+                unlocked: Unlocked::No,
+                pin: None,
+                is_page: false,
+            },
+            chose: false,
+            _place: place,
+        }
+    }
+}
+
+pub(crate) struct Seat {
+    pub(super) login: Login,
+    unlocked: Unlocked,
+    pin: Option<Secret>,
+    /// It showed the pass of this machine's page, whichever room it is with
+    /// now. What the Human accepts there counts for both sides of a role.
+    is_page: bool,
+}
+
+impl Seat {
+    /// What it has shown for a room counts for no other one.
+    pub(super) fn lock(&mut self) {
+        self.unlocked = Unlocked::No;
+        self.pin = None;
+        self.login.forget_typed();
+    }
+
+    /// With the PIN of the room, the password of murmur, or the pass of the page.
+    pub(super) async fn unlock(
+        &mut self,
+        house: &House,
+        hub: &Hub,
+        typed: Secret,
+    ) -> Result<(), DaemonError> {
+        self.lock();
+        let page = web::room(house);
+        if let Some(pass) = typed.0.strip_prefix(murmur_web::CLOSED)
+            && page.hub.web.issued(&Secret(pass.to_owned()))
+        {
+            self.is_page = true;
+            return Ok(());
+        }
+        self.is_page |= page.hub.web.issued(&typed);
+        match guard::unlock_client(house, hub, &page.hub, typed.clone()).await? {
+            Shown::Page { is_here: true } => self.unlocked = Unlocked::Page,
+            Shown::Page { is_here: false } => {}
+            Shown::Password => login::typed(house, hub, &mut self.login, Typed::Password)?,
+            Shown::Pin(stored) => {
+                if stored.1.is_some() {
+                    // The page is no place where the Human logs in.
+                    if !self.is_page {
+                        let was = Typed::Pin(stored.clone(), typed.clone());
+                        login::typed(house, hub, &mut self.login, was)?;
+                    }
+                    self.pin = Some(typed);
+                }
+                self.unlocked = Unlocked::With(stored);
+            }
+        }
+        Ok(())
+    }
+
+    /// See `login::came_with`.
+    pub(super) fn has_password(&mut self, house: &House, request: &Request) -> bool {
+        !self.is_page && login::came_with(house, &mut self.login, request)
+    }
+
+    /// Whether it may ask for this.
+    pub(super) fn check(
+        &mut self,
+        house: &House,
+        hub: &Hub,
+        request: &Request,
+    ) -> Result<(), DaemonError> {
+        // The Human paired the phone of the page, which counts as a login in every room.
+        if !self.is_page {
+            if login::check(house, hub, &mut self.login, request)? {
+                return Ok(());
+            }
+            if !guard::gave_pin(hub, &self.unlocked)
+                && let Some((stored, typed)) = login::remembered(house, hub, &mut self.login)
+            {
+                self.unlocked = Unlocked::With(stored);
+                self.pin = Some(typed);
+            }
+        }
+        guard::check(hub, &self.unlocked, request)
+    }
+
+    pub(super) fn by(&mut self, house: &House, hub: &Hub, request: &Request, reads: u16) -> By {
+        // On some systems it takes a moment to see where a client sits, and hooks come often.
+        let looks = self.login.is_known() || needs_author(request);
+        let is_shown = guard::is_proven(hub, &self.unlocked);
+        By {
+            is_page: self.is_page,
+            is_proven: is_shown || (looks && login::is_proven(house, hub, &mut self.login)),
+            gave_pin: guard::gave_pin(hub, &self.unlocked),
+            pin: self.pin.clone(),
+            is_in: looks && !self.is_page && self.login.is_in(house),
+            is_agent: looks && self.login.is_agent(house),
+            reads,
+        }
+    }
+}
+
+/// Whether it matters for this request that the Human asks.
+fn needs_author(request: &Request) -> bool {
+    let is_open = request.rule().needs == Needs::Nothing;
+    let is_asked = matches!(
+        request,
+        Request::Room(_) | Request::Change(_) | Request::Context(_) | Request::Login(_)
+    );
+    !is_open || is_asked
+}

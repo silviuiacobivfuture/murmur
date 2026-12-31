@@ -104,6 +104,13 @@ impl Thief {
         }
     }
 
+    /// Replaces the password in the group of the machines, which has nothing else to forge.
+    pub async fn replaces_password(&mut self, password: &str) {
+        let bytes = Verifier::create(password).unwrap().to_bytes().to_vec();
+        let changed = now() + 1000;
+        say(&mut self.send, &PeerMessage::Verifier { changed, bytes }).await;
+    }
+
     /// Writes into the log of the room.
     pub async fn writes(&mut self, machine: &Machine, to: &Machine, events: &[Event]) {
         let after = self.versions.seen(Raw::id_of(machine));

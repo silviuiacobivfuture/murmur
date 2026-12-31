@@ -11,7 +11,7 @@ const SEEN_BY_OTHERS = [
 ];
 const PRIVATE = [
   'What you copy and paste, and conversations that they take no part in.',
-  'Your other rooms, your PIN and the room password.',
+  'Your other rooms, your PIN and your murmur password.',
   'Approvals, settings, restarts and updates of your own machines and agents. Only you decide about those.',
 ];
 

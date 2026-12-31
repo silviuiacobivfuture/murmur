@@ -58,6 +58,7 @@ pub struct State {
     pub work: work::Work,
     /// What new rooms can begin with.
     pub defaults: defaults::Kept,
+    pub login: guard::Login,
     /// How often a task was given back.
     pub rounds: u8,
     /// Who gets a message without an address.
@@ -231,6 +232,9 @@ impl State {
             // Noted before it waited.
             Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
+        }
+        if let Some(reply) = self.login.answer(request) {
+            return reply;
         }
         if let Request::Unlock { pin } = request {
             *unlocked = self.pin.as_ref() == Some(&pin.0);

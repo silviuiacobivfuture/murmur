@@ -31,7 +31,7 @@ macro_rules! page {
 }
 
 /// Other words with one page.
-const ALSO: [(&str, &str); 2] = [("room", "rooms"), ("lead", "work")];
+const ALSO: [(&str, &str); 3] = [("room", "rooms"), ("lead", "work"), ("password", "login")];
 
 /// In the order to read them.
 pub const PAGES: &[Page] = &[
@@ -70,6 +70,10 @@ pub const PAGES: &[Page] = &[
     page!("main", "Which machine serves the page, and who stands in"),
     page!("afar", "See and set one machine from another one"),
     page!("ssh", "Open your other machines, and commands for agents"),
+    page!(
+        "login",
+        "Your password, when murmur asks for it, a forgotten one"
+    ),
     page!("security", "What is protected, the PIN, a lost machine"),
     page!("upkeep", "Updates, storage, and how to remove murmur"),
     page!("trouble", "What to do when something does not work"),

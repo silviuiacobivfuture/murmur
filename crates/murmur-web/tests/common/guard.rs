@@ -25,6 +25,11 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
             *unlocked = is_first;
             Reply::Done
         }
+        // It only says that this is the page.
+        Request::Unlock { pin } if pin.0.strip_prefix(murmur_web::CLOSED) == Some(PASS) => {
+            *unlocked = false;
+            Reply::Done
+        }
         Request::Unlock { pin } => {
             *unlocked = is_pin(&Some(pin.clone()));
             match *unlocked {

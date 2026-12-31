@@ -8,6 +8,7 @@ mod control;
 mod humans;
 mod keys;
 mod local;
+mod login;
 mod machines;
 mod names;
 mod nets;
@@ -62,6 +63,7 @@ pub fn all() -> Vec<Explanation> {
         humans::ENTRIES,
         keys::ENTRIES,
         local::ENTRIES,
+        login::ENTRIES,
         machines::ENTRIES,
         names::ENTRIES,
         nets::ENTRIES,

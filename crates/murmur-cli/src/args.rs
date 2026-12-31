@@ -5,6 +5,7 @@ mod aside;
 mod context;
 mod groups;
 mod humans;
+mod login;
 mod machines;
 mod on;
 mod plane;
@@ -23,6 +24,7 @@ pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
 pub use humans::*;
+pub use login::*;
 pub use machines::*;
 pub use on::On;
 pub use plane::*;
@@ -49,6 +51,10 @@ pub struct Cli {
     /// Use this room, if this machine is in several
     #[arg(long = "room", id = "in_room", global = true, value_name = "NAME")]
     pub in_room: Option<String>,
+    /// For scripts: read your murmur password from the first line of standard input, and
+    /// the PIN of the room from the second one if it has a PIN
+    #[arg(long, global = true, hide_short_help = true)]
+    pub password_stdin: bool,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -57,7 +63,17 @@ pub struct Cli {
 pub enum Command {
     /// Set up this machine: create a room or join one
     Setup(Setup),
-    /// Join a room that another machine created
+    /// Log in: once in each terminal, after the computer starts
+    #[command(after_help = LOGIN)]
+    Login(Login),
+    /// Log out, here or everywhere on this machine
+    Logout(Logout),
+    /// Change your murmur password, or choose another one if you forgot it
+    Password {
+        #[command(subcommand)]
+        command: Option<Password>,
+    },
+    /// Bring this machine into a room of your other machines
     Join(Join),
     /// Leave the room and delete its data from this machine
     Leave(Leave),
@@ -73,7 +89,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Context>,
     },
-    /// Keep a password and a PIN that new rooms on this machine can take
+    /// Keep a PIN that new rooms on this machine can take
     Defaults {
         #[command(flatten)]
         on: On,
@@ -247,7 +263,7 @@ pub struct Entry {
     /// This machine's name in the room [default: its tailnet name]
     #[arg(long, value_name = "NAME")]
     pub machine: Option<String>,
-    /// Read the room password from the first line of standard input
+    /// Read your murmur password from the first line of standard input
     #[arg(long)]
     pub password_stdin: bool,
 }

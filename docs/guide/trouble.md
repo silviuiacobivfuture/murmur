@@ -80,7 +80,7 @@ through, and nothing else. After an update, you may have to do this again.
 This happens when setup created a room on both computers. `murmur fix` tells you when a computer is
 alone in its room. Keep one room, here with the name `home`. On the computer that is not in it:
 
-1. Run `murmur join home` and type the password of `home`.
+1. Run `murmur join home` and type the murmur password of the other machine.
 2. If you do not need the other room any more, here `spare`, run `murmur --room spare leave`.
    **This deletes the history of that room on this machine.**
 

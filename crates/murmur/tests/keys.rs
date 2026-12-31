@@ -3,6 +3,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod apart;
 mod sealed;
 
 use std::fs;
@@ -62,6 +63,9 @@ fn a_test_says_which_keys_arrive_and_does_nothing_else() {
 
 #[test]
 fn each_press_says_what_it_did() {
+    if !apart::is_outside() {
+        return;
+    }
     let mut home = Home::new();
     let Some(_screen) = home.screen(1100) else {
         return;
@@ -84,7 +88,7 @@ fn each_press_says_what_it_did() {
     assert!(notice.contains("No other machine is online"), "{notice}");
     assert!(!notice.contains("secret"), "{notice}");
 
-    home.ok(&["config", "set", "notifications", "off"]);
+    home.human(&["config", "set", "notifications", "off"]);
     home.ok(&["copy", "--notify"]);
     home.ok(&["paste", "--notify"]);
     assert_eq!(home.notices(), "");

@@ -121,7 +121,7 @@ impl Manage {
             }
             Self::AddClaude(name) => format!("Added {name}"),
             Self::Create(room) => {
-                format!("The room {room} is there. Other machines join it with its password")
+                format!("The room {room} is there. Your other machines join it with `murmur join`")
             }
             Self::Join => match reply {
                 Reply::Status(murmur_proto::Status {
@@ -129,7 +129,7 @@ impl Manage {
                 }) => format!("This machine is in the room {name} now"),
                 _ => "This machine joined the room".into(),
             },
-            Self::Password => "The password is changed. Machines in the room stay in it".into(),
+            Self::Password => "Your murmur password is changed, for all your machines".into(),
             Self::Leave(room) => format!("This machine left {room}"),
             Self::Rename { from, to, late } => match late {
                 Some(machine) => {
@@ -177,7 +177,7 @@ impl Kept {
     /// What it is good for, wherever one is chosen.
     pub fn about(self) -> &'static str {
         match self {
-            Self::Password => "It lets a machine into the room as yours.",
+            Self::Password => "It counts for nothing now. Your murmur password took its place.",
             Self::Pin => "It proves that it is you who decides, and not an agent.",
         }
     }

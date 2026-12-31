@@ -144,7 +144,7 @@ has(overlay(), 'it says room.name_taken');
 assert.equal(run('state.overlay.name'), 'work');
 
 // Without defaults it says so, and a PIN can be typed for it.
-has(overlay(), 'No default password is set. You can set one in the settings.', 'No default PIN is set', 'Without one, nothing can pass without asking you');
+has(overlay(), 'No default PIN is set. You can set one in the settings.', 'Without one, nothing can pass without asking you');
 run("Object.assign(state.overlay, { password: 'long enough 1', repeated: 'long enough 1' })");
 byId(overlay(), 'PIN-new').onclick();
 has(overlay(), 'New PIN again');
@@ -157,14 +157,16 @@ assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: 'lon
 assert.ok(!JSON.stringify(plain(run('({ ...state.overlay, sent: null })'))).includes('1234'));
 await settled();
 
-// With defaults nothing has to be typed, and nothing of them is known here.
+// With a murmur password and a default PIN nothing has to be typed.
 Object.assign(defaults, { password: true, pin: true });
+show({ login: { has_password: true } });
 run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'work'");
 await settled();
 hasNot(overlay(), 'New password', 'New PIN');
 press(overlay(), 'Create');
 assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: null, pin: 'default' });
 await settled();
+show({ login: { has_password: true } });
 byId(overlay(), 'PIN-none').onclick();
 press(overlay(), 'Create');
 assert.equal(last('create').pin, 'none');
@@ -173,14 +175,15 @@ await settled();
 // The defaults themselves: set, changed and removed, always typed anew.
 run("closeOverlay(); openView('Settings')");
 await settled();
-has(draw('defaultsSettings()'), 'Change the default password', 'Remove the default PIN');
-run("openOverlay(lazy.made.defaultEdit('password', 'Change'))");
-assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'Enter the default password until now');
-run("Object.assign(state.overlay, { current: 'the old one 1', fresh: 'short', repeated: 'short' })");
-assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'At least 10 characters');
-run("Object.assign(state.overlay, { fresh: 'the new one 1', repeated: 'the new one 1' })");
+has(draw('defaultsSettings()'), 'Remove the default password', 'Change the default PIN', 'Remove the default PIN');
+hasNot(draw('defaultsSettings()'), 'Change the default password');
+run("openOverlay(lazy.made.defaultEdit('pin', 'Change'))");
+assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'Enter the default PIN until now');
+run("Object.assign(state.overlay, { current: 'the old one 1', fresh: 'the new one 1', repeated: 'the new one 2' })");
+assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'The two new PINs differ');
+run("state.overlay.repeated = 'the new one 1'");
 press(overlay(), 'Change ');
-assert.deepEqual(last('asks/defaults'), { ask: 'password', new: 'the new one 1', current: 'the old one 1' });
+assert.deepEqual(last('asks/defaults'), { ask: 'pin', new: 'the new one 1', current: 'the old one 1' });
 assert.ok(!JSON.stringify(plain(run('({ ...state.overlay, sent: null })'))).includes('one 1'));
 await settled();
 run("openOverlay(lazy.made.defaultEdit('pin', 'Remove')); state.overlay.current = '1234'");
@@ -189,7 +192,7 @@ assert.deepEqual(asked.filter(([path, body]) => path === 'asks/defaults' && body
 await settled();
 defaults.password = false;
 await run('loadDefaults()');
-has(draw('defaultsSettings()'), 'Not set', 'Set the default password');
+hasNot(draw('defaultsSettings()'), 'the default password');
 run("closeOverlay(); openView('Rooms')");
 
 // Which Claudes take part: the one that leads is added first.
@@ -250,8 +253,8 @@ press(view, 'Change or remove the PIN');
 assert.deepEqual(plain(run('state.menu.options')).map(([, name]) => name), ['Change the PIN', 'Remove the PIN', 'Forgot the PIN']);
 // A forgotten PIN is replaced with the password of the room.
 run("state.menu.choose('forgot')");
-has(overlay(), 'The room password replaces the PIN');
-assert.equal(buttonIn(overlay(), 'Set new PIN').attributes['data-tip'], 'Enter the room password first');
+has(overlay(), 'Your murmur password replaces the PIN that you forgot');
+assert.equal(buttonIn(overlay(), 'Set new PIN').attributes['data-tip'], 'Enter your murmur password first');
 run("Object.assign(state.overlay, { password: 'the password', fresh: '1234', repeated: '1234' })");
 press(overlay(), 'Set new PIN');
 assert.deepEqual(last('pin'), { current: null, new: '1234', password: 'the password', forgot: true });

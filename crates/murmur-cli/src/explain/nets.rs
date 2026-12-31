@@ -59,7 +59,7 @@ pub const ENTRIES: &[Explanation] = &[
     entry("net.unknown", "No trusted net has this name.", &[LIST]),
     entry(
         "room.password_needs_terminal",
-        "Changes to the trusted nets need the room password, typed by the Human. murmur never takes it from an option, a pipe or Claude Code, because an agent could use those too.",
+        "Changes to the trusted nets need your murmur password. murmur asks for it on a terminal, never in Claude Code.",
         &[
             "Run the command yourself in a terminal, outside Claude Code and without --json.",
             "Or use the settings in the window or on the page.",

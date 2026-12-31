@@ -42,6 +42,7 @@ mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
+mod login;
 mod machine;
 mod main_role;
 mod news;
@@ -51,6 +52,7 @@ mod nets;
 mod old_clients;
 mod old_data;
 #[cfg(unix)]
+mod own;
 mod page_room;
 mod phones;
 mod projects;

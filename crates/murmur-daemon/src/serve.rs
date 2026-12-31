@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, FindClaude, FindTools, Network, Program, Starter, Timing,
+    DaemonError, FindClaude, FindPlace, FindTools, Network, Program, Starter, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -55,6 +55,8 @@ pub struct Config {
     pub version: String,
     /// Looks for a new version. `None` where nobody can.
     pub news: Option<Checker>,
+    /// Says where a client sits. `None` asks the system, as always except in tests.
+    pub find_place: Option<FindPlace>,
     /// Does what only the program around the daemon can do. `None` where it is alone.
     pub program: Option<Program>,
 }

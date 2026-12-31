@@ -84,8 +84,8 @@ impl Asker {
 /// How a new room is protected. What is left out is asked for.
 #[derive(Debug, Clone, Copy, Default, Args)]
 pub struct Protection {
-    /// Give a new room your default password, see `murmur defaults`
-    #[arg(long, conflicts_with = "password_stdin")]
+    /// Until 0.6 a room had its own password. Your murmur password counts now
+    #[arg(long, hide = true, conflicts_with = "password_stdin")]
     pub default_password: bool,
     /// Give a new room your default PIN, see `murmur defaults`
     #[arg(long, conflicts_with = "no_pin")]
@@ -241,9 +241,10 @@ pub enum Room {
         #[command(flatten)]
         on: On,
     },
-    /// Change the password that new machines need
+    /// Until 0.6 each room had one. `murmur password` changes the one for all
+    #[command(hide = true)]
     Password {
-        /// Read the new password from the first line of standard input
+        /// Read the password of now from standard input, and the new one from the line below
         #[arg(long)]
         password_stdin: bool,
     },
@@ -254,7 +255,8 @@ pub enum Room {
 pub enum Defaults {
     /// Show which of them are set
     Show,
-    /// Set or change the password that new rooms can take
+    /// Remove the default password, which counts for nothing since 0.7
+    #[command(hide = true)]
     Password {
         /// Remove it instead
         #[arg(long)]
