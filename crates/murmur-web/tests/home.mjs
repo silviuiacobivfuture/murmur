@@ -319,7 +319,7 @@ for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'],
   context.old = old;
   assert.ok(run('find({ purpose: "go", query: old })').some(({ view }) => view === now), old);
 }
-assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Agents,Messages,Clipboard,Settings');
+assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Rooms,Agents,Messages,Clipboard,Settings');
 assert.equal(run("tabOf('Transfers') + tabOf('Work')"), 'ClipboardAgents');
 
 // So do places that they remembered: in the same tab at once, otherwise as what

@@ -23,47 +23,46 @@ use crate::{
 /// Of those that do not go on, for each project.
 const MAX_STUCK: usize = 5;
 
+/// Between the agents of the room, as lines of a card.
 pub fn approvals(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
-    kit::card(ui, |ui| {
-        let about = now.approval.map_or(
-            "Not set: each agent's own setting counts.",
-            look::explain_policy,
+    let about = now.approval.map_or(
+        "Not set: each agent's own setting counts.",
+        look::explain_policy,
+    );
+    setting(ui, "Approvals", about, |ui| {
+        let name = "Approvals between the agents of this room";
+        let none = ("Not set", "Each agent's own setting counts.");
+        approval_menu(
+            app,
+            ui,
+            (name, SELECT),
+            now.approval,
+            none,
+            ApprovalOf::Room,
         );
-        setting(ui, "Between agents", about, |ui| {
-            let name = "Approvals between the agents of this room";
-            let none = ("Not set", "Each agent's own setting counts.");
-            approval_menu(
-                app,
-                ui,
-                (name, SELECT),
-                now.approval,
-                none,
-                ApprovalOf::Room,
-            );
-        });
-        let late = now.agents.iter().filter(|one| !one.counts);
-        let late: Vec<_> = late.filter(|_| now.approval.is_some()).collect();
-        if !late.is_empty() {
-            kit::text(
-                ui,
-                "It does not count yet for:",
-                theme::medium(theme::BODY),
-                None,
-            );
-            for one in late {
-                include(app, ui, &one.agent);
-            }
-            kit::note(
-                ui,
-                "They came after you decided. Until you include them, their own setting counts.",
-            );
+    });
+    let late = now.agents.iter().filter(|one| !one.counts);
+    let late: Vec<_> = late.filter(|_| now.approval.is_some()).collect();
+    if !late.is_empty() {
+        kit::text(
+            ui,
+            "It does not count yet for:",
+            theme::medium(theme::BODY),
+            None,
+        );
+        for one in late {
+            include(app, ui, &one.agent);
         }
         kit::note(
             ui,
-            "This is only for messages between your agents. More freedom needs your PIN, and you \
-             see first what would pass.",
+            "They came after you decided. Until you include them, their own setting counts.",
         );
-    });
+    }
+    kit::note(
+        ui,
+        "This is only for messages between your agents. More freedom needs your PIN, and you \
+         see first what would pass.",
+    );
 }
 
 fn include(app: &mut App, ui: &mut Ui, agent: &murmur_core::Address) {

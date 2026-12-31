@@ -73,11 +73,11 @@ pub fn all(shots: &Shots) {
             first.unwrap().scroll_to_me();
             save(&mut one, "room-agents");
             for (title, name) in [
-                ("What it is for", "about"),
-                ("Approvals", "approvals"),
+                ("Overview", "overview"),
                 ("Tasks and projects", "tasks"),
                 ("People and machines", "people"),
-                ("Password and PIN", "safety"),
+                ("What it is for", "about"),
+                ("New leads", "leads"),
                 ("Name and leaving", "name"),
             ] {
                 one.reach(title);
@@ -89,6 +89,7 @@ pub fn all(shots: &Shots) {
             one.reach("Change the password");
             save(&mut one, "password");
             one.key(Key::Escape);
+            one.reach("What it is for");
             one.reach("Edit Rules");
             save(&mut one, "room-edit");
             one.key(Key::Escape);

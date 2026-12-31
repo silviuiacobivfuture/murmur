@@ -11,8 +11,8 @@ use super::{
 };
 
 const LIST: Key = Key::Num1;
-const OTHER: Key = Key::Num2;
-const SETTINGS: Key = Key::Num5;
+const OTHER: Key = Key::Num3;
+const SETTINGS: Key = Key::Num6;
 
 struct Series<'a> {
     shots: &'a Shots,

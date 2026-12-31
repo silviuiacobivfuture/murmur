@@ -57,7 +57,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
         return;
     }
     match verdict.because {
-        Line::Room => app.open_section(ui.ctx(), "approvals"),
+        Line::Room => app.open_section(ui.ctx(), "state"),
         Line::Agent | Line::Kept => app.open_about(to),
         _ => app.go(View::Settings),
     }

@@ -90,7 +90,7 @@ impl Binding {
     /// The keys that work with or without those of one letter.
     pub fn shown(&self, letters: bool) -> impl Iterator<Item = &'static str> {
         let all = self.presses.split(' ');
-        all.filter(move |press| letters || !is_letter(press) && *press != "1–5")
+        all.filter(move |press| letters || !is_letter(press) && *press != "1–6")
     }
 }
 

@@ -28,7 +28,12 @@ const PARTS: [Part<'_>; 5] = [
 ];
 
 const fn part(id: &'static str, glyph: &'static str, title: &'static str) -> Part<'static> {
-    Part { id, glyph, title }
+    Part {
+        id,
+        glyph,
+        title,
+        folded: None,
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

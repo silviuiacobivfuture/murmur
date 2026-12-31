@@ -72,7 +72,7 @@ agent. Below the list of agents, `murmur agents` shows the subagents of each:
 ```
 Subagents of api@desk
 KIND     ID        STATE      FOR  TASK                 NOW
-Explore  a3f09b1c  ● working  4m   Find the login code  Read: session.rs
+Explore  a3f09b1c  ● working  4m   Find the login code  Read: login.rs
 Plan     a77c02de  ✓ done     9m   Plan the new table   The plan has three steps…
 ```
 

@@ -75,7 +75,7 @@ function failedText(action) {
   }
 }
 
-const PIN_DONE = { set: 'PIN set', change: 'PIN changed', remove: 'PIN removed' };
+const PIN_DONE = { set: 'PIN set', change: 'PIN changed', forgot: 'PIN changed', remove: 'PIN removed' };
 
 function doneText(action, reply) {
   const { change } = action;

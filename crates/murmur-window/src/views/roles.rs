@@ -102,6 +102,14 @@ pub fn main(app: &mut App, ui: &mut Ui, status: &Status) {
     order(app, ui, status);
 }
 
+/// Said while the following is not shown.
+pub fn leads_in_short(status: &Status) -> String {
+    let on = status.roles.lead_on.as_ref();
+    on.map_or("Not known yet".into(), |on| {
+        format!("Start on {}", on.machine)
+    })
+}
+
 /// Where new leads start, and whether that is allowed here.
 pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::card(ui, |ui| {

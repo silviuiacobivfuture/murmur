@@ -94,8 +94,7 @@ fn claudes_are_added_and_the_one_that_leads_comes_first() {
     state.status.lead = None;
     state.status.settings.lacks = vec![murmur_proto::Lack::Lead];
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Rooms");
-    stage.reach("Open home, yours");
+    stage.room("home");
     shows(
         &stage,
         &["Not ready", "It needs a lead, which splits up the work"],
@@ -145,12 +144,8 @@ fn a_found_room_is_joined_with_its_password() {
 #[test]
 fn a_room_is_renamed_in_place_and_left_after_a_question() {
     let mut stage = managing(None);
-    stage.view("Rooms");
-    stage.reach("Open home, yours");
-    shows(
-        &stage,
-        &["People and machines", "Password and PIN", "Storage"],
-    );
+    stage.room("home");
+    shows(&stage, &["Overview", "People and machines", "Storage"]);
     stage.reach("Edit Name");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("barn");
@@ -176,8 +171,7 @@ fn leaving_alone_needs_the_name_because_everything_is_lost() {
     let mut state = support::people::shared();
     state.status.machines.truncate(1);
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Rooms");
-    stage.reach("Open home, yours");
+    stage.room("home");
     stage.reach("Leave this room");
     shows(&stage, &["all of it is lost"]);
     assert!(!enabled(&stage, "Leave the room"));
@@ -275,7 +269,6 @@ fn a_text_is_put_back_at_once() {
 fn a_template_says_what_it_replaces_and_is_used_after_a_yes() {
     let mut stage = managing(None);
     stage.room("home");
-    stage.reach("What it is for");
     stage.pick("Use a template", "build");
     shows(
         &stage,

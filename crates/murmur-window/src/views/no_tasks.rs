@@ -27,7 +27,7 @@ pub fn not_ready(app: &mut App, ui: &mut Ui, status: &Status) {
             ),
         );
         if ui.add(Button::new("Open the room")).clicked() {
-            app.open_section(ui.ctx(), "ready");
+            app.open_section(ui.ctx(), "state");
         }
     });
 }

@@ -55,7 +55,7 @@ pub fn all(shots: &Shots) {
         stage.write("re");
         save(&mut stage, "dialog-finder");
         stage.key(Key::Escape);
-        stage.ctrl(Key::Num5);
+        stage.ctrl(Key::Num6);
         press(&mut stage, "Receive policy for docs@desk: Inbox");
         save(&mut stage, "dialog-menu");
         stage.key(Key::Escape);

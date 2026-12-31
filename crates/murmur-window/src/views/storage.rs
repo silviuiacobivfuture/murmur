@@ -10,6 +10,15 @@ use crate::{
     text, theme,
 };
 
+/// Said while it is not shown.
+pub fn in_short(app: &App) -> String {
+    match app.loaded.storage() {
+        Some(Ok(used)) => format!("{} used", text::size(used.bytes + used.received)),
+        Some(Err(_)) => "Not known".into(),
+        None => "Asking".into(),
+    }
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let used = match app.loaded.storage() {
         Some(Ok(used)) => *used,
@@ -52,7 +61,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     kit::divider(ui);
     let (free, all) = (text::size(used.disk_free), text::size(used.disk_total));
     fact(app, ui, "Disk", &format!("{free} free of {all}"), "", None);
-    kit::note(ui, "The last 8 days and open messages are always kept.");
+    kit::note(
+        ui,
+        format!(
+            "The last 8 days and open messages are always kept. This is about {} only. To change \
+             another machine, open murmur there.",
+            app.this_machine_name()
+        ),
+    );
 }
 
 fn kept(limits: &Limits) -> String {

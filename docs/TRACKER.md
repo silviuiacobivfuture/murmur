@@ -222,6 +222,7 @@ Asked on 2026-12-26.
 | 190 | A more mature way of work | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The facts name the checks that are on. New checks, goals and the setting for each project are missing |
 | 173 | See what each subagent does, and write directly to one of them | In progress | For the version after 0.6.0. Terminal, history and delivery are done, and tried with a real Claude. The window and the page do not have it yet |
 | 183 | Start a new agent on any machine from anywhere, in a terminal window there, on by default | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The mechanism and the terminal commands are there: `murmur agents start`, `stop`, `resume`, `window`, `folders` and `allow-start --on`. Window, page and phone do not have it yet |
+| 171 | "Rooms" as a view of its own, and a page of a room that shows all its states and the PIN | Done | For the version after 0.6.0. An overview comes first, and closed parts say how things are. A forgotten PIN can be reset in the window and on the page |
 
 ## Waiting for a look on real machines
 

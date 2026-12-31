@@ -4,7 +4,7 @@
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef,
-    Refused, RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    Refused, RoomBrief, RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -86,6 +86,17 @@ impl Engine {
         let lacks = [(has_lead, Lack::Lead), (has_worker, Lack::Worker)];
         let missing = lacks.into_iter().filter(|(is_there, _)| !is_there);
         missing.map(|(_, lack)| lack).collect()
+    }
+
+    /// How the room works in short, for a list of rooms.
+    pub fn brief(&self) -> RoomBrief {
+        let state = self.room_state();
+        RoomBrief {
+            lead: self.lead(),
+            approval: state.present(),
+            tasks: state.tasks,
+            net: self.room_net().and_then(|id| self.net_name(id)),
+        }
     }
 
     /// All about how the room works, for display.

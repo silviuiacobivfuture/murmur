@@ -80,7 +80,7 @@ pub fn all(shots: &Shots) {
                 one.view(view);
                 save(&mut one, name);
             }
-            one.ctrl(Key::Num3);
+            one.ctrl(Key::Num4);
             save(&mut one, "messages");
             one.open_work("api-refactor@desk");
             save(&mut one, "work");

@@ -65,14 +65,17 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 for (const file of ['more', 'inside', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 context.given = answers.status();
+context.given.status.pin_set = false;
+for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });
 run('applyStatus(given); state.phase = "ready"; state.connection = "online"; inbox.items = []');
 const settled = () => new Promise((ok) => { setTimeout(ok, 60); });
 await settled();
 await run('loadInbox()');
 
 const SCREENS = {
-  home: "openView('Home')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", settings: "openView('Settings')",
+  home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", settings: "openView('Settings')",
 };
+run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
 const draw = () => run("h('div', null, currentView())").text;
 const shown = {};
 for (const [screen, open] of Object.entries(SCREENS)) {
@@ -84,7 +87,7 @@ for (const [screen, open] of Object.entries(SCREENS)) {
 
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['room', 'Ready to work', 'What it is for', 'Password: set · PIN: not set', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['rooms', 'Password: set · PIN: not set'], ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';

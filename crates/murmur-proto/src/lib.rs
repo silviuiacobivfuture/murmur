@@ -93,7 +93,7 @@ pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
-pub use people::{HumanInfo, InvitationInfo, RoomInfo};
+pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,

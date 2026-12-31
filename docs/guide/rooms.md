@@ -7,16 +7,32 @@ A machine can be in several rooms at the same time. An agent is in one at a time
 
 ## In the window and on the page
 
-Press the name of your room at the top left, or open "All rooms" under Settings. There you
-create a room, join one, or open one to change it. The page of a room has these parts:
+Press "Rooms", the second view. It lists all rooms of this machine. Each card says if the room is
+ready, if it has a PIN, how many machines are online, and what waits for you. There you create a
+room or join one. Press a card to open the page of that room.
 
-- **Ready to work.** It says if the room has a lead and a worker, and what to do if not.
+The name of your room at the top left opens its page immediately. If you have several rooms, the
+arrows beside the name change to another one.
+
+The page of a room starts with an overview. It shows how the room is, and each line changes a thing
+or leads to it:
+
+- **State.** It says if the room has a lead and a worker, and what to do if not.
   After you create or join a room, Home shows the list "Set up your room" with all steps.
+- **Lead, Agents, Machines.** Here you choose the lead and add agents.
+- **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Forgot it" and type the
+  password of the room.
+- **Password.** Here you change it. The page also says what the password and the PIN are for.
+- **Approvals.** What passes between your agents without you. See `murmur docs work`.
+- **Tasks, Network.** They lead to their parts of the page.
+
+Below it are these parts. The closed ones say how things are. Press one to open it:
+
 - **Agents.** They are grouped by project, with what each one does now.
-- **What it is for, Approvals, Tasks and projects.** See `murmur docs work`.
+- **Tasks and projects.** See `murmur docs work`.
 - **People and machines.** Its people, machines and phones. You invite colleagues here.
-- **Password and PIN.** The password lets a machine join as yours. The PIN proves that you
-  decide, and not an agent.
+- **What it is for.** Purpose, rules and templates.
+- **New leads.** The machine on which a new lead starts.
 - **Networks, Storage.**
 - **Name and leaving.** If you rename the room, everything in it stays. Before you leave,
   you see what you lose. If no other machine is in the room, you lose all of it. murmur

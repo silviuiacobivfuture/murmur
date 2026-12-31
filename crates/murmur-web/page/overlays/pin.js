@@ -34,7 +34,7 @@ function pinFor(room = here.id) {
 
 function refusePin(overlay, failure) {
   Object.assign(overlay, { failure, waiting: false, current: '', password: '' });
-  wantFocus(overlay.purpose === 'set' ? 'pin-password' : 'pin-current');
+  wantFocus(['set', 'forgot'].includes(overlay.purpose) ? 'pin-password' : 'pin-current');
 }
 
 // Carries out what was waiting, once.
@@ -71,6 +71,7 @@ const PIN_TEXTS = {
   first: ['This needs a PIN first', 'More would pass without asking you. Without a PIN, any program that runs on your machines could allow that too. Set one, and what you asked for then happens. The room password shows that it is you.', 'Set PIN and go on'],
   set: ['Set a PIN', 'It applies to the whole room. This page never stores it, so keep it somewhere safe. The room password shows that you set it and not a program.', 'Set PIN'],
   change: ['Change the PIN', 'It applies to the whole room.', 'Change PIN'],
+  forgot: ['Set a new PIN', 'The room password replaces the PIN that you forgot. The new PIN applies to the whole room.', 'Set new PIN'],
   remove: ['Remove the PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],
 };
 
@@ -79,12 +80,13 @@ function pinView(overlay) {
   const [name, about, label] = PIN_TEXTS[overlay.held.length ? (purpose === 'set' ? 'first' : 'held') : purpose];
   // Each room has its own PIN, so it has to be clear which one is meant.
   const title = isAway(overlay) ? `Enter the PIN of ${roomCalled(overlay.room)}` : name;
-  const asksCurrent = purpose !== 'set';
-  const asksNew = purpose === 'set' || purpose === 'change';
+  const asksPassword = ['set', 'forgot'].includes(purpose);
+  const asksCurrent = !asksPassword;
+  const asksNew = asksPassword || purpose === 'change';
   const differ = asksNew && overlay.fresh !== overlay.repeated;
   let missing = null;
   if (overlay.waiting) missing = 'Checking the PIN';
-  else if (purpose === 'set' && !overlay.password) missing = 'Enter the room password first';
+  else if (asksPassword && !overlay.password) missing = 'Enter the room password first';
   else if ((asksCurrent && !overlay.current) || (asksNew && !overlay.fresh)) missing = 'Enter the PIN first';
   else if (differ) missing = 'The two new PINs differ';
   const reason = blocked() || missing;
@@ -96,7 +98,7 @@ function pinView(overlay) {
     overlayTitle(title),
     note(about),
     asksCurrent && secret('pin-current', asksNew ? 'Current PIN' : 'PIN', 'current'),
-    purpose === 'set' && secret('pin-password', 'Room password', 'password'),
+    asksPassword && secret('pin-password', 'Room password', 'password'),
     asksNew && secret('pin-new', 'New PIN', 'fresh'),
     asksNew && secret('pin-repeated', 'New PIN again', 'repeated'),
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
@@ -112,6 +114,6 @@ function submitPin(overlay) {
     ? { kind: 'unlock', path: 'unlock', body: { pin: current }, room: overlay.room }
     : {
       kind: 'pin', pin: purpose, path: 'pin',
-      body: { current: purpose === 'set' ? null : current, new: purpose === 'remove' ? null : fresh, password: purpose === 'set' ? password : null },
+      body: { current: ['set', 'forgot'].includes(purpose) ? null : current, new: purpose === 'remove' ? null : fresh, password: password || null, ...(purpose === 'forgot' && { forgot: true }) },
     });
 }

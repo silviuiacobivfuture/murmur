@@ -12,7 +12,6 @@ function settingsView() {
     column('settings', null,
       settingsPart(GUIDE, 'What is done, and what is left until your room works.', lateView(lazy, 'guideSettings')),
       settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
-      settingsPart('Rooms', 'Name, people, password, PIN, networks, lead and storage.', placeSettings()),
       settingsPart('Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings()),
       settingsPart('Messages without an address', 'murmur finds the room and agent for your words.', lateView(lazy, 'routeSettings')),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
@@ -130,19 +129,6 @@ const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.nam
 const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the room?`,
   'This cannot be undone. The machine must join again with the password. It keeps what it already received, but gets nothing new.',
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
-
-function pinSettings(set) {
-  const edit = (purpose) => () => openOverlay(pinPrompt(purpose));
-  let mark = badge('LOCK_OPEN', 'Not set', 'plain');
-  if (set) mark = isLocked() ? badge('LOCK', 'Set, locked', 'good') : badge('LOCK_OPEN', 'Set, unlocked', 'accent');
-  return card({ key: 'pin' },
-    line(grow(word('PIN', 'medium'), mark), set
-      ? [button('Change', edit('change'), { blocked: blocked() }),
-        button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
-      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
-    !set && note('You need one before anything may pass without asking you, such as with Auto. If your agents run commands without asking you, set one too. Without it, they could allow their own messages or write as you.'),
-    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, or change storage limits. It also asks before you move the main machine or the place for new leads. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.'));
-}
 
 function pageSettings() {
   const options = [['dark', 'MOON', 'Dark'], ['light', 'SUN', 'Light'], ['system', 'CIRCLE_HALF', 'System']];

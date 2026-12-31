@@ -276,7 +276,15 @@ impl State {
                 }
                 return reply;
             }
-            Request::SetPin { new, .. } => {
+            Request::ResetPin { password, .. } if password.0 != data::PASSWORD => {
+                return failure(
+                    "pair.rejected",
+                    "that is not the password",
+                    "it does not match the one of this room",
+                    "try again",
+                );
+            }
+            Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
                 self.status.pin_set = self.pin.is_some();
             }

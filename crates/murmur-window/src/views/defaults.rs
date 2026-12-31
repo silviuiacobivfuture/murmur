@@ -67,7 +67,7 @@ fn one(app: &mut App, ui: &mut Ui, kept: Kept, is_set: bool) {
 pub fn word(change: PinChange) -> &'static str {
     match change {
         PinChange::Set => "Set",
-        PinChange::Change => "Change",
+        PinChange::Change | PinChange::Forgot => "Change",
         PinChange::Remove => "Remove",
     }
 }

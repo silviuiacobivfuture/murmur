@@ -60,6 +60,8 @@ The views are at the left. On a phone and in a narrow window they are at the bot
 - **Home** shows what waits for you, and beside it the agents that work now.
 - **Set up your room** is on Home until your room works. It shows what is done, what is next, and
   one button for it. "Hide" removes it, and "Open the list" under Settings shows it again.
+- **Rooms** lists your rooms. Open one to see its state, set its PIN and change how it works. See
+  `murmur docs rooms`.
 - In all other views, a bar above the content shows what waits.
 - On a wide screen, everything stays in one frame in the middle, so that lines do not get too long.
 - To see the Reply button of a message, put the pointer over the message.
@@ -89,14 +91,14 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `j` `k`, or the arrows | next and previous in a list, card or message |
 | Enter | open what is marked. On a card that waits: go to its field |
 | `a` `d` | allow or deny the marked message |
-| `1` to `5`, or Ctrl+1 to 5 | open a view |
+| `1` to `6`, or Ctrl+1 to 6 | open a view |
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
 | `r` | reply to the marked message, or to the last one |
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds a view, agent or @group from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
-| `s` | choose a room, or open yours if there is only one |
+| `s` | choose a room, or open "Rooms" if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
 `a` and `d` answer only the message that has the frame around it and that you can see. If no message

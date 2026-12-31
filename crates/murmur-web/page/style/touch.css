@@ -47,12 +47,12 @@
   .wraps { flex-wrap: wrap; }
   /* The name gets the first line for itself. */
   .wraps > .grow { flex: 1 0 70%; max-width: 100%; }
+  .room-card > .line { flex: 0 1 auto; }
   .member.wraps > .grow { flex-basis: 100%; }
   .notice .strong, dialog .overlay-title { white-space: normal; }
   .notice .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   /* The question says it already, and there is no room for more words. */
   .notice .line > .grow > .faint { display: none; }
-  .roomy { display: none; }
   .machine-line > .grow { flex-wrap: wrap; gap: 0 8px; }
   .member.wraps { padding: 4px 0; }
   .member.wraps .menu-button { flex: 1; }

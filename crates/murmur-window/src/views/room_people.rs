@@ -3,7 +3,7 @@
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{MachineInfo, Status};
 
-use super::{humans, overview, roles};
+use super::{all_rooms, humans, overview, roles};
 use crate::{
     app::{App, View},
     icons,
@@ -11,6 +11,20 @@ use crate::{
     people, text,
     theme::{self, Tone},
 };
+
+/// Said while they are not shown.
+pub fn in_short(status: &Status) -> String {
+    let mut all = Vec::new();
+    if status.humans.len() > 1 {
+        all.push(text::plural(status.humans.len() as u64, "person", "people"));
+    }
+    let online = status.machines.iter().filter(|one| one.online).count();
+    all.push(all_rooms::machines(status.machines.len(), online));
+    if !status.phones.is_empty() {
+        all.push(text::plural(status.phones.len() as u64, "phone", "phones"));
+    }
+    all.join(" · ")
+}
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::card(ui, |ui| humans::show(app, ui, status));

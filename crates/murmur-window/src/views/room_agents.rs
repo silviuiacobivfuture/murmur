@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Policy};
 use murmur_proto::{Status, TaskInfo, TaskState};
 
-use super::{home, home_rows, reach, room_ready};
+use super::{home, home_rows, reach};
 use crate::{
     app::App,
     icons,
@@ -45,7 +45,6 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         agents.map(move |agent| names::address(machine, agent))
     });
     group(app, ui, "Of others", &foreign.collect::<Vec<_>>());
-    kit::controls(ui, |ui| room_ready::add_agents(app, ui));
 }
 
 fn group(app: &mut App, ui: &mut Ui, title: &str, agents: &[Address]) {
