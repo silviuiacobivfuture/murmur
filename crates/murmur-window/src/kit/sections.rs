@@ -255,7 +255,14 @@ fn page(
 fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32) {
     let id = Id::unique(("part", name, part.id));
     let response = match &part.folded {
-        Some(state) => fold(ui, (name, id), part, state),
+        Some(state) => {
+            // The frame around it begins left of what scrolls.
+            let clip = ui.clip_rect();
+            ui.set_clip_rect(clip.expand2(vec2(12.0, 0.0)));
+            let response = fold(ui, (name, id), part, state);
+            ui.set_clip_rect(clip);
+            response
+        }
         None => {
             let drawn = super::heading(ui, part.title);
             let response = ui.interact(drawn.rect, id, Sense::focusable_noninteractive());

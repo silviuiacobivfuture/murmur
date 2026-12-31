@@ -89,7 +89,7 @@ pre {
 
 .approval > .line:first-child { gap: 8px; }
 .party { flex: 1; min-height: 22px; align-items: baseline; }
-.party-name { flex: none; width: 40px; }
+.party-name { flex: none; width: 2.75rem; }
 .approval > .line:first-child > .faint { flex: none; }
 .said { max-height: 324px; padding: 14px var(--s4); overflow: auto; }
 .reason { align-items: baseline; }

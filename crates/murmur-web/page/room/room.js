@@ -154,7 +154,7 @@ function peoplePart() {
         badge(...(machine.online ? ['CHECK_CIRCLE', 'Online', 'good'] : ['WIFI_SLASH', 'Offline', 'plain']))),
       machine.is_this && rooms().length > 0 && note(inRooms())]),
     h('div', { key: 'phones', class: 'line' }, icon('DEVICE_MOBILE', 18), grow(word('Phones', 'medium'), faint(phones.join(', ') || 'None'))),
-    line(button('Machines', () => openView('Machines'))), machines().length === 1 && note(ALONE)),
+    line(button('Machines', () => openView('Machines'), { 'aria-label': 'Show the machines' })), machines().length === 1 && note(ALONE)),
     mainSettings(),
   ];
 }

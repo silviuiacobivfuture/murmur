@@ -47,9 +47,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 },
             );
         });
-        let more = Button::new("Machines and phones").icon(icons::GEAR);
+        let more = Button::new("Machines").named("Show the machines");
         if ui.add(more).clicked() {
-            app.go(View::Settings);
+            app.go(View::Machines);
         }
         if status.machines.len() == 1 {
             kit::note(ui, overview::ALONE);

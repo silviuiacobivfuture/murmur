@@ -14,9 +14,11 @@ section.part { display: flex; flex-direction: column; gap: var(--s3); padding-bo
 .fold { min-height: 48px; }
 /* What a page says about something, one line below the other, each as high. */
 .state-lines { gap: 0; }
-.state-line { min-height: 48px; }
+.state-line { min-height: 48px; flex-wrap: wrap; justify-content: flex-end; }
+.state-line > .named { flex: 1 0 auto; max-width: 100%; }
 .state-lines > .note { padding: 0 0 var(--s2); }
-.named > .medium:first-child { flex: none; min-width: 104px; }
+.named > .medium:first-child { flex: none; min-width: 6.5rem; }
+@media (max-width: 359.98px) { .named > .medium:first-child { min-width: 5rem; } }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: var(--s6); }
   .sections > .scroll { margin-left: -12px; padding-left: 12px; }
