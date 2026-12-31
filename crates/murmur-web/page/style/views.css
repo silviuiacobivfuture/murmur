@@ -46,6 +46,7 @@
 
 .composer { flex: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; padding: 10px 10px 8px 14px; border-radius: 12px; background: var(--card); }
 .composer textarea { display: block; width: 100%; min-height: 24px; max-height: 180px; padding: 2px 0; resize: none; line-height: 20px; }
+.composer.routing { margin: 0; }
 .composer .actions { gap: 4px 12px; }
 .composer .actions > .button:first-child { margin: 0 -4px 0 -6px; }
 .noted { justify-content: flex-end; }

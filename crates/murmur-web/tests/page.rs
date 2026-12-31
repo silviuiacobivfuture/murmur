@@ -61,6 +61,11 @@ fn an_agent_is_never_named_without_its_machine() {
 }
 
 #[test]
+fn a_message_without_an_address_is_sent_once_and_never_lost() {
+    run("tests/route.mjs");
+}
+
+#[test]
 fn the_page_shows_all_that_the_window_shows() {
     run("tests/shown.mjs");
 }

@@ -62,6 +62,7 @@ async fn main() {
                 }
                 status.settings = murmur_proto::RoomSettings::default();
             }
+            "unsure" => world.lock().unwrap().router.unsure = true,
             "shared" => common::people::share(&mut world.lock().unwrap()),
             "managed" => common::managed::managed(&mut world.lock().unwrap().status),
             "outdated" => {

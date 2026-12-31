@@ -11,8 +11,9 @@ const CARD_TEXTS = {};
 // The last result, and every error until it is dismissed.
 const notices = { done: null, problems: [] };
 
-function addDone(text) {
-  notices.done = { text, at: now() };
+// `open` is a place that belongs to it, see `goTo`.
+function addDone(text, open = null) {
+  notices.done = { text, open, at: now() };
   // A phone shows it only for a moment.
   setTimeout(draw, SHOWN_DONE + 50);
   say(text);

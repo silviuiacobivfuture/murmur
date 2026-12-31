@@ -146,7 +146,8 @@ function succeeded(action, reply) {
     if (absent) done += `. It takes effect when ${machine.name} is back`;
     if (absent || change.change === 'decide') addToOutbox(change);
   }
-  addDone(done);
+  if (action.after) action.after(reply);
+  addDone(done, action.open);
 }
 
 // Reading an agent's work keeps the page unlocked. So with a PIN it ends after

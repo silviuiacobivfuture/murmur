@@ -82,7 +82,7 @@ dialog::backdrop { background: var(--dim); }
 #overlay-body > .scroll { flex: 0 1 auto; }
 #overlay-body > header { min-height: 32px; margin: -4px -6px 0 0; }
 .found { margin: 0 -8px; height: min(56dvh, var(--tall)); }
-.found .faint, .choices .faint { flex: 0 1 auto; }
+.found .faint, .choices .faint { flex: 0 9999 auto; }
 .choices { display: flex; flex-direction: column; gap: 2px; max-height: min(40dvh, 360px); }
 .choices .row { height: 36px; }
 .trust { display: flex; flex-direction: column; gap: 12px; min-height: 110px; max-height: 300px; }

@@ -13,11 +13,12 @@ function settingsView() {
       settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
       settingsPart('Rooms', 'Name, people, password, PIN, networks, lead and storage.', placeSettings()),
       settingsPart('Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings()),
+      settingsPart('Messages without an address', 'murmur finds the room and agent for your words.', lateView(lazy, 'routeSettings')),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('Tasks and Plane', 'What your agents work on, in a list that you see too.', planeSettings()),
-      settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
+      settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, lateView(lazy, 'popupSettings', status.popups)),
       settingsPart('New versions', 'murmur tells you when there is one.', lookSettings()),
-      settingsPart('Experimental', 'May change or go away.', sendingSettings(status.fast_sending)),
+      settingsPart('Experimental', 'May change or go away.', lateView(lazy, 'sendingSettings', status.fast_sending)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),
       faint(`murmur ${oneLine(status.version, 40)}`)),
   ];
@@ -140,32 +141,6 @@ function pinSettings(set) {
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
     !set && note('Needed before anything may pass without asking you, such as with Auto. Also set one if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
     note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.'));
-}
-
-// As in murmur-core.
-const POPUPS = {
-  simple: 'A notification closes by itself, and a click opens murmur. You see the reason there before you decide.',
-  buttons: 'Notifications have Allow and Deny. Quicker, but easier to press by mistake, and with dunst they open a menu that takes the keyboard.',
-  off: 'No notifications. Agents wait until you open murmur or look at its status bar.',
-};
-
-function popupSettings(current) {
-  const options = [['simple', 'BELL_RINGING', 'Simple'], ['buttons', 'SHIELD_CHECK', 'With buttons'], ['off', 'PROHIBIT', 'Off']];
-  return card({ key: 'popups' },
-    h('div', { class: 'line wraps' }, word('Show them', 'medium'), segmented('Notifications', options, current, (popups) => {
-      if (popups !== current && isOnline()) act({ kind: 'popups', path: 'popups', body: { popups } });
-    })),
-    note(POPUPS[current]));
-}
-
-function sendingSettings(current) {
-  const options = [[false, 'PROHIBIT', 'Standard'], [true, 'ARROW_UP', 'Faster']];
-  return card({ key: 'sending' },
-    h('div', { class: 'line wraps' }, word('Faster sending on poor connections', 'medium'), segmented('Way of sending', options, current, (fast) => {
-      if (fast !== current && isOnline()) act({ kind: 'sending', path: 'sending', body: { fast } });
-    })),
-    // As in murmur-proto.
-    note(`Files leave ${thisMachine()} much faster over Wi-Fi or mobile networks that lose packets. It can slow down other traffic on the same connection, and the method is not proven yet. Connections open again when you change it.`));
 }
 
 function pageSettings() {

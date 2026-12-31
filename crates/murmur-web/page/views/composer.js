@@ -2,10 +2,13 @@
 
 const TALLEST = 180;
 
-const draftFor = (to) => talk.drafts.get(to) || { text: '', files: [], reply: null, sending: false, askEach: false };
+const newDraft = () => ({ text: '', files: [], reply: null, sending: false, askEach: false });
+const draftFor = (to) => talk.drafts.get(to) || newDraft();
+// A message for which murmur looks for the agent. It belongs to no room.
+const unaddressed = { draft: null };
 const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
 // In any room.
-const unsentDrafts = () => [talk, ...here.elsewhere.values()]
+const unsentDrafts = () => [talk, ...here.elsewhere.values(), { drafts: new Map(unaddressed.draft ? [['', unaddressed.draft]] : []), picks: new Map() }]
   .flatMap(({ drafts, picks }) => [...[...drafts.values()].filter((draft) => !isEmptyDraft(draft)), ...[...picks.values()].filter(isTouched)]).length;
 
 function markSending(to, sending) {
@@ -13,8 +16,7 @@ function markSending(to, sending) {
   if (draft) draft.sending = sending;
 }
 
-function attach(to, files) {
-  const draft = draftFor(to);
+function addFiles(draft, files) {
   const space = MAX_ATTACHED - draft.files.length;
   if (files.length > space) {
     addProblem('Some files were not attached', {
@@ -26,8 +28,13 @@ function attach(to, files) {
   }
   const added = files.slice(0, Math.max(space, 0));
   draft.files.push(...added);
-  talk.drafts.set(to, draft);
   startUploads(added);
+}
+
+function attach(to, files) {
+  const draft = draftFor(to);
+  addFiles(draft, files);
+  talk.drafts.set(to, draft);
   // Where one can already write to it, the view stays.
   if (layout.isOpen || (state.view === 'Work' && workedBy() === to)) draw();
   else openConversation(to);
@@ -54,6 +61,15 @@ function stopWriting() {
 // On small screens an empty field nobody writes in is one line.
 const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && !draft.reply;
 
+// On a touch keyboard Enter is the only way to a new line.
+const isSendKey = (event) => event.key === 'Enter' && isPlain(event) && !event.shiftKey && !event.isComposing && !isTouch.matches;
+
+const draftFiles = (draft, isBusy) => draft.files.length > 0 && h('div', { key: 'files', class: 'states' }, draft.files.map((file, index) => fileChip(file, `${index}`, () => {
+  dropUpload(file);
+  draft.files = draft.files.filter((other) => other !== file);
+  draw();
+}, isBusy)));
+
 // Several can be on the page of the layout herdr, each with its own `id`.
 function composer(to, id = 'composer') {
   const draft = draftFor(to);
@@ -63,7 +79,7 @@ function composer(to, id = 'composer') {
     else talk.drafts.set(to, draft);
     draw();
   };
-  const { reply, sending, files } = draft;
+  const { reply, sending } = draft;
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
   // A phone shows less than the whole line, and the machine is at its end.
@@ -88,17 +104,12 @@ function composer(to, id = 'composer') {
         change();
       },
       onkeydown: (event) => {
-        // On a touch keyboard Enter is the only way to a new line.
-        if (event.key !== 'Enter' || !isPlain(event) || event.shiftKey || event.isComposing || isTouch.matches) return;
+        if (!isSendKey(event)) return;
         event.preventDefault();
         sendDraft(to);
       },
     }),
-    files.length > 0 && h('div', { key: 'files', class: 'states' }, files.map((file, index) => fileChip(file, `${index}`, () => {
-      dropUpload(file);
-      draft.files = files.filter((other) => other !== file);
-      change();
-    }, sending))),
+    draftFiles(draft, sending),
     isApart && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
       button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (${COMMAND}+O)`, blocked: sending && 'It is being sent' }),
@@ -139,9 +150,10 @@ function whyNobody(to) {
   return !state.status || inGroup(to).length ? null : 'No agent is in this group now';
 }
 
-function whyNotSend(to, draft) {
+const whyNotSend = (to, draft) => (!draft.sending && whyNobody(to)) || whyNotReady(draft);
+
+function whyNotReady(draft) {
   if (draft.sending) return 'It is being sent';
-  if (whyNobody(to)) return whyNobody(to);
   if (isEmptyDraft(draft)) return 'Write something or attach a file first';
   if (draft.files.some((file) => file.failure)) return 'A file was not uploaded. Remove it, then attach it again';
   if (draft.files.some(isUploading)) return 'The files are still being uploaded';

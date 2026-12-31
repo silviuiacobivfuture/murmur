@@ -76,6 +76,7 @@ function unpair() {
   state.phase = 'unpaired';
   Object.assign(notices, { done: null, problems: [] });
   Object.assign(talk, newTalk());
+  unaddressed.draft = null;
   Object.assign(here, { id: null, entered: null });
   here.elsewhere.clear();
   forgetPlace();
