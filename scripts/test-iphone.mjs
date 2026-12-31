@@ -5,7 +5,7 @@
 //   node scripts/test-iphone.mjs PROGRAM FOLDER
 //
 // PROGRAM is the built example `preview` of murmur-web, FOLDER is for the pictures.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -67,7 +67,15 @@ try {
   const wanted = {
     browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone',
   };
-  const started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } });
+  // Safari can be slow when it opens for the first time.
+  let started;
+  for (let left = 5; !started; left -= 1) {
+    started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } }).catch((error) => {
+      console.log(error.message);
+      spawnSync('xcrun', ['simctl', 'io', 'booted', 'screenshot', `${folder}/start-${left}.png`]);
+      if (left === 1) throw error;
+    });
+  }
   session = started.sessionId;
   console.log(`iOS ${started.capabilities['safari:platformVersion'] ?? started.capabilities.browserVersion}`);
   await call('POST', `/session/${session}/url`, { url: link });
