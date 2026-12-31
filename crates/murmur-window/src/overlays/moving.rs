@@ -164,7 +164,8 @@ impl MoveSheet {
         let mut chosen = None;
         scroll(ui, |ui| {
             if others.is_empty() {
-                let words = "This machine is in no other room. Make or join one first, under Rooms.";
+                let words =
+                    "This machine is in no other room. Make or join one first, under Rooms.";
                 kit::note(ui, words);
             }
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -258,7 +259,9 @@ impl MoveSheet {
         let mut yes = entered || std::mem::take(&mut self.allowed);
         kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
-                yes |= ui.add(Button::new(word).primary().blocked(blocked)).clicked();
+                yes |= ui
+                    .add(Button::new(word).primary().blocked(blocked))
+                    .clicked();
                 if has_others && ui.add(Button::new("Another room")).clicked() {
                     self.choose(Some(who.clone()), None);
                 }

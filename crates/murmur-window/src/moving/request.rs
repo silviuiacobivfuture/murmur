@@ -6,14 +6,7 @@ use murmur_proto::{
     WaitingChange,
 };
 
-use crate::{
-    action::Action,
-    app::App,
-    kit::Undo,
-    manage::Taken,
-    model, names,
-    overlays::Overlay,
-};
+use crate::{action::Action, app::App, kit::Undo, manage::Taken, model, names, overlays::Overlay};
 
 /// For what is told about a move.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -65,7 +58,10 @@ impl Moved {
     pub fn succeeded(&self, reply: &Reply) -> String {
         match (self, reply) {
             (Self::Go(it), Reply::Control(ControlReply::Waits { .. })) => {
-                format!("{} moves to {} when {} is back", it.title, it.to, it.machine)
+                format!(
+                    "{} moves to {} when {} is back",
+                    it.title, it.to, it.machine
+                )
             }
             (Self::Go(it), _) => {
                 let lost = match it.had {
@@ -151,10 +147,14 @@ impl App {
             })
             .chain(shown.map(|one: &MachineInfo| {
                 let agents = one.agents.iter();
-                let agents = agents.map(|agent| {
-                    (names::address(one, agent).agent, model::title(agent))
-                });
-                (one.id, one.name.clone(), one.is_this, agents.collect::<Vec<_>>())
+                let agents =
+                    agents.map(|agent| (names::address(one, agent).agent, model::title(agent)));
+                (
+                    one.id,
+                    one.name.clone(),
+                    one.is_this,
+                    agents.collect::<Vec<_>>(),
+                )
             }));
         let found = { there }.find(|(id, ..)| *id == back.machine);
         let Some((_, machine, is_this, agents)) = found else {

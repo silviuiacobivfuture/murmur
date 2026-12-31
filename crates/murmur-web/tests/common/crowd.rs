@@ -3,8 +3,8 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    AgentStatus, ArrangeAsk, ControlAsk, ControlReply, Failure, Reply, Request,
-    RoomAgent, RoomInfo, RoomMachine, Status, WaitingChange,
+    AgentStatus, ArrangeAsk, ControlAsk, ControlReply, Failure, Reply, Request, RoomAgent,
+    RoomInfo, RoomMachine, Status, WaitingChange,
 };
 
 use super::{data, people};

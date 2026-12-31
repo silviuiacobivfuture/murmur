@@ -9,8 +9,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, overview, places, questions,
-    task_card, tasks, updates,
+    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, overview, places,
+    questions, task_card, tasks, updates,
 };
 use crate::{
     app::{App, View},

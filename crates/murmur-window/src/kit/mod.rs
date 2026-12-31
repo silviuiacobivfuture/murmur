@@ -34,8 +34,8 @@ use crate::{
 pub use area::{column, lazily, rows, space_beside, to_edge};
 pub use ask::{Answer, Ask, Asking, Change};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys};
-pub use button::{Button, icon_button, icon_button_if};
 pub(crate) use button::warmth;
+pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{INK_HOVERED, INK_PRESSED};
 pub use card_row::CardRow;

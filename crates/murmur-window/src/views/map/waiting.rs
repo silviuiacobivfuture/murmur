@@ -10,8 +10,7 @@ use crate::{
     icons,
     kit::{self, Button},
     moving::request::Moved,
-    overlays,
-    text,
+    overlays, text,
     theme::{self, Tone},
 };
 
@@ -21,13 +20,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    let mut all = status.waiting.iter().filter(|one| move_of(one).is_some()).peekable();
+    let mut all = status
+        .waiting
+        .iter()
+        .filter(|one| move_of(one).is_some())
+        .peekable();
     if all.peek().is_none() {
         return;
     }
     kit::section_title(ui, "Moves that wait", |_| {});
     ui.scope(|ui| {
-        ui.set_max_width(theme::WIDEST);
+        ui.set_max_width(ui.available_width().min(theme::WIDEST));
         for one in all {
             ui.push_id(&one.id, |ui| line(app, ui, one));
             ui.add_space(8.0);
@@ -65,7 +68,10 @@ fn line(app: &mut App, ui: &mut Ui, one: &WaitingChange) {
             match &one.problem {
                 Some(problem) => overlays::failure_lines(ui, problem),
                 None if one.needs_pin => {
-                    kit::details(ui, "murmur was started again, so it needs your PIN once more.");
+                    kit::details(
+                        ui,
+                        "murmur was started again, so it needs your PIN once more.",
+                    );
                 }
                 None => {
                     let until = text::exact(one.since + WEEK);

@@ -8,10 +8,7 @@ use super::{
     facts::{Heard, Pair, Talk, pair},
     layout,
 };
-use crate::{
-    text,
-    theme::Palette,
-};
+use crate::{text, theme::Palette};
 
 /// How long a dot is on its way, in seconds.
 const LASTS: f64 = 1.1;

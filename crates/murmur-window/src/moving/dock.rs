@@ -2,15 +2,14 @@
 //! pointer.
 
 use eframe::egui::{
-    self, Align2, Area, Context, CornerRadius, Frame, Id, Label, Margin, Order, Pos2, Rect, RichText,
-    ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, vec2,
+    self, Align2, Area, Context, CornerRadius, Frame, Id, Label, Margin, Order, Pos2, Rect,
+    RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, vec2,
 };
 
 use super::{Place, Target, drawn};
 use crate::{
     app::App,
-    icons,
-    kit,
+    icons, kit,
     theme::{self, Palette, Tone},
 };
 
@@ -38,7 +37,7 @@ pub fn show(app: &mut App, ctx: &Context) {
             let small = theme::is_narrow(ui.ctx());
             let pad = if small { 16.0 } else { 24.0 };
             let width = (screen.width() - 2.0 * pad).min(WIDEST);
-            let side = ((screen.width() - width) / 2.0) as i8;
+            let side = (screen.width() - width) / 2.0;
             let round = CornerRadius {
                 nw: theme::DIALOG,
                 ne: theme::DIALOG,
@@ -48,37 +47,43 @@ pub fn show(app: &mut App, ctx: &Context) {
                 .fill(p.raised)
                 .corner_radius(round)
                 .shadow(ui.visuals().popup_shadow)
-                .inner_margin(Margin::symmetric(side, 20))
+                .inner_margin(Margin::symmetric(0, 20))
                 .show(ui, |ui| {
-                    ui.set_width(width);
-                    let area = ScrollArea::vertical()
-                        .max_height(screen.height() * 0.6)
-                        .vertical_scroll_offset(app.moving.scrolled)
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 8.0;
-                            let mut draw = Places {
-                                at,
-                                before: before.as_ref(),
-                                over: &mut over,
-                                in_line: match small {
-                                    true => 2,
-                                    false => ((width + 8.0) / (LEAST + 8.0)).floor() as usize,
-                                },
-                            };
-                            contents(ui, &title, &targets, &mut draw, is_touch);
-                        });
-                    let (seen, long) = (area.inner_rect, area.content_size.y);
-                    let most = (long - seen.height()).max(0.0);
-                    let by = match at.y {
-                        y if y > seen.bottom() - EDGE => 10.0,
-                        y if y > seen.top() && y < seen.top() + EDGE => -10.0,
-                        _ => 0.0,
-                    };
-                    let next = (app.moving.scrolled + by).clamp(0.0, most);
-                    if next != app.moving.scrolled {
-                        app.moving.scrolled = next;
-                        ui.ctx().request_repaint();
-                    }
+                    ui.set_width(screen.width());
+                    let mut inside = ui.available_rect_before_wrap();
+                    inside.min.x += side;
+                    inside.max.x = inside.min.x + width;
+                    let inside = egui::UiBuilder::new().max_rect(inside);
+                    ui.scope_builder(inside, |ui| {
+                        let area = ScrollArea::vertical()
+                            .max_height(screen.height() * 0.6)
+                            .vertical_scroll_offset(app.moving.scrolled)
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 8.0;
+                                let mut draw = Places {
+                                    at,
+                                    before: before.as_ref(),
+                                    over: &mut over,
+                                    in_line: match small {
+                                        true => 2,
+                                        false => ((width + 8.0) / (LEAST + 8.0)).floor() as usize,
+                                    },
+                                };
+                                contents(ui, &title, &targets, &mut draw, is_touch);
+                            });
+                        let (seen, long) = (area.inner_rect, area.content_size.y);
+                        let most = (long - seen.height()).max(0.0);
+                        let by = match at.y {
+                            y if y > seen.bottom() - EDGE => 10.0,
+                            y if y > seen.top() && y < seen.top() + EDGE => -10.0,
+                            _ => 0.0,
+                        };
+                        let next = (app.moving.scrolled + by).clamp(0.0, most);
+                        if next != app.moving.scrolled {
+                            app.moving.scrolled = next;
+                            ui.ctx().request_repaint();
+                        }
+                    });
                 });
             p.accent
         });
@@ -117,13 +122,7 @@ struct Places<'a> {
     in_line: usize,
 }
 
-fn contents(
-    ui: &mut Ui,
-    title: &str,
-    targets: &[Target],
-    draw: &mut Places<'_>,
-    is_touch: bool,
-) {
+fn contents(ui: &mut Ui, title: &str, targets: &[Target], draw: &mut Places<'_>, is_touch: bool) {
     let of = |is_room: bool| {
         let all = targets.iter();
         all.filter(move |one| matches!(one.place, Place::Room(_)) == is_room)
@@ -202,12 +201,8 @@ fn place(ui: &mut Ui, target: &Target, width: f32, draw: &mut Places<'_>) {
             _ => p.soft,
         };
         let about = about.map(|about| {
-            let mut job = egui::text::LayoutJob::simple(
-                about.clone(),
-                small,
-                color,
-                ui.available_width(),
-            );
+            let mut job =
+                egui::text::LayoutJob::simple(about.clone(), small, color, ui.available_width());
             job.wrap.max_rows = 2;
             ui.painter().layout_job(job)
         });

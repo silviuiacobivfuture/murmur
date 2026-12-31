@@ -90,13 +90,16 @@ pub fn room_shown(ui: &Ui, rect: Rect, room: &str) {
 }
 
 fn agent_at(ctx: &Context, at: Pos2) -> Option<Address> {
-    let is_view = ctx.layer_id_at(at).is_none_or(|layer| layer.order == Order::Background);
+    let is_view = ctx
+        .layer_id_at(at)
+        .is_none_or(|layer| layer.order == Order::Background);
     if !is_view {
         return None;
     }
     drawn(ctx, |drawn| {
         let mut all = drawn.agents.iter().rev();
-        all.find(|(rect, _)| rect.contains(at)).map(|(_, who)| who.clone())
+        all.find(|(rect, _)| rect.contains(at))
+            .map(|(_, who)| who.clone())
     })
 }
 
@@ -107,7 +110,8 @@ fn focused(ctx: &Context) -> Option<Address> {
     drawn(ctx, |drawn| {
         let mut all = drawn.agents.iter().rev();
         // It can be cut off at the edge of what scrolls.
-        let it = all.find(|(shown, _)| rect.expand(1.0).contains_rect(*shown) || shown.contains_rect(rect));
+        let it = all
+            .find(|(shown, _)| rect.expand(1.0).contains_rect(*shown) || shown.contains_rect(rect));
         it.map(|(_, who)| who.clone())
     })
 }
@@ -320,7 +324,12 @@ impl App {
             blocked,
         };
         let entries = [
-            entry(icons::WRENCH, "Open", "What it did, and how it is set.", None),
+            entry(
+                icons::WRENCH,
+                "Open",
+                "What it did, and how it is set.",
+                None,
+            ),
             entry(icons::CHAT_TEXT, "Write to it", "Its messages.", None),
             entry(icons::STACK, MOVE, MOVE_ABOUT, blocked),
         ];

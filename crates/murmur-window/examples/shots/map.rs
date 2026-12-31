@@ -22,7 +22,18 @@ pub fn plain(rooms: usize) -> State {
     let mut state = data::busy();
     managed::managed(&mut state.status);
     crowd::rooms(&mut state.status, rooms);
+    // What waits is above the map, and has pictures of its own.
+    state.status.approvals.truncate(1);
+    state.status.changes.clear();
     state
+}
+
+/// Presses the last one that has this in its name, which is on the sheet.
+fn tap(stage: &mut Stage, name: &str) {
+    let mut found = stage.window.query_all_by_label_contains(name);
+    found.next_back().expect(name).click();
+    drop(found);
+    stage.settle();
 }
 
 pub fn many(agents: usize) -> State {
@@ -38,7 +49,9 @@ pub fn hold(stage: &mut Stage, from: &str, to: &str) -> Pos2 {
     stage.window.event(press(start, true));
     stage.window.step();
     for by in [6.0, 12.0, 24.0] {
-        stage.window.event(Event::PointerMoved(start + vec2(by, by)));
+        stage
+            .window
+            .event(Event::PointerMoved(start + vec2(by, by)));
         stage.window.step();
     }
     let end = place(stage, to);
@@ -71,6 +84,13 @@ fn touch(phase: TouchPhase, pos: Pos2) -> Event {
     }
 }
 
+fn choose_shop(stage: &mut Stage) {
+    let role = egui::accesskit::Role::Button;
+    let row = stage.window.get_all_by_role_and_label(role, "shop");
+    row.last().unwrap().click();
+    stage.settle();
+}
+
 pub fn all(shots: &Shots) {
     let chosen = std::env::var("SIZES").unwrap_or_else(|_| "390,1280".into());
     let dark = std::env::var("THEMES").is_ok_and(|all| all.contains("dark"));
@@ -94,8 +114,15 @@ pub fn all(shots: &Shots) {
             save(&mut stage(people::shared(), height), "home");
             let mut state = plain(5);
             crowd::wait(&mut state.status);
-            save(&mut stage(state, 1700.0), "map");
+            save(&mut stage(state, 1900.0), "map");
             save(&mut stage(data::busy(), height), "one-room");
+            let mut one = stage(people::shared(), 1500.0);
+            one.ctrl(Key::N);
+            one.write("reviewer@desk");
+            one.key(Key::Enter);
+            one.write("Half a thought");
+            one.view("Home");
+            save(&mut one, "again");
             save(&mut stage(many(1), height), "one-agent");
             save(&mut stage(many(50), 2600.0), "many");
             sheets(&stage, &save, height);
@@ -103,26 +130,22 @@ pub fn all(shots: &Shots) {
     }
 }
 
-fn sheets(
-    stage: &impl Fn(State, f32) -> Stage,
-    save: &impl Fn(&mut Stage, &str),
-    height: f32,
-) {
+fn sheets(stage: &impl Fn(State, f32) -> Stage, save: &impl Fn(&mut Stage, &str), height: f32) {
     let mut one = stage(plain(5), height);
     one.key(Key::M);
     save(&mut one, "choose-agent");
-    one.click_on("Code reviewer, reviewer@desk");
+    tap(&mut one, "Code reviewer, reviewer@desk");
     save(&mut one, "choose-room");
-    one.click_on("shop, ");
+    choose_shop(&mut one);
     save(&mut one, "sheet");
-    let mut one = stage(plain(5), 1400.0);
+    let mut one = stage(plain(5), 1500.0);
     let end = hold(&mut one, "Code reviewer", "shop");
     save(&mut one, "drag");
     one.window.event(press(end, false));
     one.settle();
     save(&mut one, "dropped");
     // The start of a long press, for a phone.
-    let mut one = stage(plain(5), 1400.0);
+    let mut one = stage(plain(5), 1500.0);
     let start = place(&one, "Code reviewer");
     one.window.event(touch(TouchPhase::Start, start));
     one.window.event(press(start, true));
@@ -139,8 +162,8 @@ fn sheets(
     ));
     let mut one = stage(state, height);
     one.key(Key::M);
-    one.click_on("Code reviewer, reviewer@desk");
-    one.click_on("shop, ");
+    tap(&mut one, "Code reviewer, reviewer@desk");
+    choose_shop(&mut one);
     one.click("Move");
     save(&mut one, "failed");
 }

@@ -27,25 +27,43 @@ const MARK: f32 = 20.0;
 const MARK_AFTER: f32 = 4.0;
 
 pub fn others(app: &mut App, ui: &mut Ui, waiting: &WaitingAgents) {
-    let all: Vec<_> = app.rooms().iter().filter(|room| !room.is_shown).cloned().collect();
+    let all: Vec<_> = app
+        .rooms()
+        .iter()
+        .filter(|room| !room.is_shown)
+        .cloned()
+        .collect();
     if all.is_empty() {
         return;
     }
-    let title = if all.len() > 1 { "Other rooms" } else { "Other room" };
+    let title = if all.len() > 1 {
+        "Other rooms"
+    } else {
+        "Other room"
+    };
     kit::section_title(ui, title, |_| {});
     let width = ui.available_width();
     let columns = (((width + BETWEEN) / (LEAST + BETWEEN)).floor() as usize).max(1);
     let wide = (width - BETWEEN * (columns - 1) as f32) / columns as f32;
     let mut chosen = None;
     for line in all.chunks(columns) {
-        let tiles: Vec<_> = line.iter().map(|room| Tile::of(app, room, waiting)).collect();
-        let tall = tiles.iter().map(|tile| tile.height(wide)).fold(0.0, f32::max);
+        let tiles: Vec<_> = line
+            .iter()
+            .map(|room| Tile::of(app, room, waiting))
+            .collect();
+        let tall = tiles
+            .iter()
+            .map(|tile| tile.height(wide))
+            .fold(0.0, f32::max);
         let (_, area) = ui.allocate_space(vec2(width, tall));
         for (index, tile) in tiles.iter().enumerate() {
             let left = area.left() + index as f32 * (wide + BETWEEN);
             let place = Rect::from_min_size(Pos2::new(left, area.top()), vec2(wide, tall));
             let builder = UiBuilder::new().id_salt(&tile.room.id).max_rect(place);
-            if ui.scope_builder(builder, |ui| tile.show(app, ui, place)).inner {
+            if ui
+                .scope_builder(builder, |ui| tile.show(app, ui, place))
+                .inner
+            {
                 chosen = Some(tile.room.id.clone());
             }
         }

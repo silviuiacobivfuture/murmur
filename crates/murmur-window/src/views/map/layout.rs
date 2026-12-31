@@ -120,7 +120,8 @@ pub fn next(cells: &[Rect], from: Rect, to: Vec2) -> Option<usize> {
     };
     let all = cells.iter().enumerate();
     let all = all.filter_map(|(index, cell)| Some((index, far(cell)?)));
-    all.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(index, _)| index)
+    all.min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]

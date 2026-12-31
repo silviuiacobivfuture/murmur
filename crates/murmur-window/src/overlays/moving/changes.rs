@@ -26,7 +26,11 @@ impl Change {
     pub fn show(&self, ui: &mut Ui) {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
-            let tone = if self.is_warning { Tone::Warn } else { Tone::Plain };
+            let tone = if self.is_warning {
+                Tone::Warn
+            } else {
+                Tone::Plain
+            };
             ui.vertical(|ui| {
                 ui.set_width(18.0);
                 ui.add_space(1.0);

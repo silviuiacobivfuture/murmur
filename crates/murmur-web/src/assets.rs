@@ -344,8 +344,8 @@ mod tests {
 
     fn files(folder: &Path) -> Vec<PathBuf> {
         let entries = std::fs::read_dir(folder).unwrap();
-        let paths = entries.map(|entry| entry.unwrap().path());
-        paths
+        entries
+            .map(|entry| entry.unwrap().path())
             .flat_map(|path| match path.is_dir() {
                 true => files(&path),
                 false => vec![path],
@@ -383,29 +383,17 @@ mod tests {
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own, or none yet.
-        let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
-        let is_page = |path: &PathBuf| {
-            let mut apart = ["agents", "app", "herdr", "more", "room"].into_iter();
-            !apart.any(|name| is_apart(path, name))
-        };
+        let apart = ["agents", "app", "herdr", "more", "room"].map(|name| folder.join(name));
+        let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
+        let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];
         for path in files(&folder).into_iter().filter(is_page) {
-            let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            match kind {
-                Some("js") => {
-                    let is_served = SCRIPT.contains(&text)
-                        || extra::SCRIPT.contains(&text)
-                        || machines::SCRIPT.contains(&text)
-                        || agents::SCRIPT.contains(&text)
-                        || map::SCRIPT.contains(&text);
-                    assert!(is_served, "{}", path.display());
-                }
-                Some("css") => {
-                    let is_served = STYLE.contains(&text) || map::STYLE == text;
-                    assert!(is_served, "{}", path.display());
-                }
-                _ => {}
-            }
+            let is_served = match path.extension().and_then(|kind| kind.to_str()) {
+                Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
+                Some("css") => STYLE.contains(&text) || map::STYLE == text,
+                _ => continue,
+            };
+            assert!(is_served, "{}", path.display());
         }
     }
 }

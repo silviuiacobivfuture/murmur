@@ -44,11 +44,16 @@ pub fn actions_at(
     is_open: &mut bool,
     entries: &[Entry<'_>],
 ) -> Option<usize> {
-    let popup = Popup::new(Id::unique("actions"), ctx.clone(), at, LayerId::background())
-        .kind(PopupKind::Menu)
-        .layout(Layout::top_down_justified(Align::Min))
-        .style(menu_style)
-        .open_bool(is_open);
+    let popup = Popup::new(
+        Id::unique("actions"),
+        ctx.clone(),
+        at,
+        LayerId::background(),
+    )
+    .kind(PopupKind::Menu)
+    .layout(Layout::top_down_justified(Align::Min))
+    .style(menu_style)
+    .open_bool(is_open);
     list(popup, entries)
 }
 
