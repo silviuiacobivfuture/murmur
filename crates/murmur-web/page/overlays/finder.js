@@ -77,10 +77,10 @@ function find({ purpose, query, given }) {
     ...(typed && contains(query, `layout: ${other}`) ? [{ layout: other, rank: 1 }] : []),
   ];
   const found = typed ? sorted(all) : all;
-  // What was typed may be in a text, and not a name.
-  if (typed.length > 1) found.push({ all: query.trim() });
   // The layout herdr has only the finder that goes somewhere.
   if (layout.isOpen) found.splice(typed ? found.length : 0, 0, { router: true });
+  // Last, since Enter takes the first: what was typed may be in a text, and not a name.
+  if (typed.length > 1) found.push({ all: query.trim() });
   return found;
 }
 
