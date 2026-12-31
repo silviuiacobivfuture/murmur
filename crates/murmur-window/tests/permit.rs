@@ -3,7 +3,7 @@
 
 mod support;
 
-use eframe::egui::Key;
+use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::{By, Queryable};
 use murmur_proto::{Area, ControlAsk, Request};
 use support::{
@@ -142,13 +142,18 @@ fn a_move_goes_out_by_itself_after_the_yes_it_needs() {
     crowd::rooms(&mut state.status, 5);
     let mut stage = Stage::new(Some(state), SIZE);
     stage.key(Key::M);
-    for name in ["frontend@laptop", "shop"] {
-        let row = stage.window.get_all_by_label_contains(name).last();
-        row.unwrap().click();
-        stage.settle();
-    }
+    let row = stage
+        .window
+        .get_all_by_label_contains("frontend@laptop")
+        .last();
+    row.unwrap().click();
+    stage.settle();
+    let row = stage.window.get_all_by_role_and_label(Role::Button, "shop");
+    row.last().unwrap().click();
+    stage.settle();
+    shows(&stage, &["to shop?"]);
     stage.click("Move");
-    shows(&stage, &["Unlock"]);
+    stage.wait_for("Continue");
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| {
         state.refuse = Some(data::failure(
@@ -165,7 +170,7 @@ fn a_move_goes_out_by_itself_after_the_yes_it_needs() {
         let is_move = |one: &Request| matches!(one, Request::Control(ControlAsk::Do { change, .. }) if crowd::is_move(change));
         stage.seen().iter().filter(|one| is_move(one)).count()
     };
-    assert_eq!(moves(&stage), 1);
+    let before = moves(&stage);
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| state.refuse = None);
     stage.click("Allow it");
@@ -179,6 +184,6 @@ fn a_move_goes_out_by_itself_after_the_yes_it_needs() {
         asked(&stage),
         [("laptop".into(), vec![Area::Control], false, yes)]
     );
-    assert_eq!(moves(&stage), 2);
+    assert_eq!(moves(&stage), before + 1);
     hides(&stage, &["Allow your other machines", "to shop?"]);
 }

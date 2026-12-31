@@ -369,12 +369,13 @@ fn the_way_to_the_map_is_above_what_waits() {
             continue;
         }
         stage.wait_for("Go to the map");
-        let top = |stage: &Stage, name: &str| stage.window.get_by_label(name).rect().top();
-        assert!(top(&stage, "Agents") > PHONE.1);
+        let top = |stage: &Stage, name: &str| stage.window.get_by_label_contains(name).rect().top();
+        assert!(top(&stage, "Machine desk") > PHONE.1);
         stage.click_on("Go to the map");
         stage.settle();
-        let title = top(&stage, "Agents");
-        assert!((0.0..200.0).contains(&title), "{count}: {title}");
+        // Its title and the counts are above it.
+        let machine = top(&stage, "Machine desk");
+        assert!((0.0..260.0).contains(&machine), "{count}: {machine}");
         // The arrow keys go on from there.
         let agent = stage.window.get_by_label_contains("api-refactor@desk, ");
         assert!(agent.is_focused(), "{count}");
