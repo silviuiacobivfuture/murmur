@@ -63,7 +63,11 @@ fn a_room_works_from_setup_to_leaving() {
     // An agent can type as well, so what acts for the Human waits for a yes in murmur.
     let sent = type_in_claude("send login-fix@desk \"Don't\"");
     assert!(sent.contains("This waits for your yes"), "{sent}");
-    assert!(!home.ok(&["history"], "").contains("Don't"));
+    let shown = home.ok(&["history"], "");
+    let mut lines = shown.lines().filter(|line| line.contains("Don't"));
+    let is_note = |line: &str| line.contains("Typed in login-fix@desk");
+    assert!(lines.next().is_some_and(is_note), "{shown}");
+    assert_eq!(lines.next(), None, "{shown}");
     assert!(type_in_claude("pin set").contains("error[skill.terminal]"));
     assert!(type_in_claude("status").contains("login-fix@desk"));
 
