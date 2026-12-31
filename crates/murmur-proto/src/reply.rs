@@ -8,9 +8,9 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
     HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
-    PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
-    RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
-    Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
+    PlaneCheck, PlaneInfo, PlaneProject, Ran, Reason, Release, RemovedTalk, RoleRequest, Roles,
+    RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo, Storage, Task, TaskInfo, TaskList,
+    TemplateInfo, Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +139,9 @@ pub enum Reply {
     Router {
         always_ask: bool,
     },
+    Ssh(SshInfo),
+    SshAccess(SshAccess),
+    Ran(Ran),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,6 +259,10 @@ pub enum Activity {
     Moved(Transfer),
     /// The Human wants the interrupted paste to continue.
     ContinuePaste,
+    /// The Human wants a terminal here that connects to this machine.
+    OpenSsh {
+        machine: Label,
+    },
     /// A background task failed.
     Problem(Failure),
 }

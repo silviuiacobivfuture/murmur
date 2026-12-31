@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::{MachineId, NameError, Named, is_hidden};
+use murmur_core::{MachineId, NameError, Named, command_problem, is_hidden};
 use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROJECTS, Refused};
 
 use crate::{Engine, EngineError};
@@ -70,7 +70,10 @@ impl Engine {
         }
         let is_personal = matches!(
             change,
-            Change::Approval { .. } | Change::MoveAgent { .. } | Change::Leave { .. }
+            Change::Approval { .. }
+                | Change::MoveAgent { .. }
+                | Change::Leave { .. }
+                | Change::Run { .. }
         );
         if !is_personal && !self.is_owners() {
             return Err(Refused::NotRoomOwner.into());
@@ -89,6 +92,21 @@ impl Engine {
             | Change::Include { agent, .. } => self.require_own(agent),
             Change::StartLead { machine, .. } | Change::Leave { machine } => {
                 self.require_own_machine(*machine)
+            }
+            // The Human must see all of it, whoever wrote the entry.
+            Change::Run {
+                machine,
+                command,
+                folder,
+                user,
+            } => {
+                self.require_own_machine(*machine)?;
+                let texts = [Some(command), folder.as_ref(), Some(user)];
+                let is_bad = |text: &String| command_problem(text).is_some();
+                match texts.into_iter().flatten().any(is_bad) {
+                    true => Err(Refused::ChangeUnreadable.into()),
+                    false => Ok(()),
+                }
             }
             Change::Work { agent, project } => {
                 self.require_own(agent)?;
@@ -153,7 +171,8 @@ impl Engine {
             Change::StartLead { .. }
             | Change::MoveAgent { .. }
             | Change::Leave { .. }
-            | Change::PlaneKey { .. } => false,
+            | Change::PlaneKey { .. }
+            | Change::Run { .. } => false,
         }
     }
 

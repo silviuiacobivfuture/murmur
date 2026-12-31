@@ -50,7 +50,7 @@ const LIMIT: Duration = Duration::from_secs(45);
 const DRAIN: Duration = Duration::from_millis(500);
 const MAX_WHY: usize = 200;
 /// Belong to the Claude or the service from which the daemon was started.
-pub(super) const NOT_INHERITED: [&str; 11] = [
+pub(crate) const NOT_INHERITED: [&str; 11] = [
     START_KEY,
     "MURMUR_LAUNCHER",
     "CLAUDECODE",
@@ -267,7 +267,7 @@ impl Runner {
 }
 
 /// For names and keys that nobody can guess.
-pub(super) fn letters<const N: usize>() -> Result<String, DaemonError> {
+pub(crate) fn letters<const N: usize>() -> Result<String, DaemonError> {
     let bytes = random::<N>()?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }

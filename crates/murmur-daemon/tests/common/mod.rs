@@ -36,6 +36,8 @@ pub mod liar;
 pub mod pages;
 pub mod phone;
 pub mod raw;
+#[cfg(unix)]
+pub mod sshd;
 pub mod wire;
 
 /// Longer than the 30 seconds that a machine may wait between two attempts.

@@ -10,7 +10,7 @@ mod local;
 mod notes;
 mod open;
 mod parse;
-mod remote;
+pub(crate) mod remote;
 mod said;
 mod time;
 
@@ -39,6 +39,7 @@ use crate::{
     guard::stored_pin,
     hub::{Hub, is_removed},
     slots::{Slot, Slots},
+    ssh,
 };
 
 /// Where the transcripts of the agents here are, by Claude session.
@@ -135,7 +136,7 @@ pub(crate) async fn page(hub: &Hub, ask: WorkAsk) -> Result<WorkPage, DaemonErro
             Err(WorkError::Missing.into())
         }
         PeerWorkReply::Work(page) => Ok(page),
-        PeerWorkReply::Block(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -144,7 +145,7 @@ pub(crate) async fn block(hub: &Hub, ask: BlockAsk) -> Result<BlockText, DaemonE
     let agent = ask.agent.clone();
     match reply(hub, &agent, PeerWork::Block(ask)).await? {
         PeerWorkReply::Block(text) => Ok(text),
-        PeerWorkReply::Work(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -167,7 +168,7 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
 /// machines of this Human, and only if the room has a PIN.
-pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
+pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
     if let Err(refusal) = may_ask(hub, peer.id) {
         return WorkAnswer::Refused(refusal);
@@ -175,6 +176,11 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     let Ok(ask) = serde_json::from_str::<PeerWork>(ask) else {
         return WorkAnswer::Refused(WorkRefusal::Unknown);
     };
+    if let PeerWork::Ssh(ask) = ask {
+        let reply = PeerWorkReply::Ssh(ssh::answer(hub, peer, ask).await);
+        let json = serde_json::to_string(&reply);
+        return json.map_or(WorkAnswer::Refused(WorkRefusal::Unknown), WorkAnswer::Given);
+    }
     let read = tokio::select! {
         read = read_here(hub, peer.id, &ask) => read,
         // Nobody is left to wait for it.
@@ -241,6 +247,8 @@ async fn read_here(
             };
             Ok(PeerWorkReply::Block(text))
         }
+        // `answer` has its own way for them.
+        PeerWork::Ssh(_) => Err(EngineError::Internal.into()),
     }
 }
 

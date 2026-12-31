@@ -93,6 +93,99 @@ No client reads the store or opens a peer connection itself.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
 
+## Other machines by SSH
+
+`murmur ssh` opens one of the Human's own machines. An agent can ask for one command there. The
+daemon of the machine that is to be opened decides everything itself (`crates/murmur-daemon/src/ssh`).
+
+### A connection of the Human
+
+1. The client asks for the state of the target over the existing link between the daemons. The
+   answer has the user, the port and the host keys, so the first contact is verified already.
+2. The client tries the Human's own setup with `BatchMode`: first with those host keys, then with
+   the Human's own `known_hosts`, which also knows a server such as that of Tailscale.
+3. If that fails, the client makes an ed25519 key in memory. The PIN goes with the public key to
+   the target, over the encrypted link. The target checks it, and adds one line to `authorized_keys`:
+   `restrict,pty,from="<address>",expiry-time="<60 s>"`.
+4. The system's `ssh` gets its signature from a small agent in the client. It signs one login, for
+   this user and key, and nothing else.
+5. The line goes 3 seconds after the signature, after 60 seconds by a clock that nobody can set, when
+   the daemon stops, and when it starts.
+
+A permanent key would let every program of the Human in without a question. Certificates and
+`AuthorizedKeysCommand` need an administrator. The file is replaced in one step and compared before
+that. If it is a link, has a second name or is read-only, murmur leaves it alone.
+
+### A command of an agent
+
+It is a change that waits for the Human (`Change::Run`), so it is shown and answered like the others.
+It always counts as one that allows more, so a yes always needs the PIN, and no policy counts for it.
+
+The target runs the command itself. No key and no SSH server take part, so there is nothing to use
+twice. This is stricter than a forced command in `authorized_keys`. Before the yes is written into
+the log, the machine where the Human answers sends the ID and the PIN to the target. The target
+checks that the request is in its own log and has no answer, and that the user is the same one. Then
+it waits 12 seconds for the yes. A request with an answer is never prepared again, so a yes counts
+once. The shell gets exactly the text that was shown, without input or a terminal. All that it
+started ends with it, or after 10 minutes. The result is only for the machine where the agent asked.
+It stays in memory for one hour.
+
+An open shell for an agent does not exist. A yes for a shell is a yes for commands that nobody saw.
+
+### Who decides
+
+`ssh/proof.rs` alone says whether the Human is behind a request. Today this is the PIN. If that changes,
+nothing else in the module does. To carry the PIN to the target, the daemon keeps it in memory for as
+long as a client is unlocked.
+
+### Threats
+
+| Threat | What happens |
+|---|---|
+| An agent runs `murmur ssh` | In Claude Code it is refused, except to ask and to look. Elsewhere the PIN is missing |
+| An agent hides a part of a command | Control characters and invisible ones are refused. Line breaks, tabs and long spaces are shown as signs, other scripts as a warning |
+| Somebody changes the request after it was shown | The yes names what was seen. Entries are signed, and the target reads its own copy |
+| A stolen machine that is still a member | It cannot open anything without the PIN. The target counts wrong ones, apart from those of the Human there |
+| It sets a new PIN | The target pauses until somebody shows the old one, or the new one at the target itself |
+| A copied line or key | The key is only in memory. The line counts from one address, for 60 seconds |
+| Another server at that address | The host key is another one, so `ssh` ends before the login |
+| Another Human in the room | Their machines refuse, and this one refuses them |
+
+What stays open:
+
+- A stolen machine has the hash of the PIN. A short PIN can be found from it. Remove the machine at once.
+- A machine that knows the password of the room, and where no SSH was allowed before, can set its own
+  PIN and allow it. The Human sees the changed PIN, because their own does not work any more.
+- A program that watches the Human's keyboard gets the PIN. murmur cannot stop programs of the same user.
+- An agent can use the Human's own SSH keys without murmur. What helps: a passphrase with `ssh-add -c`, a
+  hardware key, or no permanent keys.
+- A server older than OpenSSH 7.7 does not know `expiry-time`, so the line has no time there. Between 7.7
+  and 9.0 it ends after two days. murmur takes the line out after 60 seconds in all cases.
+
+### A window from the screens
+
+`SshAsk::Window` names the machine to open and the one where the Human sits. The daemon there sends
+`Activity::OpenSsh` to its desktop part, which starts `murmur ssh <machine>` in a terminal. The PIN is
+typed in that terminal, and never crosses the screens.
+
+### A terminal in the page (designed, not built)
+
+For the phone, and for machines without a desktop:
+
+- The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
+  page talks to the main machine, and that one to the target over the existing link, with a stream of
+  its own.
+- Each terminal needs the PIN when it opens, checked by the target through `ssh/proof.rs`, and the
+  same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
+- Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
+  ends one minute after the page is gone, and at the latest after 8 hours.
+- Agents cannot use it. The request is refused for every client that is not a page with the PIN.
+- xterm.js draws it (MIT licence). It is one more script in the page, loaded only when a terminal opens.
+  Its size has to be measured before it is added.
+- Threats: a script in the page could type, so the rules for scripts stay strict and output only goes to
+  the library as text. Links, the clipboard and window titles from the output stay off. The main machine
+  sees what crosses the page, so it must be one of the Human's own.
+
 ## Receive policy
 
 Resolved per agent, then per machine, then the built-in default.

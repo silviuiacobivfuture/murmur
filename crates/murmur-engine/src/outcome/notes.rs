@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::{MachineId, Policy};
+use murmur_core::{MachineId, Policy, command_notes, show_command};
 use murmur_proto::{ApprovalOf, Change, ProjectRef};
 
 use crate::Engine;
@@ -70,6 +70,27 @@ impl Engine {
             Change::Leave { machine } => notes.extend(
                 name(machine).map(|name| format!("{name} deletes what it has of this room.")),
             ),
+            // The screens show these as they are, so that the command is the same on all.
+            Change::Run {
+                command,
+                folder,
+                user,
+                ..
+            } => {
+                notes.push(format!("The command: {}", show_command(command)));
+                notes.extend(command_notes(command));
+                let folder = folder
+                    .as_deref()
+                    .map_or("the home folder".into(), show_command);
+                notes.push(format!(
+                    "It runs once, as {user}, in {folder}. It can do all that {user} can do there."
+                ));
+                notes.push(
+                    "The agent gets what the command says. It stays in the history, so it must \
+                     hold no password."
+                        .into(),
+                );
+            }
             _ => {}
         }
         notes

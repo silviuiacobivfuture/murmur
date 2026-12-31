@@ -12,6 +12,7 @@ mod plane;
 mod roles;
 mod route;
 mod screens;
+mod ssh;
 mod tailnet;
 mod update;
 
@@ -55,6 +56,7 @@ pub fn all() -> Vec<Explanation> {
         pin::ENTRIES,
         plane::ENTRIES,
         route::ENTRIES,
+        ssh::ENTRIES,
         roles::ENTRIES,
         screens::ENTRIES,
         tailnet::ENTRIES,

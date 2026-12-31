@@ -6,6 +6,8 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
+use crate::{PeerSsh, PeerSshReply};
+
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
 /// Bytes of one page as JSON. A frame between machines allows 1 MiB.
@@ -149,6 +151,7 @@ pub struct BlockText {
 pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
+    Ssh(PeerSsh),
 }
 
 /// The answer to it, inside `WorkAnswer::Given`.
@@ -157,4 +160,5 @@ pub enum PeerWork {
 pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
+    Ssh(PeerSshReply),
 }

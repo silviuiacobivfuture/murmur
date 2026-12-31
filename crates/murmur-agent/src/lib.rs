@@ -20,6 +20,7 @@ mod plugin;
 mod question;
 mod room_text;
 mod room_tools;
+mod run_tools;
 mod shown;
 mod skill;
 mod task_hook;

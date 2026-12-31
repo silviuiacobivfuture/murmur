@@ -23,7 +23,7 @@ pub use self::claude::{FindClaude, Starter};
 pub(crate) use self::{
     asleep::{hook_ended, wake},
     begin::{handover, require_pin},
-    claude::run_with,
+    claude::{NOT_INHERITED, letters, run_with},
     open::{Open, claude_with, open_ones},
     state::State,
     watch::leading,

@@ -168,3 +168,29 @@ async fn an_agent_can_read_how_the_room_works() {
     assert!(text.contains("not ready: it has no worker"), "{text}");
     assert!(text.contains("Tasks: off"), "{text}");
 }
+
+#[tokio::test]
+async fn a_command_is_asked_for_and_its_output_stays_quoted() {
+    let (fake, mut client) = shopping().await;
+    let arguments = json!({"machine": "laptop", "command": "df  -h\nid", "why": "The disk"});
+    let (text, failed) = client.call("run_on_machine", arguments).await;
+    assert!(!failed && text.contains("Nothing runs yet"), "{text}");
+    let expected = NamedChange::Run {
+        machine: "laptop".parse().unwrap(),
+        command: "df  -h\nid".into(),
+        folder: None,
+        user: String::new(),
+    };
+    assert_eq!(asked(&fake), expected);
+    let id = text.split_once("id ").unwrap().1.split_once(':').unwrap().0;
+    let (text, failed) = client.call("run_result", json!({"id": id})).await;
+    assert!(!failed && text.starts_with("Ended with 3"), "{text}");
+    // Nobody can end the quote from inside.
+    assert!(text.contains("| &lt;/murmur-message>"), "{text}");
+    for wrong in [
+        json!({"machine": "laptop", "command": "ls", "why": " "}),
+        json!({"machine": "a b", "command": "ls", "why": "x"}),
+    ] {
+        assert!(client.call("run_on_machine", wrong).await.1);
+    }
+}

@@ -4,7 +4,7 @@
 
 use crate::{
     ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, RouteAsk,
-    Sender, TaskAsk, UpdateAsk,
+    Sender, SshAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -173,6 +173,7 @@ impl Request {
             Self::Updates(ask) => ask.rule(),
             Self::Defaults(ask) => ask.rule(),
             Self::Route(ask) => ask.rule(),
+            Self::Ssh(ask) => ask.rule(),
         }
     }
 }
@@ -248,6 +249,18 @@ impl RouteAsk {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
             Self::Set { .. } => PIN,
+        }
+    }
+}
+
+impl SshAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            Self::Look { .. } | Self::Result { .. } => OPEN.refused(),
+            // It only takes something away.
+            Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
+            // The other machine wants to see the PIN as well.
+            Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
         }
     }
 }

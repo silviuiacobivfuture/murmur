@@ -2768,6 +2768,8 @@ dependencies = [
 name = "murmur-cli"
 version = "0.6.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
  "clap",
  "crossterm",
  "fs4",

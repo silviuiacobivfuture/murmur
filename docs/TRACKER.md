@@ -216,6 +216,12 @@ Asked on 2026-12-26.
 | 169 | Docs that are complete and easy to understand, with every flow as a user story | Done | For 0.6.0. `murmur docs flows`. A test looks for every command in the guide |
 | 170 | Aviation-standard English as the convention | Done | The guide in 0.6.0, the older texts of terminal, errors, window and page in the version after it. The principles of ASD-STE100, in `docs/STYLE.md`. Tests limit the length of sentences |
 
+## For the version after 0.6.0
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 185 | Open any own machine by SSH, from the command line and from the screens. Agents can ask for it too, and always need the Human's yes | In progress | `murmur ssh`, the requests for the screens and the tools for agents are built, and tested with whole daemons and a real SSH server on Linux. The screens follow. Not yet tried: a real Mac, Windows, Tailscale SSH and a phone |
+
 ## Waiting for a look on real machines
 
 | Request | What to look at |

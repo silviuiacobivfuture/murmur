@@ -44,6 +44,10 @@ mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
 #[cfg(unix)]
+mod ssh;
+#[cfg(unix)]
+mod ssh_commands;
+#[cfg(unix)]
 mod start;
 #[cfg(unix)]
 mod start_allowed;

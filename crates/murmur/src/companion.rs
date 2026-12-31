@@ -3,6 +3,7 @@
 
 mod follow;
 mod show;
+mod ssh_window;
 
 use std::{
     fs::{File, OpenOptions, TryLockError},

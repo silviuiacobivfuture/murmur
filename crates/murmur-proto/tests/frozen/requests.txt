@@ -149,3 +149,10 @@
 {"request":"route","ask":"find","text":"x","files":["a"]}
 {"request":"route","ask":"show"}
 {"request":"route","ask":"set","always_ask":true}
+{"request":"ssh","ask":"look","machine":"laptop"}
+{"request":"ssh","ask":"connect","machine":"laptop","key":"ssh-ed25519 AAAA"}
+{"request":"ssh","ask":"close","machine":"laptop","id":"0a"}
+{"request":"ssh","ask":"allow","machine":"laptop","allowed":true,"port":2222,"before":"1234"}
+{"request":"ssh","ask":"allow","machine":"laptop","allowed":false,"port":null,"before":null}
+{"request":"ssh","ask":"result","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"wait_ms":5}
+{"request":"ssh","ask":"window","machine":"laptop","on":"desk"}

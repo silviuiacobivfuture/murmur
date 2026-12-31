@@ -11,7 +11,7 @@ use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
 use murmur_plane::PlaneError;
-use murmur_proto::Refused;
+use murmur_proto::{Refused, SshProblem};
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
@@ -46,6 +46,7 @@ pub enum DaemonError {
     Role(RoleError),
     Defaults(DefaultsError),
     Route(RouteError),
+    Ssh(SshProblem),
     Dialog(DialogError),
     Work(WorkError),
     Refused(Refused),
@@ -120,6 +121,7 @@ wrap!(
     Role(RoleError),
     Defaults(DefaultsError),
     Route(RouteError),
+    Ssh(SshProblem),
     Dialog(DialogError),
     Work(WorkError),
     Refused(Refused),

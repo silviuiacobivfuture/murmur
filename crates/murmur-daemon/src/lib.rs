@@ -46,6 +46,7 @@ mod route;
 mod serve;
 mod shared;
 mod slots;
+mod ssh;
 mod start;
 mod status;
 mod takeover;

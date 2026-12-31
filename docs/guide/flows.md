@@ -743,6 +743,38 @@ murmur main order laptop
 The first command asks for the move, and you accept it with `murmur requests`. The second one says
 who takes over if the main machine is away for 2 minutes.
 
+## Other machines
+
+Details: `murmur docs ssh`.
+
+### Open a terminal on another machine
+
+I want to work on my laptop from my desk, so that I do not have to walk to it.
+
+```
+murmur ssh laptop --allow
+murmur ssh laptop
+murmur ssh laptop -- uptime
+```
+
+The first command is necessary only once for each machine. If your own SSH setup works, you do not
+need it.
+
+### Let an agent run one command on another machine
+
+I want an agent to look at a full disk on my server, but only with my yes.
+
+1. The agent asks for one command and gives a reason.
+2. You see the full command, the machine and the user, on any machine or phone.
+3. Allow it with your PIN, or refuse it.
+
+```
+murmur requests
+murmur requests accept 3f9c2a-7
+```
+
+The command runs once. The agent gets the result.
+
 ## Security
 
 Details: `murmur docs security`.

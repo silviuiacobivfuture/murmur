@@ -159,6 +159,9 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
                  the main machine, or to be it. If you did not choose that, say no."
             ))
         }
+        Change::Run { machine, .. } => {
+            Facts::new(machine.as_str(), None, "runs one command for an agent")
+        }
     }
 }
 

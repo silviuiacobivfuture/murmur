@@ -128,9 +128,10 @@ impl Notifier {
     /// there is nothing to tell yet.
     pub fn notify(&mut self, activity: &Activity) -> Result<Vec<Channel>, DesktopError> {
         match activity {
-            Activity::StatusChanged | Activity::HistoryChanged | Activity::ContinuePaste => {
-                Ok(Vec::new())
-            }
+            Activity::StatusChanged
+            | Activity::HistoryChanged
+            | Activity::ContinuePaste
+            | Activity::OpenSsh { .. } => Ok(Vec::new()),
             Activity::Moved(transfer) => {
                 if self.cursor.covers(transfer.what)
                     && !self.is_paused()

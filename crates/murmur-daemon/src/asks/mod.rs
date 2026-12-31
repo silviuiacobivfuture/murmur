@@ -13,11 +13,13 @@ pub(crate) use arrange::{check_room_name, room_name};
 use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 
+use std::sync::Arc;
+
 use crate::{DaemonError, clients::By, house::House, hub::Hub};
 
 pub(crate) async fn handle(
     house: &House,
-    hub: &Hub,
+    hub: &Arc<Hub>,
     request: Request,
     by: &By,
 ) -> Result<Reply, DaemonError> {

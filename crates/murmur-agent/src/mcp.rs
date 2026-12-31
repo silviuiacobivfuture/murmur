@@ -17,7 +17,7 @@ use rmcp::{
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
-    AgentError, Context, room_tools,
+    AgentError, Context, room_tools, run_tools,
     shown::{Unwritten, Watched},
     task_tools::{self, Refusals},
     template_tools, tools,
@@ -202,6 +202,21 @@ fn list() -> Vec<Tool> {
             schema_for_type::<room_tools::AskChangeArguments>(),
         )
         .with_annotations(adds()),
+        Tool::new(
+            "run_on_machine",
+            "Ask the Human to let one shell command run on another of their machines. They see \
+             all of it and answer each one, so ask only for what you need. Returns at once with \
+             an id for run_result. Do not use ssh for this yourself.",
+            schema_for_type::<run_tools::RunArguments>(),
+        )
+        .with_annotations(adds().destructive(true)),
+        Tool::new(
+            "run_result",
+            "Wait up to four minutes for the Human's answer to run_on_machine and for the \
+             command, and get what it said.",
+            schema_for_type::<run_tools::ResultArguments>(),
+        )
+        .with_annotations(reads()),
         Tool::new(
             "templates",
             "List the templates with texts for a room, or read one in full.",

@@ -15,7 +15,7 @@ use crate::{
     hub::{Active, now},
     invite, join, main_role, nets, phones, preview, route,
     shared::{self, POPUPS},
-    start,
+    ssh, start,
     status::status,
     tasks::turns,
     upkeep, web,
@@ -380,6 +380,7 @@ pub(crate) async fn handle(
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
+        Request::Ssh(ask) => ssh::handle(hub, ask, &by).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

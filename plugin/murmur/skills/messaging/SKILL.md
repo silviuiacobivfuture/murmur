@@ -86,5 +86,6 @@ Never approve or reject messages, answer questions meant for the Human, say yes 
 ## Other tools
 
 - `activity`: say what you are doing when a long task moves to a new step.
+- `run_on_machine` and `run_result`: one shell command on another machine of your Human. They see the whole command and answer each one, so ask only for what you need, in plain and short commands. Never open that machine with `ssh` or the Human's keys yourself, unless they told you to. After a no, do not ask for the same in another form.
 - `history`: earlier messages. `inbox`: rarely needed.
 - The clipboard that the Human's machines share is theirs alone. If they want something on it, tell them the path; to give files to an agent, attach them to a message.

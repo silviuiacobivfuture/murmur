@@ -16,7 +16,7 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    news, start, tasks,
+    news, ssh, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -62,6 +62,7 @@ pub(crate) struct Fleet {
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
+    pub(crate) ssh: ssh::State,
 }
 
 impl Fleet {
