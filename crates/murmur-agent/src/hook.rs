@@ -18,7 +18,7 @@ use crate::{
     frame, handover, how,
     identity::{Identity, identify},
     instances::{self, Note},
-    overview, permission, question, subagent, task_hook, text, told, transcript, typed, wait,
+    overview, permission, question, seen, subagent, task_hook, text, told, transcript, typed, wait,
     woken,
 };
 
@@ -47,6 +47,8 @@ pub enum HookEvent {
     SubagentStop,
     /// Any tool was used, by an agent or a subagent.
     ToolUsed,
+    /// A command of an agent failed.
+    ToolFailed,
     /// Claude Code shows a question with choices.
     Question,
     /// Such a question was answered, wherever that was.
@@ -74,6 +76,7 @@ impl FromStr for HookEvent {
             "subagent-start" => Self::SubagentStart,
             "subagent-stop" => Self::SubagentStop,
             "tool-used" => Self::ToolUsed,
+            "tool-failed" => Self::ToolFailed,
             "question" => Self::Question,
             "answered" => Self::Answered,
             "permission" => Self::Permission,
@@ -114,10 +117,6 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
 
 /// As `run_hook`, with the input given.
 pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> Answer {
-    // Runs after every tool, and concerns only subagents.
-    if event == HookEvent::ToolUsed && !subagent::may_be_in_one(input) {
-        return Answer::default();
-    }
     let Ok(input) = serde_json::from_slice::<Input>(input) else {
         return Answer::default();
     };
@@ -137,7 +136,14 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::Handover => {
             return handover::take(&input, context).await.unwrap_or_default();
         }
-        HookEvent::ToolUsed => return subagent::used_tool(&input, context).await,
+        HookEvent::ToolUsed => {
+            seen::used(&input, context);
+            return subagent::used_tool(&input, context).await;
+        }
+        HookEvent::ToolFailed => {
+            seen::failed(&input, context);
+            Ok(Output::default())
+        }
         HookEvent::SubagentStop => return subagent::stop(&input, context).await,
         HookEvent::StopFailure if !input.agent_id.is_empty() => {
             return subagent::failed(&input, context).await;
@@ -175,6 +181,7 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
                 told::forget(context);
+                seen::forget(context);
                 how::forget(context);
                 woken::take(context, &input.session_id);
             }
@@ -208,6 +215,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     })
     .await;
     note(input, context, found.is_ok());
+    seen::begins(input, context);
     let (identity, mut client) = found?;
     transcript::tell(&mut client, input).await;
     let mut greeting = greeting(input, context, &identity);

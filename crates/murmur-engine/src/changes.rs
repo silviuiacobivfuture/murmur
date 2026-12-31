@@ -223,7 +223,7 @@ impl Engine {
         Ok(true)
     }
 
-    fn record_ask(
+    pub(crate) fn record_ask(
         &mut self,
         by: Author,
         why: String,
@@ -234,7 +234,7 @@ impl Engine {
         self.record_for_room(Event::ChangeAsked { by, why, change }, now)
     }
 
-    fn record_answer(
+    pub(crate) fn record_answer(
         &mut self,
         request: EntryId,
         allow: bool,
@@ -306,8 +306,10 @@ impl Engine {
                 request = engine.record_ask(by, why, &change, now)?;
             }
             engine.leave_teams(&change, now)?;
+            let new = engine.new_project(&change);
             let members = engine.named_in(&change);
             engine.record_answer(request, true, members, now)?;
+            engine.begin_level(new, now)?;
             engine.follow_yes(change, now)
         })
     }

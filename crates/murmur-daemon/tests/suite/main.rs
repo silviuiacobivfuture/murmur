@@ -42,6 +42,7 @@ mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
+mod levels_login;
 mod login;
 mod machine;
 mod main_role;
@@ -86,6 +87,8 @@ mod start_context;
 mod start_places;
 #[cfg(unix)]
 mod start_summary;
+#[cfg(unix)]
+mod start_wishes;
 mod steering;
 #[cfg(unix)]
 mod stolen;
@@ -99,6 +102,7 @@ mod templates;
 mod trust;
 mod trust_attacks;
 #[cfg(unix)]
+mod typed;
 mod unread;
 mod versions;
 mod versions_mend;

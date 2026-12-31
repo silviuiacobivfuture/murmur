@@ -132,9 +132,19 @@ fn own_news(
         if is_mine {
             let text = format!("{}\n{}", info.title, task.text);
             let stopped = hash(&format!("waits\n{text}"));
-            let is_stopped = info.marks.contains(&Mark::Rewritten);
+            let is_rewritten = info.marks.contains(&Mark::Rewritten);
+            let is_risky = info.place.asks_first && !is_rewritten;
+            let is_stopped = is_rewritten || is_risky;
             let now = if is_stopped { stopped } else { hash(&text) };
-            if is_stopped && before != Some(now) {
+            if is_risky && before != Some(now) {
+                // Whoever said so itself knows it.
+                let line = format!(
+                    "{} can do harm if it goes wrong. Stop working on it until the Human \
+                     allows it, which you will hear.",
+                    info.key
+                );
+                lines.extend((!is_by(task, me)).then_some(line));
+            } else if is_stopped && before != Some(now) {
                 lines.push(format!(
                     "Somebody else changed {} in Plane after the Human allowed it. Stop working \
                      on it until the Human allows it again, which you will hear. Keep what you \
@@ -172,12 +182,18 @@ fn compare(hub: &Hub, active: &Active, session: &str, told: &Told) -> (Vec<Strin
     let Some(me) = address(engine, session) else {
         return (Vec::new(), told.clone());
     };
-    let tasks = super::all(hub, active);
+    let settings = engine.room_settings();
+    // Where agents are free, nobody has to hear of tasks.
+    let tasks = super::all(hub, active).into_iter();
+    let (free, tasks): (Vec<_>, Vec<_>) =
+        tasks.partition(|task| super::is_free(&settings, &task.info));
+    let is_free = |id: &TaskId| free.iter().any(|task| task.id.as_ref() == Some(id));
     // A new task gets another ID once it is in Plane.
     let canonical = |known: &[(TaskId, u64)]| -> Vec<_> {
         let known = known.iter();
         known
             .map(|(id, hash)| (engine.present_id(id), *hash))
+            .filter(|(id, _)| !is_free(id))
             .collect()
     };
     let leads = engine.lead().as_ref() == Some(&me);

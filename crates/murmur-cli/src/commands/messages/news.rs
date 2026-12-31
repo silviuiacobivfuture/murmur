@@ -110,6 +110,12 @@ fn task(act: &TaskAct) -> String {
         TaskAct::Finish { .. } => "sent a task to review",
         TaskAct::GiveBack { .. } => "gave a task back",
         TaskAct::Accept { .. } => "finished a task",
+        TaskAct::Proof { .. } => "reviewed a task",
+        TaskAct::Plan { goal: true, .. } => "made a goal",
+        TaskAct::Plan { .. } => "planned a task",
+        TaskAct::Risk { .. } => "said what can go wrong with a task",
+        TaskAct::Checked { .. } => "noted the checks of a task",
+        TaskAct::Follow { .. } => "moved a goal along with its tasks",
         TaskAct::Wait { .. } => "said what a task waits for",
         TaskAct::Stop { .. } => "put a task back to To do",
         TaskAct::Review { .. } => "chose who reviews a task",
@@ -151,6 +157,8 @@ fn wish(change: &Change) -> &'static str {
         Change::RoomTasks { .. } | Change::RoomFinisher { .. } | Change::RoomLeadBegins { .. } => {
             "how the room works on tasks"
         }
+        Change::Program { .. } => "what agents run before they finish a task",
+        Change::Level { .. } => "how murmur checks the work in a project",
         Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
             "the connection to Plane"
         }

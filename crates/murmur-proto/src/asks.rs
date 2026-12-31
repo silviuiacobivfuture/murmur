@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, Step, TemplateFrom,
-    UpdateAnswer,
+    EntryId, Level, NamedAct, NamedChange, PlanePerson, Planned, RoomPatch, Secret, Sender, Step,
+    TaskPlan, TemplateFrom, UpdateAnswer,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +88,15 @@ pub enum TaskAsk {
         #[serde(default)]
         sure: bool,
     },
+    /// What a new task or one that is there has to do with others, what can go wrong,
+    /// and what the Human has to answer first. All of it happens or none. `Reply::Task`.
+    Plan {
+        from: Sender,
+        task: Planned<Address, String>,
+        plan: TaskPlan,
+        #[serde(default)]
+        sure: bool,
+    },
     /// Asks Plane now.
     Refresh,
     /// The way of work of each project, for a picture of it. `Reply::Flows`.
@@ -95,6 +104,20 @@ pub enum TaskAsk {
         /// The key of a project. `None` for all.
         #[serde(default)]
         project: Option<String>,
+    },
+    /// How strictly murmur checks the work in each project. `Reply::Levels`, with how
+    /// it is afterwards. To check more needs nothing, and to check less the PIN.
+    Levels {
+        /// The key of a project. `None` for all.
+        #[serde(default)]
+        project: Option<String>,
+        /// Sets this for that one project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        set: Option<Level>,
+        /// Sets the command that agents run before they finish a task there. An empty
+        /// one takes it away. Both need the PIN.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        program: Option<String>,
     },
 }
 

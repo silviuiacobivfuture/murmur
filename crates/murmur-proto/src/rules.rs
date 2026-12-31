@@ -223,12 +223,20 @@ impl ChangeAsk {
 impl TaskAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::List { .. } | Self::Show { .. } | Self::Refresh | Self::Flow { .. } => OPEN,
+            Self::List { .. }
+            | Self::Show { .. }
+            | Self::Refresh
+            | Self::Flow { .. }
+            // Its handler asks for the PIN if murmur would check less.
+            | Self::Levels { .. } => OPEN,
             Self::Act {
                 from: Sender::User, ..
             } => LOGIN.waits(),
+            Self::Plan {
+                from: Sender::User, ..
+            } => LOGIN.waits(),
             // What an agent may do to a task is in `TaskAct::allowed`.
-            Self::Act { .. } => OPEN.waits(),
+            Self::Act { .. } | Self::Plan { .. } => OPEN.waits(),
         }
     }
 }

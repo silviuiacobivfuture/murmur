@@ -3,11 +3,11 @@
 
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, MAX_TASK_NOTE, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskInfo,
-    TaskState, TaskWish, WorkRole,
+    Failure, MAX_TASK_NOTE, NamedAct, Planned, Reply, Request, Sender, Status, TaskAct, TaskAsk,
+    TaskInfo, TaskPlan, TaskState, TaskWish, WorkRole,
 };
 
-use super::{key, read, show, write};
+use super::{key, place, read, show, write};
 use crate::{
     CliError, Env,
     args::{Place, Tasks},
@@ -41,12 +41,31 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
             draft,
             project,
             later,
+            goal,
+            plan,
         } => {
+            let plan = place::plan(&status, plan, goal);
             let act = write::new(env, &status, title, draft, project, later)?;
-            send(env, daemon, act, |key| {
-                format!("Created {key}. The lead gives it to an agent.")
-            })
-            .await
+            let next = match goal {
+                true => "The lead makes tasks for it.",
+                false => "The lead gives it to an agent.",
+            };
+            let done = |key: &str| format!("Created {key}. {next}");
+            if plan == TaskPlan::default() {
+                send(env, daemon, act, done).await
+            } else {
+                let ask = |sure| TaskAsk::Plan {
+                    from: Sender::User,
+                    task: Planned::New(act.clone()),
+                    plan: plan.clone(),
+                    sure,
+                };
+                send_as(env, daemon, ask, done).await
+            }
+        }
+        Tasks::Plan { task, plan } => {
+            let plan = place::plan(&status, plan, false);
+            place::change(env, daemon, find(&task), plan).await
         }
         Tasks::Edit { task, title, draft } => {
             let task = read(env, daemon, &find(&task)).await?.info;
@@ -150,25 +169,35 @@ async fn send(
     act: NamedAct,
     done: impl Fn(&str) -> String,
 ) -> Result<String, CliError> {
+    let ask = |sure| TaskAsk::Act {
+        from: Sender::User,
+        act: act.clone(),
+        sure,
+    };
+    send_as(env, daemon, ask, done).await
+}
+
+/// What was done, with a word about Plane if that does not know yet.
+pub fn sent(task: &TaskInfo, done: impl Fn(&str) -> String) -> String {
+    let key = clean(&task.key);
+    let mut text = done(&key);
+    // Plane can still refuse it. Then it is in `murmur requests`.
+    if !task.sent {
+        text += &format!(" Plane has not taken it yet: `murmur tasks show {key}` says how it is.");
+    }
+    text
+}
+
+async fn send_as(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    ask: impl Fn(bool) -> TaskAsk,
+    done: impl Fn(&str) -> String,
+) -> Result<String, CliError> {
     let mut sure = false;
     loop {
-        let ask = Request::Task(TaskAsk::Act {
-            from: Sender::User,
-            act: act.clone(),
-            sure,
-        });
-        match daemon.request(env, &ask).await {
-            Ok(Reply::Task(task)) => {
-                let key = clean(&task.info.key);
-                let mut text = done(&key);
-                // Plane can still refuse it. Then it is in `murmur requests`.
-                if !task.info.sent {
-                    text += &format!(
-                        " Plane has not taken it yet: `murmur tasks show {key}` says how it is."
-                    );
-                }
-                return Ok(text);
-            }
+        match daemon.request(env, &Request::Task(ask(sure))).await {
+            Ok(Reply::Task(task)) => return Ok(sent(&task.info, done)),
             // Nothing is left of what Plane never took and was put away.
             Ok(Reply::Done) => return Ok(done("it")),
             Ok(_) => return Err(CliError::UnexpectedReply),

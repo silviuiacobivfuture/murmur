@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use murmur_client::Client;
 use murmur_core::Address;
-use murmur_proto::{Mark, Status, TaskInfo, TaskState, TurnEnd};
+use murmur_proto::{Check, Mark, Status, TaskInfo, TaskState, TurnEnd};
 use serde_json::{Value, json};
 
 use crate::{
@@ -129,7 +129,11 @@ fn is_unexplained(task: &TaskInfo) -> bool {
 
 /// Names the task only by its key: its title was written by others.
 pub(crate) fn reminder(status: &Status, me: &Address) -> Option<String> {
-    let mut tasks = status.tasks.iter().filter(|task| is_unexplained(task));
+    let reminds = |task: &&TaskInfo| {
+        let rules = status.settings.rules_of(&task.project);
+        rules.has(Check::Reminders) && is_unexplained(task)
+    };
+    let mut tasks = status.tasks.iter().filter(reminds);
     let works =
         |task: &&TaskInfo| task.state == TaskState::InWork && task.worker.as_ref() == Some(me);
     let reviews =

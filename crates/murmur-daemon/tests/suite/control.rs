@@ -41,6 +41,19 @@ pub fn wanted(change: Request, room: Option<&str>, sure: bool, password: Option<
     })
 }
 
+/// Both sides end their connections when it changes how files are sent, so beta can be away
+/// once more after it already answered.
+async fn until_there(client: &mut Client, request: &Request) -> Reply {
+    for _ in 0..100 {
+        match client.request(request).await {
+            Ok(reply) => return reply,
+            Err(error) => assert_eq!(error.failure().code, "control.away"),
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("beta stayed away")
+}
+
 pub async fn control(client: &mut Client, request: Request) -> ControlReply {
     match client.request(&request).await.unwrap() {
         Reply::Control(reply) => reply,
@@ -166,19 +179,13 @@ async fn what_beta_keeps_for_itself_is_set_from_alpha_after_a_yes() {
         let is_there = |status: &Status| all_online(2)(status) && status.waiting.is_empty();
         a.until("beta has it", is_there).await;
     }
-    // The last end of a connection may only come now.
     let ask = Request::Control(ControlAsk::Look {
         machine: beta(),
         room: None,
     });
-    for _ in 0..100 {
-        match human.request(&ask).await {
-            Ok(_) => break,
-            Err(error) => assert_eq!(error.failure().code, "control.away"),
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-    let now = look(&mut human).await;
+    let Reply::Control(ControlReply::Settings(now)) = until_there(&mut human, &ask).await else {
+        panic!("nothing about beta");
+    };
     assert_eq!(now.control, Allowed::Yes);
     assert!(is_set(&now), "{now:?}");
     let there = b.status().await;
@@ -186,8 +193,12 @@ async fn what_beta_keeps_for_itself_is_set_from_alpha_after_a_yes() {
     // Nothing changed here.
     assert_eq!(a.status().await.popups, Popups::default());
     // What each command reads comes in its own form too.
-    let Reply::Storage(storage) = done(&mut human, on_beta(Request::Storage)).await else {
-        panic!("no storage");
+    let storage = until_there(&mut human, &on_beta(Request::Storage)).await;
+    let Reply::Control(ControlReply::Done { answer }) = storage else {
+        panic!("not done: {storage:?}");
+    };
+    let Reply::Storage(storage) = *answer else {
+        panic!("no storage: {answer:?}");
     };
     assert_eq!(storage.limits.clips, Some(20));
 

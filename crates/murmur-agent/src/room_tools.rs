@@ -4,8 +4,8 @@
 
 use murmur_core::{Address, Label, Policy};
 use murmur_proto::{
-    AgentRoles, ApprovalOf, ChangeAsk, ChangeInfo, ContextReply, Finisher, Language, MAX_WHY,
-    NamedChange, ProjectInfo, ProjectRef, Refused, Reply, Request, RoomAsk, RoomPatch,
+    AgentRoles, ApprovalOf, ChangeAsk, ChangeInfo, Check, ContextReply, Finisher, Language,
+    MAX_WHY, NamedChange, ProjectInfo, ProjectRef, Refused, Reply, Request, RoomAsk, RoomPatch,
     RoomSettings, Sender, WorkRole, group_of, room_texts,
 };
 use rmcp::schemars::{self, JsonSchema};
@@ -73,6 +73,15 @@ enum ApprovalName {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ProgramArguments {
+    /// The key of the project, such as SHOP
+    project: String,
+    /// One line. It checks the whole project and ends with an error if something is wrong
+    command: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AskChangeArguments {
     /// Why, for the Human, who sees only this and the change
     why: String,
@@ -97,6 +106,9 @@ pub(crate) struct AskChangeArguments {
     /// Whether the lead may begin tasks that other people wrote, without asking the Human
     #[serde(default)]
     lead_begins: Option<bool>,
+    /// The command that agents run before they finish a task of a project, such as scripts/check.sh
+    #[serde(default)]
+    program: Option<ProgramArguments>,
 }
 
 /// A project of the room, by its key or as the name of its group.
@@ -206,6 +218,14 @@ fn change(asked: &AskChangeArguments, settings: &RoomSettings) -> Result<NamedCh
             FinisherName::Human => Finisher::Human,
         };
         all.push(NamedChange::RoomFinisher { finisher });
+    }
+    if let Some(program) = &asked.program {
+        let found = find_project(settings, &program.project)?;
+        all.push(NamedChange::Program {
+            project: found.id.clone(),
+            key: found.key.clone(),
+            command: Some(program.command.clone()),
+        });
     }
     if let Some(allowed) = asked.lead_begins {
         all.push(NamedChange::RoomLeadBegins { allowed });
@@ -329,7 +349,18 @@ fn whole(me: &Identity, max: usize) -> String {
     for one in &settings.projects {
         let (key, name) = (frame::key(&one.key), text::quoted(&one.name, 60));
         let group = group_of(&key);
-        out += &format!("  {key} {name}, open tasks: {}, group @{group}\n", one.open);
+        out += &format!(
+            "  {key} {name}, open tasks: {}, group @{group}, checks: {}\n",
+            one.open,
+            one.level.preset.word()
+        );
+        let runs = settings.rules_of(&one.key).has(Check::Program);
+        if let Some(program) = one.program.as_ref().filter(|_| runs) {
+            out += &format!(
+                "    run before you finish a task of it: {}\n",
+                text::quoted(program, murmur_proto::MAX_PROGRAM)
+            );
+        }
     }
     if settings.projects.is_empty() {
         out += "  none, since no agent has one\n";
@@ -338,7 +369,7 @@ fn whole(me: &Identity, max: usize) -> String {
         true => format!(
             "Tasks: on, written in {}, finished by {}\n",
             settings.language.name(),
-            room_text::finisher(settings)
+            room_text::finisher(settings, None)
         ),
         false => "Tasks: off\n".into(),
     };

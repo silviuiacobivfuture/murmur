@@ -242,6 +242,7 @@ fn changes_and_tasks_can_be_opened_and_answered() {
         since: 0,
         sent: true,
         seen: String::new(),
+        place: Default::default(),
     };
     model.status.changes.push(change);
     model.status.tasks.push(task);

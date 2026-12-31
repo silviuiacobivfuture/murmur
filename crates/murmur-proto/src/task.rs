@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, Failure, PlaneId, room::is_false};
+use crate::{AgentRef, Author, EntryId, PlaneId, Risk, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -68,50 +68,6 @@ impl TaskState {
     }
 }
 
-/// Why a task does not go on at the moment. It keeps its state.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "mark", rename_all = "snake_case")]
-pub enum Mark {
-    /// Something else has to happen first.
-    Waits {
-        what: String,
-    },
-    /// A question or a dialog of its agent is open.
-    AsksYou,
-    /// The message with it needs the Human's yes.
-    NeedsYes,
-    /// Somebody else wrote it, and the lead may not begin without the Human.
-    Foreign,
-    /// Besides `Foreign`: the Human allowed it, and somebody else changed what it
-    /// says since. It waits in whatever state it is.
-    Rewritten,
-    AgentAway,
-    /// Its agent ended a turn and said nothing about it.
-    Silent,
-    /// Its agent was stopped by this kind of error.
-    Error {
-        kind: String,
-    },
-    Interrupted,
-    /// There is nobody left who may finish it but the Human.
-    NeedsFinish,
-    /// Plane did not take a change of it. Until somebody tries that again or the
-    /// Human puts it away.
-    Refused {
-        /// What was refused and why, as sentences.
-        what: String,
-        /// Whose change it was. `None` for the Human's, and for murmur's own.
-        #[serde(default)]
-        by: Option<Address>,
-        /// It was the Human's.
-        #[serde(default)]
-        yours: bool,
-        /// The task itself was refused, so it is nowhere but here.
-        #[serde(default, skip_serializing_if = "is_false")]
-        unmade: bool,
-    },
-}
-
 /// What a task says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -131,6 +87,8 @@ pub struct TaskDraft {
 /// such as SHOP-12.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "act", rename_all = "snake_case", deny_unknown_fields)]
+// `default` below is about options, and asks nothing of what is in them.
+#[serde(bound(deserialize = "A: Deserialize<'de>, T: Deserialize<'de>"))]
 pub enum TaskAct<A = AgentRef, T = TaskId> {
     /// By an agent that is not the lead, it is a wish that the lead gets.
     New {
@@ -173,6 +131,55 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
     },
     Accept {
         task: T,
+    },
+    /// By its reviewer, before `Accept`: what it did for each point, and what it saw.
+    /// Where only the Human finishes a task, it waits for them after this.
+    Proof {
+        task: T,
+        tried: Vec<String>,
+        /// The points in the same order. The engine fills them in, unless there is only
+        /// one entry for all of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        points: Vec<String>,
+        /// `TaskInfo::seen` of the text that it is about. For no other. By the engine.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
+    /// What it has to do with others. What is left out stays as it is.
+    Plan {
+        task: T,
+        /// It is a goal: its tasks are the work.
+        #[serde(default, skip_serializing_if = "is_false")]
+        goal: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part_of: Option<T>,
+        /// Those that have to be done before it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<Vec<T>>,
+        /// Questions to the Human that have to be answered before it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        asks: Vec<EntryId>,
+        /// The order in words, for those who read it in Plane. By the engine.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
+    /// What can go wrong with it. Only the Human says that it is less than before.
+    Risk {
+        task: T,
+        risk: Risk,
+    },
+    /// By murmur, right before its worker finishes it: when the command of the project
+    /// ended well for the last time. `None`: murmur could not see it.
+    Checked {
+        task: T,
+        command: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        passed: Option<u64>,
+    },
+    /// By murmur: a goal goes where its tasks are.
+    Follow {
+        task: T,
+        to: TaskState,
     },
     Wait {
         task: T,
@@ -252,6 +259,9 @@ pub struct TaskEntry {
     /// Which text the Human let agents work by, see `TaskInfo::seen`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// murmur asked nothing of its agent, since nothing is checked there.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub free: bool,
     pub act: TaskAct,
 }
 
@@ -286,10 +296,18 @@ impl<A, T> TaskAct<A, T> {
             (Self::Finish { .. }, InWork) => (&[Human, Worker], Review),
             (Self::GiveBack { .. }, Review) => (&[Human, Reviewer], InWork),
             (Self::Accept { .. }, Review) => (&[Human, Reviewer], Done),
+            (Self::Proof { .. }, Review) => (&[Reviewer], Review),
             // The Human can also finish what never was in review.
             (Self::Accept { .. }, Later | ToDo | InWork) => (&[Human], Done),
             (Self::Wait { .. }, ToDo | InWork) => (&[Human, Lead, Worker], from),
             (Self::Wait { .. }, Review) => (&[Human, Lead, Reviewer], from),
+            (Self::Plan { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
+            (Self::Risk { .. }, Later | ToDo | InWork | Review) => {
+                (&[Human, Lead, Worker, Reviewer], from)
+            }
+            (Self::Checked { .. }, InWork) => (&[Murmur], from),
+            (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
+            (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
             (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),
             (Self::Stop { .. }, ToDo) => (&[Human, Lead, Worker, Murmur], ToDo),
             (Self::Review { .. }, InWork | Review) => (LEADS, from),
@@ -304,97 +322,4 @@ impl<A, T> TaskAct<A, T> {
             _ => return None,
         })
     }
-}
-
-/// A task, for lists.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskInfo {
-    /// Such as SHOP-12, or a short ID while Plane does not have it. Requests take
-    /// this.
-    pub key: String,
-    pub title: String,
-    /// The key of its project, such as SHOP.
-    pub project: String,
-    pub state: TaskState,
-    #[serde(default)]
-    pub marks: Vec<Mark>,
-    #[serde(default)]
-    pub worker: Option<Address>,
-    #[serde(default)]
-    pub reviewer: Option<Address>,
-    /// When its state or marks last changed, in Unix milliseconds.
-    pub since: u64,
-    /// The last change of it is in Plane.
-    pub sent: bool,
-    /// Tells its title and text from any other. `Allow` repeats it.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub seen: String,
-}
-
-/// A task in full. What it says comes from Plane, where others can write.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Task {
-    #[serde(flatten)]
-    pub info: TaskInfo,
-    pub text: String,
-    /// The name of its author in Plane. Not proven.
-    pub written_by: String,
-    #[serde(default)]
-    pub module: Option<String>,
-    /// Its page in Plane.
-    #[serde(default)]
-    pub url: Option<String>,
-    #[serde(default)]
-    pub result: String,
-    /// How often it was given back.
-    #[serde(default)]
-    pub rounds: u8,
-    /// Oldest first.
-    #[serde(default)]
-    pub steps: Vec<TaskStep>,
-    /// What entries call it. `None` only from a machine that does not say.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<TaskId>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskStep {
-    /// In Unix milliseconds.
-    pub at: u64,
-    /// `None` for what was done in Plane.
-    pub by: Option<Address>,
-    pub part: TaskPart,
-    pub state: TaskState,
-    #[serde(default)]
-    pub note: String,
-    /// What was done, in words, where it left the state as it was, such as "Given to
-    /// api@desk". Empty where the state says it.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub what: String,
-}
-
-/// Answers `Tasks`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskList {
-    /// By state, then the longest waiting first.
-    pub tasks: Vec<TaskInfo>,
-    /// There are more than fit.
-    #[serde(default)]
-    pub more: bool,
-    /// Why there are none, or why they may be old.
-    #[serde(default)]
-    pub problem: Option<Failure>,
-}
-
-/// What the Human is asked about a task on Home.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TaskWish {
-    /// Answered with `Accept` or `GiveBack`.
-    Finish,
-    /// Somebody else wrote it. Answered with `Allow` or `Cancel`.
-    Allow,
-    /// Plane did not take what the Human did. Answered with `PutAway`, or by trying
-    /// it again.
-    Refused,
 }

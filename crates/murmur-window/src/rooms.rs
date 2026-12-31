@@ -1,23 +1,27 @@
 //! Goes from one room to another. The window shows one at a time, with a
 //! connection of its own. What the Human has written stays with its room.
 
-use eframe::egui::Context;
+use eframe::egui::{Context, ViewportCommand};
 use murmur_proto::{Failure, RoomInfo};
 
 use crate::{
+    action::Action,
     app::{App, View},
     drafts,
     dropping::Drag,
     link::Link,
     loaded::Loaded,
     model::Model,
+    overlays::Overlay,
     people,
+    texts::Telling,
     views::{
         clipboard::Clips,
         talk::{Draft, Talk},
     },
 };
 
+const CLAUDE: &str = "Claude still writes a text for you. Wait for it, or stop it there.";
 const BUSY: &str = "Wait until what you asked for is done";
 
 impl App {
@@ -49,7 +53,13 @@ impl App {
     /// Why the window has to stay with its room now. An answer would
     /// otherwise arrive in the wrong one.
     pub(crate) fn must_stay(&self) -> Option<&'static str> {
-        (!self.pending.is_empty()).then_some(BUSY)
+        let is_help = |action: &Action| matches!(action, Action::Telling(telling) if matches!(**telling, Telling::Help(..)));
+        match self.pending.is_empty() {
+            true => None,
+            // It takes minutes, so the Human should know what to stop.
+            false if self.is_pending(is_help) => Some(CLAUDE),
+            false => Some(BUSY),
+        }
     }
 
     /// Messages that are not sent yet, in any room.
@@ -65,6 +75,17 @@ impl App {
             let shown = self.room.as_ref().map(|id| (id, &self.talk));
             drafts::keep(preferences, self.elsewhere.iter().chain(shown));
             self.router.keep(preferences);
+            self.texts.keep(preferences);
+        }
+    }
+
+    /// Closes the window, unless that would lose a message.
+    pub(crate) fn close(&mut self, ctx: &Context) {
+        match self.unsent() {
+            // A floating window comes and goes with one key. It keeps them.
+            _ if self.chrome.is_floating() => ctx.send_viewport_cmd(ViewportCommand::Close),
+            0 => ctx.send_viewport_cmd(ViewportCommand::Close),
+            count => self.overlay = Some(Overlay::discard(count)),
         }
     }
 
@@ -165,6 +186,7 @@ impl App {
         self.overlay = None;
         self.opening = None;
         self.managing.close();
+        self.texts.proposals.clear();
         self.inbox.reconnected();
         self.notices.done = None;
         ctx.request_repaint();

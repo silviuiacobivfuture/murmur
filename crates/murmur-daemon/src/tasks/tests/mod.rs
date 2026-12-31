@@ -5,9 +5,13 @@
 mod false_plane;
 mod flow;
 mod in_plane;
+mod levels;
 mod page;
 mod picture;
+mod plan;
 mod plane;
+mod program;
+mod proof;
 mod refused;
 mod rewritten;
 mod shop;
@@ -277,6 +281,15 @@ fn give(task: &str) -> NamedAct {
         task: task.into(),
         to: "api@beta".parse().unwrap(),
         note: "Use the test shop.".into(),
+    }
+}
+
+fn proof(key: &str) -> NamedAct {
+    TaskAct::Proof {
+        task: key.into(),
+        tried: vec!["I paid with a card, and the order was paid.".into()],
+        points: Vec::new(),
+        text: None,
     }
 }
 

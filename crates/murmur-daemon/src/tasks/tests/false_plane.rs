@@ -93,6 +93,9 @@ impl FalsePlane {
 
 fn item(number: usize, title: &str, written_by: &str) -> Task {
     Task {
+        proof: Default::default(),
+        program: None,
+        answers: Vec::new(),
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: title.into(),
@@ -108,6 +111,7 @@ fn item(number: usize, title: &str, written_by: &str) -> Task {
             since: now(),
             sent: true,
             seen: String::new(),
+            place: Default::default(),
         },
         text: String::new(),
         written_by: written_by.into(),
@@ -154,7 +158,7 @@ fn round(
             made.clone_from(&task.id);
             tasks.push(task);
         } else {
-            let id = subject(&act.act);
+            let id = act.act.task().cloned();
             let task = tasks.iter_mut().find(|task| task.id == id).unwrap();
             let state = task.info.state;
             match act.act.allowed(state).filter(|_| act.saw == Some(state)) {
@@ -213,15 +217,4 @@ fn seen(engine: &Engine) -> Vec<EntryId> {
         sequence: engine.versions().seen(author),
     };
     machines.map(last).collect()
-}
-
-fn subject(act: &TaskAct) -> Option<TaskId> {
-    // The engine names the task in each act that it hands out.
-    let json = serde_json::to_value(act).unwrap();
-    let task = json.as_object().unwrap().values();
-    let mut found = task.filter_map(|value| {
-        let inner = value.get("task").unwrap_or(value);
-        serde_json::from_value(inner.clone()).ok()
-    });
-    found.next()
 }

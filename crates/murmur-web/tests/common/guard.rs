@@ -51,6 +51,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. } | TaskAsk::Refresh)
         | Request::Start(StartAsk::Allow { .. } | StartAsk::Wish { .. })
         | Request::SaveFile { .. } => answer(request, world),
+        Request::Context(ask) if super::starts::texts::is_open(ask) => answer(request, world),
         // The daemon asks for the murmur password instead.
         Request::ResetPin { password, .. } if password.0 != nets::PASSWORD => {
             refused("pair.rejected", "that is not the password")

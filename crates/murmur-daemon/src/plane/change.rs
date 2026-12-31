@@ -3,15 +3,15 @@
 
 use murmur_engine::task_text;
 use murmur_plane::{
-    Board, BoardError, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
+    Board, BoardError, Change, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
 };
-use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskState};
+use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
     desk::{Desk, Orders},
     labels,
     shelf::{state_for, state_of},
-    write::{Stop, changed, subject},
+    write::{Stop, changed},
 };
 
 impl Desk {
@@ -78,11 +78,27 @@ impl Desk {
             TaskAct::Stop { .. } | TaskAct::Move { .. } => None,
             _ => self.keep_label(&lists, item),
         };
-        let wanted = labels::wanted(&lists, item, agent, review);
+        let mut wanted = labels::wanted(&lists, item, agent, review);
+        if let TaskAct::Plan { goal, part_of, .. } = &entry.act {
+            if *goal {
+                let label = self.label(project, labels::GOAL, &mut lists)?;
+                wanted.extend((!wanted.contains(&label)).then_some(label));
+            }
+            let parent = part_of.as_ref().and_then(|goal| self.item_of(goal));
+            let parent = parent.filter(|id| *id != item.id && item.parent != Some(*id));
+            change.parent = parent.map_or(Change::Keep, Change::To);
+        }
         if !labels::is_same(&wanted, &item.labels) {
             change.labels = Some(wanted);
         }
         Ok(change)
+    }
+
+    fn item_of(&self, task: &TaskId) -> Option<Id> {
+        match task {
+            TaskId::Plane { item, .. } => item.0.parse().ok(),
+            TaskId::New(entry) => self.find_new(*entry).map(|(_, item)| item),
+        }
     }
 
     /// The label that is there. `repair_next` looks whether it is the right one.
@@ -193,7 +209,7 @@ fn is_reached(
         return false;
     }
     let mut state = to;
-    let same = |other: &&&(EntryId, TaskEntry)| subject(&other.1.act) == subject(&entry.act);
+    let same = |other: &&&(EntryId, TaskEntry)| other.1.act.task() == entry.act.task();
     for (_, next) in later.iter().skip(1).filter(same) {
         if next.saw != Some(state) {
             return false;

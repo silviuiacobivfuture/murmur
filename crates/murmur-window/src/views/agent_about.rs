@@ -3,7 +3,9 @@
 
 use eframe::egui::Ui;
 use murmur_core::Address;
-use murmur_proto::{AgentInfo, Change, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole};
+use murmur_proto::{
+    AgentInfo, Change, ContextOf, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole,
+};
 
 use super::{fields::setting, fleet, home, policies, reach, room_agents, starts, subagents, tasks};
 use crate::{
@@ -12,6 +14,7 @@ use crate::{
     kit::{self, Button, Select},
     look, overlays, people,
     text::{self, one_line},
+    texts::Tab,
     theme::{self, Tone},
 };
 
@@ -29,6 +32,9 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
         if other.is_none() {
             part(ui, "What it does", |ui| does(app, ui, who));
         }
+        part(ui, "How it works", |ui| {
+            its_text(app, ui, who, other.as_deref())
+        });
         part(ui, "Where it runs", |ui| {
             place(ui, &machine, &agent);
             ui.add_space(8.0);
@@ -42,6 +48,30 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
         });
         ui.add_space(home::AFTER);
     });
+}
+
+/// The way to what it has to know.
+fn its_text(app: &mut App, ui: &mut Ui, who: &Address, other: Option<&str>) {
+    let about = match other {
+        Some(human) => format!("Read what {human} shows, or propose a change."),
+        None => "What only this agent has to know, and all that it reads at its start.".into(),
+    };
+    let mut open = None;
+    setting(ui, "Its text", &about, |ui| {
+        ui.horizontal(|ui| {
+            let title = app.model.title(who);
+            let name = format!("Open the text for {title}");
+            if ui.add(Button::new("Open the text").named(&name)).clicked() {
+                open = Some(None);
+            }
+            if other.is_none() && ui.add(Button::new("What it reads")).clicked() {
+                open = Some(Some(Tab::Counts));
+            }
+        });
+    });
+    if let Some(tab) = open {
+        app.open_text(ContextOf::Agent(who.clone()), tab);
+    }
 }
 
 fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {

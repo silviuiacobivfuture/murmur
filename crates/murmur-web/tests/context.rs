@@ -16,13 +16,13 @@ async fn the_page_writes_in_the_name_of_the_human_only() {
     let text = "ă".repeat(4_000);
     let agent = json!({"agent": "api"});
     for body in [
-        json!({"ask": "set", "from": agent, "of": "global", "text": text, "over": ""}),
+        json!({"ask": "set", "from": agent, "of": "global", "text": text, "over": "aa-9"}),
         json!({"ask": "propose", "from": agent, "of": {"agent": {"agent": "api", "machine": "desk"}}, "way": "add",
             "text": text, "why": "x"}),
     ] {
         let body = body.to_string();
         let answer = setup.post("/api/asks/context", &cookie, &body);
-        assert_eq!(answer.await.status, 204);
+        assert!(matches!(answer.await.status, 200 | 204));
         match setup.daemon.asked().last() {
             Some(Request::Context(
                 ContextAsk::Set {
@@ -54,5 +54,5 @@ async fn a_long_conversation_with_claude_fits() {
         "turns": vec![turn; 10], "facts": true});
     let body = body.to_string();
     let answer = setup.post("/api/asks/context", &cookie, &body);
-    assert_eq!(answer.await.status, 204);
+    assert!(matches!(answer.await.status, 200 | 204));
 }

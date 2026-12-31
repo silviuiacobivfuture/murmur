@@ -164,6 +164,41 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                 false => "murmur asks you before one begins.",
             })
         }
+        Change::Level {
+            project,
+            key,
+            level,
+            ..
+        } => {
+            let now = settings(app, room);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let before = before.map(|one| one.level.preset.word().to_owned());
+            let what = format!("How murmur checks {}", text::clean(key));
+            Facts::new(what, before, level.preset.word()).means(level.preset.about())
+        }
+        Change::Program {
+            project,
+            key,
+            command,
+        } => {
+            let now = settings(app, room);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let word = |command: &Option<String>| match command {
+                Some(command) => text::clean(command).to_string(),
+                None => "nothing".to_owned(),
+            };
+            let before = before.map(|one| word(&one.program));
+            let what = format!(
+                "What agents run before they finish a task of {}",
+                text::clean(key)
+            );
+            Facts::new(what, before, word(command)).means(match command {
+                Some(_) => "murmur looks whether it ended well, and does not run it itself.",
+                None => "Agents then finish tasks without it.",
+            })
+        }
         Change::Plane { address, workspace } => {
             Facts::new("Plane", None, format!("{address}, {workspace}"))
                 .means("Tasks are then read from there and written to it.")

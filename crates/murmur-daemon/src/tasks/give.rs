@@ -2,11 +2,9 @@
 
 use murmur_core::{Address, Recipient, quote};
 use murmur_engine::{Draft, Engine, EngineError, Telling, task_text};
-use murmur_proto::{
-    AgentRef, Author, NamedAct, Refused, Reply, Sender, Task, TaskAct, TaskId, TaskPart, TaskState,
-};
+use murmur_proto::{AgentRef, Author, NamedAct, Reply, Sender, Task, TaskAct, TaskId, TaskState};
 
-use super::turns;
+use super::{handover::before, program, resolve::resolve, tried, turns};
 use crate::{
     DaemonError,
     clients::By,
@@ -15,166 +13,69 @@ use crate::{
     plane,
 };
 
-pub(crate) fn agent_ref(engine: &Engine, agent: &Address) -> Result<AgentRef, EngineError> {
-    Ok(AgentRef {
-        machine: engine.find_agent(agent)?,
-        agent: agent.agent.clone(),
-    })
+/// Who asks for something, as the daemon knows it.
+pub(super) struct Asked {
+    pub(super) author: Author,
+    is_proven: bool,
+    is_connected: bool,
 }
 
-fn find(engine: &Engine, key: &str) -> Result<TaskId, EngineError> {
-    let found = engine.task_id(key);
-    found.ok_or_else(|| Refused::TaskUnknown(key.trim().to_owned()).into())
-}
-
-/// With IDs in place of what people type.
-fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineError> {
-    let id = |key: String| find(engine, &key);
-    Ok(match act {
-        TaskAct::New {
-            team,
-            project,
-            draft,
-            module,
-            later,
-        } => TaskAct::New {
-            team,
-            project,
-            draft,
-            module,
-            later,
-        },
-        TaskAct::Edit { task, draft } => TaskAct::Edit {
-            task: id(task)?,
-            draft,
-        },
-        TaskAct::Give { task, to, note } => TaskAct::Give {
-            task: id(task)?,
-            to: agent_ref(engine, &to)?,
-            note,
-        },
-        TaskAct::Finish {
-            task,
-            result,
-            checked,
-        } => TaskAct::Finish {
-            task: id(task)?,
-            result,
-            checked,
-        },
-        TaskAct::GiveBack { task, missing } => TaskAct::GiveBack {
-            task: id(task)?,
-            missing,
-        },
-        TaskAct::Accept { task } => TaskAct::Accept { task: id(task)? },
-        TaskAct::Wait { task, what } => TaskAct::Wait {
-            task: id(task)?,
-            what,
-        },
-        TaskAct::Stop { task, why } => TaskAct::Stop {
-            task: id(task)?,
-            why,
-        },
-        TaskAct::Review { task, by } => TaskAct::Review {
-            task: id(task)?,
-            by: agent_ref(engine, &by)?,
-        },
-        TaskAct::Move { task, to, why } => TaskAct::Move {
-            task: id(task)?,
-            to,
-            why,
-        },
-        TaskAct::Cancel { task, why } => TaskAct::Cancel {
-            task: id(task)?,
-            why,
-        },
-        TaskAct::Unclear { task, what } => TaskAct::Unclear {
-            task: id(task)?,
-            what,
-        },
-        TaskAct::Allow { task, text } => TaskAct::Allow {
-            task: id(task)?,
-            text,
-        },
-        TaskAct::PutAway { task, .. } => TaskAct::PutAway {
-            task: id(task)?,
-            acts: Vec::new(),
-        },
-        // Only murmur itself knows when these happened.
-        TaskAct::Begin { .. } | TaskAct::Carried { .. } => {
-            return Err(Refused::TaskNotAllowed {
-                state: TaskState::ToDo,
-                who: &[TaskPart::Murmur],
-            }
-            .into());
+impl Asked {
+    pub(super) fn new(hub: &Hub, from: &Sender, by: &By) -> Self {
+        Self {
+            author: match from {
+                Sender::Agent(agent) => Author::Agent(agent.clone()),
+                Sender::User if by.is_proven => Author::Human,
+                Sender::User => Author::Somebody,
+            },
+            is_proven: by.is_proven,
+            is_connected: plane::info(hub).is_some(),
         }
-    })
+    }
 }
 
-/// Answers `TaskAsk::Act`.
-pub(crate) fn act(
-    hub: &Hub,
-    from: Sender,
-    act: NamedAct,
-    sure: bool,
-    by: &By,
-) -> Result<Reply, DaemonError> {
-    let author = match &from {
-        Sender::Agent(agent) => Author::Agent(agent.clone()),
-        Sender::User if by.is_proven => Author::Human,
-        Sender::User => Author::Somebody,
+/// `guard` asked before, but a PIN may have been set since. `from` is only what the
+/// client says.
+pub(super) fn check_asked(
+    engine: &Engine,
+    from: &Sender,
+    asked: &Asked,
+) -> Result<(), DaemonError> {
+    if *from == Sender::User && !asked.is_proven && guard::stored_pin(engine)?.1.is_some() {
+        return Err(DaemonError::Locked);
+    }
+    match engine.no_tasks_because(asked.is_connected) {
+        Some(missing) => Err(missing.into()),
+        None => Ok(()),
+    }
+}
+
+/// Whether a new task is only a wish, which then went to the lead.
+pub(super) fn wish_of(
+    engine: &mut Engine,
+    from: &Sender,
+    act: &NamedAct,
+) -> Result<bool, EngineError> {
+    let (Sender::Agent(agent), TaskAct::New { project, .. }) = (from, act) else {
+        return Ok(false);
     };
-    let is_connected = plane::info(hub).is_some();
-    let done = hub.update(|engine| {
-        // `guard` asked before, but a PIN may have been set since. `from` is only
-        // what the client says.
-        if from == Sender::User && !by.is_proven && guard::stored_pin(engine)?.1.is_some() {
-            return Err(DaemonError::Locked);
-        }
-        if let Some(missing) = engine.no_tasks_because(is_connected) {
-            return Err(missing.into());
-        }
-        if let (Sender::Agent(agent), TaskAct::New { .. }) = (&from, &act) {
-            let own = engine.last_name(engine.id());
-            let lead = engine.lead();
-            let is_lead = lead
-                .as_ref()
-                .is_some_and(|lead| lead.agent == *agent && own.as_ref() == Some(&lead.machine));
-            if let Some(lead) = lead.filter(|_| !is_lead) {
-                wish(engine, &from, lead, &act)?;
-                return Ok(None);
-            }
-        }
-        let act = resolve(engine, act)?;
-        let task = engine
-            .tasks()
-            .into_iter()
-            .find(|task| task.id == id_of(&act));
-        let tell = task.map(|task| telling(engine, &from, &act, &task));
-        let entry = engine.act_telling(
-            author.clone(),
-            act.clone(),
-            None,
-            sure,
-            tell.unwrap_or_default(),
-            now(),
-        )?;
-        if let Author::Agent(agent) = &author {
-            turns::acted(engine, agent)?;
-        }
-        // Whoever gives itself a task needs no message to begin.
-        if let (TaskAct::Give { task, to, .. }, Author::Agent(agent)) = (&act, &author)
-            && to.agent == *agent
-            && to.machine == engine.id()
-        {
-            let begin = TaskAct::Begin { task: task.clone() };
-            match engine.act_alone(author.clone(), begin, Vec::new(), now()) {
-                Ok(_) | Err(EngineError::Refused(_)) => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-        Ok(Some(id_of(&act).unwrap_or(TaskId::New(entry))))
-    })?;
+    if engine.is_free_project(project.as_ref()) {
+        return Ok(false);
+    }
+    let own = engine.last_name(engine.id());
+    let lead = engine.lead();
+    let is_lead = lead
+        .as_ref()
+        .is_some_and(|lead| lead.agent == *agent && own.as_ref() == Some(&lead.machine));
+    let Some(lead) = lead.filter(|_| !is_lead) else {
+        return Ok(false);
+    };
+    wish(engine, from, lead, act)?;
+    Ok(true)
+}
+
+/// The task that something was done to, as it is now.
+pub(super) fn shown(hub: &Hub, done: Option<TaskId>) -> Result<Reply, DaemonError> {
     hub.tell(murmur_proto::Activity::HistoryChanged);
     let Some(id) = done else {
         return Ok(Reply::Done);
@@ -191,25 +92,60 @@ pub(crate) fn act(
     Ok(task.map_or(Reply::Done, Reply::Task))
 }
 
-/// The task of an act, if that is not a new one.
-fn id_of(act: &TaskAct) -> Option<TaskId> {
-    match act {
-        TaskAct::New { .. } | TaskAct::Carried { .. } => None,
-        TaskAct::Edit { task, .. }
-        | TaskAct::Give { task, .. }
-        | TaskAct::Begin { task }
-        | TaskAct::Finish { task, .. }
-        | TaskAct::GiveBack { task, .. }
-        | TaskAct::Accept { task }
-        | TaskAct::Wait { task, .. }
-        | TaskAct::Stop { task, .. }
-        | TaskAct::Review { task, .. }
-        | TaskAct::Move { task, .. }
-        | TaskAct::Cancel { task, .. }
-        | TaskAct::Unclear { task, .. }
-        | TaskAct::PutAway { task, .. }
-        | TaskAct::Allow { task, .. } => Some(task.clone()),
-    }
+/// Answers `TaskAsk::Act`.
+pub(crate) fn act(
+    hub: &Hub,
+    from: Sender,
+    act: NamedAct,
+    sure: bool,
+    by: &By,
+) -> Result<Reply, DaemonError> {
+    let asked = Asked::new(hub, &from, by);
+    let author = &asked.author;
+    let done = hub.update(|engine| {
+        check_asked(engine, &from, &asked)?;
+        if wish_of(engine, &from, &act)? {
+            return Ok::<_, DaemonError>(None);
+        }
+        let act = resolve(engine, act)?;
+        let id = act.task().cloned();
+        let mut tasks = engine.tasks().into_iter();
+        let mut task = tasks.find(|task| task.id == id);
+        if let (TaskAct::Proof { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &task) {
+            tried::check(hub, engine, agent, task)?;
+        }
+        let mut checked = None;
+        if let (TaskAct::Finish { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &mut task)
+        {
+            task.program = program::check(hub, engine, agent, task)?;
+            let seen = task.program.clone().zip(id.clone());
+            checked = seen.map(|(seen, task)| TaskAct::Checked {
+                task,
+                command: seen.command,
+                passed: seen.passed,
+            });
+        }
+        let tell = task.map(|task| telling(engine, &from, &act, &task));
+        let tell = tell.unwrap_or_default();
+        let acts = (checked, act.clone());
+        let entry = engine.act_after(author.clone(), acts, sure, tell, now())?;
+        if let Author::Agent(agent) = author {
+            turns::acted(engine, agent)?;
+        }
+        // Whoever gives itself a task needs no message to begin.
+        if let (TaskAct::Give { task, to, .. }, Author::Agent(agent)) = (&act, author)
+            && to.agent == *agent
+            && to.machine == engine.id()
+        {
+            let begin = TaskAct::Begin { task: task.clone() };
+            match engine.act_alone(author.clone(), begin, Vec::new(), now()) {
+                Ok(_) | Err(EngineError::Refused(_)) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(Some(id.unwrap_or(TaskId::New(entry))))
+    })?;
+    shown(hub, done)
 }
 
 /// An agent that does not lead cannot make a task. The lead hears what it wants.
@@ -272,19 +208,31 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
     };
     let (to, text) = match act {
         TaskAct::Give { to, note, .. } => {
-            let (note, about) = (part("Note: ", note), theirs(&[("", about)]));
-            (address(to), format!("This task is yours now.{note}{about}"))
+            let to = address(to);
+            let before = to.as_ref().and_then(|to| before(engine, task, to));
+            let mut said = vec![("", about)];
+            let theirs_too = before.iter().flat_map(|before| &before.said);
+            said.extend(theirs_too.map(|(head, text)| (*head, text.as_str())));
+            let (note, about) = (part("Note: ", note), theirs(&said));
+            let before = before.as_ref().map_or("", |before| before.text.as_str());
+            let ask = program::ask(engine, task);
+            (
+                to,
+                format!("This task is yours now.{note}{before}{ask}{about}"),
+            )
         }
         TaskAct::Review { by, .. } if task.info.state == TaskState::Review => {
             let about = theirs(&[("", about), ("Result: ", &task.result)]);
-            (address(by), format!("Please review this task.{about}"))
+            let how = tried::how(engine, task, task.program.as_ref());
+            (address(by), format!("Please review this task.{how}{about}"))
         }
         TaskAct::Finish {
             result, checked, ..
         } => {
             let result = part("Result: ", result) + &part("Checked: ", checked);
             let about = theirs(&[("", about)]);
-            let text = format!("This task is finished. Please review it.{result}{about}");
+            let how = tried::how(engine, task, task.program.as_ref());
+            let text = format!("This task is finished. Please review it.{how}{result}{about}");
             (task.info.reviewer.clone(), text)
         }
         TaskAct::GiveBack { missing, .. } => {
@@ -293,6 +241,15 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
             (task.info.worker.clone(), text)
         }
         // Only if it waited in the middle of the work does an agent have it.
+        TaskAct::Allow { .. }
+            if task.info.place.asks_first && task.info.state != TaskState::InWork =>
+        {
+            return Vec::new();
+        }
+        TaskAct::Allow { .. } if task.info.place.asks_first => {
+            let text = format!("The Human allows {key}, knowing what can go wrong. Go on with it.");
+            (task.info.worker.clone(), text)
+        }
         TaskAct::Allow { .. } => {
             let to = match task.info.state {
                 TaskState::Review => task.info.reviewer.clone(),

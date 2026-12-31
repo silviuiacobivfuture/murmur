@@ -70,6 +70,7 @@ pub mod task;
 pub mod task_acts;
 pub mod task_card;
 pub mod tasks;
+pub mod texts;
 pub mod transfers;
 pub mod updates;
 pub mod waiting;
@@ -127,6 +128,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Task => task::show(app, ui),
             View::Plane => plane::show(app, ui),
             View::Guide => guide::show(app, ui),
+            View::Text => texts::show(app, ui),
         },
     });
 }

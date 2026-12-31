@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Policy, Verdict, resolve};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Change, EntryId, Finisher, Language, PlanePerson, ProjectRef, RoomPatch,
-    WorkRole,
+    AgentRef, ApprovalOf, Change, EntryId, Finisher, FlowRules, Language, Level, PlaneId,
+    PlanePerson, ProjectRef, RoomPatch, WorkRole,
 };
 
 pub(crate) use crate::contexts::text::{By, Stamp, Text};
@@ -43,6 +43,12 @@ pub(crate) struct State {
     pub(crate) tasks: bool,
     pub(crate) finisher: Finisher,
     pub(crate) lead_begins: bool,
+    /// Those that somebody set. All others are Light.
+    pub(crate) levels: BTreeMap<PlaneId, Level>,
+    /// What agents run before they finish a task, by project.
+    pub(crate) programs: BTreeMap<PlaneId, String>,
+    /// Every project that ever came into the room.
+    pub(crate) known: BTreeSet<PlaneId>,
     pub(crate) renamed: BTreeMap<AgentRef, Label>,
     pub(crate) plane: Option<(String, String)>,
     pub(crate) you: Option<PlanePerson>,
@@ -72,7 +78,12 @@ pub(crate) fn between(settings: &[Setting], names: impl Fn(&Setting) -> bool) ->
 impl State {
     /// Takes over what teams said until 0.4. All else stays.
     pub(crate) fn take_over(&mut self, teams: Self) {
+        let mut known = std::mem::take(&mut self.known);
+        known.extend(teams.work.values().map(|project| project.id.clone()));
         *self = Self {
+            known,
+            levels: std::mem::take(&mut self.levels),
+            programs: std::mem::take(&mut self.programs),
             renamed: std::mem::take(&mut self.renamed),
             plane: self.plane.take(),
             you: self.you.take(),
@@ -80,6 +91,20 @@ impl State {
             shown: std::mem::take(&mut self.shown),
             ..teams
         };
+    }
+
+    /// Whether no agent ever had this project here.
+    pub(crate) fn is_new_project(&self, project: &PlaneId) -> bool {
+        !self.known.contains(project)
+    }
+
+    pub(crate) fn level_of(&self, project: &PlaneId) -> Level {
+        self.levels.get(project).cloned().unwrap_or_default()
+    }
+
+    /// What murmur makes sure of in a project.
+    pub(crate) fn rules_for(&self, project: &PlaneId) -> FlowRules {
+        FlowRules::new(&self.level_of(project), self.finisher, self.lead_begins)
     }
 
     /// The policy that the last setting is about.
@@ -246,10 +271,29 @@ impl State {
             Change::Work { agent, project } => {
                 let agent = present(agent);
                 match project {
-                    Some(project) => _ = self.work.insert(agent, project.clone()),
+                    Some(project) => {
+                        self.known.insert(project.id.clone());
+                        self.work.insert(agent, project.clone());
+                    }
                     None => _ = self.work.remove(&agent),
                 }
             }
+            Change::Level {
+                project,
+                level,
+                first,
+                ..
+            } => {
+                if !first || !self.levels.contains_key(project) {
+                    self.levels.insert(project.clone(), level.clone().tidy());
+                }
+            }
+            Change::Program {
+                project, command, ..
+            } => match command {
+                Some(command) => _ = self.programs.insert(project.clone(), command.clone()),
+                None => _ = self.programs.remove(project),
+            },
             Change::RoomTasks { on } => self.tasks = *on,
             Change::RoomFinisher { finisher } => self.finisher = *finisher,
             Change::RoomLeadBegins { allowed } => self.lead_begins = *allowed,

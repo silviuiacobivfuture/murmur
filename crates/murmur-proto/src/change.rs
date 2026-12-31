@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope,
-    StartAsk, TYPED_MILLIS,
+    AgentRef, Author, EntryId, Failure, Finisher, Level, PlaneId, PlanePerson, ProjectRef, Request,
+    Scope, StartAsk, TYPED_MILLIS, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -17,6 +17,8 @@ pub const MAX_ROOM_CHANGES: usize = 20;
 pub const REFUSED_MILLIS: u64 = 24 * 60 * 60 * 1000;
 /// Of the reason, in characters.
 pub const MAX_WHY: usize = 500;
+/// Of the command that checks a project, in characters.
+pub const MAX_PROGRAM: usize = 200;
 
 /// Whose approval setting. Rule 2.2 in ARCHITECTURE.md says which one counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +71,27 @@ pub enum Change<A = AgentRef, M = MachineId> {
     /// Whether the lead may begin tasks that others wrote, without asking.
     RoomLeadBegins {
         allowed: bool,
+    },
+    /// How strictly murmur checks the work in one project.
+    Level {
+        project: PlaneId,
+        /// Such as SHOP. For display.
+        key: String,
+        level: Level,
+        /// By murmur, for a project that is new here. It counts only as long as
+        /// nobody set anything for it.
+        #[serde(default, skip_serializing_if = "is_false")]
+        first: bool,
+    },
+    /// The command that agents run before they finish a task of a project. They run it
+    /// with their own permissions, and murmur only looks whether it ended well.
+    Program {
+        project: PlaneId,
+        /// Such as SHOP. For display.
+        key: String,
+        /// `None`: there is nothing to run.
+        #[serde(default)]
+        command: Option<String>,
     },
     /// Which Plane. The key never is in an entry.
     Plane {
@@ -255,6 +278,26 @@ impl<A, M> Change<A, M> {
             Self::RoomTasks { on } => Change::RoomTasks { on },
             Self::RoomFinisher { finisher } => Change::RoomFinisher { finisher },
             Self::RoomLeadBegins { allowed } => Change::RoomLeadBegins { allowed },
+            Self::Level {
+                project,
+                key,
+                level,
+                first,
+            } => Change::Level {
+                project,
+                key,
+                level,
+                first,
+            },
+            Self::Program {
+                project,
+                key,
+                command,
+            } => Change::Program {
+                project,
+                key,
+                command,
+            },
             Self::Plane { address, workspace } => Change::Plane { address, workspace },
             Self::You { person } => Change::You { person },
             Self::MoveAgent { agent: one, room } => Change::MoveAgent {

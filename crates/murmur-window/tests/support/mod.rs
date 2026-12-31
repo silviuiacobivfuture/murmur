@@ -331,10 +331,9 @@ impl State {
                 }
             }
             Request::RenameMachine { machine, name } => {
-                for known in &mut self.status.machines {
-                    if known.name == *machine {
-                        known.name = name.clone();
-                    }
+                let mut all = self.status.machines.iter_mut();
+                if let Some(known) = all.find(|one| one.name == *machine) {
+                    known.name = name.clone();
                 }
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
@@ -343,10 +342,12 @@ impl State {
                 }
             }
             _ if crowd::is_move(request) => {
-                let moved = crowd::answer(request, &mut self.status);
-                return moved.unwrap_or(Reply::Done);
+                return crowd::answer(request, &mut self.status).unwrap_or(Reply::Done);
             }
-            Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
+            Request::Start(_)
+            | Request::Subagents(_)
+            | Request::Control(_)
+            | Request::Context(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
@@ -357,9 +358,8 @@ impl State {
                 lacks.retain(|one| *one != murmur_proto::Lack::Lead);
             }
             Request::SaveFile { folder, .. } => {
-                return Reply::Saved {
-                    path: folder.join("trace-2.json"),
-                };
+                let path = folder.join("trace-2.json");
+                return Reply::Saved { path };
             }
             Request::Preview { .. } => {
                 return Reply::Preview {

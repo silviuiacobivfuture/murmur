@@ -8,6 +8,7 @@ mod lines;
 #[cfg(windows)]
 mod owner;
 pub mod place;
+pub mod seen;
 mod socket;
 
 use murmur_proto::{Asked, Codes, Reply, Request};

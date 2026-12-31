@@ -26,13 +26,14 @@ pub(crate) fn flows(hub: &Hub, project: Option<&str>) -> Result<TaskFlows, Daemo
         let engine = &active.engine;
         let tasks = super::all(hub, active);
         let settings = status::settings(hub, active);
-        let rules = FlowRules::of_room(&settings);
         let came_back: BTreeSet<_> = engine.came_back(now());
         let wanted = settings.projects.into_iter().filter(|one| {
             let is_it = |typed: &str| typed.trim().eq_ignore_ascii_case(&one.key);
             settings.tasks && project.is_none_or(is_it)
         });
+        let finisher = settings.finisher;
         let projects = wanted.map(|project| {
+            let rules = FlowRules::new(&project.level, finisher, settings.lead_begins);
             let people = settings.agents.iter();
             let people = people.filter(|work| work.project.as_ref() == Some(&project.key));
             let people = people.map(|work| FlowAgent {
@@ -45,7 +46,7 @@ pub(crate) fn flows(hub: &Hub, project: Option<&str>) -> Result<TaskFlows, Daemo
             let room = FlowRoom {
                 people: people.collect(),
                 project,
-                rules: rules.clone(),
+                rules,
                 came_back: came_back.clone(),
             };
             flow(room, &tasks, now())

@@ -177,7 +177,10 @@ subscribe: nothing passes
 task act from="user": login waits
 task act from={"agent":"api"}: nothing waits
 task flow: nothing passes
+task levels: nothing passes
 task list: nothing passes
+task plan from="user": pin waits
+task plan from={"agent":"api"}: nothing waits
 task refresh: nothing passes
 task show: nothing passes
 transcript: nothing passes

@@ -1,15 +1,18 @@
 //! The way of work of one project, put together from its tasks for a picture. It
 //! only looks, and all of it follows from what the board and the daemon know.
 
+mod numbers;
+
 use std::collections::BTreeSet;
 
 use murmur_core::Address;
 use murmur_proto::{
-    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowRules, FlowStage, FlowTask, ForYou,
-    MAX_FLOW_TASKS, Mark, Preset, ProjectFlow, ProjectInfo, REVIEW_ROUNDS, Stage, Stuck, StuckWhy,
-    Task, TaskId, TaskPart, TaskState, Trend, Turn, Wanted,
+    Check, FLOW_DAYS, FlowAgent, FlowGoal, FlowRules, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
+    Mark, Preset, ProjectFlow, ProjectInfo, REVIEW_ROUNDS, Stage, Stuck, StuckWhy, Task, TaskId,
+    TaskState, Turn, Wanted,
 };
 
+use self::numbers::{median, spent, trend};
 use super::state::CLEARER;
 use crate::Engine;
 
@@ -56,12 +59,15 @@ pub fn flow(room: FlowRoom, tasks: &[Task], now: u64) -> ProjectFlow {
         .filter(|task| task.info.project == room.project.key);
     let all: Vec<_> = all.collect();
     let is_recent = |at: u64| at.saturating_add(FLOW_DAYS as u64 * DAY) > now;
-    let done = all
+    let goals = goals(&room.rules, &all, is_recent);
+    let work = all.iter().filter(|task| !task.info.place.goal);
+    let work: Vec<_> = work.copied().collect();
+    let done = work
         .iter()
         .filter(|task| task.info.state == TaskState::Done && is_recent(entered(task)));
     let done: Vec<_> = done.copied().collect();
 
-    let stages = stages(&room, &all, &done);
+    let stages = stages(&room, &work, &done);
     let mut people = room.people;
     for one in &mut people {
         let has = |state, agent: fn(&Task) -> &Option<Address>| {
@@ -104,10 +110,30 @@ pub fn flow(room: FlowRoom, tasks: &[Task], now: u64) -> ProjectFlow {
         name: room.project.name,
         rules: room.rules,
         stages,
+        goals,
         people,
         for_you,
         stuck,
     }
+}
+
+/// Those that are open, and those that were done lately.
+fn goals(rules: &FlowRules, all: &[&Task], is_recent: impl Fn(u64) -> bool) -> Vec<FlowGoal> {
+    let goals = all.iter().filter(|task| {
+        task.info.place.goal && (task.info.state.is_open() || is_recent(entered(task)))
+    });
+    let goal = |goal: &&Task| {
+        let key = &goal.info.key;
+        let tasks = all.iter().filter(|task| {
+            task.info.place.part_of.as_ref() == Some(key) && task.info.state != TaskState::Cancelled
+        });
+        Some(FlowGoal {
+            info: goal.info.clone(),
+            stage: stage(goal, rules)?,
+            tasks: tasks.map(|task| task.info.key.clone()).collect(),
+        })
+    };
+    goals.filter_map(goal).collect()
 }
 
 fn stages(room: &FlowRoom, all: &[&Task], done: &[&Task]) -> Vec<FlowStage> {
@@ -132,14 +158,10 @@ fn stages(room: &FlowRoom, all: &[&Task], done: &[&Task]) -> Vec<FlowStage> {
         if wanted == Stage::Done {
             tasks.reverse();
         }
-        // Without a task it is there only if every task goes through it. The same
-        // for the reviewers, if every task goes to the Human.
+        // Without a task it is there only if every task goes through it.
         let is_there = match wanted {
             Stage::You => room.rules.has(Check::YouFinish) || !tasks.is_empty(),
-            Stage::Review => {
-                let is_checked = room.rules.has(Check::Review) && !room.rules.has(Check::YouFinish);
-                is_checked || !tasks.is_empty()
-            }
+            Stage::Review => room.rules.has(Check::Review) || !tasks.is_empty(),
             _ => true,
         };
         let count = tasks.len();
@@ -180,7 +202,9 @@ fn stage(task: &Task, rules: &FlowRules) -> Option<Stage> {
 /// Whether nobody but the Human can finish what is in review.
 fn is_yours(task: &Task, rules: &FlowRules) -> bool {
     rules.preset != Preset::Off
-        && (rules.has(Check::YouFinish)
+        && (!rules.has(Check::Review)
+            || ((rules.has(Check::YouFinish) || task.info.place.is_yours())
+                && !task.proof.points.is_empty())
             || task.rounds >= rules.most_rounds
             || task.info.marks.contains(&Mark::NeedsFinish))
 }
@@ -217,7 +241,8 @@ fn wanted(task: &Task, rules: &FlowRules) -> Option<Wanted> {
         _ if has(Mark::Rewritten) && !is_free => Wanted::Allow,
         TaskState::ToDo if has(Mark::Foreign) && !is_free => Wanted::Allow,
         TaskState::Review if is_yours(task, rules) => Wanted::Finish,
-        _ if has(Mark::AsksYou) => Wanted::Answer,
+        _ if task.info.place.asks_first => Wanted::Allow,
+        _ if !task.info.place.questions.is_empty() || has(Mark::AsksYou) => Wanted::Answer,
         _ if has(Mark::NeedsYes) => Wanted::Message,
         _ => return None,
     })
@@ -236,6 +261,10 @@ fn turn(task: &Task, rules: &FlowRules) -> Option<Turn> {
     }
     if matches!(task.id, Some(TaskId::New(_))) {
         return Some(Turn::Plane);
+    }
+    // It goes on by itself when what comes before it is done.
+    if info.state == TaskState::ToDo && !info.place.after.is_empty() {
+        return None;
     }
     if let Some(what) = waits(task) {
         let is_leads = what == LEAD_AWAY || what.starts_with(CLEARER);
@@ -270,7 +299,11 @@ fn stuck(
     now: u64,
 ) -> Option<Stuck> {
     let entered = entered(task);
-    let is_with_agents = matches!(stage, Stage::InWork | Stage::Review);
+    // A goal is as long in work as its tasks.
+    let is_with_agents = match task.info.place.goal {
+        true => stage == Stage::Review,
+        false => matches!(stage, Stage::InWork | Stage::Review),
+    };
     let of_mark = |mark: &Mark| {
         Some(match mark {
             Mark::AgentAway => (0, StuckWhy::Away),
@@ -316,76 +349,4 @@ fn stuck(
 
 fn usual(stages: &[FlowStage], stage: Stage) -> Option<u64> {
     stages.iter().find(|one| one.stage == stage)?.usual_ms
-}
-
-/// How long it was in a state, over all rounds. `None` if it never was.
-fn spent(task: &Task, state: TaskState) -> Option<u64> {
-    let pairs = task.steps.iter().zip(task.steps.iter().skip(1));
-    let mut pairs = pairs.filter(|(step, _)| step.state == state).peekable();
-    pairs.peek()?;
-    Some(
-        pairs
-            .map(|(step, next)| next.at.saturating_sub(step.at))
-            .sum(),
-    )
-}
-
-/// `None` if there are too few to say so.
-fn median(values: impl Iterator<Item = u64>) -> Option<u64> {
-    let mut values: Vec<_> = values.collect();
-    values.sort_unstable();
-    (values.len() >= FLOW_ENOUGH).then(|| values[values.len() / 2])
-}
-
-fn trend(done: &[&Task], came_back: usize, now: u64) -> Option<Trend> {
-    if done.len() < FLOW_ENOUGH {
-        return None;
-    }
-    let mut days = vec![0; FLOW_DAYS];
-    for task in done {
-        let ago = now.saturating_sub(entered(task)) / DAY;
-        let ago = usize::try_from(ago).unwrap_or(usize::MAX);
-        if let Some(day) = FLOW_DAYS
-            .checked_sub(ago.saturating_add(1))
-            .and_then(|day| days.get_mut(day))
-        {
-            *day += 1;
-        }
-    }
-    let took = done.iter().filter_map(|task| {
-        let mut steps = task.steps.iter();
-        let begun = steps.find(|step| step.state == TaskState::InWork)?;
-        Some(entered(task).saturating_sub(begun.at))
-    });
-    let reviewed = done.iter().filter(|task| {
-        task.steps
-            .iter()
-            .any(|step| step.state == TaskState::Review)
-    });
-    let reviewed: Vec<_> = reviewed.collect();
-    let at_once = reviewed.iter().filter(|task| task.rounds == 0).count();
-    Some(Trend {
-        done: days,
-        median_ms: median(took),
-        you_ms: median(done.iter().filter_map(|task| waited_for_you(task))),
-        first_try_percent: (reviewed.len() >= FLOW_ENOUGH)
-            .then(|| u8::try_from(at_once * 100 / reviewed.len()).unwrap_or(100)),
-        came_back,
-    })
-}
-
-/// From the last time that agents had done their part until the Human finished it.
-/// `None` if somebody else did, or if it was in Plane.
-fn waited_for_you(task: &Task) -> Option<u64> {
-    let done = task
-        .steps
-        .iter()
-        .rposition(|step| step.state == TaskState::Done)?;
-    let (before, rest) = task.steps.split_at(done);
-    let done = rest.first()?;
-    let is_human = done.part == TaskPart::Human && done.note.is_empty();
-    let last = before
-        .last()
-        .filter(|last| last.state == TaskState::Review)?;
-    is_human.then(|| done.at.saturating_sub(last.at))
 }

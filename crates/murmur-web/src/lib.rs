@@ -27,6 +27,7 @@ mod asks;
 mod assets;
 mod chat;
 mod codes;
+mod context;
 mod daemon;
 mod download;
 mod error;

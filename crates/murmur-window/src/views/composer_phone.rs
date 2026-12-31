@@ -45,47 +45,49 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft, fie
     if tone == Tone::Warn && !field.resting {
         kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
     }
+    let [left, right] = pill(ui, field.focused, true, |ui| {
+        composer::write(app, ui, (field.id, field.hint, 1), draft);
+    });
+    beside(ui, left, |ui| composer::attach(app, ui, with, draft));
+    done.send = beside(ui, right, |ui| composer::send_button(app, ui, with, draft));
+    done
+}
+
+/// A round field for a text, with room for a button at its right, and one at its left if
+/// that is wanted. Returns their places.
+pub fn pill(ui: &mut Ui, focused: bool, has_left: bool, text: impl FnOnce(&mut Ui)) -> [Rect; 2] {
     let size = Vec2::splat(theme::control(ui));
     let all = ui.available_rect_before_wrap();
     let mut middle = all;
-    middle.min.x += size.x + GAP;
+    if has_left {
+        middle.min.x += size.x + GAP;
+    }
     middle.max.x -= size.x + GAP;
-    let pill = ui
-        .scope_builder(UiBuilder::new().max_rect(middle), |ui| {
-            let round = (size.y / 2.0) as u8;
-            let entry = kit::entry(ui, field.focused).corner_radius(round);
-            // Asked for before, since the fonts are locked while they answer.
-            let font = theme::regular(theme::written(ui));
-            let inside = ui.fonts_mut(|fonts| fonts.row_height(&font));
-            let above = ((size.y - inside) / 2.0).floor() as i8;
-            let entry = entry.fill(Palette::of(ui).card);
-            let shown = entry
-                .inner_margin(Margin::symmetric(16, above))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ScrollArea::vertical()
-                        .max_height(composer::TALLEST)
-                        .show(ui, |ui| {
-                            let field = (field.id, field.hint, 1);
-                            composer::write(app, ui, field, draft);
-                        });
-                });
-            shown.response.rect
-        })
-        .inner;
-    let beside = |ui: &mut Ui, left: f32, contents: &mut dyn FnMut(&mut Ui)| {
-        let place = Rect::from_min_size(pos2(left, pill.bottom() - size.y), size);
-        ui.scope_builder(UiBuilder::new().max_rect(place), |ui| contents(ui));
-    };
-    beside(ui, all.left(), &mut |ui| {
-        composer::attach(app, ui, with, draft)
+    let shown = ui.scope_builder(UiBuilder::new().max_rect(middle), |ui| {
+        let round = (size.y / 2.0) as u8;
+        let entry = kit::entry(ui, focused).corner_radius(round);
+        // Asked for before, since the fonts are locked while they answer.
+        let font = theme::regular(theme::written(ui));
+        let inside = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        let above = ((size.y - inside) / 2.0).floor() as i8;
+        let entry = entry.fill(Palette::of(ui).card);
+        let entry = entry.inner_margin(Margin::symmetric(16, above));
+        let shown = entry.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let area = ScrollArea::vertical().max_height(composer::TALLEST);
+            area.show(ui, text);
+        });
+        shown.response.rect
     });
-    beside(ui, all.right() - size.x, &mut |ui| {
-        done.send = composer::send_button(app, ui, with, draft);
-    });
-    ui.advance_cursor_after_rect(Rect::from_min_size(
-        all.min,
-        vec2(all.width(), pill.bottom() - all.top()),
-    ));
-    done
+    let bottom = shown.inner.bottom();
+    let height = vec2(all.width(), bottom - all.top());
+    ui.advance_cursor_after_rect(Rect::from_min_size(all.min, height));
+    [all.left(), all.right() - size.x]
+        .map(|left| Rect::from_min_size(pos2(left, bottom - size.y), size))
+}
+
+/// Draws a button at one of these places.
+pub fn beside<R>(ui: &mut Ui, place: Rect, button: impl FnOnce(&mut Ui) -> R) -> R {
+    let place = UiBuilder::new().max_rect(place);
+    ui.scope_builder(place, button).inner
 }

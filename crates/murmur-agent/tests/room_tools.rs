@@ -150,7 +150,7 @@ async fn an_agent_can_read_how_the_room_works() {
         "Room home, ready for work\nLead: none",
         "  builder@desk (you): worker, project SHOP\n",
         "agents: auto\n  It does not count yet for builder@desk\n",
-        "  SHOP \"Shop\", open tasks: 1, group @shop\n",
+        "  SHOP \"Shop\", open tasks: 1, group @shop, checks: Light\n",
         "Tasks: on, written in Română, finished by the reviewer\n",
         "<murmur-room name=\"home\">\nPurpose, by your Human:\n| Sell more shoes\n",
     ] {

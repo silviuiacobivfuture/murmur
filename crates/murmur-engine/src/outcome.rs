@@ -293,11 +293,16 @@ impl Engine {
             Change::StartLead { .. }
             | Change::Plane { .. }
             | Change::MoveAgent { .. }
+            // Agents run it, or the task is finished without it.
+            | Change::Program { .. }
             | Change::Run { .. } => true,
             Change::You { person } => person.is_some(),
             Change::RoomTasks { on } => *on,
             Change::Work { project, .. } => project.is_some(),
             Change::RoomLeadBegins { allowed } => *allowed,
+            Change::Level { project, level, .. } => {
+                level.is_looser_than(&before.room.level_of(project))
+            }
             Change::RoomFinisher { finisher } => *finisher == Finisher::Reviewer,
             _ => false,
         }

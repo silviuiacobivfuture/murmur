@@ -128,6 +128,41 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
                 false => "You are asked before one begins.",
             })
         }
+        Change::Level {
+            project,
+            key,
+            level,
+            ..
+        } => {
+            let now = status.map(|status| &status.settings);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let before = before.map(|one| one.level.preset.word());
+            let what = format!("How murmur checks {}", clean(key));
+            Facts::new(what, before, level.preset.word()).means(level.preset.about())
+        }
+        Change::Program {
+            project,
+            key,
+            command,
+        } => {
+            let now = status.map(|status| &status.settings);
+            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let before = projects.find(|one| one.id == *project);
+            let word = |command: &Option<String>| {
+                let command = command.as_deref().map(clean);
+                command.map_or_else(|| "nothing".to_owned(), Into::into)
+            };
+            let before = before.map(|one| word(&one.program));
+            let what = format!(
+                "What agents run before they finish a task of {}",
+                clean(key)
+            );
+            Facts::new(what, before.as_deref(), word(command)).means(match command {
+                Some(_) => "murmur looks whether it ended well, and does not run it itself.",
+                None => "Agents then finish tasks without it.",
+            })
+        }
         Change::Plane { address, workspace } => {
             let after = format!("{}, {}", clean(address), clean(workspace));
             Facts::new("Plane", None, after)

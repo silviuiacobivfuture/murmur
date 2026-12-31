@@ -274,7 +274,7 @@ async fn what_plane_has_not_taken_yet_is_said() {
 /// Everything that only the Human decides, for whoever is not at a terminal.
 #[tokio::test]
 async fn nothing_is_decided_without_the_human() {
-    let lines: [&[&str]; 19] = [
+    let lines: [&[&str]; 20] = [
         &["tasks", "allow", "SHOP-2"],
         &["tasks", "finish", "SHOP-1"],
         &["tasks", "give-back", "SHOP-1", "More"],
@@ -293,6 +293,7 @@ async fn nothing_is_decided_without_the_human() {
         &["tasks", "wait", "SHOP-3", "Why"],
         &["tasks", "take-back", "SHOP-3", "Why"],
         &["tasks", "unclear", "SHOP-3", "Why"],
+        &["tasks", "plan", "SHOP-3", "--risk", "nothing"],
         &[
             "tasks",
             "new",

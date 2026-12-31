@@ -53,9 +53,13 @@ function aboutView(who) {
   return column('about', WIDEST,
     part('Now', facts(['Doing', oneLine(agent.activity, 200) || 'Nothing to report'], ['Since', lasting(agentLook(machine, agent).word, agent.since)]), !machine.is_foreign && taskLineOf(who), subagents),
     !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who)),
+    part('How it works', textOf(who, machine)),
     part('Where it runs', facts(['Machine', `${machine.name}, ${machine.online ? 'online' : 'offline'}`], agent.folder && ['Folder', oneLine(agent.folder, 200)]), latePart(agentScript, 'runsPart', who)),
     part('Who reaches it', machine.is_foreign ? note(`Only ${otherOf(machine)} decides about it.`) : reachedBy(machine, agent)));
 }
+
+const textOf = (who, machine) => setting('Its text', machine.is_foreign ? `Read what ${otherOf(machine)} shows, or propose a change.` : 'What only this agent has to know, and all that it reads at its start.',
+  [button('Open the text', () => openText({ agent: address(who) }), { key: 'open', 'aria-label': `Open the text for ${who}` }), !machine.is_foreign && button('What it reads', () => openText({ agent: address(who) }, 'counts'), { key: 'reads' })]);
 
 function rolesOf(who) {
   const { roles = [] } = workOf(who) || {};

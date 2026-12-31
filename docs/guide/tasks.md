@@ -75,8 +75,8 @@ murmur tasks flow SHOP
 A task counts as "Longer than usual" after three times the usual time, and not before 2 hours.
 Without a usual time, that is 8 hours in work or 4 hours in review.
 
-The line "Checks: Light" names how strictly murmur checks the work. Light means that a task says why
-and "done when", and that somebody reviews it. All projects have Light now.
+The line "Checks: Light" names how strictly murmur checks the work. You choose that for each project,
+see below.
 
 If Plane does not answer, murmur shows what it knew last, with the time.
 
@@ -105,6 +105,54 @@ murmur tasks new "Customers can pay by card" --project SHOP --why "Many give up 
 Plane. If the text is difficult to understand, or if a similar task exists, murmur tells you. You
 can create the task anyway.
 
+## Give your agents a bigger goal
+
+Tell the lead what you want to have. It makes a goal of it, with a few tasks, and says in a few
+sentences what it plans. The work begins at once. If the plan is wrong, tell the lead, or change
+a task yourself.
+
+You can also write a goal and its tasks:
+
+```
+murmur tasks new "Customers buy without calling us" --project SHOP --goal --why "Calls cost us an hour a day" --done "A new customer buys a book alone"
+murmur tasks new "Customers can pay by card" --project SHOP --part-of SHOP-10 --risk money --why "Many give up at the bank transfer" --done "A paid order shows as paid"
+murmur tasks new "A receipt arrives by email" --project SHOP --part-of SHOP-10 --after SHOP-11 --why "Companies need one" --done "The receipt has the right sum"
+```
+
+- **A goal** has 12 tasks at most. Nobody gets it as work. When all of its tasks are done, an
+  agent tries the full result, and then you finish the goal. In Plane, its tasks are below it.
+- **Order.** With `--after`, a task waits until the tasks before it are done. murmur then hands it
+  out. Agents can work on all other tasks at the same time.
+- With the check `proof`, a lead can have 3 open tasks without a goal at most.
+- If you cancel a goal, murmur also cancels its open tasks.
+
+To change this for a task that is there already:
+
+```
+murmur tasks plan SHOP-12 --part-of SHOP-10
+murmur tasks plan SHOP-12 --after SHOP-11,SHOP-14
+murmur tasks plan SHOP-12 --risk money
+```
+
+### Questions about a task
+
+A lead can ask you up to 3 questions with a task. Each one has an answer that it proposes, so one
+click is often enough. Only this task waits for your answer, and the others go on. The questions
+are in `murmur requests` and on Home. `murmur tasks show SHOP-12` shows them with your answers.
+
+### Risky work
+
+Some work needs more care: `money`, `private-data`, `access`, and `no-way-back`. The last one is
+for work that nobody can undo.
+
+- You allow risky work before an agent begins it, and you finish it after the review.
+- An agent must say what can go wrong with each new task. murmur doubts the answer "nothing" once
+  if the task sounds like risky work.
+- If an agent finds out later that the work is risky, it says so. The work then waits for you.
+- Only you can say that it is not risky: `murmur tasks plan SHOP-12 --risk nothing`
+
+This needs the check `careful`. With the level Strict, you allow and finish each task.
+
 ## Change the text of a task
 
 ```
@@ -121,8 +169,11 @@ wrote the task in Plane, change its text there.
 - **A task that somebody else wrote.** No agent begins it before you allow it. Read it first,
   because your agents do what it says. Plane does not prove the name of the author. If somebody
   else changes the task after your yes, it waits for you again, also while an agent works on it.
-- **A finished task.** It waits for you if you chose to finish the tasks of the room yourself, or
-  if no agent is allowed to finish it.
+- **Risky work and goals.** You allow risky work before it begins, and you finish it. A goal is
+  finished by you too.
+- **A finished task.** It waits for you if you chose to finish the tasks yourself, after three
+  returns, or if no agent is allowed to finish it. If there is a reviewer, that agent looks first.
+  You then see what it tried.
 - **A change that Plane refused.** What you did to the task did not happen. murmur shows the
   reason on the task and in `murmur requests`, on all of your machines.
 
@@ -152,6 +203,93 @@ murmur room others begin
 **Be careful with `others begin`.** Everybody who can write in the project can then give work to
 your agents.
 
+## See the proof of a result
+
+An agent cannot accept the work of another agent with only a word. It must say what it did and what
+it saw. `murmur tasks show SHOP-12` has this proof, and in Plane it is a comment on the task:
+
+```
+✓ A customer pays by card.
+I paid 10 euro with a test card, and the order was paid.
+```
+
+- With the check `proof`, the reviewer says this for each point of "done when". Without it, one
+  sentence for the full task is enough.
+- To give a task several points, write each on its own line and begin it with `- `. A task of an
+  agent has 5 points at most.
+- murmur refuses a proof that only repeats the point or the words of the worker. With `proof`, it
+  also refuses a reviewer that used no tool since the task came to it.
+- An agent that must review something begins no new task before that.
+
+murmur cannot know if a reviewer tells the truth. Look at important results yourself.
+
+## Choose how strictly murmur checks the work
+
+Each project has a level. It says what murmur makes sure of before a task is done.
+
+```
+murmur room level
+murmur room level SHOP strict
+murmur room level SHOP off
+```
+
+- **Off**: agents work freely, as without tasks. They hear nothing of tasks, nobody reviews their
+  work, and nobody reminds them. murmur does not move your tasks. They stay in Plane as they are,
+  and an agent can still use one if you ask for it.
+- **Light**: for small things. A task says when it is done, and another agent tries the result.
+- **Normal**: for most work. The reviewer also says what it tried, for each point of the task.
+- **Strict**: for money and private data. You allow and finish each task.
+
+A new project begins with Normal. A project that you had before this version has Light.
+
+You can also turn each check on or off. The project then has your own choice of checks.
+
+```
+murmur room check SHOP you-finish on
+murmur room check SHOP reminders off
+```
+
+The checks are `ready`, `order`, `review`, `proof`, `program`, `careful`, `you-finish` and
+`reminders`. `murmur room level` shows which of them are on.
+
+### Let agents run your checks before they finish
+
+Many projects have a command that checks all of it, for example the tests. Tell murmur which one:
+
+```
+murmur room program SHOP "scripts/check.sh"
+murmur room program SHOP
+murmur room program SHOP --none
+```
+
+- With the check `program`, an agent cannot finish a task before this command ended well. If the
+  agent changes a file after that, it must run the command again.
+- The agent runs the command with its own permissions. murmur never runs it, it only looks at the
+  result. So an agent gets no new permissions this way.
+- The reviewer and you see when the command passed. That does not show that the tests are good.
+- If murmur could not see the command, for example because Claude was started before an update,
+  the agent can finish the task. The reviewer then hears that murmur did not see it.
+
+murmur asks for the PIN of the room, because agents run what you write there. An agent can propose
+a command, and you decide.
+
+### Two agents in one folder
+
+With the check `order`, two agents do not work on tasks in the same folder at the same time. murmur
+gives the second task out when the first one is finished. To let agents work at the same time, start
+each one in a copy of its own, for example a git worktree.
+
+If another agent takes over a task, murmur tells it who had the task before and where the files are.
+It also says why the work stopped, and what the last review missed.
+
+### Who can change the level
+
+To check less, murmur asks for the PIN of the room. To check more, it asks for nothing. An agent
+can see the level, but it cannot make it less strict. The level counts on all of your machines.
+
+**Off does not take away what protects you.** You still approve messages, commands on other
+machines and new projects, and Claude Code still asks for its own permissions.
+
 ## What else you can do
 
 | You want to | Command |
@@ -161,6 +299,7 @@ your agents.
 | Send it to review in the place of its agent | `murmur tasks to-review SHOP-12` |
 | Say that you do not understand it. The lead writes it again | `murmur tasks unclear SHOP-12 "What is a slot?"` |
 | Say what it waits for. It keeps its state | `murmur tasks wait SHOP-12 "The bank has to answer first"` |
+| Say what comes before it | `murmur tasks plan SHOP-12 --after SHOP-11` |
 | Take it back to To do. Its agent stops | `murmur tasks take-back SHOP-12 "Something else is more urgent"` |
 | Move it to Later | `murmur tasks move SHOP-12 later "Not this month"` |
 | Open it again, or move it to To do | `murmur tasks move SHOP-12 to-do "We need it now"` |

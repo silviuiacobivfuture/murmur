@@ -23,7 +23,7 @@ pub async fn code(machine: &Machine, request: Request) -> Secret {
     }
 }
 
-fn accept(code: &Secret, machine: &str) -> Request {
+pub fn accept(code: &Secret, machine: &str) -> Request {
     Request::AcceptInvitation {
         code: code.clone(),
         machine: machine.parse().unwrap(),

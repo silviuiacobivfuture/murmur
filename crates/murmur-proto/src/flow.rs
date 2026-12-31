@@ -5,7 +5,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, Finisher, REVIEW_ROUNDS, RoomSettings, TaskInfo, WorkRole};
+use crate::{Failure, FlowRules, TaskInfo, WorkRole};
 
 /// Of the trend, and how far back finished tasks count.
 pub const FLOW_DAYS: usize = 14;
@@ -38,6 +38,9 @@ pub struct ProjectFlow {
     pub rules: FlowRules,
     /// In order, and only those that this project has.
     pub stages: Vec<FlowStage>,
+    /// The goals that are open or were done lately. They are in no stage.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub goals: Vec<FlowGoal>,
     /// Who has this project, by name.
     pub people: Vec<FlowAgent>,
     /// What only the Human can do, the longest waiting first.
@@ -47,109 +50,6 @@ pub struct ProjectFlow {
     /// `None` as long as fewer than `FLOW_ENOUGH` tasks were finished.
     #[serde(default)]
     pub trend: Option<Trend>,
-}
-
-/// What murmur makes sure of in this project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FlowRules {
-    pub preset: Preset,
-    /// Every check there is, on or off.
-    pub checks: Vec<FlowCheck>,
-    /// The lead may begin what somebody else wrote, without the Human.
-    pub lead_begins: bool,
-    /// After so many returns only the Human finishes a task.
-    pub most_rounds: u8,
-}
-
-/// Which checks go together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Preset {
-    /// Agents work free of all this. Its tasks are shown as Plane has them.
-    Off,
-    Light,
-    Normal,
-    Strict,
-    /// The Human chose each check.
-    Own,
-}
-
-impl Preset {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Off => "Off",
-            Self::Light => "Light",
-            Self::Normal => "Normal",
-            Self::Strict => "Strict",
-            Self::Own => "Own choice",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FlowCheck {
-    pub check: Check,
-    pub on: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Check {
-    /// A task says why and "done when" before anybody begins it.
-    Ready,
-    /// It waits for the tasks that come before it.
-    Order,
-    /// Another agent reviews it.
-    Review,
-    /// The reviewer says what it tried, for each point.
-    Proof,
-    /// The program that checks the project has to pass.
-    Program,
-    /// Risky work needs the Human's yes first.
-    Careful,
-    /// The Human finishes every task.
-    YouFinish,
-    /// Whoever says nothing about a task is reminded, and stuck work is shown.
-    Reminders,
-}
-
-impl Check {
-    pub const ALL: [Self; 8] = [
-        Self::Ready,
-        Self::Order,
-        Self::Review,
-        Self::Proof,
-        Self::Program,
-        Self::Careful,
-        Self::YouFinish,
-        Self::Reminders,
-    ];
-}
-
-impl FlowRules {
-    pub fn has(&self, check: Check) -> bool {
-        self.checks.iter().any(|one| one.check == check && one.on)
-    }
-
-    /// What murmur makes sure of in every project of a room, as long as there is
-    /// no setting for each.
-    pub fn of_room(settings: &RoomSettings) -> Self {
-        let is_on = |check: &Check| match check {
-            Check::Ready | Check::Review | Check::Reminders => true,
-            Check::YouFinish => settings.finisher == Finisher::Human,
-            Check::Order | Check::Proof | Check::Program | Check::Careful => false,
-        };
-        let checks = Check::ALL.iter().map(|check| FlowCheck {
-            check: *check,
-            on: is_on(check),
-        });
-        Self {
-            preset: Preset::Light,
-            checks: checks.collect(),
-            lead_begins: settings.lead_begins,
-            most_rounds: REVIEW_ROUNDS,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -187,6 +87,16 @@ pub struct FlowStage {
     /// How long tasks were in it, the median of those that are done.
     #[serde(default)]
     pub usual_ms: Option<u64>,
+}
+
+/// A result that takes several tasks. `TaskPlace::parts` says how far it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlowGoal {
+    #[serde(flatten)]
+    pub info: TaskInfo,
+    pub stage: Stage,
+    /// Its tasks, by key.
+    pub tasks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

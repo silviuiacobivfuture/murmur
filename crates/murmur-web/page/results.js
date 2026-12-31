@@ -147,7 +147,7 @@ function succeeded(action, reply) {
     if (absent || change.change === 'decide') addToOutbox(change);
   }
   if (action.after) action.after(reply);
-  addDone(done, action.open);
+  if (done) addDone(done, action.open);
 }
 
 // Reading an agent's work keeps the page unlocked. So with a PIN it ends after

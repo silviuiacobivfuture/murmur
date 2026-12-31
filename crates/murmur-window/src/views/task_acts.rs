@@ -354,6 +354,7 @@ mod tests {
             since: 0,
             sent: true,
             seen: String::new(),
+            place: Default::default(),
         }
     }
 

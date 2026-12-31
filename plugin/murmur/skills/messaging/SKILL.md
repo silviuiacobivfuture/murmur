@@ -21,7 +21,7 @@ Before a larger task, look at `status` once: it shows who is there, their roles 
 
 ## The lead
 
-Each room has one **lead**, named in `status`. It coordinates work that involves several agents, but it cannot approve anything for the Human. Only the Human chooses it (`murmur lead <agent@machine>`); suggest it if it would help. If the room has **tasks on**, work in its projects goes through tasks: load the skill `murmur:asdlc`, which then counts instead of the steps here.
+Each room has one **lead**, named in `status`. It coordinates work that involves several agents, but it cannot approve anything for the Human. Only the Human chooses it (`murmur lead <agent@machine>`); suggest it if it would help. If murmur told you your part in tasks, that counts instead of the steps here.
 
 **If it is you:**
 

@@ -14,6 +14,7 @@ use crate::{
     router::Routing,
     starting::Starting,
     text,
+    texts::Telling,
     views::{humans::invited, updates},
 };
 
@@ -123,6 +124,8 @@ pub enum Action {
     Router(Routing),
     /// Agents that start or stop, and words for a subagent.
     Starting(Starting),
+    /// About a text for agents.
+    Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
 }
@@ -204,6 +207,7 @@ impl Action {
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
+            Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
         }
     }
@@ -314,6 +318,7 @@ impl Action {
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
+            Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
         }
     }

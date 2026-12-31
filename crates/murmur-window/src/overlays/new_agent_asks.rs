@@ -19,6 +19,7 @@ use crate::{
     starting::Starting,
     text,
     theme::{self, Tone},
+    views::starts,
 };
 
 impl NewAgent {
@@ -99,7 +100,12 @@ impl NewAgent {
                 self.begun = Some(Begun::new(machine, id, None));
                 self.wish = None;
             }
-            (Some(Starting::Wish(_)), _) => self.is_asked = true,
+            (Some(Starting::Wish(_)), reply) => {
+                self.asked = Some(match reply {
+                    Some(StartReply::Begun { id }) => id,
+                    _ => String::new(),
+                });
+            }
             _ => {}
         }
     }
@@ -150,7 +156,14 @@ impl NewAgent {
         owner: &str,
     ) -> Option<Main> {
         let name = &machine.name;
-        if self.is_asked {
+        if let Some(id) = &self.asked {
+            let mut all = starts::asked_for(machine).into_iter();
+            let said = all.find(|one| one.id == *id).and_then(|one| one.answer);
+            if said.is_some() {
+                let (glyph, _, title, help) = starts::answer(said, owner);
+                state(ui, glyph, &title, &help);
+                return None;
+            }
             let help = format!(
                 "The agent starts only if they say yes, and then appears on {name}. The \
                  question stays there for 24 hours."

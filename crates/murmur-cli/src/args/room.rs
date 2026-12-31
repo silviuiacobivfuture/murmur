@@ -6,7 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
-use super::{Entry, On, Switch, Templates};
+use super::{CheckWord, Entry, LevelWord, On, Switch, Templates, levels};
 use crate::CliError;
 
 pub const ROOM: &str = "\
@@ -220,6 +220,32 @@ pub enum Room {
         who: FinisherWord,
         #[command(flatten)]
         asker: Asker,
+    },
+    /// Show or set how strictly murmur checks the work in a project
+    #[command(after_help = levels::LEVEL)]
+    Level {
+        /// Its key, such as SHOP; leave it out to see all
+        project: Option<String>,
+        level: Option<LevelWord>,
+    },
+    /// Turn one check of a project on or off
+    #[command(after_help = levels::CHECK)]
+    Check {
+        /// Its key, such as SHOP
+        project: String,
+        check: CheckWord,
+        switch: Switch,
+    },
+    /// Show or set the command that agents run before they finish a task
+    #[command(after_help = levels::PROGRAM)]
+    Program {
+        /// Its key, such as SHOP
+        project: String,
+        /// Such as "scripts/check.sh"; leave it out to see what it is
+        command: Option<String>,
+        /// Take the command away
+        #[arg(long, conflicts_with = "command")]
+        none: bool,
     },
     /// Choose whether the lead may begin tasks that others wrote in Plane
     Others {

@@ -165,9 +165,11 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             facts: match (is_own, hub.fleet.own(engine)) {
                 (true, facts) if plane::may_share(hub, engine, peer) => facts,
                 (true, facts) => tasks::left_out(facts),
-                // What runs here in detail is this Human's business.
+                // What runs here in detail is this Human's business. The other one only
+                // learns what became of what they asked for.
                 (false, facts) => Facts {
                     version: facts.version,
+                    starts: hub.fleet.starts.asked_by(engine, peer),
                     ..Facts::default()
                 },
             },

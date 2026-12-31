@@ -248,7 +248,7 @@ fn list() -> Vec<Tool> {
         .with_annotations(adds().destructive(true)),
         Tool::new(
             "tasks",
-            "List the open tasks of the room, or read one in full.",
+            "List the open tasks of the room, read one in full, or read how to work with them.",
             schema_for_type::<task_tools::TasksArguments>(),
         )
         .with_annotations(reads()),
@@ -258,6 +258,13 @@ fn list() -> Vec<Tool> {
              Write it in the language of the room, as a goal that somebody understands who does \
              not know the code.",
             schema_for_type::<task_tools::TaskNewArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
+            "task_plan",
+            "Say of a task that is there which goal it belongs to, what comes before it, or what the \
+             Human has to answer first. As its worker or reviewer: say what can go wrong with it.",
+            schema_for_type::<task_tools::TaskPlanArguments>(),
         )
         .with_annotations(adds()),
         Tool::new(

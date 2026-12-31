@@ -4,6 +4,17 @@
 use murmur_core::Label;
 use murmur_proto::Language;
 
+pub(super) fn after(keys: &str, language: Language) -> String {
+    match language {
+        Language::English => format!("This comes after {keys}."),
+        Language::Romanian => format!("Aceasta vine după {keys}."),
+        Language::German => format!("Das kommt nach {keys}."),
+        Language::French => format!("Ceci vient après {keys}."),
+        Language::Spanish => format!("Esto viene después de {keys}."),
+        Language::Italian => format!("Questo viene dopo {keys}."),
+    }
+}
+
 pub(super) fn left(agent: &Label, language: Language) -> String {
     match language {
         Language::English => format!("{agent} is not a worker for this project any more"),

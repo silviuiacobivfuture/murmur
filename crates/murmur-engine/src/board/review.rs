@@ -2,7 +2,7 @@
 //! can review it. It only looks, and the daemon acts on it.
 
 use murmur_core::Address;
-use murmur_proto::{Finisher, Language, Mark, REVIEW_ROUNDS, Task, TaskPart, TaskState};
+use murmur_proto::{Check, FlowRules, Language, Mark, Task, TaskPart, TaskState};
 
 use super::notes;
 
@@ -45,7 +45,10 @@ pub struct Seen {
     pub reviewer: Option<AgentSeen>,
     /// Who could review it now, best first. The lead comes last.
     pub reviewers: Vec<Address>,
-    pub finisher: Finisher,
+    /// Of a goal: who worked on one of its tasks, so that they cannot review it.
+    pub barred: Vec<Address>,
+    /// Of its project.
+    pub rules: FlowRules,
     /// Of the room's tasks, for what murmur says about this one.
     pub language: Language,
     /// This machine was on the network long enough to judge others.
@@ -89,6 +92,17 @@ fn is_away(agent: &AgentSeen, seen: &Seen, now: u64, limit: u64) -> bool {
 
 /// What to do about a task now, and the marks that only time shows.
 pub fn due(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
+    if seen.rules.is_off() {
+        return Vec::new();
+    }
+    let mut all = follows(task, now, seen);
+    if !seen.rules.has(Check::Reminders) {
+        all.retain(|due| *due != Due::Mark(Mark::Silent));
+    }
+    all
+}
+
+fn follows(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     match task.info.state {
         TaskState::ToDo => match (&task.info.worker, &seen.worker) {
             (Some(name), Some(worker)) if worker.fits && seen.refused => {
@@ -121,7 +135,8 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .info
         .marks
         .iter()
-        .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten));
+        .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten))
+        || task.info.place.asks_first;
     let mark = match &worker.look {
         Look::Away if is_away(worker, seen, now, seen.back) => {
             return vec![Due::Back(notes::was_away(&name.agent, seen.language))];
@@ -161,8 +176,13 @@ fn stopped(task: &Task, reviewer: &AgentSeen) -> Option<Mark> {
 }
 
 fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
-    // Only the Human can finish it.
-    if seen.finisher == Finisher::Human || task.rounds >= REVIEW_ROUNDS {
+    // Only the Human can finish it. The reviewer looks at it first.
+    let rules = &seen.rules;
+    let is_theirs = rules.has(Check::YouFinish) || task.info.place.is_yours();
+    let is_yours = is_theirs && !task.proof.points.is_empty();
+    let may_review =
+        |task, agent: &Address| may_review(task, agent) && !seen.barred.contains(agent);
+    if is_yours || !rules.has(Check::Review) || task.rounds >= rules.most_rounds {
         return vec![Due::Mark(Mark::NeedsFinish)];
     }
     let present = task.info.reviewer.as_ref().zip(seen.reviewer.as_ref());
