@@ -43,6 +43,10 @@ pub enum SshAsk {
         /// The PIN before the present one, see `SshInfo::is_paused`.
         #[serde(default)]
         before: Option<Secret>,
+        /// The password of the room, for the first yes from another machine. It also
+        /// does instead of `before`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<Secret>,
     },
     /// What came of a command that an agent asked for. Only on the machine where it
     /// asked. `Reply::Ran`.
@@ -124,30 +128,21 @@ pub struct RunResult {
     pub millis: u64,
 }
 
-/// What one machine asks another. That one checks the PIN itself, so a machine that
-/// somebody took cannot do without it.
+/// What one machine asks another. `Connect` and `Run` need a proof, see `PeerAsked`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerSsh {
     Look,
     Connect {
         key: String,
-        pin: Secret,
     },
     Close {
         id: String,
-    },
-    Allow {
-        allowed: bool,
-        port: Option<u16>,
-        before: Option<Secret>,
-        pin: Secret,
     },
     /// The Human says yes to this request now. The command begins when that yes is in
     /// the log.
     Run {
         id: EntryId,
-        pin: Secret,
     },
     Result {
         id: EntryId,

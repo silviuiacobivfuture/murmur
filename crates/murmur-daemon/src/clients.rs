@@ -30,7 +30,7 @@ pub(crate) struct By {
     pub(crate) is_proven: bool,
     /// It showed the PIN itself. The page alone is open to whoever holds the phone.
     pub(crate) gave_pin: bool,
-    /// That PIN, to show it to another machine. See `ssh::proof`.
+    /// That PIN, to show it to another machine. See `human`.
     pub(crate) pin: Option<Secret>,
     /// See `Asked`.
     pub(crate) reads: u16,
@@ -183,7 +183,7 @@ async fn serve(
                 };
                 let (reply, after) = match result {
                     Ok(answer) => answer,
-                    Err(error) => (Reply::Failed(Failure::from(&error)), After::Nothing),
+                    Err(error) => (Reply::Failed(error.failure()), After::Nothing),
                 };
                 // Whoever comes after the answer must not end with this room.
                 if matches!(after, After::Forget) {
@@ -299,6 +299,16 @@ async fn stream_activity(house: &House, hub: &Hub, lines: &mut Lines) -> Result<
                 }
             }
             Err(RecvError::Closed) => return Err(ClientError::Disconnected),
+        }
+    }
+}
+
+impl DaemonError {
+    /// As it is shown. What another daemon said stays as it was.
+    pub(crate) fn failure(&self) -> Failure {
+        match self {
+            Self::Client(error) => error.failure(),
+            error => Failure::from(error),
         }
     }
 }

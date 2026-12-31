@@ -1,12 +1,11 @@
 //! Reaching another machine of this Human by SSH, and commands that agents ask for.
 //!
 //! `handle` takes requests of this machine's clients, `answer` those of other
-//! machines. Whoever is to be opened checks everything itself: `proof` decides whether
+//! machines. Whoever is to be opened checks everything itself: `human` decides whether
 //! the Human is behind it, and nothing else here does.
 
 mod access;
 mod authorized;
-mod proof;
 mod run;
 mod server;
 mod shell;
@@ -21,16 +20,20 @@ use std::{
 use murmur_core::{Diagnostic, Label, MachineId, command_problem};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{
-    Activity, Change, EntryId, NamedChange, PeerSsh, PeerSshReply, PeerWork, PeerWorkReply,
-    RUN_WAIT_MILLIS, Ran, Refused, Reply, SshAsk, SshInfo, SshProblem, WorkAnswer, WorkRefusal,
+    Activity, Area, Change, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
+    PeerSshReply, PeerWork, PeerWorkReply, ProofProblem, RUN_WAIT_MILLIS, Ran, Refused, Reply,
+    SshAsk, SshInfo, SshProblem, WorkAnswer, WorkRefusal,
 };
 use tokio::time::{Instant, timeout_at};
 
-use self::{proof::Shown, server::Place};
+pub(crate) use self::access::{allow, forbid};
+use self::server::Place;
 use crate::{
     DaemonError, Network, WorkError, changes,
     clients::By,
+    house::House,
     hub::{Hub, lock},
+    human::{self, Proven, Shown},
     work::remote::{self, Silence},
 };
 
@@ -120,6 +123,16 @@ impl There {
         Some(link.peer.connection.remote_address().ip().to_canonical())
     }
 
+    /// With the PIN that the client typed.
+    async fn prove(&self, hub: &Hub, ask: PeerSsh, by: &By) -> Result<PeerSshReply, DaemonError> {
+        let pin = human::carried(hub, Area::Ssh, by)?;
+        let asked = human::ask(hub, self.id, &PeerAsked::Ssh(ask), Some((Knows::Pin, pin))).await;
+        match asked.map_err(|error| error.or_away(SshProblem::Away(self.name.to_string())))? {
+            PeerAnswer::Ssh(reply) => Ok(reply),
+            _ => Err(NetError::Incompatible.into()),
+        }
+    }
+
     async fn look(&self, hub: &Hub) -> Result<SshInfo, DaemonError> {
         if self.is_here(hub) {
             return access::info(hub).await;
@@ -143,7 +156,12 @@ impl There {
 }
 
 /// Requests of clients. The table in `murmur_proto` says which ones need the PIN.
-pub(crate) async fn handle(hub: &Arc<Hub>, ask: SshAsk, by: &By) -> Result<Reply, DaemonError> {
+pub(crate) async fn handle(
+    house: &House,
+    hub: &Arc<Hub>,
+    ask: SshAsk,
+    by: &By,
+) -> Result<Reply, DaemonError> {
     match ask {
         SshAsk::Look { machine } => {
             let info = find(hub, &machine)?.look(hub).await?;
@@ -154,8 +172,7 @@ pub(crate) async fn handle(hub: &Arc<Hub>, ask: SshAsk, by: &By) -> Result<Reply
             if there.is_here(hub) {
                 return Err(SshProblem::Here.into());
             }
-            let pin = proof::carried(hub, by)?;
-            match there.ask(hub, PeerSsh::Connect { key, pin }).await? {
+            match there.prove(hub, PeerSsh::Connect { key }, by).await? {
                 PeerSshReply::Access(mut access) => {
                     let address = there.address(hub);
                     let away = || SshProblem::Away(machine.to_string());
@@ -173,23 +190,24 @@ pub(crate) async fn handle(hub: &Arc<Hub>, ask: SshAsk, by: &By) -> Result<Reply
             allowed,
             port,
             before,
+            password,
         } => {
             let there = find(hub, &machine)?;
-            if there.is_here(hub) {
-                access::allow(hub, allowed, port, before, Some(Shown::Here(by))).await?;
-                return Ok(Reply::Done);
+            let away = SshProblem::Away(there.name.to_string());
+            match (allowed, there.is_here(hub)) {
+                (true, true) => allow(house, hub, Shown::Here(by), None, port).await?,
+                (false, true) => forbid(house)?,
+                (true, false) => {
+                    let typed = (human::carried(hub, Area::Ssh, by)?, before, password);
+                    let done = human::allow_there(hub, there.id, Area::Ssh, typed, (port, None));
+                    done.await.map_err(|error| error.or_away(away))?;
+                }
+                (false, false) => {
+                    let done = human::forbid_there(hub, there.id, Area::Ssh).await;
+                    done.map_err(|error| error.or_away(away))?;
+                }
             }
-            let pin = match allowed {
-                true => proof::carried(hub, by)?,
-                false => murmur_proto::Secret(String::new()),
-            };
-            let ask = PeerSsh::Allow {
-                allowed,
-                port,
-                before,
-                pin,
-            };
-            there.done(hub, ask).await
+            Ok(Reply::Done)
         }
         SshAsk::Result { id, wait_ms } => Ok(Reply::Ran(result(hub, id, wait_ms).await?)),
         SshAsk::Window { machine, on } => {
@@ -223,9 +241,9 @@ fn open_window(hub: &Hub, machine: Label) -> Result<(), DaemonError> {
 }
 
 /// Requests of another machine. `work::answer` made sure that it belongs to this
-/// Human, and that the room has a PIN.
+/// Human, and that the room has a PIN. What needs a proof does not come here.
 pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: PeerSsh) -> PeerSshReply {
-    match carry_out(hub, peer, ask).await {
+    match carry_out(hub, peer, ask, Shown::Far(Proven::default())).await {
         Ok(reply) => reply,
         Err(DaemonError::Ssh(problem)) => PeerSshReply::Failed(problem),
         Err(error) => {
@@ -234,22 +252,21 @@ pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: PeerSsh) -> PeerSsh
     }
 }
 
-async fn carry_out(hub: &Arc<Hub>, peer: &Peer, ask: PeerSsh) -> Result<PeerSshReply, DaemonError> {
+pub(crate) async fn carry_out(
+    hub: &Arc<Hub>,
+    peer: &Peer,
+    ask: PeerSsh,
+    shown: Shown<'_>,
+) -> Result<PeerSshReply, DaemonError> {
     let from = peer.connection.remote_address().ip().to_canonical();
     match ask {
         PeerSsh::Look => return access::info(hub).await.map(PeerSshReply::Info),
-        PeerSsh::Connect { key, pin } => {
-            let access = access::connect(hub, &key, from, Shown::Far(pin)).await?;
+        PeerSsh::Connect { key } => {
+            let access = access::connect(hub, &key, from, shown).await?;
             return Ok(PeerSshReply::Access(access));
         }
         PeerSsh::Close { id } => access::close(hub, &id)?,
-        PeerSsh::Allow {
-            allowed,
-            port,
-            before,
-            pin,
-        } => access::allow(hub, allowed, port, before, Some(Shown::Far(pin))).await?,
-        PeerSsh::Run { id, pin } => run::prepare(hub, id, Shown::Far(pin)).await?,
+        PeerSsh::Run { id } => run::prepare(hub, id, shown).await?,
         PeerSsh::Result { id, wait_ms } => {
             let ran = run::result(hub, id, wait_ms, peer.id).await?;
             return Ok(PeerSshReply::Ran(ran));
@@ -289,7 +306,7 @@ pub(crate) async fn complete(hub: &Hub, change: NamedChange) -> Result<NamedChan
         return Err(SshProblem::NotAllowed(name).into());
     }
     if info.is_paused {
-        return Err(SshProblem::Paused(name).into());
+        return Err(ProofProblem::Paused(name).into());
     }
     Ok(Change::Run {
         machine,
@@ -331,8 +348,7 @@ pub(crate) async fn announce(
     if there.is_here(hub) {
         return run::prepare(hub, id, Shown::Here(by)).await;
     }
-    let pin = proof::carried(hub, by)?;
-    there.done(hub, PeerSsh::Run { id, pin }).await.map(|_| ())
+    there.prove(hub, PeerSsh::Run { id }, by).await.map(|_| ())
 }
 
 /// What came of a command that an agent of this machine asked for.

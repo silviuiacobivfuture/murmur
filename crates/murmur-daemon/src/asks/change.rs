@@ -26,7 +26,7 @@ pub(super) async fn handle(
                 // The machine that is to run it waits for the yes that follows.
                 ssh::announce(hub, by, id, &seen).await?;
             }
-            changes::answer(house, hub, by, (id, allow), &seen)
+            changes::answer(house, hub, by, (id, allow), &seen).await
         }
     }
 }

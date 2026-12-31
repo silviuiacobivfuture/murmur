@@ -21,7 +21,7 @@ pub async fn examine(env: &mut Env, status: &Status) -> Option<Check> {
         const FOUND: &str = "paused, because the PIN of the room changed";
         const LOST: &str = "murmur does not open this machine by SSH";
         let fix = format!("murmur ssh {} --allow", info.machine);
-        return Some(Check::warning(NAME, "ssh.paused", FOUND, LOST, fix));
+        return Some(Check::warning(NAME, "proof.paused", FOUND, LOST, fix));
     }
     Some(match info.problem {
         Some(problem) => Check::warning(

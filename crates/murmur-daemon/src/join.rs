@@ -21,6 +21,7 @@ use crate::{
     hold::is_lasting,
     host::{UNSEEN, hear, say},
     hub::{Hub, Net, lock, now},
+    human::keep_password,
     nets,
     profile::{Enrolment, random},
     shared::{self, PASSWORD, PIN},
@@ -71,6 +72,7 @@ pub(crate) async fn create(
                 engine.move_room(&name, now())
             })?;
         }
+        hub.with(|active| keep_password(&active.engine, Some(&protection.password)))?;
         shared::change_here(hub, PASSWORD, protection.password)?;
         match protection.pin {
             Some(pin) => shared::change_here(hub, PIN, Some(pin)),
@@ -102,9 +104,11 @@ fn enter(
     result
 }
 
-pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+/// Returns the verifier of the new one.
+pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<Vec<u8>, DaemonError> {
     let verifier = stretch(password).await?;
-    shared::change_here(hub, PASSWORD, verifier)
+    shared::change_here(hub, PASSWORD, verifier.clone())?;
+    Ok(verifier)
 }
 
 /// Which room to join, and where. Without a room, the one offered there.
@@ -191,6 +195,11 @@ async fn come_in(
     if known.contains(&offer.room) {
         return Err(DaemonError::AlreadyInRoom);
     }
+    // The room took it, so this machine can compare with it later.
+    let proven = match with {
+        With::Password(_, password) => Some(stretch(password).await?),
+        With::Invitation(_) => None,
+    };
     let enrolment = Enrolment {
         room: offer.room,
         name: offer.name,
@@ -199,9 +208,12 @@ async fn come_in(
         storage_key: random()?,
     };
     // Before it hears anything, so that it is this Human's or not in it at all.
-    enter(hub, net, &enrolment, || match human {
-        Some(human) => hub.update(|engine| engine.declare(human, now())),
-        None => Ok(()),
+    enter(hub, net, &enrolment, || {
+        hub.with(|active| keep_password(&active.engine, proven.as_ref()))?;
+        match human {
+            Some(human) => hub.update(|engine| engine.declare(human, now())),
+            None => Ok(()),
+        }
     })?;
     drop(entering);
     hub.found(introducer, through);

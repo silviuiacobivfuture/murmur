@@ -20,7 +20,7 @@ use self::{
     client::{Known, NO_CONNECTION, Target},
     key::OneKey,
 };
-use super::{Outcome, finish, success};
+use super::{Outcome, finish, success, yes};
 use crate::{
     CliError, Env,
     args::Ssh,
@@ -65,6 +65,7 @@ pub async fn run(env: &mut Env, args: Ssh) -> Outcome {
             allowed: false,
             port: None,
             before: None,
+            password: None,
         });
         return super::perform(env, &request, &done).await;
     }
@@ -161,17 +162,16 @@ async fn grant(
          To end this, run `murmur ssh {machine} --forbid`."
     ));
     env.confirm(&format!("Let murmur open {machine}?"), args.yes)?;
-    let before = match info.is_paused {
-        true => env.pin("The PIN from before it changed: ")?,
-        false => None,
+    let request = |password, before| {
+        Request::Ssh(SshAsk::Allow {
+            machine: machine.clone(),
+            allowed: true,
+            port: args.port,
+            before,
+            password,
+        })
     };
-    let request = Request::Ssh(SshAsk::Allow {
-        machine: machine.clone(),
-        allowed: true,
-        port: args.port,
-        before,
-    });
-    daemon.perform(env, &request).await?;
+    yes::say(env, daemon, request).await?;
     Ok(success(env, &format!("murmur can open {machine} now.")))
 }
 

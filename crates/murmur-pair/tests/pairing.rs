@@ -1,5 +1,5 @@
 use murmur_core::MachineId;
-use murmur_pair::{Context, Joiner, PairError, SharedKey, Verifier};
+use murmur_pair::{Asking, Bind, Context, Joiner, PairError, SharedKey, Verifier};
 
 const PASSWORD: &str = "correct horse battery";
 
@@ -15,8 +15,8 @@ fn context() -> Context {
 fn pair(
     verifier: &Verifier,
     password: &str,
-    joiner_side: &Context,
-    responder_side: &Context,
+    joiner_side: &impl Bind,
+    responder_side: &impl Bind,
 ) -> Result<(SharedKey, SharedKey), PairError> {
     let (joiner, request) = Joiner::start(password)?;
     let (pending, response) = verifier.respond(&request, responder_side)?;
@@ -96,4 +96,44 @@ fn a_password_can_be_checked_without_a_second_machine() {
         verifier.check("wrong horse battery"),
         Err(PairError::Rejected)
     );
+}
+
+/// The Human shows a PIN to another machine, for one request.
+#[test]
+fn a_proof_is_good_for_one_request_and_not_for_joining() {
+    let asking = Asking {
+        room: [1; 16],
+        asker: MachineId([2; 32]),
+        asked: MachineId([3; 32]),
+        channel: [4; 32],
+        request: [5; 32],
+    };
+    let verifier = Verifier::of_pin("4071").unwrap();
+    pair(&verifier, "4071", &asking, &asking).unwrap();
+    let others = [
+        Asking {
+            request: [9; 32],
+            ..asking.clone()
+        },
+        Asking {
+            asked: MachineId([9; 32]),
+            ..asking.clone()
+        },
+        Asking {
+            channel: [9; 32],
+            ..asking.clone()
+        },
+    ];
+    for other in others {
+        let result = pair(&verifier, "4071", &asking, &other);
+        assert_eq!(result.unwrap_err(), PairError::Rejected);
+    }
+    let result = pair(&verifier, "4071", &asking, &context());
+    assert_eq!(result.unwrap_err(), PairError::Rejected);
+    let result = pair(&verifier, "4072", &asking, &asking);
+    assert_eq!(result.unwrap_err(), PairError::Rejected);
+    assert!(matches!(
+        Verifier::of_pin("407"),
+        Err(PairError::PinTooShort { minimum: 4 })
+    ));
 }

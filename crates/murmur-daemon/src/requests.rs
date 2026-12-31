@@ -220,7 +220,7 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::RestartAgent { agent } => {
-            fleet::restart(hub, &agent)?;
+            fleet::restart(hub, &agent, &by).await?;
             Reply::Done
         }
         Request::Launched {
@@ -291,7 +291,7 @@ pub(crate) async fn handle(
         }
         request @ (Request::SetPolicy { .. }
         | Request::SetLead { .. }
-        | Request::StartLead { .. }) => changes::make(house, hub, &by, &request)?,
+        | Request::StartLead { .. }) => changes::make(house, hub, &by, &request).await?,
         Request::CopyText { text } => {
             clipboard::copy_text(house, room, text).await?;
             Reply::Done
@@ -386,7 +386,7 @@ pub(crate) async fn handle(
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),
-        Request::Ssh(ask) => ssh::handle(hub, ask, &by).await?,
+        Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

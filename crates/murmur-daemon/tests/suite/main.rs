@@ -36,6 +36,8 @@ mod old_data;
 mod page_room;
 mod phones;
 mod projects;
+#[cfg(unix)]
+mod proofs;
 mod removal;
 mod rooms;
 #[cfg(unix)]
@@ -78,3 +80,5 @@ mod versions;
 mod versions_mend;
 mod work;
 mod work_access;
+#[cfg(unix)]
+mod yes;

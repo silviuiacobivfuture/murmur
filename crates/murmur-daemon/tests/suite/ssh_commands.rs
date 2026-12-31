@@ -5,19 +5,15 @@ use std::{fs, time::Duration};
 
 use murmur_client::Client;
 use murmur_proto::{
-    Change, ChangeAsk, ChangeInfo, EntryId, NamedChange, PeerAsk, PeerSsh, PeerSshReply, PeerWork,
-    PeerWorkReply, Ran, Reply, Request, Secret, SshAsk, SshProblem, WorkAnswer,
+    Change, ChangeAsk, ChangeInfo, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
+    PeerSshReply, ProofProblem, Ran, Reply, Request, SshAsk, SshProblem,
 };
-use tokio::time::timeout;
 
 use super::{
     changes::{PIN, answer, ask, one, seen, waits},
     ssh::{allow, code, with_pin},
 };
-use crate::common::{
-    Machine, PATIENCE,
-    raw::{Raw, hear, hello, say},
-};
+use crate::common::{Machine, thief::Thief};
 
 fn run(command: &str) -> NamedChange {
     Change::Run {
@@ -43,7 +39,7 @@ async fn ready() -> (Machine, Machine, Client) {
     a.enable("sa", "one").await;
     let mut human = a.unlocked(PIN).await;
     assert_eq!(a.code(ask(one(), run("ls"))).await, "ssh.not_allowed");
-    human.request(&allow(None, None)).await.unwrap();
+    human.request(&allow(None)).await.unwrap();
     (a, b, human)
 }
 
@@ -145,24 +141,11 @@ async fn a_no_and_what_nobody_can_see_run_nothing() {
         allowed: false,
         port: None,
         before: None,
+        password: None,
     });
     human.request(&forbid).await.unwrap();
     assert_eq!(code(&mut human, yes).await, "ssh.not_allowed");
     assert!(!mark.exists());
-}
-
-async fn send(peer: &murmur_net::Peer, ask: PeerSsh) -> PeerSshReply {
-    let json = serde_json::to_string(&PeerWork::Ssh(ask)).unwrap();
-    let (mut send, mut receive) = peer.connection.open_bi().await.unwrap();
-    say(&mut send, &PeerAsk::Work(json)).await;
-    let answer = timeout(PATIENCE, hear::<WorkAnswer>(&mut receive)).await;
-    let WorkAnswer::Given(json) = answer.unwrap().unwrap() else {
-        panic!("refused");
-    };
-    match serde_json::from_str(&json).unwrap() {
-        PeerWorkReply::Ssh(reply) => reply,
-        other => panic!("unexpected {other:?}"),
-    }
 }
 
 /// Somebody has alpha, and does not follow its rules. They do not know the PIN.
@@ -173,48 +156,35 @@ async fn a_stolen_machine_opens_nothing_without_the_pin() {
     let command = format!("touch '{}'", mark.display());
     let asked = waits(a.ask(ask(one(), run(&command))).await.unwrap());
     shown(&b, asked.id).await;
-    a.stop().await;
-    let raw = Raw::instead_of(&a);
-    let address = b.addresses.lock().unwrap()[1];
-    let peer = raw.connect(&b, address).await;
-    let _streams = hello(&peer).await;
-    let failed = PeerSshReply::Failed;
-    let guess = |pin: &str| Secret(pin.into());
+    let thief = Thief::takes(&mut a, &b).await;
     let key = crate::common::sshd::make_key(&a.folder.path().join("one"));
-    let (id, key_ask) = (asked.id, |pin| PeerSsh::Connect {
-        key: key.clone(),
-        pin,
-    });
-    let wrong = failed(SshProblem::WrongPin);
-    assert_eq!(send(&peer, key_ask(guess("0000"))).await, wrong);
-    let run_ask = PeerSsh::Run {
-        id,
-        pin: guess("0000"),
-    };
-    assert_eq!(send(&peer, run_ask).await, wrong);
+    let connect = PeerAsked::Ssh(PeerSsh::Connect { key });
+    let run = PeerAsked::Ssh(PeerSsh::Run { id: asked.id });
+    for ask in [&connect, &run] {
+        let missing = PeerAnswer::Unproven(ProofProblem::Missing);
+        assert_eq!(thief.ask(ask, None).await, missing);
+        let wrong = PeerAnswer::Unproven(ProofProblem::WrongPin);
+        assert_eq!(thief.ask(ask, Some((Knows::Pin, "0000"))).await, wrong);
+    }
     // Guesses are counted, and those of the Human at beta are not used up.
-    let mut last = wrong.clone();
+    let mut last = PeerAnswer::Done;
     for _ in 0..12 {
-        last = send(&peer, key_ask(guess("1111"))).await;
-        if last != wrong {
+        last = thief.ask(&connect, Some((Knows::Pin, "1111"))).await;
+        if last != PeerAnswer::Unproven(ProofProblem::WrongPin) {
             break;
         }
     }
-    assert!(
-        matches!(last, PeerSshReply::Failed(SshProblem::PinWait(_))),
-        "{last:?}"
-    );
+    let is_wait = matches!(last, PeerAnswer::Unproven(ProofProblem::Wait(_)));
+    assert!(is_wait, "{last:?}");
     b.unlocked(PIN).await;
     // The result of a command belongs to the machine that asked for it.
-    let other = EntryId {
+    let id = EntryId {
         author: murmur_core::MachineId([9; 32]),
         sequence: 1,
     };
-    let result = PeerSsh::Result {
-        id: other,
-        wait_ms: 0,
-    };
-    assert_eq!(send(&peer, result).await, failed(SshProblem::Gone));
+    let result = PeerAsked::Ssh(PeerSsh::Result { id, wait_ms: 0 });
+    let gone = PeerAnswer::Ssh(PeerSshReply::Failed(SshProblem::Gone));
+    assert_eq!(thief.ask(&result, None).await, gone);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!mark.exists());
     let file = crate::common::sshd::keys_file(&b);

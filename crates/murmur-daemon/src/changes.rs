@@ -140,7 +140,7 @@ pub(crate) fn ask(
 
 /// For the requests of 0.3, by which the Human simply makes a change. `guard` asked
 /// for the PIN, if there is one. Whoever cannot show it uses `ChangeAsk::Ask`.
-pub(crate) fn make(
+pub(crate) async fn make(
     house: &House,
     hub: &Hub,
     by: &By,
@@ -148,6 +148,7 @@ pub(crate) fn make(
 ) -> Result<Reply, DaemonError> {
     let change = request.change().ok_or(EngineError::Internal)?;
     check_here(house, hub, &change)?;
+    start::may_ask(hub, &change, by)?;
     let is_made = hub.update(|engine| {
         let meant = engine.meant(change.clone())?;
         let outcome = match engine.preview(&meant) {
@@ -161,7 +162,7 @@ pub(crate) fn make(
     if let Change::StartLead { machine, folder } = change
         && is_made
     {
-        start::start(house, hub, &machine, folder)?;
+        start::start(house, hub, (&machine, folder), by).await?;
     }
     Ok(Reply::Done)
 }
@@ -175,7 +176,7 @@ pub(crate) fn preview(hub: &Hub, change: NamedChange) -> Result<Reply, DaemonErr
     Ok(Reply::Outcome(outcome))
 }
 
-pub(crate) fn answer(
+pub(crate) async fn answer(
     house: &House,
     hub: &Hub,
     by: &By,
@@ -197,13 +198,14 @@ pub(crate) fn answer(
     };
     let change = hub.with(|active| named(&active.engine))?;
     check_here(house, hub, &change)?;
+    start::may_ask(hub, &change, by)?;
     hub.update(|engine| {
         let outcome = engine.outcome(&engine.change_asked(id)?)?;
         check_yes(engine, by, &outcome)?;
         Ok::<_, DaemonError>(engine.answer_change(id, true, seen, now())?)
     })?;
     if let Change::StartLead { machine, folder } = change {
-        start::start(house, hub, &machine, folder)?;
+        start::start(house, hub, (&machine, folder), by).await?;
     }
     Ok(Reply::Done)
 }

@@ -7,15 +7,18 @@ use std::path::{Component, Path, PathBuf};
 
 use murmur_engine::EngineError;
 use murmur_proto::{
-    Failure, MAX_FOLDERS, StartFolder, StartFolders, StartList, StartPlace, start_terms,
+    Area, Failure, MAX_FOLDERS, StartFolder, StartFolders, StartList, StartPlace, start_terms,
 };
 use tokio::task::block_in_place;
 
-use super::{
-    claude::{Runner, own_folder},
-    is_allowed,
+use super::claude::{Runner, own_folder};
+use crate::{
+    DaemonError, RoleError, StartError, Starter,
+    house::House,
+    hub::{Active, Hub},
+    human,
+    profile::STARTS,
 };
-use crate::{DaemonError, RoleError, StartError, Starter, house::House, hub::Hub, profile::STARTS};
 
 /// How many recent folders are worth a look.
 const RECENT: usize = 20;
@@ -68,6 +71,22 @@ pub(super) fn choose(house: &House, folders: &StartFolders) -> Result<(), Daemon
         any: folders.any,
     };
     house.profile()?.save(STARTS, &folders)
+}
+
+/// Whether a yes counts in any room of this machine.
+pub(super) fn is_open(house: &House) -> bool {
+    house.rooms().iter().any(|room| {
+        let open = |active: &mut Active| human::is_open(&active.engine, Area::Starts);
+        room.hub.with(open).unwrap_or(false)
+    })
+}
+
+/// The folders end with the last yes, so that a later one does not bring them back.
+pub(crate) fn forget(house: &House) -> Result<(), DaemonError> {
+    if !is_open(house) {
+        house.profile()?.save(STARTS, &StartFolders::default())?;
+    }
+    Ok(())
 }
 
 /// Where agents of this room may start.
@@ -205,14 +224,22 @@ fn is_hidden(part: Component<'_>) -> bool {
     part.as_os_str().to_string_lossy().starts_with('.')
 }
 
-/// All there is to know before a start, and what is missing.
-pub(super) async fn look(house: &House, hub: &Hub) -> Result<StartPlace, DaemonError> {
+/// All there is to know before a start, and what is missing. Without a proof, nothing
+/// about folders.
+pub(super) async fn look(
+    house: &House,
+    hub: &Hub,
+    is_proven: bool,
+) -> Result<StartPlace, DaemonError> {
     let starter = house.starter.as_ref().ok_or(RoleError::StartUnsupported)?;
     let missing = missing(house, starter).await.err();
     let name = hub
         .machine_name(hub.key.id())
         .ok_or(EngineError::Internal)?;
-    let folders = chosen(house)?;
+    let folders = match is_proven {
+        true => chosen(house)?,
+        false => StartFolders::default(),
+    };
     let any = StartFolders {
         any: true,
         ..StartFolders::default()
@@ -220,6 +247,9 @@ pub(super) async fn look(house: &House, hub: &Hub) -> Result<StartPlace, DaemonE
     let window = hub.fleet.starts.desk.terminal();
     let allowed = Allowed::new(house, hub)?;
     let recent = block_in_place(|| {
+        if !is_proven {
+            return Vec::new();
+        }
         let trusted = (starter.trusted)();
         let recent = (starter.recent)().into_iter();
         let mut found: Vec<StartFolder> = Vec::new();
@@ -234,8 +264,14 @@ pub(super) async fn look(house: &House, hub: &Hub) -> Result<StartPlace, DaemonE
         }
         found
     });
+    let (is_open, is_paused) = hub.with(|active| {
+        let engine = &active.engine;
+        let is_open = human::is_open(engine, Area::Starts)?;
+        Ok::<_, DaemonError>((is_open, human::is_paused(engine, Area::Starts)?))
+    })?;
     Ok(StartPlace {
-        allowed: is_allowed(house),
+        allowed: is_open || is_paused,
+        is_paused,
         terms: start_terms(name.as_str(), &folders),
         terms_any: start_terms(name.as_str(), &any),
         folders,
@@ -243,7 +279,12 @@ pub(super) async fn look(house: &House, hub: &Hub) -> Result<StartPlace, DaemonE
         terminal: window.ok(),
         background: starter.background,
         missing: missing.as_ref().map(Failure::from),
-        home: starter.home.as_deref().map(text).unwrap_or_default(),
+        home: starter
+            .home
+            .as_deref()
+            .filter(|_| is_proven)
+            .map(text)
+            .unwrap_or_default(),
         recent,
     })
 }

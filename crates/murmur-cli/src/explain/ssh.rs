@@ -29,31 +29,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur ssh laptop --allow`, with the name of that machine."],
     ),
     entry(
-        "ssh.paused",
-        "The PIN of the room is not the one that you had when you allowed SSH there. Somebody with one of your machines could have changed it.",
-        &[
-            "Run `murmur ssh laptop --allow` and give the old PIN as well.",
-            "If you do not know the old PIN, run the same command on that machine itself.",
-            "If you did not change the PIN, remove the machine that you lost with `murmur machines remove`.",
-        ],
+        "ssh.other_room",
+        "SSH opens the whole machine, so each room on it that has a PIN must agree. Otherwise a program could make a room of its own and allow it there.",
+        &["Choose the other room and do the same there within 10 minutes."],
     ),
     entry(
         "ssh.no_pin",
         "The other machine lets you in only if you show the PIN. This room has none, so every program could pose as you.",
         &["Run `murmur pin set`, then try again."],
-    ),
-    entry(
-        "ssh.wrong_pin",
-        "The other machine checked the PIN itself, and it was wrong.",
-        &["Try again with the PIN of this room."],
-    ),
-    entry(
-        "ssh.pin_wait",
-        "The other machine got too many wrong PINs, so it takes none for a while.",
-        &[
-            "Wait, then try again.",
-            "If you did not type wrong PINs, look for a program or a lost machine that did.",
-        ],
     ),
     entry(
         "ssh.managed",

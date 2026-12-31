@@ -14,7 +14,7 @@ use murmur_proto::{Reply, Request, Secret, SshAccess, SshAsk, SshInfo};
 
 use super::{changes::PIN, humans::office};
 use crate::common::{
-    Machine, PATIENCE, pair,
+    Machine, PASSWORD, PATIENCE, pair,
     sshd::{Sshd, keys_file, make_key},
 };
 
@@ -24,12 +24,18 @@ fn beta() -> murmur_core::Label {
     "beta".parse().unwrap()
 }
 
-pub fn allow(port: Option<u16>, before: Option<&str>) -> Request {
+/// With what the Human types for their first yes from another machine.
+pub fn allow(port: Option<u16>) -> Request {
+    allow_with(port, None, Some(PASSWORD))
+}
+
+pub fn allow_with(port: Option<u16>, before: Option<&str>, password: Option<&str>) -> Request {
     Request::Ssh(SshAsk::Allow {
         machine: beta(),
         allowed: true,
         port,
         before: before.map(|pin| Secret(pin.into())),
+        password: password.map(|text| Secret(text.into())),
     })
 }
 
@@ -89,14 +95,8 @@ async fn a_key_is_good_for_one_connection_and_leaves_nothing() {
 
     // Nothing before the yes for this machine, which needs the PIN.
     assert_eq!(code(&mut human, connect(&key)).await, "ssh.not_allowed");
-    assert_eq!(
-        a.code(allow(Some(server.port), None)).await,
-        "control.locked"
-    );
-    human
-        .request(&allow(Some(server.port), None))
-        .await
-        .unwrap();
+    assert_eq!(a.code(allow(Some(server.port))).await, "control.locked");
+    human.request(&allow(Some(server.port))).await.unwrap();
     let info = look(&a).await;
     assert!(
         info.allowed && !info.is_paused && info.problem.is_none(),
@@ -151,10 +151,7 @@ async fn the_server_itself_refuses_old_and_moved_keys() {
     let file = folder.path().join("one");
     let key = make_key(&file);
     let mut human = a.unlocked(PIN).await;
-    human
-        .request(&allow(Some(server.port), None))
-        .await
-        .unwrap();
+    human.request(&allow(Some(server.port))).await.unwrap();
     enter(&mut human, &key).await;
     let good = keys(&b);
     let (start, rest) = good.split_once("expiry-time=\"").unwrap();
@@ -182,10 +179,7 @@ async fn a_crash_and_the_end_of_the_yes_leave_no_line() {
     put_foreign(&b);
     let key = make_key(&server.folder.path().join("one"));
     let mut human = a.unlocked(PIN).await;
-    human
-        .request(&allow(Some(server.port), None))
-        .await
-        .unwrap();
+    human.request(&allow(Some(server.port))).await.unwrap();
 
     enter(&mut human, &key).await;
     let left = keys(&b);
@@ -196,12 +190,13 @@ async fn a_crash_and_the_end_of_the_yes_leave_no_line() {
         allowed: false,
         port: None,
         before: None,
+        password: None,
     });
     a.ask(forbid).await.unwrap();
     assert_eq!(keys(&b), FOREIGN);
     assert_eq!(code(&mut human, connect(&key)).await, "ssh.not_allowed");
 
-    human.request(&allow(None, None)).await.unwrap();
+    human.request(&allow(None)).await.unwrap();
     enter(&mut human, &key).await;
     b.stop().await;
     assert_eq!(keys(&b), FOREIGN);
@@ -220,7 +215,7 @@ async fn a_new_pin_pauses_it_until_the_human_shows_the_old_one() {
     let (a, b) = with_pin().await;
     let key = make_key(&a.folder.path().join("one"));
     let mut human = a.unlocked(PIN).await;
-    human.request(&allow(Some(1), None)).await.unwrap();
+    human.request(&allow(Some(1))).await.unwrap();
     a.set_pin(Some(PIN), Some("8642")).await;
     let mut human = a.unlocked("8642").await;
     let paused = async {
@@ -229,13 +224,19 @@ async fn a_new_pin_pauses_it_until_the_human_shows_the_old_one() {
         }
     };
     tokio::time::timeout(PATIENCE, paused).await.unwrap();
-    assert_eq!(code(&mut human, connect(&key)).await, "ssh.paused");
-    assert_eq!(code(&mut human, allow(None, None)).await, "ssh.paused");
+    assert_eq!(code(&mut human, connect(&key)).await, "proof.paused");
     assert_eq!(
-        code(&mut human, allow(None, Some("0000"))).await,
-        "ssh.wrong_pin"
+        code(&mut human, allow_with(None, None, None)).await,
+        "proof.paused"
     );
-    human.request(&allow(None, Some(PIN))).await.unwrap();
+    assert_eq!(
+        code(&mut human, allow_with(None, Some("0000"), None)).await,
+        "proof.wrong_pin"
+    );
+    human
+        .request(&allow_with(None, Some(PIN), None))
+        .await
+        .unwrap();
     assert!(!look(&a).await.is_paused);
     // At that machine itself, the PIN of now is enough.
     a.set_pin(Some("8642"), Some(PIN)).await;
@@ -250,7 +251,7 @@ async fn a_new_pin_pauses_it_until_the_human_shows_the_old_one() {
         }
     };
     let mut there = tokio::time::timeout(PATIENCE, there).await.unwrap();
-    there.request(&allow(None, None)).await.unwrap();
+    there.request(&allow(None)).await.unwrap();
     assert!(!look(&a).await.is_paused);
 }
 
@@ -304,8 +305,10 @@ impl Ask for Typist {
         Ok(Some("y".into()))
     }
 
-    fn secret(&mut self, _: &str) -> io::Result<Option<String>> {
-        Ok(Some(PIN.into()))
+    fn secret(&mut self, prompt: &str) -> io::Result<Option<String>> {
+        let is_password = prompt.starts_with("Password");
+        let typed = if is_password { PASSWORD } else { PIN };
+        Ok(Some(typed.into()))
     }
 }
 

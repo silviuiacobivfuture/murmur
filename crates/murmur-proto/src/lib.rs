@@ -26,6 +26,7 @@ mod packed;
 mod paste;
 mod people;
 mod plane;
+mod proof;
 mod refused;
 mod reply;
 mod request;
@@ -100,6 +101,7 @@ pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
 };
+pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use refused::Refused;
 pub use reply::{
     Activity, AgentInfo, AgentStatus, FoundRoom, Item, MachineInfo, Reply, Sent, Status,

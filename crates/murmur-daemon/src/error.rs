@@ -13,7 +13,7 @@ use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
 use murmur_plane::PlaneError;
-use murmur_proto::{Refused, SshProblem};
+use murmur_proto::{ProofProblem, Refused, SshProblem};
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
@@ -53,6 +53,7 @@ pub enum DaemonError {
     Route(RouteError),
     Start(StartError),
     Ssh(SshProblem),
+    Proof(ProofProblem),
     Dialog(DialogError),
     Work(WorkError),
     Machine(MachineError),
@@ -130,6 +131,7 @@ wrap!(
     Route(RouteError),
     Start(StartError),
     Ssh(SshProblem),
+    Proof(ProofProblem),
     Dialog(DialogError),
     Work(WorkError),
     Machine(MachineError),
@@ -388,7 +390,7 @@ impl Diagnostic for DaemonError {
     }
 
     fn fix(&self) -> String {
-        self.inner()
-            .map_or_else(|| self.parts().3.into(), |e| e.fix())
+        let inner = self.inner();
+        inner.map_or_else(|| self.parts().3.into(), |e| e.fix())
     }
 }

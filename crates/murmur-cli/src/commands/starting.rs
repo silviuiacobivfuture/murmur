@@ -4,11 +4,11 @@ use std::{path::Path, time::Duration};
 
 use murmur_core::{Address, Label};
 use murmur_proto::{
-    NewAgent, Reply, Request, StartAsk, StartFolder, StartFolders, StartInfo, StartReply,
+    NewAgent, Reply, Request, Secret, StartAsk, StartFolder, StartFolders, StartInfo, StartReply,
     StartStep, Status, start_terms,
 };
 
-use super::{Outcome, finish, rooms, success};
+use super::{Outcome, finish, rooms, success, yes};
 use crate::{
     CliError, Env,
     args::{AllowStart, Places, Resume, Start, Stop, Switch},
@@ -270,6 +270,9 @@ pub async fn places(env: &mut Env, daemon: &mut Daemon, status: &Status, args: P
     }
     let mut text = look.heading(&format!("Starting agents on {on}"));
     text += &match place.allowed {
+        true if place.is_paused => format!(
+            "  Allowed    paused, because the PIN changed: `murmur agents allow-start on --on {on}`\n"
+        ),
         true => "  Allowed    yes\n".to_owned(),
         false => format!("  Allowed    no: `murmur agents allow-start on --on {on}`\n"),
     };
@@ -311,7 +314,7 @@ pub async fn allow(
     };
     let folders = (allowed && (folders.any || !folders.list.is_empty())).then_some(folders);
     if allowed {
-        // What was allowed there before is known only after the PIN.
+        // Without a proof, that machine does not say what was allowed there before.
         let terms = start_terms(
             on.as_str(),
             folders.as_ref().unwrap_or(&StartFolders::default()),
@@ -321,17 +324,28 @@ pub async fn allow(
         }
         if folders.is_none() {
             env.note(&terms.first().cloned().unwrap_or_default());
-            env.note("The folders stay as they are. A started Claude has your rights there.");
+            env.note(
+                "Folders that you allowed before stay, unless you took the permission back. \
+                 A started Claude has your rights there.",
+            );
         }
     }
-    let pin = env.pin("PIN: ")?.ok_or(CliError::PinNeedsTerminal)?;
-    let request = StartAsk::Allow {
-        machine: on.clone(),
-        allowed,
-        folders,
-        pin,
+    // To take it back needs nothing.
+    let pin = match allowed {
+        true => env.pin("PIN: ")?.ok_or(CliError::PinNeedsTerminal)?,
+        false => Secret::default(),
     };
-    ask(env, daemon, request).await?;
+    let request = |password, before| {
+        Request::Start(StartAsk::Allow {
+            machine: on.clone(),
+            allowed,
+            folders: folders.clone(),
+            pin: pin.clone(),
+            before,
+            password,
+        })
+    };
+    yes::say(env, daemon, request).await?;
     let text = match allowed {
         true => format!("You can start agents on {on} now, from any of your machines."),
         false => format!("Nothing can start agents on {on} any more."),

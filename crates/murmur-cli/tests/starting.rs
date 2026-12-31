@@ -174,6 +174,8 @@ async fn the_yes_shows_its_terms_before_the_pin_and_no_agent_can_give_it() {
             any: false,
         }),
         pin: Secret("2468".into()),
+        before: None,
+        password: None,
     };
     assert_eq!(world.changes(), [Request::Start(allow)]);
 

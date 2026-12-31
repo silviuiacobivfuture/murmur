@@ -13,21 +13,18 @@ use std::{
 };
 
 use murmur_core::{MachineId, command_problem};
-use murmur_proto::{Change, EntryId, Failure, RUN_WAIT_MILLIS, Ran, SshProblem};
+use murmur_proto::{Area, Change, EntryId, Failure, RUN_WAIT_MILLIS, Ran, SshProblem};
 use tokio::{
     sync::watch,
     task::JoinSet,
     time::{timeout, timeout_at},
 };
 
-use super::{
-    access,
-    proof::{self, Shown},
-    server, shell,
-};
+use super::{server, shell};
 use crate::{
     DaemonError,
     hub::{Hub, lock},
+    human::{self, Shown},
 };
 
 /// How long entries may take from one machine to another.
@@ -97,8 +94,8 @@ pub(super) async fn prepare(
     id: EntryId,
     shown: Shown<'_>,
 ) -> Result<(), DaemonError> {
-    access::require(hub)?;
-    proof::check(hub, shown).await?;
+    human::require(hub, Area::Ssh)?;
+    human::decides(hub, Area::Ssh, &shown).await?;
     let order = order(hub, open(hub, id).await?).await?;
     hub.fleet.ssh.runs.begin(id)?;
     let task_hub = hub.clone();
@@ -166,7 +163,7 @@ async fn allowed(hub: &Hub, id: EntryId) -> Option<bool> {
         let found = hub.with(|active| Ok::<_, DaemonError>(active.engine.change_and_answer(id)));
         if let Some((_, Some(allow))) = found.ok()? {
             // It may have been taken back in the meantime.
-            return Some(allow && access::require(hub).is_ok());
+            return Some(allow && human::require(hub, Area::Ssh).is_ok());
         }
         timeout_at(end, changes.changed()).await.ok()?.ok()?;
     }

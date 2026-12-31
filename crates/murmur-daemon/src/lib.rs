@@ -26,6 +26,7 @@ mod hold;
 mod host;
 mod house;
 mod hub;
+mod human;
 mod inbox;
 mod invite;
 mod join;

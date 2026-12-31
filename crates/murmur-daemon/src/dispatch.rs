@@ -7,8 +7,8 @@ use murmur_engine::EngineError;
 use murmur_proto::{AppAsk, Reply, Request};
 
 use crate::{
-    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, machine, main_role, phones,
-    start, takeover, trust, upkeep, work,
+    DaemonError, clients::By, dialogs, house::House, hub::Hub, human::Shown, inbox, machine,
+    main_role, phones, start, takeover, trust, upkeep, work,
 };
 
 pub(crate) async fn handle(
@@ -24,7 +24,10 @@ pub(crate) async fn handle(
         Request::CancelRole { id } => takeover::cancel(house, hub, id)?,
         Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
         Request::WaitForLead => start::wait(hub)?,
-        Request::AllowStart { allowed } => start::allow(house, hub, allowed)?,
+        Request::AllowStart { allowed: true } => {
+            start::allow(house, hub, Shown::Here(by), None, None).await?;
+        }
+        Request::AllowStart { allowed: false } => start::forbid(house)?,
         Request::Start(ask) => return start::handle(house, hub, ask, by).await,
         // With the codes, whoever asks could get into every page.
         Request::PhonePasses { .. } if !is_page => return Err(DaemonError::Locked),

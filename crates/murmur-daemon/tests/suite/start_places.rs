@@ -17,6 +17,8 @@ fn allow(pin: &str, folders: Option<StartFolders>) -> Request {
         allowed: true,
         folders,
         pin: Secret(pin.into()),
+        before: None,
+        password: None,
     })
 }
 
@@ -160,6 +162,8 @@ async fn machines_of_other_humans_can_only_be_asked() {
             allowed: true,
             folders: None,
             pin: Secret(PIN.into()),
+            before: None,
+            password: None,
         },
     ] {
         assert_eq!(c.code(ask(wanted)).await, "start.not_yours");

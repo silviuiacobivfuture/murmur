@@ -50,6 +50,12 @@ impl Engine {
         self.members.is_owners(self.id())
     }
 
+    /// How often this machine was removed. A removal ends if the machine that made it
+    /// was removed before, and then this one is a member again.
+    pub fn own_removals(&self) -> u64 {
+        self.members.removals_of(self.id()) as u64
+    }
+
     pub fn has_guests(&self) -> bool {
         self.members.has_guests()
     }

@@ -10,7 +10,8 @@ use rand::rngs::OsRng;
 use zeroize::Zeroizing;
 
 use crate::{
-    Context, PairError,
+    Bind, Context, PairError,
+    pin::MIN_CHARS,
     suite::{Suite, stretcher},
 };
 
@@ -53,6 +54,19 @@ impl Verifier {
                 minimum: MIN_PASSWORD_CHARS,
             });
         }
+        Self::of(password)
+    }
+
+    /// For a PIN, which is short: whoever holds this can find the PIN from it.
+    /// As slow as `create`.
+    pub fn of_pin(pin: &str) -> Result<Self, PairError> {
+        if pin.chars().count() < MIN_CHARS {
+            return Err(PairError::PinTooShort { minimum: MIN_CHARS });
+        }
+        Self::of(pin)
+    }
+
+    fn of(password: &str) -> Result<Self, PairError> {
         let password = password.as_bytes();
         let setup = ServerSetup::<Suite>::new(&mut OsRng);
         let client = ClientRegistration::<Suite>::start(&mut OsRng, password)
@@ -112,11 +126,11 @@ impl Verifier {
         pending.finish(&finalization).map(|_| ())
     }
 
-    /// Answers a join request.
+    /// Answers a join request, or one that needs proof.
     pub fn respond(
         &self,
         request: &[u8],
-        context: &Context,
+        context: &impl Bind,
     ) -> Result<(Pending, Vec<u8>), PairError> {
         let request = CredentialRequest::deserialize(request).map_err(|_| PairError::Malformed)?;
         let context = context.encode();
@@ -184,7 +198,7 @@ impl Joiner {
     pub fn finish(
         self,
         response: &[u8],
-        context: &Context,
+        context: &impl Bind,
     ) -> Result<(SharedKey, Vec<u8>), PairError> {
         let response =
             CredentialResponse::deserialize(response).map_err(|_| PairError::Malformed)?;

@@ -7,6 +7,8 @@
 //! agent that runs commands can therefore pose as another local agent, but not
 //! as the Human.
 
+use std::sync::Arc;
+
 use murmur_engine::{Engine, EngineError};
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
 use murmur_proto::{Needs, Request, Secret, decode, encode};
@@ -15,7 +17,7 @@ use crate::{
     DaemonError, defaults,
     house::House,
     hub::{Hub, now},
-    join,
+    human, join,
     shared::{self, PASSWORD, PIN, Stamped},
 };
 
@@ -155,16 +157,23 @@ pub(crate) async fn blocking<T: Send + 'static>(
     Ok(result.map_err(|_| PairError::Internal)??)
 }
 
-async fn store_new(hub: &Hub, new: Option<Secret>) -> Result<(), DaemonError> {
-    let hash = match new {
-        Some(pin) => Some(blocking(move || hash_pin(&pin.0)).await?),
-        None => None,
+/// By somebody who showed the PIN of `before`, or the password.
+async fn store_new(hub: &Hub, new: Option<Secret>, before: &StoredPin) -> Result<(), DaemonError> {
+    let Some(new) = new else {
+        return shared::change_here(hub, PIN, None::<Vec<u8>>);
     };
-    shared::change_here(hub, PIN, hash)
+    let pin = new.clone();
+    let hash = blocking(move || hash_pin(&pin.0)).await?;
+    shared::change_here(hub, PIN, Some(hash))?;
+    human::pin_changed(hub, before, new).await
 }
 
 /// Changes the PIN or the password.
-pub(crate) async fn change(house: &House, hub: &Hub, request: Request) -> Result<(), DaemonError> {
+pub(crate) async fn change(
+    house: &House,
+    hub: &Arc<Hub>,
+    request: Request,
+) -> Result<(), DaemonError> {
     match request {
         Request::ChangePassword { password, current } => {
             change_password(hub, current, password).await
@@ -191,7 +200,7 @@ async fn set_pin(
     if before.1.is_none() && new.is_some() {
         prove_human(hub, password).await?;
     }
-    store_new(hub, new).await
+    store_new(hub, new, &before).await
 }
 
 /// Before the first PIN. Any program can ask for one, and could then do all that
@@ -221,7 +230,7 @@ async fn prove(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
 }
 
 /// Whether the password of now is one that anybody could have chosen here.
-fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
+pub(crate) fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
     hub.with(|active| {
         let changed = shared::load::<Vec<u8>>(&active.engine, PASSWORD)?;
         let unproven = shared::load::<u64>(&active.engine, UNPROVEN)?;
@@ -235,22 +244,25 @@ fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
 /// too, and so can a program. Its new one is then good for joining, and not for the
 /// first PIN.
 async fn change_password(
-    hub: &Hub,
+    hub: &Arc<Hub>,
     current: Option<Secret>,
     new: Secret,
 ) -> Result<(), DaemonError> {
     // `check` asked for the PIN, if there is one.
     let has_pin = hub.with(|active| stored_pin(&active.engine))?.1.is_some();
-    let is_proven = match current {
-        _ if has_pin => true,
+    let is_proven = match &current {
         Some(current) => {
-            check_password(hub, current).await?;
-            !is_unproven(hub)?
+            check_password(hub, current.clone()).await?;
+            has_pin || !is_unproven(hub)?
         }
-        None => false,
+        None => has_pin,
     };
-    join::change_password(hub, new).await?;
+    let verifier = join::change_password(hub, new).await?;
     if is_proven {
+        hub.with(|active| human::keep_password(&active.engine, Some(&verifier)))?;
+        if let Some(current) = current {
+            human::tell_password(hub, current, verifier);
+        }
         return Ok(());
     }
     hub.with(|active| {
@@ -265,7 +277,8 @@ async fn change_password(
 async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
     prove(hub, password).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
-    store_new(hub, new).await
+    let before = hub.with(|active| stored_pin(&active.engine))?;
+    store_new(hub, new, &before).await
 }
 
 /// Whether this is the room password. Attempts are limited.

@@ -17,11 +17,9 @@ pub enum SshProblem {
         port: u16,
     },
     NotAllowed(String),
-    Paused(String),
     NoPin,
-    WrongPin,
-    /// Too many wrong ones.
-    PinWait(String),
+    /// This other room of that machine has a PIN, and has not agreed.
+    OtherRoom(String),
     /// Somebody else looks after the file with the keys.
     Managed(String),
     /// The server reads the keys from another place.
@@ -76,12 +74,8 @@ impl fmt::Display for SshProblem {
             Self::NotAllowed(machine) => {
                 write!(f, "{machine} does not let murmur open connections yet")
             }
-            Self::Paused(machine) => {
-                write!(f, "the PIN changed since you allowed SSH on {machine}")
-            }
             Self::NoPin => f.write_str("SSH through murmur needs a PIN in this room"),
-            Self::WrongPin => f.write_str("that machine did not accept the PIN"),
-            Self::PinWait(why) => write!(f, "that machine takes no PIN now: {why}"),
+            Self::OtherRoom(room) => write!(f, "the room {room} on that machine must agree too"),
             Self::Managed(path) => write!(f, "murmur cannot change {path} there"),
             Self::KeysElsewhere(place) => {
                 write!(f, "the SSH server there reads keys from {place}")
@@ -114,10 +108,8 @@ impl Diagnostic for SshProblem {
             Self::Here => "ssh.here",
             Self::NoServer { .. } => "ssh.no_server",
             Self::NotAllowed(_) => "ssh.not_allowed",
-            Self::Paused(_) => "ssh.paused",
             Self::NoPin => "ssh.no_pin",
-            Self::WrongPin => "ssh.wrong_pin",
-            Self::PinWait(_) => "ssh.pin_wait",
+            Self::OtherRoom(_) => "ssh.other_room",
             Self::Managed(_) => "ssh.managed",
             Self::KeysElsewhere(_) => "ssh.keys_elsewhere",
             Self::KeysOff => "ssh.keys_off",
@@ -142,10 +134,8 @@ impl Diagnostic for SshProblem {
             Self::Here => "SSH is for another machine",
             Self::NoServer { .. } => "the server is off, not installed, or uses another port",
             Self::NotAllowed(_) => "you say yes to this once for each machine",
-            Self::Paused(_) => "a machine that somebody took could have changed the PIN",
             Self::NoPin => "without one, every program could open your machines",
-            Self::WrongPin => "each machine checks the PIN itself",
-            Self::PinWait(_) => "there were too many wrong PINs",
+            Self::OtherRoom(_) => "any program can make a room with a PIN of its own",
             Self::Managed(_) => {
                 "the file is a link or read-only, as with Nix or a dotfiles program"
             }
@@ -183,17 +173,10 @@ impl Diagnostic for SshProblem {
             Self::NotAllowed(machine) => {
                 return format!("run `murmur ssh {machine} --allow`");
             }
-            Self::Paused(machine) => {
-                return format!(
-                    "run `murmur ssh {machine} --allow` and give the old PIN too, or run it on \
-                     that machine"
-                );
-            }
             Self::Away(_) => "turn it on, then look at `murmur machines`",
             Self::Here => "name another machine; `murmur machines` lists them",
             Self::NoPin => "run `murmur pin set`, then try again",
-            Self::WrongPin => "try again with the PIN of this room",
-            Self::PinWait(_) => "wait, then try again",
+            Self::OtherRoom(_) => "say yes in that room too, within 10 minutes",
             Self::Managed(_) => {
                 "add a key of your own with that program; `murmur ssh` then uses your own setup"
             }

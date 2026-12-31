@@ -24,7 +24,7 @@ use crate::{
     fleet::Fleet,
     guard, guide,
     hub::{Hub, Net, lock, now},
-    inbox, machine, main_role, nets,
+    human, inbox, machine, main_role, nets,
     news::{self, Checker},
     phones, plane, presence,
     profile::Profile,
@@ -174,6 +174,7 @@ impl House {
             self.socket.clone(),
             self.fleet.clone(),
         )?;
+        human::keep_present(&hub)?;
         let members = Arc::new(Membership(Arc::downgrade(&hub)));
         let net = Arc::new(self.port.open(hub.key.clone(), members));
         net.serve(hub.room_id().as_ref());
@@ -344,6 +345,7 @@ impl House {
         } else {
             block_in_place(|| room.hub.profile.remove())?;
         }
+        start::forget_folders(self)?;
         self.tell_all(&Activity::StatusChanged);
         Ok(())
     }

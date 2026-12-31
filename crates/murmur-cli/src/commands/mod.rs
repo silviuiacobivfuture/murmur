@@ -49,6 +49,7 @@ mod watch;
 mod watch_log;
 mod web;
 mod welcome;
+mod yes;
 
 use murmur_core::Label;
 use murmur_proto::{Reply, Request, Status};

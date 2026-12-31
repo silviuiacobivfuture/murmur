@@ -10,36 +10,26 @@ use std::{
 };
 
 use murmur_engine::Engine;
-use murmur_proto::{Failure, SSH_SECONDS, Secret, SshAccess, SshInfo, SshProblem};
-use serde::{Deserialize, Serialize};
+use murmur_proto::{Area, Failure, PinMark, SSH_SECONDS, SshAccess, SshInfo, SshProblem};
 use tokio::{task::block_in_place, time::sleep};
 
 use super::{
     authorized,
-    proof::{self, Shown},
     server::{self, Expiry, Place},
 };
 use crate::{
     DaemonError,
-    guard::StoredPin,
+    house::House,
     hub::{Hub, lock, now},
+    human::{self, Shown},
     shared,
     start::letters,
 };
 
-/// The setting of this machine for a room. Not shared, so no other machine can write
-/// it.
-const ALLOWED: &str = "ssh_allowed";
+/// Where the SSH server of this machine listens. Not shared.
+const PORT: &str = "ssh_port";
 const MAX_OPEN: usize = 8;
 const DAY: u64 = 24 * 60 * 60;
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub(super) struct Allowed {
-    is_allowed: bool,
-    port: Option<u16>,
-    /// How the Human showed it then, see `proof::mark`.
-    mark: StoredPin,
-}
 
 /// Keys that are in the file now.
 #[derive(Default)]
@@ -66,66 +56,46 @@ impl Keys {
     }
 }
 
-fn allowed(engine: &Engine) -> Result<Allowed, DaemonError> {
-    let stored = shared::load::<Allowed>(engine, ALLOWED)?;
-    Ok(stored.unwrap_or_default().1)
+fn port(engine: &Engine) -> Result<Option<u16>, DaemonError> {
+    Ok(shared::load::<u16>(engine, PORT)?.map(|(_, port)| port))
 }
 
-/// Fails unless the Human said yes for this machine, and nobody changed since then how
-/// they show that it is them.
-pub(super) fn require(hub: &Hub) -> Result<Allowed, DaemonError> {
-    let kept = hub.with(|active| allowed(&active.engine))?;
-    let name = || hub.machine_name(hub.key.id());
-    let name = || name().map_or_else(String::new, |name| name.to_string());
-    if !kept.is_allowed {
-        return Err(SshProblem::NotAllowed(name()).into());
-    }
-    if kept.mark != proof::mark(hub)? {
-        return Err(SshProblem::Paused(name()).into());
-    }
-    Ok(kept)
-}
-
-/// The Human's yes for this machine, or its end. The end needs nothing.
-pub(super) async fn allow(
+/// The Human's yes for this machine. `given` is as in `human::allow`.
+pub(crate) async fn allow(
+    house: &House,
     hub: &Hub,
-    is_allowed: bool,
+    shown: Shown<'_>,
+    given: Option<PinMark>,
     port: Option<u16>,
-    before: Option<Secret>,
-    shown: Option<Shown<'_>>,
 ) -> Result<(), DaemonError> {
-    let mut kept = hub.with(|active| allowed(&active.engine))?;
-    if is_allowed {
-        let shown = shown.ok_or(DaemonError::Locked)?;
-        let is_here = matches!(shown, Shown::Here(_));
-        proof::check(hub, shown).await?;
-        let mark = proof::mark(hub)?;
-        let is_new = kept.mark.1.is_some() && kept.mark != mark;
-        // Whoever took another machine could have set a new PIN from there.
-        if is_new && !is_here && !proof::knew(hub, kept.mark, before).await? {
-            let name = hub.machine_name(hub.key.id());
-            let name = name.map_or_else(String::new, |name| name.to_string());
-            return Err(SshProblem::Paused(name).into());
-        }
-        kept.mark = mark;
-        kept.port = port.or(kept.port);
+    human::allow(house, hub, Area::Ssh, shown, given).await?;
+    if let Some(port) = port {
+        hub.with(|active| shared::save_here(&active.engine, PORT, &port))?;
     }
-    kept.is_allowed = is_allowed;
-    hub.with(|active| shared::save_here(&active.engine, ALLOWED, &kept))?;
-    if !is_allowed && let Some(place) = hub.fleet.ssh.place() {
-        hub.fleet.ssh.keys.clean(&place.home)?;
-    }
-    hub.changed();
     Ok(())
 }
 
+/// Its end, which needs nothing. Open keys end too.
+pub(crate) fn forbid(house: &House) -> Result<(), DaemonError> {
+    human::forbid(house, Area::Ssh)?;
+    let ssh = &house.first().hub.fleet.ssh;
+    match ssh.place() {
+        Some(place) => ssh.keys.clean(&place.home),
+        None => Ok(()),
+    }
+}
+
 pub(super) async fn info(hub: &Hub) -> Result<SshInfo, DaemonError> {
-    let kept = hub.with(|active| allowed(&active.engine))?;
+    let (port, is_open, is_paused) = hub.with(|active| {
+        let engine = &active.engine;
+        let is_open = human::is_open(engine, Area::Ssh)?;
+        Ok::<_, DaemonError>((port(engine)?, is_open, human::is_paused(engine, Area::Ssh)?))
+    })?;
     let place = hub.fleet.ssh.place();
     let place = place.ok_or_else(|| SshProblem::Failed("there is no home folder".into()))?;
     let user = server::user().await;
     let user = user.ok_or_else(|| SshProblem::Failed("there is no user name".into()))?;
-    let server = server::look(&place, kept.port, &user).await;
+    let server = server::look(&place, port, &user).await;
     let machine = hub.machine_name(hub.key.id()).ok_or(DaemonError::NoRoom)?;
     Ok(SshInfo {
         machine,
@@ -135,8 +105,8 @@ pub(super) async fn info(hub: &Hub) -> Result<SshInfo, DaemonError> {
         host_keys: server.host_keys,
         server: server.name,
         system: std::env::consts::OS.into(),
-        allowed: kept.is_allowed,
-        is_paused: kept.is_allowed && kept.mark != proof::mark(hub)?,
+        allowed: is_open || is_paused,
+        is_paused,
         problem: server.problem.as_ref().map(Failure::from),
     })
 }
@@ -148,21 +118,22 @@ pub(super) async fn connect(
     from: IpAddr,
     shown: Shown<'_>,
 ) -> Result<SshAccess, DaemonError> {
-    let kept = require(hub)?;
+    human::require(hub, Area::Ssh)?;
     if !authorized::is_key(key) {
         return Err(SshProblem::BadKey.into());
     }
-    proof::check(hub, shown).await?;
+    human::decides(hub, Area::Ssh, &shown).await?;
     let place = hub.fleet.ssh.place();
     let place = place.ok_or_else(|| SshProblem::Failed("there is no home folder".into()))?;
     let user = server::user().await;
     let user = user.ok_or_else(|| SshProblem::Failed("there is no user name".into()))?;
-    let server = server::look(&place, kept.port, &user).await;
+    let port = hub.with(|active| port(&active.engine))?;
+    let server = server::look(&place, port, &user).await;
     if let Some(problem) = server.problem {
         return Err(problem.into());
     }
     // It may have ended while this looked.
-    require(hub)?;
+    human::require(hub, Area::Ssh)?;
     let until = until(
         server::expiry(&server.name.unwrap_or_default()),
         now() / 1000,
