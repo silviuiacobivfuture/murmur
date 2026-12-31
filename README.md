@@ -426,7 +426,8 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur claude` | Starts Claude Code so that you can restart it from any machine |
 | `murmur uninstall` | Removes murmur from this machine, and asks before it deletes data |
 
-In Claude Code, type them as `/murmur status`, `/murmur approvals` and so on.
+In Claude Code, type them as `/murmur status`, `/murmur approvals` and so on. What needs your login, such
+as `/murmur send`, then waits for one click of yours.
 
 ## Documentation
 

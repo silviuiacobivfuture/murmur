@@ -184,3 +184,44 @@ fn a_request_to_move_a_role_is_told_once() {
         "it moves"
     );
 }
+
+#[test]
+fn what_was_typed_in_a_claude_is_told_once_with_the_whole_command() {
+    use murmur_proto::{Author, Change, ChangeInfo};
+    let mut s = setup();
+    let info = |by, sequence| ChangeInfo {
+        id: EntryId {
+            author: MachineId([7; 32]),
+            sequence,
+        },
+        by,
+        machine: "desk".parse().unwrap(),
+        at: 0,
+        why: String::new(),
+        change: Some(Change::Typed {
+            machine: "desk".parse().unwrap(),
+            command: "send web@laptop \"Hello\"".into(),
+            request: String::new(),
+        }),
+        outcome: None,
+        blocked: None,
+    };
+    let with = |changes| Status {
+        changes,
+        popups: Popups::Simple,
+        ..status()
+    };
+    let mut told = |status: Status| {
+        s.notifier.set_roles("home", Some(&status));
+        let system = std::mem::take(&mut s.fake.log().system).into_iter();
+        system
+            .map(|notice| format!("{} | {}", notice.title, notice.body))
+            .collect::<Vec<_>>()
+    };
+    let api = || info(Author::Agent("api".parse().unwrap()), 1);
+    let words = "Typed in api@desk. Allow it? | send web@laptop \"Hello\"";
+    assert_eq!(told(with(vec![api()])), [words]);
+    assert!(told(with(vec![api()])).is_empty());
+    let other = "Typed in a Claude on desk. Allow it? | send web@laptop \"Hello\"";
+    assert_eq!(told(with(vec![api(), info(Author::Somebody, 2)])), [other]);
+}

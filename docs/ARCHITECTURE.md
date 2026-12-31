@@ -140,6 +140,20 @@ password changes, so 0.6 joins them, and going back loses no room and no message
   logged in somewhere on the machine.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
 
+### What is typed in a Claude
+
+A Claude has no login, so a command after `/murmur` that needs one becomes a change that waits for the
+Human (`Change::Typed`). murmur does not believe who typed it.
+
+- The client sends the request with the words for it. The words come from the request
+  (`Request::command`), and the daemon makes them again and compares them. A request with a part that
+  no word shows cannot wait.
+- The yes carries the mark of what was shown, as for each change.
+- Only the machine where it was typed runs it, and only if that machine wrote the entry. It notes that
+  before it runs it, so a restart never runs it twice.
+- It can wait for one hour. At most 5 are open for each machine, and 20 can come in an hour.
+- Only what needs a login and nothing more can wait. A PIN or a password each time cannot.
+
 What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
 So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
 a new one.
