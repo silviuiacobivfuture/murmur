@@ -80,10 +80,11 @@ murmur context help-me api@desk "Describe this project briefly" --folder
   projects of the room.
 - With `--folder`, Claude can read the folder of the agent. It cannot change it. Files that
   usually hold passwords and keys stay closed.
-- If that folder is on another machine, the room must have a PIN.
+- If that folder is on another machine, Claude runs there. For this, that machine must allow new
+  agents: run `murmur agents allow-start on` on it once. The room must have a PIN.
 - murmur saves nothing before you say so, and your agents hear nothing about it.
 - This uses your login and your Claude plan. If this machine has no Claude Code, another
-  machine of yours helps.
+  machine of yours helps. It must allow new agents too.
 
 ## Go back to an older text
 

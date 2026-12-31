@@ -90,8 +90,9 @@ murmur agents allow-start off --on laptop
 
 ## What you type to open a machine
 
-This is for SSH and for starting agents. The machine that you open checks everything itself. It
-never gets your PIN or your password, only a proof that you know them.
+This is for SSH and for starting agents, and when Claude writes a text for you on another machine.
+The machine that you open checks everything itself. It never gets your PIN or your password, only a
+proof that you know them.
 
 | What you do | What you type |
 |---|---|
@@ -109,6 +110,17 @@ never gets your PIN or your password, only a proof that you know them.
 - A machine that joined with an invitation does not know the password. Allow it there.
 - After an update from murmur 0.6 or older, no machine trusts the password that it has. Allow each
   machine on that machine itself, once. murmur tells you the command.
+
+## If a request changed
+
+A yes counts only for the exact request that you read. If another machine has a different request
+with the same number, your yes does nothing there. All your machines then show a warning with the
+code `request.altered`. A correct murmur never causes this, so somebody may have the machine that
+asked.
+
+1. Run `murmur requests` on the machine that the warning names.
+2. Refuse the request there.
+3. If you do not know why this happened, remove the machine that asked.
 
 ## When you lose a machine
 

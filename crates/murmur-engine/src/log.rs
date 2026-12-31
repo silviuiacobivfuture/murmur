@@ -140,6 +140,7 @@ impl Engine {
         now: u64,
     ) -> Result<EntryId, EngineError> {
         self.transact(now, |engine| {
+            let event = engine.bind(event)?;
             let later = engine.written(&event)?;
             let body =
                 encode(later.as_ref().unwrap_or(&event)).map_err(|_| EngineError::Internal)?;
@@ -226,6 +227,7 @@ impl Engine {
             if added > 0 {
                 engine.carry_out(requests, now)?;
             }
+            engine.tell_altered(now)?;
             engine.board.turn_over(&engine.versions);
             engine.route_arrivals(now)?;
             Ok(added)

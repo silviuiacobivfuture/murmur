@@ -64,6 +64,9 @@ async fn machines() -> (Machine, Machine, Claude) {
     a.set_pin(None, Some(PIN)).await;
     b.until("the PIN", |status| status.pin_set).await;
     a.until("both online", all_online(2)).await;
+    human(&b, Request::AllowStart { allowed: true })
+        .await
+        .unwrap();
     (a, b, claude)
 }
 
@@ -168,4 +171,36 @@ async fn help_ends_when_nobody_wants_it_any_more() {
         timeout(Duration::from_secs(10), again).await.unwrap().note,
         "Done."
     );
+}
+
+/// It runs Claude there, with the login and at the cost of the Human.
+#[tokio::test(flavor = "multi_thread")]
+async fn help_on_another_machine_needs_what_a_start_needs() {
+    let (mut a, b, claude) = machines().await;
+    let runs = || claude.calls("-p").len();
+    let allow = |allowed| Request::AllowStart { allowed };
+    human(&b, allow(false)).await.unwrap();
+    for (of, folder) in [(ContextOf::Room, false), (agent("two@beta"), true)] {
+        let refused = ask(&a, help("h", of, folder)).await.unwrap_err();
+        assert_eq!(refused.failure().code, "start.not_allowed");
+    }
+    assert_eq!(runs(), 0);
+    // On the machine itself it stays as it is.
+    helped(ask(&b, help("h", ContextOf::Room, false)).await);
+    assert_eq!(runs(), 1);
+
+    // With the yes, a stolen machine still needs the PIN.
+    human(&b, allow(true)).await.unwrap();
+    let thief = thief::Thief::takes(&mut a, &b).await;
+    let asked = PeerAsked::Help(PeerHelp {
+        ask: help("h", ContextOf::Room, false),
+        facts: None,
+    });
+    for typed in [None, Some((Knows::Pin, "0000"))] {
+        let answer = thief.ask(&asked, typed).await;
+        assert!(matches!(answer, PeerAnswer::Unproven(_)), "{answer:?}");
+    }
+    assert_eq!(runs(), 1);
+    let answer = thief.ask(&asked, Some((Knows::Pin, PIN))).await;
+    assert!(matches!(answer, PeerAnswer::Help(_)), "{answer:?}");
 }

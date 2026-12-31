@@ -14,6 +14,7 @@ use crate::{
     answers::Answers,
     arrange::Arranged,
     board::Board,
+    bound::Bound,
     contexts::Contexts,
     conversation::Talks,
     dialogs::Dialogs,
@@ -74,6 +75,7 @@ pub struct Engine {
     pub(crate) templates: crate::templates::Templates,
     pub(crate) contexts: Contexts,
     pub(crate) board: Board,
+    pub(crate) bound: Bound,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
     pub(crate) marks: Vec<EntryId>,
@@ -144,6 +146,7 @@ impl Engine {
             templates: crate::templates::Templates::default(),
             contexts: Contexts::default(),
             board: Board::default(),
+            bound: Bound::default(),
             marks,
             orders: Vec::new(),
             releases: Releases::default(),
@@ -304,6 +307,7 @@ impl Engine {
                 | Event::AgentNamed { .. }
                 | Event::Task(_)
                 | Event::Context(_)
+                | Event::Altered(_)
                 | Event::Later { .. }
         ) {
             return None;

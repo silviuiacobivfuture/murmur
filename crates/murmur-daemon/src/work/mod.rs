@@ -26,8 +26,8 @@ use murmur_core::{Address, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_net::Peer;
 use murmur_proto::{
-    At, BlockAsk, BlockText, Failure, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer,
-    WorkAsk, WorkPage, WorkRefusal, WorkState, decode, encode,
+    At, BlockAsk, BlockText, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer, WorkAsk,
+    WorkPage, WorkRefusal, WorkState, decode, encode,
 };
 use tokio::{
     task::block_in_place,
@@ -39,7 +39,6 @@ pub(crate) use self::remote::ask_machine;
 use self::{local::Reading, open::Found};
 use crate::{
     DaemonError, WorkError,
-    contexts::help,
     guard::stored_pin,
     hub::{Hub, is_removed},
     machine,
@@ -270,10 +269,6 @@ async fn read_here(
             };
             Ok(PeerWorkReply::Block(text))
         }
-        PeerWork::Help(help) => Ok(match help::for_peer(hub, help).await {
-            Ok(text) => PeerWorkReply::Help(text),
-            Err(error) => PeerWorkReply::Failed(Failure::from(&error)),
-        }),
         PeerWork::StopHelp(id) => {
             hub.fleet.helps.stop(id);
             Ok(PeerWorkReply::Stopped)

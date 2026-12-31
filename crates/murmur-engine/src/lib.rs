@@ -6,6 +6,7 @@ mod answers;
 mod arrange;
 mod asides;
 mod board;
+mod bound;
 mod change_check;
 mod changes;
 mod clean;

@@ -4,6 +4,14 @@ use super::{Explanation, entry};
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
+        "request.altered",
+        "You answered a request on one machine. Another machine of yours has a different request with the same number, so your answer did nothing there. A correct murmur never signs two requests with one number. So somebody may have the machine that asked. murmur tells you for 7 days.",
+        &[
+            "On the machine that has the different request, run `murmur requests`. Read it again, and refuse it.",
+            "If you do not know why this happened, remove the machine that asked with `murmur machines remove`.",
+        ],
+    ),
+    entry(
         "change.answered",
         "Somebody answered this request before, perhaps on another machine. The first answer counts.",
         &["`murmur requests` shows what waits for you."],
