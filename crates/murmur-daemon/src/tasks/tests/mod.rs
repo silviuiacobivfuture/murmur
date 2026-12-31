@@ -16,6 +16,7 @@ mod refused;
 mod rewritten;
 mod shop;
 mod stuck;
+mod whole;
 mod words;
 
 use std::{

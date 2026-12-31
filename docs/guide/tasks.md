@@ -124,7 +124,12 @@ murmur tasks new "A receipt arrives by email" --project SHOP --part-of SHOP-10 -
 - **Order.** With `--after`, a task waits until the tasks before it are done. murmur then hands it
   out. Agents can work on all other tasks at the same time.
 - With the check `proof`, a lead can have 3 open tasks without a goal at most.
+- If the full result is not good, the goal comes back. murmur tells the lead what is missing, and
+  the lead makes a task for it.
 - If you cancel a goal, murmur also cancels its open tasks.
+- **Lessons.** Sometimes a task in a goal comes back two times, or its agent stops. When you finish
+  that goal, murmur asks the lead once for a lesson. The lead can then propose one sentence for the
+  [text of the room](context.md). It counts only after your yes.
 
 To change this for a task that is there already:
 

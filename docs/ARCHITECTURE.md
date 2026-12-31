@@ -1657,7 +1657,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   machine such an order is refused.
 - **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
   the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
-  Only the Human finishes a goal, and cancels its open tasks with it.
+  Only the Human finishes a goal, and cancels its open tasks with it. Nobody works on a goal itself,
+  so the lead hears it if the review gives it back. When a goal is done in which work was done twice,
+  the lead is asked once for a sentence for the room's text (`tasks/lead.rs`).
+- **Told too early.** Two agents can hear in the same moment that they can begin, and then the first
+  one holds the other back. `was_told_too_early` finds the other when nothing holds it any more, and
+  the machine of the lead gives it the task again.
 - **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
   Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
   never less risky.
