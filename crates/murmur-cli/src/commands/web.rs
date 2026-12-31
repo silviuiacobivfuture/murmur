@@ -28,7 +28,7 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
     match command.unwrap_or(Web::Status) {
         Web::Status => {
             let status = daemon.status().await?;
-            let status = settled(&mut daemon, status).await;
+            let status = Box::pin(settled(&mut daemon, status)).await;
             show(env, &status).await
         }
         Web::Enable => {
@@ -136,6 +136,14 @@ pub(super) async fn settled(daemon: &mut Daemon, status: Status) -> Status {
     latest
 }
 
+/// What stands in the way now, and the state of each phone. Called in a box: a
+/// status is large, and the futures of all commands lie in one another.
+async fn found(env: &mut Env, daemon: &mut Daemon) -> Result<(Vec<Check>, Vec<String>), CliError> {
+    let status = daemon.status().await?;
+    let status = settled(daemon, status).await;
+    Ok((diagnose(env, &status), states(&status)))
+}
+
 /// What stands between a phone and the page.
 fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
     let shields_up = check::shields_up(env);
@@ -212,9 +220,7 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
     };
     let mut text = String::new();
     // Before the phone tries: a phone outside the tailnet shows only a blank page.
-    let status = daemon.status().await?;
-    let status = settled(daemon, status).await;
-    let checks = diagnose(env, &status);
+    let (checks, before) = Box::pin(found(env, daemon)).await?;
     let in_the_way: Vec<_> = checks
         .into_iter()
         .filter(|check| check.lost.is_some())
@@ -242,7 +248,7 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
     );
     env.print(&text)?;
     if env.can_ask() && env.width.is_some() {
-        wait(env, daemon, expires, states(&status)).await?;
+        Box::pin(wait(env, daemon, expires, before)).await?;
     }
     Ok(exit::OK)
 }

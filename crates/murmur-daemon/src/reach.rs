@@ -69,7 +69,9 @@ pub(crate) fn read(hub: &Arc<Hub>, status: &Status) -> Option<Reach> {
     let found = lock(&cache.found).clone()?;
     let is_here = status.web.is_some();
     let phones = found.phones.map(|phones| {
-        let seen = |(phone, addresses)| visited(phone, &addresses, &status.visits, is_here);
+        let seen = |(phone, addresses): (NearPhone, Vec<IpAddr>)| {
+            visited(phone, &addresses, &status.visits, is_here)
+        };
         phones.into_iter().map(seen).collect()
     });
     Some(Reach {

@@ -77,7 +77,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
     let mut checks = check::judge(&check::gather(env).await);
     let status = match Daemon::connect(env).await {
         Ok(mut daemon) => match daemon.status().await {
-            Ok(status) => Ok(super::web::settled(&mut daemon, status).await),
+            Ok(status) => Ok(Box::pin(super::web::settled(&mut daemon, status)).await),
             Err(error) => Err(error),
         },
         Err(error) => Err(error),

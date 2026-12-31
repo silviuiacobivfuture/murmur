@@ -11,7 +11,7 @@ const PAGE: &str = "Web page";
 const LOST: &str = "it cannot open the page";
 
 /// What the daemon found, in its words. Empty if it did not look yet.
-pub fn reach_lines(status: &Status, look: &Look) -> Vec<ReachLine> {
+fn reach_lines(status: &Status, look: &Look) -> Vec<ReachLine> {
     status.reach_lines(|at| look.since(at))
 }
 
