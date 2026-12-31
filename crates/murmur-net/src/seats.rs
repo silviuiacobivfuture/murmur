@@ -33,6 +33,8 @@ pub(crate) struct Seat {
     pub(crate) name: Option<String>,
     pub(crate) key: Arc<CertifiedKey>,
     pub(crate) members: Arc<dyn Members>,
+    /// Only whoever knows its name finds it.
+    pub(crate) is_hidden: bool,
 }
 
 /// The first one also answers those that name no room.
@@ -46,7 +48,12 @@ impl std::fmt::Debug for Seats {
 }
 
 impl Seats {
-    pub(crate) fn add(&self, key: Arc<CertifiedKey>, members: Arc<dyn Members>) -> u64 {
+    pub(crate) fn add(
+        &self,
+        key: Arc<CertifiedKey>,
+        members: Arc<dyn Members>,
+        is_hidden: bool,
+    ) -> u64 {
         let mut seats = self.0.write().unwrap_or_else(PoisonError::into_inner);
         let number = seats.iter().map(|seat| seat.number + 1).max().unwrap_or(0);
         seats.push(Seat {
@@ -54,6 +61,7 @@ impl Seats {
             name: None,
             key,
             members,
+            is_hidden,
         });
         number
     }
@@ -73,7 +81,10 @@ impl Seats {
     pub(crate) fn find(&self, name: Option<&str>) -> Option<Seat> {
         let seats = self.0.read().unwrap_or_else(PoisonError::into_inner);
         let found = match name {
-            None | Some(FIRST) => seats.iter().min_by_key(|seat| seat.number),
+            None | Some(FIRST) => {
+                let open = seats.iter().filter(|seat| !seat.is_hidden);
+                open.min_by_key(|seat| seat.number)
+            }
             Some(name) => seats.iter().find(|seat| seat.name.as_deref() == Some(name)),
         };
         found.cloned()
@@ -95,6 +106,30 @@ impl ResolvesServerCert for Seats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Nobody;
+
+    impl Members for Nobody {
+        fn contains(&self, _: &murmur_core::MachineId) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_hidden_seat_never_answers_for_the_first_one() {
+        let seats = Seats::default();
+        let key = |seed| {
+            crate::MachineKey::from_seed(&[seed; 32])
+                .unwrap()
+                .certified()
+        };
+        let hidden = seats.add(key(1), Arc::new(Nobody), true);
+        seats.rename(hidden, Some("own".into()));
+        assert!(seats.find(None).is_none() && seats.find(Some(FIRST)).is_none());
+        let first = seats.add(key(2), Arc::new(Nobody), false);
+        assert_eq!(seats.find(None).unwrap().number, first);
+        assert_eq!(seats.find(Some("own")).unwrap().number, hidden);
+    }
 
     /// Machines with other versions of murmur ask for the same name.
     #[test]

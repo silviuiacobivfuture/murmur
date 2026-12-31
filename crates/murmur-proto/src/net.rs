@@ -56,7 +56,7 @@ pub struct Nets {
     pub found: Vec<FoundNet>,
 }
 
-/// What the Human may change, always with the room password.
+/// What the Human may change, always with the murmur password.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "snake_case")]
 pub enum NetChange {

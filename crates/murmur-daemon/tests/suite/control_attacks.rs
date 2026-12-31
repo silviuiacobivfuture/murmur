@@ -240,16 +240,19 @@ async fn a_program_on_the_asking_machine_gets_nothing() {
         let refused = program.request(&request).await.unwrap_err().failure().code;
         assert_eq!(refused, "control.locked", "{request:?}");
     }
-    // Nor does a room of its own help, with a PIN that it chose.
-    let trap = Request::CreateRoom {
+    // Nor does a room of its own help, with a PIN that it chose. It cannot even make one
+    // with a password of its own.
+    let trap = |password: &str| Request::CreateRoom {
         room: "trap".parse().unwrap(),
         machine: beta(),
-        password: Some(secret(THEIR_WORDS)),
+        password: Some(secret(password)),
         another: true,
         pin: FirstPin::New(secret(THEIRS)),
     };
     let mut there = b.client().await;
-    there.request(&trap).await.unwrap();
+    let refused = there.request(&trap(THEIR_WORDS)).await.unwrap_err();
+    assert_eq!(refused.failure().code, "pair.rejected");
+    there.request(&trap(PASSWORD)).await.unwrap();
     let unlock = Request::Unlock {
         pin: secret(THEIRS),
     };

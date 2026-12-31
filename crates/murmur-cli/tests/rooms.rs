@@ -354,11 +354,18 @@ async fn teams_is_no_command() {
 #[tokio::test]
 async fn different_passwords_are_asked_again() {
     let mut world = World::new();
-    world.pins(&["old"]);
-    world.person(&["one", "two", "three", "three"]);
-    let code = world
-        .run(&["room", "password"], daemon(status(), vec![]))
-        .await;
+    world.pins(&["old", "one", "two", "three", "three"]);
+    let mut others = daemon(status(), vec![]);
+    let has_one = move |request: &Request| match request {
+        Request::Login(murmur_proto::LoginAsk::Show) => {
+            Reply::Login(murmur_proto::LoginReply::State(murmur_proto::LoginInfo {
+                has_password: true,
+                ..Default::default()
+            }))
+        }
+        other => others(other),
+    };
+    let code = world.run(&["room", "password"], has_one).await;
     assert_eq!(code, 0);
     let change = Request::ChangePassword {
         password: Secret("three".into()),

@@ -1,5 +1,5 @@
 //! Lets another Human join a room, or a further machine of one who was
-//! invited. Neither gets the room password.
+//! invited. Neither gets the murmur password.
 
 mod error;
 
@@ -17,8 +17,9 @@ pub use error::InvitationError;
 use crate::{
     DaemonError,
     guard::{self, blocking, stored_pin},
-    house::Room,
+    house::{House, Room},
     hub::{Active, Hub, lock, now},
+    own,
     profile::random,
 };
 
@@ -87,6 +88,7 @@ pub(crate) fn list(active: &Active) -> Vec<InvitationInfo> {
 /// Makes a code for `human`, or for another machine of this one. `owner` is what
 /// the owner of the room is called from now on.
 pub(crate) async fn create(
+    house: &House,
     room: &Room,
     human: Option<Label>,
     owner: Option<Label>,
@@ -115,9 +117,13 @@ pub(crate) async fn create(
         }
         (Some(_), false) => return Err(EngineError::OwnerOnly.into()),
         (None, true) => return Err(InvitationError::OwnMachine.into()),
-        // `guard::check` has made sure of it, if there is one.
+        // `login::check` and `guard::check` have made sure of both, if there are any.
         (None, false) => {
-            if hub.with(|active| stored_pin(&active.engine))?.1.is_none() {
+            if let Some(password) = password {
+                own::password::typed(house, password).await?;
+            } else if house.own.group().is_none()
+                && hub.with(|active| stored_pin(&active.engine))?.1.is_none()
+            {
                 return Err(InvitationError::PinNeeded.into());
             }
         }

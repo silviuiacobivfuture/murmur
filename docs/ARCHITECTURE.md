@@ -77,15 +77,13 @@ No client reads the store or opens a peer connection itself.
   who stand in, and starting a lead, waiting for one or allowing the start.
   Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
-  one, with the room password. It stops agents that use murmur's commands from
+  one, with the murmur password. It stops agents that use murmur's commands from
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
-- The first PIN needs the room password, since whoever chooses it can act as the
+- The first PIN needs the murmur password, since whoever chooses it can act as the
   Human from then on. The daemon checks it against the verifier that it has anyway.
-  Without a PIN, somebody who forgot the password can still replace it, for machines
-  that join. The machine where that happened does not accept the new one for a PIN;
-  the others do.
+  A forgotten password is replaced after 24 hours, see below.
 - Prompts stay with their Human. Other machines see that an agent works, what it
   reports itself with the `activity` tool, and its answers to messages the Human
   sent through murmur. Only when the Human looks at the work of an agent, with the
@@ -93,6 +91,58 @@ No client reads the store or opens a peer connection itself.
   keeps nothing of it. Guests and removed machines never get any of it.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
+
+## The Human's machines and their password
+
+The password belongs to the Human, and not to a room. `crates/murmur-daemon/src/own` has the group of
+their machines, and `src/login` says where they are logged in.
+
+**The group** is a room that no list shows: its own folder `own/<time>`, log, key and membership, with
+the same pairing and the same rule that a removal wins. Its seat at the port is hidden, so a version
+without it finds nothing. It holds the verifier of the password, the names of the machines, and which
+rooms each one is in. To be in the group opens no room.
+
+| What | How |
+|---|---|
+| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`) |
+| Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
+| A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
+| Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
+| Two groups with one password | The one with the lower ID stays, and the other one joins it |
+
+**A change** is signed with the key of the old password (`PasswordChange`), so a machine that was off
+believes it later. A verifier without that signature is not believed where a password was proven: the
+Human types the one from before once. **A forgotten password** (`Forgotten`) counts on each machine 24
+hours after it heard of it. All of them show it, and each one can stop it.
+
+**The first start after 0.6** copies a verifier that is there, and asks nothing: the default password
+if one of the Human's rooms has it, else that of the only room, else that of the room with the page,
+else that of the oldest one. A verifier that a program could have set keeps its mark (`password_unproven`):
+it logs in, and does not do what needs the password each time. Rooms keep their verifiers until the
+password changes, so 0.6 joins them, and going back loses no room and no message.
+
+**Logging in** counts for a place, which the daemon asks the system for and never the client
+(`murmur_client::place`):
+
+| System | Where a command sits | What is only believed |
+|---|---|---|
+| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
+| macOS | The same with `/bin/ps`. The environment is not looked at | The same |
+| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
+
+- A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
+  The daemon writes it into the group with a mark of that start (`login/boot.rs`).
+- A window holds a key. `murmur desktop` keeps it in memory for the next window and gives it through a
+  pipe. No file has it, since an agent could read that.
+- The page is let in by its pass, as before. It counts as logged in.
+- `LoginAsk::In { once }` counts for one connection. A script uses it with `--password-stdin`.
+- The PIN of a room is a second question (`guard.rs`). It logs in at a further place while the Human is
+  logged in somewhere on the machine.
+- `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
+
+What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
+So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
+a new one.
 
 ## Other machines by SSH
 
@@ -140,7 +190,7 @@ An open shell for an agent does not exist. A yes for a shell is a yes for comman
 starting agents. Today the PIN shows it. If that changes, nothing else does.
 
 The machine that is opened believes nothing that another one merely says. A stolen machine is a
-member until the Human removes it, and it can change the PIN and the password of the room for all.
+member until the Human removes it, and it can change the PIN and the password for all.
 So each machine keeps three things for itself, and takes none of them from a peer message:
 
 - **The password that was proven on it.** It is set when the room is made there, when the machine
@@ -995,9 +1045,9 @@ answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` write
 from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
 an agent changes its room, both rooms must have a yes.
 
-**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default password or
-PIN, and those of a new room, go as a verifier or a hash. The password of a net change is dropped, since
-the proof replaces it. To replace a default that is set needs a proof of the password of the room.
+**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default PIN,
+and the PIN of a new room, go as a hash. The password of a net change is dropped, since
+the proof replaces it. To replace a default that is set needs a proof of the murmur password.
 
 Two secrets have to arrive as they are: an invitation, and the key of Plane. They are for the machine that
 gets them. They go only through the encrypted connection between the two machines, and never wait in
@@ -1064,9 +1114,9 @@ of the Human's own, and keeps the same hash in any case.
 
 ## Startup and persistence
 
-- The password is entered once per machine, when creating or joining a room.
-  It is not stored. The machine key is, so restarts, reboots and upgrades never
-  prompt for it.
+- The password is not stored. The machine key is, so after restarts, reboots and
+  upgrades the daemon goes on without the Human. They log in once after the computer
+  starts, when they want to decide something.
 - Autostart is on by default and set with `murmur service enable|disable`:
   systemd user unit on Linux, LaunchAgent on macOS, per-user logon task on
   Windows. None of them needs the UI to be open.
@@ -1292,7 +1342,7 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **On another net** the daemon does not answer machines of the room. It says
   which net the room needs, which one is active, and how to switch.
 - **Password.** Registering, changing, removing and switching nets, and other settings of
-  this kind, ask for the room password every time, in the window, the page and the
+  this kind, ask for the murmur password every time, in the window, the page and the
   terminal. There is no unlocking for a while, unlike with the PIN. The daemon checks it
   against the OPAQUE verifier, with the same limits on wrong attempts as for joining.
   Inside Claude Code nobody can type it: what is typed there stays in the conversation.
@@ -1338,7 +1388,8 @@ words, so nobody loosens a line without noticing.
 |---|---|
 | Nothing | Anybody, agents and hooks too |
 | Proof | Its handler checks a password, a PIN or a code in it |
-| Pin | The PIN, or the page. It is the Human's |
+| Login | The Human is logged in where the client is, or it is the page. Also the PIN, if the room has one |
+| Password | The password each time, since it cannot be undone. The page shows the PIN instead |
 | Human | It loosens something. Only by a yes to a `Change` |
 | Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
 
@@ -1391,11 +1442,11 @@ into the state of a room, on each machine alike and without writing anything:
   `from_teams` compares all pairs before and after: nothing passes more easily.
 - With the first entry of a room of 0.5, later entries about teams count for nothing.
 
-### Default password and PIN
+### Default PIN
 
-`defaults.json` in the profile of the machine has the verifier of the password (OPAQUE) and
-the hash of the PIN, so neither can be read there. `CreateRoom` names them, and a new room
-copies them. Changing or removing one needs the one of now, with the same limits against
+`defaults.json` in the profile of the machine has the hash of the PIN, so nobody can read it there.
+A default password from 0.5 or 0.6 can only be removed. `CreateRoom` names the PIN, and a new room
+copies it. Changing or removing it needs the one of now, with the same limits against
 guessing as a PIN, since a program could otherwise choose the PIN of the next room. They are
 never sent anywhere, and a change touches no room that is there.
 
@@ -1782,13 +1833,13 @@ Claude and those of others go into the editor or count only after the Human pres
 - **Invitations.** A code that lets one machine in and ends after a day. If the answer is
   lost, that machine can use it again as long as nobody removed it; no other one can. It
   takes the place of the password in the same exchange, so it never crosses the network.
-  An invited Human never learns the room's password, and can add further machines of their
+  An invited Human never learns the owner's password, and can add further machines of their
   own. Such a code makes a machine theirs, so it says so, and is refused until the Human
   confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from
-  the room, and alone changes its password, its nets and its lead. A message
+  the room, and alone changes its nets and its lead. A message
   from a Human skips approval only for their own agents. For all others it is a message
   like any other, and so is a task that lets agents work together. A task reaches the
   agents of another Human only if one of its own Human's hands it to them.
@@ -1800,9 +1851,9 @@ Claude and those of others go into the editor or count only after the Human pres
 - **PIN.** Each Human has their own in each room. Its hash, and the password's verifier,
   are sent only to machines of the same Human. The page cannot set the first PIN in
   somebody else's room, nor accept an invitation without the PIN of the room that
-  keeps the page. A lost phone could otherwise bring machines in. An invited Human has
-  no password for their first PIN. It needs none while they have one machine there, and
-  is refused while they have several.
+  keeps the page. A lost phone could otherwise bring machines in. An invited Human
+  chooses a password of their own with `murmur password`. Without it, the first PIN needs none
+  while they have one machine there, and is refused while they have several.
 - **What others see.** Members, roles, the lead, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles

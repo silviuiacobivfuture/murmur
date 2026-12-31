@@ -37,7 +37,7 @@ struct SetPin {
     /// Missing from a page that an older version served.
     #[serde(default)]
     password: Option<Secret>,
-    /// The room password replaces the PIN of now.
+    /// The murmur password replaces the PIN of now.
     #[serde(default)]
     forgot: bool,
 }
@@ -80,7 +80,7 @@ pub(crate) struct SetSpace {
     automatic: u64,
 }
 
-/// The daemon checks the room password itself, so no PIN is needed.
+/// The daemon checks the murmur password itself, so no PIN is needed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeNets {

@@ -14,9 +14,11 @@ part by itself. You type `/murmur` in it first.
 - `/murmur on web`: the same for a name that is also a command, such as web or lead
 - `/murmur status`: who you are and who else is there
 - `/murmur off`: stop taking part
-- `/murmur approvals`, `/murmur send ...`: any murmur command, without a terminal
+- `/murmur approvals`, `/murmur history`: any murmur command that shows something, without a
+  terminal
 
-Commands that ask for a password or a PIN work only in a terminal.
+What only you can do needs your login, for example to send a message or to say yes. An agent
+cannot have that login, so do it in a terminal of your own or in the window.
 
 If Claude Code does not know `/murmur`, run `murmur plugin install`. Then start a new Claude
 session. `murmur plugin remove` takes murmur out of Claude Code again.
@@ -123,7 +125,7 @@ In the window and on the page, also on your phone, open "Agents" and press "New 
 a terminal:
 
 First, allow it once for each machine. murmur shows what this allows, and asks for the PIN. From
-another machine, it also asks for the password of the room the first time:
+another machine, it also asks for your murmur password the first time:
 
 ```
 murmur agents allow-start on --on laptop --folder ~/code

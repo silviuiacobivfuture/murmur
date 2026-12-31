@@ -137,3 +137,17 @@ fn a_proof_is_good_for_one_request_and_not_for_joining() {
         Err(PairError::PinTooShort { minimum: 4 })
     ));
 }
+
+#[test]
+fn a_password_opens_the_same_secret_only_with_its_verifier() {
+    let verifier = Verifier::create(PASSWORD).unwrap();
+    let secret = verifier.open(PASSWORD).unwrap();
+    let restored = Verifier::from_bytes(&verifier.to_bytes()).unwrap();
+    assert_eq!(*restored.open(PASSWORD).unwrap(), *secret);
+    let other = Verifier::create(PASSWORD).unwrap();
+    assert_ne!(*other.open(PASSWORD).unwrap(), *secret);
+    assert_eq!(
+        verifier.open("a wrong password").err(),
+        Some(PairError::Rejected)
+    );
+}

@@ -4,10 +4,14 @@ use murmur_client::ClientError;
 use murmur_proto::{Reply, Request, Secret, Status};
 
 use super::{NO_ROOM, Outcome, finish};
-use crate::{CliError, Env, args::Pin, daemon::Daemon, prompt::Rule};
+use crate::{
+    CliError, Env,
+    args::Pin,
+    daemon::{Daemon, PASSWORD},
+    prompt::Rule,
+};
 
-/// Sets the first PIN of a room. `password` is that of the room, if it is not
-/// one that the Human was invited to.
+/// Sets the first PIN of a room. `password` is that of murmur.
 pub async fn choose_first(
     env: &mut Env,
     daemon: &mut Daemon,
@@ -21,17 +25,19 @@ pub async fn choose_first(
     choose(env, daemon, Rule::New(LEAST), first).await
 }
 
-/// Asks for the room password, for the first PIN.
+/// Asks for the murmur password, for the first PIN. Somebody who was only invited may have
+/// none.
 pub fn password_for_first(env: &mut Env, status: &Status) -> Result<Option<Secret>, CliError> {
-    if status.rooms.iter().any(|one| one.is_shown && !one.is_own) {
+    let has_password = status.login.as_ref().is_some_and(|it| it.has_password);
+    if !has_password && status.rooms.iter().any(|one| one.is_shown && !one.is_own) {
         return Ok(None);
     }
     env.note(WHY_PASSWORD);
-    ask(env, "Room password: ").map(Some)
+    super::password::typed(env, PASSWORD).map(Some)
 }
 
 const WHY_PASSWORD: &str =
-    "The first PIN needs the room password, which shows that you set it and not a program.";
+    "The first PIN needs your murmur password, which shows that you set it and not a program.";
 
 /// The daemon decides. This only tells while somebody types.
 pub const LEAST: usize = 4;
@@ -79,14 +85,10 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
     }
 }
 
-/// The room password stands in for the forgotten PIN. Like the PIN, it is
-/// taken only from a person at a terminal.
+/// The murmur password stands in for the forgotten PIN.
 async fn reset(env: &mut Env, daemon: &mut Daemon) -> Outcome {
-    env.note("The room password replaces the forgotten PIN here.");
-    let password = ask(env, "Room password: ")?;
-    if password.0.is_empty() {
-        return Err(CliError::PasswordMissing);
-    }
+    env.note("Your murmur password replaces the forgotten PIN here.");
+    let password = super::password::typed(env, PASSWORD)?;
     // Checked together with removing the PIN, so that a wrong password is
     // noticed before a new PIN is typed.
     let remove = Request::ResetPin {

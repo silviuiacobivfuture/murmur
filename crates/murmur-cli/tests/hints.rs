@@ -171,7 +171,8 @@ async fn a_missing_room_says_which_machines_were_asked() {
             rooms: vec![],
             silent: vec![],
         },
-        _ => Reply::Status(empty()),
+        Request::Status => Reply::Status(empty()),
+        _ => Reply::Done,
     };
     let mut world = World::new();
     assert_eq!(world.run(&["join"], nothing).await, 1);

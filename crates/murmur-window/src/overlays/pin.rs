@@ -37,7 +37,7 @@ pub struct PinPrompt {
     current: String,
     new: String,
     repeated: String,
-    /// The room password, for the first PIN.
+    /// The murmur password, for the first PIN.
     password: String,
     failure: Option<Failure>,
     waiting: bool,
@@ -165,13 +165,13 @@ impl PinPrompt {
         let (title, about, button) = match &self.purpose {
             Purpose::Unlock(held) if self.is_forgotten && !held.is_empty() => (
                 "Set a new PIN",
-                "The room password replaces the PIN that you forgot. The new PIN applies to the \
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
                  whole room. What you asked for then happens.",
                 "Set new PIN and go on",
             ),
             _ if self.is_forgotten => (
                 "Set a new PIN",
-                "The room password replaces the PIN that you forgot. The new PIN applies to the \
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
                  whole room.",
                 "Set new PIN",
             ),
@@ -188,14 +188,14 @@ impl PinPrompt {
             Purpose::First(_) => (
                 "This needs a PIN first",
                 "More would pass without asking you. Without a PIN, any program that runs on your \
-                 machines could allow that too. Set one, and what you asked for then happens. The \
-                 room password shows that it is you.",
+                 machines could allow that too. Set one, and what you asked for then happens. Your \
+                 murmur password shows that it is you.",
                 "Set PIN and go on",
             ),
             Purpose::Edit(PinChange::Set) => (
                 "Set a PIN",
                 "It applies to the whole room. The window never stores it, so keep it \
-                 somewhere safe. The room password shows that you set it and not a program.",
+                 somewhere safe. Your murmur password shows that you set it and not a program.",
                 "Set PIN",
             ),
             Purpose::Edit(PinChange::Change) => (
@@ -205,7 +205,7 @@ impl PinPrompt {
             ),
             Purpose::Edit(PinChange::Forgot) => (
                 "Set a new PIN",
-                "The room password replaces the PIN that you forgot. The new PIN applies to the \
+                "Your murmur password replaces the PIN that you forgot. The new PIN applies to the \
                  whole room.",
                 "Set new PIN",
             ),
@@ -237,8 +237,9 @@ impl PinPrompt {
             Purpose::Edit(PinChange::Change) => (true, true),
             Purpose::First(_) | Purpose::Edit(PinChange::Set | PinChange::Forgot) => (false, true),
         };
-        // Who was invited to this room has none.
-        let mut rooms = app.model.status.iter().flat_map(|status| &status.rooms);
+        // Who was only invited may have none.
+        let status = app.model.status.as_ref();
+        let mut rooms = status.iter().flat_map(|status| &status.rooms);
         let is_theirs = rooms.any(|one| {
             let is_meant = match other {
                 Some(id) => one.id == id,
@@ -246,7 +247,9 @@ impl PinPrompt {
             };
             is_meant && !one.is_own
         });
-        let asks_password = asks_new && !asks_current && !is_theirs;
+        let login = status.and_then(|status| status.login.as_ref());
+        let has_password = !is_theirs || login.is_some_and(|login| login.has_password);
+        let asks_password = asks_new && !asks_current && has_password;
         for (shown, name, hint, value) in [
             (
                 asks_current,
@@ -257,7 +260,7 @@ impl PinPrompt {
             (
                 asks_password,
                 "password",
-                "Room password",
+                "Murmur password",
                 &mut self.password,
             ),
             (asks_new, "new", "New PIN", &mut self.new),
@@ -274,7 +277,7 @@ impl PinPrompt {
         let missing = if self.waiting {
             Some("Checking the PIN")
         } else if asks_password && self.password.is_empty() {
-            Some("Enter the room password first")
+            Some("Enter your murmur password first")
         } else if (asks_current && self.current.is_empty()) || (asks_new && self.new.is_empty()) {
             Some("Enter the PIN first")
         } else if asks_new && self.new != self.repeated {
@@ -352,7 +355,9 @@ impl PinPrompt {
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    let fields = ["current", "new", "repeated", "password", "room", "code"];
+    let fields = [
+        "current", "new", "repeated", "password", "room", "code", "login",
+    ];
     let start = Id::unique((
         "field",
         Id::unique(("checked", super::new_agent_allow::SECRET)),

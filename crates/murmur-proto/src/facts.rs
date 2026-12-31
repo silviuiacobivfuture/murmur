@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    EndedSubagent, EntryId, Failure, Release, RoleFacts, Starts, Subagent, TaskId, Tools, TurnEnd,
-    Warning,
+    EndedSubagent, EntryId, Failure, OwnFacts, Release, RoleFacts, Starts, Subagent, TaskId, Tools,
+    TurnEnd, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
@@ -68,6 +68,9 @@ pub struct Facts {
     /// `None` for a machine with 0.6.0 or older.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub starts: Option<Starts>,
+    /// About the Human's machines and their password. Only between those.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub own: Option<OwnFacts>,
 }
 
 /// Nothing instead of what this version cannot read.

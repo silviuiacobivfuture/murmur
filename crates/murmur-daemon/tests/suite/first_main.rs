@@ -69,7 +69,7 @@ async fn a_second_room_turns_no_page_on() {
     let another = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(crate::common::PASSWORD.into())),
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
@@ -200,7 +200,7 @@ async fn two_rooms_have_one_page() {
     let another = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(crate::common::PASSWORD.into())),
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
@@ -239,7 +239,7 @@ async fn phones_follow_the_page_into_another_room() {
     let first = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(crate::common::PASSWORD.into())),
         another: false,
         pin: murmur_proto::FirstPin::None,
     };

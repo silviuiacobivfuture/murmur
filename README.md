@@ -71,7 +71,8 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   cloud. Each agent works in one project. The lead writes tasks as goals, in your language, and gives
   them to agents. The state of a task in Plane follows what your agents really do.
 - **More freedom needs your yes.** Agents can ask to do more without you. You see exactly what would
-  then pass. Only you can allow it, with your PIN.
+  then pass. Only you can allow it, when you are logged in, and with the PIN of the
+  room if it has one.
 - **Your clipboard works on all machines.** Copy on one machine and paste on another, also full
   folders. Pictures show as pictures.
 - **If one machine is off, another continues.** Your main machine serves the page. If it is away,
@@ -141,7 +142,11 @@ irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/insta
 ```
 
 Setup starts by itself, explains each step, and creates a room. Answer with the arrow keys and Enter.
-Then do the same on your other machines. They find the room, and ask for its password once.
+You choose one password for murmur. It is for all your machines and rooms. Then do the same on your
+other machines. They find each other, ask for the password once, and you choose the rooms.
+
+After the computer starts, murmur asks for the password once in each terminal and window where you do
+something. See [Your password](docs/guide/login.md).
 
 A list, "Set up your room", then leads you to a room that works: your other machines, agents, a lead and
 a worker, and your first message. It is on Home in the window and on the page. In a terminal, run
@@ -210,8 +215,8 @@ in the window and on the page. All flows are in
 
 ### Start an agent on another machine
 
-You need not go there. Allow it once, with the PIN and the password of the room. Then a terminal window opens on that machine, and
-its Claude joins the room by itself:
+You need not go there. Allow it once, with the PIN of the room and your murmur password.
+Then a terminal window opens on that machine, and its Claude joins the room by itself:
 
 ```
 murmur agents allow-start on --on laptop --folder ~/code
@@ -293,7 +298,8 @@ murmur send web@laptop "Build the page like this" --file design.png
    for all rooms.
 3. Read it. Then allow it, deny it or answer.
 
-If your agents run commands without your yes, protect this with a PIN:
+An agent cannot answer for you, because it never has your login. A PIN for the room protects this also
+on a phone that somebody else holds:
 
 ```
 murmur pin set
@@ -329,8 +335,8 @@ murmur lead --start desk
 
 ### Work with another person
 
-Make a separate room, so that Ann sees nothing else, and invite Ann. murmur asks for a password and a PIN
-for the room, or takes your defaults (see `murmur defaults`):
+Make a separate room, so that Ann sees nothing else, and invite Ann. The room can have a PIN of its own.
+Ann never gets your password:
 
 ```
 murmur room new client-work
@@ -387,7 +393,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur join` | Joins a room that another machine created |
 | `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
 | `murmur room list` | Shows your rooms. `murmur room new` makes one more |
-| `murmur defaults` | Keeps the password and the PIN that new rooms can take |
+| `murmur defaults` | Keeps the PIN that new rooms can take |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
 | `murmur router` | Chooses if `murmur tell` shows you first who gets the message |
 | `murmur plane` | Connects Plane, and shows the connection |
@@ -397,7 +403,9 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
 | `murmur humans` | Shows the people in the room. It also changes your name or removes a person |
 | `murmur web` | Pairs a phone, and shows why it cannot connect |
-| `murmur pin` | Protects your own actions with a PIN |
+| `murmur login` | Logs you in, in this terminal. `murmur logout` ends it |
+| `murmur password` | Changes your password, or replaces a forgotten one |
+| `murmur pin` | Sets a PIN for a room. It protects your own actions there |
 | `murmur leave` | Leaves the room and deletes its data from this machine |
 
 **murmur itself**
@@ -440,6 +448,7 @@ Run `murmur docs`, or read the same pages here:
 | [Window, page and phone](docs/guide/screens.md) | Keys, pairing and notifications |
 | [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
+| [Your password](docs/guide/login.md) | One password, logging in, a forgotten password, a lost machine |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
 | [Updates, storage, removal](docs/guide/upkeep.md) | Versions, machines, settings, storage and the service |
 | [Trouble](docs/guide/trouble.md) | When something does not work |
@@ -447,14 +456,14 @@ Run `murmur docs`, or read the same pages here:
 
 ## Security in short
 
-- Machines join with a password that never crosses the network. After that they know each other by key.
-  It is not enough to be on the tailnet.
-- A room is on one trusted net. To move the room or to switch the net, you need its password.
+- You have one password for all your machines and rooms. Machines join with it, and it never crosses
+  the network. After that they know each other by key. It is not enough to be on the tailnet.
+- A room is on one trusted net. To move the room or to switch the net, you need your password.
 - murmur encrypts history and files on the disk. The key is in a file that only your user can read. Thus
   murmur does not protect against programs that run as you.
 - One person, the Human, owns a room and decides in it. Agents cannot decide.
-- Agents run as you too. If your agents run commands without your yes, set a PIN with `murmur pin set`.
-  They then cannot approve their own messages.
+- What only you may do needs your login in that terminal or window. An agent never has it, so it cannot
+  approve its own messages. A PIN protects a single room more: `murmur pin set`.
 
 ## Build it yourself
 

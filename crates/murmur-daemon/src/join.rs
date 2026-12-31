@@ -1,5 +1,8 @@
 //! Creates and joins rooms.
 
+mod own;
+
+pub(crate) use self::own::{Brought, log_in};
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use murmur_core::{Label, MachineId, Named, VersionVector, check_name};
@@ -83,7 +86,7 @@ pub(crate) async fn create(
 
 /// Makes a room the current one. It is stored last, so that an interrupted
 /// setup starts again from nothing, and so does one that failed.
-fn enter(
+pub(crate) fn enter(
     hub: &Hub,
     net: &Net,
     enrolment: &Enrolment,
@@ -104,13 +107,6 @@ fn enter(
     result
 }
 
-/// Returns the verifier of the new one.
-pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<Vec<u8>, DaemonError> {
-    let verifier = stretch(password).await?;
-    shared::change_here(hub, PASSWORD, verifier.clone())?;
-    Ok(verifier)
-}
-
 /// Which room to join, and where. Without a room, the one offered there.
 pub(crate) struct Destination {
     pub(crate) through: SocketAddr,
@@ -122,8 +118,8 @@ pub(crate) struct Destination {
 enum With {
     /// The room is known, unless the other machine did not offer it.
     Password(Option<Offer>, Secret),
-    /// With what checks the password, if it is into a room of this very Human.
-    Invitation(Invitation, Option<Vec<u8>>),
+    /// The second one, if it is into a room of this very Human.
+    Invitation(Invitation, Option<Brought>),
 }
 
 /// `known` are the rooms that this machine is in already.
@@ -167,7 +163,7 @@ pub(crate) async fn join(
 pub(crate) async fn accept(
     hub: &Arc<Hub>,
     net: &Net,
-    (invitation, brought): (Invitation, Option<Vec<u8>>),
+    (invitation, brought): (Invitation, Option<Brought>),
     machine: Label,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
@@ -190,6 +186,7 @@ async fn come_in(
         return Err(DaemonError::AlreadyInRoom);
     }
     let at = (through, room.as_ref());
+    let brought = Brought::begin(&with);
     let knock = || knock(hub, net, at, with.clone(), machine.clone());
     let (introducer, (offer, founder, human)) = persist(knock).await?;
     // It may only now be known which one it is.
@@ -197,10 +194,8 @@ async fn come_in(
         return Err(DaemonError::AlreadyInRoom);
     }
     // The room took it, so this machine can compare with it later.
-    let proven = match with {
-        With::Password(_, password) => Some(stretch(password).await?),
-        With::Invitation(_, brought) => brought,
-    };
+    let brought = brought.await?;
+    let typed = with.typed();
     let enrolment = Enrolment {
         room: offer.room,
         name: offer.name,
@@ -210,7 +205,7 @@ async fn come_in(
     };
     // Before it hears anything, so that it is this Human's or not in it at all.
     enter(hub, net, &enrolment, || {
-        hub.with(|active| keep_password(&active.engine, proven.as_ref()))?;
+        brought.keep(hub)?;
         match human {
             Some(human) => hub.update(|engine| engine.declare(human, now())),
             None => Ok(()),
@@ -219,7 +214,11 @@ async fn come_in(
     drop(entering);
     hub.found(introducer, through);
     hub.look.notify_one();
-    arrival(hub.changes.subscribe(), || first_sync(hub, introducer)).await
+    arrival(hub.changes.subscribe(), || first_sync(hub, introducer)).await?;
+    match typed {
+        Some(password) => own::compare_with_shared(hub, password).await,
+        None => Ok(()),
+    }
 }
 
 /// Tries once more if the connection breaks.

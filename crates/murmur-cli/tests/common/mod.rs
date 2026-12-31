@@ -22,7 +22,9 @@ use std::{
 use jiff::tz::TimeZone;
 use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, Talk, run_with};
 use murmur_client::{Lines, Listener};
-use murmur_proto::{ContextAsk, DefaultsAsk, Reply, Request, RouteAsk};
+use murmur_proto::{
+    ContextAsk, DefaultsAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RouteAsk,
+};
 use tempfile::TempDir;
 
 #[derive(Clone, Default)]
@@ -143,6 +145,8 @@ impl World {
             json: false,
             room: None,
             on: None,
+            is_piped: false,
+            piped: None,
             sure: false,
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
@@ -249,6 +253,7 @@ impl World {
                     | Request::History { .. }
                     | Request::FindRooms
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
+                    | Request::Login(LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms)
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)
@@ -281,6 +286,20 @@ pub async fn serve(
                         password: false,
                         pin: false,
                     },
+                    // Nobody was here before, and nobody is around.
+                    (Request::Login(LoginAsk::Join { .. }), Reply::Done) => {
+                        refuse("login.nobody_there")
+                    }
+                    (Request::Login(ask), Reply::Done) => Reply::Login(match ask {
+                        LoginAsk::Find => LoginReply::Found {
+                            humans: Vec::new(),
+                            silent: Vec::new(),
+                        },
+                        LoginAsk::Rooms | LoginAsk::Enter { .. } => {
+                            LoginReply::Rooms { rooms: Vec::new() }
+                        }
+                        _ => LoginReply::State(LoginInfo::default()),
+                    }),
                     (_, answer) => answer,
                 };
                 if lines.write(&answer).await.is_err() {

@@ -1,9 +1,14 @@
 //! Which daemon the window talks to, and which of its rooms is meant.
 
-use std::{path::PathBuf, sync::OnceLock, time::Duration};
+use std::{
+    fmt,
+    path::PathBuf,
+    sync::{Arc, Mutex, OnceLock, PoisonError},
+    time::Duration,
+};
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Reply, Request, Secret, Status};
+use murmur_proto::{LoginAsk, LoginReply, Reply, Request, Secret, Status};
 use tokio::time::timeout;
 
 const ANSWER: Duration = Duration::from_secs(60);
@@ -12,20 +17,64 @@ const FILE_ANSWER: Duration = Duration::from_secs(30 * 60);
 /// The code of the answer when this machine is not in the room any more.
 const UNKNOWN: &str = "room.unknown";
 
+type Tell = Arc<dyn Fn(&Secret) + Send + Sync>;
+
+/// Keeps the window logged in. Only this process knows it, and whoever opens the next
+/// window for the Human, through `tell`.
+#[derive(Clone, Default)]
+pub struct Key {
+    held: Arc<Mutex<Option<Secret>>>,
+    tell: Option<Tell>,
+}
+
+impl Key {
+    pub fn new(held: Option<Secret>, tell: impl Fn(&Secret) + Send + Sync + 'static) -> Self {
+        Self {
+            held: Arc::new(Mutex::new(held)),
+            tell: Some(Arc::new(tell)),
+        }
+    }
+
+    fn get(&self) -> Option<Secret> {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.clone()
+    }
+
+    fn keep(&self, key: Secret) {
+        if let Some(tell) = &self.tell {
+            tell(&key);
+        }
+        *self.held.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
+    }
+}
+
+impl fmt::Debug for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Key(..)")
+    }
+}
+
 /// Every connection says first which room it means, so that nothing the Human
 /// does can end up in another one.
 pub struct Target {
     socket: PathBuf,
     /// The ID. Empty until the daemon has said which one it shows by itself.
     room: OnceLock<String>,
+    key: Key,
 }
 
 impl Target {
-    pub fn new(socket: PathBuf, room: Option<String>) -> Self {
+    pub fn new(socket: PathBuf, room: Option<String>, key: Key) -> Self {
         Self {
             socket,
             room: room.map_or_else(OnceLock::new, OnceLock::from),
+            key,
         }
+    }
+
+    /// The same daemon and login, for another room.
+    pub fn beside(&self, room: String) -> Self {
+        Self::new(self.socket.clone(), Some(room), self.key.clone())
     }
 
     /// Stays with the room that is shown, also if another one becomes the
@@ -43,6 +92,27 @@ impl Target {
         if let Some(room) = self.room.get() {
             let room = room.clone();
             on(&mut client, &Request::Select { room }).await?;
+        }
+        if let Some(key) = self.key.get() {
+            on(&mut client, &Request::Login(LoginAsk::Use { key })).await?;
+        }
+        Ok(client)
+    }
+
+    /// Logs the window in, and returns the connection on which that was done. What wants
+    /// the password each time counts it once there.
+    pub async fn log_in(&self, password: &Secret) -> Result<Client, ClientError> {
+        let mut client = self.connect().await?;
+        let ask = LoginAsk::In {
+            password: password.clone(),
+            once: false,
+        };
+        on(&mut client, &Request::Login(ask)).await?;
+        if self.key.get().is_none() {
+            let reply = on(&mut client, &Request::Login(LoginAsk::Key)).await?;
+            if let Reply::Login(LoginReply::Key { key }) = reply {
+                self.key.keep(key);
+            }
         }
         Ok(client)
     }

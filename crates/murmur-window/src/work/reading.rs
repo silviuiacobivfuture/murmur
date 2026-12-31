@@ -19,13 +19,14 @@ const UNLOCKED_WAIT: u32 = 2_000;
 /// Subagents that are open are asked this often.
 const ROUND: Duration = Duration::from_secs(4);
 /// Problems that do not go away by asking again.
-const LASTING: [&str; 6] = [
+const LASTING: [&str; 7] = [
     "work.pin_needed",
     "work.outdated",
     "work.missing",
     "work.away",
     "agent.unknown",
     control::LOCKED,
+    control::NEEDS_LOGIN[0],
 ];
 
 pub(super) enum Asked {
@@ -72,7 +73,8 @@ impl App {
             let version = machine.facts.as_ref().map(|facts| facts.version.as_str());
             (machine.online, agent.status, version)
         });
-        format!("{pin} {found:?}")
+        // Counts the logins of this window, so that it tries again after one.
+        format!("{pin} {} {found:?}", self.model.logins)
     }
 
     pub(super) fn is_stuck(&self, track: &Track, who: &Address) -> bool {

@@ -105,7 +105,7 @@ impl App {
         let texts = kept.map(Texts::take).unwrap_or_default();
         let room = place.room.clone();
         Ok(Self {
-            link: Link::start(options.socket.clone(), room.clone(), ctx.clone())?,
+            link: Link::start(&options, room.clone(), ctx.clone())?,
             room,
             entered: None,
             elsewhere,

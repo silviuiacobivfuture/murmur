@@ -62,6 +62,7 @@ pub struct State {
     pub work: work::Work,
     /// What new rooms can begin with.
     pub defaults: defaults::Kept,
+    pub login: guard::Login,
     /// How often a task was given back.
     pub rounds: u8,
     /// Who gets a message without an address.
@@ -238,6 +239,9 @@ impl State {
             Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
         }
+        if let Some(reply) = self.login.answer(request) {
+            return reply;
+        }
         if let Request::Unlock { pin } = request {
             *unlocked = self.pin.as_ref() == Some(&pin.0);
             return if *unlocked {
@@ -367,12 +371,8 @@ impl State {
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
-                return Reply::Failed(Failure {
-                    code: "pair.rejected".into(),
-                    message: "that is not the password".into(),
-                    why: "it differs".into(),
-                    fix: "try again".into(),
-                });
+                let message = "that is not the password";
+                return failure("pair.rejected", message, "it differs", "try again");
             }
             Request::Invite { password, .. } => return people::invited(password.as_ref()),
             Request::SetWeb { enabled } => {

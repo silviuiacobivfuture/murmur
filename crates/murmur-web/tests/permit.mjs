@@ -58,7 +58,7 @@ run("var below = { kind: 'below', view: () => [] }; state.overlay = below; var c
 await settled();
 assert.match(shown(), /Allow your other machines to work on desk\?/);
 assert.match(shown(), /start Claude on desk/);
-assert.doesNotMatch(shown(), /Room password/);
+assert.doesNotMatch(shown(), /Murmur password/);
 run('state.overlay.submit()');
 await settled();
 assert.deepEqual(sent().map(({ machine, parts, folders }) => [machine, parts, folders]), [['desk', ['starts'], undefined]]);
@@ -73,7 +73,7 @@ assert.ok(run('state.overlay === below') && sent().length === 1);
 // Another machine wants the password. A wrong one is told, and the dialog stays.
 run("state.overlay = null; openPermit('laptop')");
 await settled();
-assert.match(shown(), /Room password/);
+assert.match(shown(), /Murmur password/);
 run("state.overlay.submit(); state.overlay.password = 'wrong'; h('div', null, state.overlay.view(state.overlay)); state.overlay.submit()");
 await settled();
 assert.match(shown(), /that is not the password/);

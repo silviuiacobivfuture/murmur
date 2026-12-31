@@ -34,13 +34,12 @@ function defaultView(edit) {
 
 const FROMS = { default: ['LOCK', 'Default'], new: ['PLUS', 'New'], none: ['LOCK_OPEN', 'None'] };
 
-// Where the password or PIN of a new room comes from: the default if there is one,
+// Where the PIN of a new room comes from: the default if there is one,
 // as long as the Human chose nothing else.
 function firstFrom(edit, kept) {
   const has = Boolean(state.defaults && state.defaults[kept]);
   const chosen = edit.from[kept];
   if ((chosen === undefined || chosen === 'default') && has) return 'default';
-  if (kept === 'password') return 'new';
   return chosen === 'new' ? 'new' : 'none';
 }
 
@@ -49,7 +48,7 @@ function firstChoice(edit, kept, ...fields) {
   const [name, what, about] = FIRST_KEYS[kept];
   const has = Boolean(state.defaults && state.defaults[kept]);
   const now = firstFrom(edit, kept);
-  const options = (kept === 'pin' ? ['default', 'new', 'none'] : ['default', 'new']).map((from) => [from, ...FROMS[from]]);
+  const options = ['default', 'new', 'none'].map((from) => [from, ...FROMS[from]]);
   return h('div', { key: `first ${kept}`, class: 'lines first' }, word(name, 'small medium'), note(about),
     segmented(name, options, now, (from) => {
       if (from !== 'default' || has) edit.from[kept] = from;

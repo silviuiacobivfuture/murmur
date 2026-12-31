@@ -118,6 +118,8 @@ function renamed(rename) {
 
 const isOver = (transfer) => transfer.failed || transfer.done >= transfer.total;
 const isOnline = () => state.connection === 'online';
+// One for all rooms and machines of the Human. Somebody who was only invited may have none.
+const hasPassword = () => Boolean(state.status && state.status.login && state.status.login.has_password);
 const isLocked = () => Boolean(state.status && state.status.pin_set && !state.unlocked);
 
 // Why nothing can be changed right now.

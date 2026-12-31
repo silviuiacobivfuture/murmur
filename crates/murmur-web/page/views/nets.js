@@ -1,5 +1,5 @@
 // The networks this room may live on, as part of the settings. Every change
-// asks for the room password, which is held only while its dialog is open.
+// asks for your murmur password, which is held only while its dialog is open.
 
 let netsFailure = null;
 
@@ -34,7 +34,7 @@ function netSettings() {
         icon: 'PLUS', blocked: reason,
       })),
     others.length > 0 && note(`Also logged in there: ${others.join(', ')}. To trust one, switch to it in Tailscale.`),
-    note(guest() || 'Every change asks for the room password. Machines on different nets cannot reach each other.'));
+    note(guest() || 'Every change asks for your murmur password. Machines on different nets cannot reach each other.'));
 }
 
 function netLine(net, { room, active }) {
@@ -100,14 +100,14 @@ function netView(overlay) {
   let missing = null;
   if (overlay.waiting) missing = 'Working on it';
   else if (named && !overlay.name.trim()) missing = 'Enter a name first';
-  else if (!overlay.password) missing = 'Enter the room password first';
+  else if (!overlay.password) missing = 'Enter your murmur password first';
   const reason = blocked() || missing;
   overlay.submit = () => { if (!reason) submitNet(overlay); };
   return [
     overlayTitle(title),
     about && note(about),
     named && field('net-name', 'Name, such as home', overlay.name, (value) => { overlay.name = value; }),
-    field('net-password', 'Room password', overlay.password, (value) => { overlay.password = value; }, {
+    field('net-password', 'Murmur password', overlay.password, (value) => { overlay.password = value; }, {
       type: 'password', autocomplete: 'off',
     }),
     overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),

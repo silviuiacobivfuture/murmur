@@ -306,7 +306,7 @@ impl Ask for Typist {
     }
 
     fn secret(&mut self, prompt: &str) -> io::Result<Option<String>> {
-        let is_password = prompt.starts_with("Password");
+        let is_password = prompt.contains("assword");
         let typed = if is_password { PASSWORD } else { PIN };
         Ok(Some(typed.into()))
     }

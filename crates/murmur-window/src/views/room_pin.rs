@@ -61,7 +61,7 @@ fn changes(app: &App, ui: &mut Ui) -> Option<PinChange> {
         entry("Remove the PIN", "You type it once more.", blocked),
         entry(
             "Forgot the PIN",
-            "The password of the room sets a new one.",
+            "Your murmur password sets a new one.",
             blocked.or(guest),
         ),
     ];

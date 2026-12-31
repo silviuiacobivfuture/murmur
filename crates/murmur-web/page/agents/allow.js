@@ -43,13 +43,13 @@ function allowParts(sheet, machine) {
     allow.any = any;
     draw();
   };
-  const missing = (isBusy && `Asking ${machine.name}`) || (allow.asks && !allow.password && 'Type the room password') || null;
+  const missing = (isBusy && `Asking ${machine.name}`) || (allow.asks && !allow.password && 'Type your murmur password') || null;
   return [[
     h('div', { key: 'allow', class: 'lines' }, h('h3', { class: 'heading' }, 'Allow this folder?'),
       note(`Agents on ${machine.name} cannot start in it yet. You can take your yes back in Machines.`)),
     segmented('Where they may start', [[false, null, 'Only this one'], [true, null, 'Any folder']], allow.any, set),
     h('ul', { key: 'terms', class: 'plain-list happens' }, termsOf(sheet).map((text) => h('li', { key: text, class: 'line top' }, icon('CHECK', 16), note(text)))),
-    allow.asks && checkedField('start-password', 'Room password', allow.password, (value) => { allow.password = value; }, { type: 'password', help: 'It goes with your yes, and is not kept.' }),
+    allow.asks && checkedField('start-password', 'Murmur password', allow.password, (value) => { allow.password = value; }, { type: 'password', help: 'It goes with your yes, and is not kept.' }),
     line(button('Back to the folders', () => {
       sheet.allow = null;
       draw();

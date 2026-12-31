@@ -7,7 +7,7 @@ use super::{NO_ROOM, Outcome, finish, room, welcome};
 use crate::{
     CliError, Env,
     args::{self, Humans},
-    daemon::Daemon,
+    daemon::{Daemon, PASSWORD},
     error::exit,
     look::{Look, Tone},
     table::{cell, column, table},
@@ -23,7 +23,7 @@ const SEEN: [&str; 2] = [
 ];
 const PRIVATE: [&str; 3] = [
     "What you copy and paste, and conversations that they take no part in.",
-    "Your other rooms, your PIN and the room password.",
+    "Your other rooms, your PIN and your murmur password.",
     "Approvals, settings, restarts and updates of your own machines and agents. Only you decide \
      about those.",
 ];
@@ -94,7 +94,7 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
                 "--as <your name>",
             )?);
         }
-        password = Some(env.password(args.password_stdin)?);
+        password = Some(super::password::typed(env, PASSWORD)?);
     }
     let request = Request::Invite {
         human: human.clone(),
