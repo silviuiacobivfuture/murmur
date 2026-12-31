@@ -228,6 +228,35 @@ fn without_a_pin_a_yes_offers_to_set_one_and_a_no_needs_none() {
 }
 
 #[test]
+fn what_was_typed_in_a_claude_is_all_on_its_card_and_one_click_allows_it() {
+    let mut state = support::people::shared();
+    managed::managed(&mut state.status);
+    support::settings::own_only(&mut state.status);
+    let change = &mut state.status.changes[0];
+    change.why.clear();
+    change.change = Some(Change::Typed {
+        machine: change.machine.clone(),
+        command: "send api@desk \"Hello\"".into(),
+        request: "{}".into(),
+    });
+    let outcome = change.outcome.as_mut().unwrap();
+    outcome.loosens = false;
+    outcome.notes = vec!["It runs once.".into()];
+    let mut stage = Stage::new(Some(state), SIZE);
+    shows(
+        &stage,
+        &["Typed in ", "send api@desk \"Hello\"", "It runs once."],
+    );
+    hides(&stage, &["asks for a change", "See what it does"]);
+    stage.reach("Allow");
+    let asked = changes(&stage);
+    let [ChangeAsk::Answer { allow, seen, .. }] = &asked[..] else {
+        panic!("{asked:?}")
+    };
+    assert_eq!((*allow, seen.as_str()), (true, managed::SEEN));
+}
+
+#[test]
 fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
     let mut stage = managing(None);
     stage.view("Machines");

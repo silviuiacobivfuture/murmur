@@ -422,6 +422,16 @@ has(view, 'web on laptop', 'asks for a change', 'See what it does');
 assert.equal(run("waitingIn('Home')"), 1);
 context.unknown = { ...context.info, change: null, outcome: null };
 has(draw('changeCard(unknown)'), 'cannot show it');
+// What was typed in a Claude is all on the card, so one tap allows exactly that.
+context.typed = { ...context.info, why: '', change: { change: 'typed', machine: 'laptop', command: 'send api@desk "<b>Hi</b>"', request: '{}' }, outcome: { ...outcome, notes: ['It runs once'], seen: 's7' } };
+view = draw('changeCard(typed)');
+has(view, 'Typed in web on laptop', 'send api@desk "<b>Hi</b>"', 'It runs once', 'Allow');
+assert.equal(buttonIn(view, 'See what it does'), undefined);
+answers['asks/change'] = () => [204, ''];
+press(view, 'Allow');
+await settled();
+assert.deepEqual([last('asks/change').allow, last('asks/change').seen], [true, 's7']);
+run('notices.problems = []');
 run('openChange(unknown)');
 assert.equal(buttonIn(overlay(), 'Yes, change it').attributes['aria-disabled'], 'true');
 assert.ok(buttonIn(overlay(), 'No ').onclick);
@@ -442,7 +452,7 @@ const agent = { agent: 'api', machine: 'desk' };
 for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'include', agent }, { change: 'work', agent, project: { id: 'p', key: 'SHOP', review: null } },
   { change: 'work', agent, project: null }, { change: 'room_tasks', on: true }, { change: 'room_finisher', finisher: 'human' },
   { change: 'room_lead_begins', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
-  { change: 'plane_key', machine: 'laptop' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
+  { change: 'plane_key', machine: 'laptop' }, { change: 'typed', machine: 'desk', command: 'agents remove api@desk', request: '{}' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
   { change: 'approval', of: 'room', policy: null }, { change: 'later' }]) {
   context.one = one;
   for (const room of [HOME, OFFICE]) {
