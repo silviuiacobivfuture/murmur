@@ -137,7 +137,7 @@ function contextTitle({ answer, human }) {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
+  const lines = [...wishLines(), ...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -163,6 +163,10 @@ const ROLE_ENDS = {
 // Requests to move a role that ended, until they were seen.
 const endedLines = () => ((state.status.roles || {}).ended || []).filter(({ id, how }) => ROLE_ENDS[how] && !isEndSeen(idOf(id))).map(({ id, role, to, how }) =>
   ['ARROWS_LEFT_RIGHT', role === 'main' ? `${to} is not the main machine` : `New leads do not start on ${to}`, ROLE_ENDS[how], () => seeEnd(idOf(id)), 'Mark as read']);
+
+// Somebody else asks for an agent on a machine of this Human. The answer is in Agents.
+const wishLines = () => machines().flatMap((machine) => startsOf(machine).now.filter(({ step }) => step === 'wished').map(({ wish }) =>
+  ['HAND_PALM', `${oneLine((wish || {}).by || 'Somebody', 80)} asks for an agent`, `On ${machine.name}`, () => openView('Agents')]));
 
 const awayLines = () => machines().filter(({ online }) => !online).map(({ name, queued }) => {
   const { since } = ((versionsNow() || {}).machines || []).find(({ machine }) => machine === name) || {};

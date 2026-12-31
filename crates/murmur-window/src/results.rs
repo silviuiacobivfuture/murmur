@@ -219,6 +219,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Starting(starting) => {
+                let Some(rest) = self.start_refused(starting, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             _ => {}
         }
         // This one names the room itself.
@@ -310,6 +316,11 @@ impl App {
             }
             Action::Router(routing) => {
                 if !self.routed(routing, reply) {
+                    return;
+                }
+            }
+            Action::Starting(starting) => {
+                if !self.started(starting, reply) {
                     return;
                 }
             }

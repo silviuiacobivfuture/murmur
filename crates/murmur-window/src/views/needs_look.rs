@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status};
 
-use super::{guide, home, home_rows, tasks};
+use super::{guide, home, home_rows, starts, tasks};
 use crate::{
     app::{App, View},
     board::Group,
@@ -22,6 +22,7 @@ const MAX_TASKS: usize = 5;
 /// Where a line leads.
 enum To {
     Machines,
+    Agents,
     Room,
     Agent(Address),
     /// Seen, and not shown any more.
@@ -38,6 +39,15 @@ struct Line {
 fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
+    // The answer is given there.
+    for (by, machine) in starts::wishes(&status.machines) {
+        lines.push(Line {
+            glyph: icons::HAND_PALM,
+            title: format!("{by} asks for an agent"),
+            about: format!("On {machine}"),
+            to: To::Agents,
+        });
+    }
     for machine in status.machines.iter().filter(|machine| !machine.online) {
         let known = versions.and_then(|versions| {
             let mut all = versions.machines.iter();
@@ -169,6 +179,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 To::Agent(who) => app.open(Recipient::Agent(who.clone())),
                 To::Seen(id) => app.see_ended(*id),
                 To::Machines => app.go(View::Settings),
+                To::Agents => app.go(View::Agents),
                 To::Room => app.open_section(ui.ctx(), "state"),
             }
         }

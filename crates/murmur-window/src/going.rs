@@ -118,6 +118,8 @@ impl App {
             if is_direct && let Some(before) = self.trail.pop() {
                 self.view = before;
             }
+        } else if self.view == View::Work && self.work.subagent.is_some() {
+            self.open_subagent(None);
         } else {
             self.view = self.trail.pop().unwrap_or(self.view.tab());
         }

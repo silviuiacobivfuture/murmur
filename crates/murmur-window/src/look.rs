@@ -130,7 +130,7 @@ pub fn explain_delivery(state: Delivery) -> &'static str {
 }
 
 /// How an agent is now. One that stopped does not look as if it was idle.
-pub fn of(machine: &MachineInfo, one: &AgentInfo) -> Look {
+pub fn agent_of(machine: &MachineInfo, one: &AgentInfo) -> Look {
     match stopped(machine, one) {
         Some(stopped) => stopped.look,
         None => agent(one.status, machine.online),

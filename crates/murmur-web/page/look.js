@@ -17,6 +17,7 @@ const LOOKS = {
   agent: {
     working: ['LIGHTNING', 'Working', 'agent'],
     idle: ['CHECK_CIRCLE', 'Idle', 'plain'],
+    // Its last turn ended by an error, so it waits for somebody.
     offline: ['CIRCLE_DASHED', 'Offline', 'plain'],
     unreachable: ['WIFI_SLASH', 'Unreachable', 'plain'],
   },

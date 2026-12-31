@@ -77,7 +77,7 @@ fn doing(app: &App, who: &Address) -> (String, Option<String>) {
     let Some((machine, agent)) = app.model.agent(who) else {
         return ("Not enabled now".into(), None);
     };
-    let state = look::of(machine, agent).word;
+    let state = look::agent_of(machine, agent).word;
     let since = text::lasting(&state, agent.since, text::now());
     let task = task_of(app, who);
     let task = task.map(|task| format!("{} {}", task.key, one_line(&task.title, 80)));
@@ -100,7 +100,7 @@ fn place(app: &App, who: &Address) -> (String, Option<Policy>) {
 fn line(app: &mut App, ui: &mut Ui, who: &Address) {
     let is_lead = app.model.is_lead(who);
     let found = app.model.agent(who);
-    let look = found.map(|(machine, agent)| look::of(machine, agent));
+    let look = found.map(|(machine, agent)| look::agent_of(machine, agent));
     let (glyph, tone) = look.map_or((icons::WARNING, Tone::Warn), |look| (look.icon, look.tone));
     let other = found.and_then(|(machine, _)| people::other(machine));
     let other = other.map(str::to_owned);

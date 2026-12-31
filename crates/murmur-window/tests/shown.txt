@@ -57,6 +57,9 @@ agent | Project
 agent | Task
 agent | Doing
 agent | Since
+agent | Where it runs
+agent | Subagents
+agent | Now
 agent | Machine
 agent | Folder
 agent | Who reaches it

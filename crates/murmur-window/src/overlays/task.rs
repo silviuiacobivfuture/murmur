@@ -197,7 +197,7 @@ impl TaskSheet {
         let state = app
             .model
             .agent(&who)
-            .map(|(machine, agent)| look::of(machine, agent).word);
+            .map(|(machine, agent)| look::agent_of(machine, agent).word);
         let selected = self.who.as_ref() == Some(&who);
         let title = app.model.title(&who);
         let named = app.model.named_fully(&who);

@@ -353,11 +353,16 @@ impl PinPrompt {
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
     let fields = ["current", "new", "repeated", "password", "room", "code"];
+    let start = Id::unique((
+        "field",
+        Id::unique(("checked", super::new_agent_allow::SECRET)),
+    ));
     let ids = fields.map(|name| Id::unique(("field", ("pin", name))));
     for id in ids
         .into_iter()
         .chain(super::room::secrets())
         .chain(super::defaults::secrets())
+        .chain([start])
     {
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();
