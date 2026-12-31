@@ -33,6 +33,8 @@ pub enum ControlError {
     Silent,
     Full,
     Unknown,
+    /// This machine does not find the Claude session.
+    NoClaude,
 }
 
 impl fmt::Display for ControlError {
@@ -55,6 +57,7 @@ impl fmt::Display for ControlError {
             Self::Busy => f.write_str("that machine does something else for you now"),
             Self::Silent => f.write_str("the machine began, but did not say how it ended"),
             Self::Full => f.write_str("too many changes wait already"),
+            Self::NoClaude => f.write_str("that Claude session is not there"),
             Self::Unknown => f.write_str("no such change waits"),
         }
     }
@@ -81,6 +84,7 @@ impl Diagnostic for ControlError {
             Self::Silent => "control.silent",
             Self::Full => "control.full",
             Self::Unknown => "control.unknown",
+            Self::NoClaude => "control.no_claude",
         }
     }
 
@@ -103,6 +107,7 @@ impl Diagnostic for ControlError {
             Self::Busy => "it does one thing after the other",
             Self::Silent => "it took too long",
             Self::Full => "a machine was away for a long time",
+            Self::NoClaude => "it was closed, or is an agent of that room already",
             Self::Unknown => "it is done, was taken back or is too old",
         }
         .into()
@@ -111,12 +116,12 @@ impl Diagnostic for ControlError {
     fn fix(&self) -> String {
         match self {
             Self::NotAllowed(name) => {
-                return format!("run `murmur machines allow-control on --on {name}`");
+                return format!("run `murmur machines allow on --on {name}`");
             }
             Self::OtherRoom(room) => {
                 return format!(
-                    "run `murmur machines allow-control on --room {room}` on that machine, and \
-                     then the same without --room"
+                    "run `murmur machines allow on --room {room}` on that machine, and then the \
+                     same without --room"
                 );
             }
             Self::ChooseRoom(room) => return format!("add `--room {room}`, without `--on`"),
@@ -136,6 +141,7 @@ impl Diagnostic for ControlError {
             Self::Busy => "wait a minute, then try again",
             Self::Silent => "run `murmur doctor` for that machine",
             Self::Full => "take some back: `murmur machines waiting`",
+            Self::NoClaude => "run `murmur room agents` for that machine again",
             Self::Unknown => "run `murmur machines waiting` to see them",
         }
         .into()

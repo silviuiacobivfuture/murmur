@@ -27,6 +27,7 @@ mod messages;
 mod nets;
 mod network;
 mod overview;
+mod permits;
 mod pin;
 mod plane;
 mod policy;
@@ -94,7 +95,10 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
             defaults::run(env, command).await
         }
         Command::Invite(args) => humans::invite(env, args).await,
-        Command::Accept(args) => humans::accept(env, args).await,
+        Command::Accept(args) => {
+            there::set(env, args.on.on.clone()).await?;
+            humans::accept(env, args).await
+        }
         Command::Humans { command } => humans::run(env, command).await,
         Command::Status { live: true } => watch::run(env).await,
         Command::Status { live: false } => status::run(env).await,

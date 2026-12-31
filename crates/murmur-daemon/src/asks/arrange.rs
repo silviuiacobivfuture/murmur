@@ -6,7 +6,7 @@ use murmur_proto::{ArrangeAsk, Refused, Reply};
 
 use super::claudes;
 use crate::{
-    DaemonError,
+    DaemonError, changes,
     clients::By,
     guide,
     house::House,
@@ -55,6 +55,7 @@ pub(super) async fn handle(
         ArrangeAsk::RenameAgent { agent, name } => {
             hub.update(|engine| engine.rename_agent(&agent, name, now()))?;
         }
+        ArrangeAsk::MoveAgent { agent, to } => changes::move_away(house, hub, &agent, &to)?,
         ArrangeAsk::SetGuide { hidden, skipped } => guide::set(hub, hidden, skipped)?,
         ArrangeAsk::FindClaudes => return claudes::find(house, hub).await,
     }

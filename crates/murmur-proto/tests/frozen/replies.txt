@@ -88,3 +88,5 @@
 {"reply":"control","result":"waiting","changes":[{"id":"0a","machine":"laptop","room":"work","change":{"request":"set_popups","popups":"off"},"since":5,"needs_pin":true,"problem":{"code":"c","message":"m","why":"w","fix":"f"}}]}
 {"reply":"local","text":"t","place":{"cursor":"files","terminal":"kitty","keys":{"desktop":"i3","installed":true,"loaded":false,"keys":[{"action":"copy","keys":"Super+C"}],"problem":{"code":"c","message":"m","why":"w","fix":"f"}}}}
 {"reply":"local","checks":[{"name":"n","level":"ok","found":"f","lost":null,"fix":null,"code":null,"can_repair":true}],"begun":true}
+{"reply":"control","result":"permits","machines":[{"machine":"desk","is_this":true,"parts":[{"part":"control","allowed":"yes","terms":["t"]}]},{"machine":"laptop","parts":[],"problem":{"code":"control.away","message":"m","why":"w","fix":"f"}}]}
+{"reply":"control","result":"permitted","parts":[{"part":"control"},{"part":"ssh","problem":{"code":"ssh.other_room","message":"m","why":"w","fix":"f"}}]}

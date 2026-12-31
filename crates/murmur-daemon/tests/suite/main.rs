@@ -22,9 +22,13 @@ mod contract;
 #[cfg(unix)]
 mod control;
 #[cfg(unix)]
+mod control_agents;
+#[cfg(unix)]
 mod control_attacks;
 #[cfg(unix)]
 mod control_net;
+#[cfg(unix)]
+mod control_permit;
 #[cfg(unix)]
 mod control_rooms;
 mod cut_off;

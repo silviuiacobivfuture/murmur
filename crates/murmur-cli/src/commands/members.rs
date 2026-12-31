@@ -90,7 +90,7 @@ async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     );
     let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
-        env.note("No Claude session is open on this machine now.");
+        env.note("No Claude session is open there now.");
         return Ok(());
     }
     let question = "Add agents to the room now?";
@@ -104,7 +104,7 @@ async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
 pub async fn add_now(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
-        env.note("No Claude session is open on this machine now.");
+        env.note("No Claude session is open there now.");
         return Ok(());
     }
     pick(env, daemon, &claudes).await

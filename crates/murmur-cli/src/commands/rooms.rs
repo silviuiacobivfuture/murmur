@@ -54,7 +54,10 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
-        Room::Agents => members::run(env).await,
+        Room::Agents { on } => {
+            there::set(env, on.on).await?;
+            members::run(env).await
+        }
         Room::Set {
             what,
             text,

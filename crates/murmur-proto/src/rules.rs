@@ -236,7 +236,7 @@ impl ArrangeAsk {
             Self::RenameRoom { .. } => PIN.manages(),
             Self::RenameAgent { .. } => PIN.waits(),
             // It names Claudes that never had to do with murmur.
-            Self::RemoveConversation { .. } | Self::FindClaudes => PIN,
+            Self::RemoveConversation { .. } | Self::FindClaudes | Self::MoveAgent { .. } => PIN,
             // Only what a list shows.
             Self::SetGuide { .. } => OPEN,
         }
@@ -354,15 +354,19 @@ impl SshAsk {
 impl ControlAsk {
     fn rule(&self) -> Rule {
         match self {
-            // As what machines tell about themselves.
-            Self::Look { .. } => PIN.refused(),
+            // As what machines tell about themselves. Only what the Human began can stay.
+            Self::Look { .. } | Self::Keep { .. } => PIN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Do { .. } | Self::Bring { .. } | Self::Allow { allowed: true, .. } => {
                 PIN.refused().manages()
             }
-            Self::Allow { allowed: false, .. } => OPEN.refused(),
-            // Only what the Human began can stay, and only while it is tried.
-            Self::Keep { .. } => PIN.refused(),
+            Self::Permit { allowed: true, .. } => PIN.refused().manages(),
+            Self::Allow { allowed: false, .. } | Self::Permit { allowed: false, .. } => {
+                OPEN.refused()
+            }
+            Self::Permits => PIN,
+            // It opens nothing.
+            Self::NotNow => OPEN,
             Self::Waiting => OPEN,
             Self::TakeBack { .. } => PIN,
         }
@@ -379,7 +383,8 @@ impl LocalAsk {
             | Self::RemoveKeys
             | Self::TestKeys { .. }
             | Self::Repair
-            | Self::Restart => PIN.manages(),
+            | Self::Restart
+            | Self::Rollback => PIN.manages(),
         }
     }
 }

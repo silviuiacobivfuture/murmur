@@ -1,8 +1,22 @@
 //! Arguments of `murmur machines`.
 
-use clap::{Args, Subcommand};
+use std::path::PathBuf;
+
+use clap::{Args, Subcommand, ValueEnum};
 
 use super::{Switch, Yes};
+
+const ALLOW: &str = "\
+Examples:
+  murmur machines allow                         Show what is open on each machine
+  murmur machines allow on                      Open this machine
+  murmur machines allow on --on-all             Open all of your machines
+  murmur machines allow on --without ssh        Leave a part out
+  murmur machines allow off --on desk           Close another machine
+
+It opens three parts: control (settings and rooms), starts (new agents) and ssh (a
+terminal). Each part also has a command of its own: `murmur machines allow-control`,
+`murmur agents allow-start` and `murmur ssh <machine> --allow`.";
 
 const ALLOW_CONTROL: &str = "\
 Examples:
@@ -11,7 +25,8 @@ Examples:
   murmur config set notifications off --on desk   Change a setting of it
 
 These commands take --on: config, hotkeys, storage, defaults, router, net, room list,
-room new, room rename, join, leave, doctor and service restart.";
+room new, room rename, room agents, join, accept, leave, plane connect, doctor,
+service restart and update --rollback.";
 
 #[derive(Debug, Subcommand)]
 pub enum Machines {
@@ -29,6 +44,9 @@ pub enum Machines {
     Disk(DiskArgs),
     /// Show or change when a machine warns you
     Warnings(WarningArgs),
+    /// What your other machines may do on a machine: one yes for all of it
+    #[command(after_help = ALLOW)]
+    Allow(Allow),
     /// Whether a machine takes its settings from your other machines too
     #[command(after_help = ALLOW_CONTROL)]
     AllowControl(AllowControl),
@@ -46,6 +64,37 @@ pub enum Machines {
         #[command(flatten)]
         yes: Yes,
     },
+}
+
+#[derive(Debug, Args)]
+pub struct Allow {
+    /// Leave it out to see what is open on each machine
+    pub allowed: Option<Switch>,
+    /// The machine [default: this one]
+    #[arg(long, value_name = "MACHINE", requires = "allowed")]
+    pub on: Option<String>,
+    /// All of your machines, one after the other
+    #[arg(long, requires = "allowed", conflicts_with = "on")]
+    pub on_all: bool,
+    /// Leave this part as it is; can be repeated
+    #[arg(long, value_enum, value_name = "PART", requires = "allowed")]
+    pub without: Vec<Part>,
+    /// Agents can start in this folder and everything in it; can be repeated
+    #[arg(long = "folder", value_name = "FOLDER", requires = "allowed")]
+    pub folders: Vec<PathBuf>,
+    /// Agents can start in every folder
+    #[arg(long, requires = "allowed", conflicts_with = "folders")]
+    pub any_folder: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Part {
+    /// Settings, rooms and network
+    Control,
+    /// New agents
+    Starts,
+    /// A terminal
+    Ssh,
 }
 
 #[derive(Debug, Args)]

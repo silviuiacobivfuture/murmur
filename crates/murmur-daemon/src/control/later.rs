@@ -10,14 +10,17 @@
 
 use std::{
     mem::discriminant,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
 use murmur_core::{Label, MachineId};
 use murmur_proto::{
-    ControlReply, Errand, Failure, Knows, MAX_WAITING, PeerControl, Secret, WAITS_MILLIS,
-    WaitingChange,
+    ArrangeAsk, ControlReply, Errand, Failure, Knows, MAX_WAITING, PeerControl, Request, Secret,
+    WAITS_MILLIS, WaitingChange,
 };
 use serde::{Deserialize, Serialize};
 use tokio::{
@@ -79,12 +82,16 @@ struct Kept {
 pub(crate) struct State {
     kept: Mutex<Kept>,
     wake: Notify,
+    /// The Human was asked once what other machines may do here.
+    pub(super) offered: AtomicBool,
 }
 
 impl State {
     pub(crate) fn load(&self, profile: &Profile) {
         // Without the file nothing waits, and the Human asks again.
         *lock(&self.kept) = profile.load(LATER).ok().flatten().unwrap_or_default();
+        let was = super::permit::was_answered(profile);
+        self.offered.store(was, Ordering::Relaxed);
     }
 
     fn change<T>(
@@ -116,7 +123,16 @@ impl Waits {
     fn is_same(&self, via: [u8; 16], machine: MachineId, errand: &Errand) -> bool {
         (self.via, self.machine) == (via, machine)
             && self.errand.room == errand.room
-            && discriminant(&self.errand.change) == discriminant(&errand.change)
+            && match (&self.errand.change, &errand.change) {
+                // Each agent moves for itself.
+                (
+                    Request::Arrange(ArrangeAsk::MoveAgent { agent, .. }),
+                    Request::Arrange(other),
+                ) => {
+                    matches!(other, ArrangeAsk::MoveAgent { agent: one, .. } if one == agent)
+                }
+                (one, other) => discriminant(one) == discriminant(other),
+            }
     }
 }
 

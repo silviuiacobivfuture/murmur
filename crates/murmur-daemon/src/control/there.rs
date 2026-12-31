@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Area, ControlKind, ControlReply, DefaultsAsk, Errand, FirstPin, Invitation, LocalAsk,
-    NetChange, PeerControl, READS, Reply, Request, Secret,
+    Area, ArrangeAsk, ControlKind, ControlReply, DefaultsAsk, Errand, FirstPin, Invitation,
+    LocalAsk, NetChange, PeerControl, READS, Reply, Request, Secret,
 };
 
-use super::{again, look, trial};
+use super::{again, look, moves, permit, trial};
 use crate::{
     ControlError, DaemonError, InvitationError,
     clients::By,
@@ -39,6 +39,10 @@ pub(crate) async fn answer(
         PeerControl::Look { room } => {
             let room = other_room(house, &shared, room.as_deref())?;
             Ok((look::settings(house, &room, hub).await?, None))
+        }
+        PeerControl::Permits => {
+            let machines = vec![permit::own(hub)?];
+            Ok((ControlReply::Permits { machines }, None))
         }
         PeerControl::Keep { id } => {
             trial::keep(house, &id, Some(asker))?;
@@ -100,13 +104,11 @@ async fn carry_out(
     }
     let room = other_room(house, shared, room.as_deref())?;
     // The PIN of one room is no way around that of another one.
-    if kind != ControlKind::Reads && !Arc::ptr_eq(&room, shared) && web::has_pin(&room.hub)? {
-        let is_open =
-            |active: &mut crate::hub::Active| human::is_open(&active.engine, Area::Control);
-        if !room.hub.with(is_open)? {
-            let (_, name) = room.hub.room().ok_or(DaemonError::NoRoom)?;
-            return Err(ControlError::OtherRoom(name.to_string()).into());
-        }
+    if kind != ControlKind::Reads {
+        agrees(shared, &room)?;
+    }
+    if let Request::Arrange(ArrangeAsk::MoveAgent { to, .. }) = &change {
+        agrees(shared, &house.find(to)?)?;
     }
     if !sure && matches!(kind, ControlKind::Cuts | ControlKind::Tries) {
         let lines = warnings(&room, &change, Arc::ptr_eq(&room, shared))?;
@@ -129,6 +131,21 @@ async fn carry_out(
             entering::create(house, name, machine, true, protection).await?;
             Reply::Done
         }
+        Request::AcceptInvitation {
+            code, machine, own, ..
+        } => {
+            let invitation: Invitation = code.0.parse().map_err(|_| InvitationError::Invalid)?;
+            if invitation.is_own && !own {
+                return Err(InvitationError::JoinsInviter.into());
+            }
+            entering::accept(house, (invitation, None), machine, true).await?;
+            Reply::Done
+        }
+        Request::EnableAgent {
+            claude_session,
+            name,
+            ..
+        } => moves::enable(house, (shared, &room), &claude_session, name).await?,
         Request::Defaults(ask @ (DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })) => {
             let (kind, new) = match ask {
                 DefaultsAsk::Pin { .. } => (Kind::Pin, sealed.pin),
@@ -157,6 +174,21 @@ async fn carry_out(
         }
     };
     Ok((done(answer), None))
+}
+
+/// The PIN of the shared room says nothing in another one, which must have its own yes.
+pub(super) fn agrees(shared: &Arc<Room>, room: &Arc<Room>) -> Result<(), DaemonError> {
+    if Arc::ptr_eq(room, shared) || !web::has_pin(&room.hub)? {
+        return Ok(());
+    }
+    let is_open = |active: &mut crate::hub::Active| human::is_open(&active.engine, Area::Control);
+    match room.hub.with(is_open)? {
+        true => Ok(()),
+        false => {
+            let (_, name) = room.hub.room().ok_or(DaemonError::NoRoom)?;
+            Err(ControlError::OtherRoom(name.to_string()).into())
+        }
+    }
 }
 
 /// What the Human should know before it happens.
@@ -206,6 +238,15 @@ pub(super) fn warnings(
         Request::Local(LocalAsk::Restart) => lines.push(format!(
             "murmur starts again on {this}. It is away for some seconds. Agents there go on."
         )),
+        Request::Local(LocalAsk::Rollback) => {
+            lines.push(format!(
+                "{this} goes back to the version of murmur before its last update."
+            ));
+            lines.push(format!(
+                "Messages wait until your machines have the same version again. To update {this} \
+                 from here, run `murmur update --machine {this}`."
+            ));
+        }
         Request::Local(LocalAsk::Repair) => lines.push(format!(
             "murmur repairs on {this} what needs no answer from you. It can set up the \
              shortcuts, start with the computer, and start again."

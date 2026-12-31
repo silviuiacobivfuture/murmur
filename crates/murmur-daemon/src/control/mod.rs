@@ -7,6 +7,8 @@
 
 mod later;
 mod look;
+mod moves;
+mod permit;
 mod program;
 mod there;
 mod trial;
@@ -24,6 +26,7 @@ use murmur_proto::{
 pub use self::program::Program;
 pub(crate) use self::{
     later::{State, run as run_later, waiting},
+    permit::is_due as offers_permits,
     program::{Runner, handle as local},
     there::{Next, answer},
     trial::{run as run_trial, switch as try_net},
@@ -184,6 +187,27 @@ pub(crate) async fn handle(
                     .await
                     .map_err(|error| error.or_away(target.away()))?,
             }
+            Ok((Reply::Done, After::Nothing))
+        }
+        ControlAsk::Permits => Ok(shown(permit::all(hub).await?)),
+        ControlAsk::Permit {
+            machine,
+            allowed,
+            parts,
+            folders,
+            password,
+        } => {
+            let target = Target::find(hub, machine)?;
+            let wish = permit::Wish {
+                parts,
+                folders,
+                password,
+            };
+            let reply = permit::set(house, hub, &target, allowed, wish, &by).await?;
+            Ok(shown(reply))
+        }
+        ControlAsk::NotNow => {
+            permit::answered(house, hub)?;
             Ok((Reply::Done, After::Nothing))
         }
         ControlAsk::Keep { machine, id } => {

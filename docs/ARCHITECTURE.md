@@ -961,18 +961,36 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|
 | Reads | Settings, storage, nets, checks | The PIN at the asking machine | Refused |
-| CanWait | Notifications, cursor badge, limits, router, version check, fast sending | The PIN | Waits |
-| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room | The PIN | Refused |
-| Cuts | Leave, page off, restart, repair | The PIN, after a warning | Refused |
+| CanWait | Notifications, cursor badge, limits, router, version check, fast sending, move an agent | The PIN | Waits |
+| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room, find and add Claudes, invitation, key of Plane | The PIN | Refused |
+| Cuts | Leave, page off, restart, repair, version before | The PIN, after a warning | Refused |
 | Tries | Another network | The PIN, after a warning | Refused |
 
 `ControlAsk::Bring` brings a machine into another room. The asking machine checks the password of that
 room, makes an invitation for one use, and sends it with the verifier. So the room counts the machine as
 one where the password was proven.
 
+**One yes.** `ControlAsk::Permit` says yes or no to several of the three areas (`Area`) at once. The
+areas stay apart, each with its own yes, counter and proof. The asking machine only does the three
+exchanges, one after the other. It stops at the first wrong or missing secret, so a mistake counts once. A
+part that cannot open, such as starts without a program, keeps no other one out. `Permits` shows what
+is open on each machine. It does not tell the folders, since no proof was given.
+
+`Status::offers_permits` is true once: when the room has a PIN, a part is closed, and the Human did not
+answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` writes it. Any program can say
+`NotNow`, which opens nothing.
+
+**Agents.** A Claude is added from afar only if the machine finds it itself. The title and the folder come
+from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
+an agent changes its room, both rooms must have a yes.
+
 **Secrets.** `Request::take_secrets` takes them out before a request travels. A new default password or
 PIN, and those of a new room, go as a verifier or a hash. The password of a net change is dropped, since
 the proof replaces it. To replace a default that is set needs a proof of the password of the room.
+
+Two secrets have to arrive as they are: an invitation, and the key of Plane. They are for the machine that
+gets them. They go only through the encrypted connection between the two machines, and never wait in
+`later.json`.
 
 **Other rooms.** The PIN of the shared room says nothing about a room with another PIN. So that room must
 have its own yes on the machine.

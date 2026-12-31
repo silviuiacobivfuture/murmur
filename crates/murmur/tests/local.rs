@@ -74,4 +74,7 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     assert!(!keys.installed);
     // Nothing would start it again.
     assert_eq!(ask(LocalAsk::Restart).unwrap_err(), "control.by_hand");
+    // This program was built, and not installed by an update.
+    let refused = ask(LocalAsk::Rollback).unwrap_err();
+    assert!(refused.starts_with("update."), "{refused}");
 }

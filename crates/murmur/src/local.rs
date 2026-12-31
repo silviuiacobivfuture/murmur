@@ -14,7 +14,7 @@ use murmur_desktop::{DesktopError, hotkeys::Place};
 use murmur_proto::{Failure, LocalAsk, LocalReply};
 use tokio::io::AsyncWriteExt;
 
-use crate::{Outcome, equip, failure, hotkeys, settings, spread, start_again};
+use crate::{Outcome, equip, failure, hotkeys, settings, spread, start_again, update};
 
 const NAME: &str = "local";
 /// The answer gets to the Human first.
@@ -24,7 +24,7 @@ type Desktop = Option<Vec<(String, String)>>;
 type Answer = Result<LocalReply, Failure>;
 
 pub fn command() -> Command {
-    let then = Arg::new("then").value_parser(["restart", "enable"]);
+    let then = Arg::new("then").value_parser(["restart", "enable", "rollback"]);
     Command::new(NAME).hide(true).arg(then)
 }
 
@@ -75,6 +75,14 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     let then = matches.get_one::<String>("then").map(String::as_str);
     if let Some(then) = then {
         tokio::time::sleep(AFTER).await;
+        if then == "rollback" {
+            // Like an update that the daemon began: it hears how this ended.
+            let asked = format!("--{}", spread::ASKED);
+            let mut update = start_again("update").map_err(broken)?;
+            update.args(["--rollback", &asked]);
+            let ended = tokio::process::Command::from(update).status().await;
+            return ended.map(|_| exit::OK).map_err(broken);
+        }
         let then = match then {
             "enable" => Then::Enable,
             _ => Then::Restart,
@@ -141,6 +149,11 @@ async fn carry_out(ask: LocalAsk) -> Answer {
                 begin(then)?;
                 reply.begun = true;
             }
+        }
+        LocalAsk::Rollback => {
+            update::can_roll_back()?;
+            spread::apart(&[NAME, "rollback"]).map_err(broken)?;
+            reply.begun = true;
         }
         LocalAsk::Restart => {
             if !afar::can_restart(&mut Env::real()) {

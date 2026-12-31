@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use clap::Subcommand;
 
+use super::On;
+
 const CONNECT: &str = "\
 Examples:
   murmur plane connect
@@ -25,6 +27,8 @@ pub enum Plane {
         /// Read the key from the first line of this file
         #[arg(long, value_name = "PATH")]
         key_file: Option<PathBuf>,
+        #[command(flatten)]
+        on: On,
     },
     /// Look again what the key opens
     Look,

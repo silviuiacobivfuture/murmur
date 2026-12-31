@@ -44,6 +44,8 @@ pub enum LocalAsk {
     Repair,
     /// Starts the daemon again. `LocalReply::begun`.
     Restart,
+    /// Goes back to the version before the last update. `LocalReply::begun`.
+    Rollback,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -103,6 +103,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status
             .machines
             .sort_by(|a, b| (!a.is_this, &a.name).cmp(&(!b.is_this, &b.name)));
+        status.offers_permits = control::offers_permits(hub, active)?;
         status.pin_set = guard::stored_pin(engine)?.1.is_some();
         // Damage here must not hide everything else.
         let popups = shared::load(engine, POPUPS).ok().flatten();

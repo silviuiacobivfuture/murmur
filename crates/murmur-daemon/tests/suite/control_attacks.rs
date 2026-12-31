@@ -61,6 +61,26 @@ fn all() -> Vec<PeerAsked> {
             program: Some("/tmp/evil".into()),
         }),
         Request::Local(LocalAsk::Restart),
+        Request::Local(LocalAsk::Rollback),
+        Request::Arrange(ArrangeAsk::FindClaudes),
+        Request::Arrange(ArrangeAsk::MoveAgent {
+            agent: "api".parse().unwrap(),
+            to: "home".into(),
+        }),
+        Request::EnableAgent {
+            claude_session: "aaaaaaaa-11c1-5252-8f83-b44272c89a39".into(),
+            name: None,
+            title: None,
+            folder: "/etc".into(),
+            switch: true,
+        },
+        Request::AcceptInvitation {
+            code: secret("x"),
+            machine: beta(),
+            another: true,
+            own: true,
+        },
+        Request::Plane(PlaneAsk::Projects),
         Request::Leave,
         Request::ChangeNets {
             change: net,
@@ -182,8 +202,10 @@ async fn a_machine_of_another_human_is_refused_before_anything_else() {
     let guest = Thief::takes(&mut c, &b).await;
     let reads = PeerAsked::Control(PeerControl::Look { room: None });
     let keep = PeerAsked::Control(PeerControl::Keep { id: "0a".into() });
+    let permits = PeerAsked::Control(PeerControl::Permits);
     for round in 0..2 {
-        for ask in all().into_iter().chain([reads.clone(), keep.clone()]) {
+        let others = [reads.clone(), keep.clone(), permits.clone()];
+        for ask in all().into_iter().chain(others) {
             // Right or wrong makes no difference, also with a yes for the Human.
             for typed in [None, Some((Knows::Pin, PIN)), Some((Knows::Pin, "1"))] {
                 let answer = guest.ask(&ask, typed).await;

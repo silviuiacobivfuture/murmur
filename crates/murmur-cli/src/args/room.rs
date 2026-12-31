@@ -162,8 +162,11 @@ pub enum Room {
         #[command(flatten)]
         on: On,
     },
-    /// Choose which Claude sessions of this machine are agents of the room, and who leads
-    Agents,
+    /// Choose which Claude sessions of a machine are agents of the room, and who leads
+    Agents {
+        #[command(flatten)]
+        on: On,
+    },
     /// Write what the room is for, what done means, its rules, or its language
     #[command(after_help = SET)]
     Set {

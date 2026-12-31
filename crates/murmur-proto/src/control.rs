@@ -6,8 +6,9 @@ use murmur_core::{Label, Popups};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ArrangeAsk, DefaultsAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange, Nets, Reply,
-    Request, RouteAsk, Secret, Storage, UpdateAsk, room::is_false,
+    Area, ArrangeAsk, DefaultsAsk, Failure, FirstPin, LocalAsk, LocalPlace, NetChange, Nets,
+    Permits, Permitted, PlaneAsk, Reply, Request, RouteAsk, Secret, StartFolders, Storage,
+    UpdateAsk, room::is_false,
 };
 
 /// How long another network is tried before the machine goes back by itself.
@@ -60,6 +61,26 @@ pub enum ControlAsk {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<Secret>,
     },
+    /// `ControlReply::Permits`: what each of the Human's machines is open for.
+    Permits,
+    /// One yes for several parts, or their end, which needs no PIN.
+    /// `ControlReply::Permitted`.
+    Permit {
+        machine: Label,
+        allowed: bool,
+        /// Empty means all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parts: Vec<Area>,
+        /// For new agents. `None` keeps those that there are.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folders: Option<StartFolders>,
+        /// Of the room. For the first yes from another machine, and after the PIN changed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<Secret>,
+    },
+    /// The Human saw the offer for this machine, and wants to decide another time. It
+    /// is not made again, see `Status::offers_permits`.
+    NotNow,
     /// The machine can still be reached, so what it tries stays.
     Keep { machine: Label, id: String },
     /// `ControlReply::Waiting`.
@@ -92,6 +113,13 @@ pub enum ControlReply {
     },
     Waiting {
         changes: Vec<WaitingChange>,
+    },
+    /// This machine first.
+    Permits {
+        machines: Vec<Permits>,
+    },
+    Permitted {
+        parts: Vec<Permitted>,
     },
 }
 
@@ -187,10 +215,17 @@ impl Request {
             | Self::SetFastSending { .. }
             | Self::Updates(UpdateAsk::Look { .. })
             | Self::Route(RouteAsk::Set { .. })
+            | Self::Arrange(ArrangeAsk::MoveAgent { .. })
             | Self::Local(LocalAsk::Cursor { .. }) => ControlKind::CanWait,
             Self::CreateRoom { .. }
             | Self::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
             | Self::Arrange(ArrangeAsk::RenameRoom { .. })
+            // It names Claudes and folders, so it is more than a look.
+            | Self::Arrange(ArrangeAsk::FindClaudes)
+            | Self::EnableAgent { .. }
+            | Self::AcceptInvitation { .. }
+            // The key goes to that machine, and it asks Plane itself.
+            | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects)
             // The windows of new agents run it.
             | Self::Local(
                 LocalAsk::Terminal { .. }
@@ -201,7 +236,10 @@ impl Request {
             // It is one for all machines. From here it says first what ends.
             Self::SetWeb { enabled: true } => ControlKind::Now,
             Self::SetWeb { enabled: false } => ControlKind::Cuts,
-            Self::Leave | Self::Local(LocalAsk::Restart | LocalAsk::Repair) => ControlKind::Cuts,
+            Self::Leave
+            | Self::Local(LocalAsk::Restart | LocalAsk::Repair | LocalAsk::Rollback) => {
+                ControlKind::Cuts
+            }
             Self::ChangeNets {
                 change: NetChange::Use { .. },
                 ..
@@ -218,6 +256,8 @@ pub enum PeerControl {
     Look {
         room: Option<String>,
     },
+    /// What is allowed there. Any own machine may know, as it may ask for it.
+    Permits,
     Do(Box<Errand>),
     /// See `ControlAsk::Bring`.
     Bring {
@@ -231,7 +271,9 @@ pub enum PeerControl {
     },
 }
 
-/// A request without any secret in it.
+/// A request without any secret of a room in it. A key of Plane and an invitation are
+/// for the machine that gets them, and only the two machines can read what they say to
+/// each other.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Errand {
     pub change: Request,

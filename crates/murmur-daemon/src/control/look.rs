@@ -1,15 +1,15 @@
 //! Everything that can be set on this machine, as it is now.
 
 use murmur_core::Popups;
-use murmur_proto::{Allowed, Area, ControlReply, ControlRoom, LocalAsk, MachineSettings};
+use murmur_proto::{Area, ControlReply, ControlRoom, LocalAsk, MachineSettings};
 
-use super::program;
+use super::{permit::allowed, program};
 use crate::{
     DaemonError,
     defaults::{self, Kind},
     house::{House, Room, hex},
     hub::Hub,
-    human, nets, phones, route,
+    nets, phones, route,
     shared::{self, POPUPS},
     upkeep, web,
 };
@@ -21,16 +21,7 @@ pub(super) async fn settings(
     shared: &Hub,
 ) -> Result<ControlReply, DaemonError> {
     let hub = &room.hub;
-    let allowed = |area| {
-        hub.with(|active| {
-            let engine = &active.engine;
-            Ok::<_, DaemonError>(match human::is_open(engine, area)? {
-                true => Allowed::Yes,
-                false if human::is_paused(engine, area)? => Allowed::Paused,
-                false => Allowed::No,
-            })
-        })
-    };
+    let allowed = |area| allowed(hub, area);
     let popups = hub.with(|active| shared::load::<Popups>(&active.engine, POPUPS))?;
     let local = program::ask(house, LocalAsk::Look).await;
     let (local, local_problem) = match local {

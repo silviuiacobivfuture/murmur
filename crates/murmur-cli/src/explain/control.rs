@@ -37,6 +37,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "control.no_claude",
+        "The machine looked for this Claude session and did not find it. Somebody closed it, or it is an agent of that room already.",
+        &["Run `murmur room agents` for that machine again, and choose from the new list."],
+    ),
+    entry(
         "control.no_pin",
         "A PIN shows that it is you who changes another machine, and not a program. This room has none.",
         &["Run `murmur pin set`, then try again."],
@@ -55,7 +60,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "control.not_allowed",
         "You decide for each machine if your other machines may change its settings. For this one you did not say yes.",
         &[
-            "Run `murmur machines allow-control on --on laptop`, with the name of the machine.",
+            "Run `murmur machines allow on --on laptop`, with the name of the machine.",
             "The first time, murmur asks for the PIN and for the password of the room.",
         ],
     ),

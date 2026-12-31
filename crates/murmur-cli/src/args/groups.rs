@@ -146,6 +146,15 @@ pub enum Agents {
         #[arg(long, conflicts_with = "name")]
         claude: bool,
     },
+    /// Move an agent to another room of its machine
+    ///
+    /// Its project and settings in the old room end. If the machine is off, the move waits.
+    Move {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        /// The other room, by name or beginning of ID
+        room: String,
+    },
     /// Remove an agent on any machine from the room
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]

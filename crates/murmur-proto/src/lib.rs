@@ -29,6 +29,7 @@ mod old;
 mod packed;
 mod paste;
 mod people;
+mod permit;
 mod plane;
 mod proof;
 mod refused;
@@ -117,6 +118,7 @@ pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
+pub use permit::{Permit, Permits, Permitted, permit_terms};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,

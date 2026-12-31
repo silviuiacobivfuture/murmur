@@ -2,7 +2,7 @@
 
 use clap::{Args, Subcommand};
 
-use super::Yes;
+use super::{On, Yes};
 
 #[derive(Debug, Args)]
 pub struct Invite {
@@ -31,6 +31,8 @@ pub struct Accept {
     pub machine: Option<String>,
     #[command(flatten)]
     pub yes: Yes,
+    #[command(flatten)]
+    pub on: On,
 }
 
 #[derive(Debug, Subcommand)]

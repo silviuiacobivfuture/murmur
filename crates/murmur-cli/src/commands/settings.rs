@@ -259,6 +259,7 @@ fn what(change: &Request) -> &'static str {
         Request::Updates(_) => "update-check",
         Request::Route(_) => "router",
         Request::Local(_) => "cursor",
+        Request::Arrange(_) => "the room of an agent",
         _ => "a setting",
     }
 }

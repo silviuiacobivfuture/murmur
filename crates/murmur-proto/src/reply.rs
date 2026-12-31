@@ -248,6 +248,10 @@ pub struct Status {
     /// Changes for other machines that are away, see `ControlAsk::Waiting`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waiting: Vec<WaitingChange>,
+    /// The Human was not asked yet what their other machines may do on this one, and it
+    /// is time to. `ControlAsk::Permit` or `ControlAsk::NotNow` answers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub offers_permits: bool,
     /// What lists of conversations leave out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub removed_talks: Vec<RemovedTalk>,

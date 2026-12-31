@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, questions,
-    requests, rooms, setup, tasks, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, permits,
+    questions, requests, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -40,9 +40,18 @@ fn show(env: &mut Env, status: &Status) -> Outcome {
 
 /// `murmur` alone, typed by a person: how things are, or the way to begin.
 pub async fn begin(env: &mut Env) -> Outcome {
-    let status = async { Daemon::connect(env).await?.status().await }.await;
+    let status = async {
+        let mut daemon = Daemon::connect(env).await?;
+        let status = daemon.status().await?;
+        Ok((daemon, status))
+    };
+    let status = status.await;
     let offer = match status {
-        Ok(status) if status.room.is_some() => return show(env, &status),
+        Ok((mut daemon, status)) if status.room.is_some() => {
+            let code = show(env, &status)?;
+            permits::offer(env, &mut daemon, &status).await?;
+            return Ok(code);
+        }
         Ok(_) => "murmur runs here, but this machine is in no room yet.",
         Err(CliError::Client(ClientError::NotRunning)) => {
             "murmur does not run here, or is not set up yet. Setup does both."
