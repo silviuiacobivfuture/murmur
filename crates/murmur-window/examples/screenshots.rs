@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | managing | map | readme | router | sounds | tasks | texts | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | readme | router | sounds | tasks | texts | twins | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -19,10 +19,14 @@ mod guide;
 mod herdr;
 #[path = "shots/home.rs"]
 mod home;
+#[path = "shots/machines.rs"]
+mod machines;
 #[path = "shots/managing.rs"]
 mod managing;
 #[path = "shots/map.rs"]
 mod map;
+#[path = "shots/pictures.rs"]
+mod pictures;
 #[path = "shots/readme.rs"]
 mod readme;
 #[path = "shots/router.rs"]
@@ -93,12 +97,14 @@ fn main() {
         Some("guide") => return guide::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("machines") => return machines::all(&shots),
         Some("managing") => return managing::all(&shots),
         Some("map") => return map::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
         Some("sounds") => return sounds::all(&shots),
         Some("tasks") => return tasks::all(&shots),
+        Some("way") => return tasks::way::all(&shots),
         Some("texts") => return texts::all(&shots),
         Some("twins") => return twins::all(&shots),
         Some("widths") => return widths::all(&shots),
@@ -110,6 +116,7 @@ fn main() {
     gallery::all(&shots);
     herdr::all(&shots);
     home::all(&shots);
+    machines::all(&shots);
     managing::all(&shots);
     map::all(&shots);
     work::all(&shots);
@@ -118,7 +125,7 @@ fn main() {
     twins::all(&shots);
     widths::all(&shots);
     views(&shots);
-    pictures(&shots);
+    pictures::all(&shots);
     widths::steering(&shots);
     nets(&shots);
     rooms(&shots);
@@ -272,7 +279,7 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.act("More for desk", "Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
@@ -376,23 +383,4 @@ fn light(shots: &Shots) {
         stage.view(key);
         shots.save(&mut stage, name);
     }
-}
-
-fn pictures(shots: &Shots) {
-    let mut state = data::busy();
-    let files = vec![
-        data::file("login-page.png", 184_000),
-        data::file("notes.txt", 2_100),
-    ];
-    let clip = murmur_proto::Event::ClipFiles(files);
-    let clip = data::item(data::LAPTOP, "laptop", 990, 60_000, clip);
-    state.history.insert(0, clip);
-    let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num7);
-    shots.save(&mut stage, "pictures-clipboard");
-    let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num8);
-    shots.save(&mut stage, "pictures-settings");
-    stage.click("Change the limits for Files");
-    shots.save(&mut stage, "pictures-limits");
 }

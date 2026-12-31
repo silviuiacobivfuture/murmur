@@ -46,6 +46,39 @@ pub fn start(app: &mut App, room: &str, task: &TaskInfo, act: Act) {
     }
 }
 
+/// What the Human is asked, and why.
+fn asks(task: &TaskInfo, wish: TaskWish) -> String {
+    let has = |mark: &Mark| task.marks.contains(mark);
+    let place = &task.place;
+    match wish {
+        TaskWish::Refused => board::refusal(task),
+        TaskWish::Allow if has(&Mark::Rewritten) => {
+            "Somebody else changed this task in Plane after you allowed it. Read it again: your \
+             agents do what it says."
+                .into()
+        }
+        TaskWish::Allow if has(&Mark::Foreign) => {
+            "Somebody else wrote this task in Plane. Read it first: your agents do what it says."
+                .into()
+        }
+        TaskWish::Allow => format!(
+            "{} Read it first. Your agents begin once you allow it.",
+            board::why_risky(place)
+        ),
+        TaskWish::Finish if place.goal => {
+            "All of its tasks are done. Look at the whole, and finish it or say what is missing."
+                .into()
+        }
+        TaskWish::Finish => {
+            let why = match place.careful {
+                Some(_) => format!("{} So only you finish it.", board::why_risky(place)),
+                None => "The work is done.".into(),
+            };
+            format!("{why} Look at the result, and finish it or say what is missing.")
+        }
+    }
+}
+
 /// A task that only the Human can let go on.
 pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskWish) {
     let (yes, no) = match wish {
@@ -53,7 +86,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         TaskWish::Finish => (Act::Accept, Some((Act::GiveBack, "Give back"))),
         TaskWish::Refused => (Act::PutAway, None),
     };
-    let refusal = board::refusal(task);
+    let words = asks(task, wish);
     kit::block(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
@@ -67,23 +100,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
                 kit::faint(ui, format!("{} · {time}", task.key));
             });
         });
-        kit::note(
-            ui,
-            match wish {
-                TaskWish::Refused => &refusal,
-                TaskWish::Allow if task.marks.contains(&Mark::Rewritten) => {
-                    "Somebody else changed this task in Plane after you allowed it. Read it \
-                     again: your agents do what it says."
-                }
-                TaskWish::Allow => {
-                    "Somebody else wrote this task in Plane. Read it first: your agents do what \
-                     it says."
-                }
-                TaskWish::Finish => {
-                    "The work is done. Look at the result, and finish it or say what is missing."
-                }
-            },
-        );
+        kit::note(ui, words);
         if let Some(worker) = &task.worker {
             kit::line(ui, 20.0, |ui| {
                 let word = match wish {

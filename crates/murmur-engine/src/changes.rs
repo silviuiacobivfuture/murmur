@@ -10,14 +10,9 @@ use murmur_proto::{
 use crate::{
     Engine, EngineError,
     change_check::{is_shown, tidy},
+    granted::{is_by_its_machine, is_over},
     room_log::Asked,
 };
-
-/// What was allowed is carried out by the machine concerned, within this time.
-const CARRY_OUT_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
-/// The requests that this machine has carried out itself. The newest ones stay.
-const CARRIED: &str = "changes_carried";
-const MAX_CARRIED: usize = 200;
 
 /// The same wish, whatever was set around it when somebody had it.
 fn is_same(one: &Change, other: &Change) -> bool {
@@ -94,6 +89,7 @@ impl Engine {
         let asked = self.room_log.folded().asked.iter();
         asked.filter(|(id, asked)| {
             asked.answer.is_none() && self.members.contains(id.author)
+                && is_by_its_machine(id, asked)
                 // About something that is gone, so it withdraws itself.
                 && !asked.change.is_old()
                 && asked.change.change().is_none_or(|change| {
@@ -123,12 +119,15 @@ impl Engine {
             let held = held.map(|held| self.as_of_now(held));
             held.is_some_and(|held| is_same(&held, &change))
         };
-        let open: Vec<_> = self.open_changes().collect();
+        let open = self.open_changes();
+        let open: Vec<_> = open.filter(|(_, asked)| !is_over(asked, now)).collect();
         if let Some((id, _)) = open.iter().find(|(_, asked)| is_it(asked)) {
             return Ok(**id);
         }
-        // The Human cannot flood themselves.
-        if by != Author::Human {
+        if matches!(change, Change::Typed { .. }) {
+            self.check_flood(now)?;
+        } else if by != Author::Human {
+            // The Human cannot flood themselves.
             let own = self.id();
             let is_agent = matches!(by, Author::Agent(_));
             let same = |(id, asked): &&(&EntryId, &Asked)| id.author == own && asked.by == by;
@@ -254,7 +253,7 @@ impl Engine {
     fn open_change(&self, id: EntryId) -> Result<&Asked, EngineError> {
         let asked = self.room_log.folded().asked.get(&id);
         let asked = asked.filter(|_| self.members.contains(id.author));
-        let asked = asked.filter(|asked| !asked.change.is_old());
+        let asked = asked.filter(|asked| !asked.change.is_old() && is_by_its_machine(&id, asked));
         let asked = asked.ok_or(Refused::ChangeUnknown)?;
         match asked.answer {
             Some(_) => Err(Refused::ChangeAnswered.into()),
@@ -285,6 +284,9 @@ impl Engine {
         now: u64,
     ) -> Result<(), EngineError> {
         let asked = self.open_change(id)?;
+        if is_over(asked, now) {
+            return Err(Refused::TypedOver.into());
+        }
         if !allow {
             return self.record_answer(id, false, Vec::new(), now);
         }
@@ -361,39 +363,5 @@ impl Engine {
         let mut infos: Vec<_> = infos.collect();
         infos.sort_by_key(|info| (info.at, info.id));
         infos
-    }
-
-    /// What the Human allowed and this machine has to do itself: moving an agent to
-    /// another room, or leaving this one. Until `note_carried`.
-    pub fn granted(&self, now: u64) -> Result<Vec<(EntryId, Change)>, EngineError> {
-        let own = self.id();
-        let asked = self.room_log.folded().asked.iter();
-        let granted = asked.filter_map(|(id, asked)| {
-            let (allow, at) = asked.answer?;
-            let is_due = allow && now < at.saturating_add(CARRY_OUT_MILLIS);
-            let change = asked.change.change().cloned().filter(|_| is_due)?;
-            let is_ours = match &change {
-                Change::MoveAgent { agent, .. } => agent.machine == own,
-                Change::Leave { machine } => *machine == own,
-                _ => false,
-            };
-            is_ours.then_some((*id, change))
-        });
-        let mut granted: Vec<_> = granted.collect();
-        if !granted.is_empty() {
-            let done: Vec<EntryId> = self.load(CARRIED)?;
-            granted.retain(|(id, _)| !done.contains(id));
-        }
-        Ok(granted)
-    }
-
-    /// Before it is done, so that it is never done twice.
-    pub fn note_carried(&mut self, id: EntryId) -> Result<(), EngineError> {
-        let mut done: Vec<EntryId> = self.load(CARRIED)?;
-        done.push(id);
-        let surplus = done.len().saturating_sub(MAX_CARRIED);
-        done.drain(..surplus);
-        let json = serde_json::to_vec(&done).map_err(|_| EngineError::Internal)?;
-        self.set_setting(CARRIED, &json)
     }
 }

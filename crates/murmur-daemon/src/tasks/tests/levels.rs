@@ -1,6 +1,6 @@
 //! How strictly a project is checked, asked for and set from any machine.
 
-use murmur_proto::{Check, Level, Preset, ProjectLevel, Work};
+use murmur_proto::{Check, ControlAsk, Level, Preset, ProjectLevel, Work};
 
 use super::{flow::code, *};
 
@@ -30,11 +30,13 @@ async fn to_check_more_needs_nothing_and_to_check_less_the_pin() {
     assert!(known[0].rules.has(Check::Review));
     levels(&b, Some(Level::of(Preset::Strict))).await.unwrap();
     until(&a, Preset::Strict).await;
-    // Nobody can show without a PIN that they are the Human.
+    // Without a PIN a login is enough. See `levels_login` for who has none.
     let off = Level::of(Preset::Off);
-    let refused = levels(&a, Some(off.clone())).await;
     let ask = |refused: Result<_, ClientError>| code(refused.map(|_| Reply::Done));
-    assert_eq!(ask(refused), "change.needs_pin");
+    levels(&a, Some(off.clone())).await.unwrap();
+    until(&b, Preset::Off).await;
+    levels(&a, Some(Level::of(Preset::Strict))).await.unwrap();
+    until(&b, Preset::Strict).await;
     let pin = || Secret("482915".into());
     let set = Request::SetPin {
         current: None,
@@ -127,4 +129,64 @@ async fn where_checks_are_off_nobody_hears_of_tasks_and_an_agent_can_still_use_t
         panic!("only a wish")
     };
     assert_eq!(task.info.state, TaskState::ToDo);
+}
+
+fn asks(level: Option<Preset>, program: Option<&str>) -> Request {
+    Request::Task(TaskAsk::Levels {
+        project: Some("SHOP".into()),
+        set: level.map(Level::of),
+        program: program.map(Into::into),
+    })
+}
+
+/// In a room without a PIN only the login shows that it is the Human.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_and_a_place_without_a_login_loosen_nothing() {
+    let (a, b, _plane) = shop(timing()).await;
+    a.ask(asks(None, Some("scripts/check.sh"))).await.unwrap();
+    let before = levels(&a, None).await.unwrap();
+    assert_eq!(before[0].program.as_deref(), Some("scripts/check.sh"));
+    let home = a.place.lock().unwrap().clone();
+    let elsewhere = Place::Terminal("another".into());
+    for place in [Place::Agent, elsewhere, Place::Nowhere] {
+        *a.place.lock().unwrap() = place.clone();
+        for ask in [
+            asks(Some(Preset::Off), None),
+            asks(Some(Preset::Light), None),
+            asks(None, Some("true")),
+            asks(None, Some("")),
+        ] {
+            let refused = code(a.ask(ask.clone()).await);
+            let why = match place {
+                Place::Agent => "login.agent",
+                _ => "login.needed",
+            };
+            assert_eq!(refused, why, "{place:?}: {ask:?}");
+            // Nor does it get through by way of another machine.
+            let far = Request::Control(ControlAsk::Do {
+                machine: "beta".parse().unwrap(),
+                room: None,
+                change: Box::new(ask.clone()),
+                sure: true,
+                password: None,
+            });
+            let refused = code(a.ask(far).await);
+            assert!(refused.starts_with("login."), "{place:?}: {refused}");
+        }
+        assert_eq!(levels(&a, None).await.unwrap(), before);
+        assert_eq!(levels(&b, None).await.unwrap()[0].level, before[0].level);
+    }
+    // For the Human too, that is no way: it is set for the whole room at once.
+    *a.place.lock().unwrap() = home;
+    let far = Request::Control(ControlAsk::Do {
+        machine: "beta".parse().unwrap(),
+        room: None,
+        change: Box::new(asks(Some(Preset::Off), None)),
+        sure: true,
+        password: None,
+    });
+    assert_eq!(code(a.ask(far).await), "control.not_offered");
+    assert_eq!(levels(&b, None).await.unwrap()[0].level, before[0].level);
+    a.ask(asks(Some(Preset::Off), Some(""))).await.unwrap();
+    until(&b, Preset::Off).await;
 }

@@ -111,6 +111,7 @@ fn play(seed: u64, a: &mut Engine, b: &mut Engine) -> usize {
                 entry,
                 task,
                 refused,
+                key: None,
             };
             a.act_alone(Author::Somebody, act, vec![], now).unwrap();
         }

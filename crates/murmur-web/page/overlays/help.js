@@ -1,7 +1,7 @@
-// The list of keys that do something now. `KEYS` in keys.js says when that is.
+// The list of keys that do something now, after the pages of the guide. `KEYS` in keys.js says when that is.
 
 const KEY_NAMES = {
-  arrowdown: '↓', arrowup: '↑', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
+  arrowdown: '↓', arrowup: '↑', arrowleft: '←', arrowright: '→', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
 };
 const labelOfKey = (key) => KEY_NAMES[key] || (/^1./.test(key) ? key : key.toUpperCase());
 // `ctrl++` is Ctrl with +.
@@ -12,8 +12,8 @@ const worksNow = ([, pressed, , when]) => (!when || Boolean(when())) && (prefs.l
 function helpView() {
   const groups = [[HERE, `Here, in ${state.view}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
   return [
-    overlayTitle('Keyboard shortcuts'),
-    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, groups.map(([group, title]) => h('section', { key: group },
+    overlayTitle('Help'),
+    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, latePart(seekScript, 'guide'), groups.map(([group, title]) => h('section', { key: group },
       h('h3', { class: 'heading' }, title),
       h('dl', null, KEYS.filter((one) => one[0] === group && worksNow(one)).map(([, pressed, what]) => h('div', null,
         h('dt', { class: 'line' }, pressed.split(' ').filter((press) => prefs.letters || press.length > 1 || press === '?').map((press) => keys(...partsOfPress(press)))),

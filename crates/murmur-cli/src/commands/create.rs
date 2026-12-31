@@ -67,6 +67,9 @@ pub async fn room(
             _ => password = Some(env.new_password(false)?),
         }
     }
+    if let Some(password) = password.filter(|_| env.on.is_none()) {
+        daemon.chosen(env, &password).await?;
+    }
     env.finished(match pin {
         FirstPin::None => "The room has no PIN. `murmur pin set` sets one later.",
         FirstPin::Default | FirstPin::New(_) => "The PIN is set for the whole room.",

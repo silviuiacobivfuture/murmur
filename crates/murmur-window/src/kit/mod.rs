@@ -18,6 +18,8 @@ mod row;
 mod sections;
 mod segments;
 mod steps;
+mod switch;
+mod tall;
 mod tip;
 mod undo;
 mod versions;
@@ -33,8 +35,8 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-pub use area::{column, lazily, rows, space_beside, to_edge};
-pub use ask::{Answer, Ask, Asking, Change};
+pub use area::{column, rows, space_beside, to_edge};
+pub use ask::{Answer, Ask, Asking, Change, command};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys};
 pub(crate) use button::warmth;
 pub use button::{Button, icon_button, icon_button_if};
@@ -53,6 +55,8 @@ pub use row::{PADDING, Row, leads, row};
 pub use sections::{Part, go_to, sections};
 pub use segments::segmented;
 pub use steps::{Step, Went, role_chips, role_choice, steps};
+pub use switch::switch;
+pub use tall::{Tall, sign, small, tall_row, two_lines};
 pub use tip::tip;
 pub use undo::{Entry, Undo, Undone, action_menu, actions, actions_at};
 pub use versions::{Chosen, Updating, Versioned, versions};

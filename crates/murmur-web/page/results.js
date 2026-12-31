@@ -31,7 +31,7 @@ async function act(action, again) {
     pending.delete(id);
     isDone = false;
     // A secret is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password', 'default'].includes(action.kind);
+    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password', 'default', 'remove', 'exclude'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       if (!isAway(action)) state.unlocked = false;
       holdForPin(action);
@@ -73,11 +73,11 @@ function refused(action, failure) {
   }
   if (action.kind === 'pair') return;
   if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
-    refuseInvite(overlay, failure);
+    sheets.made.refuseInvite(overlay, failure);
     return;
   }
   if (action.kind === 'accept' && overlay && overlay.kind === 'accept') {
-    refuseAccept(overlay, failure);
+    sheets.made.refuseAccept(overlay, failure);
     return;
   }
   if (overlay && overlay.sent === action) {
@@ -111,6 +111,11 @@ function succeeded(action, reply) {
     changeWaits(action, reply);
     return;
   }
+  // Nothing happened yet: the Human hears first what it means.
+  if (reply && reply.result === 'warns') {
+    action.after(reply);
+    return;
+  }
   if (state.overlay && state.overlay.sent === action) state.overlay = null;
   if (action.kind === 'create' || action.kind === 'join') Object.assign(here, { entered: reply.room, isNew: action.kind === 'create' });
   if (action.kind === 'change' && action.info) inbox.given.set(idOf(action.info.id), action);
@@ -127,7 +132,7 @@ function succeeded(action, reply) {
     if (action.kind === 'pin') state.status.pin_set = action.pin !== 'remove';
     acceptPin(action.room);
   }
-  if (action.kind === 'invite') showInvitation(action.human, reply);
+  if (action.kind === 'invite') withScript(sheets, ({ showInvitation }) => showInvitation(action.human, reply));
   if (action.kind === 'accept') {
     if (state.overlay && state.overlay.kind === 'accept') state.overlay = null;
     here.entered = reply.room;

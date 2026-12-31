@@ -33,14 +33,15 @@ function pairBody(overlay) {
   }
   return [
     note("Scan this with the phone's camera. The phone must be in the same tailnet."),
+    // Above the code, and before the phone tries: one outside the tailnet shows only a
+    // blank page.
+    !hasArrived(overlay) && reachView(state.status),
     h('div', { class: 'pairing-code' },
       overlay.code && codePicture(overlay.code),
       h('p', { class: 'medium' }, `Valid for ${Math.floor(seconds / 60)}:${two(seconds % 60)}`),
       h('p', { class: 'small address' }, overlay.url),
       button('Copy address', () => copyText(overlay.url, 'Copied the address'), { icon: 'COPY', small: true })),
-    note(hasArrived(overlay)
-      ? 'A device opened the page. Confirm on it to pair it.'
-      : 'If the page does not open on the phone, run `murmur web` in a terminal: it says why.'),
+    hasArrived(overlay) && note('A device opened the page. Confirm on it to pair it.'),
   ];
 }
 

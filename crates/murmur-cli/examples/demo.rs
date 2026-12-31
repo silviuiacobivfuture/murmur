@@ -127,6 +127,7 @@ mod demo {
             port: 0,
             data: world.env.data,
             inside_claude: false,
+            typed_in: None,
             ..real
         };
         if std::env::var_os("DEMO_NO_DAEMON").is_none() {

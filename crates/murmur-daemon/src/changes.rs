@@ -6,6 +6,7 @@
 //! lock as what follows. `guard` alone could not know what a change would loosen.
 
 mod carry;
+mod typed;
 
 use std::sync::Arc;
 
@@ -23,6 +24,7 @@ use crate::{
     guard,
     house::{House, Room, hex},
     hub::{Hub, now},
+    login::LoginError,
     own, plane, start,
 };
 
@@ -57,10 +59,20 @@ pub(crate) fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(
     match has_pin(engine)? {
         true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
         true => Err(DaemonError::Locked),
-        // The page alone is open to whoever holds the phone.
-        false if outcome.loosens && !by.is_in => Err(Refused::ChangeNeedsPin.into()),
+        false if outcome.loosens && !by.is_in => Err(no_yes(engine, by)?),
         false => Ok(()),
     }
+}
+
+/// Why the Human does not show in a room without a PIN, and so what to do.
+fn no_yes(engine: &Engine, by: &By) -> Result<DaemonError, DaemonError> {
+    let has_password = own::password::shared(engine)?.is_some();
+    Ok(match by {
+        By { is_agent: true, .. } => LoginError::Agent.into(),
+        // The page alone is open to whoever holds the phone.
+        By { is_page: false, .. } if has_password => LoginError::Needed.into(),
+        _ => Refused::ChangeNeedsPin.into(),
+    })
 }
 
 /// For what the Human typed together with a key that only they have, so it does
@@ -128,6 +140,7 @@ pub(crate) fn ask(
     why: &str,
 ) -> Result<Reply, DaemonError> {
     check_here(house, hub, &change)?;
+    typed::check(hub, &change)?;
     hub.update(|engine| {
         let meant = engine.meant(change)?;
         if engine.move_as_lead(&by, &meant, now())? {
@@ -220,6 +233,7 @@ pub(crate) fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo
 /// Everything that waits for a yes, and why one is not possible now.
 pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, DaemonError> {
     let mut changes = engine.changes();
+    changes.retain(|change| !change.is_over(now()));
     changes.extend(plane::waiting(hub, engine)?);
     if changes.is_empty() {
         return Ok(changes);

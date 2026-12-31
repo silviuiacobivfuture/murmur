@@ -98,6 +98,7 @@ pub(super) fn carried(
         entry,
         task,
         refused,
+        key: None,
     };
     let told = engine.act_alone(Author::Somebody, act, Vec::new(), now())?;
     Ok(Some(told))

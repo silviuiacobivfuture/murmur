@@ -19,6 +19,8 @@ const MARKS = {
   rewritten: ['BELL_RINGING', 'Changed after your yes', 'Somebody else changed this in Plane after you allowed it. No agent goes on with it before you allow it again.', true],
   needs_finish: ['BELL_RINGING', 'Ready for you', 'The work is done. Only you can finish it now.', true],
   foreign: ['BELL_RINGING', 'Written by somebody else', 'Somebody else wrote this in Plane. No agent begins it before you allow it.', true],
+  asks_first: ['HAND_PALM', 'Risky: needs your yes', 'Nobody begins it before you allow it.', true],
+  question: ['HAND_PALM', 'Waits for your answer', 'Nobody begins it before you answer a question about it.', true],
   asks_you: ['BELL_RINGING', 'Asks you', 'Its agent asked you something and waits for your answer.', true],
   needs_yes: ['BELL_RINGING', 'Needs your yes', 'The message with this task waits until you allow it.', true],
   error: ['WARNING', 'Stopped by an error', 'Claude stopped with an error. To go on, write to its agent.'],
@@ -28,6 +30,16 @@ const MARKS = {
   waits: ['CLOCK', 'Waits', 'Something else has to happen first.'],
   refused: ['WARNING', 'Refused by Plane', 'Try it again, or put this away.'],
 };
+// The worst that can happen if a task is done wrong, as in murmur-proto.
+const RISKS = { money: 'money can be lost', private_data: 'private data can become known', access: 'the wrong people can get in', no_way_back: 'it cannot be undone' };
+// Why a task asks the Human before and after the work.
+const whyRisky = ({ careful, all_careful: all }) => (careful ? `This is risky work: ${RISKS[careful] || 'something can go wrong'}.` : all ? 'In this project every task asks you first.' : 'This is risky work.');
+// The marks that follow from its place, beside those that it has.
+function placeMarks({ marks, place = {} }) {
+  const has = (...names) => marks.some(({ mark }) => names.includes(mark));
+  return [place.asks_first && !has('foreign', 'rewritten') && { mark: 'asks_first', kind: whyRisky(place) }, (place.questions || []).length > 0 && !has('asks_you') && { mark: 'question' }].filter(Boolean);
+}
+
 const markName = ({ mark, yours }) => (mark === 'refused' && yours ? 'refused_you' : mark);
 
 function readMark(found) {
@@ -35,12 +47,14 @@ function readMark(found) {
   const name = markName(found);
   const [glyph, word, about, isYours] = MARKS[name];
   // What was refused comes as sentences.
-  if (name.startsWith('refused')) return { name, glyph, word, about: `${clean(what)} ${about}`, isYours };
-  return { name, glyph, word: what ? `Waits: ${oneLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
+  if (name.startsWith('refused')) return { name, glyph, word, about: `${unmarked(what)} ${about}`, isYours };
+  if (name === 'asks_first') return { name, glyph, word, about: `${kind} ${about}`, isYours };
+  return { name, glyph, word: what ? `Waits: ${plainLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
 }
 // The mark of a task that counts most, and all others that only the Human can do
 // something about: none of them may hide another.
-function marksOf({ marks }) {
+function marksOf(task) {
+  const marks = [...task.marks, ...placeMarks(task)];
   const isRewritten = marks.some(({ mark }) => mark === 'rewritten');
   // Whoever changed it is somebody else as well.
   const left = marks.filter(({ mark }) => !(isRewritten && mark === 'foreign'));
@@ -63,7 +77,7 @@ function groupOf(task) {
 const byGroup = (list) => Object.entries(TASK_GROUPS).map(([group, name]) => [group, name, list.filter((task) => groupOf(task) === group)]).filter(([, , found]) => found.length);
 
 // What is chosen in the list, and the task that is open. It belongs to one room.
-const newTasks = () => ({ project: '', group: '', closed: null, key: null, task: null, sign: '', failure: null, busy: false });
+const newTasks = () => ({ project: '', part: 'way', group: '', closed: null, key: null, task: null, sign: '', failure: null, busy: false });
 const board = { ...newTasks(), turn: 0 };
 // What belongs to another room is forgotten.
 function tasksHere() {
@@ -86,6 +100,16 @@ function openTask(key, room = here.id) {
   openView('Task');
 }
 
+// The page of one project: its way of work (`way`), its tasks (`list`) or its checks.
+function showProject(project, part = 'way') {
+  Object.assign(tasksHere(), { project, part, group: '' });
+  state.overlay = null;
+  if (state.view === 'Tasks') draw();
+  else openView('Tasks');
+}
+const LEVELS = { off: 'Off', light: 'Light', normal: 'Normal', strict: 'Strict', own: 'Own choice' };
+const levelName = ({ level }) => LEVELS[(level || { preset: 'light' }).preset] || 'Unknown';
+
 // A line for a task, wherever one is listed. It opens the task.
 function taskLine(task, room = here.id) {
   const { key, title, project, state: how, worker, reviewer, since } = task;
@@ -93,9 +117,9 @@ function taskLine(task, room = here.id) {
   const mark = markOfTask(task);
   const who = how === 'review' ? reviewer || worker : worker;
   const about = [key, project, name, who && at(who), mark && mark.word].filter(Boolean).join(', ');
-  return row({ key: `task ${key}`, height: null, bleed: true, name: `${oneLine(title, 100)}, ${about}` }, () => openTask(key, room),
+  return row({ key: `task ${key}`, height: null, bleed: true, name: `${plainLine(title, 100)}, ${about}` }, () => openTask(key, room),
     icon(glyph, 18, tone),
-    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, oneLine(title, 100)),
+    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, plainLine(title, 100)),
       h('span', { class: 'line wraps task-about' }, faint(`${key} · ${name}`), who && agentName(at(who), { kind: 'small soft', room }),
         mark && badge(mark.glyph, mark.word, mark.isYours ? 'warn' : 'plain', mark.about))),
     faint(when(since)));
@@ -111,10 +135,11 @@ function tasksPart() {
     block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
 }
 
-const taskTitle = ({ task: { title }, wish }) => ({
-  allow: `May your agents do “${oneLine(title, 80)}”?`,
-  refused: `Plane did not take your change of “${oneLine(title, 80)}”`,
-}[wish] || `Is “${oneLine(title, 80)}” finished?`);
+const isGoal = ({ place }) => Boolean(place && place.goal);
+const taskTitle = ({ task: { title, ...task }, wish }) => ({
+  allow: `May your agents do “${plainLine(title, 80)}”?`,
+  refused: `Plane did not take your change of “${plainLine(title, 80)}”`,
+}[wish] || `Is ${isGoal(task) ? 'the goal ' : ''}“${plainLine(title, 80)}” finished?`);
 
 // By what the Human is asked: the button that needs no more words, and the other.
 const WISHES = {
@@ -123,9 +148,9 @@ const WISHES = {
   refused: [['put_away', 'CHECK', 'Put it away', 'Put away'], []],
 };
 const wishText = (wish, task) => ({
-  allow: () => `Somebody else ${task.marks.some(({ mark }) => mark === 'rewritten') ? 'changed this task in Plane after you allowed it. Read it again' : 'wrote this task in Plane. Read it first'}: your agents do what it says.`,
+  allow: () => (!task.marks.some(({ mark }) => ['foreign', 'rewritten'].includes(mark)) ? `${whyRisky(task.place || {})} Read it first. Your agents begin once you allow it.` : `Somebody else ${task.marks.some(({ mark }) => mark === 'rewritten') ? 'changed this task in Plane after you allowed it. Read it again' : 'wrote this task in Plane. Read it first'}: your agents do what it says.`),
   refused: () => refusalText(task),
-}[wish] || (() => 'The work is done. Look at the result, and finish it or say what is missing.'))();
+}[wish] || (() => (isGoal(task) ? 'All of its tasks are done. Look at the whole, and finish it or say what is missing.' : `${(task.place || {}).careful ? `${whyRisky(task.place)} So only you finish it.` : 'The work is done.'} Look at the result, and finish it or say what is missing.`)))();
 const isBusyTask = (key) => isPending((action) => action.kind === 'task' && action.key === key);
 const whyNoAct = (key) => blocked() || (isBusyTask(key) ? 'Your answer is on its way' : null);
 

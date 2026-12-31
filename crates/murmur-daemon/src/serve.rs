@@ -51,6 +51,9 @@ pub struct Config {
     pub updater: Option<Updater>,
     /// `None` where murmur cannot start a Claude.
     pub starter: Option<Starter>,
+    /// The murmur that starts the shell of a terminal in the page, see
+    /// `TERMINAL_HELPER`. `None` where there is none.
+    pub terminal: Option<PathBuf>,
     /// Tells which Claudes are open. `None` where nobody can look for them.
     pub find_claude: Option<FindClaude>,
     /// Tells what is installed here, for the guide.

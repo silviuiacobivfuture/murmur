@@ -19,7 +19,7 @@ pub use facts::{Claude, Desktop, FIREWALL, Facts, Firewall, Port, gather, shield
 pub use hotkeys::{Hotkeys, hotkeys};
 pub use install::{Host, Os, Tool};
 pub use judge::judge;
-pub use phones::phones;
+pub use phones::{phones, web};
 pub use plan::{Fetcher, Means, Step};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

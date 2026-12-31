@@ -39,7 +39,7 @@ const connection = () => state.connection !== 'online' && h('p', { class: `conne
 const inRooms = () => `In rooms: ${oneLine(rooms().map(({ name }) => name).join(', '), 200)}`;
 
 // Opens the dialog that uses the code of an invitation.
-const acceptButton = () => button('Accept an invitation', () => openWithPin(acceptEdit()), {
+const acceptButton = () => button('Accept an invitation', () => withScript(sheets, ({ acceptEdit }) => openWithPin(acceptEdit())), {
   icon: 'SIGN_IN', blocked: blocked(),
 });
 

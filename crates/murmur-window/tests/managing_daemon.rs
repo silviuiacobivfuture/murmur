@@ -160,7 +160,7 @@ fn a_conversation_is_taken_out_and_comes_back() {
 fn an_agent_is_renamed() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.view("Machines");
+    stage.machine("desk");
     stage.reach("Open one, ");
     stage.act("More for one@", "Rename");
     stage.press(Modifiers::COMMAND, Key::A);
@@ -177,7 +177,9 @@ fn an_agent_is_renamed() {
 fn more_freedom_needs_only_the_login() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.view("Machines");
+    stage.machine("desk");
+    // The first values move what is below them.
+    stage.wait_for("Check and repair");
     stage.pick("Receive policy for desk", "Auto");
     until(&mut real, "it passes", |status| {
         let mut agents = status.machines.iter().flat_map(|machine| &machine.agents);

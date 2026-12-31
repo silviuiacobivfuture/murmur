@@ -151,6 +151,7 @@ impl World {
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
             inside_claude: false,
+            typed_in: None,
             zone: TimeZone::UTC,
             now: || NOW,
             system: Box::new(FakeSystem {
@@ -253,7 +254,10 @@ impl World {
                     | Request::History { .. }
                     | Request::FindRooms
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
-                    | Request::Login(LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms)
+                    | Request::Login(
+                        // It only says who sits there.
+                        LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
+                    )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)

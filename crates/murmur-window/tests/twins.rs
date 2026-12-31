@@ -70,7 +70,7 @@ fn the_window_says_which_machine_it_belongs_to() {
     shows(&stage, &["This is desk"]);
     let mut stage = Stage::new(Some(twins()), PHONE);
     stage.view("Machines");
-    shows(&stage, &["This machine"]);
+    shows(&stage, &["this machine"]);
     let stage = herdr::opened(herdr::state());
     shows(&stage, &["This is desk"]);
 }

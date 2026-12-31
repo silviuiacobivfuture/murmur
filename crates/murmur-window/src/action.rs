@@ -65,6 +65,11 @@ pub enum Action {
         key: Option<String>,
         said: &'static str,
     },
+    /// What murmur checks in a project, and what is said afterwards.
+    Level {
+        key: String,
+        said: String,
+    },
     RefreshTasks,
     PlaneOff,
     AnswerUpdate {
@@ -113,6 +118,19 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// When this machine warns.
+    Warnings(Label),
+    /// A machine changes something of its own, asked from here.
+    Afar {
+        machine: Label,
+        done: &'static str,
+        /// To ask for once more, if the machine says first what happens.
+        again: Option<Box<crate::machines::afar::Change>>,
+    },
+    /// Opens a terminal, in a window on this machine.
+    SshWindow(Label),
+    /// The offer to open this machine is not made again.
+    NotNow,
     /// What is open on the machines of the Human.
     Permits,
     /// One yes for what the other machines may do on one, or its end.
@@ -175,6 +193,7 @@ impl Action {
             Self::Limits => "The storage limits are unchanged".into(),
             Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
             Self::Task { .. } => "The task was not created".into(),
+            Self::Level { key, .. } => format!("The checks of {key} are unchanged"),
             Self::RefreshTasks => "murmur did not look in Plane".into(),
             Self::PlaneOff => "Plane is still connected".into(),
             Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
@@ -205,6 +224,10 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Warnings(machine) => format!("The warnings of {machine} are unchanged"),
+            Self::Afar { machine, .. } => format!("Nothing was changed on {machine}"),
+            Self::SshWindow(on) => format!("No terminal opened on {on}"),
+            Self::NotNow => "The question stays".into(),
             Self::Permits => "What is allowed on your machines is not known".into(),
             Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
             Self::Manage(manage) => manage.failed(),
@@ -259,6 +282,7 @@ impl Action {
                 key: Some(key),
                 said,
             } => format!("{said} {key}"),
+            Self::Level { said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
             Self::RefreshTasks => "Looking in Plane".into(),
             Self::PlaneOff => "Plane is disconnected".into(),
@@ -314,6 +338,10 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Warnings(machine) => format!("The warnings of {machine} are changed"),
+            Self::Afar { machine, done, .. } => format!("{done} on {machine}"),
+            Self::SshWindow(on) => format!("The terminal opens on {on}"),
+            Self::NotNow => "Not asked again. You find it on the page of the machine".into(),
             Self::Permits => String::new(),
             Self::Permit { machine, allowed } => match allowed {
                 true => format!("Your other machines can work on {machine}"),

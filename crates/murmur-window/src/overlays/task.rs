@@ -4,13 +4,16 @@
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, MAX_TITLE, MIN_TITLE, PlaneId, Request, Sender, TaskAct, TaskAsk, TaskDraft, TaskInfo,
-    Work, WorkRole,
+    Failure, MAX_TITLE, MIN_TITLE, PlaneId, Planned, ProjectInfo, Request, Sender, TaskAct,
+    TaskAsk, TaskDraft, TaskInfo, Work, WorkRole,
 };
+
+mod send;
 
 use super::{
     Next, focus_once,
     task_fields::{long, pick},
+    task_plan::{self, Plan, Writes},
 };
 use crate::{
     action::Action,
@@ -25,9 +28,25 @@ use crate::{
 /// What the Human can still want. All else is refused again, however sure they are.
 const DOUBT: &str = "task.alike";
 
+/// What the sheet is for.
+#[derive(Clone)]
+enum About {
+    New,
+    Act(Act, TaskInfo),
+    Write(Writes, TaskInfo),
+}
+
+impl About {
+    fn task(&self) -> Option<&TaskInfo> {
+        match self {
+            Self::New => None,
+            Self::Act(_, task) | Self::Write(_, task) => Some(task),
+        }
+    }
+}
+
 pub struct TaskSheet {
-    /// `None` for a new task.
-    about: Option<(Act, TaskInfo)>,
+    about: About,
     room: String,
     title: String,
     /// The words for an act, or why there should be a new task.
@@ -36,6 +55,7 @@ pub struct TaskSheet {
     not: String,
     who: Option<Address>,
     project: Option<PlaneId>,
+    plan: Plan,
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
@@ -44,7 +64,7 @@ pub struct TaskSheet {
 impl TaskSheet {
     pub fn new_task(room: &str) -> Self {
         Self {
-            about: None,
+            about: About::New,
             room: room.to_owned(),
             title: String::new(),
             words: String::new(),
@@ -52,6 +72,7 @@ impl TaskSheet {
             not: String::new(),
             who: None,
             project: None,
+            plan: Plan::default(),
             failure: None,
             waiting: false,
             focused: false,
@@ -60,14 +81,36 @@ impl TaskSheet {
 
     pub fn about(act: Act, task: &TaskInfo, room: &str) -> Self {
         Self {
-            about: Some((act, task.clone())),
+            about: About::Act(act, task.clone()),
+            ..Self::new_task(room)
+        }
+    }
+
+    /// A new one in the project with this ID.
+    pub fn new_in(project: Option<PlaneId>, room: &str) -> Self {
+        Self {
+            project,
+            ..Self::new_task(room)
+        }
+    }
+
+    /// Its text, or its place among the others. `text` is what it says now.
+    pub fn write(what: Writes, task: &TaskInfo, text: &str, room: &str) -> Self {
+        let draft = task_plan::read_text(&task.title, text);
+        Self {
+            about: About::Write(what, task.clone()),
+            title: draft.title,
+            words: draft.why,
+            done_when: draft.done_when,
+            not: draft.not,
+            plan: Plan::of(&task.place),
             ..Self::new_task(room)
         }
     }
 
     /// Whether this is what the sheet waits for.
     pub fn is_for(&self, key: Option<&str>) -> bool {
-        let own = self.about.as_ref().map(|(_, task)| task.key.as_str());
+        let own = self.about.task().map(|task| task.key.as_str());
         self.waiting && own == key
     }
 
@@ -76,14 +119,11 @@ impl TaskSheet {
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
-        let word = match &self.about {
-            Some((act, task)) => act.word(task.state),
-            None => "Create the task",
-        };
-        let title = if self.about.is_some() {
-            word
-        } else {
-            "New task"
+        let (title, word) = match &self.about {
+            About::New if self.plan.is_goal => ("New task", "Create the goal"),
+            About::New => ("New task", "Create the task"),
+            About::Act(act, task) => (act.word_for(task), act.word_for(task)),
+            About::Write(what, _) => (what.word(), "Save"),
         };
         if super::title(ui, title) {
             return Next::Close;
@@ -97,8 +137,9 @@ impl TaskSheet {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 match self.about.clone() {
-                    Some((act, task)) => self.act_fields(app, ui, act, &task),
-                    None => self.new_fields(app, ui),
+                    About::Act(act, task) => self.act_fields(app, ui, act, &task),
+                    About::Write(what, task) => self.write_fields(app, ui, what, &task),
+                    About::New => self.new_fields(app, ui),
                 }
                 if let Some(failure) = &self.failure {
                     super::failure_lines(ui, failure);
@@ -107,7 +148,7 @@ impl TaskSheet {
         let lacks = self.lacks(app);
         let blocked = app.model.blocked().or(lacks.as_deref());
         let is_doubt = matches!(&self.failure, Some(one) if one.code == DOUBT);
-        let is_danger = matches!(self.about, Some((Act::Cancel, _)));
+        let is_danger = matches!(self.about, About::Act(Act::Cancel, _));
         let mut next = Next::Stay;
         let mut send = submit && blocked.is_none();
         let mut sure = false;
@@ -139,8 +180,11 @@ impl TaskSheet {
     }
 
     fn act_fields(&mut self, app: &App, ui: &mut Ui, act: Act, task: &TaskInfo) {
-        let title = text::one_line(&task.title, 100);
+        let title = text::plain_line(&task.title, 100);
         kit::note(ui, format!("{} · {title}", task.key));
+        if act == Act::Cancel && task.place.goal {
+            kit::note(ui, "Its open tasks stop too. What is done stays done.");
+        }
         if act.needs_agent() {
             self.agents(app, ui, act, task);
         }
@@ -230,7 +274,22 @@ impl TaskSheet {
         }
     }
 
-    fn new_fields(&mut self, app: &App, ui: &mut Ui) {
+    fn write_fields(&mut self, app: &App, ui: &mut Ui, what: Writes, task: &TaskInfo) {
+        let title = text::plain_line(&task.title, 100);
+        kit::note(ui, format!("{} · {title}", task.key));
+        match what {
+            Writes::Text => {
+                self.text_fields(ui);
+                if task.place.careful.is_some() {
+                    let words = "It is risky work, so you are asked again when the text changes.";
+                    kit::note(ui, words);
+                }
+            }
+            Writes::Place => self.plan.show(app, ui, &task.project, Some(&task.key)),
+        }
+    }
+
+    fn text_fields(&mut self, ui: &mut Ui) {
         let help = format!(
             "Everyday words, {MIN_TITLE} to {MAX_TITLE} characters. Such as: Customers can pay \
              by card."
@@ -241,8 +300,24 @@ impl TaskSheet {
         focus_once(&mut self.focused, &field);
         long(ui, "Why?", &mut self.words, None, false);
         let label = "How can anybody tell that it is done?";
-        long(ui, label, &mut self.done_when, None, false);
+        let help =
+            "One line for each point, if there are several. The reviewer tries each of them.";
+        long(ui, label, &mut self.done_when, Some(help), false);
         long(ui, "What is not part of it?", &mut self.not, None, true);
+    }
+
+    /// With only one there is nothing to choose.
+    fn project_for<'a>(&self, app: &'a App) -> Option<&'a ProjectInfo> {
+        match app.task_projects() {
+            [one] => Some(one),
+            all => all
+                .iter()
+                .find(|one| Some(&one.id) == self.project.as_ref()),
+        }
+    }
+
+    fn new_fields(&mut self, app: &App, ui: &mut Ui) {
+        self.text_fields(ui);
         let projects = app.task_projects();
         let names = projects
             .iter()
@@ -253,72 +328,13 @@ impl TaskSheet {
         if let Some(chosen) = pick(ui, "Project", &names.collect::<Vec<_>>(), now) {
             self.project = Some(projects[chosen].id.clone());
         }
+        if let Some(key) = self.project_for(app).map(|one| one.key.clone()) {
+            self.plan.show(app, ui, &key, None);
+        }
         kit::note(
             ui,
             "Everybody in the project can read it in Plane. Leave out passwords and private \
              things.",
         );
-    }
-
-    /// What is missing before it can be sent.
-    fn lacks(&self, app: &App) -> Option<String> {
-        if self.waiting {
-            return Some("It is on its way".into());
-        }
-        let is_empty = |text: &str| text.trim().is_empty();
-        if let Some((act, _)) = &self.about {
-            if act.needs_agent() && self.who.is_none() {
-                return Some("Choose an agent first".into());
-            }
-            let words = act.words().filter(|words| !words.is_optional);
-            return words
-                .filter(|_| is_empty(&self.words))
-                .map(|_| "Write it first".into());
-        }
-        let length = self.title.trim().chars().count();
-        if !(MIN_TITLE..=MAX_TITLE).contains(&length) {
-            return Some(format!(
-                "The title needs {MIN_TITLE} to {MAX_TITLE} characters"
-            ));
-        }
-        if is_empty(&self.words) || is_empty(&self.done_when) {
-            return Some("Say why, and when it is done".into());
-        }
-        let projects = app.task_projects().len();
-        (projects > 1 && self.project.is_none()).then(|| "Choose a project first".into())
-    }
-
-    fn send(&mut self, app: &mut App, sure: bool) {
-        let (key, said, ask) = match &self.about {
-            Some((act, task)) => {
-                let ask = act.ask(&task.key, &self.words, self.who.as_ref(), sure);
-                (Some(task.key.clone()), act.done(), ask)
-            }
-            None => {
-                let said = |text: &str| text.trim().to_owned();
-                let ask = TaskAsk::Act {
-                    from: Sender::User,
-                    act: TaskAct::New {
-                        team: None,
-                        project: self.project.clone(),
-                        draft: TaskDraft {
-                            title: said(&self.title),
-                            why: said(&self.words),
-                            done_when: said(&self.done_when),
-                            not: said(&self.not),
-                        },
-                        module: None,
-                        later: false,
-                    },
-                    sure,
-                };
-                (None, "Created the task", Some(ask))
-            }
-        };
-        let Some(ask) = ask else {
-            return;
-        };
-        self.failure = None;
-        self.waiting = app.act_in(&self.room, Action::Task { key, said }, Request::Task(ask));
     }
 }

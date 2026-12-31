@@ -5,61 +5,160 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Reply, Request, Status, Visit};
+use murmur_proto::{
+    Facts, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, Reply, Request, RoleFacts, Status,
+};
 
-fn tailnet(peers: &str) -> String {
-    CONNECTED.replace(r#""Peer":null"#, &format!(r#""Peer":{{{peers}}}"#))
+fn pixel(state: PhoneState, since: Option<u64>) -> NearPhone {
+    NearPhone {
+        name: "pixel".into(),
+        system: PhoneSystem::Android,
+        state,
+        since,
+    }
 }
 
-fn phone(online: bool, owner: u8) -> String {
-    format!(
-        r#""a":{{"HostName":"localhost","DNSName":"pixel.example.ts.net.","OS":"android",
-        "UserID":{owner},"TailscaleIPs":["100.64.0.9"],"Online":{online}}}"#
-    )
+fn found(phones: Option<Vec<NearPhone>>, page: Option<PageReach>) -> Option<Reach> {
+    Some(Reach {
+        phones,
+        page,
+        at: NOW,
+    })
 }
 
 fn page_on() -> Status {
     Status {
         web: Some("http://100.64.0.1:47801/".into()),
+        reach: found(Some(Vec::new()), None),
         ..status()
     }
 }
 
-fn world(peers: &str) -> World {
-    let mut world = World::new();
-    let program = tailscale(world.folder.path(), &tailnet(peers));
-    world.env.tailnet = murmur_tailnet::Client::with_program(program);
-    world
+fn with(phone: NearPhone) -> Status {
+    Status {
+        reach: found(Some(vec![phone]), None),
+        ..page_on()
+    }
+}
+
+/// The page is on the other machine of `status`.
+fn page_there(reach: Option<Reach>) -> Status {
+    let mut status = status();
+    let url = Some("http://100.64.0.2:47801/".to_owned());
+    let other = status.machines.iter_mut().find(|machine| !machine.is_this);
+    let other = other.expect("a second machine");
+    let roles = RoleFacts {
+        page_url: url.clone(),
+        serving: true,
+        ..RoleFacts::default()
+    };
+    other.facts = Some(Facts {
+        roles: Some(roles),
+        ..other.facts.clone().unwrap_or_default()
+    });
+    status.roles.page_url = url;
+    status.reach = reach;
+    status
+}
+
+fn world(_peers: &str) -> World {
+    World::new()
 }
 
 #[tokio::test]
 async fn the_reason_a_phone_cannot_connect_is_named() {
-    let visit = Visit {
-        address: "100.64.0.9".parse().unwrap(),
-        at: NOW - 120_000,
-    };
-    let reached = Status {
-        visits: vec![visit],
-        rooms: Vec::new(),
-        ..page_on()
-    };
-    for (peers, state, expected) in [
-        (String::new(), page_on(), "sees no phone of yours"),
-        (phone(true, 2), page_on(), "sees no phone of yours"),
+    let hour = 3_600_000;
+    for (state, expected) in [
         (
-            phone(false, 1),
             page_on(),
-            "pixel is in your tailnet, but offline",
+            vec![
+                "No phone of yours is in the tailnet.",
+                "Install the Tailscale app",
+            ],
         ),
-        (phone(true, 1), page_on(), "has not reached the page"),
-        (phone(true, 1), page_on(), "log out of Tailscale there"),
-        (phone(true, 1), reached, "pixel reached the page 2m ago"),
+        (
+            with(pixel(PhoneState::Away, Some(NOW - 9 * hour))),
+            vec![
+                "pixel is not connected to your tailnet, so the page cannot open on it.",
+                "It was connected 9h ago.",
+                "Open the Tailscale app on it and switch it on.",
+                "So that it stays connected: in the settings of Android, turn on Always-on",
+                "lost: it cannot open the page",
+            ],
+        ),
+        (
+            with(pixel(PhoneState::Idle, None)),
+            vec!["pixel is connected to your tailnet. It has not opened the page yet."],
+        ),
+        (
+            with(pixel(PhoneState::Opened, Some(NOW - 120_000))),
+            vec!["pixel opened the page 2m ago."],
+        ),
+        (
+            Status {
+                reach: found(None, None),
+                ..page_on()
+            },
+            vec!["murmur cannot tell if your phone is connected."],
+        ),
     ] {
-        let mut world = world(&peers);
+        let mut world = World::new();
+        world.env.width = Some(200);
         assert_eq!(world.run(&["web"], daemon(state, vec![])).await, 0);
         let text = world.out.text();
-        assert!(text.contains(expected), "{expected}: {text}");
+        for expected in expected {
+            assert!(text.contains(expected), "{expected}: {text}");
+        }
     }
+}
+
+/// The Human sits at a machine that does not serve the page. Before, nothing
+/// was said there.
+#[tokio::test]
+async fn a_machine_without_the_page_says_the_same_and_whether_the_page_answers() {
+    let away = Some(vec![pixel(PhoneState::Away, None)]);
+    let mut world = World::new();
+    world.env.width = Some(200);
+    let state = page_there(found(away.clone(), Some(PageReach::Answers)));
+    assert_eq!(world.run(&["web"], daemon(state, vec![])).await, 0);
+    let text = world.out.text();
+    let other = "This machine can open the page on";
+    assert!(text.contains(other), "{text}");
+    assert!(
+        text.contains("pixel is not connected to your tailnet"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("So that it stays connected"),
+        "it was never there: {text}"
+    );
+
+    let mut world = World::new();
+    world.env.width = Some(200);
+    let state = page_there(found(away, Some(PageReach::Silent)));
+    assert_eq!(world.run(&["web"], daemon(state.clone(), vec![])).await, 0);
+    let text = world.out.text();
+    assert!(
+        text.contains("This machine gets no answer from the page on"),
+        "{text}"
+    );
+    assert!(text.contains("TCP port 47801"), "{text}");
+}
+
+/// An older daemon says nothing about phones. Then nothing is claimed.
+#[tokio::test]
+async fn nothing_is_claimed_without_the_daemon() {
+    let mut world = World::new();
+    let state = Status {
+        reach: None,
+        ..page_on()
+    };
+    assert_eq!(world.run(&["web"], daemon(state, vec![])).await, 0);
+    let text = world.out.text();
+    assert!(
+        text.contains("The web page is on") && !text.contains("Phone"),
+        "{text}"
+    );
 }
 
 #[tokio::test]
@@ -88,14 +187,19 @@ async fn pairing_offers_to_turn_the_page_on_and_waits_for_the_phone() {
         _ if !on => Reply::Status(status()),
         _ => {
             asked += 1;
-            let phones = if asked > 1 {
+            // Away at first. Then the Human opens the Tailscale app, then pairs.
+            let phones = if asked > 6 {
                 vec![label("pixel")]
             } else {
                 vec![]
             };
+            let state = match asked {
+                ..=3 => PhoneState::Away,
+                _ => PhoneState::Idle,
+            };
             Reply::Status(Status {
                 phones,
-                ..page_on()
+                ..with(pixel(state, None))
             })
         }
     };
@@ -103,6 +207,16 @@ async fn pairing_offers_to_turn_the_page_on_and_waits_for_the_phone() {
     let text = world.out.text();
     assert!(text.contains("expires in 5m"), "{text}");
     assert!(text.contains("pixel is paired."), "{text}");
+    // Said before the code, so that nobody scans it for nothing.
+    let away = text
+        .find("pixel is not connected to your tailnet")
+        .expect(&text);
+    assert!(away < text.find("Scan this").expect(&text), "{text}");
+    let told = world.err.text();
+    assert!(
+        told.contains("pixel is connected to your tailnet"),
+        "{told}"
+    );
 }
 
 #[tokio::test]

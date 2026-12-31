@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, login, main_role, messages, nets, own, phones, preview, route,
+    invite, join, login, main_role, messages, nets, own, phones, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -57,7 +57,7 @@ pub(crate) async fn handle(
             another,
             pin,
         } => {
-            let protection = defaults::protection(house, password, pin).await?;
+            let protection = defaults::protection(house, password, pin, &by.compared).await?;
             let entered = entering::create(house, name, machine, another, protection).await?;
             return Ok((Reply::Done, After::Entered(entered)));
         }
@@ -84,7 +84,7 @@ pub(crate) async fn handle(
             human,
             owner,
             password,
-        } => invite::create(house, room, human, owner, password).await?,
+        } => invite::create(house, room, (human, owner), password, &by.compared).await?,
         Request::CancelInvitation { human } => {
             invite::cancel(hub, &human)?;
             Reply::Done
@@ -111,11 +111,11 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::ChangePassword { password, current } => {
-            own::password::change(&house.shared()?, current, password).await?;
+            own::password::change(&house.shared()?, current, password, &by.compared).await?;
             Reply::Done
         }
         secret @ (Request::SetPin { .. } | Request::ResetPin { .. }) => {
-            guard::change(house, hub, secret).await?;
+            guard::change(house, hub, secret, &by.compared).await?;
             Reply::Done
         }
         Request::RemoveMachine { machine } => {
@@ -380,11 +380,12 @@ pub(crate) async fn handle(
         Request::Route(ask) => route::handle(house, ask).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),
         Request::Messages(ask) => messages::handle(hub, ask)?,
+        Request::Find(ask) => search::handle(hub, ask, &by)?,
         Request::Transfers(ask) => messages::transfers(hub, &ask)?,
         Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
-        Request::Login(ask) => own::handle(&house.shared()?, ask).await?,
+        Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

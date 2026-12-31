@@ -21,6 +21,7 @@ use crate::{
     hub::{Active, Hub, lock},
     main_role, phones,
     profile::{DOWNLOADS, PHONES, Profile, random},
+    reach,
 };
 
 pub(crate) use self::room::{Kept, claim, home, note, room};
@@ -32,6 +33,8 @@ pub(crate) struct Web {
     pub(crate) given: phones::Given,
     /// Whose page this is.
     pub(crate) hub: Arc<OnceLock<Weak<Hub>>>,
+    /// What this machine knows of the Human's phones in the tailnet.
+    pub(crate) reach: reach::Cache,
     /// `trust` gives it a certificate.
     pub(crate) https: Https,
     server: Mutex<Option<Running>>,
@@ -69,6 +72,7 @@ impl Web {
             phones: Phones::open(Box::new(store))?,
             given: phones::Given::default(),
             hub: Arc::default(),
+            reach: reach::Cache::default(),
             https: Https::default(),
             server: Mutex::default(),
             address: std::sync::Mutex::default(),
@@ -193,7 +197,12 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
             _ => Server::start(config, paired).await,
         };
-        let started = started.inspect_err(|_| *lock(&web.port) = 0)?;
+        // A signpost is of use only where the page was, so it tries the same port again.
+        let started = started.inspect_err(|_| {
+            if is_page {
+                *lock(&web.port) = 0;
+            }
+        })?;
         *lock(&web.port) = started.port();
         *lock(&web.address) = is_page.then(|| started.url());
         *server = Some(Running {
@@ -227,6 +236,15 @@ pub(crate) fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
 }
 
 pub(crate) async fn pair(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
+    let made = make_code(house, hub).await?;
+    if let Reply::PairCode { expires, .. } = &made {
+        // The screens here show whether the phone can come.
+        reach::watch(&room(house).hub, *expires);
+    }
+    Ok(made)
+}
+
+async fn make_code(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
     let home = home(house, hub)?;
     let server = home.web.server.lock().await;
     let Some(server) = server.as_ref().filter(|running| running.is_page) else {

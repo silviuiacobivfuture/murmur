@@ -209,7 +209,7 @@ fn task(app: &mut App, ui: &mut Ui, who: &Address) {
         setting(ui, "Task", "None now", |_| {});
         return;
     };
-    let title = format!("{} {}", task.key, one_line(&task.title, 100));
+    let title = format!("{} {}", task.key, text::plain_line(&task.title, 100));
     let state = tasks::state(task.state).word;
     let open = setting(ui, "Task", &format!("{title} · {state}"), |ui| {
         let name = format!("Open the task {}", task.key);

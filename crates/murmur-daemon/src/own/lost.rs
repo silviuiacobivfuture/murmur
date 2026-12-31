@@ -17,6 +17,7 @@ use crate::{
     DaemonError, OwnError,
     house::House,
     hub::{Hub, now},
+    login::Compared,
     profile::random,
     shared::{self, PASSWORD},
 };
@@ -105,23 +106,19 @@ pub(super) fn settle(house: &House) -> Result<(), DaemonError> {
         let engine = &active.engine;
         let (mut over, mut all) = (stopped(engine)?, waiting(engine)?);
         let before = (over.clone(), all.clone());
-        for facts in heard {
-            for id in facts.stopped {
-                if !over.contains(&id) {
-                    over.push(id);
-                }
-            }
-            for what in facts.forgotten {
+        for facts in &heard {
+            for what in facts.forgotten.iter().cloned() {
                 let is_new = all.iter().all(|one| one.what.id != what.id);
                 if is_new && all.len() < MAX_WAITING {
                     all.push(Waiting { what, heard: now() });
                 }
             }
         }
+        for facts in heard {
+            hear(&mut over, &all, facts.stopped);
+        }
         all.retain(|one| !over.contains(&one.what.id));
         if (&over, &all) != (&before.0, &before.1) {
-            let extra = over.len().saturating_sub(MAX_STOPPED);
-            over.drain(..extra);
             save(engine, STOPPED, &over)?;
             save(engine, FORGOTTEN, &all)?;
         }
@@ -136,6 +133,24 @@ pub(super) fn settle(house: &House) -> Result<(), DaemonError> {
         count(house, &group, what)?;
     }
     remove_here(house, &group)
+}
+
+/// What another machine says is stopped. The first ones are forgotten first, so what nobody
+/// here heard of goes there. Else a stolen machine could name so many that one which the
+/// Human stopped is forgotten, and begins again.
+fn hear(over: &mut Vec<[u8; 16]>, all: &[Waiting], stopped: Vec<[u8; 16]>) {
+    for id in stopped {
+        if over.contains(&id) {
+            continue;
+        }
+        if all.iter().any(|one| one.what.id == id) {
+            over.push(id);
+        } else if over.len() < MAX_STOPPED {
+            over.insert(0, id);
+        }
+    }
+    let extra = over.len().saturating_sub(MAX_STOPPED);
+    over.drain(..extra);
 }
 
 /// Its day is over, and nobody stopped it.
@@ -165,17 +180,22 @@ pub(super) async fn remove(
     house: &House,
     machine: &Label,
     password: Secret,
+    compared: &Compared,
 ) -> Result<Vec<Label>, DaemonError> {
-    password::typed(house, password).await?;
+    compared.note(&password::typed(house, password).await?);
     let _alone = house.own.alone.lock().await;
     let group = house.own.group().ok_or(OwnError::NoPassword)?;
     let id = group.update(|engine| engine.remove(machine, now()))?;
     remove_here(house, &group)?;
-    let known: BTreeSet<_> = rooms::shared_with(&group, id)?
-        .into_iter()
-        .map(|(room, ..)| room)
-        .collect();
-    // One with its name is left in a room, but it never said that this is its place.
+    // A machine is left in a room, and none of the group says that this is its place. Whoever
+    // has the lost one can hide its rooms, or give it another name there.
+    let places: BTreeSet<_> = group.with(|active| {
+        let engine = &active.engine;
+        let known = rooms::known(engine)?.into_iter();
+        let present = known.filter(|one| one.machine != id && engine.is_member(one.machine));
+        let rooms = present.flat_map(|one| one.rooms);
+        Ok::<_, DaemonError>(rooms.map(|room| (room.id, room.machine)).collect())
+    })?;
     let mut missed = Vec::new();
     for room in in_rooms(house) {
         let Some((room_id, name)) = room.hub.room() else {
@@ -183,10 +203,12 @@ pub(super) async fn remove(
         };
         let is_left = room.hub.with(|active| {
             let engine = &active.engine;
-            let mut own = engine.machines().into_iter();
-            Ok::<_, DaemonError>(own.any(|(id, name)| name == *machine && engine.is_same_human(id)))
+            let mut keys = engine.machines().into_iter().map(|(key, _)| key);
+            Ok::<_, DaemonError>(keys.any(|key| {
+                key != engine.id() && engine.is_same_human(key) && !places.contains(&(room_id, key))
+            }))
         })?;
-        if is_left && !known.contains(&room_id) {
+        if is_left {
             missed.push(name);
         }
     }
@@ -246,4 +268,36 @@ pub(super) fn was_removed(
                 .any(|it| it.id == room && it.machine == key)
         }))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn id(number: u16) -> [u8; 16] {
+        let mut id = [0; 16];
+        id[..2].copy_from_slice(&number.to_be_bytes());
+        id
+    }
+
+    #[test]
+    fn a_flood_of_stopped_passwords_pushes_out_none_that_was_stopped_here() {
+        let what = Forgotten {
+            id: id(2),
+            machine: "alpha".parse().unwrap(),
+            key: MachineId([1; 32]),
+            verifier: Vec::new(),
+        };
+        let waiting = [Waiting { what, heard: 0 }];
+        let mut over = vec![id(1)];
+        hear(&mut over, &waiting, (100..600).map(id).collect());
+        assert_eq!(over.len(), MAX_STOPPED);
+        // One that waits here is stopped by another machine, although the list is full.
+        hear(&mut over, &waiting, vec![id(2)]);
+        hear(&mut over, &waiting, (600..1200).map(id).collect());
+        assert_eq!(over.len(), MAX_STOPPED);
+        assert!(over.ends_with(&[id(1), id(2)]));
+    }
 }

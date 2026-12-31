@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use eframe::egui::{Context, ScrollArea, Ui};
 use murmur_core::Recipient;
-use murmur_proto::Request;
+use murmur_proto::{MIN_FIND, Request};
 
 use super::{
     Next, arrows, focus_once,
@@ -18,11 +18,9 @@ use crate::{
     icons,
     kit::Field,
     prefs::Layout,
+    seek::Part,
     text,
-    views::{
-        joining::{self, Missing},
-        machines,
-    },
+    views::joining::{self, Missing},
 };
 
 /// The entry with which murmur finds who gets a message.
@@ -197,6 +195,10 @@ impl Finder {
         if matches!(self.purpose, Purpose::Files(_)) && has(&["shared clipboard"]) {
             found.insert(0, Found::Clipboard);
         }
+        // What was typed may be in a text, and not a name.
+        if is_palette && query.chars().count() >= MIN_FIND {
+            found.push(Found::Words(self.query.trim().to_owned()));
+        }
         let place = match has_nobody || query.is_empty() {
             true => 0,
             false => found.len(),
@@ -229,7 +231,23 @@ impl Finder {
         is_needed.then_some(missing)
     }
 
-    fn choose(&mut self, app: &mut App, ctx: &Context, target: Found) {
+    /// What has a name like this, without what can be done.
+    pub(crate) fn names(app: &App, query: &str, most: usize) -> Vec<Found> {
+        let finder = Self {
+            query: query.to_owned(),
+            ..Self::go_to()
+        };
+        let found = finder.find(app).into_iter();
+        let is_name = |one: &Found| {
+            matches!(
+                one,
+                Found::View(_) | Found::Recipient(_) | Found::Room(_) | Found::Machine(_)
+            )
+        };
+        found.filter(is_name).take(most).collect()
+    }
+
+    pub(crate) fn choose(&mut self, app: &mut App, ctx: &Context, target: Found) {
         let files = match &mut self.purpose {
             Purpose::Files(files) => std::mem::take(files),
             _ => Vec::new(),
@@ -246,10 +264,13 @@ impl Finder {
             }
             Found::Machine(name) => {
                 app.set_layout(Layout::Murmur);
-                app.go(View::Machines);
-                machines::go_to(ctx, &name);
+                app.open_machine(&name);
             }
             Found::Deed(deed) => (deed.run)(app, ctx),
+            Found::Words(words) => {
+                app.set_layout(Layout::Murmur);
+                app.open_seek(Some(words), Part::Find);
+            }
             Found::Router => {
                 // Whoever typed no name began with the message.
                 let words = self.query.trim();

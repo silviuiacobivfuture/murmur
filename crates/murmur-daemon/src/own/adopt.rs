@@ -5,10 +5,12 @@ use std::sync::Arc;
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
+use murmur_net::Peer;
 use murmur_pair::PairError;
 use murmur_proto::{Invitation, PeerAnswer, PeerAsked, PeerOwn, PeerOwnAnswer, Reply, Secret};
 
 use super::{
+    alike::Alike,
     in_rooms, load, new_folder, own_rooms,
     password::{self, Typed, mark, shared},
     save, told,
@@ -21,6 +23,7 @@ use crate::{
     human::{self, proven},
     invite,
     join::{self, Brought},
+    login,
     profile::{Enrolment, random},
     shared::{self as setting, PASSWORD},
     web,
@@ -213,7 +216,7 @@ pub(super) async fn come_together(house: &Arc<House>) {
             if !is_better || !house.own.may_try(machine, facts.group) {
                 continue;
             }
-            match go(house, &room.hub, machine, mark(&verifier)).await {
+            match go(house, &room.hub, machine).await {
                 Ok(()) => return,
                 Err(DaemonError::NoRoom | DaemonError::Net(_)) => {
                     house.own.try_soon(machine, facts.group);
@@ -225,23 +228,26 @@ pub(super) async fn come_together(house: &Arc<House>) {
     }
 }
 
-async fn go(
-    house: &Arc<House>,
-    hub: &Hub,
-    machine: MachineId,
-    password: [u8; 32],
-) -> Result<(), DaemonError> {
-    let asked = PeerAsked::Own(PeerOwn::TakeIn { password });
+async fn go(house: &Arc<House>, hub: &Hub, machine: MachineId) -> Result<(), DaemonError> {
+    let peer = lock(&hub.links).get(&machine).map(|link| link.peer.clone());
+    let peer = peer.ok_or(DaemonError::NoRoom)?;
+    let before = house.own.group().ok_or(DaemonError::NoRoom)?;
+    let alike = Alike::new(&before, hub, &peer)?;
+    let proof = alike.proof(hub.key.id(), "");
+    let asked = PeerAsked::Own(PeerOwn::TakeIn { proof });
     let answer = human::ask(hub, machine, &asked, None).await;
     let answer = answer.map_err(|error| error.or_away(DaemonError::NoRoom))?;
-    let PeerAnswer::Own(PeerOwnAnswer::Come(code)) = answer else {
+    let PeerAnswer::Own(PeerOwnAnswer::Taken { code, proof }) = answer else {
         return Err(EngineError::Internal.into());
     };
+    // Any machine of the room can repeat the mark, and would get this one into its group.
+    if !alike.is_right(machine, &code.0, proof) {
+        return Err(OwnError::OtherPassword.into());
+    }
     let invitation: Invitation = code
         .0
         .parse()
         .map_err(|_| crate::InvitationError::Invalid)?;
-    let before = house.own.group().ok_or(DaemonError::NoRoom)?;
     let name = own_name(house).ok_or(DaemonError::NoRoom)?;
     let come = async |place: Arc<Room>| {
         // The password is known here, and is the one of that group.
@@ -282,6 +288,8 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
             None => Ok(()),
         }
     })?;
+    // From here on, a start of murmur finds the new group and no longer the one of before.
+    login::carry_over(before, after)?;
     if is_unproven {
         guard::mark_unproven(after)?;
     }
@@ -306,29 +314,34 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
         old
     };
     if let Some(old) = old {
-        house.close_own(&old).await?;
+        // First, because murmur can end while the old one closes.
         house.login.save(house)?;
+        house.close_own(&old).await?;
     }
     entered
 }
 
 /// Another machine in a room of this Human asks for a place in the group. Whoever took a
-/// machine has what is needed here, and gets nothing by it that was not on the machine:
-/// the group opens no room.
+/// machine has what is needed here, which is what checks the password. They get nothing by
+/// it that was not on the machine: the group opens no room.
 pub(super) async fn take_in(
     house: &Arc<House>,
     hub: &Hub,
-    machine: MachineId,
-    password: [u8; 32],
+    peer: &Peer,
+    proof: [u8; 32],
 ) -> Result<PeerOwnAnswer, DaemonError> {
     let place = house.own.place()?;
-    let known = place.hub.with(|active| shared(&active.engine))?;
-    let is_same = known.is_some_and(|verifier| mark(&verifier) == password);
+    let alike = Alike::new(&place.hub, hub, peer)?;
     let room = hub.room_id().ok_or(DaemonError::NoRoom)?;
-    if !is_same || super::lost::was_removed(&place.hub, room, machine)? {
+    let is_right = alike.is_right(peer.id, "", proof);
+    if !is_right || super::lost::was_removed(&place.hub, room, peer.id)? {
         return Err(OwnError::OtherPassword.into());
     }
-    come(&place).await
+    let PeerOwnAnswer::Come(code) = come(&place).await? else {
+        return Err(EngineError::Internal.into());
+    };
+    let proof = alike.proof(hub.key.id(), &code.0);
+    Ok(PeerOwnAnswer::Taken { code, proof })
 }
 
 /// An invitation for one more machine of the Human.

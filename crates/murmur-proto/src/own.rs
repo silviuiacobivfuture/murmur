@@ -133,9 +133,10 @@ hides_the_verifier!(PasswordChange Forgotten Ticket);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerOwn {
-    /// In a room: "we have the same password, so take me into your group". Holds the
-    /// mark of it.
-    TakeIn { password: [u8; 32] },
+    /// In a room: "we have the same password, so take me into your group". The proof needs
+    /// what checks the password, and counts for this connection only. The mark in
+    /// `OwnFacts` proves nothing, since every machine of the room hears it.
+    TakeIn { proof: [u8; 32] },
     /// In the group: let me into this room. Needs the password.
     Enter { room: [u8; 16] },
     /// The same later, for a machine that was off then.
@@ -149,6 +150,11 @@ pub enum PeerOwn {
 pub enum PeerOwnAnswer {
     /// The code of an invitation for a machine of the same Human.
     Come(Secret),
+    /// The same for `TakeIn`. Whoever asked goes there only if the proof is right too.
+    Taken {
+        code: Secret,
+        proof: [u8; 32],
+    },
     Done,
 }
 
@@ -182,7 +188,11 @@ pub enum LoginAsk {
     Join {
         through: SocketAddr,
         machine: Label,
+        /// The one of those machines.
         password: Secret,
+        /// The one of this machine, if it has one. The other one replaces it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        current: Option<Secret>,
     },
     /// The rooms of all their machines.
     Rooms,

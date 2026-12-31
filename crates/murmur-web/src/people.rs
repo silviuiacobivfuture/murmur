@@ -46,6 +46,9 @@ pub(crate) struct NameHuman {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RemoveHuman {
     human: Label,
+    /// Each time, as for a machine.
+    #[serde(default)]
+    password: Option<Secret>,
 }
 
 #[derive(Deserialize)]
@@ -70,9 +73,9 @@ impl From<NameHuman> for Request {
     }
 }
 
-impl From<RemoveHuman> for Request {
-    fn from(RemoveHuman { human }: RemoveHuman) -> Self {
-        Self::RemoveHuman { human }
+impl From<RemoveHuman> for (Request, Option<Secret>) {
+    fn from(RemoveHuman { human, password }: RemoveHuman) -> Self {
+        (Request::RemoveHuman { human }, password)
     }
 }
 

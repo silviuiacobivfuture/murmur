@@ -12,6 +12,7 @@ use crate::{
     kit::{self, Row, row},
     look, people,
     prefs::Layout,
+    text::one_line,
     theme::{self, Tone},
     views::all_rooms,
     whose::Named,
@@ -27,6 +28,8 @@ pub enum Found {
     Machine(Label),
     /// Something to do.
     Deed(&'static Deed),
+    /// Looks for these words in everything.
+    Words(String),
     /// murmur finds out who gets it.
     Router,
     /// The layout that is not open now.
@@ -75,6 +78,12 @@ pub fn line(
             let about = format!("Machine, {state}");
             (glyph, Tone::Plain, name.to_string(), about)
         }
+        Found::Words(words) => (
+            icons::MAGNIFYING_GLASS,
+            Tone::Accent,
+            format!("Look for “{}”", one_line(words, 40)),
+            "In messages, tasks and files".into(),
+        ),
         Found::Deed(deed) => (deed.icon, Tone::Accent, deed.name.to_owned(), String::new()),
         Found::Clipboard => (
             icons::CLIPBOARD_TEXT,
@@ -135,7 +144,7 @@ pub fn line(
         let after = after.size().x + ui.spacing().item_spacing.x;
         let width = match target {
             // Its name says more than what is said about it.
-            Found::Router | Found::Deed(_) => ui.available_width(),
+            Found::Router | Found::Deed(_) | Found::Words(_) => ui.available_width(),
             _ => (ui.available_width() - after).max(0.0),
         };
         ui.scope(|ui| {

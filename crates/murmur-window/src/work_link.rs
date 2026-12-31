@@ -20,7 +20,8 @@ type Place = Arc<Mutex<Option<Client>>>;
 
 pub struct WorkLink {
     target: Arc<Target>,
-    /// For what waits, and for what is answered at once.
+    /// For what waits, for news or for a slow machine, and for what is answered at
+    /// once.
     waiting: Place,
     reading: Place,
     /// Whether somebody looks at the work of an agent.
@@ -59,7 +60,7 @@ impl WorkLink {
 
     pub async fn ask(&self, request: &Request) -> Result<Reply, ClientError> {
         let mut turn = self.turn.subscribe();
-        let place = if waits(request) {
+        let place = if waits(request) || matches!(request, Request::Control(_)) {
             &self.waiting
         } else {
             &self.reading
@@ -92,17 +93,20 @@ impl WorkLink {
     }
 
     /// Makes both connections in the background. Whoever asks waits for them.
+    /// One after the other: the daemon counts each proof of the PIN as an attempt
+    /// until it is checked, and refuses the right PIN after a few at once.
     pub async fn unlock(&self, pin: &Secret) {
         self.lock();
         let began = *self.turn.borrow();
-        for place in [&self.waiting, &self.reading] {
-            let mut kept = place.clone().lock_owned().await;
-            let (target, pin, turn) = (self.target.clone(), pin.clone(), self.turn.subscribe());
-            tokio::spawn(async move {
+        let first = self.waiting.clone().lock_owned().await;
+        let second = self.reading.clone().lock_owned().await;
+        let (target, pin, turn) = (self.target.clone(), pin.clone(), self.turn.subscribe());
+        tokio::spawn(async move {
+            for mut kept in [first, second] {
                 let client = target.unlocked(&pin).await.ok();
                 *kept = client.filter(|_| *turn.borrow() == began);
-            });
-        }
+            }
+        });
     }
 
     /// Closes the connections. What still runs on them ends.

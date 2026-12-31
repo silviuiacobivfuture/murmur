@@ -2,18 +2,22 @@
 
 use std::{net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Label, MachineId, Popups, Resolved, Sound, Timestamp, Verdict};
+use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
-    Event, Facts, Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted,
-    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reason, Release, RemovedTalk,
-    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SoundReply, SshAccess, SshInfo,
-    StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice,
-    Versions, Visit, WaitingChange, WorkPage, room::is_false,
+    Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
+    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, Past, PasteInfo, Pasted,
+    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, Reason, Release,
+    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SoundReply, SshAccess,
+    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
+    Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
 };
+
+mod activity;
+
+pub use activity::Activity;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -155,9 +159,13 @@ pub enum Reply {
     Ssh(SshInfo),
     SshAccess(SshAccess),
     Ran(Ran),
+    Terminal(TerminalReply),
     Control(ControlReply),
     /// Answers `Local`.
     Local(LocalReply),
+    /// Answer `Find`.
+    Found(Findings),
+    Past(Past),
     /// Answers `Login`.
     Login(LoginReply),
     Sounds(SoundReply),
@@ -263,6 +271,10 @@ pub struct Status {
     /// For the list of what a new room still needs, see `Guide`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<GuideFacts>,
+    /// Whether the Human's phones can open the page now. `None` if the page is off,
+    /// if there is no tailnet, or from an older version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
     /// About the password and the machines of the Human. `None` from an older version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login: Option<LoginInfo>,
@@ -274,38 +286,6 @@ fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
 
 fn is_default(settings: &RoomSettings) -> bool {
     *settings == RoomSettings::default()
-}
-
-/// Something a screen may want to react to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "activity", rename_all = "snake_case")]
-// These are sent at once and never stored in bulk, so their size is no concern.
-#[allow(clippy::large_enum_variant)]
-pub enum Activity {
-    /// Request `Status` again.
-    StatusChanged,
-    /// Request `History` again.
-    HistoryChanged,
-    /// A message on any machine needs an answer.
-    ApprovalNeeded(Item),
-    Moved(Transfer),
-    /// The Human wants the interrupted paste to continue.
-    ContinuePaste,
-    /// The Human wants a terminal here that connects to this machine.
-    OpenSsh {
-        machine: Label,
-    },
-    /// A background task failed.
-    Problem(Failure),
-    /// The page with this name plays a sound, and says so with `SoundAsk::Played`. Only for
-    /// clients that read 4.
-    Sound {
-        place: String,
-        id: u64,
-        sound: Sound,
-        /// A little quieter than usual.
-        quiet: bool,
-    },
 }
 
 /// A room on another machine that can be joined.

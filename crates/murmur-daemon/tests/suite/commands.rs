@@ -81,6 +81,7 @@ async fn murmur(machine: &Machine, by: By<'_>, line: &str) -> (u8, String) {
         folder: machine.folder.path().to_owned(),
         data: machine.folder.path().join("cli"),
         inside_claude: matches!(by, By::Agent),
+        typed_in: None,
         ..Env::real()
     };
     let args = ["murmur"].into_iter().chain(line.split(' '));

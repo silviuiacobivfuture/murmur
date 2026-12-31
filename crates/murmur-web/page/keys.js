@@ -29,6 +29,8 @@ const turnView = (by) => {
 const HERE = 'Here';
 const EVERYWHERE = 'Everywhere';
 const WRITING = 'While you write';
+// The row of the task itself takes these.
+const isOnWay = () => state.view === 'Tasks' && Boolean(board.project) && board.part === 'way';
 const KEYS = [
   [HERE, 'j arrowdown', 'Next in the list', null, (event) => stepItem(1, event)],
   [HERE, 'k arrowup', 'The one before', null, (event) => stepItem(-1, event)],
@@ -43,6 +45,9 @@ const KEYS = [
   [HERE, 'y', 'Copy it', inTalk, () => onMarked('copy')],
   [HERE, 'e', 'Change it, while it waits or after it failed', inTalk, () => onMarked('edit')],
   [HERE, 'm', 'More for it', inTalk, () => onMarked('more')],
+  [HERE, 'm', 'Move the marked task', isOnWay],
+  [HERE, 'alt+arrowright', 'Move it to the next stage', isOnWay],
+  [HERE, 'alt+arrowleft', 'Move it back', isOnWay],
   [HERE, 'f', 'Search in this conversation', inTalk, () => Boolean(chat.made) && chat.made.openFind()],
   [HERE, 'g', 'To the newest message', inTalk, () => Boolean(chat.made) && chat.made.toNewest()],
   [HERE, 'v', 'Its work, or its messages', () => (state.view === 'Home' ? blocking().length > 0 : withAgent() && !isGroup(withAgent())), () => changeSide()],

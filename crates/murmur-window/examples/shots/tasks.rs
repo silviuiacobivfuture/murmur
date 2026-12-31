@@ -1,6 +1,9 @@
 //! Tasks, Plane, different versions and the notice of a new one, at the widths
 //! of a phone, a tablet and a computer, for a comparison with the page.
 
+#[path = "way.rs"]
+pub mod way;
+
 use eframe::egui::{self, Key};
 
 use super::{

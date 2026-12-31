@@ -379,6 +379,9 @@ pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
             }
         });
     });
+    if plane.is_some() {
+        super::plane_now::checks(app, ui);
+    }
     kit::note(
         ui,
         match plane {

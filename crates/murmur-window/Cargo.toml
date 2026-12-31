@@ -2,6 +2,7 @@
 name = "murmur-window"
 description = "The murmur window, for every desktop."
 version.workspace = true
+repository.workspace = true
 license-file.workspace = true
 publish = false
 edition.workspace = true

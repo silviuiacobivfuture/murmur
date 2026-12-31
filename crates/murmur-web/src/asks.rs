@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply,
-    Request, RoomAsk, RouteAsk, Sender, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, PlaneAsk,
+    Reply, Request, RoomAsk, RouteAsk, Sender, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk,
     UpdateAsk,
 };
 use serde::de::DeserializeOwned;
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 14] = [
+pub(crate) const GROUPS: [&str; 15] = [
     "room",
     "change",
     "task",
@@ -45,6 +45,7 @@ pub(crate) const GROUPS: [&str; 14] = [
     "ssh",
     "subagents",
     "sounds",
+    "find",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -110,6 +111,7 @@ pub(crate) async fn handle(
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
+        "find" => read::<FindAsk>(body, Request::Find),
         _ => Err(WebError::NotOffered),
     }?;
     // The page cannot say that it is another device.
@@ -124,6 +126,11 @@ pub(crate) async fn handle(
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        // It waits for what the program says, so it must hold up nothing else. The ID is
+        // enough for it, which only a page with the PIN gets.
+        Request::Ssh(SshAsk::Terminal { act, .. }) if !act.needs_pin() => {
+            daemon.ask_within(&request, AFAR).await?
+        }
         // The other machine may need time, for example to test its hotkeys.
         Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
             owners.ask_within(daemon, &request, AFAR).await?
@@ -158,8 +165,11 @@ pub(crate) async fn handle(
         | Reply::Control(_)
         | Reply::Start(_)
         | Reply::Ssh(_)
+        | Reply::Router { .. }
         | Reply::Sounds(_)
-        | Reply::Router { .. }) => json(&reply),
+        | Reply::Terminal(_)
+        | Reply::Found(_)
+        | Reply::Past(_)) => json(&reply),
         _ => Err(unexpected()),
     }
 }

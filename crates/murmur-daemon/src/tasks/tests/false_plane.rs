@@ -65,6 +65,11 @@ impl FalsePlane {
         }
     }
 
+    /// Nobody can reach it until `again`.
+    pub(super) fn is_gone(&self) {
+        self.running.abort();
+    }
+
     /// It does not take the next thing that is done to a task.
     pub(super) fn refuse(&self, why: &str) {
         *self.refuses.lock().unwrap() = Some(why.into());
@@ -174,6 +179,7 @@ fn round(
             entry,
             task,
             refused,
+            key: None,
         };
         hubs[0].update(|engine| engine.act_alone(Author::Somebody, done, vec![], now()))?;
     }

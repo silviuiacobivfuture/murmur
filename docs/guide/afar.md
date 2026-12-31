@@ -50,10 +50,14 @@ password too.
 If the machine has other rooms with a PIN, allow it in each of them within 10 minutes. On that
 machine, run the command once for each room, with `--room` and its name.
 
-In the window or on the page, open Machines. In the menu of a machine, choose **Allow other machines
-here**. There you can leave out a part, or say yes for all of your machines at once.
+In the window or on the page, open Machines, then a machine. In its menu at the top, choose **Allow
+other machines here**. There you can leave out a part, or say yes for all of your machines at once.
 
-You can also set each part alone:
+When it is time to decide for a machine, Home and Machines ask you there once. "Not now" ends the
+question.
+
+You can also set each part alone. On the screens, open the machine and go to "Settings". In the
+terminal:
 
 ```
 murmur machines allow-control on --on desk
@@ -72,7 +76,17 @@ murmur room list --on desk
 
 The first command shows all settings in one list. To look needs the PIN, but not the yes from above.
 
+In the window or on the page, open the machine and go to "Settings".
+
 ## Change a machine
+
+On the screens, "Settings" of a machine has almost all of these. To move an agent to another room, drag
+it on Home. For the rest, use the terminal:
+
+- to add Claude sessions that are there
+- to take an invitation there
+- to give the key of Plane to that machine.
+
 
 | Command | What it does on `desk` |
 |---|---|
@@ -137,8 +151,8 @@ murmur machines waiting
 murmur machines waiting --take-back 3f9c2a7b
 ```
 
-The first command shows what waits. The second one forgets a change. Home shows moves that wait, with
-"Take back". The PIN is never on the disk.
+The first command shows what waits. The second one forgets a change. The settings of the machine
+and Home show what waits too, with "Take back". The PIN is never on the disk.
 If murmur starts again before the machine is back, run the command for the change once more.
 
 ## What works for all machines without this

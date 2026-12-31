@@ -124,6 +124,7 @@ fn what_plane_refused_hides_no_text_that_waits_for_a_yes() {
             entry,
             task: None,
             refused,
+            key: None,
         };
         engine
             .act_alone(Author::Somebody, act, vec![], 1_000)

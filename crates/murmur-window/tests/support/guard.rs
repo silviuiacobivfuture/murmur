@@ -3,7 +3,7 @@
 use murmur_core::Policy;
 use murmur_proto::{
     ChangeAsk, ControlAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk,
-    Secret, Sender, SoundAsk, StartAsk, TaskAsk, UpdateAsk,
+    Secret, Sender, SoundAsk, SshAsk, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// The murmur password. Without one nobody has to log in.
@@ -85,7 +85,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::Subagents(_)
             | Request::Work(_)
             | Request::Block(_)
-            | Request::Machine(_)
+            | Request::Ssh(SshAsk::Allow { .. } | SshAsk::Window { .. })
             | Request::Change(ChangeAsk::Answer { allow: true, .. })
             | Request::CreateRoom { .. }
             | Request::Leave

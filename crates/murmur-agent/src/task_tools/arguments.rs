@@ -156,7 +156,7 @@ pub(crate) struct TaskMoveArguments {
     /// Only for finished: how you checked it yourself, and what the reviewer should look at. No paths and no agent@machine, since this is in Plane too: send those to the reviewer with `send`, before you finish
     #[serde(default)]
     pub(super) checked: String,
-    /// Only for accept: one entry for each point of "done when", in their order. What you did yourself, as somebody who needs the result, and what you saw. Everybody can read it in Plane, so no paths and no code
+    /// Only for accept: one entry for each point of "done when", in their order, with 20 to 350 characters. What you did yourself, as somebody who needs the result, and what you saw. Everybody can read it in Plane, so no paths and no code
     #[serde(default)]
     pub(super) tried: Vec<String>,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here

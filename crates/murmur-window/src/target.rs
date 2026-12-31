@@ -117,6 +117,17 @@ impl Target {
         Ok(client)
     }
 
+    /// After somebody chose the first password here, or brought one along. That alone logs
+    /// nobody in. True if the window was not logged in before, and is now.
+    pub async fn chosen(&self, password: &Secret) -> bool {
+        let shown = self.send(&Request::Login(LoginAsk::Show)).await;
+        let Ok(Reply::Login(LoginReply::State(info))) = shown else {
+            return false;
+        };
+        // In a room of somebody else, it can be that of the room. Then the window asks.
+        info.has_password && !info.logged_in && self.log_in(password).await.is_ok()
+    }
+
     /// A connection on which the PIN was given.
     pub async fn unlocked(&self, pin: &Secret) -> Result<Client, ClientError> {
         let mut client = self.connect().await?;

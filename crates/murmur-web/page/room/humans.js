@@ -9,9 +9,9 @@ function humanSettings({ humans, invitations, pin_set: pinSet }) {
     humans.map((human, index) => humanLine(human, isOwner, index)),
     invitations.map((invitation, index) => invitationLine(invitation, index)),
     isOwner
-      ? [line(button('Invite somebody', () => openWithPin(inviteHuman(own && own.name)), { icon: 'USER_PLUS', blocked: blocked() })),
+      ? [line(button('Invite somebody', () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman(own && own.name))), { icon: 'USER_PLUS', blocked: blocked() })),
         note('They take part with their own machines and agents and decide about those themselves. To add a machine of your own, run `murmur setup` on it.')]
-      : [line(button('Invite another machine of yours', () => openWithPin(inviteMachine()), { icon: 'USER_PLUS', blocked: blocked() || noPin })),
+      : [line(button('Invite another machine of yours', () => withScript(sheets, ({ inviteMachine }) => openWithPin(inviteMachine())), { icon: 'USER_PLUS', blocked: blocked() || noPin })),
         note('Your machines in this room follow you alone. Inviting one needs your PIN, so that no agent can do it in your name.')]);
 }
 
@@ -39,6 +39,6 @@ function invitationLine({ human, expires }, index) {
     button('Cancel', cancel, { blocked: blocked(), 'aria-label': `Cancel the invitation for ${whom}` }));
 }
 
-const removeHuman = (human) => askFirst(`Remove ${human} from the room?`,
+const removeHuman = (human) => askWithPassword(`Remove ${human} from the room?`,
   `All machines of ${human} leave the room. They keep what they already received, and need a new invitation to come back.`,
   'Remove from room', { kind: 'exclude', human, path: 'exclude', body: { human } });

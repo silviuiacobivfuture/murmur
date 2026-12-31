@@ -69,7 +69,7 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // The map waits for its style, which nobody loads here.
 const WAITS = /^await [^]*?^\}\);$/m;
-for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'agents', 'map', 'sounds']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'sounds']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });
@@ -79,7 +79,7 @@ await settled();
 await run('loadInbox()');
 
 const SCREENS = {
-  home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", machines: "openView('Machines')", settings: "openView('Settings')",
+  home: "openView('Home')", rooms: "openView('Rooms')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", machines: "openView('Machines')", machine: "openMachine('laptop')", settings: "openView('Settings')",
 };
 run("for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name', 'what']) openedParts.add(`room ${id}`)");
 const draw = () => run("h('div', null, currentView())").text;

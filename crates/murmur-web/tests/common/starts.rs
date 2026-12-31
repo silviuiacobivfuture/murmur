@@ -1,8 +1,6 @@
 //! Starting agents on machines as a daemon answers about them. Also used
 //! by the tests of the window, so that both show the same.
 
-#[path = "permits.rs"]
-mod permits;
 #[path = "sounds.rs"]
 pub mod sounds;
 #[path = "subagents.rs"]
@@ -21,6 +19,8 @@ use murmur_proto::{
     Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList, StartPlace,
     StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
+
+use super::permits;
 
 pub const PIN: &str = "1234";
 pub const MINUTE: u64 = 60_000;
@@ -53,7 +53,8 @@ pub struct Starting {
     pub password: bool,
     pub sounds: sounds::Sounds,
     begun: u32,
-    open: permits::Open,
+    /// What the Human allowed, and what the machines say about themselves.
+    pub open: permits::Open,
 }
 
 impl Starting {
@@ -181,6 +182,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
         }
         Request::Control(ask) => return control(starting, status, ask),
         Request::Sounds(ask) => return starting.sounds.answer(status, ask),
+        Request::Ssh(ask) => return permits::ssh(&mut starting.open, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
     };
@@ -277,7 +279,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
                     failure: None,
                 },
                 Request::EnableAgent { .. } | Request::Sounds(_) => Reply::Done,
-                _ => return Reply::Control(ControlReply::Warns { lines: vec![] }),
+                _ => return permits::answer(&mut starting.open, status, ask),
             };
             Reply::Control(ControlReply::Done {
                 answer: Box::new(answer),

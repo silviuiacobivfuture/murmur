@@ -358,6 +358,18 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_can_be_off_and_changes_no_other() {
+        for kind in SoundKind::ALL {
+            let mut settings = SoundSettings::default();
+            settings.change(SoundChange::Kind { kind, sound: None });
+            for other in SoundKind::ALL {
+                let expected = other.usual().filter(|_| other != kind);
+                assert_eq!(settings.of(other), expected, "{kind:?} {other:?}");
+            }
+        }
+    }
+
+    #[test]
     fn off_comes_before_a_pause_and_that_before_the_night() {
         let mut settings = SoundSettings {
             quiet: QuietHours::parse("22-7"),

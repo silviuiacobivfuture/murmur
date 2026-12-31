@@ -65,7 +65,7 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
 | **Messages** | Your conversations with agents and groups |
 | **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
-| **Machines** | The computers of the room: their agents, names, versions and policies. The three dots at a machine have "Rename" and "Remove from the room" |
+| **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | What counts for this window, page or computer |
 
@@ -93,6 +93,8 @@ tree with a number shows how many subagents work now.
 - **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
   are behind one line for each machine. Press it to see them.
 - **On a phone,** the map is a list.
+- **When something waits for you,** it is above the map. "Go to the map" at the top of Home then
+  brings you to it.
 - **Other rooms** are below. Each shows how many of its agents work, wait or are offline. Press one
   to open it.
 
@@ -125,7 +127,28 @@ Enter. It finds:
 - actions, for example "New room", "Join a room", "Pair a phone", "Look for new versions" or
   "Use the light theme".
 
+If the word is not a name, choose "Look for" at the end of the list. See the next part.
+
 An action shows its key, if it has one. The search shows only the actions that you can do now.
+
+## Search in everything, and see what was decided
+
+Press Alt+F, or choose "Search messages, tasks and files" with Ctrl+K. Type two letters or more.
+murmur looks in the room that you see: in agents, tasks, messages, texts of the clipboard and names of
+files. All of your words must be in the text, in any order.
+
+- Press a message to open its conversation at that place.
+- Press the arrow beside a file to save it.
+- "Look further back" goes on with older messages.
+
+"What was decided" shows what somebody allowed, answered or changed, with the newest first. Each line
+says who did it, when, on which machine and why. You can choose "Decisions", "Tasks", "Agents" or
+"Room". If a decision came without the PIN, the line says that a program could have made it.
+
+## Help
+
+Press F1 or `?`. The help has the pages of this guide, with the one for the open view first. Below them
+are the keys that you can use at that place.
 
 ## Your agents
 
@@ -175,6 +198,28 @@ Open one to see all that it did, and to write to it:
 - **It works:** it gets your message after its next tool.
 - **It ended:** the message goes through its agent, which can wake it.
 
+## One machine
+
+Open a machine to see six parts. The room needs a PIN on the page, and for each machine that is not
+the one of the window.
+
+- **Load:** a gauge for each value: processor, memory, disk, network, heat and more. Choose a gauge to
+  see its graph, for the last minutes or for the last day. Put the pointer or a finger on the graph to
+  read a value. With the keyboard, use the arrow keys.
+- **Disk:** press "Scan the disk with your files" to see what fills a disk. The largest folders have
+  the largest areas. Press one to go into it. murmur shows also what it could not read. It never
+  deletes a file.
+- **Agents and programs:** what each agent uses, and the largest programs.
+- **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
+- **What it is:** its system, processor, memory, graphics card and disks.
+- **Settings:** its policy and version, when it warns, and all that you can set from another machine.
+  See `murmur docs afar`.
+
+If a system does not give a value, murmur says so. It never shows a zero in place of it.
+
+murmur asks a machine for these values only while you look. Nobody but you sees them: for a machine of
+another Human, you see only its name, its state and its agents.
+
 ## Without the mouse
 
 You can do everything with the keyboard. The keys are the same in the window and on the page. Press
@@ -200,6 +245,8 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `/` | search here. Ctrl+K finds places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
 | `m` | move the marked or open agent to another room |
+| `m`, Alt+Right, Alt+Left | on a task in the way of work: open its menu, move it on, move it back |
+| Alt+F | search messages, tasks and files |
 | `s` | choose a room, or open "Rooms" if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
@@ -272,7 +319,8 @@ several agents at the same time.
 - To open it, choose the layout in Settings, or type "layout" in the search with Ctrl+K. On the
   page, `/herdr` opens it too.
 - To see all keys, press Ctrl+B and then `?`. You can also use the menus.
-- To go back, press Ctrl+B and then `q`. Or choose "detach: back to murmur" in the menu.
+- To go back to the usual layout, press "× exit" at the top right. It is always there, on a phone
+  too. With the keys, press Ctrl+B and then `q`.
 
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.
@@ -294,6 +342,12 @@ murmur web pair
 
 murmur waits, and tells you when the phone arrives or what stops it. The code works once, for five
 minutes.
+
+Before you scan, murmur tells you if the phone can come. It reads from the tailnet which of your
+phones are connected. If yours is not, it says "is not connected to your tailnet": open the
+Tailscale app on the phone and switch it on. The line changes by itself when the phone is there.
+The window and the page show the same above the code, and in the settings below "Web page".
+If the page stays blank on the phone, see `murmur docs trouble`.
 
 ### When the machine of the page is off
 

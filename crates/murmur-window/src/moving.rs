@@ -120,7 +120,10 @@ impl App {
     /// Whether the pointer carries something now.
     pub(crate) fn is_dragging(&self) -> bool {
         let held = self.moving.held.as_ref();
-        self.drag.active || held.is_some_and(|held| held.is_lifted)
+        let task = self.board.lifted.as_ref();
+        self.drag.active
+            || held.is_some_and(|held| held.is_lifted)
+            || task.is_some_and(|task| task.is_up())
     }
 
     /// Follows the pointer before the view is drawn, with what the last frame showed.
@@ -131,7 +134,7 @@ impl App {
             self.moving.menu = None;
         } else {
             self.take_press(ctx);
-            self.follow(ctx);
+            self.follow_move(ctx);
         }
     }
 
@@ -169,7 +172,7 @@ impl App {
         });
     }
 
-    fn follow(&mut self, ctx: &Context) {
+    fn follow_move(&mut self, ctx: &Context) {
         let Some(held) = &mut self.moving.held else {
             return;
         };

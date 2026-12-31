@@ -12,6 +12,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/room/room.js"),
     include_str!("../page/room/texts.js"),
     include_str!("../page/room/agent.js"),
+    include_str!("../page/room/leading.js"),
     include_str!("../page/room/start.js"),
 );
 
@@ -23,7 +24,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 33_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 37_000, "{} bytes", SERVED.len());
     }
 
     #[test]

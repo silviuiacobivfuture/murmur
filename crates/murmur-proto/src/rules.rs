@@ -104,6 +104,7 @@ impl Request {
             | Self::Storage
             | Self::SetFastSending { .. }
             | Self::History { .. }
+            | Self::Find(_)
             | Self::Handover { .. }
             | Self::OpenDialog { .. }
             | Self::DialogDone { .. }

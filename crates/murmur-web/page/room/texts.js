@@ -117,21 +117,18 @@ function projectsPart() {
   ];
 }
 
-function projectCard({ id, key, name }) {
+function projectCard({ id, key, name, ...project }) {
   const open = openTasks().filter(({ project }) => project === key);
   const states = ['review', 'in_work', 'to_do', 'later'].map((how) => [taskState(how)[1], open.filter((task) => task.state === how).length]).filter(([, count]) => count);
   const stuck = open.filter((task) => ['yours', 'stuck'].includes(groupOf(task))).slice(0, MAX_STUCK);
   const { address: to, workspace } = plane();
-  const show = () => {
-    Object.assign(tasksHere(), { project: key, group: '' });
-    openView('Tasks');
-  };
   return block({ key: `project ${id}`, 'aria-label': `${key} · ${oneLine(name, 60)}` },
     h('div', { key: 'title', class: 'line wraps' }, grow(word(`${key} · ${oneLine(name, 60)}`, 'strong')), outside('Open in Plane', planePage(to, `${workspace}/projects/${id}/issues`))),
     note(`Agents: ${inGroup(groupOfKey(key)).map((who) => nameIn(who)).join(', ') || 'none'}`),
     note(states.map(([how, count]) => `${how} ${count}`).join(' · ') || 'No open tasks'),
     stuck.length > 0 && h('div', { key: 'stuck', class: 'rows stuck' }, stuck.map((task) => taskLine(task))),
-    open.length > 0 && line(button('Show its tasks', show, { 'aria-label': `Show the tasks of ${key}` })));
+    note(`Checks: ${levelName(project)}`),
+    line(button('Way of work', () => showProject(key), { 'aria-label': `Show the way of work of ${key}` }), button('Checks', () => showProject(key, 'checks'), { 'aria-label': `Change the checks of ${key}` })));
 }
 
 Object.assign(CARD_TEXTS, {

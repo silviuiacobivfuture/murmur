@@ -199,7 +199,8 @@ fn machines(app: &mut App, ui: &mut Ui, state: &SoundState) {
             if !can_hear {
                 return (None, false);
             }
-            let button = Button::new("Play").named(&format!("Play a sound on {}", one.name));
+            let named = format!("Play a sound on {}", one.name);
+            let button = Button::new("Play").named(&named);
             let blocked = match volume {
                 0 => Some("The volume is 0"),
                 _ => app.model.blocked(),
@@ -333,7 +334,7 @@ fn quiet(app: &mut App, ui: &mut Ui, state: &SoundState) {
     let Some(QuietHours { from, to }) = hours else {
         return;
     };
-    let mut pick = |ui: &mut Ui, id: &str, now: u16, other: u16| {
+    let pick = |ui: &mut Ui, id: &str, now: u16, other: u16| {
         let free: Vec<u16> = (0..24)
             .map(|hour| hour * 60)
             .filter(|at| *at != other)

@@ -6,9 +6,11 @@
 
 mod access;
 mod authorized;
+mod pty;
 mod run;
 mod server;
 mod shell;
+mod terminal;
 
 use std::{
     net::IpAddr,
@@ -17,19 +19,24 @@ use std::{
     time::Duration,
 };
 
-use murmur_core::{Diagnostic, Label, MachineId, command_problem};
+use murmur_core::{Diagnostic, Label, MachineId};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{
-    Activity, Area, Change, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
-    PeerSshReply, PeerWork, PeerWorkReply, ProofProblem, RUN_WAIT_MILLIS, Ran, Refused, Reply,
-    SshAsk, SshInfo, SshProblem, WorkAnswer, WorkRefusal,
+    Activity, Area, Change, EntryId, Knows, PeerAnswer, PeerAsked, PeerSsh, PeerSshReply, PeerWork,
+    PeerWorkReply, RUN_WAIT_MILLIS, Ran, Reply, SshAsk, SshInfo, SshProblem, WorkAnswer,
+    WorkRefusal,
 };
 use tokio::time::{Instant, timeout_at};
 
-pub(crate) use self::access::{allow, forbid};
+#[cfg(unix)]
+pub use self::pty::enter;
 use self::server::Place;
+pub(crate) use self::{
+    access::{allow, forbid},
+    run::{announce, complete},
+};
 use crate::{
-    DaemonError, Network, WorkError, changes,
+    Config, DaemonError, Network, WorkError,
     clients::By,
     house::House,
     hub::{Hub, lock},
@@ -37,12 +44,17 @@ use crate::{
     work::remote::{self, Silence},
 };
 
+/// The command of murmur that starts the shell of a terminal, see `enter`. Nobody types
+/// it.
+pub const TERMINAL_HELPER: &str = "terminal-shell";
+
 /// In `Fleet`, since other machines ask without a `House`.
 #[derive(Default)]
 pub(crate) struct State {
     place: Mutex<Option<Place>>,
     keys: Arc<access::Keys>,
     runs: run::Runs,
+    terminals: terminal::Terminals,
 }
 
 impl State {
@@ -61,6 +73,12 @@ impl State {
         self.clean();
     }
 
+    /// Which program begins a terminal, and how long one waits for a page that is away.
+    pub(crate) fn offer_terminals(&self, config: &Config) {
+        let away = config.timing.terminal_away;
+        self.terminals.set(config.terminal.clone(), away);
+    }
+
     fn place(&self) -> Option<Place> {
         lock(&self.place).clone()
     }
@@ -75,6 +93,7 @@ impl State {
     /// The daemon ends. Connections that are there already go on.
     pub(crate) fn close(&self) {
         self.runs.close();
+        self.terminals.close();
         self.clean();
     }
 }
@@ -225,6 +244,14 @@ pub(crate) async fn handle(
             }
             place.done(hub, PeerSsh::Window { machine }).await
         }
+        SshAsk::Terminal { machine, act } => {
+            if !by.is_page {
+                return Err(SshProblem::NotThePage.into());
+            }
+            let there = find(hub, &machine)?;
+            let reply = terminal::show(hub, &there, act, by).await?;
+            Ok(Reply::Terminal(reply))
+        }
     }
 }
 
@@ -276,80 +303,12 @@ pub(crate) async fn carry_out(
             find(hub, &machine)?;
             open_window(hub, machine)?;
         }
+        PeerSsh::Terminal(act) => {
+            let reply = terminal::carry_out(hub, peer.id, act, shown).await?;
+            return Ok(PeerSshReply::Terminal(reply));
+        }
     }
     Ok(PeerSshReply::Done)
-}
-
-/// Adds to a wish what only the other machine knows, before the Human is asked. Every
-/// other change stays as it is.
-pub(crate) async fn complete(hub: &Hub, change: NamedChange) -> Result<NamedChange, DaemonError> {
-    let Change::Run {
-        machine,
-        command,
-        folder,
-        ..
-    } = change
-    else {
-        return Ok(change);
-    };
-    let texts = [Some(&command), folder.as_ref()];
-    if let Some(why) = texts
-        .into_iter()
-        .flatten()
-        .find_map(|text| command_problem(text))
-    {
-        return Err(SshProblem::Command(why.into()).into());
-    }
-    let info = find(hub, &machine)?.look(hub).await?;
-    let name = machine.to_string();
-    if !info.allowed {
-        return Err(SshProblem::NotAllowed(name).into());
-    }
-    if info.is_paused {
-        return Err(ProofProblem::Paused(name).into());
-    }
-    Ok(Change::Run {
-        machine,
-        command,
-        folder,
-        user: info.user,
-    })
-}
-
-/// Before the Human's yes is written down: the machine that is to run the command
-/// checks the PIN and waits for that yes. Nothing happens for any other change.
-pub(crate) async fn announce(
-    hub: &Arc<Hub>,
-    by: &By,
-    id: EntryId,
-    seen: &str,
-) -> Result<(), DaemonError> {
-    let found = hub.with(|active| {
-        let engine = &active.engine;
-        let Ok(change) = engine.change_asked(id) else {
-            // `changes` says why.
-            return Ok(None);
-        };
-        let Change::Run { machine, .. } = &change else {
-            return Ok(None);
-        };
-        let outcome = engine.preview(&change)?;
-        changes::check_yes(engine, by, &outcome)?;
-        if outcome.seen != seen {
-            return Err(Refused::ChangeOutdated.into());
-        }
-        Ok::<_, DaemonError>(Some((*machine, change.clone())))
-    })?;
-    let Some((machine, change)) = found else {
-        return Ok(());
-    };
-    let name = hub.machine_name(machine).ok_or(DaemonError::NoRoom)?;
-    let there = There { id: machine, name };
-    if there.is_here(hub) {
-        return run::prepare(hub, (id, change), Shown::Here(by)).await;
-    }
-    let ask = PeerSsh::Run { id, change };
-    there.prove(hub, ask, by).await.map(|_| ())
 }
 
 /// What came of a command that an agent of this machine asked for.

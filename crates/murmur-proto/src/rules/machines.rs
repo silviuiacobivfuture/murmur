@@ -11,6 +11,8 @@ impl SshAsk {
             Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => LOGIN.refused(),
+            // Later steps have the ID that the page got for the login.
+            Self::Terminal { act, .. } => rule(act.needs()).refused(),
         }
     }
 }

@@ -38,6 +38,8 @@ pub struct Timing {
     pub task_news: Duration,
     /// Between two looks for a new version of murmur.
     pub news: Duration,
+    /// How long the page may be away before its terminals end.
+    pub terminal_away: Duration,
     /// A PIN counts in a terminal or window for this long without use.
     pub pin_kept: Duration,
     /// A new password by somebody who forgot the old one waits this long.
@@ -101,6 +103,7 @@ impl Default for Timing {
             silent: Duration::from_millis(murmur_engine::SILENT_MILLIS),
             task_news: Duration::from_secs(120),
             news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
+            terminal_away: Duration::from_secs(60),
             pin_kept: Duration::from_secs(600),
             forgotten: Duration::from_millis(murmur_proto::FORGOTTEN_MILLIS),
             plane: PlaneTiming::USUAL,

@@ -72,10 +72,10 @@ const GUIDE_DOES = {
   roles: () => openWithPin(membersEdit()),
   passing: (word) => approveIn(word === 'Use Auto' ? 'auto' : 'ask'),
   talk: () => (state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'))),
-  phone: () => (state.status.web ? pairPhone() : openView('Settings')),
+  phone: () => (state.status.web ? withScript(sheets, ({ pairPhone }) => pairPhone()) : openView('Settings')),
   pin: () => openOverlay(pinPrompt('set')),
   tasks: () => openView('Plane'),
-  colleague: () => openWithPin(inviteHuman((state.status.humans.find((human) => human.is_you) || {}).name)),
+  colleague: () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman((state.status.humans.find((human) => human.is_you) || {}).name))),
 };
 
 function guideButtons({ step, mark, action, other, lines }) {

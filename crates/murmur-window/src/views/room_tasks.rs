@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     app::{App, View},
-    board::{Group, Listed},
+    board::{Group, Part},
     kit::{self, Button, Select},
     setup,
     text::one_line,
@@ -235,14 +235,19 @@ fn project(
         if more > 0 {
             kit::note(ui, format!("And {more} more that do not go on"));
         }
-        if !open.is_empty() {
-            let name = format!("Show the tasks of {}", project.key);
-            let show = Button::new("Show its tasks").named(&name);
-            if kit::controls(ui, |ui| ui.add(show)).clicked() {
-                app.board.listed = Listed::Open;
-                app.board.project = Some(project.key.clone());
-                app.go(View::Tasks);
+        kit::note(ui, format!("Checks: {}", project.level.preset.word()));
+        let way = format!("Show the way of work of {}", project.key);
+        let checks = format!("Change the checks of {}", project.key);
+        let buttons = [
+            ("Way of work", way, Part::Way),
+            ("Checks", checks, Part::Checks),
+        ];
+        kit::controls(ui, |ui| {
+            for (label, name, part) in &buttons {
+                if ui.add(Button::new(label).named(name)).clicked() {
+                    app.show_project(&project.key, *part);
+                }
             }
-        }
+        });
     });
 }

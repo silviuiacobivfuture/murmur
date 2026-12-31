@@ -276,6 +276,23 @@ for (const [typed, through] of [['100.64.0.7', '100.64.0.7:47800'], ['100.64.0.7
 run("Object.assign(state.overlay, { address: 'desk', password: 'p' })");
 has(overlay(), 'This is no address');
 
+// Whoever sends a machine or a person away types the password each time.
+answers.exclude = ({ password }) => (password === 'p' ? [204] : failure('pair.rejected'));
+show({ humans: [{ name: 'dan', is_you: true, is_owner: true, machines: ['desk'] }, { name: 'ann', is_you: false, is_owner: false, machines: ['far'] }] });
+run("closeOverlay(); openRoom(); openedParts.add('room people')");
+press(draw('currentView()'), 'Remove ann from the room');
+assert.equal(buttonIn(overlay(), 'Remove from room').attributes['data-tip'], 'Enter your murmur password first');
+for (const password of ['guess', 'p']) {
+  run(`state.overlay.password = '${password}'`);
+  press(overlay(), 'Remove from room');
+  assert.deepEqual(last('exclude'), { human: 'ann', password });
+  assert.equal(run('state.overlay.password'), '', 'it is held no longer than needed');
+  await settled();
+  if (password === 'guess') has(overlay(), 'it says pair.rejected');
+}
+assert.equal(run('state.overlay'), null);
+show();
+
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');
@@ -422,6 +439,18 @@ has(view, 'web on laptop', 'asks for a change', 'See what it does');
 assert.equal(run("waitingIn('Home')"), 1);
 context.unknown = { ...context.info, change: null, outcome: null };
 has(draw('changeCard(unknown)'), 'cannot show it');
+// What was typed in a Claude is all on the card, so one tap allows exactly that.
+context.typed = { ...context.info, why: '', change: { change: 'typed', machine: 'laptop', command: 'send api@desk "<b>Hi</b>"', request: '{}' }, outcome: { ...outcome, notes: ['It runs once'], seen: 's7' } };
+view = draw('changeCard(typed)');
+has(view, 'Typed in web on laptop', 'send api@desk "<b>Hi</b>"', 'It runs once', 'Allow');
+assert.equal(buttonIn(view, 'See what it does'), undefined);
+answers['asks/change'] = () => [204, ''];
+press(view, 'Allow');
+await settled();
+assert.deepEqual([last('asks/change').allow, last('asks/change').seen], [true, 's7']);
+context.typed.change.command = `send api@desk "${'word '.repeat(300)}the end"`;
+has(draw('changeCard(typed)'), context.typed.change.command);
+run('notices.problems = []');
 run('openChange(unknown)');
 assert.equal(buttonIn(overlay(), 'Yes, change it').attributes['aria-disabled'], 'true');
 assert.ok(buttonIn(overlay(), 'No ').onclick);
@@ -442,7 +471,7 @@ const agent = { agent: 'api', machine: 'desk' };
 for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'include', agent }, { change: 'work', agent, project: { id: 'p', key: 'SHOP', review: null } },
   { change: 'work', agent, project: null }, { change: 'room_tasks', on: true }, { change: 'room_finisher', finisher: 'human' },
   { change: 'room_lead_begins', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
-  { change: 'plane_key', machine: 'laptop' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
+  { change: 'plane_key', machine: 'laptop' }, { change: 'typed', machine: 'desk', command: 'agents remove api@desk', request: '{}' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
   { change: 'approval', of: 'room', policy: null }, { change: 'later' }]) {
   context.one = one;
   for (const room of [HOME, OFFICE]) {
@@ -552,9 +581,9 @@ assert.equal(last('asks/change').ask, 'preview');
 run('closeOverlay()');
 // The room has a card for it, and its agents below its name.
 run('openRoom()');
-has(draw('currentView()'), 'SHOP · Shop', 'Agents: web', 'To do 1', 'Show the tasks of SHOP', 'Without a project');
+has(draw('currentView()'), 'SHOP · Shop', 'Agents: web', 'To do 1', 'Show the way of work of SHOP', 'Without a project');
 assert.deepEqual(plain(run("recipients().filter((to) => to.startsWith('@'))")).sort(), ['@all', '@shop']);
-press(draw('currentView()'), 'Show the tasks of SHOP');
+press(draw('currentView()'), 'Show the way of work of SHOP');
 assert.deepEqual([run('state.view'), run('tasksHere().project')], ['Tasks', 'SHOP']);
 
 // What waits is in one order, whatever it is about: different versions hold up

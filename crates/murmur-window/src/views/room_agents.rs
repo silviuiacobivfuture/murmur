@@ -80,7 +80,7 @@ fn doing(app: &App, who: &Address) -> (String, Option<String>) {
     let state = look::agent_of(machine, agent).word;
     let since = text::lasting(&state, agent.since, text::now());
     let task = task_of(app, who);
-    let task = task.map(|task| format!("{} {}", task.key, one_line(&task.title, 80)));
+    let task = task.map(|task| format!("{} {}", task.key, text::plain_line(&task.title, 80)));
     let activity = one_line(&agent.activity, 120);
     let activity = Some(activity).filter(|activity| !activity.is_empty());
     (since, task.or(activity))

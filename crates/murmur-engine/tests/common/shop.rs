@@ -263,6 +263,7 @@ pub fn carry(engine: &mut Engine, entry: EntryId, task: Option<TaskId>, now: u64
         entry,
         task,
         refused,
+        key: None,
     };
     engine
         .act_alone(Author::Somebody, act, vec![], now)

@@ -49,7 +49,11 @@ async fn change(env: &mut Env, daemon: &mut Daemon, used: &Used, keep: Keep) -> 
         )?;
     }
     if limits != old {
-        daemon.perform(env, &Request::SetLimits { limits }).await?;
+        let request = Request::SetLimits { limits };
+        let reply = daemon.perform(env, &request).await?;
+        if matches!(reply, Reply::ChangeWaits { .. }) {
+            return finish(env, &reply, "");
+        }
     }
     if files != used.files {
         let request = Request::SetFileLimits { limits: files };

@@ -3,10 +3,11 @@
 use murmur_core::{Address, Label};
 use murmur_proto::{
     PlaneAsk, PlaneCheck, PlaneId, PlaneProject, PlaneState, Reply, Request, Status, Task, TaskAct,
-    TaskAsk, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, Update, UpdateAnswer, UpdateAsk,
+    TaskAnswer, TaskAsk, TaskInfo, TaskList, TaskPart, TaskProgram, TaskProof, TaskState, TaskStep,
+    TriedPoint, Update, UpdateAnswer, UpdateAsk,
 };
 
-use super::{ADDRESS, KEY, OWN_KEY, agent, ago, connect, failure, info, person};
+use super::{ADDRESS, KEY, OWN_KEY, agent, ago, connect, failure, info, person, way};
 
 /// Answers as the daemon does, and changes what is shown.
 pub fn answer(status: &mut Status, request: &Request) -> Reply {
@@ -51,8 +52,12 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
             );
         }
         TaskAsk::Refresh => return Reply::Done,
-        TaskAsk::Flow { .. } => return Reply::Flows(murmur_proto::TaskFlows::default()),
-        TaskAsk::Levels { .. } => return Reply::Levels(murmur_proto::ProjectLevels::default()),
+        TaskAsk::Flow { project } => return Reply::Flows(way::flows(status, project.as_ref())),
+        TaskAsk::Levels {
+            project,
+            set,
+            program,
+        } => return way::set(status, project.as_ref(), set.as_ref(), program.as_ref()),
         TaskAsk::Act { act, sure, .. } => (act, *sure),
         TaskAsk::Plan {
             task: murmur_proto::Planned::New(act),
@@ -106,6 +111,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
     };
     (found.state, found.since) = (to, ago(0));
     found.marks.clear();
+    found.place.asks_first = false;
     if let TaskAct::Give { to, .. } = act {
         found.worker = Some(to.clone());
     }
@@ -263,10 +269,16 @@ pub fn task(status: &Status, key: &str) -> Option<Task> {
         }
     }
     let is_reviewed = info.state == TaskState::Review;
+    let is_way = status
+        .settings
+        .projects
+        .iter()
+        .any(|one| one.program.is_some());
+    let is_proven = is_reviewed && is_way && info.project == "SHOP";
     Some(Task {
-proof: Default::default(),
-answers: Vec::new(),
-        program: None,
+proof: if is_proven { proof() } else { Default::default() },
+        answers: if is_way && !info.place.questions.is_empty() { answers() } else { Vec::new() },
+        program: is_proven.then(|| TaskProgram { command: "scripts/check.sh".into(), passed: Some(ago(42)), at: ago(40) }),
         text: "Why: we get about 20 letters a week that ask for this, and answering them takes a morning.\n\nDone when: a customer opens an old order, presses one button, and has the money within three days.\n\nNot part of it: orders that were paid in cash.".into(),
         written_by: "Ann".into(),
         module: None,
@@ -297,5 +309,38 @@ fn closed() -> [TaskInfo; 2] {
             TaskState::Cancelled,
             8_000,
         ),
+    ]
+}
+
+/// What the reviewer tried for each point of the text above.
+fn proof() -> TaskProof {
+    let point = |point: &str, tried: &str| TriedPoint {
+        point: point.into(),
+        tried: tried.into(),
+    };
+    TaskProof {
+        points: vec![
+            point(
+                "a customer opens an old order and presses “Money back”",
+                "I opened an order from the last week and pressed it. The page said “We send you 24 francs”.",
+            ),
+            point(
+                "the money is on their card after a day",
+                "I looked at the test account of the bank. The 24 francs were there after six hours.",
+            ),
+        ],
+    }
+}
+
+fn answers() -> Vec<TaskAnswer> {
+    vec![
+        TaskAnswer {
+            ask: "May customers change the address of a parcel that is on its way?".into(),
+            answer: Some("No. Only until we pack it.".into()),
+        },
+        TaskAnswer {
+            ask: "Do we ask for the password again before the address changes?".into(),
+            answer: None,
+        },
     ]
 }

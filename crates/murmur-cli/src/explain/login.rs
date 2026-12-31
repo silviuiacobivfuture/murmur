@@ -8,8 +8,22 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Only you can do this. The command came from a Claude, from something that a Claude started, or from a terminal where a Claude runs. A login never counts there.",
         &[
             "Do it in the window of `murmur ui`, on the page, or in another terminal.",
-            "In Claude Code, an agent can ask you for some changes instead. They wait for your yes.",
+            "What you type after `/murmur` in Claude Code waits for your yes, if a login is enough for it. What needs your password or a PIN each time does not work there.",
+            "An agent can ask you for some changes instead. They wait for your yes too.",
         ],
+    ),
+    entry(
+        "typed.full",
+        "More than 5 commands that were typed in Claude Code on this machine wait for you, or there were more than 20 in an hour. An agent can type them too, so there is a limit.",
+        &[
+            "Answer those that wait: `murmur requests` shows them.",
+            "Run the command in a terminal instead.",
+        ],
+    ),
+    entry(
+        "typed.over",
+        "A command that was typed in Claude Code waits for your yes for one hour. This one is older, so it does not run any more.",
+        &["Type it again, or run it in a terminal."],
     ),
     entry(
         "login.already_there",
@@ -43,7 +57,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "login.other_password",
         "Two of your machines chose their murmur passwords before they knew of each other. murmur cannot tell that both are yours.",
         &[
-            "On one of them, run `murmur login --through` with the address of the other one. Type the password of the other one. After that, both have that password.",
+            "On one of them, run `murmur login --through` with the address of the other one. Type the password of this machine first, and then the one of the other machine. After that, both have the password of the other one.",
+            NEW_PASSWORD,
         ],
     ),
     entry(
@@ -87,9 +102,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "password.old_needed",
-        "Whoever changes the password must know the one of now. Otherwise a program could take murmur from you.",
+        "Whoever changes the password, or brings the one of other machines here, must know the one of now. Otherwise a program could take murmur from you.",
         &[
-            "Run `murmur password`. Type the password of now first.",
+            "Run `murmur password`, or `murmur login --through` again. Type the password of this machine first.",
             NEW_PASSWORD,
         ],
     ),

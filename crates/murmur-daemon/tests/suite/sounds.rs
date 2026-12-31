@@ -6,13 +6,14 @@ use murmur_client::place::Place;
 use murmur_core::{Policy, Sound};
 use murmur_proto::{
     Activity, Reply, Request, Secret, Sender, SoundAsk, SoundChange, SoundKind, SoundWhy, Status,
+    TurnEnd,
 };
 use tokio::time::{sleep, timeout};
 
 use crate::{
     common::{
         PASSWORD, PATIENCE,
-        ears::{APART, QUIET, asks, fleet, here, needs, set, state, touch, until_state},
+        ears::{APART, QUIET, asks, ends_turn, fleet, here, needs, set, state, touch, until_state},
     },
     humans::send,
     rooms::with,
@@ -323,4 +324,64 @@ async fn what_needs_nobody_makes_no_sound() {
     let before = ears.all().len();
     needs(&fleet[0], "no yes needed").await;
     ears.silence(before).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_are_there_after_a_restart() {
+    let (_wire, mut fleet, ears) = fleet(2).await;
+    let (kind, sound) = (SoundKind::Done, Some(Sound::Soft));
+    for change in [
+        SoundChange::Kind { kind, sound },
+        SoundChange::Kind {
+            kind: SoundKind::Needs,
+            sound: None,
+        },
+        SoundChange::NotInFront { on: true },
+        SoundChange::Machine {
+            machine: Some("m1".parse().unwrap()),
+        },
+        SoundChange::On { on: false },
+    ] {
+        set(&fleet[0], change).await;
+    }
+    let volume = SoundAsk::Volume { volume: 30 };
+    fleet[0].ask(Request::Sounds(volume)).await.unwrap();
+    let before = state(&fleet[0]).await;
+    fleet[0].stop().await;
+    fleet[0].resume().await;
+    let after = state(&fleet[0]).await;
+    assert_eq!(after.settings, before.settings);
+    assert_eq!(after.settings.of(kind), sound);
+    assert_eq!(after.chosen, before.chosen);
+    assert_eq!(after.machines[0].volume, Some(30));
+    ears.silence(0).await;
+}
+
+/// Different kinds have different sounds, and each can be off by itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
+    let (_wire, fleet, ears) = fleet(2).await;
+    // The end of a turn makes no sound at first.
+    ends_turn(&fleet[0], None).await;
+    ears.silence(0).await;
+    let (kind, sound) = (SoundKind::Done, Some(Sound::Done));
+    set(&fleet[0], SoundChange::Kind { kind, sound }).await;
+    ends_turn(&fleet[0], None).await;
+    assert_eq!(ears.next(0).await.1, Sound::Done);
+    sleep(APART).await;
+
+    let kind = "rate_limit".to_owned();
+    ends_turn(&fleet[0], Some(TurnEnd::Error { kind })).await;
+    assert_eq!(ears.next(1).await.1, Sound::Problem);
+    sleep(APART).await;
+    let (kind, sound) = (SoundKind::Trouble, None);
+    set(&fleet[1], SoundChange::Kind { kind, sound }).await;
+    let is_off = |state: &murmur_proto::SoundState| state.settings.of(kind).is_none();
+    until_state(&fleet[0], "no sound for errors", is_off).await;
+    let kind = "overloaded".to_owned();
+    ends_turn(&fleet[0], Some(TurnEnd::Error { kind })).await;
+    ears.silence(2).await;
+
+    asks(&fleet[0], "Which branch?").await;
+    assert_eq!(ears.next(2).await.1, Sound::Call);
 }

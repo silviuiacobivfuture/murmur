@@ -10,7 +10,9 @@ use std::{
 
 use murmur_core::{Diagnostic, Sound};
 use murmur_daemon::{SoundError, Speaker};
-use murmur_proto::{Reply, Request, Sender, SoundAsk, SoundChange, SoundReply, SoundState, Status};
+use murmur_proto::{
+    Reply, Request, Sender, SoundAsk, SoundChange, SoundReply, SoundState, Status, TurnEnd,
+};
 use tokio::time::{Instant, sleep};
 
 use super::{
@@ -157,6 +159,24 @@ pub async fn asks(machine: &Machine, text: &str) {
         options: vec![],
     };
     machine.ask(ask).await.unwrap();
+}
+
+/// The agent `one` works for a moment.
+pub async fn ends_turn(machine: &Machine, end: Option<TurnEnd>) {
+    for (working, end) in [(true, None), (false, end)] {
+        let turn = Request::Turn {
+            claude_session: "sa".into(),
+            working,
+            by_user: false,
+            activity: None,
+            title: None,
+            answer: None,
+            end,
+        };
+        machine.ask(turn).await.unwrap();
+        // The daemon looks at what changed a moment later.
+        sleep(Duration::from_secs(1)).await;
+    }
 }
 
 pub async fn set(machine: &Machine, change: SoundChange) {

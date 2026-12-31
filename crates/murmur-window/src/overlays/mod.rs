@@ -2,15 +2,18 @@
 
 pub mod accept;
 mod address;
+pub mod afar;
+mod afar_words;
 pub mod ask_first;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
 pub mod files;
 pub mod finder;
-mod found;
+pub mod found;
 pub mod help;
 pub mod invite;
+mod keys;
 pub mod limits;
 pub mod login;
 pub mod members;
@@ -35,13 +38,16 @@ mod room_found;
 pub mod router;
 pub mod task;
 mod task_fields;
+pub mod task_plan;
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText,
-    Stroke, Ui, Vec2,
+    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,
+    Ui, Vec2,
 };
 
 use murmur_proto::{Attachment, EntryId, Failure};
+
+use keys::{arrows, focus_once};
 
 use crate::{
     app::App,
@@ -69,6 +75,7 @@ pub enum Overlay {
     Default(defaults::DefaultEdit),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
+    Afar(Box<afar::AfarEdit>),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
@@ -125,6 +132,7 @@ impl Overlay {
                 | Self::Accept(_)
                 | Self::Room(_)
                 | Self::Default(_)
+                | Self::Afar(_)
         )
     }
 
@@ -285,6 +293,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
+        Overlay::Afar(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
@@ -375,26 +384,4 @@ fn buttons(ui: &mut Ui, label: &str, blocked: Option<&str>) -> (bool, Next) {
             (pressed, next)
         })
     })
-}
-
-/// Gives the focus to the first field of a dialog once.
-fn focus_once(done: &mut bool, response: &Response) {
-    if !std::mem::replace(done, true) {
-        response.request_focus();
-    }
-}
-
-/// Moves a selection with the arrow keys, which the text field does not use.
-fn arrows(ui: &Ui, selected: &mut usize, count: usize) -> bool {
-    let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
-    let last = count.saturating_sub(1);
-    let before = *selected;
-    if pressed(Key::ArrowDown) {
-        *selected += 1;
-    }
-    if pressed(Key::ArrowUp) {
-        *selected = selected.saturating_sub(1);
-    }
-    *selected = (*selected).min(last);
-    *selected != before
 }

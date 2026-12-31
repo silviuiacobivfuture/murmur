@@ -21,6 +21,11 @@ const permits = (machine, isThis) => ({ machine, is_this: isThis, parts: ['contr
 function answer(path, body) {
   if (!path.endsWith('asks/control')) return [200, null];
   asked.push(body);
+  // A machine that was not allowed yet does nothing for another one.
+  if (body.ask === 'do') {
+    const isOpen = asked.some(({ ask, machine, password }) => ask === 'permit' && machine === body.machine && password === 'right');
+    return isOpen ? [200, { result: 'done' }] : [400, { code: 'control.not_allowed', message: 'laptop does not allow it', why: 'w', fix: 'f' }];
+  }
   if (body.ask === 'permits') return [200, { result: 'permits', machines: [permits('desk', true), permits('laptop', false)] }];
   if (body.machine === 'laptop' && body.password !== 'right') return [400, { code: 'proof.wrong_password', message: 'that is not the password', why: 'w', fix: 'f' }];
   return [200, { result: 'permitted', parts: body.parts.map((part) => ({ part })) }];
@@ -93,4 +98,32 @@ run("state.unlocked = false; state.overlay = below; openPermit('desk')");
 assert.equal(run('state.overlay.kind'), 'pin');
 run('closeOverlay()');
 assert.ok(run('state.overlay === below'));
+
+// A move that needs the yes: "Allow it" opens it, and then the move goes out by itself.
+run(`(() => { ${listed('src/map.rs').slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n')} Object.assign(window, { openMove }); })()`);
+asked.length = 0;
+run(`state.unlocked = true; state.overlay = null; here.id = 'a'; state.status.room = 'home'; state.status.waiting = [];
+state.status.machines[1].agents = [{ name: 'texts', title: 'Texts', status: 'idle', folder: '~/texts', activity: '', policy: { policy: 'ask', source: 'default' } }];
+state.status.rooms = [['a', 'home', true], ['b', 'shop', false]].map(([id, name, is_shown]) => ({ id, name, is_shown, is_own: true, machines: 2, online: 2, waiting: 0, members: [] }));
+openMove('texts@laptop', 'b')`);
+const button = (text) => {
+  const find = (node) => (node.onclick && node.text.trim() === text ? node : node.kids.map(find).find(Boolean));
+  const found = find(run("h('div', null, state.overlay.view(state.overlay))"));
+  assert.ok(found, `${text} in ${shown()}`);
+  return found;
+};
+button('Move').onclick();
+await settled();
+assert.match(shown(), /laptop does not allow it/);
+button('Allow it').onclick();
+await settled();
+assert.match(shown(), /Allow your other machines to work on laptop\?/);
+run("state.overlay.password = 'right'");
+button('Allow').onclick();
+await settled();
+await settled();
+const moved = asked.filter(({ ask }) => ask !== 'permits').map(({ ask, machine, change, parts }) => [ask, machine, change ? `${change.agent} to ${change.to}` : parts.join()]);
+const move = ['do', 'laptop', 'texts to b'];
+assert.deepEqual(moved, [move, ['permit', 'laptop', 'control'], move]);
+assert.ok(run('state.overlay === null'), 'the sheet of the move is closed');
 process.exit(0);

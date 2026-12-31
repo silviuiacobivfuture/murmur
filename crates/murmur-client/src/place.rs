@@ -7,9 +7,11 @@
 //! program of the same user that types into another terminal, or that debugs it.
 //!
 //! On Windows a program can name any other one as its parent, and there are no sessions.
-//! So there no client is ever in a terminal, and each one shows a secret itself.
+//! So there no client is ever in a terminal, and each one shows a secret itself. The chain
+//! only serves to refuse those below a Claude.
 
-#[cfg(unix)]
+use std::thread::JoinHandle;
+
 use crate::instances;
 
 /// More parents than any real client has.
@@ -43,16 +45,53 @@ struct Process {
     has_claudes_mark: bool,
 }
 
-/// `claudes` are the processes that hooks of Claude Code have named.
-pub fn of(pid: u32, claudes: &[u32]) -> Place {
-    match cfg!(windows) {
-        true => Place::Nowhere,
-        false => judge(pid, claudes, look),
+/// The process of a client, and when it began. The system gives its number to another one
+/// after it ended, while whoever got the open connection from it goes on.
+#[derive(Debug)]
+pub struct Caller {
+    pid: u32,
+    started: Began,
+}
+
+/// To ask takes a program of its own on some systems, and most clients never need it.
+#[derive(Debug)]
+enum Began {
+    At(Option<String>),
+    Asked(JoinHandle<Option<String>>),
+}
+
+impl Caller {
+    /// Right after it connected. Later, the number can be that of another one.
+    pub fn new(pid: u32) -> Self {
+        let started = match cfg!(any(target_os = "linux", windows)) {
+            true => Began::At(instances::started(pid)),
+            false => Began::Asked(std::thread::spawn(move || instances::started(pid))),
+        };
+        Self { pid, started }
+    }
+
+    /// Where it sits, if it still runs. `claudes` are the processes that hooks of Claude
+    /// Code have named. Can take a moment.
+    pub fn place(self, claudes: &[u32]) -> Place {
+        let started = match self.started {
+            Began::At(started) => started,
+            Began::Asked(answer) => answer.join().ok().flatten(),
+        };
+        match judge((self.pid, started), claudes, look) {
+            Place::Terminal(_) if cfg!(windows) => Place::Nowhere,
+            place => place,
+        }
     }
 }
 
-fn judge(pid: u32, claudes: &[u32], look: impl Fn(u32) -> Option<Process>) -> Place {
-    let Some(client) = look(pid) else {
+fn judge(
+    (pid, started): (u32, Option<String>),
+    claudes: &[u32],
+    look: impl Fn(u32) -> Option<Process>,
+) -> Place {
+    // Without a time, nobody can say if it is still the same one.
+    let same = |now: &Process| started.as_ref() == Some(&now.started);
+    let Some(client) = look(pid).filter(same) else {
         return Place::Nowhere;
     };
     let (mut at, mut one, mut terminal) = (pid, client.clone(), None);
@@ -168,13 +207,33 @@ fn look(pid: u32) -> Option<Process> {
     })
 }
 
+/// Neither the arguments nor the environment of others can be read there without unsafe
+/// calls. A Claude below `node` is known by the notes of its hooks.
 #[cfg(windows)]
-fn look(_: u32) -> Option<Process> {
-    None
+fn look(pid: u32) -> Option<Process> {
+    use winsafe::{HPROCESS, co};
+
+    let started = instances::started(pid)?;
+    let (parent, name) = instances::listed(pid)?;
+    let access = co::PROCESS::QUERY_LIMITED_INFORMATION;
+    let path = HPROCESS::OpenProcess(access, false, pid)
+        .and_then(|process| process.QueryFullProcessImageName(co::PROCESS_NAME::WIN32))
+        .unwrap_or_default();
+    // The number of a parent that ended can belong to a later one.
+    let is_older = instances::began(parent) <= instances::began(pid);
+    (instances::started(pid)? == started).then_some(Process {
+        parent: if is_older { parent } else { 0 },
+        leader: 0,
+        started,
+        names: vec![name, path, String::new()],
+        has_claudes_mark: false,
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
+
     use std::collections::HashMap;
 
     use super::*;
@@ -204,7 +263,8 @@ mod tests {
                 (pid, process)
             })
             .collect();
-        judge(pid, &[77], |pid| all.get(&pid).cloned())
+        let started = Some(format!("at {pid}"));
+        judge((pid, started), &[77], |pid| all.get(&pid).cloned())
     }
 
     fn with(more: &[Row]) -> Vec<Row> {
@@ -274,5 +334,51 @@ mod tests {
         // A circle has no end.
         let circle = [(5, 6, 5, "a", ""), (6, 5, 5, "b", "")];
         assert_eq!(place(&circle, 5), Place::Nowhere);
+    }
+
+    #[test]
+    fn a_later_process_with_the_same_number_has_not_its_place() {
+        // In the terminal of the Human, and it began when the client did, or later.
+        let look = |pid| {
+            Some(Process {
+                parent: 1,
+                leader: pid,
+                started: "at 8".into(),
+                ..Process::default()
+            })
+        };
+        let place = |started: Option<&str>| judge((30, started.map(str::to_owned)), &[], look);
+        assert_eq!(place(Some("at 8")), Place::Terminal("30 at 8".into()));
+        assert_eq!(place(Some("at 7")), Place::Nowhere);
+        // The system did not say when the client began.
+        assert_eq!(place(None), Place::Nowhere);
+    }
+
+    /// With the list of processes of the system that this runs on.
+    #[test]
+    fn what_a_claude_started_is_an_agent() {
+        // Waits for what it is told.
+        let mut child = std::process::Command::new(match cfg!(windows) {
+            true => "more.com",
+            false => "cat",
+        });
+        let pipe = std::process::Stdio::piped;
+        let mut child = child.stdin(pipe()).stdout(pipe()).spawn().unwrap();
+        let place = Caller::new(child.id()).place(&[std::process::id()]);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(place, Place::Agent);
+    }
+
+    #[test]
+    fn a_client_that_ended_has_no_place() {
+        let mut child = std::process::Command::new(match cfg!(windows) {
+            true => "hostname",
+            false => "true",
+        });
+        let mut child = child.stdout(std::process::Stdio::null()).spawn().unwrap();
+        let caller = Caller::new(child.id());
+        child.wait().unwrap();
+        assert_eq!(caller.place(&[]), Place::Nowhere);
     }
 }

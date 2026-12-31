@@ -10,17 +10,21 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
+<meta name="guide" content="{guide}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="preload" href="/sans.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/page.css?v={version}">
+<script src="/first.js?v={version}"></script>
 <script src="/page.js?v={version}" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Views"></nav>
 <main id="main" tabindex="-1">
-<noscript><p>This page needs JavaScript. Turn it on in the browser's settings.</p></noscript>
+<p id="early" class="early">murmur is loading.</p>
+<p id="late" class="early late">Load the page again. If that does not help, update this browser or use another one.</p>
+<noscript><p class="early">This page needs JavaScript. Turn it on in the browser's settings.</p></noscript>
 </main>
 <footer id="status"></footer>
 <div id="menu" hidden></div>

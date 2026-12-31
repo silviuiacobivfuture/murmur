@@ -36,7 +36,7 @@ const context = vm.createContext({
 context.window = context;
 const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 assert.equal(listed.pop(), 'page/start.js');
-vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
+vm.runInContext([...listed, 'page/room/leading.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

@@ -58,7 +58,7 @@ fn offered(app: &App, sign: char, letters: &str) -> Vec<One> {
         let tasks = tasks.filter(|task| has(&task.key) || has(&task.title));
         let one = |task: &murmur_proto::TaskInfo| One {
             name: task.key.clone(),
-            about: text::one_line(&task.title, 80),
+            about: text::plain_line(&task.title, 80),
             put: format!("#{}", task.key),
             icon: icons::CHECK_SQUARE,
         };

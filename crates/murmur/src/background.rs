@@ -33,6 +33,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         network: Network::tailnet(port),
         updater: Some(std::sync::Arc::new(spread::start)),
         starter: begin::starter(),
+        terminal: std::env::current_exe().ok(),
         find_place: None,
         find_claude: Some(std::sync::Arc::new(murmur_agent::find_thoroughly)),
         find_tools: Some(std::sync::Arc::new(tools)),
@@ -154,6 +155,20 @@ fn shown(environment: &str) -> Vec<(String, String)> {
         })
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect()
+}
+
+/// Before there is any thread: a terminal of the page needs a program that takes it and
+/// becomes the shell. Returns if this murmur was started for something else.
+#[cfg(unix)]
+pub fn become_shell(arguments: &[String]) {
+    let [_, helper, shell] = arguments else {
+        return;
+    };
+    if helper == murmur_daemon::TERMINAL_HELPER {
+        let error = murmur_daemon::enter_terminal(shell.as_ref());
+        eprintln!("murmur could not start {shell}: {error}");
+        std::process::exit(exit::FAILED.into());
+    }
 }
 
 #[cfg(test)]

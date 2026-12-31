@@ -2,6 +2,7 @@
 # screen and a text on it. The state: a managed room with tasks, as the test sets it
 # up: nobody leads, one agent does not count yet, and the task was given back once.
 # `murmur-window/tests/shown.rs` reads this, and the test of the page as well.
+home | Go to the map: 
 home | Waiting for you
 home | asks for a change
 home | Needs a look
@@ -16,6 +17,8 @@ room | Until then the lead gives out no tasks. You still can.
 room | Choose the lead
 room | Add agents
 room | SHOP · Shop
+room | Show the way of work of SHOP
+room | Change the checks of SHOP
 room | WEB · Website
 room | worker
 room | reviewer
@@ -33,7 +36,6 @@ room | Work on tasks
 room | Who finishes a task
 room | Tasks that others write
 room | Open in Plane
-room | Show the tasks of SHOP
 room | In rooms: 
 room | Main machine
 room | Password
@@ -66,8 +68,8 @@ agent | Machine
 agent | Folder
 agent | Who reaches it
 agent | Its own setting
+tasks | All tasks
 tasks | The room is not ready: it needs a lead.
-tasks | Project: All projects
 task | Worker
 task | Reviewer
 task | Round 2
@@ -84,13 +86,16 @@ rooms | Lead:
 rooms | Approvals: not set
 rooms | Tasks: 
 rooms | any network
-machines | Receive policy
-machines | for agents without their own
 machines | New versions
 machines | Look for new versions
 machines | Look now
-machines | More for 
-machines | Offline. Changes apply when it is back
+machines | Offline
+machine | More for 
+machine | Offline
+machine | Agents and programs
+machine | Receive policy
+machine | for agents without their own
+machine | Offline. Changes apply when it is back
 settings | Notifications
 settings | Sounds
 settings | On all your machines

@@ -139,6 +139,7 @@ impl House {
         house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
         house.fleet.ssh.open(&house.network, &house.folder);
+        house.fleet.ssh.offer_terminals(config);
         house.fleet.control.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {

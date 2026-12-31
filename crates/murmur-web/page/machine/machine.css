@@ -1,0 +1,117 @@
+/* Machines, their graphs, their disks and their terminals. */
+
+.meter { display: block; height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.machine-row > .leads { margin-left: 0; }
+.row-values { display: flex; gap: var(--s4); margin-top: 6px; }
+.row-value { flex: 1 1 0; min-width: 0; max-width: 200px; }
+.member .meter { margin-top: 5px; }
+.row-value .meter { margin-top: 3px; }
+.warn .meter > span { background: var(--warn); }
+.bad .meter > span { background: var(--bad); }
+.breaks { overflow-wrap: anywhere; }
+.ends-at { text-align: right; }
+.lines.ends-at { flex: none; min-width: 5.5em; }
+.setting { min-height: 56px; }
+.afar { margin-top: var(--s4); }
+.afar > h3 { margin-top: var(--s4); }
+
+.gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s2); margin: 0 -8px; }
+.gauge-tab { position: relative; display: flex; align-items: center; gap: var(--s3); min-width: 0; min-height: 84px; padding: var(--s2); border-radius: var(--r1); }
+.gauge-tab.selected { background: var(--chosen); }
+.gauge-words { min-width: 0; }
+.gauge-words .medium > .small { display: block; }
+.gauge { position: relative; flex: none; display: grid; place-items: center; width: 68px; height: 68px; color: var(--accent); }
+.gauge svg { position: absolute; inset: 0; }
+.gauge circle { fill: none; stroke: currentColor; stroke-width: 10; stroke-linecap: round; }
+.gauge .track { opacity: .22; }
+.gauge.warn { color: var(--warn); }
+.gauge.bad { color: var(--bad); }
+.gauge.none, .gauge.old { color: var(--faint); }
+.gauge-number { max-width: 100%; color: var(--text); font-size: .8125rem; font-weight: 640; line-height: 1.15; text-align: center; }
+.old .gauge-number { color: var(--soft); }
+
+.graph { display: flex; flex-direction: column; gap: 6px; margin-top: var(--s3); }
+.graph-value .strong { font-size: 1.0625rem; }
+.graph-field { position: relative; height: 180px; touch-action: pan-y; }
+.graph-field svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.graph-field path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.graph-field .area { fill: var(--accent); stroke: none; opacity: .13; }
+.graph-field .second { stroke: var(--agent); stroke-dasharray: 5 4; }
+.graph-field .limit { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.graph-field .reads { stroke: var(--text); stroke-width: 1; }
+.graph.old path { stroke: var(--faint); }
+.graph-field input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: crosshair; }
+.graph-field:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.key-line { gap: 6px; margin-right: var(--s3); }
+.key-mark { width: 18px; height: 0; border-top: 2px solid var(--accent); }
+.key-mark.second { border-top: 2px dashed var(--agent); }
+.key-mark.limit { border-top: 1.5px dashed var(--soft); }
+
+.facets { gap: 6px; margin-top: var(--s4); }
+.facet { min-height: 28px; align-items: baseline; }
+.amount { flex: none; min-width: 5em; text-align: right; }
+.cores { display: flex; gap: 2px; height: 48px; }
+.core { flex: 1 1 0; display: flex; align-items: flex-end; max-width: 20px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.core > span { flex: 1; background: var(--accent); }
+.facts-of { display: flex; flex-direction: column; gap: var(--s3); }
+.facts-of > div { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.facts-of dt { flex: 0 0 150px; }
+.facts-of dd { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+.disk-line { gap: 4px; }
+.scan, .disk-groups { gap: var(--s2); margin-top: var(--s3); }
+.disk-way { gap: 2px; margin-top: var(--s3); }
+.blocks { position: relative; border-radius: var(--r1); overflow: hidden; }
+.disk-block { position: absolute; overflow: hidden; border: 1px solid var(--page); border-radius: 4px; background: var(--tone); }
+.disk-block .inside { position: absolute; border: 1px solid color-mix(in srgb, var(--page) 45%, transparent); }
+.block-words { position: relative; align-self: flex-start; height: 100%; padding: 6px 8px; }
+.tone-0 { --tone: color-mix(in srgb, var(--accent) 52%, var(--page)); }
+.tone-1 { --tone: color-mix(in srgb, var(--accent) 45%, var(--page)); }
+.tone-2 { --tone: color-mix(in srgb, var(--accent) 39%, var(--page)); }
+.tone-3 { --tone: color-mix(in srgb, var(--accent) 34%, var(--page)); }
+.tone-4 { --tone: color-mix(in srgb, var(--accent) 29%, var(--page)); }
+.tone-5 { --tone: color-mix(in srgb, var(--accent) 25%, var(--page)); }
+.tone-6 { --tone: color-mix(in srgb, var(--accent) 21%, var(--page)); }
+.tone-7 { --tone: color-mix(in srgb, var(--accent) 17%, var(--page)); }
+.tone-rest { --tone: var(--raised); }
+.disk-tone { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--tone); }
+.disk-parts .meter { margin-top: 5px; }
+.disk-parts .meter > span { background: var(--accent); }
+.server-steps { gap: var(--s2); padding-left: 1.4em; }
+.command-line { padding-left: 0; }
+
+/* The terminal is dark in both themes, since programs choose colours for that. */
+.terminal > :is(.term-says, .term-field, .small, .term-keys) { margin-right: var(--pad); }
+.terminal > .small { margin-bottom: var(--s3); }
+.term-field {
+  --term-line: 1.3em; position: relative; flex: 1; min-height: 0; display: flex; border-radius: var(--r1); background: #0f1013; color: #eceef2;
+  font: .875rem/1.3 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+.term-field:focus-within { outline: 2px solid var(--accent); }
+.term-field.hides .term-screen { visibility: hidden; }
+.term-screen { position: relative; flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 10px; cursor: text; user-select: text; -webkit-user-select: text; font-variant-ligatures: none; }
+.term-lines { position: relative; }
+.term-line { height: var(--term-line); white-space: pre; }
+.term-probe { position: absolute; visibility: hidden; white-space: pre; line-height: var(--term-line); }
+.term-cursor { position: absolute; margin: 8px 10px; width: 1ch; height: var(--term-line); background: #eceef2; mix-blend-mode: difference; pointer-events: none; }
+.term-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; resize: none; font-size: 16px; }
+.term-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 4px; margin-bottom: var(--s2); }
+.term-key { min-height: 44px; border-radius: var(--r1); background: var(--raised); font-weight: 580; text-align: center; }
+.term-key[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.t-bold { font-weight: 700; } .t-dim { opacity: .65; } .t-italic { font-style: italic; } .t-under { text-decoration: underline; } .t-strike { text-decoration: line-through; } .t-hidden { visibility: hidden; }
+.t-wide { display: inline-block; width: 2ch; overflow: hidden; vertical-align: top; }
+.f-page { color: #0f1013; } .b-text { background: #eceef2; }
+.f0 { color: #6d7382; } .f1 { color: #f58a8f; } .f2 { color: #7ccb97; } .f3 { color: #f0b254; } .f4 { color: #82aaf5; } .f5 { color: #d69cf0; } .f6 { color: #5fc9c4; } .f7 { color: #d5d8df; }
+.f8 { color: #989eab; } .f9 { color: #ffb0b3; } .f10 { color: #a3e3b8; } .f11 { color: #ffd08a; } .f12 { color: #aac6ff; } .f13 { color: #e8c0fa; } .f14 { color: #8fe3df; } .f15 { color: #ffffff; }
+.b0 { background: #262930; } .b1 { background: #8e2f38; } .b2 { background: #226b41; } .b3 { background: #7c5310; } .b4 { background: #2a55a8; } .b5 { background: #6c3b86; } .b6 { background: #1a6b67; } .b7 { background: #b3b8c3; }
+.b8 { background: #4a4f5b; } .b9 { background: #f58a8f; } .b10 { background: #7ccb97; } .b11 { background: #f0b254; } .b12 { background: #82aaf5; } .b13 { background: #d69cf0; } .b14 { background: #5fc9c4; } .b15 { background: #ffffff; }
+
+@media (max-width: 599.98px) {
+  .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .gauge-tab { gap: var(--s2); min-height: 76px; }
+  .gauge { width: 60px; height: 60px; }
+  .row-values { gap: var(--s3); }
+  .graph-field { height: 150px; }
+  .term-field { font-size: .8125rem; }
+}

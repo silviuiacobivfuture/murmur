@@ -21,6 +21,8 @@ pub enum View {
     /// All rooms of this machine, and a page for the one that is shown.
     Rooms,
     Machines,
+    /// One of them, reached through the list.
+    Machine,
     /// Those that have no place at the bottom of a narrow window.
     More,
     /// What one agent did. Reached through the agent, not in the navigation.
@@ -32,6 +34,8 @@ pub enum View {
     Plane,
     /// What is left to do until the room works, reached through Home and the settings.
     Guide,
+    /// Search over everything, and what was decided. Reached through the actions.
+    Search,
     /// What agents have to know, reached through the settings, a room and an agent.
     Text,
 }
@@ -79,12 +83,14 @@ impl View {
             Self::Settings => "Settings",
             Self::Rooms => "Rooms",
             Self::Machines => "Machines",
+            Self::Machine => "Machine",
             Self::More => "More",
             Self::Work => "Work",
             Self::Tasks => "Tasks",
             Self::Task => "Task",
             Self::Plane => "Plane",
             Self::Guide => "Set up your room",
+            Self::Search => "Search",
             Self::Text => "Text for agents",
         }
     }
@@ -109,9 +115,10 @@ impl View {
         match self {
             Self::Work => Self::Agents,
             Self::Task => Self::Tasks,
+            Self::Machine => Self::Machines,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Text => Self::Settings,
-            Self::Guide => Self::Home,
+            Self::Guide | Self::Search => Self::Home,
             other => other,
         }
     }
@@ -134,10 +141,11 @@ impl View {
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
-            Self::Machines => icons::DESKTOP,
+            Self::Machines | Self::Machine => icons::DESKTOP,
             Self::More => icons::DOTS_THREE_VERTICAL,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
+            Self::Search => icons::MAGNIFYING_GLASS,
             Self::Text => icons::FILE,
         }
     }

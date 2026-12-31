@@ -95,6 +95,14 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
             let seen = seen(hub, engine, &around, &task, seats);
             let all = due(&task, now(), &seen);
             let is_back = is_back(&task, &seen);
+            let is_idle = |worker: &AgentSeen| {
+                worker.fits && matches!(worker.look, Look::Idle | Look::Silent)
+            };
+            let is_missed = seen.worker.as_ref().is_some_and(is_idle)
+                && task
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| engine.was_told_too_early(id));
             let needs_lead = is_back || all.iter().any(|due| matches!(due, Due::Review(_)));
             if needs_lead && has_no_lead {
                 let mark = Mark::Waits { what: LEAD.into() };
@@ -112,8 +120,13 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
                     _ => {}
                 }
             }
-            if acts && is_back && has_key {
-                steps.extend(give_again(engine, &task));
+            let again = match (is_back, is_missed) {
+                (true, _) => Some(WAS_AWAY),
+                (_, true) => Some(TOO_EARLY),
+                _ => None,
+            };
+            if let Some(note) = again.filter(|_| acts && has_key) {
+                steps.extend(give_again(engine, &task, note));
             }
         }
         Ok::<_, DaemonError>((marks, steps, engine.has_outdated()))
@@ -229,12 +242,15 @@ fn is_back(task: &Task, seen: &Seen) -> bool {
     task.info.state == TaskState::ToDo && was_away && seen.worker.as_ref().is_some_and(is_there)
 }
 
-fn give_again(engine: &Engine, task: &Task) -> Option<Step> {
+const WAS_AWAY: &str = "You had this before you were away. Look how far it is, and go on.";
+const TOO_EARLY: &str = "What held this back is over. You can begin now.";
+
+fn give_again(engine: &Engine, task: &Task, note: &str) -> Option<Step> {
     let lead = own_lead(engine)?;
     let act = TaskAct::Give {
         task: task.id.clone()?,
         to: agent_ref(engine, task.info.worker.as_ref()?).ok()?,
-        note: "You had this before you were away. Look how far it is, and go on.".into(),
+        note: note.into(),
     };
     Some(Step {
         tell: give::telling(engine, &Sender::Agent(lead.clone()), &act, task),

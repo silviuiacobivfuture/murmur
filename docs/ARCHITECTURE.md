@@ -104,10 +104,10 @@ rooms each one is in. To be in the group opens no room.
 
 | What | How |
 |---|---|
-| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`) |
+| A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`). If the new machine has a password, `current` has to be it, since the other one replaces it |
 | Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
 | A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
-| Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
+| Machines from before the group | Two machines in a room of the same Human tell a mark of their verifier. If it is the same, one asks with `PeerOwn::TakeIn` for a place in the other group. The mark is no proof, since each machine of the room hears it. So each one shows a keyed hash that needs the verifier, over this connection, the room and its own key (`own/alike.rs`). Whoever has a machine has the verifier, and the group opens nothing |
 | Two groups with one password | The one with the lower ID stays, and the other one joins it |
 
 **A change** is signed with the key of the old password (`PasswordChange`), so a machine that was off
@@ -126,19 +126,38 @@ password changes, so 0.6 joins them, and going back loses no room and no message
 
 | System | Where a command sits | What is only believed |
 |---|---|---|
-| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
+| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. The daemon reads the start of the client when it connects, and compares it before it trusts the place. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
 | macOS | The same with `/bin/ps`. The environment is not looked at | The same |
-| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
+| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself, and nothing is kept. The client of the pipe and its parents, from the list of processes, only serve to refuse an agent. A parent that began after its child is another one | That an agent which named another parent does not know the password |
 
 - A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
-  The daemon writes it into the group with a mark of that start (`login/boot.rs`).
+  The daemon writes it into the group with a mark of that start (`login/boot.rs`). Windows
+  has no such mark. There it is the time of the start, worked out from how long the computer runs. The
+  clock can move it by 2 minutes, but never by as much as the computer ran before.
 - A window holds a key. `murmur desktop` keeps it in memory for the next window and gives it through a
   pipe. No file has it, since an agent could read that.
 - The page is let in by its pass, as before. It counts as logged in.
 - `LoginAsk::In { once }` counts for one connection. A script uses it with `--password-stdin`.
-- The PIN of a room is a second question (`guard.rs`). It logs in at a further place while the Human is
-  logged in somewhere on the machine.
+- The PIN of a room is a second question (`guard.rs`). It logs in nowhere: any program can make a room
+  with a PIN that it knows.
+- A request that carries the password logs its place in only if its handler compared it with the one of
+  the group, it was right, and the request was carried out (`login::Compared`). The first password that
+  somebody chooses is compared with nothing, so clients send `LoginAsk::In` after it.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
+
+### What is typed in a Claude
+
+A Claude has no login, so a command after `/murmur` that needs one becomes a change that waits for the
+Human (`Change::Typed`). murmur does not believe who typed it.
+
+- The client sends the request with the words for it. The words come from the request
+  (`Request::command`), and the daemon makes them again and compares them. A request with a part that
+  no word shows cannot wait.
+- The yes carries the mark of what was shown, as for each change.
+- Only the machine where it was typed runs it, and only if that machine wrote the entry. It notes that
+  before it runs it, so a restart never runs it twice.
+- It can wait for one hour. At most 5 are open for each machine, and 20 can come in an hour.
+- Only what needs a login and nothing more can wait. A PIN or a password each time cannot.
 
 What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
 So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
@@ -303,23 +322,28 @@ What stays open:
 `Activity::OpenSsh` to its desktop part, which starts `murmur ssh <machine>` in a terminal. The PIN is
 typed in that terminal, and never crosses the screens.
 
-### A terminal in the page (designed, not built)
+### A terminal in the page
 
-For the phone, and for machines without a desktop:
+For the phone, and for machines without a desktop: `SshAsk::Terminal`, `ssh/terminal.rs`, `ssh/pty.rs`.
 
 - The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
-  page talks to the main machine, and that one to the target over the existing link, with a stream of
-  its own.
-- Each terminal needs the PIN when it opens, checked by the target through `human.rs`, and the
-  same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
+  page talks to the machine that serves it, and that one to the target over the existing link. The page
+  asks for new output, and the target holds the question until there is some. So there is no second kind of
+  connection, and a lost answer is asked for again by its place in the output.
+- The daemon may not run unsafe code, which a new controlling terminal needs. So it starts murmur itself
+  with a hidden command, `terminal-shell`. That one takes the pty and becomes the shell of the user.
+- `Open` and `Renew` need the PIN, checked by the target through `human.rs`, and the same yes for the
+  machine as `murmur ssh`. All other steps need the random ID, which only counts for the machine that
+  opened it. After 10 minutes without a key press it asks for the PIN again.
 - Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
   ends one minute after the page is gone, and at the latest after 8 hours.
 - Agents cannot use it. The request is refused for every client that is not a page with the PIN.
-- xterm.js draws it (MIT licence). It is one more script in the page, loaded only when a terminal opens.
-  Its size has to be measured before it is added.
-- Threats: a script in the page could type, so the rules for scripts stay strict and output only goes to
-  the library as text. Links, the clipboard and window titles from the output stay off. The main machine
-  sees what crosses the page, so it must be one of the Human's own.
+- The page draws it itself (`page/terminal`), in a script that loads only when a terminal opens. The usual
+  library, xterm.js, is larger than the whole page, and it adds styles that the page forbids.
+- Threats: a script in the page could type, so the rules for scripts stay strict and output becomes
+  text and never markup. Links, the clipboard and window titles from the output do nothing. The machine
+  that serves the page sees what crosses it, so it must be one of the Human's own.
+- Windows has no such pty here: `ssh.no_terminal`.
 
 ## Receive policy
 
@@ -408,6 +432,20 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 
 A machine that served the page before keeps a **signpost** at its address. It
 shows no room, only where the page is now, and lets paired phones through.
+
+**Whether a phone can come** (`reach.rs`, `murmur_proto::Reach`). A phone outside
+the tailnet gets no byte from the page, so no page can explain itself there. Each
+machine therefore reads from its own Tailscale client which phones and tablets
+of the same user are connected, and puts that in `Status::reach` for its own
+screens. It is never sent to another machine, so no Guest sees it. A machine
+with a tag, or a tailnet that names no systems, gives "cannot tell" and no claim.
+A machine without the page also opens a TCP connection to the page's port on the
+main one, as a phone would: silence there means a firewall or a machine that is
+off. The tailnet is asked when a status is read and the answer is older than 3
+seconds, and every 3 seconds while a pairing code is valid. The sentences are in
+`murmur-proto/src/reach.rs`, for the terminal and the window, and again in
+`page/sheets/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
+before the page's own script and says why that one did not start.
 
 - **Each works it out alone** (`main_role/rule.rs`), from its connections and from
   what the others say: whether they can serve, whether they do, and for which
@@ -1060,7 +1098,8 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 - **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
   same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
   its own `requests::handle`.
-- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`. The screens of window and page send
+  each change as `ControlAsk::Do`, also for the machine itself. So there is one way for all of them.
 
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|
@@ -1304,8 +1343,10 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
-  transfers are in `/chat.js`.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`). The
+  messages, the clipboard and the transfers are in `/chat.js`. The settings of the web page,
+  the pairing code and the sheets for an invitation are in `/sheets.js`. `/first.js` is not
+  counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1432,7 +1473,7 @@ words, so nobody loosens a line without noticing.
 | Nothing | Anybody, agents and hooks too |
 | Proof | Its handler checks a password, a PIN or a code in it |
 | Login | The Human is logged in where the client is, or it is the page. Also the PIN, if the room has one |
-| Password | The password each time, since it cannot be undone. The page shows the PIN instead |
+| Password | The password each time, since it cannot be undone. The page asks for it too, and sends it as `LoginAsk::In` on a connection of its own just before. There it counts for one request and logs nobody in (`login/page.rs`) |
 | Human | It loosens something. Only by a yes to a `Change` |
 | Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
 
@@ -1700,7 +1741,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   machine such an order is refused.
 - **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
   the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
-  Only the Human finishes a goal, and cancels its open tasks with it.
+  Only the Human finishes a goal, and cancels its open tasks with it. Nobody works on a goal itself,
+  so the lead hears it if the review gives it back. When a goal is done in which work was done twice,
+  the lead is asked once for a sentence for the room's text (`tasks/lead.rs`).
+- **Told too early.** Two agents can hear in the same moment that they can begin, and then the first
+  one holds the other back. `was_told_too_early` finds the other when nothing holds it any more, and
+  the machine of the lead gives it the task again.
 - **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
   Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
   never less risky.
@@ -1959,6 +2005,15 @@ Each machine has its own setting, in Settings or with
   by itself: a dot moves for about a second after a message that is new.
 - A view that shows an agent says so with `moving::agent_shown` (`data-drop`). It can then be dragged,
   held and moved with `m`. The sheet `overlays/moving` (`map/move.js`) is the only way to a move.
+- The way of work is `views/way` in the window, and `page/flow` on the page. Both draw what
+  `TaskAsk::Flow` says and work out nothing themselves. They read it again only while it is shown and
+  something about the tasks changed. The words for stages, checks and reasons are compared by a test.
+- A task goes to another stage by drag, menu or keys. All three use the same list
+  (`way/moves::of`, `movesOf`), and end in the acts of the page of the task.
+- Search and history are `views/seek` and `page/seek`. `Request::Find` looks in the log of the shown
+  room, from new to old and in parts, so that a long log does not stop the daemon.
+- What an agent wrote is shown through `text::unmarked` (`unmarked`) where it is plain text, so that no
+  marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
   `actionMenu`), and not on a row beside it.
 - The Human can write directly to any agent in the room. The sender is recorded as

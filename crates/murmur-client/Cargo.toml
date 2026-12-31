@@ -18,6 +18,8 @@ tokio = { workspace = true, features = ["io-util", "net", "time"] }
 rustix = { version = "1", default-features = false, features = ["process", "std"] }
 
 [target.'cfg(windows)'.dependencies]
+# Which process is at the other end of a pipe, which tokio does not tell.
+interprocess = "2.4.11"
 winsafe = { version = "0.0.29", features = ["kernel"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

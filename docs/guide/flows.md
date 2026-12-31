@@ -95,6 +95,8 @@ your own names.
 
 I want to know how a machine is, so that I find out why it is slow.
 
+- Screen: open Machines, then the machine.
+
 ```
 murmur machines show laptop
 murmur machines show laptop --live
@@ -104,6 +106,8 @@ murmur machines show laptop --live
 
 I want to see the largest folders of any of my machines, so that I can make space.
 
+- Screen: open Machines, then the machine, then "Disk". Press "Scan the disk with your files".
+
 ```
 murmur machines disk laptop
 murmur machines disk laptop /home
@@ -111,6 +115,33 @@ murmur machines disk laptop /home
 
 murmur only looks, and deletes nothing. For another machine, the room needs a PIN. A machine also
 warns you when a disk is almost full: see `murmur machines warnings`.
+
+### Use a terminal of another machine
+
+I want to type a command on another machine from my phone, so that I do not go there.
+
+1. Open Machines, then the machine, then "Terminal".
+2. The first time, press "Allow". Type the password of the room.
+3. Press "Open a terminal", and give the PIN.
+
+```
+murmur ssh laptop
+```
+
+Details: `murmur docs ssh`.
+
+### Change a setting of another machine
+
+I want to change a setting of any of my machines, so that I do not go there.
+
+- Screen: open Machines, then the machine, then "Settings".
+
+```
+murmur machines allow on --on laptop
+murmur config set notifications off --on laptop
+```
+
+The first command is necessary once for each machine. Details: `murmur docs afar`.
 
 ## Agents
 
@@ -339,6 +370,18 @@ I want to send a message again that did not arrive, so that I do not write it tw
 I want to find what an agent wrote, so that I do not read all of it.
 
 - Screen: open the conversation and press `f`, or the magnifying glass.
+
+### Search in everything
+
+I want to find a message, a task or a file, so that I do not have to know where it was.
+
+- Screen: press Alt+F and type a word. Or press Ctrl+K, type it, and choose "Look for".
+
+### See what was decided
+
+I want to see who allowed or changed something, so that I can check it later.
+
+- Screen: press Ctrl+K and choose "See what was decided".
 
 ## Approvals and questions
 

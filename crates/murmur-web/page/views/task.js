@@ -46,7 +46,10 @@ const OPTIONAL = ['give', 'wait'];
 const FIRST_ACTS = { later: ['to_do', 'accept'], to_do: ['give', 'accept'], in_work: ['accept', 'stop'], review: ['accept', 'give_back'], done: ['to_do'], cancelled: ['to_do'] };
 
 const mayDo = (what, how, letter) => ((MAY[what] || {})[how] || '').includes(letter);
-const isForeign = ({ marks }) => marks.some(({ mark }) => mark === 'foreign');
+// Somebody else wrote it, or it is risky.
+const isAsked = ({ marks, place = {} }) => Boolean(place.asks_first) || marks.some(({ mark }) => mark === 'foreign');
+// Nobody works on a goal itself.
+const GOAL_ACTS = ['accept', 'cancel', 'unclear', 'put_away', 'allow'];
 
 // What the Human can do with a task now, the two that fit best first.
 function actsOf(task) {
@@ -54,21 +57,22 @@ function actsOf(task) {
   const refused = task.marks.filter(({ mark }) => mark === 'refused');
   // Plane never took the task itself, so nothing else can be done to it.
   if (refused.some(({ unmade }) => unmade)) return ['put_away'];
-  const fitting = isForeign(task) ? ['allow', 'cancel'] : FIRST_ACTS[how] || [];
+  const fitting = isGoal(task) && OPEN_STATES.includes(how) ? (task.marks.some(({ mark }) => mark === 'needs_finish') ? ['accept', 'cancel'] : ['cancel']) : isAsked(task) ? ['allow', 'cancel'] : FIRST_ACTS[how] || [];
   const first = refused.some(({ yours }) => yours) ? ['put_away', ...fitting] : fitting;
-  const makesSense = (what) => ({ put_away: refused.length > 0, allow: isForeign(task), give: !isForeign(task), stop: Boolean(worker) }[what] ?? true);
+  const makesSense = (what) => ({ put_away: refused.length > 0, allow: isAsked(task), give: !isAsked(task), stop: Boolean(worker) }[what] ?? true) && (!isGoal(task) || !OPEN_STATES.includes(how) || GOAL_ACTS.includes(what));
   return [...first, ...Object.keys(TASK_ACTS).filter((what) => !first.includes(what))].filter((what) => mayDo(what, how, 'h') && makesSense(what));
 }
 
 const isOpenAgain = (what, task) => what === 'to_do' && task && !OPEN_STATES.includes(task.state);
-const actWord = (what, task) => (isOpenAgain(what, task) ? 'Open again' : TASK_ACTS[what][1]);
+const GOAL_WORDS = { accept: 'Finish the goal', cancel: 'Stop the goal' };
+const actWord = (what, task) => (isOpenAgain(what, task) ? 'Open again' : (task && isGoal(task) && GOAL_WORDS[what]) || TASK_ACTS[what][1]);
 
 function startAct(what, task, room) {
   if (TASK_ACTS[what][3] || what === 'review') openOverlay(taskSheet(what, task, room));
   else doTask(what, task, room, TASK_ACTS[what][2]);
 }
 const taskButton = (what, task, room, look = '') => button(actWord(what, task), () => startAct(what, task, room), {
-  icon: TASK_ACTS[what][0], look, blocked: whyNoAct(task.key),
+  icon: TASK_ACTS[what][0], look, blocked: whyNoAct(task.key) || (what === 'give' && (task.place || {}).not_ready ? `Not yet: ${task.place.not_ready}` : null),
 });
 
 // Reads the task again whenever something about it changed.
@@ -104,15 +108,20 @@ function oneTask(id = board.key) {
   return [
     top(grow(word(id, 'strong'), faint(task.project)), task.url && outside('Open in Plane', task.url)),
     column('task', WIDEST,
-      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, oneLine(task.title, 200)),
+      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, plainLine(task.title, 200)),
         h('div', { class: 'line wraps' }, badge(...taskState(task.state)), isRead && roundOf(read), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers')),
-        whoOf(task)),
+        (task.place || {}).part_of && h('p', { key: 'goal', class: 'line wraps' }, faint('Part of'), button(`the goal ${task.place.part_of}`, () => openTask(task.place.part_of))),
+        !isGoal(task) && whoOf(task)),
+      !isGoal(task) && wayOf(isRead ? { ...task, steps: read.steps } : task),
       marksOf(task).map((mark, index) => markNotice(mark, task, index)),
+      heldBack(task),
+      isGoal(task) && latePart(flowScript, 'goal', task),
       !isPhone() && taskActs(task),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
       isRead && [
-        read.result && taskPart('Result', h('p', { class: 'text' }, read.result)),
-        taskPart('What it says', h('p', { class: 'text' }, read.text || 'Nothing more than its title.'),
+        read.result && taskPart('Result', h('p', { class: 'text' }, unmarked(read.result))),
+        proofPart(read), answersPart(read),
+        taskPart('What it says', h('p', { class: 'text' }, unmarked(read.text || 'Nothing more than its title.')),
           read.written_by && faint(`Plane says that ${oneLine(read.written_by, 60)} wrote it. That is not proven`)),
         read.steps.length > 0 && taskPart('What happened', h('ol', { class: 'steps happened' }, [...read.steps].reverse().map(taskStep))),
       ],
@@ -132,18 +141,23 @@ const roundOf = ({ rounds = 0 }) => rounds > 0 && badge('ARROW_BEND_UP_LEFT', `R
 
 function markNotice({ name, glyph, word: title, about, isYours }, { worker }, index) {
   const [label, go] = ['asks_you', 'needs_yes'].includes(name) ? ['Answer', () => openView('Home')] : ['Write to it', () => openConversation(at(worker))];
-  const isAbout = ['needs_finish', 'rewritten', 'foreign', 'waits', 'agent_away', 'refused', 'refused_you'].includes(name) || !worker;
+  if (name === 'question') return h('section', { key: `mark ${index}`, class: 'notice warn', 'aria-label': title }, h('div', { class: 'line wraps' }, icon(glyph, 18, 'warn'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title), note(about))));
+  const isAbout = ['needs_finish', 'asks_first', 'rewritten', 'foreign', 'waits', 'agent_away', 'refused', 'refused_you'].includes(name) || !worker;
   return h('section', { key: `mark ${index}`, class: `notice ${isYours ? 'warn' : 'plain'}`, 'aria-label': title },
     h('div', { class: 'line wraps' }, icon(glyph, 18, isYours ? 'warn' : 'plain'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title.startsWith('Waits') ? 'It waits' : title), note(about)),
       !isAbout && button(label, go)));
 }
 
 function taskActs(task) {
-  const [first, second, ...more] = actsOf(task);
-  const menu = more.map((what) => [what, actWord(what, task), TASK_ACTS[what][5] || 'Somebody who did not work on it looks at the result.', TASK_ACTS[what][0]]);
-  const toggle = () => toggleMenu({ id: 'task-more', label: 'More', options: menu, isActions: true, choose: (what) => startAct(what, task) });
-  return h('div', { key: 'acts', class: 'line task-acts' }, first && taskButton(first, task, undefined, 'primary'), second && taskButton(second, task),
-    more.length > 0 && button('More', toggle, { id: 'task-more', icon: 'DOTS_THREE_VERTICAL', bareIcon: true, blocked: blocked(), 'aria-haspopup': 'menu' }));
+  const all = actsOf(task);
+  // Somebody has to say something first, so nothing else is offered as the way on.
+  const isAsked_ = ((task.place || {}).questions || []).length > 0;
+  const [first, second, ...more] = isAsked_ ? [null, null, ...all] : isGoal(task) && all[0] === 'cancel' ? [null, ...all] : all;
+  const writes = OPEN_STATES.includes(task.state) && !task.marks.some(({ unmade }) => unmade) ? Object.entries(TASK_WRITES) : [];
+  const menu = [...writes.map(([what, [glyph, name, about]]) => [what, name, about, glyph]), ...more.map((what) => [what, actWord(what, task), TASK_ACTS[what][5] || 'Somebody who did not work on it looks at the result.', TASK_ACTS[what][0]])];
+  const toggle = () => toggleMenu({ id: 'task-more', label: 'More', options: menu, isActions: true, choose: (what) => (TASK_WRITES[what] ? openOverlay(taskSheet(what, task)) : startAct(what, task)) });
+  return h('div', { key: 'acts', class: 'line task-acts' }, isAsked_ && button('Answer', () => openView('Home'), { look: 'primary' }), first && taskButton(first, task, undefined, 'primary'), second && taskButton(second, task),
+    menu.length > 0 && button('More', toggle, { id: 'task-more', icon: 'DOTS_THREE_VERTICAL', bareIcon: true, blocked: blocked(), 'aria-haspopup': 'menu' }));
 }
 
 // Newest first. Plane does not say who did something there.
@@ -152,8 +166,8 @@ function taskStep({ at: time, by, part: role, state: how, note: said, what }, in
   const isPlane = !by && said === 'In Plane';
   const who = by ? agentName(at(by)) : word(isPlane ? 'Somebody in Plane' : { human: 'You', murmur: 'murmur' }[role] || 'An agent that left', 'medium');
   return h('li', { key: `${time} ${index}`, class: 'step' }, icon(glyph, 20, tone), h('div', { class: 'grow lines' },
-    h('div', { class: 'line wraps' }, who, faint(`→ ${clean(what || '') || name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
-    said && !isPlane && h('p', { class: 'text soft' }, said)));
+    h('div', { class: 'line wraps' }, who, faint(`→ ${unmarked(what || '') || name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
+    said && !isPlane && h('p', { class: 'text soft' }, unmarked(said))));
 }
 
 // What the others can do, so that nobody waits for something in vain.
@@ -172,102 +186,5 @@ function othersPart(task) {
   byHuman && how === 'review' && note('Only you finish the tasks of this room. You can change that on its page.'));
 }
 
-// Asks for what an act needs. What was typed stays until it worked.
-const MIN_TITLE = 10;
-const MAX_TITLE = 80;
-const MAX_NOTE = 2000;
-const taskSheet = (what, task, room) => ({ kind: 'task', isSheet: true, view: taskSheetView, what, task, room, text: {}, who: null, failure: null, waiting: false });
-
-function taskSheetView(overlay) {
-  const { what, task, room, text, failure, waiting } = overlay;
-  const isNew = what === 'new';
-  const [, , , name, label, help] = TASK_ACTS[what] || [];
-  const needsAgent = ['give', 'review'].includes(what);
-  const agents = needsAgent ? agentsFor(what, task) : [];
-  const missing = (isNew && newTaskLacks(overlay)) || (needsAgent && !overlay.who && 'Choose an agent first')
-    || (name && !OPTIONAL.includes(what) && !(text[name] || '').trim() && 'Write it first') || (waiting && 'It is on its way');
-  const send = (sure) => {
-    if (blocked() || (missing && !waiting)) return;
-    Object.assign(overlay, { waiting: true, failure: null });
-    doTask(what, task, room, isNew ? 'Created the task' : TASK_ACTS[what][2], { sheet: overlay, sure, ...(isNew ? newTaskBody(overlay) : { ...(name && { [name]: (text[name] || '').trim() }), ...(what === 'give' && { to: address(overlay.who) }), ...(what === 'review' && { by: address(overlay.who) }) }) });
-  };
-  overlay.submit = (isCommand) => { if (isCommand) send(false); };
-  // All else is refused again, however sure one is.
-  const isDoubt = failure && failure.code === 'task.alike';
-  return [
-    overlayTitle(isNew ? 'New task' : actWord(what, task)),
-    h('div', { key: 'about', class: 'scroll ask-about' }, !isNew && h('p', { class: 'soft' }, `${task.key} · ${oneLine(task.title, 100)}`),
-      isNew && newTaskFields(overlay),
-      needsAgent && agentChoice(overlay, agents),
-      name && longField(`task-${name}`, label, text[name], (value) => { text[name] = value; }, help, OPTIONAL.includes(what)),
-      failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure))),
-    h('div', { key: 'answers', class: 'line ends answers' }, button('Not now', closeOverlay),
-      isDoubt && button('Do it anyway', () => send(true), { blocked: blocked() }),
-      button(isNew ? 'Create the task' : actWord(what, task), () => send(false), { look: what === 'cancel' ? 'danger' : 'primary', blocked: blocked() || missing || null, tip: 'Ctrl+Enter' })),
-  ];
-}
-
-const longField = (id, label, value, change, help, isOptional) => h('label', { key: id, class: 'checked' },
-  h('span', { class: 'small medium' }, label, isOptional && h('span', { class: 'faint' }, ' Optional')),
-  h('span', { class: 'well field long-field' }, h('textarea', { id, rows: 3, maxlength: MAX_NOTE, value: value || '', oninput: (event) => {
-    change(event.target.value);
-    draw();
-  } })), help && h('span', { class: 'small soft' }, help));
-
-// Agents of the project with the role that this needs, and to review also the
-// lead. Who worked on a task never reviews it.
-function agentsFor(what, { project, worker }) {
-  const role = what === 'give' ? 'worker' : 'reviewer';
-  const fitting = roomNow().agents.filter((one) => one.project === project && one.roles.includes(role)).map(({ agent }) => at(agent));
-  const { lead } = state.status;
-  const all = what === 'review' && lead ? [...new Set([...fitting, at(lead)])] : fitting;
-  return all.filter((who) => what === 'give' || !worker || who !== at(worker));
-}
-
-function agentChoice(overlay, agents) {
-  const { task: { project }, what } = overlay;
-  if (!agents.length) return note(`No agent of ${project} is a ${what === 'give' ? 'worker' : 'reviewer'} yet. Open an agent and give it that role.`);
-  return h('div', { key: 'agents', class: 'choices', role: 'group', 'aria-label': 'Agent' }, agents.map((who) => {
-    const found = agentAt(who);
-    const mark = found && agentLook(found.machine, found.agent);
-    return row({ key: who, selected: overlay.who === who, name: [titleOf(who), who, mark && mark.word].filter(Boolean).join(', ') }, () => {
-      overlay.who = who;
-      draw();
-    }, icon(overlay.who === who ? 'CHECK' : 'ROBOT', 18, overlay.who === who ? 'accent' : 'plain'), agentName(who, { full: true, grow: true }), mark && faint(mark.word));
-  }));
-}
-
-// With only one there is nothing to choose.
-const projectFor = ({ project }) => (taskProjects().length === 1 ? taskProjects()[0] : taskProjects().find(({ id }) => id === project));
-function newTaskLacks({ text, project }) {
-  const length = [...(text.title || '').trim()].length;
-  if (length < MIN_TITLE || length > MAX_TITLE) return `The title needs ${MIN_TITLE} to ${MAX_TITLE} characters`;
-  if (!(text.why || '').trim() || !(text.done_when || '').trim()) return 'Say why, and when it is done';
-  return projectFor({ project }) ? null : 'Choose a project first';
-}
-
-function newTaskFields(overlay) {
-  const { text } = overlay;
-  const set = (name) => (value) => { text[name] = value; };
-  const project = projectFor(overlay);
-  const options = taskProjects().map(({ id, key, name }) => [id, key, oneLine(name, 80)]);
-  return [
-    checkedField('task-title', 'What should somebody be able to do then?', text.title || '', set('title'), { help: `Everyday words, ${MIN_TITLE} to ${MAX_TITLE} characters. Such as: Customers can pay by card.`, maxlength: 200 }),
-    longField('task-why', 'Why?', text.why, set('why')),
-    longField('task-done', 'How can anybody tell that it is done?', text.done_when, set('done_when')),
-    longField('task-not', 'What is not part of it?', text.not, set('not'), null, true),
-    h('div', { key: 'project', class: 'line wraps' }, word('Project', 'small medium'), menuButton('task-project', `Project: ${project ? project.key : 'Choose'}`, project ? project.key : 'Choose', options, project && project.id, (id) => {
-      overlay.project = id;
-      draw();
-    })),
-    note('Everybody in the project can read it in Plane. Leave out passwords and private things.'),
-  ];
-}
-
-function newTaskBody({ text, project }) {
-  const said = (name) => (text[name] || '').trim();
-  return { project: projectFor({ project }).id, draft: { title: said('title'), why: said('why'), done_when: said('done_when'), not: said('not') }, module: null, later: false };
-}
-
-OVERLAY_FOCUS.task = ({ what }) => (what === 'new' ? 'task-title' : TASK_ACTS[what][3] && what !== 'give' ? `task-${TASK_ACTS[what][3]}` : null);
-extra.made = { list: tasksView, task: oneTask, sheet: taskSheet, plane: planeView, leave: leavePlane };
+OVERLAY_FOCUS.task = ({ what }) => (['new', 'edit'].includes(what) ? 'task-title' : what === 'plan' ? null : TASK_ACTS[what][3] && what !== 'give' ? `task-${TASK_ACTS[what][3]}` : null);
+extra.made = { act: startAct, list: tasksView, task: oneTask, sheet: taskSheet };

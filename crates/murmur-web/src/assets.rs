@@ -9,8 +9,9 @@ use hyper::{
 };
 
 use crate::{
-    agents, chat, context, extra, herdr, inside, machines, map, more,
+    agents, chat, context, extra, flow, herdr, inside, machines, map, more, plane,
     respond::{Response, bytes, cached},
+    seek, sheets,
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
@@ -82,17 +83,13 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/joining.js"),
     include_str!("../page/views/places.js"),
     include_str!("../page/views/changes.js"),
-    include_str!("../page/views/mobile.js"),
     include_str!("../page/views/storage.js"),
     include_str!("../page/views/nets.js"),
     include_str!("../page/overlays/overlays.js"),
-    include_str!("../page/overlays/accept.js"),
     include_str!("../page/overlays/confirm.js"),
     include_str!("../page/overlays/finder.js"),
     include_str!("../page/overlays/help.js"),
-    include_str!("../page/overlays/invite.js"),
     include_str!("../page/overlays/name.js"),
-    include_str!("../page/overlays/pair.js"),
     include_str!("../page/overlays/pin.js"),
     include_str!("../page/overlays/rename.js"),
     include_str!("../page/start.js"),
@@ -132,8 +129,11 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &chat::SERVED,
         &chat::SERVED_STYLE,
         &more::SERVED,
+        &sheets::SERVED,
         &inside::SERVED,
         &machines::SERVED,
+        &machines::SERVED_TERMINAL,
+        &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
         &context::SERVED,
@@ -141,6 +141,10 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &map::SERVED,
         &sounds::SERVED,
         &map::SERVED_STYLE,
+        &flow::SERVED,
+        &flow::SERVED_STYLE,
+        &plane::SERVED,
+        &seek::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -155,7 +159,10 @@ pub(crate) fn version() -> &'static str {
 /// those of two versions.
 static INDEX: LazyLock<String> = LazyLock::new(|| {
     let index = include_str!("../page/index.html");
-    index.replace("{version}", version())
+    let guide = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/guide");
+    index
+        .replace("{version}", version())
+        .replace("{guide}", guide)
 });
 
 /// Browsers open the page from what they kept, without asking. So it opens while
@@ -166,73 +173,41 @@ const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
 
 type Part = LazyLock<Lasting>;
 
+macro_rules! text {
+    ($text:expr) => {
+        Part::new(|| Lasting::new($text.as_bytes()))
+    };
+}
+
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 22] = [
-    ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
+static LASTING: [(&str, Part); 29] = [
+    ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
-    ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
-    (
-        "/herdr.js",
-        Part::new(|| Lasting::new(herdr::SERVED.as_bytes())),
-    ),
-    (
-        "/herdr.css",
-        Part::new(|| Lasting::new(herdr::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/tasks.js",
-        Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
-    ),
-    (
-        "/agents.js",
-        Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
-    ),
-    (
-        "/context.js",
-        Part::new(|| Lasting::new(context::SERVED.as_bytes())),
-    ),
-    (
-        "/context.css",
-        Part::new(|| Lasting::new(context::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/map.js",
-        Part::new(|| Lasting::new(map::SERVED.as_bytes())),
-    ),
-    (
-        "/map.css",
-        Part::new(|| Lasting::new(map::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/sounds.js",
-        Part::new(|| Lasting::new(sounds::SERVED.as_bytes())),
-    ),
-    ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
-    (
-        "/chat.js",
-        Part::new(|| Lasting::new(chat::SERVED.as_bytes())),
-    ),
-    (
-        "/chat.css",
-        Part::new(|| Lasting::new(chat::SERVED_STYLE.as_bytes())),
-    ),
-    (
-        "/more.js",
-        Part::new(|| Lasting::new(more::SERVED.as_bytes())),
-    ),
-    (
-        "/room.js",
-        Part::new(|| Lasting::new(inside::SERVED.as_bytes())),
-    ),
-    (
-        "/machines.js",
-        Part::new(|| Lasting::new(machines::SERVED.as_bytes())),
-    ),
-    (
-        "/page.css",
-        Part::new(|| Lasting::new(SERVED_STYLE.as_bytes())),
-    ),
+    ("/herdr", text!(INDEX)),
+    ("/herdr.js", text!(herdr::SERVED)),
+    ("/herdr.css", text!(herdr::SERVED_STYLE)),
+    ("/tasks.js", text!(extra::SERVED)),
+    ("/flow.js", text!(flow::SERVED)),
+    ("/flow.css", text!(flow::SERVED_STYLE)),
+    ("/plane.js", text!(plane::SERVED)),
+    ("/seek.js", text!(seek::SERVED)),
+    ("/agents.js", text!(agents::SERVED)),
+    ("/context.js", text!(context::SERVED)),
+    ("/context.css", text!(context::SERVED_STYLE)),
+    ("/map.js", text!(map::SERVED)),
+    ("/map.css", text!(map::SERVED_STYLE)),
+    ("/sounds.js", text!(sounds::SERVED)),
+    ("/page.js", text!(SERVED)),
+    ("/chat.js", text!(chat::SERVED)),
+    ("/chat.css", text!(chat::SERVED_STYLE)),
+    ("/more.js", text!(more::SERVED)),
+    ("/sheets.js", text!(sheets::SERVED)),
+    ("/room.js", text!(inside::SERVED)),
+    ("/machines.js", text!(machines::SERVED)),
+    ("/machines.css", text!(machines::SERVED_STYLE)),
+    ("/terminal.js", text!(machines::SERVED_TERMINAL)),
+    ("/page.css", text!(SERVED_STYLE)),
     ("/sans.woff", Part::new(|| Lasting::packed(FONT))),
     (
         "/icon.svg",
@@ -268,24 +243,34 @@ pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
 }
 
 fn whole(path: &str) -> Option<Response> {
+    let script = |text: &'static str| bytes("text/javascript; charset=utf-8", text);
+    let style = |text: &'static str| bytes("text/css; charset=utf-8", text);
     Some(match path {
         "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
-        "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
-        "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
-        "/chat.js" => bytes("text/javascript; charset=utf-8", chat::SERVED.as_str()),
-        "/chat.css" => bytes("text/css; charset=utf-8", chat::SERVED_STYLE.as_str()),
-        "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
-        "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
-        "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
-        "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
-        "/context.js" => bytes("text/javascript; charset=utf-8", context::SERVED.as_str()),
-        "/context.css" => bytes("text/css; charset=utf-8", context::SERVED_STYLE.as_str()),
-        "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
-        "/map.js" => bytes("text/javascript; charset=utf-8", map::SERVED.as_str()),
-        "/map.css" => bytes("text/css; charset=utf-8", map::SERVED_STYLE.as_str()),
-        "/sounds.js" => bytes("text/javascript; charset=utf-8", sounds::SERVED.as_str()),
-        "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
-        "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
+        "/herdr.js" => script(&herdr::SERVED),
+        "/herdr.css" => style(&herdr::SERVED_STYLE),
+        "/chat.js" => script(&chat::SERVED),
+        "/chat.css" => style(&chat::SERVED_STYLE),
+        "/more.js" => script(&more::SERVED),
+        "/sheets.js" => script(&sheets::SERVED),
+        "/room.js" => script(&inside::SERVED),
+        "/machines.js" => script(&machines::SERVED),
+        "/machines.css" => style(&machines::SERVED_STYLE),
+        "/terminal.js" => script(&machines::SERVED_TERMINAL),
+        "/tasks.js" => script(&extra::SERVED),
+        "/flow.js" => script(&flow::SERVED),
+        "/flow.css" => style(&flow::SERVED_STYLE),
+        "/plane.js" => script(&plane::SERVED),
+        "/seek.js" => script(&seek::SERVED),
+        "/agents.js" => script(&agents::SERVED),
+        "/context.js" => script(&context::SERVED),
+        "/context.css" => style(&context::SERVED_STYLE),
+        "/map.js" => script(&map::SERVED),
+        "/map.css" => style(&map::SERVED_STYLE),
+        "/sounds.js" => script(&sounds::SERVED),
+        "/page.js" => script(&SERVED),
+        "/first.js" => script(crate::early::FIRST),
+        "/page.css" => style(&SERVED_STYLE),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),
         "/icon.png" => bytes("image/png", &include_bytes!("../page/icon.png")[..]),
@@ -298,100 +283,4 @@ fn whole(path: &str) -> Option<Response> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::squeeze::gzip;
-    use flate2::Compression;
-    use std::path::{Path, PathBuf};
-
-    #[test]
-    fn no_text_of_the_styles_has_signs_that_are_made_shorter() {
-        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
-    }
-
-    #[test]
-    fn the_whole_page_stays_small() {
-        let page = include_str!("../page/index.html").len() + SERVED.len() + SERVED_STYLE.len();
-        let icons = include_str!("../page/icon.svg").len()
-            + include_bytes!("../page/icon.png").len()
-            + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 430_000, "{} bytes", page + icons);
-        let parts = [include_str!("../page/index.html"), &SERVED, &SERVED_STYLE];
-        let small = |part: &str| gzip(part.as_bytes(), Compression::best()).unwrap().len();
-        let sent: usize = parts.into_iter().map(small).sum();
-        assert!(sent + icons < 128_000, "{} bytes sent", sent + icons);
-        // Browsers keep it, so it is loaded once.
-        assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
-    }
-
-    #[test]
-    fn only_comments_are_left_out() {
-        let script = "// Why.\nconst a = 'b'; // c\n  // More.\n// MIT License\n  go(a);\n";
-        let kept = "const a = 'b'; // c\n// MIT License\ngo(a);\n";
-        assert_eq!(without_comments(script), kept);
-        // A text over several lines could have one that only looks like a comment.
-        let mut is_text = false;
-        for line in SCRIPT.lines() {
-            assert!(!is_text || !line.trim_start().starts_with("//"), "{line}");
-            let is_comment = !is_text && line.trim_start().starts_with("//");
-            is_text ^= !is_comment && line.matches('`').count() % 2 == 1;
-        }
-        assert!(!is_text);
-    }
-
-    fn files(folder: &Path) -> Vec<PathBuf> {
-        let entries = std::fs::read_dir(folder).unwrap();
-        entries
-            .map(|entry| entry.unwrap().path())
-            .flat_map(|path| match path.is_dir() {
-                true => files(&path),
-                false => vec![path],
-            })
-            .collect()
-    }
-
-    #[test]
-    fn page_files_follow_the_line_limit_and_never_write_markup() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        for path in files(&folder) {
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            assert!(text.lines().count() <= 400, "{}", path.display());
-            for banned in ["innerHTML", "outerHTML", "insertAdjacentHTML", "eval("] {
-                assert!(!text.contains(banned), "{}: {banned}", path.display());
-            }
-        }
-    }
-
-    #[test]
-    fn a_file_is_only_prepared_when_it_is_asked_for() {
-        // Other tests of this process ask for no file of the page.
-        let ready = |path: &str| {
-            let part = LASTING.iter().find(|(name, _)| *name == path).unwrap();
-            LazyLock::get(&part.1).is_some()
-        };
-        find("/", &HeaderMap::new()).unwrap();
-        assert!(ready("/"));
-        assert!(!ready("/page.js") && !ready("/herdr.js") && !ready("/sans.woff"));
-    }
-
-    #[test]
-    fn every_page_file_is_served() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        // These have lists of their own, or none yet.
-        let apart = ["agents", "app", "chat", "context", "herdr", "more", "room", "sounds"]
-            .map(|name| folder.join(name));
-        let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
-        let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];
-        for path in files(&folder).into_iter().filter(is_page) {
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            let is_served = match path.extension().and_then(|kind| kind.to_str()) {
-                Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
-                Some("css") => STYLE.contains(&text) || map::STYLE == text,
-                _ => continue,
-            };
-            assert!(is_served, "{}", path.display());
-        }
-    }
-}
+mod tests;

@@ -77,12 +77,14 @@ function find({ purpose, query, given }) {
     ...(typed && contains(query, `layout: ${other}`) ? [{ layout: other, rank: 1 }] : []),
   ];
   const found = typed ? sorted(all) : all;
+  // What was typed may be in a text, and not a name.
+  if (typed.length > 1) found.push({ all: query.trim() });
   // The layout herdr has only the finder that goes somewhere.
   if (layout.isOpen) found.splice(typed ? found.length : 0, 0, { router: true });
   return found;
 }
 
-const keyOfFound = ({ view, to, room, machine, action, layout: other, router }) => view || to || (room && `room ${room.id}`) || (machine && `machine ${machine.name}`)
+const keyOfFound = ({ view, to, room, machine, action, layout: other, router, all }) => view || (all && 'all') || to || (room && `room ${room.id}`) || (machine && `machine ${machine.name}`)
   || (action && action.name) || other || (router ? 'router' : 'clipboard');
 
 function foundRow(overlay, target, selected, css) {
@@ -93,7 +95,8 @@ function foundRow(overlay, target, selected, css) {
   h('span', { class: 'grow' }), !isTouch.matches && !isPhone() && (selected ? keys('Enter') : target.action && target.action.keys && keys(...partsOfPress(target.action.keys.split(' ')[0]))));
 }
 
-function describeFound({ view, glyph, to, room, machine, action, layout: other, router }) {
+function describeFound({ view, glyph, to, room, machine, action, layout: other, router, all }) {
+  if (all) return ['MAGNIFYING_GLASS', 'accent', `Look for “${oneLine(all, 40)}”`, 'In messages, tasks and files'];
   if (action) return [action.glyph, 'accent', action.name, ''];
   if (room) return ['STACK', markOf(room) ? 'guest' : 'plain', room.name, `Room, ${markOf(room) || onlineOf(room)}`];
   if (machine) return [machine.is_this ? 'DESKTOP' : 'LAPTOP', 'plain', machine.name, `Machine, ${machine.online ? 'online' : 'offline'}`];
@@ -108,9 +111,13 @@ function describeFound({ view, glyph, to, room, machine, action, layout: other, 
   return [mark.icon, mark.tone, titleOf(to), [ofHuman(otherOf(found.machine)).trim(), mark.word].filter(Boolean).join(' · ')];
 }
 
-function choose(overlay, { view, to, room, machine, action, layout: other, router }) {
+function choose(overlay, { view, to, room, machine, action, layout: other, router, all }) {
   const { files, purpose, given, query } = overlay;
   state.overlay = null;
+  if (all) {
+    openSeekView(all);
+    return;
+  }
   if (router) {
     withScript(lazy, ({ routeEdit }) => {
       openOverlay(routeEdit());

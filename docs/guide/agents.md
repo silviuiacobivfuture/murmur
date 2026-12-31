@@ -17,8 +17,9 @@ part by itself. You type `/murmur` in it first.
 - `/murmur approvals`, `/murmur history`: any murmur command that shows something, without a
   terminal
 
-What only you can do needs your login, for example to send a message or to say yes. An agent
-cannot have that login, so do it in a terminal of your own or in the window.
+If you type a command here that needs your login, for example to send a message, it waits for your
+yes. You give it with one click in the window, on the page or on your phone, and then murmur does
+it. See `murmur docs approvals`.
 
 If Claude Code does not know `/murmur`, run `murmur plugin install`. Then start a new Claude
 session. `murmur plugin remove` takes murmur out of Claude Code again.
