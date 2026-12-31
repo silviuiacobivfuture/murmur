@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 
 use murmur_proto::*;
 
-use super::login::{alone, at, change, code, is_in, secret, terminal};
+use super::login::{alone, at, change, code, is_in, log_in, secret, terminal};
 use crate::common::*;
 
 const PIN: &str = "4711";
@@ -88,5 +88,7 @@ async fn a_program_sets_no_default_pin_for_later_rooms() {
         current: None,
     });
     assert_eq!(code(&mut left, &set).await, "login.needed");
-    a.ask(set).await.unwrap();
+    let mut human = at(&a, terminal("one")).await;
+    log_in(&mut human, PASSWORD, false).await.unwrap();
+    human.request(&set).await.unwrap();
 }

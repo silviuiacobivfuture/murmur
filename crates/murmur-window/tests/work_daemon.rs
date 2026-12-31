@@ -7,9 +7,9 @@ mod support;
 use std::{fs, io::Write, path::Path, time::Duration};
 
 use eframe::egui::Key;
-use murmur_proto::Request;
+use murmur_proto::{Request, Secret};
 use serde_json::{Value, json};
-use support::real::Real;
+use support::real::{PASSWORD, Real};
 
 fn append(path: &Path, lines: &[Value]) {
     let mut file = fs::OpenOptions::new()

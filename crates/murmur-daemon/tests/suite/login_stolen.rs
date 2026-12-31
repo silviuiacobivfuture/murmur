@@ -15,13 +15,16 @@ async fn the_mark_of_the_password_brings_no_machine_into_the_group() {
     let take_in = PeerAsked::Own(PeerOwn::TakeIn {
         proof: raw::mark(&a),
     });
-    for typed in [None, Some((Knows::Password, "words of the thief"))] {
-        let answer = thief.ask(&take_in, typed).await;
-        let PeerAnswer::Failed(failure) = &answer else {
-            panic!("{answer:?}");
-        };
-        assert_eq!(failure.code, "login.other_password");
-    }
+    let answer = thief.ask(&take_in, None).await;
+    let PeerAnswer::Failed(failure) = &answer else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(failure.code, "login.other_password");
+    let guess = Some((Knows::Password, "words of the thief"));
+    let answer = thief.ask(&take_in, guess).await;
+    let PeerAnswer::Unproven(PeerUnproven::WrongPassword(_)) = &answer else {
+        panic!("{answer:?}");
+    };
     b.stop().await;
 }
 
