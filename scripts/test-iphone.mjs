@@ -7,6 +7,7 @@
 // PROGRAM is the built example `preview` of murmur-web, FOLDER is for the pictures.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
 import { createInterface } from 'node:readline';
 
 const [program, folder] = process.argv.slice(2);
@@ -58,6 +59,65 @@ async function look(name) {
   if (seen.small > 0) faults.push(`${name}: ${seen.small} places are too small for a finger`);
 }
 
+// The pairing sheet says whether the phone of the Human is in the tailnet, and the
+// line follows the phone without a reload.
+async function phones(server) {
+  server.stdin.write('phone-away\n');
+  await run('pairPhone()');
+  await until('the sheet says that the phone is away',
+    'return /pocket is not connected to your tailnet/.test(document.body.innerText) && /VPN On Demand/.test(document.body.innerText)');
+  await look('phone-away');
+  server.stdin.write('phone-here\n');
+  await until('the line follows the phone', 'return /pocket is connected to your tailnet/.test(document.body.innerText)');
+  await look('phone-here');
+}
+
+// What a Human sees when the page cannot start. `port` passes everything on to the
+// page, except its script.
+function without(script, link) {
+  const page = new URL(link);
+  return createServer((request, response) => {
+    if (request.url.startsWith('/page.js')) {
+      // `null` is a server that never answers.
+      if (script !== null) response.writeHead(200, { 'content-type': 'text/javascript' }).end(script);
+      return;
+    }
+    const headers = { ...request.headers, host: page.host };
+    const ask = httpRequest({ host: page.hostname, port: page.port, path: request.url, method: request.method, headers }, (answer) => {
+      // Safari must not keep a part of the real page for the broken one.
+      response.writeHead(answer.statusCode, { ...answer.headers, 'cache-control': 'no-store' });
+      answer.pipe(response);
+    });
+    request.pipe(ask);
+  });
+}
+
+async function blank(link) {
+  const said = 'return document.getElementById("main").innerText';
+  const broken = without('const broken = ?.?;', link).listen(0, '127.0.0.1');
+  await call('POST', `/session/${session}/url`, { url: `http://127.0.0.1:${broken.address().port}/` });
+  await until('a fault in the script is told', `return /murmur did not start in this browser/.test(${said.slice(7)})`);
+  await look('script-fault');
+  broken.close();
+
+  const silent = without(null, link).listen(0, '127.0.0.1');
+  await call('POST', `/session/${session}/timeouts`, { pageLoad: 3000 });
+  await call('POST', `/session/${session}/url`, { url: `http://127.0.0.1:${silent.address().port}/` }).catch(() => {});
+  await until('the first bytes say that it loads', `return /murmur is loading/.test(${said.slice(7)})`);
+  await look('script-silent');
+  await until('after a while it says what to do',
+    'return getComputedStyle(document.getElementById("late")).visibility === "visible"');
+  await look('script-silent-late');
+  silent.closeAllConnections();
+  silent.close();
+
+  // An address in no network, as the page's address is for a phone outside the
+  // tailnet: no byte comes back, and no page of murmur can say anything.
+  await call('POST', `/session/${session}/timeouts`, { pageLoad: 8000 });
+  await call('POST', `/session/${session}/url`, { url: 'http://192.0.2.1:47801/' }).catch((error) => console.log(`unreachable: ${error.message.slice(0, 120)}`));
+  await picture('unreachable-address');
+}
+
 mkdirSync(folder, { recursive: true });
 const server = spawn(program, ['0'], { stdio: ['pipe', 'pipe', 'inherit'] });
 const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
@@ -95,6 +155,8 @@ try {
       return name;`, index);
     if (name) await look(name.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 24));
   }
+  await phones(server);
+  await blank(link);
   console.log(`${views} views, ${number} pictures`);
 } catch (error) {
   faults.push(error.message);
