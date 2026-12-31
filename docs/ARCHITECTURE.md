@@ -525,7 +525,7 @@ murmur. What guards it:
 | It gives the yes in the Human's name, or changes the PIN | As for SSH: see "Who decides" |
 | A program makes a room with a PIN of its own | The yes does not count there. Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
 | Folders of an old yes come back | They end with the last yes |
-| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder. The machine that asked learns only its own wishes and a yes or no (`Starts::asked_for`), and nothing of the owner's folders or starts |
 | A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
 | A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
 | Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |

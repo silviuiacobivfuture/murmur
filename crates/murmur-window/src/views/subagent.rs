@@ -1,7 +1,7 @@
 //! One subagent: what it did, what the Human wrote to it, and a field to write more.
 
 use eframe::egui::{
-    Frame, Id, Key, Label, Layout, Margin, Modifiers, Panel, RichText, TextEdit, Ui, WidgetInfo,
+    Frame, Id, Key, Label, Layout, Margin, Modifiers, RichText, TextEdit, Ui, WidgetInfo,
 };
 use murmur_core::Address;
 use murmur_proto::{Delivery, Event, Item, MAX_SUBAGENT_TEXT, SUBAGENT_LINE};
@@ -77,15 +77,7 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address, id: &str) {
     if work::cannot_read(app, ui, who) {
         return;
     }
-    Panel::bottom("subagent box")
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(Frame::new().inner_margin(Margin {
-            top: 12,
-            bottom: if theme::is_small(ui) { 8 } else { 16 },
-            ..Margin::ZERO
-        }))
-        .show(ui, |ui| write(app, ui, who, id, is_over));
+    kit::foot(ui, "subagent box", |ui| write(app, ui, who, id, is_over));
     work::list(app, ui, who, lines);
 }
 

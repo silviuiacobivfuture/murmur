@@ -92,9 +92,10 @@ impl Undo {
             false => 24.0,
         };
         let mut done = None;
-        let area = Area::new(Id::unique("undo"))
-            .order(Order::Foreground)
-            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -up))
+        let name = Id::unique("undo");
+        let new = || Area::new(name).order(Order::Foreground);
+        let area = super::above_foot(ctx, new(), name)
+            .unwrap_or_else(|| new().anchor(Align2::CENTER_BOTTOM, vec2(0.0, -up)))
             .show(ctx, |ui| {
                 ui.set_max_width(screen.width() - 24.0);
                 let p = Palette::of(ui);

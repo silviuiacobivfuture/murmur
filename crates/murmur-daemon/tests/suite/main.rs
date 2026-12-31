@@ -83,6 +83,8 @@ mod start_context;
 mod start_places;
 #[cfg(unix)]
 mod start_summary;
+#[cfg(unix)]
+mod start_wishes;
 mod steering;
 #[cfg(unix)]
 mod stolen;

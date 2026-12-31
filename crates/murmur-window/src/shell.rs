@@ -125,40 +125,46 @@ fn result(app: &mut App, ctx: &egui::Context) {
     }
     ctx.request_repaint_after(Duration::from_millis(left + 20));
     let screen = ctx.content_rect();
-    let above = match theme::is_narrow(ctx) {
-        true => 74.0,
-        false => 24.0,
+    // Above a sheet, which leaves room for it, and above the field of a conversation.
+    let has_sheet = ctx.memory(|memory| memory.top_modal_layer().is_some());
+    let name = Id::unique("result");
+    let new = || egui::Area::new(name).order(egui::Order::Foreground);
+    let below = |by: f32| new().anchor(egui::Align2::CENTER_BOTTOM, [0.0, -by]);
+    let area = match (has_sheet, theme::is_narrow(ctx)) {
+        (true, _) => new().anchor(egui::Align2::CENTER_TOP, [0.0, 8.0]),
+        (false, true) => kit::above_foot(ctx, new(), name).unwrap_or_else(|| below(74.0)),
+        (false, false) => kit::above_foot(ctx, new(), name).unwrap_or_else(|| below(24.0)),
     };
-    egui::Area::new(Id::unique("result"))
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -above])
-        .interactable(done.path.is_some())
-        .show(ctx, |ui| {
-            Frame::new()
-                .fill(Palette::of(ui).raised)
-                .corner_radius(CornerRadius::same(theme::ROUND))
-                .shadow(ui.visuals().popup_shadow)
-                .inner_margin(Margin::symmetric(16, 11))
-                .show(ui, |ui| {
-                    let copy = if done.path.is_some() { 110.0 } else { 0.0 };
-                    let widest = 528.0_f32.min(screen.width() - 64.0) - copy;
-                    ui.horizontal(|ui| {
-                        kit::icon(ui, icons::CHECK, theme::ICON_LIST, Tone::Good);
-                        ui.scope(|ui| {
-                            ui.set_max_width(widest - 28.0);
-                            let words = egui::RichText::new(&done.text);
-                            let words = words.font(theme::medium(theme::BODY));
-                            ui.add(egui::Label::new(words).wrap());
+    area.interactable(done.path.is_some()).show(ctx, |ui| {
+        Frame::new()
+            .fill(Palette::of(ui).raised)
+            .corner_radius(CornerRadius::same(theme::ROUND))
+            .shadow(ui.visuals().popup_shadow)
+            .inner_margin(Margin::symmetric(16, 11))
+            .show(ui, |ui| {
+                let copy = if done.path.is_some() { 110.0 } else { 0.0 };
+                let widest = 528.0_f32.min(screen.width() - 64.0) - copy;
+                ui.horizontal(|ui| {
+                    kit::icon(ui, icons::CHECK, theme::ICON_LIST, Tone::Good);
+                    ui.scope(|ui| {
+                        ui.set_max_width(widest - 28.0);
+                        let words = egui::RichText::new(&done.text);
+                        let words = words.font(theme::medium(theme::BODY));
+                        let words = egui::Label::new(words);
+                        ui.add(match has_sheet {
+                            true => words.truncate(),
+                            false => words.wrap(),
                         });
-                        if let Some(path) = &done.path {
-                            let copy = Button::new("Copy path").icon(icons::COPY).small();
-                            if ui.add(copy).clicked() {
-                                ui.ctx().copy_text(path.display().to_string());
-                            }
-                        }
                     });
+                    if let Some(path) = &done.path {
+                        let copy = Button::new("Copy path").icon(icons::COPY).small();
+                        if ui.add(copy).clicked() {
+                            ui.ctx().copy_text(path.display().to_string());
+                        }
+                    }
                 });
-        });
+            });
+    });
 }
 
 /// Which machine the window belongs to. What is done here is done by it.

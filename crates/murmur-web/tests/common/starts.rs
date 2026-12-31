@@ -5,6 +5,9 @@
 mod permits;
 #[path = "subagents.rs"]
 pub mod subagents;
+#[path = "wishes.rs"]
+mod wishes;
+pub use wishes::{asked, wish};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,7 +15,7 @@ use murmur_core::Label;
 use murmur_proto::{
     ArrangeAsk, ControlAsk, ControlReply, Delivery, EntryId, Facts, Failure, FoundClaude, Reply,
     Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList, StartPlace,
-    StartReply, StartStep, StartWish, StartedAgent, Status, SubagentAsk, start_terms,
+    StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
 pub const PIN: &str = "1234";
@@ -140,17 +143,6 @@ pub fn put(status: &mut Status, machine: &str, info: StartInfo) {
     let now = &mut starts.get_or_insert_default().now;
     now.retain(|one| one.id != info.id);
     now.push(info);
-}
-
-pub fn wish(status: &mut Status, machine: &str) {
-    let mut wished = info("w1", "translator", StartStep::Wished);
-    wished.folder = String::new();
-    wished.since = now() - 6 * MINUTE;
-    wished.wish = Some(StartWish {
-        by: "Ann (somebody on tablet)".into(),
-        why: "The texts of the shop need a French version. <b>Today</b>, please.".into(),
-    });
-    put(status, machine, wished);
 }
 
 /// Those that murmur started, with whether they have a window.
@@ -298,6 +290,7 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
         "start mend" => (starting.missing, starting.refuse) = (None, None),
         "start password" => starting.password = true,
         "start wish" => wish(status, on),
+        "asked" => asked(status),
         "start background" => started(status, on, agent.as_str(), false),
         "subagents" => subagents::subagents(status, on, agent.as_str()),
         "stopped" => {

@@ -195,6 +195,16 @@ function statusLine() {
   return pending.size > 0 && h('p', { key: 'busy', class: 'line soft awaited' }, icon('HOURGLASS', 18), 'Working on it');
 }
 
+// Where the view has a field at its end, the note gets room of its own above it.
+const hasNote = () => !state.overlay && Boolean(state.undo || (notices.done && now() - notices.done.at < SHOWN_DONE));
+function placeNote() {
+  const foot = hasNote() && document.querySelector('.composer:not(.routing), .format-bar');
+  if (!foot) return;
+  const { style } = document.body;
+  style.setProperty('--note', `${(document.getElementById('undo-line') || document.getElementById('status')).offsetHeight + 8}px`);
+  style.setProperty('--foot', `${innerHeight - foot.getBoundingClientRect().top + 4}px`);
+}
+
 const openDone = ({ open }) => open && button('Open', () => goTo(open), { blocked: whyNotGo(open.room) });
 
 // Whether changes to who has access need the PIN, for rooms that have one.

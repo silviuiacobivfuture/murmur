@@ -33,14 +33,16 @@ function drawPage() {
   const alone = isNarrow() && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
   if (drawLayout(inside)) return;
-  document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
+  document.body.className = inside ? `${alone ? 'alone' : ''} ${hasNote() ? 'telling' : ''}` : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
     ? [topLine(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
-  show(document.getElementById('status'), inside && statusLine());
+  show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
+  show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);
   fitComposer();
+  placeNote();
   keepScroll(before);
   loadPictures();
   drawOverlay();

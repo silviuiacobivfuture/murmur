@@ -184,6 +184,9 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// What a sheet leaves free above it, for what `shell` says there.
+const NOTE: f32 = 60.0;
+
 /// A dialog above everything else: a sheet from below on a narrow window, and in
 /// the middle of a wide one, for which `area` is.
 fn above<R>(
@@ -200,11 +203,12 @@ fn above<R>(
     let (area, width, tallest) = match is_narrow {
         true => {
             let below = Modal::default_area(id).anchor(Align2::CENTER_BOTTOM, Vec2::ZERO);
-            (below, sheet, screen.height() * 0.92 - 2.0 * PAD)
+            let tallest = (screen.height() * 0.92).min(screen.height() - NOTE);
+            (below, sheet, tallest - 2.0 * PAD)
         }
         false => {
             let width = width.min(screen.width() - 56.0 - 2.0 * PAD);
-            (area, width, screen.height() - 72.0)
+            (area, width, screen.height() - 2.0 * NOTE - 2.0 * PAD)
         }
     };
     let shade = match ctx.global_style().visuals.dark_mode {

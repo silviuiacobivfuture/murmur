@@ -124,7 +124,7 @@ fn projects(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         let starts = status
             .machines
             .iter()
-            .any(|one| !starts::open(one).is_empty());
+            .any(|one| !starts::open(one).is_empty() || !starts::asked_for(one).is_empty());
         if !its.is_empty() || (key.is_none() && starts) {
             cards.push((key, name, its));
         }

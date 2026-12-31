@@ -33,6 +33,20 @@ pub fn one_line(text: &str, limit: usize) -> String {
     }
 }
 
+/// A text without the marks of its formats, for a preview on one line.
+pub fn unmarked(text: &str) -> String {
+    let lines = text.lines().map(|line| {
+        let line = line.trim_start().trim_start_matches(['#', '>']);
+        let line = line.trim_start();
+        let item = line.strip_prefix("- ").or_else(|| line.strip_prefix("* "));
+        item.unwrap_or(line)
+            .replace("**", "")
+            .replace("~~", "")
+            .replace('`', "")
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// A cleaned text cut to at most `limit` characters, and whether it was cut.
 pub fn excerpt(text: &str, limit: usize) -> (String, bool) {
     match text.char_indices().nth(limit) {

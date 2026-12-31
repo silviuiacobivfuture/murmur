@@ -1,7 +1,7 @@
 //! What an agent did, newest at the end, with everything to open. Beside it,
 //! what it exchanged with others, and everything about it.
 
-use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec2};
+use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::{Address, Recipient};
 
 use super::{
@@ -18,6 +18,9 @@ use crate::{
     text, theme,
     work::{STEP, Tab, talks::Filter},
 };
+
+/// The room for how an agent is, and whose it is, after its name.
+const STATE: f32 = 220.0;
 
 const FILTERS: [(Filter, &str); 3] = [
     (Filter::All, "Everybody"),
@@ -49,9 +52,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if beside {
                 tabs(app, ui, filter);
             }
-            other_side::about(app, ui, &with);
+            if !beside {
+                other_side::about(app, ui, &with);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
+                let name = |ui: &mut Ui| {
+                    kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
+                };
+                if !beside {
+                    return name(ui);
+                }
+                // How it is belongs to the name, and not to the tabs.
+                ui.scope(|ui| {
+                    ui.set_max_width((ui.available_width() - STATE).max(80.0));
+                    name(ui);
+                });
+                other_side::about(app, ui, &with);
             });
         });
     });
@@ -64,15 +80,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     // What it may do is no conversation.
     if is_talk {
-        Panel::bottom("composer")
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(Frame::new().inner_margin(Margin {
-                top: 12,
-                bottom: if theme::is_small(ui) { 8 } else { 16 },
-                ..Margin::ZERO
-            }))
-            .show(ui, |ui| composer::show(app, ui, &with));
+        kit::foot(ui, "composer", |ui| composer::show(app, ui, &with));
     }
     match app.work.tab {
         Tab::About => agent_about::show(app, ui, &who),

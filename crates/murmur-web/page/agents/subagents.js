@@ -1,6 +1,9 @@
 // The subagents of an agent as a small tree, and one of them with what it did, what the
 // Human wrote to it, and a field to write more.
 
+// A text without the marks of its formats, for a preview on one line.
+const unmarked = (text) => text.split('\n').map((line) => line.replace(/^\s*[#>]*\s*(?:[-*] )?/, '').replace(/\*\*|~~|\x60/g, '')).join('\n');
+
 // As in murmur-proto: it gets a message whole from one hook, whose output has a limit.
 const MAX_SUBAGENT = 7000;
 const costOf = (text) => new TextEncoder().encode(text).length + 2 * text.split('\n').length;
@@ -38,7 +41,7 @@ function subagentsView(who) {
 function branch(one, [glyph, tone, state]) {
   const { id, task, doing, since, at: end, said } = one;
   const time = end ? `${state} ${when(end)}, after ${tookOf(since, end)}` : `${state} for ${span(since)}`;
-  const last = oneLine((end ? said : doing) || '', 160);
+  const last = oneLine(end ? unmarked(said || '') : doing || '', 160);
   return row({ height: null, bleed: true, leads: true, 'data-item': '', name: `${kindOf(one)}, ${oneLine(task || '', 80)}, ${time}` }, () => openSubagent(id),
     icon(glyph, 18, tone), h('span', { class: 'lines grow' },
       h('span', { class: 'medium two-lines' }, oneLine(task || '', 160) || kindOf(one)),
