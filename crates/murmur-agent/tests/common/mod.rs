@@ -43,6 +43,9 @@ pub struct State {
     pub work: work::Work,
 }
 
+/// The key of a new agent that does not lead.
+pub const JOINS: &str = "joins";
+
 pub struct Fake {
     pub state: Arc<Mutex<State>>,
     pub changed: Arc<Notify>,
@@ -220,6 +223,7 @@ fn answer(state: &mut State, request: Request) -> Reply {
     match request {
         Request::Status => Reply::Status(status(state)),
         Request::Handover { key, .. } => Reply::Handover {
+            joined: key == JOINS,
             text: state.handover_by_key.remove(&key).unwrap_or_default(),
         },
         Request::Turn {

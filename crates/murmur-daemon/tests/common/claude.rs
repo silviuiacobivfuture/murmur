@@ -71,13 +71,17 @@ impl Claude {
         this.set("log", "");
         let (program, plugin) = (this.folder.join("claude"), this.folder.join("no-plugin"));
         let trusted = machine.folder.path().to_owned();
+        let recent = trusted.join("code");
         machine.stop().await;
         machine.timing = timing;
         machine.starter = Some(Starter {
             find: Arc::new(move || program.is_file().then(|| program.clone())),
             has_plugin: Arc::new(move || !plugin.exists()),
             trusted: Arc::new(move || vec![trusted.clone()]),
+            recent: Arc::new(move || vec![recent.clone()]),
+            home: Some(machine.folder.path().to_owned()),
             murmur: "/opt/murmur".into(),
+            background: true,
             systemd_run: Some(this.folder.join("systemd-run")),
         });
         machine.resume().await;
@@ -197,7 +201,7 @@ pub async fn fetch(machine: &Machine, session: &str, key: &str) -> (String, Clie
     };
     let mut client = machine.client().await;
     match client.take(&request).await {
-        Ok(Reply::Handover { text }) => (text, client),
+        Ok(Reply::Handover { text, .. }) => (text, client),
         other => panic!("unexpected {other:?}"),
     }
 }

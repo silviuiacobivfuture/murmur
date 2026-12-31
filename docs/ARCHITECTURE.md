@@ -36,7 +36,8 @@ reported online when its machine is unreachable.
 One binary, `murmur`:
 
 - `murmur daemon`: owns all state, network connections and policy decisions.
-- `murmur desktop`: shows notifications and the cursor badge. It is separate
+- `murmur desktop`: shows notifications and the cursor badge, and opens the windows of new
+  agents. It is separate
   because a background service may have no display. It runs once per desktop
   room, started by i3 or by the daemon.
 - Everything else (CLI, `murmur mcp`, hooks, UI) is a thin client of the daemon
@@ -234,26 +235,11 @@ chooses. If it is gone, no other agent follows, and none gets its name.
 That it is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
-**Starting one.** The Human asks for it on any machine, which needs the PIN. If it
-is to run elsewhere, `Order::Start` travels in the log. It names a folder and the
-choice it replaces, and never a command or text. The machine that gets it checks
-everything itself, and shows why it refuses:
-
-- It was allowed to start a Claude, which the Human does there, once. That is for the
-  whole machine, so each of its rooms that has a PIN has to agree within 10 minutes.
-  One of them is enough to take it back.
-- The room has a PIN. Without one, any program could allow what the new one
-  asks for. If the PIN is removed later, nothing can be allowed any more.
-- Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
-- The folder is one where an agent of this room worked, or murmur's own. Claude
-  Code must trust it, which only the Human can tell it, in a terminal.
-
-It then runs `claude --bg` in a systemd scope of its own, or the Claude would end
-with the daemon. Arguments hold only fixed text, paths, and IDs that were checked,
-since other accounts can read them. A random key in its environment shows which
-Claude is the new one. With that key, its `SessionStart` hook fetches the handover,
-and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
-and nobody new leads.
+**Starting one.** A new lead is one kind of start, see "Starting agents". The machine also
+checks that nobody else was chosen meanwhile. An older request, `Order::Start` in the log,
+does the same in the background: it names a folder and the choice it replaces, never a command
+or text, and counts for 10 minutes. With its key, the new one fetches the handover, and
+only then does it lead. If that fails, nobody new leads.
 
 The handover counts as given only once the hook says that it showed it. Until then the
 daemon keeps it, also when it restarts, and hands it out again: at the next start of
@@ -268,8 +254,8 @@ moves text of a hook with more than 10,000 characters to a file, so it has at mo
 conversation stays where it was. The old lead is told in the Human's name
 that it does not lead any more, once it is there again.
 
-**What it may do.** It runs in Claude Code's normal mode, never with permissions
-bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
+**What it may do.** This is so for each Claude that murmur starts. It runs in Claude Code's
+normal mode, never with permissions bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
 tools included, is asked in murmur (see "Dialogs"). The hook for this is only in the
 settings file that murmur gives to such a Claude. In the plugin, it would start a
 process for every permission of every Claude.
@@ -282,8 +268,8 @@ not: a second one would be a copy. A copy that comes about anyway is ended. Afte
 three attempts in vain the Human is asked. One that said that it ends stays ended
 until the Human restarts it.
 
-So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
-not proven that such a Claude outlives the daemon and finds its login.
+Without a window this works only on Linux with systemd. Elsewhere it is not proven that such a
+Claude outlives the daemon and finds its login, so murmur says that it needs a window.
 
 **Router.** A message without an address is not a role: `route.rs` finds an agent for it on
 the machine where the Human writes, among the rooms that this machine is in.
@@ -319,6 +305,60 @@ the others whether Claude Code, the plugin and the shortcuts are there (`Facts::
 and `Status::guide` says if an agent ever answered. What the Human skipped or hid is kept
 on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so it needs no PIN. Every step
 opens the dialog or runs the request that exists for it, with the same rules.
+## Starting agents
+
+The Human starts an agent on any own machine from any other one, in a terminal window there. A
+new lead, an agent that comes back, and a window for one in the background go the same way
+(`start/`, `StartAsk`).
+
+    client -- StartAsk::New --> daemon -- PeerAsk::Start --> daemon of the machine
+                                                             | checks, makes ID and key
+                             murmur desktop <-- Open{id} ----+
+                             | opens a terminal: murmur started ID
+                             murmur started -- Take{id} ---> program, folder and key, once
+                             | runs Claude with the key in its environment
+                             its SessionStart hook -- Handover{key} --> it is an agent
+
+- A request goes over the link to that machine and never into the log. So nothing starts later,
+  when nobody expects it. If the machine is off, the Human learns that at once.
+- `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
+  One that stops keeps its step and has a `failure`. A `hint` tells what the Human can do
+  meanwhile, such as trust the folder. Screens need nothing else.
+- Four can start at a time. A window has 30 seconds to run murmur, and Claude in it 10 minutes
+  to join, since the Human may have to log in there. In the background it has 90 seconds.
+- `murmur desktop` has the display and registers with `StartAsk::Desktop`. Without it, or without
+  a terminal, the start goes on in the background where that works, and says so. A locked screen
+  stops nothing: the window opens behind the lock.
+- The terminal is that of `murmur config set terminal`, then `$TERMINAL`, `xdg-terminal-exec`,
+  that of the desktop, and the known ones. On Linux it gets a systemd scope of its own, or it
+  would end when murmur is updated. On a Mac, `open` runs a small file, which needs no permission
+  to control other programs. On Windows it is Windows Terminal, or a console.
+- `murmur started` is `murmur claude` with another beginning. So such an agent can be restarted
+  and stopped. murmur stops only what it started.
+- Which Claudes murmur started is kept in two lists, one for windows and one for the background.
+  Versions up to 0.6.0 read only the second one, and would wake what is in it.
+
+**What a start can do.** It runs a program with the Human's rights, so this is the widest door in
+murmur. What guards it:
+
+| Threat | What stops it |
+|---|---|
+| An agent or program starts Claudes | Each request needs proof that the Human decides (`start/consent.rs`), and a room without a PIN starts nothing |
+| Somebody finds a machine unlocked in the room | That machine still needs a yes of its own, once, with the PIN |
+| A machine gives that yes in the Human's name | The machine that allows it looks at the PIN itself, with its own limit for wrong ones |
+| A program makes a room with a PIN of its own | Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
+| A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
+| Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |
+| A name or folder becomes a command | No shell gets either. The terminal gets the path of murmur and an ID. `murmur started` changes the folder itself. A model has few characters and cannot look like an option |
+| Another account reads arguments | The key is never in them. It goes over the socket and is in the environment of Claude for its first run |
+
+**Limits.** Programs of the Human's own account can read the environment of the new Claude, and
+can take its start before the window does. They then join in its place, as an agent that can do no
+more than they could before. A machine of the Human with a changed murmur can say that the PIN was
+given, and start agents where that is allowed: the machine that starts them believes its own
+Human's machines, as with every other decision. It cannot give the yes for a machine that way.
 
 ## When machines come and go
 
@@ -589,6 +629,9 @@ mechanism.
   it is written to. Further lines of a value are indented, so they cannot pass for
   another field. Allowing needs the PIN, denying does not. Only Claudes that murmur
   started ask this way.
+- Such a Claude in a window asks there too, and the first answer counts. If that was the
+  window, Claude Code does not tell the hook, so the dialog stays in murmur until the turn
+  ends. If nobody answers in murmur, the window goes on asking.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at

@@ -174,18 +174,6 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "start.folder",
-        "A new lead can start only in a folder where an agent of this room worked before, or in murmur's own.",
-        &["Choose another folder, or none. `murmur agents allow-start` lists those that work."],
-    ),
-    entry(
-        "start.not_allowed",
-        "A machine starts a Claude for another one only after you allowed it there.",
-        &[
-            "Run `murmur agents allow-start on` on that machine, or allow it in the settings of murmur's window there.",
-        ],
-    ),
-    entry(
         "start.not_logged_in",
         "Claude Code on the machine has no login, so a new instance cannot work.",
         &["Run `claude` in a terminal on that machine. Log in there."],
@@ -212,8 +200,8 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "start.running",
-        "The machine is starting a lead at this moment.",
-        &["Wait up to 90 seconds. Then look at `murmur status`."],
+        "The machine starts this one at this moment.",
+        &["Wait until it joined or stopped. `murmur status` shows it."],
     ),
     entry(
         "start.silent",
@@ -221,14 +209,6 @@ pub const ENTRIES: &[Explanation] = &[
         &[
             "Try again.",
             "Run `murmur claude` in a terminal on that machine to see what it says.",
-        ],
-    ),
-    entry(
-        "start.unsupported",
-        "murmur can start a Claude in the background only on Linux with systemd. Elsewhere this is not proven yet.",
-        &[
-            "Choose another machine.",
-            "Run `murmur claude` there yourself. Type /murmur in it. Then choose it as lead.",
         ],
     ),
     entry(

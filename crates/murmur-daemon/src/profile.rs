@@ -29,6 +29,8 @@ pub(crate) const DEFAULTS: &str = "defaults.json";
 pub(crate) const ROUTER: &str = "router.json";
 /// As `DEFAULTS`: when this machine warns, and of what it does now.
 pub(crate) const WARNINGS: &str = "warnings.json";
+/// As `DEFAULTS`: where agents may be started.
+pub(crate) const STARTS: &str = "starts.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.

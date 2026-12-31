@@ -1,4 +1,4 @@
-//! The start of a Claude that murmur had started to lead: it becomes the
+//! The start of a Claude that murmur had started: it becomes an agent or the
 //! lead, and gets what it has to know.
 
 use std::time::Duration;
@@ -10,7 +10,7 @@ use crate::{
     AgentError, Context,
     context::{Answer, within},
     frame::HOOK_BUDGET,
-    hook::{Input, add_context},
+    hook::{Input, add_context, greet, launched},
     identity::identify,
     instances::{self, Note},
     overview, transcript,
@@ -54,26 +54,29 @@ async fn fetch(
     };
     // On a connection of its own, which only says at the end that Claude has it.
     let mut handing = Client::connect(&context.socket).await?;
-    let Reply::Handover { text } = handing.take(&request).await? else {
+    let Reply::Handover { text, joined } = handing.take(&request).await? else {
         return Err(AgentError::UnexpectedReply);
     };
-    if text.is_empty() {
+    if text.is_empty() && !joined {
         return Ok(None);
     }
     let mut client = Client::connect(&context.socket).await?;
+    // Its other hooks may have come before it was an agent.
+    launched(&mut client, input, context).await?;
     transcript::tell(&mut client, input).await;
     let identity = identify(&mut client, &input.session_id).await?;
+    if joined {
+        let working = event != "SessionStart";
+        client.request(&input.turn(working, false, None)).await?;
+        note(input, context);
+        return Ok(Some(greet(input, context, &identity, event).into()));
+    }
     // Somebody else may have been chosen by now.
     let leads = identity.status.lead.as_ref();
     if leads.is_some_and(|lead| *lead != identity.address) {
         return Ok(None);
     }
-    let note = Note {
-        claude_session: input.session_id.clone(),
-        title: input.title().map(Into::into),
-        ..Note::default()
-    };
-    instances::write(context, &note);
+    note(input, context);
     let mut intro = overview::leader(&identity.status, &identity.address);
     // With many agents, their names must not push out the summary.
     let space = HOOK_BUDGET.saturating_sub(HEADLINE.len() + text.len());
@@ -81,4 +84,13 @@ async fn fetch(
     let context = intro + HEADLINE + &text;
     let output = add_context(event, &context);
     Ok(Some(Answer::with_messages(output, handing)))
+}
+
+fn note(input: &Input, context: &Context) {
+    let note = Note {
+        claude_session: input.session_id.clone(),
+        title: input.title().map(Into::into),
+        ..Note::default()
+    };
+    instances::write(context, &note);
 }

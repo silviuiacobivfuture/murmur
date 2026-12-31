@@ -13,6 +13,7 @@ mod dialog;
 mod disk;
 mod event;
 mod facts;
+mod failure;
 mod flow;
 mod guide;
 mod holds;
@@ -33,6 +34,7 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod start;
 mod storage;
 mod subagents;
 mod talk;
@@ -69,6 +71,7 @@ pub use event::{
     Reason, Sender,
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
+pub use failure::Failure;
 pub use flow::{
     Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
     MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
@@ -97,7 +100,7 @@ pub use plane::{
 };
 pub use refused::Refused;
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Failure, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
+    Activity, AgentInfo, AgentStatus, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
 };
 pub use request::Request;
 pub use roles::{
@@ -111,6 +114,10 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use start::{
+    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
+    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,

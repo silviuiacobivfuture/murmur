@@ -22,7 +22,7 @@ pub struct Context {
     pub folder: PathBuf,
     /// Set if `murmur claude` started the Claude instance.
     pub launcher: Option<String>,
-    /// Set if the daemon started the Claude instance as a lead.
+    /// Set if the daemon started the Claude instance as an agent or a lead.
     pub start_key: Option<String>,
     /// Whether Claude has a terminal, also one in the background. Without one, as
     /// with `claude -p` or in an editor, it takes no prompt before every hook of

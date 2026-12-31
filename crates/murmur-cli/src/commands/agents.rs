@@ -3,7 +3,7 @@
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
 use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status};
 
-use super::{NO_ROOM, Outcome, finish, leading, subagents, when_back};
+use super::{NO_ROOM, Outcome, finish, leading, starting, subagents, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -23,8 +23,23 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     let command = match command {
-        Some(Agents::AllowStart { allowed }) => {
-            return leading::allow_start(env, &mut daemon, &status, allowed).await;
+        Some(Agents::AllowStart(args)) => {
+            let is_plain = args.on.is_none() && args.folders.is_empty() && !args.any_folder;
+            return match is_plain {
+                true => leading::allow_start(env, &mut daemon, &status, args.allowed).await,
+                false => starting::allow(env, &mut daemon, &status, args).await,
+            };
+        }
+        Some(Agents::Start(args)) => {
+            return starting::start(env, &mut daemon, &status, args).await;
+        }
+        Some(Agents::Stop(args)) => return starting::stop(env, &mut daemon, args).await,
+        Some(Agents::Resume(args)) => return starting::resume(env, &mut daemon, args).await,
+        Some(Agents::Window { agent }) => {
+            return starting::window(env, &mut daemon, &agent).await;
+        }
+        Some(Agents::Folders(args)) => {
+            return starting::places(env, &mut daemon, &status, args).await;
         }
         command => command,
     };

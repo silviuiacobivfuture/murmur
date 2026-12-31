@@ -165,3 +165,16 @@
 {"request":"subagents","ask":"take","claude_session":"claude-1","id":"s1","kind":"Explore"}
 {"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":false}
 {"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":true,"failed":true}
+{"request":"start","ask":"look","machine":"desk"}
+{"request":"start","ask":"browse","machine":"desk","folder":"~/code"}
+{"request":"start","ask":"allow","machine":"desk","allowed":true,"folders":{"list":["/a"],"any":false},"pin":"1"}
+{"request":"start","ask":"new","machine":"desk","agent":{"folder":"~/code","create":true,"name":"api","roles":["worker"],"project":{"id":"p1","key":"SHOP","review":null},"model":"opus","window":true}}
+{"request":"start","ask":"again","agent":{"agent":"api","machine":"desk"},"window":true}
+{"request":"start","ask":"show","agent":{"agent":"api","machine":"desk"}}
+{"request":"start","ask":"stop","agent":{"agent":"api","machine":"desk"}}
+{"request":"start","ask":"wish","machine":"desk","from":{"agent":"api"},"name":"web","why":"w"}
+{"request":"start","ask":"answer","machine":"desk","id":"1a","agent":null}
+{"request":"start","ask":"desktop","terminal":"kitty"}
+{"request":"start","ask":"opened","id":"1a","locked":true,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
+{"request":"start","ask":"take","id":"1a"}
+{"request":"start","ask":"ran","id":"1a","failure":null}

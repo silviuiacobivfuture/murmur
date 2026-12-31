@@ -10,7 +10,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_net::{Members, Port};
-use murmur_proto::{Activity, Request, RoomInfo};
+use murmur_proto::{Activity, RoomInfo};
 use tokio::{
     sync::{Mutex as AsyncMutex, MutexGuard, Notify, Semaphore},
     task::{JoinSet, block_in_place},
@@ -115,6 +115,7 @@ impl House {
             reopen: Notify::new(),
             tasks: Mutex::default(),
         });
+        house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
@@ -371,28 +372,6 @@ impl House {
         let mut tasks = lock(&self.tasks);
         while tasks.try_join_next().is_some() {}
         tasks.spawn(task);
-    }
-}
-
-/// The Claude instance that a request is about, if it is about one.
-pub(crate) fn instance(request: &Request) -> Option<&str> {
-    match request {
-        Request::EnableAgent { claude_session, .. }
-        | Request::DisableAgent { claude_session }
-        | Request::FindAgent { claude_session }
-        | Request::AgentOffline { claude_session }
-        | Request::AskUser { claude_session, .. }
-        | Request::Turn { claude_session, .. }
-        | Request::Subagent { claude_session, .. }
-        | Request::Launched { claude_session, .. }
-        | Request::Receive { claude_session }
-        | Request::Wait { claude_session }
-        | Request::Handover { claude_session, .. }
-        | Request::OpenDialog { claude_session, .. }
-        | Request::DialogDone { claude_session, .. }
-        | Request::Transcript { claude_session, .. } => Some(claude_session),
-        Request::Subagents(ask) => ask.claude_session(),
-        _ => None,
     }
 }
 

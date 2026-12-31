@@ -136,6 +136,35 @@ again.
 murmur plugin install
 ```
 
+### Start an agent on any machine
+
+I want a new agent on another machine, so that I do not go there and type.
+
+1. Once for each machine, allow it with the first command. This needs the PIN.
+2. Look for a folder with the second command.
+3. Start the agent with the third command. A window opens on that machine.
+
+```
+murmur agents allow-start on --on laptop --folder ~/code
+murmur agents folders --on laptop
+murmur agents start --on laptop --folder ~/code/shop --name api
+```
+
+The agent joins the room by itself. On the machine of another person, the third command only
+asks that person.
+
+### Stop such an agent, and start it again
+
+I want to end an agent that murmur started, and continue its conversation later.
+
+```
+murmur agents stop api@laptop
+murmur agents resume api@laptop
+murmur agents window api@laptop
+```
+
+The last command shows an agent that runs in the background in a window on its machine.
+
 ### Stop an agent, or take it out
 
 I want an agent to leave, so that nobody writes to it.
@@ -403,11 +432,11 @@ murmur lead --wait
 murmur lead --start laptop
 ```
 
-`--start` opens a new Claude that leads. This works only on Linux, and needs a PIN. It also needs
-your permission on that machine, once:
+`--start` opens a new Claude that leads, in a window on that machine. This needs a PIN. It also
+needs your permission for that machine, once:
 
 ```
-murmur agents allow-start on
+murmur agents allow-start on --on laptop
 ```
 
 `murmur lead --on laptop` asks that new leads start there from now on.

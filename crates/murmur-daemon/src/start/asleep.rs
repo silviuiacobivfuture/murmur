@@ -12,7 +12,7 @@ use tokio::time::Instant;
 
 use super::{
     claude::Runner,
-    known::{self, Started},
+    known::{self, Place, Started},
 };
 use crate::{
     DaemonError, RoleError,
@@ -45,7 +45,7 @@ pub(super) struct Care {
 /// Its waiting hook ended. Returns whether murmur started it: then that does not
 /// mean that it is gone.
 pub(crate) fn hook_ended(hub: &Hub, claude_session: &str) -> bool {
-    let is_started = super::is_started(hub, claude_session);
+    let is_started = super::is_in_background(hub, claude_session);
     if is_started {
         let mut all = lock(&hub.fleet.starts.care);
         all.entry(claude_session.to_owned()).or_default().suspect = true;
@@ -55,8 +55,8 @@ pub(crate) fn hook_ended(hub: &Hub, claude_session: &str) -> bool {
 }
 
 /// The Human wants one back that ended.
-pub(crate) fn wake(hub: &Hub, claude_session: String) {
-    if super::is_started(hub, &claude_session) {
+pub(super) fn wake(hub: &Hub, claude_session: String) {
+    if super::is_in_background(hub, &claude_session) {
         let care = Care {
             wanted: true,
             ..Care::default()
@@ -70,12 +70,12 @@ pub(crate) fn wake(hub: &Hub, claude_session: String) {
 pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
     let at = Instant::now();
     let mut next = at + house.timing.look;
-    if house.starter.is_none() {
+    if !house.starter.as_ref().is_some_and(|one| one.background) {
         return next;
     }
     let known = hub.with(|active| {
         let mut found = Vec::new();
-        for mut one in known::all(&active.engine) {
+        for mut one in known::all(&active.engine, Place::Background) {
             let engine = &mut active.engine;
             let session = one.claude_session.clone();
             let names = engine.agents_where(|id| id == session);
@@ -207,7 +207,7 @@ async fn care_for(
         let see = |engine: &mut murmur_engine::Engine| {
             // It may have said that it ends while Claude Code was asked.
             let has_ended = |one: &Started| one.claude_session == *session && one.ended;
-            match !is_wanted && known::all(engine).iter().any(has_ended) {
+            match !is_wanted && known::all(engine, Place::Background).iter().any(has_ended) {
                 true => Ok(()),
                 false => engine.turn(session, working, false, None, None, now()),
             }

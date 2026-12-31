@@ -48,9 +48,13 @@ mod guide;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]
+mod start_agent;
+#[cfg(unix)]
 mod start_allowed;
 #[cfg(unix)]
 mod start_asleep;
+#[cfg(unix)]
+mod start_places;
 #[cfg(unix)]
 mod start_summary;
 mod steering;

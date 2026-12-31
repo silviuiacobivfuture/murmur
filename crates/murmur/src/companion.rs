@@ -1,8 +1,10 @@
-//! `murmur desktop`: turns what the daemon reports into notifications. It is a
-//! process of its own because a background service may have no display.
+//! `murmur desktop`: turns what the daemon reports into notifications, and opens
+//! windows for new agents. It is a process of its own because a background service
+//! may have no display.
 
 mod follow;
 mod show;
+pub(crate) mod terminal;
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
@@ -47,6 +49,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     let program = std::env::current_exe().ok();
     tokio::spawn(hotkeys::listener::keep());
     hotkeys::refresh::when_new();
+    tokio::spawn(terminal::keep());
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow::all(&news).await;

@@ -61,7 +61,9 @@ mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::{DaemonError, DefaultsError, MachineError, RoleError, RouteError, WorkError};
+pub use error::{
+    DaemonError, DefaultsError, MachineError, RoleError, RouteError, StartError, WorkError,
+};
 pub use fleet::Updater;
 pub use guide::FindTools;
 pub use invite::InvitationError;
@@ -69,6 +71,6 @@ pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
-pub use start::{FindClaude, Starter};
+pub use start::{FindClaude, NOT_INHERITED, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

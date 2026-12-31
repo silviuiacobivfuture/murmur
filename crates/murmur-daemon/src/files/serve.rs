@@ -15,7 +15,7 @@ use crate::{
     DaemonError,
     host::{hear, say},
     hub::{Active, Hub},
-    versions, work,
+    start, versions, work,
 };
 
 /// Serves one machine until its connection closes. The connection limits how
@@ -60,6 +60,13 @@ async fn answer(
         }
         PeerAsk::Work(_) if !versions::may_work_soon(hub, peer.id).await => {
             say(&mut send, &WorkAnswer::Refused(WorkRefusal::Busy)).await
+        }
+        // It looks at the versions itself, and says what is wrong.
+        PeerAsk::Start(ask) => {
+            versions::may_work_soon(hub, peer.id).await;
+            say(&mut send, &start::answer(hub, peer, &ask).await).await?;
+            let _ = send.finish();
+            Ok(())
         }
         PeerAsk::File(request) => {
             // The semaphore is never closed.

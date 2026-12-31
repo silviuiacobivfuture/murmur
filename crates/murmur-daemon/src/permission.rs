@@ -5,8 +5,8 @@ use murmur_engine::EngineError;
 
 use crate::{DaemonError, hub::Hub, start};
 
-/// Only a lead that murmur started has nobody at its terminal. For all
-/// others Claude Code asks there, as always, so their hook gets the error on
+/// Only for a Claude that murmur started: nobody may be at its terminal, or it has none.
+/// For all others Claude Code asks there, as always, so their hook gets the error on
 /// which it says nothing.
 pub(crate) fn may_ask(hub: &Hub, claude_session: &str) -> Result<(), DaemonError> {
     match start::is_started(hub, claude_session) {

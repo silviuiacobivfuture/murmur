@@ -15,6 +15,7 @@ mod plane;
 mod roles;
 mod route;
 mod screens;
+mod starting;
 mod subagents;
 mod tailnet;
 mod update;
@@ -63,6 +64,7 @@ pub fn all() -> Vec<Explanation> {
         plane::ENTRIES,
         route::ENTRIES,
         roles::ENTRIES,
+        starting::ENTRIES,
         screens::ENTRIES,
         subagents::ENTRIES,
         tailnet::ENTRIES,

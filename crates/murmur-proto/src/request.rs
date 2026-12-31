@@ -6,7 +6,9 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure, FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, TaskAsk, TurnEnd, UpdateAsk, WorkAsk, SubagentAsk,
+    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure,
+    FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
+    RouteAsk, Scope, Secret, Sender, StartAsk, SubagentAsk, TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +55,6 @@ pub enum Request {
         /// Which of the rooms there. `None` is the first.
         #[serde(default, rename = "session")]
         room: Option<[u8; 16]>,
-        /// As in `CreateRoom`.
         #[serde(default)]
         another: bool,
     },
@@ -74,7 +75,6 @@ pub enum Request {
     AcceptInvitation {
         code: Secret,
         machine: Label,
-        /// As in `CreateRoom`.
         another: bool,
         /// The Human knows that this makes it a machine of whoever invited it.
         #[serde(default)]
@@ -396,4 +396,5 @@ pub enum Request {
     Machine(MachineAsk),
     App(AppAsk),
     Subagents(SubagentAsk),
+    Start(StartAsk),
 }

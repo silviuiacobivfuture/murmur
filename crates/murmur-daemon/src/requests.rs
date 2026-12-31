@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use murmur_core::Label;
 use murmur_engine::{Draft, Engine};
-use murmur_proto::{Activity, AppAsk, Invitation, Reply, Request, SubagentEnd};
+use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd};
 
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
@@ -19,7 +19,7 @@ use crate::{
     status::status,
     subagents,
     tasks::turns,
-    trust, upkeep, web,
+    upkeep, web,
 };
 
 const MAX_HISTORY: u16 = 500;
@@ -258,9 +258,13 @@ pub(crate) async fn handle(
             claude_session,
             key,
         } => {
-            let (text, handed) = start::handover(house, &claude_session, &key)?;
-            let after = handed.map_or(After::Nothing, After::Handed);
-            return Ok((Reply::Handover { text }, after));
+            let joined = start::handover(house, &claude_session, &key)?;
+            let after = joined.handed.map_or(After::Nothing, After::Handed);
+            let reply = Reply::Handover {
+                text: joined.text,
+                joined: joined.is_agent,
+            };
+            return Ok((reply, after));
         }
         Request::Receive { claude_session } => {
             let (items, handed) = handover::take(hub, &claude_session, false)?;
@@ -336,14 +340,6 @@ pub(crate) async fn handle(
             Reply::Items { items }
         }
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
-        Request::SetLimits { limits } => {
-            upkeep::set_limits(hub, limits)?;
-            Reply::Done
-        }
-        Request::SetFileLimits { limits } => {
-            upkeep::set_file_limits(hub, limits)?;
-            Reply::Done
-        }
         Request::SetPopups { popups } => {
             hub.with(|active| shared::save_here(&active.engine, POPUPS, &popups))?;
             hub.changed();
@@ -368,6 +364,7 @@ pub(crate) async fn handle(
         | Request::SetMainOrder { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
+        | Request::Start(_)
         | Request::PhonePasses { .. }
         | Request::DialogDone { .. }
         | Request::AnswerDialog { .. }
@@ -376,7 +373,10 @@ pub(crate) async fn handle(
         | Request::Transcript { .. }
         | Request::Work(_)
         | Request::Block(_)
-        | Request::Machine(_)) => dispatch::handle(house, hub, request, &by).await?,
+        | Request::Machine(_)
+        | Request::App(_)
+        | Request::SetLimits { .. }
+        | Request::SetFileLimits { .. }) => dispatch::handle(house, hub, request, &by).await?,
         request @ (Request::Room(_)
         | Request::Change(_)
         | Request::Task(_)
@@ -385,10 +385,6 @@ pub(crate) async fn handle(
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
-        Request::App(AppAsk::Set { enabled }) => {
-            trust::set(house, hub, enabled)?;
-            Reply::Done
-        }
         Request::Subagents(ask) => return subagents::handle(hub, ask),
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }

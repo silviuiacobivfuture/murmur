@@ -66,7 +66,11 @@ fn messages_between_machines_keep_their_bytes() {
     );
     lines += &all(
         "ask",
-        &[PeerAsk::File(file.clone()), PeerAsk::Work("{}".into())],
+        &[
+            PeerAsk::File(file.clone()),
+            PeerAsk::Work("{}".into()),
+            PeerAsk::Start("{}".into()),
+        ],
     );
     lines += &all(
         "work",

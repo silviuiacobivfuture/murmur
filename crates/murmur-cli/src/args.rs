@@ -7,6 +7,7 @@ mod machines;
 mod plane;
 mod roles;
 mod room;
+mod starting;
 mod tasks;
 mod templates;
 
@@ -20,6 +21,7 @@ pub use machines::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
+pub use starting::*;
 pub use tasks::*;
 pub use templates::*;
 

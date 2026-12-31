@@ -37,6 +37,7 @@ mod router;
 mod send;
 mod service;
 mod setup;
+mod starting;
 mod status;
 mod storage;
 mod subagents;

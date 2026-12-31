@@ -169,6 +169,9 @@ Agents do not appear by themselves. On each machine where an agent works:
 If Claude does not know /murmur, run `murmur plugin install` on that machine. Then start
 Claude Code again.
 
+You can also let murmur start Claude, on any of your machines. See "Start an agent on any
+machine" in `murmur docs agents`.
+
 This Claude session is now an agent. If the machine is called desk, its address is
 `api@desk`. Without a name, the agent gets the name of the Claude session. Do the same on
 the other machine, for example with `/murmur review`.

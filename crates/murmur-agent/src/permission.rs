@@ -1,5 +1,6 @@
-//! Whether a lead that murmur started may use a tool. It has no
-//! terminal where somebody could answer, so the Human does it in murmur.
+//! Whether a Claude that murmur started may use a tool. In the background it has no
+//! terminal where somebody could answer, so the Human does it in murmur. One in a
+//! window asks at both places, and the first answer counts.
 //!
 //! The plugin does not have this hook, or a process would start for every
 //! permission of every Claude. The daemon gives it to those that it starts.
@@ -54,7 +55,7 @@ pub(crate) async fn ask(input: &Input, context: &Context) -> Result<Output, Agen
     let again = input.turn(true, false, None);
     let reply = tokio::select! {
         reply = insist(context, &request, &again) => reply,
-        () = sleep(LIMIT) => return Ok(decide(Some(EXPIRED))),
+        () = sleep(LIMIT) => return Ok(unanswered(context, EXPIRED)),
         // Nobody could read the answer.
         () = instances::claude_ended(context) => return Ok(Output::default()),
     };
@@ -62,18 +63,30 @@ pub(crate) async fn ask(input: &Input, context: &Context) -> Result<Output, Agen
         Ok(Reply::DialogAnswered { answer }) => match answer {
             Some(DialogReply::Allow(true)) => decide(None),
             Some(_) => decide(Some(DENIED)),
-            None => decide(Some(EXPIRED)),
+            None => unanswered(context, EXPIRED),
         },
         // murmur did not start this one, or it left the room.
         Err(ClientError::Refused(failure)) if failure.code == "agent.not_enabled" => {
             Output::default()
         }
-        Err(ClientError::Refused(failure)) => decide(Some(&format!(
-            "The Human could not be asked, so this was denied: {}.",
-            failure.message
-        ))),
-        Ok(_) | Err(_) => decide(Some(UNREACHABLE)),
+        Err(ClientError::Refused(failure)) => {
+            let why = format!(
+                "The Human could not be asked, so this was denied: {}.",
+                failure.message
+            );
+            unanswered(context, &why)
+        }
+        Ok(_) | Err(_) => unanswered(context, UNREACHABLE),
     })
+}
+
+/// Denies it, unless there is a window: its question stays there, and somebody can
+/// still answer it.
+fn unanswered(context: &Context, why: &str) -> Output {
+    match context.launcher {
+        Some(_) => Output::default(),
+        None => decide(Some(why)),
+    }
 }
 
 /// Allows this one use, or denies it for a reason.

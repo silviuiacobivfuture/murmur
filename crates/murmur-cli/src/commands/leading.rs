@@ -1,11 +1,13 @@
 //! `murmur lead`: who leads, choosing, starting or waiting for one, and where
 //! new ones start. Also which machines may start one.
 
+use std::path::PathBuf;
+
 use murmur_core::{Address, Label};
-use murmur_proto::{Holding, Leading, Request, Role, RoleFacts, Status};
+use murmur_proto::{Holding, Leading, NewAgent, Request, Role, RoleFacts, Status};
 use serde_json::json;
 
-use super::{Outcome, finish, roles};
+use super::{Outcome, finish, roles, starting};
 use crate::{
     CliError, Env,
     args::{Lead, Switch},
@@ -49,7 +51,14 @@ async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead)
             "" => usual(status)?,
             machine => machine.parse()?,
         };
-        return start(env, daemon, status, (machine, args.folder), args.yes.yes).await;
+        return start(
+            env,
+            daemon,
+            status,
+            (machine, args.folder, !args.no_window),
+            args.yes.yes,
+        )
+        .await;
     }
     wait(env, daemon, status).await
 }
@@ -71,23 +80,21 @@ async fn start(
     env: &mut Env,
     daemon: &mut Daemon,
     status: &Status,
-    (machine, folder): (Label, Option<String>),
+    (machine, folder, window): (Label, Option<PathBuf>, bool),
     yes: bool,
 ) -> Outcome {
     if let (Leading::Here, Some(agent)) = (&status.roles.leading, &status.lead) {
         let question = format!("{agent} leads now. Start a new one in its place?");
         env.confirm(&question, yes)?;
     }
-    let request = Request::StartLead {
-        machine: machine.clone(),
-        folder,
+    let agent = NewAgent {
+        folder: folder.map(|path| starting::folder(env, status, &machine, &path)),
+        window,
+        lead: true,
+        ..NewAgent::default()
     };
-    let reply = daemon.perform(env, &request).await?;
-    let done = format!(
-        "Starting a new Claude on {machine}. It gets a summary of the open work, and leads once \
-         it has reported in, within 90 seconds. `murmur status` shows how it goes."
-    );
-    finish(env, &reply, &done)
+    env.note("The new lead gets a summary of the open work.");
+    starting::begin(env, daemon, (machine, agent), None).await
 }
 
 async fn wait(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
@@ -122,7 +129,7 @@ pub async fn allow_start(
     let this = this_machine(status).map_or("this machine", Label::as_str);
     let mut done = match allowed {
         true => format!(
-            "You can start a new lead on {this} from any of your machines now, and from \
+            "You can start agents on {this} from any of your machines now, and from \
              your phone."
         ),
         false => format!("Your other machines cannot start a Claude on {this} any more."),
@@ -165,7 +172,7 @@ fn show(env: &mut Env, status: &Status) -> Outcome {
 }
 
 fn view(look: &Look, status: &Status) -> String {
-    let mut text = look.heading("Where you can start a new lead");
+    let mut text = look.heading("Where you can start agents");
     for (name, is_there, roles) in machines(status) {
         let (tone, word) = match roles {
             Some(roles) if roles.start_allowed => (Tone::Good, "yes"),
@@ -182,7 +189,7 @@ fn view(look: &Look, status: &Status) -> String {
     }
     text + "\n"
         + &look.hint(
-            "`murmur agents allow-start on` allows it on the machine where you type it, and \
-             `off` ends that. `murmur lead --start <machine>` starts one.",
+            "`murmur agents allow-start on` allows it on the machine where you type it. Add \
+             `--on` for another one. `murmur agents start` starts an agent.",
         )
 }

@@ -38,7 +38,9 @@ pub use context::{Answer, Context, LAUNCHER, Output};
 pub use error::AgentError;
 pub use form::{Fault, check_draft, check_note, example};
 pub use hook::{HookEvent, answer_hook, handle_hook, run_hook};
-pub use locate::{find_claude, find_thoroughly, is_plugin_installed, trusted_folders};
+pub use locate::{
+    find_claude, find_thoroughly, is_plugin_installed, recent_folders, trusted_folders,
+};
 pub use mcp::{serve_mcp, serve_mcp_on};
 pub use plugin::{Claude, InstalledClaude, install_plugin, uninstall_plugin, write_plugin};
 pub use skill::{is_about_instance, run_skill};

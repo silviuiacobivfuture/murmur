@@ -18,6 +18,9 @@ pub struct Settings {
     pub hotkeys: Hotkeys,
     /// Whether murmur itself waits for the hotkeys, where the desktop does not.
     pub listen: bool,
+    /// The terminal for the windows of new agents. Without one, murmur finds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<String>,
 }
 
 pub(crate) fn path() -> PathBuf {
@@ -66,6 +69,7 @@ const UNKNOWN: &str = "unknown, the daemon does not answer";
 /// Experimental.
 const SENDING: &str = "fast-sending";
 const CHECK: &str = "update-check";
+const TERMINAL: &str = "terminal";
 const CURSOR: &str = "off, files, clips or all";
 
 fn wrong(name: &str, value: &str, values: &str) -> Failure {
@@ -126,18 +130,19 @@ pub fn command() -> Command {
                 .arg(
                     Arg::new("name")
                         .required(true)
-                        .value_parser(["cursor", "notifications", SENDING, CHECK])
+                        .value_parser(["cursor", "notifications", SENDING, CHECK, TERMINAL])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
                              all). notifications: simple, buttons or off. fast-sending \
                              (experimental): on or off. update-check: on or off, whether this \
-                             machine looks for a new murmur once a day",
+                             machine looks for a new murmur once a day. terminal: the program for the \
+                             windows of new agents, such as kitty, or auto",
                         ),
                 )
                 .arg(
                     Arg::new("value")
                         .required(true)
-                        .value_parser(["off", "on", "files", "clips", "all", "simple", "buttons"]),
+                        .help("one of those named above"),
                 ),
         )
 }
@@ -155,6 +160,14 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         }
         if word("name") == CHECK {
             return set_check(value).await;
+        }
+        if word("name") == TERMINAL {
+            settings.terminal = Some(value.trim())
+                .filter(|value| !matches!(*value, "" | "auto"))
+                .map(String::from);
+            settings.save()?;
+            println!("Saved. New agents on this machine get a window of it.");
+            return Ok(exit::OK);
         }
         settings.cursor = value.parse().map_err(|_| wrong("cursor", value, CURSOR))?;
         settings.save()?;
@@ -186,8 +199,9 @@ pub async fn run(matches: ArgMatches) -> Outcome {
             None => UNKNOWN,
         };
         let (fast, looks) = (word(fast), word(looks));
+        let terminal = settings.terminal.as_deref().unwrap_or("auto");
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\n\nHotkeys: murmur hotkeys"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\n\nHotkeys: murmur hotkeys"
         );
     }
     Ok(exit::OK)

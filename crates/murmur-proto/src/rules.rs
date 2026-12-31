@@ -3,7 +3,8 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk, SubagentAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk,
+    RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -174,6 +175,7 @@ impl Request {
             Self::Route(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
             Self::Subagents(ask) => ask.rule(),
+            Self::Start(ask) => ask.rule(),
         }
     }
 }
@@ -259,12 +261,41 @@ impl AppAsk {
     fn rule(&self) -> Rule {
         match self {
             Self::Set { .. } => PIN,
+        }
+    }
+}
+
 impl SubagentAsk {
     fn rule(&self) -> Rule {
         match self {
             // As a message of the Human to the agent.
             Self::Tell { .. } => PIN.waits(),
             Self::Take { .. } | Self::Stop { .. } => OPEN,
+        }
+    }
+}
+
+impl StartAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // The machine that has to allow it checks the PIN in it.
+            Self::Allow { .. } => rule(Needs::Proof).refused(),
+            // The daemon wants to see the PIN itself for these. The page alone is
+            // not enough, nor is a room without a PIN.
+            Self::Look { .. }
+            | Self::Browse { .. }
+            | Self::New { .. }
+            | Self::Again { .. }
+            | Self::Show { .. }
+            | Self::Stop { .. }
+            | Self::Answer { .. } => PIN.refused(),
+            // It starts nothing.
+            Self::Wish { .. } => OPEN.refused(),
+            // By programs that murmur started, which know no PIN. All they can get is
+            // what the Human allowed before.
+            Self::Desktop { .. } | Self::Opened { .. } | Self::Take { .. } | Self::Ran { .. } => {
+                OPEN
+            }
         }
     }
 }

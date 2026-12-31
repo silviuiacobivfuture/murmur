@@ -94,6 +94,19 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: pin passes
 set_web: pin passes
+start again: pin refused
+start allow: proof refused
+start answer: pin refused
+start browse: pin refused
+start desktop: open passes
+start look: pin refused
+start new: pin refused
+start opened: open passes
+start ran: open passes
+start show: pin refused
+start stop: pin refused
+start take: open passes
+start wish: open refused
 start_orchestrator: human refused
 status: nothing passes
 storage: nothing passes

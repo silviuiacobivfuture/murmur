@@ -2,9 +2,13 @@
 
 use std::{path::Path, process::Stdio};
 
+use serde::Deserialize;
 use tokio::process::Command;
 
-use super::claude::{FindClaude, Listed, NOT_INHERITED, is_id, listed, run};
+use super::{
+    claude::{FindClaude, NOT_INHERITED, is_id},
+    run::run,
+};
 use crate::{DaemonError, RoleError};
 
 /// A Claude that is open on this machine.
@@ -12,6 +16,47 @@ pub(crate) struct Open {
     pub(crate) claude_session: String,
     pub(crate) title: String,
     pub(crate) folder: String,
+}
+
+/// A session in the list of Claude Code.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct Listed {
+    /// The short one, for `claude stop`.
+    pub(super) id: Option<String>,
+    pub(super) session_id: String,
+    pid: Option<u32>,
+    status: Option<String>,
+    pub(super) name: Option<String>,
+    pub(super) cwd: String,
+}
+
+impl Listed {
+    pub(super) fn short(self) -> Option<String> {
+        self.id.filter(|id| is_id(id))
+    }
+
+    /// The short ID is the beginning of the long one. For a moment after a session
+    /// woke up, the list has another long one for it.
+    pub(super) fn is(&self, session: &str) -> bool {
+        let is_short = |id: &String| is_id(id) && session.starts_with(id.as_str());
+        self.session_id == session || self.id.as_ref().is_some_and(is_short)
+    }
+
+    /// Also if it is open in a terminal.
+    pub(super) fn is_running(&self) -> bool {
+        self.pid.is_some()
+    }
+
+    pub(super) fn is_busy(&self) -> bool {
+        self.status.as_deref() == Some("busy")
+    }
+}
+
+pub(super) fn listed(said: &str) -> Result<Vec<Listed>, DaemonError> {
+    let unreadable =
+        |_| RoleError::ClaudeFailed("its list of Claude sessions is unreadable".into());
+    Ok(serde_json::from_str(said).map_err(unreadable)?)
 }
 
 /// `claude` as the Human has it, but not as part of the Claude or the service from which
