@@ -22,7 +22,7 @@ async fn the_mark_of_the_password_brings_no_machine_into_the_group() {
     assert_eq!(failure.code, "login.other_password");
     let guess = Some((Knows::Password, "words of the thief"));
     let answer = thief.ask(&take_in, guess).await;
-    let PeerAnswer::Unproven(PeerUnproven::WrongPassword(_)) = &answer else {
+    let PeerAnswer::Unproven(ProofProblem::WrongPassword(_)) = &answer else {
         panic!("{answer:?}");
     };
     b.stop().await;
