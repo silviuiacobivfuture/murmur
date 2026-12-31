@@ -6,6 +6,7 @@
 //! lock as what follows. `guard` alone could not know what a change would loosen.
 
 mod carry;
+mod typed;
 
 use std::sync::Arc;
 
@@ -128,6 +129,7 @@ pub(crate) fn ask(
     why: &str,
 ) -> Result<Reply, DaemonError> {
     check_here(house, hub, &change)?;
+    typed::check(hub, &change)?;
     hub.update(|engine| {
         let meant = engine.meant(change)?;
         if engine.move_as_lead(&by, &meant, now())? {
@@ -220,6 +222,7 @@ pub(crate) fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo
 /// Everything that waits for a yes, and why one is not possible now.
 pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, DaemonError> {
     let mut changes = engine.changes();
+    changes.retain(|change| !change.is_over(now()));
     changes.extend(plane::waiting(hub, engine)?);
     if changes.is_empty() {
         return Ok(changes);

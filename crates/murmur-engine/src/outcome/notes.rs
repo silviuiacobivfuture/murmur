@@ -91,6 +91,19 @@ impl Engine {
                         .into(),
                 );
             }
+            Change::Typed { command, .. } => {
+                notes.push(
+                    "It runs once, as if you typed it in a terminal. Your yes is possible for \
+                     one hour."
+                        .into(),
+                );
+                if command.contains(" --file ") {
+                    notes.push("The files go as they are at the moment of your yes.".into());
+                }
+                notes.push(
+                    "An agent can make this look typed. If you did not type it, say no.".into(),
+                );
+            }
             _ => {}
         }
         notes

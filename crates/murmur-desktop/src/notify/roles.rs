@@ -8,9 +8,12 @@
 use std::collections::{HashMap, HashSet};
 
 use murmur_core::Label;
-use murmur_proto::{EntryId, Holding, Leading, Role, RoleRequest, Status};
+use murmur_proto::{
+    Author, Change, ChangeInfo, EntryId, Holding, Leading, Role, RoleRequest, Status,
+};
 
-use super::{Notice, Notifier, Titles};
+use super::{Notice, Notifier, Titles, notice::MAX_PREVIEW};
+use crate::text::one_line;
 
 /// The machine that serves the page, and the main machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +32,8 @@ pub(super) struct Told {
     away: HashMap<String, u64>,
     /// By room, the requests that were told. One is open for 10 minutes.
     requests: HashMap<String, HashSet<EntryId>>,
+    /// By room, what was typed in a Claude and told.
+    typed: HashMap<String, HashSet<EntryId>>,
 }
 
 impl Told {
@@ -137,6 +142,32 @@ impl Told {
             })
             .collect()
     }
+
+    /// Commands that somebody typed in a Claude. The Human allows them in murmur, where
+    /// all of the text is.
+    fn note_typed(&mut self, room: &str, status: &Status) -> Vec<(String, String)> {
+        let known = self.typed.entry(room.to_owned()).or_default();
+        known.retain(|id| status.changes.iter().any(|open| open.id == *id));
+        let words = |info: &ChangeInfo| match &info.change {
+            Some(Change::Typed { command, .. }) => Some(command.clone()),
+            _ => None,
+        };
+        let typed = status.changes.iter();
+        let typed = typed.filter_map(|info| Some((info, words(info)?)));
+        typed
+            .filter(|(info, _)| known.insert(info.id))
+            .map(|(info, command)| {
+                let place = match &info.by {
+                    Author::Agent(agent) => format!("{agent}@{}", info.machine),
+                    _ => format!("a Claude on {}", info.machine),
+                };
+                (
+                    format!("Typed in {place}. Allow it?"),
+                    one_line(&command, MAX_PREVIEW),
+                )
+            })
+            .collect()
+    }
 }
 
 impl Notifier {
@@ -148,6 +179,7 @@ impl Notifier {
             self.roles.known.remove(room);
             self.roles.away.remove(room);
             self.roles.requests.remove(room);
+            self.roles.typed.remove(room);
             return;
         };
         if let Some((title, body)) = self.roles.note(room, status) {
@@ -157,7 +189,8 @@ impl Notifier {
         }
         let leading = self.roles.note_leading(room, status);
         let requests = self.roles.note_requests(room, status);
-        for (title, body) in leading.into_iter().chain(requests) {
+        let typed = self.roles.note_typed(room, status);
+        for (title, body) in leading.into_iter().chain(requests).chain(typed) {
             self.popups = status.popups;
             let notice = Notice {
                 title,

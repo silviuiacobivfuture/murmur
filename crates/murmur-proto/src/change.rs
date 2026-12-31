@@ -6,7 +6,8 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope, StartAsk,
+    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope,
+    StartAsk, TYPED_MILLIS,
 };
 
 /// Open requests of one agent, and in a room.
@@ -109,6 +110,15 @@ pub enum Change<A = AgentRef, M = MachineId> {
         #[serde(default)]
         user: String,
     },
+    /// A command that somebody typed after `/murmur` in a Claude, on the machine that
+    /// wrote this entry. That one runs it, once. See `Request::command`.
+    Typed {
+        machine: M,
+        /// What the Human sees. It is made from `request`.
+        command: String,
+        /// The request itself, as JSON.
+        request: String,
+    },
 }
 
 /// As clients write and show it.
@@ -161,6 +171,14 @@ pub struct ChangeInfo {
     /// Why a yes is not possible now, such as a missing PIN.
     #[serde(default)]
     pub blocked: Option<Failure>,
+}
+
+impl ChangeInfo {
+    /// Whether it is something typed, too long ago for a yes.
+    pub fn is_over(&self, now: u64) -> bool {
+        matches!(self.change, Some(Change::Typed { .. }))
+            && now >= self.at.saturating_add(TYPED_MILLIS)
+    }
 }
 
 impl Request {
@@ -260,6 +278,15 @@ impl<A, M> Change<A, M> {
                 command,
                 folder,
                 user,
+            },
+            Self::Typed {
+                machine: one,
+                command,
+                request,
+            } => Change::Typed {
+                machine: machine(one)?,
+                command,
+                request,
             },
         })
     }

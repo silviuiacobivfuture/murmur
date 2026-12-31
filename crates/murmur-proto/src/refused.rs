@@ -23,6 +23,9 @@ pub enum Refused {
     ChangesFull(usize),
     /// The Human said no to the same less than a day ago.
     ChangeRepeated,
+    /// Something typed in a Claude, more than an hour ago.
+    TypedOver,
+    TypedFull,
     /// It loosens something, and the room has no PIN.
     ChangeNeedsPin,
     /// Whoever asks cannot say yes.
@@ -142,6 +145,8 @@ impl fmt::Display for Refused {
             Self::ChangeUnreadable => f.write_str("a newer version of murmur made this request"),
             Self::ChangesFull(count) => write!(f, "{count} requests wait for the Human already"),
             Self::ChangeRepeated => f.write_str("the Human said no to this"),
+            Self::TypedOver => f.write_str("this was typed more than an hour ago"),
+            Self::TypedFull => f.write_str("too many commands were typed in Claude Code here"),
             Self::ChangeNeedsPin => f.write_str("this room has no PIN"),
             Self::ChangeByHand => f.write_str("only the Human can allow this"),
             Self::ChangeNothing => f.write_str("that is how it is already"),
@@ -220,6 +225,8 @@ impl Diagnostic for Refused {
             Self::ChangeUnreadable => "change.unreadable",
             Self::ChangesFull(_) => "change.too_many",
             Self::ChangeRepeated => "change.refused",
+            Self::TypedOver => "typed.over",
+            Self::TypedFull => "typed.full",
             Self::ChangeNeedsPin => "change.needs_pin",
             Self::ChangeByHand => "change.by_hand",
             Self::ChangeNothing => "change.nothing",
@@ -267,6 +274,8 @@ impl Diagnostic for Refused {
             Self::ChangeUnreadable => "this machine cannot show what you would allow",
             Self::ChangesFull(_) => "many requests at once make it easy to allow the wrong one",
             Self::ChangeRepeated => "after a no, the same request is refused for a day",
+            Self::TypedOver => "what is typed in a Claude waits for a yes for one hour",
+            Self::TypedFull => "an agent can type them too, and must not flood the Human",
             Self::ChangeNeedsPin => {
                 "it lets more pass without you, and without a PIN any program here could allow it"
             }
@@ -329,6 +338,8 @@ impl Diagnostic for Refused {
             }
             Self::ChangesFull(_) => "wait until the Human answered some of them",
             Self::ChangeRepeated => "do not ask again; the Human can change it themselves",
+            Self::TypedOver => "type the command again",
+            Self::TypedFull => "answer those that wait, or run the command in a terminal",
             Self::ChangeNeedsPin => "set one with `murmur pin set`, then try again",
             Self::ChangeByHand => {
                 "answer in murmur's window, on its page, or with `murmur requests` in a terminal"
