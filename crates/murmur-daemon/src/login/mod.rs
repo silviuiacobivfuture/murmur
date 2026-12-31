@@ -26,6 +26,7 @@ use tokio::task::block_in_place;
 
 use self::kept::Kept;
 pub use self::kept::LoginError;
+pub(crate) use self::kept::copy as carry_over;
 use crate::{
     DaemonError,
     clients::By,

@@ -23,6 +23,7 @@ use crate::{
     human::{self, proven},
     invite,
     join::{self, Brought},
+    login,
     profile::{Enrolment, random},
     shared::{self as setting, PASSWORD},
     web,
@@ -287,6 +288,8 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
             None => Ok(()),
         }
     })?;
+    // From here on, a start of murmur finds the new group and no longer the one of before.
+    login::carry_over(before, after)?;
     if is_unproven {
         guard::mark_unproven(after)?;
     }
