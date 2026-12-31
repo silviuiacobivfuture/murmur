@@ -39,6 +39,10 @@ pub const PAGES: &[Page] = &[
         "start",
         "Install murmur, connect two machines, add an agent"
     ),
+    page!(
+        "flows",
+        "Everything you can do with murmur, as short stories"
+    ),
     page!("example", "One task with two agents, from start to end"),
     page!(
         "agents",

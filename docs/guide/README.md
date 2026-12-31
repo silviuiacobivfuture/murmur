@@ -1,22 +1,35 @@
 # murmur guide
 
-The same pages are in the program: run `murmur docs`, or `murmur docs <topic>`.
+The same pages are in the program. Run `murmur docs`, or `murmur docs <topic>`.
+
+Start here:
 
 - [Getting started](start.md): install, two machines, the first agent
+- [What you can do with murmur](flows.md): every feature as a short story
 - [One task, two agents, two machines](example.md): a complete example
+
+Work with agents:
+
 - [Agents](agents.md): `/murmur`, names, restarts
-- [Messages and files](messages.md): sending, and what the states mean
-- [Approvals](approvals.md): what agents may do on their own, and their questions
+- [Messages and files](messages.md): how to send, and what the states mean
+- [Approvals](approvals.md): what agents may do without you, and their questions
 - [How a room works](work.md): the lead, roles, projects, purpose and rules
 - [Plane](plane.md): an account for murmur, and where its key is
 - [Tasks](tasks.md): what your agents have to do, and your part in it
+
+Use murmur each day:
+
 - [The shared clipboard](clipboard.md): copy here, paste there
 - [The window, the page and your phone](screens.md): and notifications
-- [The main machine](main.md): who serves the page, and what happens when it is off
 - [Several rooms, and working with other people](rooms.md)
+
+Look after it:
+
+- [The main machine](main.md): which machine serves the page, and what happens when it is off
 - [Trusted nets](nets.md): several Tailscale or Headscale networks
 - [Security](security.md): what is protected, the PIN, a lost machine
 - [Updates, storage and removal](upkeep.md)
 - [When something does not work](trouble.md)
 
-How murmur works inside: [ARCHITECTURE.md](../ARCHITECTURE.md).
+How murmur works inside: [ARCHITECTURE.md](../ARCHITECTURE.md). How we write these texts:
+[STYLE.md](../STYLE.md).
