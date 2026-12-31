@@ -250,6 +250,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Check that you own the folder of the murmur socket."],
     ),
     entry(
+        "window.message",
+        "The message that you wanted to go to is not in this conversation. The time to keep it can be over, or it was to somebody else.",
+        &[
+            "Look for it in the other conversations.",
+            "Or run `murmur history`.",
+        ],
+    ),
+    entry(
         "ui.browser",
         "Outside i3, murmur is a page in your browser, and the browser did not start.",
         &[

@@ -331,6 +331,10 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             app.go_back();
         }
         kit::right(ui, |ui| {
+            // The buttons have their own room for a finger. The title needs the rest.
+            if theme::is_small(ui) {
+                ui.spacing_mut().item_spacing.x = 0.0;
+            }
             other_side::menu(app, ui, with);
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
@@ -364,6 +368,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     },
                 };
                 if is_small {
+                    ui.spacing_mut().item_spacing.x = 8.0;
                     other_side::title(app, ui, with, &named);
                     return;
                 }

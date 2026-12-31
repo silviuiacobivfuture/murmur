@@ -248,7 +248,7 @@ pub fn replying(ui: &mut Ui, draft: &mut Draft) {
 }
 
 /// The message that gets other words. Returns whether it stays as it is.
-pub(super) fn editing(ui: &mut Ui, draft: &Draft) -> bool {
+pub fn editing(ui: &mut Ui, draft: &Draft) -> bool {
     let Some(edit) = &draft.edit else {
         return false;
     };

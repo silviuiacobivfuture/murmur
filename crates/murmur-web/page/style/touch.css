@@ -92,4 +92,6 @@
   .line.ends > .primary:last-child { flex: 1 1 160px; }
 }
 .talk-state { gap: 10px; min-height: 20px; }
+/* Without room for the machine, the state is enough. */
+.talk-state:not(:has(.button)) { flex-wrap: wrap; max-height: 20px; overflow: hidden; }
 .talk-state .button { min-height: 32px; margin: -6px 0; }

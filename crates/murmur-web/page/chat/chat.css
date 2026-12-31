@@ -49,6 +49,8 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .see { display: block; align-self: flex-start; border-radius: var(--r1); cursor: zoom-in; }
 .foot { min-height: 28px; gap: 2px 10px; }
 .mine > .states { justify-content: flex-end; }
+/* On a narrow phone this line is longer than a message may be. */
+.mine > .foot { margin-left: -52px; }
 .foot > .button.only { margin: -8px 0; }
 .foot .badge { font-size: .8125rem; font-weight: 480; }
 .foot .badge:is(.plain) { color: var(--faint); }

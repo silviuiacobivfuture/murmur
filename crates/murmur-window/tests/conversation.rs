@@ -5,6 +5,7 @@
 mod support;
 
 use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{MessageAsk, Request, SubagentAsk, TransferAsk};
 use support::{State, chat, stage::Stage};
 
@@ -74,6 +75,27 @@ fn a_message_that_waits_is_changed_with_the_keyboard_alone() {
     assert_eq!((messages.len(), messages[0].sequence), (1, 612));
     assert!(text.as_ref().unwrap().contains("Thanks"));
     assert!(stage.holds("Half a thought"), "it comes back");
+}
+
+#[test]
+fn a_change_that_was_begun_is_said_in_the_panes_as_well() {
+    let mut state = chat::chat();
+    state.history.drain(..2);
+    let mut stage = talk(state, (1280.0, 800.0));
+    stage.write("Half a thought");
+    stage.key(Key::Escape);
+    stage.key(Key::E);
+    stage.ctrl(Key::K);
+    stage.write("layout");
+    stage.key(Key::Enter);
+    stage.after(Key::V);
+    stage.click_on("API refactor, api-refactor@desk, working");
+    assert!(stage.shows("Change your message"));
+    assert!(!stage.shows("Let agents work together"));
+    stage.click("Leave the message as it is");
+    assert!(!stage.shows("Change your message"));
+    assert!(stage.holds("Half a thought"), "it comes back");
+    assert_eq!(asked(&stage), []);
 }
 
 #[test]
@@ -151,6 +173,17 @@ fn an_agent_that_stopped_says_why_at_every_place() {
     assert!(stage.shows("write to it to go on"));
     stage.view("Home");
     assert!(stage.shows("limit reached"));
+    // Beside the lead of the room, and not only in the list of its agents.
+    let times = |state| {
+        let mut stage = Stage::new(Some(state), TALL);
+        stage.room("home");
+        let said = stage.window.query_all_by_label_contains("limit reached");
+        said.count()
+    };
+    let (mut led, mut free) = (chat::stopped(), chat::stopped());
+    led.status.lead = Some(chat::WITH.parse().unwrap());
+    free.status.lead = None;
+    assert_eq!(times(led), times(free) + 1);
 }
 
 #[test]
