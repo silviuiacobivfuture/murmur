@@ -114,7 +114,7 @@ fn column(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
 }
 
 /// Below a part.
-pub const AFTER: f32 = 16.0;
+pub const AFTER: f32 = 4.0;
 
 /// Returns whether more is wanted.
 fn more(ui: &mut Ui, left: usize) -> bool {

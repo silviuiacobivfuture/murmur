@@ -19,7 +19,7 @@ function overviewView() {
 
 // Fills the columns evenly: each card goes to the shortest one.
 function machineColumns() {
-  const count = Math.min(Math.max(Math.floor((viewWidth() + 16) / (COLUMN + 16)), 1), 3);
+  const count = Math.min(Math.max(Math.floor((viewWidth() + 32) / (COLUMN + 32)), 1), 3);
   const columns = Array.from({ length: count }, () => ({ height: 0, cards: [] }));
   for (const machine of machines()) {
     const shortest = columns.reduce((best, other) => (other.height < best.height ? other : best));

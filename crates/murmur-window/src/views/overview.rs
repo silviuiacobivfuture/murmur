@@ -66,7 +66,7 @@ pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
 
 /// Fills the columns evenly: each card goes to the shortest one.
 fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
-    let gap = 16.0;
+    let gap = 32.0;
     let width = ui.available_width();
     let count = ((width + gap) / (COLUMN + gap)).floor().clamp(1.0, 3.0);
     let column = (width - gap * (count - 1.0)) / count;
@@ -87,7 +87,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
             UiBuilder::new().id_salt(machine.id.0).max_rect(place),
             |ui| kit::block(ui, |ui| card(app, ui, machine)),
         );
-        bottoms[shortest] = used.response.rect.bottom() + gap;
+        bottoms[shortest] = used.response.rect.bottom() + 16.0;
     }
     let bottom = bottoms.into_iter().fold(top.y, f32::max);
     ui.expand_to_include_rect(Rect::from_min_max(

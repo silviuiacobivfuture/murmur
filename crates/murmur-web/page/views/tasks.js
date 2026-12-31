@@ -5,7 +5,7 @@
 const TASK_STATES = {
   later: ['CLOCK', 'Later', 'plain'],
   to_do: ['CIRCLE_DASHED', 'To do', 'plain'],
-  in_work: ['LIGHTNING', 'In work', 'accent'],
+  in_work: ['LIGHTNING', 'In work', 'agent'],
   review: ['CHECK_SQUARE', 'Review', 'accent'],
   done: ['CHECK_CIRCLE', 'Done', 'good'],
   cancelled: ['PROHIBIT', 'Cancelled', 'plain'],
