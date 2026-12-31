@@ -6,7 +6,7 @@
 //
 // PROGRAM is the built example `preview` of murmur-web, FOLDER is for the pictures.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const [program, folder] = process.argv.slice(2);
@@ -35,10 +35,11 @@ async function until(what, script, ...args) {
 }
 
 let number = 0;
+// Of the whole phone, with the bars of Safari.
 async function picture(name) {
   number += 1;
   const file = `${folder}/${String(number).padStart(2, '0')}-${name}.png`;
-  writeFileSync(file, Buffer.from(await call('GET', `/session/${session}/screenshot`), 'base64'));
+  spawnSync('xcrun', ['simctl', 'io', 'booted', 'screenshot', file]);
 }
 
 // What a Human sees at once: something is there, nothing is cut at the side, and a
