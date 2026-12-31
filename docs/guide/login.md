@@ -37,8 +37,8 @@ You do not need the first command. If a login is missing, each command asks for 
 Without a login, everything goes on: your agents work, messages arrive, and questions wait.
 
 On Windows, murmur cannot see safely in which terminal a command runs. Thus each command there that
-needs you asks for the password or the PIN. The window asks once each time that you open it from a
-terminal. murmur also refuses a Claude on Windows, and the programs that it started.
+needs you asks for the password, and then for the PIN if the room has one. The window asks once each
+time that you open it from a terminal. murmur also refuses a Claude on Windows, and the programs that it started.
 
 ## Agents cannot log in
 
