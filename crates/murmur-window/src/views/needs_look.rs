@@ -2,7 +2,8 @@
 //! line leads to where it is solved.
 
 use eframe::egui::{Align, Id, Layout, Ui};
-use murmur_proto::Status;
+use murmur_core::{Address, Recipient};
+use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status};
 
 use super::{guide, home, home_rows, starts, tasks};
 use crate::{
@@ -10,7 +11,7 @@ use crate::{
     board::Group,
     icons,
     kit::{self, Button, Row},
-    people,
+    look, names, people,
     text::{self, one_line, plural},
     theme::{self, Tone},
 };
@@ -23,6 +24,9 @@ enum To {
     Machines,
     Agents,
     Room,
+    Agent(Address),
+    /// Seen, and not shown any more.
+    Seen(EntryId),
 }
 
 struct Line {
@@ -91,6 +95,51 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
     lines
 }
 
+/// Agents that do not work any more, and why.
+fn stopped(app: &App, status: &Status) -> Vec<Line> {
+    let agents = status.machines.iter().flat_map(|machine| {
+        let agents = machine.agents.iter();
+        agents.filter_map(move |agent| {
+            let stopped = look::stopped(machine, agent)?;
+            Some((names::address(machine, agent), stopped))
+        })
+    });
+    let line = |(who, stopped): (Address, look::Stopped)| {
+        let title = app.model.words(&who);
+        Line {
+            glyph: stopped.look.icon,
+            title: format!("{title}: {}", stopped.look.word.to_lowercase()),
+            about: stopped.about.into(),
+            to: To::Agent(who),
+        }
+    };
+    agents.map(line).collect()
+}
+
+/// Requests to move a role that ended, and how.
+fn ended(app: &App) -> Vec<Line> {
+    let line = |one: EndedRequest| {
+        let what = match one.role {
+            Role::Main => format!("{} is not the main machine", one.to),
+            Role::Lead => format!("New leads do not start on {}", one.to),
+        };
+        let why = match one.how {
+            RoleEnd::Done => "It is done.",
+            RoleEnd::Failed => "You accepted it, but that machine did not take over. Ask again.",
+            RoleEnd::Expired => "Nobody answered the request in time. Ask again if you want it.",
+            RoleEnd::Withdrawn => "The request was withdrawn, or a machine went away.",
+            RoleEnd::Overtaken => "It was moved in another way.",
+        };
+        Line {
+            glyph: icons::ARROWS_LEFT_RIGHT,
+            title: what,
+            about: why.into(),
+            to: To::Seen(one.id),
+        }
+    };
+    app.ended_requests().into_iter().map(line).collect()
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
@@ -100,7 +149,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .filter(|task| Group::of(task) == Group::Stuck)
         .cloned()
         .collect();
-    let lines = lines(&status, guide::is_on_home(app));
+    let mut lines = lines(&status, guide::is_on_home(app));
+    lines.splice(0..0, stopped(app, &status));
+    lines.extend(ended(app));
     if stuck.is_empty() && lines.is_empty() {
         return;
     }
@@ -124,7 +175,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if !line(ui, one) {
                 continue;
             }
-            match one.to {
+            match &one.to {
+                To::Agent(who) => app.open(Recipient::Agent(who.clone())),
+                To::Seen(id) => app.see_ended(*id),
                 To::Machines => app.go(View::Settings),
                 To::Agents => app.go(View::Agents),
                 To::Room => app.open_section(ui.ctx(), "state"),
@@ -144,7 +197,7 @@ fn line(ui: &mut Ui, line: &Line) -> bool {
     };
     let response = kit::row(ui, &row, |ui| {
         kit::icon(ui, line.glyph, theme::ICON_LIST, Tone::Warn);
-        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+        let words = |ui: &mut Ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let height = if line.about.is_empty() { 18.0 } else { 38.0 };
             ui.add_space((ui.available_height() - height) / 2.0);
@@ -157,6 +210,12 @@ fn line(ui: &mut Ui, line: &Line) -> bool {
                     kit::text(ui, &line.about, font, Some(Tone::Plain));
                 });
             }
+        };
+        kit::right(ui, |ui| {
+            if matches!(line.to, To::Seen(_)) {
+                kit::faint(ui, "Mark as read");
+            }
+            ui.with_layout(Layout::top_down(Align::Min), words);
         });
     });
     response.clicked()

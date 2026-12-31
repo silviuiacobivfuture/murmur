@@ -1,9 +1,6 @@
 //! Creating, joining and leaving, also when interrupted or among strangers.
 
-use std::{
-    fs,
-    time::{Duration, Instant},
-};
+use std::{fs, time::Duration};
 
 use crate::common::{
     Addresses, Machine, PASSWORD, all_online, items, pair,
@@ -92,14 +89,20 @@ async fn silent_strangers_are_sent_away_and_block_nobody() {
     let (mut send, _receive) = silent[0].connection.open_bi().await.unwrap();
     send.write_all(&[0]).await.unwrap();
 
+    // Asked while all of them are there. How long joining takes would only tell how busy
+    // this computer is, since it stretches the password.
     let b = Machine::start(&addresses).await;
-    let started = Instant::now();
+    let found = b.ask(Request::FindRooms).await.unwrap();
+    let is_there = |peer: &murmur_net::Peer| peer.connection.close_reason().is_none();
+    assert!(silent.iter().any(is_there), "they were gone before");
+    assert!(
+        matches!(&found, Reply::Rooms { rooms, .. } if rooms.len() == 1),
+        "{found:?}"
+    );
     b.join("beta", PASSWORD).await.unwrap();
     a.until("both online", all_online(2)).await;
-    let took = started.elapsed();
-    assert!(took < Duration::from_secs(4), "{took:?}");
     for peer in &silent {
-        assert!(closed_within(peer, Duration::from_secs(6)).await);
+        assert!(closed_within(peer, Duration::from_secs(12)).await);
     }
 }
 

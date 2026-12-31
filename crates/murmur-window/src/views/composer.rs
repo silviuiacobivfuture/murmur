@@ -3,23 +3,26 @@
 use eframe::egui::{
     self, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, RichText, Role, TextEdit, Ui,
     WidgetInfo,
+    text::{CCursor, CCursorRange},
+    text_edit::TextEditState,
 };
 use murmur_core::{Policy, Recipient};
 use murmur_proto::{Request, Sender};
 
+pub use super::pasted::chips as files;
+use super::{composer_phone, names_offered, pasted};
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button, icon_button},
     overlays::{Overlay, files::FilePicker},
-    text,
     theme::{self, Palette, Tone},
     views::talk::Draft,
 };
 
 const ROWS: usize = 2;
-const TALLEST: f32 = 180.0;
+pub(super) const TALLEST: f32 = 180.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let id = Id::unique("composer");
@@ -27,6 +30,22 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let focused = ui.memory(|memory| memory.has_focus(id));
     let open = app.overlay.is_none();
     // `consume_key` alone would also take Shift+Enter.
+    // The names take their keys first.
+    let mut cursor = match focused && open {
+        true => names_offered::keys(ui, &mut app.talk.names, &mut draft.text),
+        false => None,
+    };
+    if focused
+        && draft.edit.is_some()
+        && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+    {
+        app.talk.drafts.insert(with.clone(), draft);
+        app.talk.stop_edit(with);
+        draft = app.talk.drafts.remove(with).unwrap_or_default();
+    }
+    if focused && open {
+        pasted::files(ui, &mut draft);
+    }
     let mut send = focused
         && open
         && ui.input_mut(|i| i.modifiers.is_none() && i.consume_key(Modifiers::NONE, Key::Enter));
@@ -34,6 +53,21 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let p = Palette::of(ui);
     let hint = format!("Write to {}", app.model.words_of(with));
     let resting = is_resting(ui, &draft, focused || app.talk.focus);
+    if theme::is_small(ui) {
+        let field = composer_phone::Field {
+            id,
+            hint: &hint,
+            focused,
+            resting,
+            cursor,
+        };
+        let done = composer_phone::show(app, ui, with, &mut draft, field);
+        deliver(app, with, draft, send | done.send);
+        if done.stops_edit {
+            app.talk.stop_edit(with);
+        }
+        return;
+    }
     let margin = match resting {
         true => Margin {
             left: 14,
@@ -50,6 +84,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let entry = kit::entry(ui, focused).corner_radius(theme::ROUND);
     // The ring is outside of what the panel shows.
     ui.set_clip_rect(ui.clip_rect().expand(2.0));
+    let mut stops_edit = false;
     entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -58,7 +93,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             kit::line(ui, height, |ui| {
                 kit::right(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    attach(app, ui, with, draft.sending);
+                    attach(app, ui, with, &draft);
                     let across = egui::Layout::left_to_right(egui::Align::Center);
                     ui.with_layout(across, |ui| {
                         write(app, ui, (id, &hint, 1), &mut draft);
@@ -68,18 +103,25 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             return;
         }
         replying(ui, &mut draft);
+        if editing(ui, &draft) {
+            stops_edit = true;
+        }
+        cursor = names_offered::show(ui, &mut app.talk.names, &mut draft.text).or(cursor);
+        if let Some(cursor) = cursor {
+            place_cursor(ui, id, cursor);
+        }
         egui::ScrollArea::vertical()
             .max_height(TALLEST)
             .show(ui, |ui| write(app, ui, (id, &hint, ROWS), &mut draft));
         files(ui, &mut draft.files);
         // On a small window it needs a line of its own.
         let apart = theme::is_small(ui);
-        if apart {
+        if apart && draft.edit.is_none() {
             permission(ui, &mut draft.ask_each);
         }
         kit::small_controls(ui, |ui| {
-            attach(app, ui, with, draft.sending);
-            if !apart {
+            attach(app, ui, with, &draft);
+            if !apart && draft.edit.is_none() {
                 permission(ui, &mut draft.ask_each);
             }
             kit::right(ui, |ui| {
@@ -91,6 +133,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     });
 
     deliver(app, with, draft, send);
+    if stops_edit {
+        app.talk.stop_edit(with);
+    }
 }
 
 /// On a small window an empty field nobody writes in is one line. Leaving it
@@ -98,7 +143,8 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
 /// away under the pointer.
 fn is_resting(ui: &Ui, draft: &Draft, focused: bool) -> bool {
     const LEAVES: f64 = 0.25;
-    if !theme::is_narrow(ui.ctx()) || !draft.is_empty() || draft.reply.is_some() {
+    let is_begun = !draft.is_empty() || draft.reply.is_some() || draft.edit.is_some();
+    if !theme::is_narrow(ui.ctx()) || is_begun {
         return false;
     }
     let (now, id) = (ui.input(|input| input.time), Id::unique("written"));
@@ -115,41 +161,67 @@ fn is_resting(ui: &Ui, draft: &Draft, focused: bool) -> bool {
     left <= 0.0
 }
 
-fn write(app: &mut App, ui: &mut Ui, (id, hint, rows): (Id, &str, usize), draft: &mut Draft) {
+pub(super) fn write(
+    app: &mut App,
+    ui: &mut Ui,
+    (id, hint, rows): (Id, &str, usize),
+    draft: &mut Draft,
+) {
     let newline = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
     let edit = TextEdit::multiline(&mut draft.text)
         .id(id)
         .frame(Frame::NONE)
         .margin(Margin::ZERO)
-        .hint_text(RichText::new(hint).color(Palette::of(ui).faint))
+        // The name is above it, and a small window has one line for this.
+        .hint_text(
+            RichText::new(if theme::is_small(ui) { "Message" } else { hint })
+                .color(Palette::of(ui).faint),
+        )
         .font(theme::regular(theme::written(ui)))
         .desired_width(f32::INFINITY)
         .desired_rows(rows)
         .return_key(newline)
         .interactive(!draft.sending);
-    let response = ui.add(edit);
+    let shown = edit.show(ui);
+    let response = shown.response.response;
+    if response.changed() {
+        let cursor = shown.cursor_range.map(|range| range.primary.index.0);
+        app.talk.names = cursor.and_then(|cursor| names_offered::offer(app, &draft.text, cursor));
+    } else if !response.has_focus() && !response.lost_focus() {
+        app.talk.names = None;
+    }
     response.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, hint));
     if app.talk.focus && app.overlay.is_none() {
         app.talk.focus = false;
         response.request_focus();
+        if draft.edit.is_some() {
+            place_cursor(ui, id, draft.text.chars().count());
+        }
     }
 }
 
-fn attach(app: &mut App, ui: &mut Ui, with: &Recipient, sending: bool) {
+pub(super) fn attach(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) {
     let attach = Button::new("Attach files").icon(icons::PAPERCLIP);
     let attach = attach.small().icon_only().tip("Attach files (Ctrl+O)");
-    let blocked = sending.then_some("It is being sent");
+    let blocked = match (&draft.edit, draft.sending) {
+        (Some(_), _) => Some("Its files stay as they are"),
+        (_, true) => Some("It is being sent"),
+        _ => None,
+    };
     if ui.add(attach.blocked(blocked)).clicked() {
         app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
     }
 }
 
-fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
+pub(super) fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
     let blocked = cannot_send(app, with, draft);
     let label = if draft.sending { "Sending" } else { "Send" };
     let button = Button::new(label).icon(icons::PAPER_PLANE_RIGHT).primary();
-    ui.add(button.small().tip("Enter").blocked(blocked))
-        .clicked()
+    let button = match theme::is_small(ui) {
+        true => button.round(),
+        false => button.small(),
+    };
+    ui.add(button.tip("Enter").blocked(blocked)).clicked()
 }
 
 /// The message that this one answers.
@@ -174,11 +246,44 @@ pub fn replying(ui: &mut Ui, draft: &mut Draft) {
     }
 }
 
+/// The message that gets other words. Returns whether it stays as it is.
+pub fn editing(ui: &mut Ui, draft: &Draft) -> bool {
+    let Some(edit) = &draft.edit else {
+        return false;
+    };
+    let words = match edit.files {
+        0 => "Change your message",
+        1 => "Change your message. Its file stays",
+        _ => "Change your message. Its files stay",
+    };
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::PENCIL_SIMPLE, theme::ICON, Tone::Accent);
+        kit::right(ui, |ui| {
+            let leave = icon_button(ui, icons::X, "Leave the message as it is").clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                kit::faint(ui, words);
+            });
+            leave
+        })
+    })
+}
+
+pub(super) fn place_cursor(ui: &Ui, id: Id, cursor: usize) {
+    let mut state = TextEditState::load(ui.ctx(), id).unwrap_or_default();
+    let at = CCursorRange::one(CCursor::new(cursor));
+    state.cursor.set_char_range(Some(at));
+    state.store(ui.ctx(), id);
+    ui.memory_mut(|memory| memory.request_focus(id));
+}
+
 /// Sends a message if it can be sent, and keeps what is written until it was.
 pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
     let ready =
         !draft.is_empty() && !draft.sending && app.model.is_online() && nobody(app, with).is_none();
-    if send && ready {
+    let is_ready_edit = draft.edit.is_some() && cannot_send(app, with, &draft).is_none();
+    if send && is_ready_edit {
+        app.send_changed(with, &mut draft);
+    } else if send && ready && draft.edit.is_none() {
         let request = Request::Send {
             from: Sender::User,
             to: with.clone(),
@@ -192,7 +297,7 @@ pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
         draft.sending = app.act(Action::Send(with.clone()), request);
         app.talk.focus = true;
     }
-    if !draft.is_empty() || draft.reply.is_some() || draft.ask_each {
+    if !draft.is_unused() {
         app.talk.drafts.insert(with.clone(), draft);
     }
 }
@@ -208,38 +313,16 @@ pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
     *ask_each = !together;
 }
 
-pub fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
-    if files.is_empty() {
-        return;
-    }
-    let mut removed = None;
-    ui.horizontal_wrapped(|ui| {
-        for (index, file) in files.iter().enumerate() {
-            let name = file
-                .file_name()
-                .unwrap_or(file.as_os_str())
-                .to_string_lossy();
-            let name = text::one_line(&name, 40);
-            ui.push_id(index, |ui| {
-                let label = format!("{name}  ×");
-                let chip = Button::new(&label).icon(icons::PAPERCLIP).small();
-                let tip = format!("Remove {}", text::one_line(&file.to_string_lossy(), 200));
-                if ui.add(chip.tip(&tip)).clicked() {
-                    removed = Some(index);
-                }
-            });
-        }
-    });
-    if let Some(index) = removed {
-        files.remove(index);
-    }
-}
-
 pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'static str> {
     if draft.sending {
         Some("It is being sent")
     } else if let Some(reason) = nobody(app, with) {
         Some(reason)
+    } else if let Some(edit) = &draft.edit {
+        let is_empty = draft.text.trim().is_empty() && edit.files == 0;
+        is_empty
+            .then_some("Write something first")
+            .or(app.model.blocked())
     } else if draft.is_empty() {
         Some("Write something or attach a file first")
     } else {

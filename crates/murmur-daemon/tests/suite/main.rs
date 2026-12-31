@@ -53,6 +53,7 @@ mod old_clients;
 mod old_data;
 #[cfg(unix)]
 mod own;
+mod own_messages;
 mod page_room;
 mod phones;
 mod projects;

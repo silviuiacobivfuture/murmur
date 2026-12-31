@@ -117,6 +117,7 @@ pub fn told(status: &Status, machine: &str, agent: &str) -> Vec<Item> {
             reason: None,
             other_human: None,
             by_murmur: false,
+            taken_back: false,
         });
     }
     all

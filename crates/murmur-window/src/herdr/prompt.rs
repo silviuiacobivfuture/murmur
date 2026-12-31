@@ -78,8 +78,9 @@ pub fn show(
     inner.set_clip_rect(area.shrink(1.0).intersect(ui.clip_rect()));
     let ui = &mut inner;
     ui.spacing_mut().item_spacing = vec2(ch, 4.0);
-    let is_begun = !draft.is_empty() || draft.reply.is_some();
+    let is_begun = !draft.is_empty() || draft.reply.is_some() || draft.edit.is_some();
     ui.scope(|ui| composer::replying(ui, &mut draft));
+    let stops_edit = ui.scope(|ui| composer::editing(ui, &draft)).inner;
     let tallest = (tall / 3.0).max(LINE);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         ui.set_max_height(tallest);
@@ -94,12 +95,17 @@ pub fn show(
     if is_begun {
         composer::files(ui, &mut draft.files);
         ui.spacing_mut().icon_spacing = ch;
-        composer::permission(ui, &mut draft.ask_each);
+        if draft.edit.is_none() {
+            composer::permission(ui, &mut draft.ask_each);
+        }
         let (line, tone) = composer::explain(app, &with);
         kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
     }
     let height = ui.min_rect().height() + 2.0 * margin;
-    composer::deliver(app, &with, draft, send);
+    composer::deliver(app, &with, draft, send && !stops_edit);
+    if stops_edit {
+        app.talk.stop_edit(&with);
+    }
     height.max(least)
 }
 

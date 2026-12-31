@@ -72,6 +72,7 @@ function forgetPlace() {
   noted = '';
   Object.assign(here, { recent: [], left: null });
   forgetLayout();
+  forgetTalks();
   try {
     sessionStorage.removeItem(REMEMBERED);
     localStorage.removeItem(REMEMBERED);
@@ -200,6 +201,9 @@ function showRoom(id) {
   });
   draw();
 }
+
+// The view of the clipboard, see `chat/clipboard.js`.
+const clips = { query: '', selected: null, found: [], foundFor: '' };
 
 // Everything that belongs to one room, except what was written in it.
 function forgetRoom() {

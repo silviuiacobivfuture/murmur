@@ -103,6 +103,8 @@ login stop: nothing passes
 login use: proof passes
 machine: login refused
 mark_read: nothing passes
+messages again: login waits
+messages take_back: login passes
 name_human: login passes
 nets: nothing passes
 open_dialog: nothing passes
@@ -179,6 +181,8 @@ task list: nothing passes
 task refresh: nothing passes
 task show: nothing passes
 transcript: nothing passes
+transfers again: nothing passes
+transfers cancel: nothing passes
 turn: nothing passes
 unlock: proof passes
 update: login passes

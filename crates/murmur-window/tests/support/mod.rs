@@ -5,6 +5,7 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+pub mod chat;
 #[path = "../../../murmur-web/tests/common/crowd.rs"]
 pub mod crowd;
 pub mod data;
@@ -40,8 +41,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
-    TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -385,6 +385,9 @@ impl State {
                 };
             }
             _ => {
+                if let Some(reply) = chat::answer(request, self) {
+                    return reply;
+                }
                 if let Some(reply) = managed::answer(request, &mut self.status) {
                     return reply;
                 }
@@ -393,8 +396,4 @@ impl State {
         }
         Reply::Done
     }
-}
-
-pub fn attachment(name: &str) -> Attachment {
-    data::file(name, 1_000)
 }

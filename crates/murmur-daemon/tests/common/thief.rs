@@ -5,8 +5,8 @@ use murmur_core::{MachineId, Policy, PolicySource, Resolved, VersionVector};
 use murmur_net::Peer;
 use murmur_pair::{Asking, Joiner, Verifier, hash_pin};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Event, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked, PeerMessage,
-    PinMark, ProofStep, Request, Secret, Status,
+    AgentInfo, AgentStatus, Event, FileAnswer, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked,
+    PeerMessage, PinMark, ProofStep, Request, Secret, Status,
 };
 use quinn::{RecvStream, SendStream};
 
@@ -122,6 +122,23 @@ impl Thief {
     pub async fn writes_after(&mut self, machine: &Machine, after: u64, events: &[Event]) {
         let entries = entries(machine, after, events);
         say(&mut self.send, &PeerMessage::Entries(entries)).await;
+    }
+
+    /// Waits until somebody fetches a file from it, begins to send it, and never goes on.
+    pub async fn hangs_with_file(&self) -> SendStream {
+        loop {
+            let (mut send, mut receive) = self.peer.connection.accept_bi().await.unwrap();
+            if !matches!(hear(&mut receive).await, Ok(PeerAsk::File(_))) {
+                continue;
+            }
+            say(&mut send, &FileAnswer::Follows).await;
+            // Screens hear of a file only once it takes a while.
+            for _ in 0..3 {
+                send.write_all(&[7; 600_000]).await.unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+            return send;
+        }
     }
 
     /// The last entry of the machine in its place that the other side has.

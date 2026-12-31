@@ -36,17 +36,10 @@
 .message { flex: none; display: flex; flex-direction: column; gap: 4px; max-width: 100%; padding: var(--s2) 0 var(--s3); border-radius: var(--r2); position: relative; }
 /* What the Human wrote is at the right, on a tone of theirs. */
 .message.mine { align-self: flex-end; max-width: 84%; padding: 10px 14px; background: color-mix(in srgb, var(--accent) 16%, var(--page)); }
-.message-title { min-height: 28px; }
 .message-title > .faint { flex: none; }
 .file { min-height: 28px; }
-.quote { gap: 5px; }
 .states { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .states .button { margin: 0 var(--s2) 0 -8px; white-space: normal; text-align: left; }
-/* With a mouse it shows where one is, and is otherwise only in the way. */
-@media (hover: hover) and (pointer: fine) {
-  .message-title .button { opacity: 0; }
-  .message:is(:hover, :focus, :focus-within) .message-title .button { opacity: 1; }
-}
 
 .composer { flex: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; padding: 10px 14px 8px; border-radius: 20px; }
 .composer textarea { display: block; width: 100%; min-height: 26px; max-height: 180px; padding: 2px 0; resize: none; line-height: 1.4; }
@@ -76,7 +69,6 @@ pre {
 .group .line > .grow { min-width: min(200px, 100%); }
 .part { min-height: 32px; }
 .part > .heading { flex: none; }
-.transfer { display: flex; flex-direction: column; gap: var(--s2); }
 .member { min-height: 48px; }
 .theirs { min-height: 32px; }
 .place { gap: 4px; }

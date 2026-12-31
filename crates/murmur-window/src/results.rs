@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{ControlReply, Failure, Reply, Request};
 
 use crate::{
     action::Action,
@@ -9,6 +9,7 @@ use crate::{
     outbox::Change,
     overlays::{Overlay, invite::Invite, login, permit, pin},
     people,
+    secrets::has_secret,
     views::cards,
 };
 
@@ -50,33 +51,7 @@ impl App {
         action: Action,
         request: Request,
     ) -> bool {
-        let secret = matches!(
-            request,
-            Request::Unlock { .. }
-                | Request::Login(_)
-                | Request::SetPin { .. }
-                | Request::ResetPin { .. }
-                | Request::ChangeNets { .. }
-                | Request::Invite { .. }
-                | Request::AcceptInvitation { .. }
-                | Request::CreateRoom {
-                    password: Some(_),
-                    ..
-                }
-                | Request::Join { .. }
-                | Request::ChangePassword { .. }
-                | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
-                | Request::Control(ControlAsk::Permit {
-                    password: Some(_),
-                    ..
-                })
-                | Request::Control(ControlAsk::Do {
-                    password: Some(_),
-                    ..
-                })
-                | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
-        );
-        let repeat = (!secret).then(|| request.clone());
+        let repeat = (!has_secret(&request)).then(|| request.clone());
         let pending = Pending {
             action,
             room,
@@ -87,7 +62,7 @@ impl App {
 
     /// Carries out an action again that was refused before unlocking.
     pub(crate) fn act_again(&mut self, room: Option<String>, action: Action, request: Request) {
-        if let Action::Send(to) = &action {
+        if let Action::Send(to) | Action::Reword(to) = &action {
             self.talk.sending(to);
         }
         let pending = Pending {
@@ -170,6 +145,18 @@ impl App {
     pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
+            Action::Reword(to) => {
+                self.talk.sent(to, false);
+                if failure.code == "message.arrived" {
+                    // It can only be a new message now.
+                    if let Some(draft) = self.talk.drafts.get_mut(to) {
+                        draft.edit = None;
+                    }
+                    let title = "The agent already has your message. Your new text is still \
+                                 here. Send it as a new message";
+                    return self.notices.problem(title.into(), failure);
+                }
+            }
             Action::Pair => {
                 if let Some(Overlay::Pair(pair)) = &mut self.overlay {
                     pair.answered(Err(failure));
@@ -273,6 +260,7 @@ impl App {
         };
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, _) => {
                 let key = key(question);
                 self.inbox.notes.remove(&key);

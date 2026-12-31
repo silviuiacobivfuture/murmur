@@ -97,3 +97,21 @@ settings | Tasks and Plane
 settings | Messages without an address
 settings | Rarely needed
 settings | Faster sending, keys of one letter
+talk | Today
+talk | Error codes
+talk | Copy the code
+talk | Answered
+talk | Received
+talk | Edit
+talk | Take back
+talk | Not delivered in time
+talk | Send again
+talk | Taken back
+talk | To its subagent Explore
+talk | Waits for its next tool use
+talk | It ended before this arrived
+talk | Send through
+talk | Search in this conversation
+talk | Works: Bash: cargo test routes
+stopped | Stopped: limit reached
+stopped | write to it to go on

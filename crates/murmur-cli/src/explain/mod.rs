@@ -24,6 +24,7 @@ mod starting;
 mod subagents;
 mod tailnet;
 mod update;
+mod window;
 
 use crate::{
     CliError, Env,
@@ -76,6 +77,7 @@ pub fn all() -> Vec<Explanation> {
         roles::ENTRIES,
         starting::ENTRIES,
         screens::ENTRIES,
+        window::ENTRIES,
         subagents::ENTRIES,
         tailnet::ENTRIES,
         update::ENTRIES,

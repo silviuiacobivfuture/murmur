@@ -12,6 +12,7 @@ use murmur_proto::{Delivery, EntryId, HumanId, Message, Reason, Sender};
 use crate::members::Moment;
 
 mod asides;
+mod back;
 
 /// Messages wait this long for their agent, then expire.
 pub const MESSAGE_LIFETIME_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
@@ -83,6 +84,8 @@ pub(crate) struct Messages {
     /// By message, which often arrives just after its reason.
     reasons: BTreeMap<EntryId, Known>,
     questions: BTreeSet<EntryId>,
+    /// By the Human who wrote them. Some have not arrived here yet.
+    taken_back: BTreeSet<EntryId>,
     /// Messages from the Human that let agents work together and just arrived.
     new_tasks: Vec<EntryId>,
     /// The stored log is being read, so the messages of early reports follow.
@@ -119,7 +122,7 @@ impl Messages {
             here_since: is_here.then_some(since),
             written,
             reported: early.unwrap_or(Delivery::Queued),
-            given_up,
+            given_up: given_up || self.taken_back.contains(&id),
         };
         if !tracked.state().is_final() {
             self.open.insert(id, Open { message, since });
@@ -211,6 +214,7 @@ impl Messages {
         self.decisions.retain(|(about, _), _| *about != id);
         self.reasons.remove(&id);
         self.questions.remove(&id);
+        self.taken_back.remove(&id);
     }
 
     /// Ends reading the log. Drops what is known only about messages for which
@@ -223,6 +227,8 @@ impl Messages {
             .retain(|(id, _), _| tracked.contains_key(id) || !is_gone(*id));
         self.reasons
             .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
+        self.taken_back
+            .retain(|id| tracked.contains_key(id) || !is_gone(*id));
     }
 
     pub(crate) fn is_known(&self, id: EntryId) -> bool {

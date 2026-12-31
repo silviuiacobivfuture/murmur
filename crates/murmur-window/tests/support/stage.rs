@@ -189,7 +189,12 @@ impl Stage {
     /// The window says nothing while it is connected.
     pub fn wait_until_connected(&mut self) {
         let start = Instant::now();
-        while self.shows(LOST) || self.shows("Connecting") {
+        // Before the first status, a window without a daemon says it in other words.
+        let is_away = |stage: &Self| {
+            let words = [LOST, "Connecting", "The murmur daemon is not answering"];
+            words.iter().any(|words| stage.shows(words))
+        };
+        while is_away(self) {
             assert!(start.elapsed() < Duration::from_secs(8), "not connected");
             std::thread::sleep(Duration::from_millis(10));
             self.window.step();
@@ -334,7 +339,10 @@ impl Stage {
                 is_named && node.role() != Role::Label
             });
             let mut found = self.window.query_all(widget);
-            let first = found.next().expect(name);
+            let Some(first) = found.next() else {
+                drop(found);
+                panic!("{name:?} is not there, only {:?}", self.names(""));
+            };
             match is_click {
                 true => first.click(),
                 false => first.scroll_to_me(),

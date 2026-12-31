@@ -140,6 +140,10 @@ async fn every_way_out_leaves_all_as_it_was() {
         nothing_asked(&all).await;
         for machine in [&a, &b] {
             assert_eq!(machine.code(answer(id, true)).await, "role.unknown");
+            // Whoever did not look can read how it ended.
+            let ended = machine.status().await.roles.ended;
+            assert_eq!(ended[0].id, id);
+            assert_eq!(ended[0].to.as_str(), "beta");
         }
     }
     // Whoever asked can take it back, and so can both sides.

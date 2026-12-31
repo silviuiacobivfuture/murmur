@@ -269,6 +269,25 @@ impl Model {
         keys.filter(|key| group_of(key) == group.as_str()).count()
     }
 
+    /// Every agent that a message to this group reaches.
+    pub fn members_of(&self, group: &Label) -> Vec<Address> {
+        if group.as_str() == EVERYBODY {
+            return self.agents().collect();
+        }
+        let agents = self.settings().map_or(&[][..], |now| &now.agents);
+        let is_in = |key: &str| group_of(key) == group.as_str();
+        let agents = agents
+            .iter()
+            .filter(|one| one.project.as_deref().is_some_and(is_in));
+        agents.map(|one| one.agent.clone()).collect()
+    }
+
+    /// Whether a machine is the one of this window.
+    pub fn is_this(&self, name: &Label) -> bool {
+        let mut machines = self.status.iter().flat_map(|status| &status.machines);
+        machines.any(|machine| machine.is_this && machine.name == *name)
+    }
+
     pub fn about_group(&self, group: &Label) -> String {
         if group.as_str() == EVERYBODY {
             return "Every agent of the room".into();

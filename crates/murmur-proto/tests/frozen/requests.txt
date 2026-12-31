@@ -238,3 +238,8 @@
 {"request":"login","ask":"remove","machine":"laptop","password":"p"}
 {"request":"login","ask":"forgot","new":"p"}
 {"request":"login","ask":"stop"}
+{"request":"messages","ask":"take_back","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}]}
+{"request":"messages","ask":"again","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}]}
+{"request":"messages","ask":"again","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}],"text":"t"}
+{"request":"transfers","ask":"cancel","id":4}
+{"request":"transfers","ask":"again","id":4}

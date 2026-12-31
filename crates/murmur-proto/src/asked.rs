@@ -84,7 +84,7 @@ impl Event {
             // A client gets the answer itself, and nothing of the other.
             Self::Settled(settled) => return settled.plain().is_known_to(reads),
             Self::Context(_) | Self::Altered(_) => 3,
-            Self::ToSubagent { .. } => 3,
+            Self::ToSubagent { .. } | Self::TakenBack { .. } => 3,
         };
         since <= reads
     }

@@ -379,6 +379,9 @@ pub struct Item {
     /// nothing in the log can set it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_murmur: bool,
+    /// The Human took this message back before its agent had it. Its state is `Expired`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub taken_back: bool,
 }
 
 #[cfg(test)]

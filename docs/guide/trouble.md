@@ -159,6 +159,19 @@ Each error has a code that starts with `ssh.`. `murmur explain` tells you more a
 4. If the agent is `offline`, its Claude is closed. Open the same Claude session again.
 5. If murmur was updated while the agent ran, start a new Claude session.
 
+## An agent stopped
+
+Home shows it at "Needs a look", and the conversation shows the reason. It does not say "Idle".
+
+- **The limit of the plan is reached:** wait until the limit ends, then write "Go on" to the agent.
+- **Another error of Claude Code:** look at the terminal of the agent, or write to it again.
+
+## I forgot the PIN
+
+Wherever murmur asks for the PIN, press "Forgot the PIN?". Type the password of the room and a new
+PIN. murmur then continues with what you wanted to do. Without the password, no machine of the room
+can set a new PIN.
+
 ## I see no notifications
 
 1. Run `murmur config`. If notifications are off, run `murmur config set notifications simple`.

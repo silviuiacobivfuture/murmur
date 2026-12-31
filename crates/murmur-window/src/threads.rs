@@ -1,9 +1,12 @@
 //! Sorts the history into conversations and clipboard items.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use murmur_core::{Address, Recipient, Timestamp};
-use murmur_proto::{Delivery, EntryId, Event, Item, Message, Sender};
+use murmur_proto::{Delivery, EntryId, Event, Item, Message, NamedSubagent, Sender};
 
 use crate::{history::History, names::Names};
 
@@ -24,6 +27,8 @@ pub struct Thread {
 pub struct Entry {
     pub item: Arc<Item>,
     pub copies: Vec<Copy>,
+    /// It is for this subagent, and its agent does not get it.
+    pub subagent: Option<Arc<NamedSubagent>>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -31,6 +36,8 @@ pub struct Copy {
     pub id: EntryId,
     pub to: Address,
     pub state: Option<Delivery>,
+    /// The Human took it back before the agent had it.
+    pub taken: bool,
 }
 
 #[derive(Default)]
@@ -41,6 +48,8 @@ pub struct Sorted {
     pub threads: Vec<Thread>,
     /// Newest first.
     pub clips: Vec<Arc<Item>>,
+    /// Messages of the Human that an agent answered.
+    pub answered: HashSet<EntryId>,
 }
 
 impl Entry {
@@ -93,6 +102,10 @@ impl Sorted {
             .filter(|item| is_clip(item))
             .cloned()
             .collect();
+        self.answered.clear();
+        for item in history.oldest_first() {
+            self.answered.extend(answers(item));
+        }
         self.threads = threads(history, names);
     }
 
@@ -106,6 +119,7 @@ impl Sorted {
         for item in changed {
             if self.newest.is_none_or(|newest| newest < place(item)) {
                 self.newest = Some(place(item));
+                self.answered.extend(answers(item));
                 if is_clip(item) {
                     self.clips.insert(0, item.clone());
                 } else if let Some(sent) = Sent::new(item, names) {
@@ -148,6 +162,7 @@ impl Sorted {
                 return false;
             };
             entry.copies[copy].state = item.state;
+            entry.copies[copy].taken = item.taken_back;
             if entry.item.id == item.id {
                 entry.item = sent.entry.item.clone();
             }
@@ -165,6 +180,15 @@ fn place(item: &Item) -> (Timestamp, EntryId) {
     (item.timestamp, item.id)
 }
 
+/// The message that an agent answers with this.
+fn answers(item: &Item) -> Option<EntryId> {
+    match &item.event {
+        Event::Answer(answer) => Some(answer.to),
+        Event::Message(message) if message.from != Sender::User => message.reply_to,
+        _ => None,
+    }
+}
+
 fn is_clip(item: &Item) -> bool {
     matches!(item.event, Event::ClipText(_) | Event::ClipFiles(_))
 }
@@ -178,6 +202,13 @@ struct Sent {
 
 impl Sent {
     fn new(item: &Arc<Item>, names: &Names) -> Option<Self> {
+        let subagent = match &item.event {
+            // One of a later version still has its message.
+            Event::ToSubagent { subagent, .. } => {
+                Some(Arc::new(subagent.read().unwrap_or_default()))
+            }
+            _ => None,
+        };
         let item = as_message(item);
         let message = message(&item)?;
         let to = names.receiver(message);
@@ -191,9 +222,14 @@ impl Sent {
             id: item.id,
             to,
             state: item.state,
+            taken: item.taken_back,
         }];
         Some(Self {
-            entry: Entry { item, copies },
+            entry: Entry {
+                item,
+                copies,
+                subagent,
+            },
             with,
         })
     }
@@ -239,6 +275,13 @@ pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
     let (from, group, text, reply_to) = match &item.event {
         Event::Answer(answer) => (&answer.from, &answer.group, &answer.text, Some(answer.to)),
         Event::Question(question) => (&question.from, &None, &question.text, None),
+        // It belongs to the conversation with its agent.
+        Event::ToSubagent { message, .. } => {
+            return Arc::new(Item {
+                event: Event::Message(message.clone()),
+                ..Item::clone(item)
+            });
+        }
         _ => return item.clone(),
     };
     let message = Message {

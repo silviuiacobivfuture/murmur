@@ -2,11 +2,12 @@
 //! request has a line, or this does not compile. `tests/rules.rs` holds a copy
 //! in words, so nobody loosens a line without noticing.
 
+mod agents;
 mod machines;
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, StartAsk, SubagentAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request,
+    RoomAsk, RouteAsk, Sender, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -183,6 +184,9 @@ impl Request {
             Self::Context(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
             Self::Subagents(ask) => ask.rule(),
+            Self::Messages(ask) => ask.rule(),
+            // As saving a file, or not.
+            Self::Transfers(_) => OPEN,
             Self::Start(ask) => ask.rule(),
             Self::Ssh(ask) => ask.rule(),
             Self::Control(ask) => ask.rule(),
@@ -299,24 +303,6 @@ impl ContextAsk {
             | Self::Subagents { .. }
             // It costs something, and can read a folder.
             | Self::Help(_) => LOGIN,
-        }
-    }
-}
-
-impl AppAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Set { .. } => LOGIN,
-        }
-    }
-}
-
-impl SubagentAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // As a message of the Human to the agent.
-            Self::Tell { .. } => LOGIN.waits(),
-            Self::Take { .. } | Self::Stop { .. } => OPEN,
         }
     }
 }
