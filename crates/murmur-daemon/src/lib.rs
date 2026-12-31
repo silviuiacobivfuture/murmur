@@ -51,6 +51,7 @@ mod profile;
 mod relay;
 mod requests;
 mod route;
+mod search;
 mod serve;
 mod shared;
 mod slots;

@@ -1,5 +1,7 @@
 //! Tasks as everybody sees them.
 
+use std::collections::BTreeMap;
+
 use murmur_proto::{
     AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
     TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
@@ -137,6 +139,17 @@ impl Board {
         let others = others.filter(|id| !groups.contains_key(id));
         views.extend(others.filter_map(|id| self.view(id, &Vec::new())));
         views
+    }
+
+    /// The key and the title of the task that each act was about, for those that counted.
+    pub(crate) fn named_acts(&self) -> BTreeMap<EntryId, (String, String)> {
+        let views = self.views();
+        let named = views.iter().flat_map(|view| {
+            let title = view.fold.title.clone();
+            let acts = view.fold.counted.iter();
+            acts.map(move |id| (*id, (view.key(), title.clone())))
+        });
+        named.collect()
     }
 }
 

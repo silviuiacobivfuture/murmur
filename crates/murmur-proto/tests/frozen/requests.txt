@@ -237,3 +237,6 @@
 {"request":"messages","ask":"again","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}],"text":"t"}
 {"request":"transfers","ask":"cancel","id":4}
 {"request":"transfers","ask":"again","id":4}
+{"request":"find","ask":"words","text":"card","before":null,"limit":50}
+{"request":"find","ask":"words","text":"card","before":{"millis":5,"counter":1},"limit":50}
+{"request":"find","ask":"past","kind":"decision","before":null,"limit":50}
