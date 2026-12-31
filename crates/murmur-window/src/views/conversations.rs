@@ -293,7 +293,7 @@ pub fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
         Recipient::Group(_) => (icons::USERS_THREE, Tone::Plain),
         Recipient::Agent(address) => match app.model.agent(address) {
             Some((machine, agent)) => {
-                let look = look::agent(agent.status, machine.online);
+                let look = look::agent_of(machine, agent);
                 (look.icon, look.tone)
             }
             None => (icons::ROBOT, Tone::Plain),

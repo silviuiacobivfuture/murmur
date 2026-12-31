@@ -1,6 +1,8 @@
 //! Asks for the PIN as the real daemon does.
 
-use murmur_proto::{DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, SshAsk, TaskAsk};
+use murmur_proto::{
+    DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, SshAsk, StartAsk, TaskAsk,
+};
 
 use super::{World, answer, nets};
 
@@ -45,6 +47,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Defaults(DefaultsAsk::Show)
         | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
         | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. } | TaskAsk::Refresh)
+        | Request::Start(StartAsk::Allow { .. } | StartAsk::Wish { .. })
         | Request::SaveFile { .. } => answer(request, world),
         // The daemon asks for the room password instead.
         Request::ResetPin { password, .. } if password.0 != nets::PASSWORD => {
@@ -77,5 +80,6 @@ pub fn changes(request: &Request) -> bool {
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
+            | Request::Start(StartAsk::Look { .. } | StartAsk::Browse { .. })
     )
 }

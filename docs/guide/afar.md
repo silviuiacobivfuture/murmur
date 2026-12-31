@@ -50,8 +50,8 @@ password too.
 If the machine has other rooms with a PIN, allow it in each of them within 10 minutes. On that
 machine, run the command once for each room, with `--room` and its name.
 
-In the window or on the page, open Machines. In the menu of a machine, choose **Allow other machines
-here**. There you can leave out a part, or say yes for all of your machines at once.
+In the window or on the page, open Machines, then a machine. In its menu at the top, choose **Allow
+other machines here**. There you can leave out a part, or say yes for all of your machines at once.
 
 When it is time to decide for a machine, Home and Machines ask you there once. "Not now" ends the
 question.

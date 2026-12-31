@@ -58,14 +58,15 @@ fn says(stage: &Stage, text: &str) -> bool {
     stage.window.query_all(said).next().is_some()
 }
 
-fn allow(stage: &mut Stage) {
-    stage
-        .window
-        .get_all_by_label("Allow")
-        .last()
-        .unwrap()
-        .click();
+/// The page below the sheet has some of the same words.
+fn press(stage: &mut Stage, label: &str) {
+    let last = stage.window.get_all_by_label(label).last();
+    last.unwrap().click();
     stage.settle();
+}
+
+fn allow(stage: &mut Stage) {
+    press(stage, "Allow");
 }
 
 fn password(stage: &mut Stage, text: &str) {
@@ -87,7 +88,7 @@ fn the_pin_comes_first_and_parts_can_be_left_out() {
     // The focus was on Cancel.
     hides(&stage, &["Allow your other machines"]);
     stage.act("More for desk", MENU);
-    stage.click("Open a terminal");
+    press(&mut stage, "Open a terminal");
     stage.click("In every folder");
     assert!(says(&stage, "Agents can start in every folder"));
     allow(&mut stage);
@@ -132,6 +133,9 @@ fn one_yes_is_enough_for_all_machines() {
 fn a_cancelled_pin_opens_nothing() {
     let mut stage = opened(state(Some("1234")), "desk");
     stage.key(Key::Escape);
-    hides(&stage, &["Unlock", "Allow your other machines"]);
+    hides(
+        &stage,
+        &["Your own actions then work", "Allow your other machines"],
+    );
     assert!(asked(&stage).is_empty());
 }

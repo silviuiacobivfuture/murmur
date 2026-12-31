@@ -246,10 +246,10 @@ fn the_window_opens_again_where_it_was_left() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     stage.ctrl(Key::Num6);
-    assert!(stage.shows("Receive policy"));
+    assert!(stage.shows("New versions"));
     stage.reopen();
     stage.wait_for("of ann, not yours");
-    assert!(stage.shows("Receive policy"));
+    assert!(stage.shows("New versions"));
 }
 
 #[test]

@@ -143,9 +143,9 @@ function partRow(id, known, found, part, index, all) {
   const share = all ? part.size / all : 0;
   const inside = [h('span', { class: `disk-tone tone-${toneOf(index)}`, 'aria-hidden': 'true' }),
     h('span', { class: 'lines grow' }, word(oneLine(part.name, 120), 'medium'), h('span', { class: 'small soft cut' }, about),
-      h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { css: { width: `${(share * 100).toFixed(1)}%` } }))),
+      h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${(share * 100).toFixed(1)}%` } }))),
     h('span', { class: 'lines ends-at' }, h('span', { class: 'medium' }, size(part.size)), h('span', { class: 'small soft' }, share < 0.01 ? 'under 1 %' : `${Math.round(share * 100)} %`))];
-  if (!canOpen(part)) return h('div', { key: part.name, class: 'row bleed' }, inside, h('span', { css: { width: '20px' }, 'aria-hidden': 'true' }));
+  if (!canOpen(part)) return h('div', { key: part.name, class: 'row bleed' }, inside, h('span', { css: { width: '12px' }, 'aria-hidden': 'true' }));
   return row({ key: part.name, height: null, bleed: true, leads: true, 'data-item': '', name: `Open ${oneLine(part.name, 120)}, ${size(part.size)}, ${about}` }, open, inside);
 }
 

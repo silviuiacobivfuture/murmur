@@ -126,3 +126,14 @@ function permitView(sheet) {
     overlayButtons(button('Allow', sheet.submit, { id: 'permit-yes', look: 'primary', blocked: reason })),
   ];
 }
+
+// Once, when it is time. "Not now" ends the question for good.
+function offerPart() {
+  const { name } = (state.status.offers_permits && machines().find((machine) => machine.is_this)) || {};
+  return name && block({ key: 'offer' }, h('p', { class: 'line medium' }, icon('LOCK_OPEN', 18, 'accent'), 'Work here from your other machines?'),
+    note(`Your other machines and your phone can then set ${name}, start agents on it and open a terminal. You choose which of the three.`),
+    h('div', { class: 'line wraps' }, button('Choose what they may do', () => openPermit(name), { id: 'offer-yes', look: 'primary', blocked: blocked() }),
+      button('Not now', () => act({ kind: 'not-now', path: 'asks/control', body: { ask: 'not_now' } }), { id: 'offer-no', blocked: blocked() })));
+}
+
+Object.assign(CARD_TEXTS, { 'not-now': [() => 'The question stays', () => 'Not asked again. You find it on the page of the machine'] });

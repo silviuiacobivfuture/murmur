@@ -2,7 +2,7 @@
 // lines are not drawn with the rest of the page, since they change much more often.
 
 const shownTerminal = () => terminals.get(state.machine);
-const live = { place: null, session: null, nodes: new WeakMap(), waits: false, ctrl: false, watcher: null };
+const live = { place: null, shell: null, nodes: new WeakMap(), waits: false, ctrl: false, watcher: null };
 
 const colourClass = (value, kind) => (typeof value === 'number' ? `${kind}${value}` : '');
 function runOf(text, look, isWide) {
@@ -37,12 +37,12 @@ function nodeOf(screen, item) {
   return node;
 }
 
-function showScreen(session) {
-  if (session !== live.session || live.waits) return;
+function showScreen(shell) {
+  if (shell !== live.shell || live.waits) return;
   live.waits = true;
   requestAnimationFrame(() => {
     live.waits = false;
-    if (live.session === session && live.place && live.place.isConnected) drawScreen(session);
+    if (live.shell === shell && live.place && live.place.isConnected) drawScreen(shell);
   });
 }
 
@@ -66,50 +66,50 @@ function drawScreen({ screen, ended }) {
 // Called after every drawing: gives the lines their place and their size.
 function tendTerminal() {
   if (state.phase === 'unpaired') {
-    for (const session of [...terminals.values()]) closeTerminal(session);
+    for (const shell of [...terminals.values()]) closeTerminal(shell);
     return;
   }
   const place = document.getElementById('terminal-screen');
-  const session = shownTerminal();
-  if (!place || !session) {
-    Object.assign(live, { place: null, session: null });
+  const shell = shownTerminal();
+  if (!place || !shell) {
+    Object.assign(live, { place: null, shell: null });
     if (live.watcher) live.watcher.disconnect();
     return;
   }
-  if (live.place !== place || live.session !== session) {
-    Object.assign(live, { place, session, nodes: new WeakMap() });
+  if (live.place !== place || live.shell !== shell) {
+    Object.assign(live, { place, shell, nodes: new WeakMap() });
     place.querySelector('.term-lines').replaceChildren();
     if (live.watcher) live.watcher.disconnect();
     live.watcher = new ResizeObserver(() => fitTerminal());
     live.watcher.observe(place);
     fitTerminal();
-    drawScreen(session);
+    drawScreen(shell);
     place.scrollTop = place.scrollHeight;
   }
-  if (!session.id && !session.opening && !session.failure) beginTerminal(session);
+  if (!shell.id && !shell.opening && !shell.failure) beginTerminal(shell);
 }
 
 function fitTerminal() {
-  const { place, session } = live;
+  const { place, shell } = live;
   if (!place || !place.isConnected) return;
   const probe = place.querySelector('.term-probe').getBoundingClientRect();
   const style = getComputedStyle(place);
   const wide = place.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const high = place.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   if (!probe.width || wide <= 0 || high <= 0) return;
-  resizeTerminal(session, Math.max(20, Math.min(500, Math.floor(wide / (probe.width / 10)))), Math.max(5, Math.min(300, Math.floor(high / probe.height))));
-  drawScreen(session);
+  resizeTerminal(shell, Math.max(20, Math.min(500, Math.floor(wide / (probe.width / 10)))), Math.max(5, Math.min(300, Math.floor(high / probe.height))));
+  drawScreen(shell);
   place.scrollTop = place.scrollHeight;
 }
 
 // The field keeps one letter, so that a phone tells when it is deleted.
 const KEEPS = '\u200b';
-const send = (session, text) => {
-  typeIn(session, text);
+const send = (shell, text) => {
+  typeIn(shell, text);
   if (live.place) live.place.scrollTop = live.place.scrollHeight;
 };
-function pressIn(session, event) {
-  const { screen } = session;
+function pressIn(shell, event) {
+  const { screen } = shell;
   if (event.key === 'Escape' && event.shiftKey) {
     event.preventDefault();
     event.stopPropagation();
@@ -125,7 +125,7 @@ function pressIn(session, event) {
   if (text === null) return;
   event.preventDefault();
   dropCtrl();
-  send(session, text);
+  send(shell, text);
 }
 
 function dropCtrl() {
@@ -135,42 +135,42 @@ function dropCtrl() {
 }
 
 // What a phone writes comes without keys.
-function takeInput(session, field) {
+function takeInput(shell, field) {
   const { value } = field;
   if (value === KEEPS) return;
   const text = value.replaceAll(KEEPS, '');
   field.value = KEEPS;
-  if (!value.length) send(session, '\x7f');
+  if (!value.length) send(shell, '\x7f');
   else if (text) {
     const typed = live.ctrl && [...text].length === 1 ? keyText({ key: text, ctrlKey: true }) : text.replace(/\n/g, '\r');
     dropCtrl();
-    send(session, typed || '');
+    send(shell, typed || '');
   }
 }
 
 // Several lines run at once where the program there does not mark what is pasted.
-function pasteIn(session, raw) {
-  const { pastes } = session.screen.modes;
+function pasteIn(shell, raw) {
+  const { pastes } = shell.screen.modes;
   const go = () => {
-    send(session, pasted(raw, pastes));
+    send(shell, pasted(raw, pastes));
     wantFocus('terminal-input');
   };
   if (pastes || !/[\r\n]./.test(raw.trim())) go();
   else openOverlay(askChange({ title: 'Paste several lines?', code: raw, effects: { title: 'Good to know:', lines: ['Each line runs at once, before you can look at it there.'] }, yes: 'Paste', run: go }));
 }
 
-async function readPaste(session) {
+async function readPaste(shell) {
   try {
-    pasteIn(session, await navigator.clipboard.readText());
+    pasteIn(shell, await navigator.clipboard.readText());
   } catch {
     addProblem('Nothing was pasted', { message: 'the browser did not give the text', why: 'it asks you first, and needs a secure connection', fix: 'use the paste of your keyboard' });
   }
 }
 
 const KEY_ROW = [['Esc', 'Escape'], ['Tab', 'Tab'], ['←', 'ArrowLeft', 'Left'], ['↑', 'ArrowUp', 'Up'], ['↓', 'ArrowDown', 'Down'], ['→', 'ArrowRight', 'Right']];
-function keyRow(session) {
+function keyRow(shell) {
   const press = (key) => () => {
-    send(session, keyText({ key, ctrlKey: live.ctrl }, session.screen.modes.arrows) || '');
+    send(shell, keyText({ key, ctrlKey: live.ctrl }, shell.screen.modes.arrows) || '');
     dropCtrl();
     wantFocus('terminal-input');
   };
@@ -181,67 +181,67 @@ function keyRow(session) {
       wantFocus('terminal-input');
     }, { 'aria-pressed': String(live.ctrl) }),
     key('^C', 'Ctrl and C', () => {
-      send(session, '\x03');
+      send(shell, '\x03');
       wantFocus('terminal-input');
     }),
     KEY_ROW.map(([label, name, spoken]) => key(label, spoken || name, press(name))),
     key('|', 'Vertical bar', () => {
-      send(session, '|');
+      send(shell, '|');
       wantFocus('terminal-input');
     }),
-    navigator.clipboard && navigator.clipboard.readText && key('Paste', 'Paste', () => readPaste(session)));
+    navigator.clipboard && navigator.clipboard.readText && key('Paste', 'Paste', () => readPaste(shell)));
 }
 
 // What is to be said above the lines, with the way on: { icon, tone, words, action }.
-function noticeOf(session, machine) {
+function noticeOf(shell, machine) {
   const again = () => {
-    terminals.set(session.machine, newTerminal(session.machine));
+    terminals.set(shell.machine, newTerminal(shell.machine));
     wantFocus('terminal-input');
   };
   const anew = () => (isLocked() ? openOverlay({ ...pinPrompt('unlock'), then: again }) : again());
   const newOne = button('Open a new one', anew, { id: 'terminal-new', icon: 'PLUS', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) });
-  if (session.ended) return ['CIRCLE_DASHED', 'plain', session.failure && session.failure.code === 'ssh.not_allowed' ? 'Terminals are forbidden there now' : 'This terminal is closed', newOne];
-  if (session.failure) return ['WARNING_CIRCLE', 'bad', `${session.failure.message}. ${session.failure.fix}`, button('Try again', anew, { id: 'terminal-new', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })];
-  if (session.away) return ['WIFI_SLASH', 'warn', `Not connected: ${session.away.message}. The terminal waits for a minute.`, null];
-  if (session.locked) {
+  if (shell.ended) return ['CIRCLE_DASHED', 'plain', shell.failure && shell.failure.code === 'ssh.not_allowed' ? 'Terminals are forbidden there now' : 'This terminal is closed', newOne];
+  if (shell.failure) return ['WARNING_CIRCLE', 'bad', `${shell.failure.message}. ${shell.failure.fix}`, button('Try again', anew, { id: 'terminal-new', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })];
+  if (shell.away) return ['WIFI_SLASH', 'warn', `Not connected: ${shell.away.message}. The terminal waits for a minute.`, null];
+  if (shell.locked) {
     return ['LOCK', 'warn', 'Nobody typed for ten minutes. What runs there goes on.', button('Unlock', () => {
-      const renew = () => renewTerminal(session);
+      const renew = () => renewTerminal(shell);
       if (isLocked()) openOverlay({ ...pinPrompt('unlock'), then: renew });
       else renew();
     }, { id: 'terminal-unlock', icon: 'LOCK_OPEN', blocked: blocked() })];
   }
-  return session.id ? null : ['HOURGLASS', 'plain', 'Opening the terminal', null];
+  return shell.id ? null : ['HOURGLASS', 'plain', 'Opening the terminal', null];
 }
 
 function terminalView() {
   const machine = machineById(state.machine);
-  const session = shownTerminal();
+  const shell = shownTerminal();
   const back = iconButton('ARROW_LEFT', 'Back', goBack, { id: 'terminal-back', tip: 'Back. The terminal goes on for a minute' });
-  if (!machine || !session) return [h('header', { class: 'line head' }, back, h('h1', { class: 'title grow' }, 'Terminal')), empty('KEYBOARD', 'No terminal is open', 'Open one on the page of a machine.', button('Machines', () => openView('Machines')))];
-  const says = noticeOf(session, machine);
-  const title = session.user ? `${oneLine(session.user, 40)}@${machine.name}` : machine.name;
-  const isHidden = isLocked() || session.locked;
-  return h('div', { key: `terminal ${session.number}`, class: 'fills terminal' },
+  if (!machine || !shell) return [h('header', { class: 'line head' }, back, h('h1', { class: 'title grow' }, 'Terminal')), empty('KEYBOARD', 'No terminal is open', 'Open one on the page of a machine.', button('Machines', () => openView('Machines')))];
+  const says = noticeOf(shell, machine);
+  const title = shell.user ? `${oneLine(shell.user, 40)}@${machine.name}` : machine.name;
+  const isHidden = isLocked() || shell.locked;
+  return h('div', { key: `terminal ${shell.number}`, class: 'fills terminal' },
     h('header', { class: 'line head' }, back, h('h1', { class: 'cut title grow' }, title),
-      button('Close', () => leaveTerminal(session), { id: 'terminal-close', icon: 'X', bareIcon: isPhone(), tip: 'Ends the shell and what runs in it' })),
+      button('Close', () => leaveTerminal(shell), { id: 'terminal-close', icon: 'X', bareIcon: isPhone(), tip: 'Ends the shell and what runs in it' })),
     says && h('div', { key: 'says', class: 'line wraps term-says', role: 'status' }, icon(says[0], 18, says[1]), h('p', { class: 'grow' }, says[2]), says[3]),
-    isLocked() && !session.locked && h('div', { key: 'locked', class: 'line wraps term-says' }, icon('LOCK', 18), h('p', { class: 'grow' }, 'This page is locked, so it does not show the terminal.'), button('Unlock', () => openOverlay({ ...pinPrompt('unlock'), then: () => wantFocus('terminal-input') }), { id: 'page-unlock', icon: 'LOCK_OPEN', blocked: blocked() })),
+    isLocked() && !shell.locked && h('div', { key: 'locked', class: 'line wraps term-says' }, icon('LOCK', 18), h('p', { class: 'grow' }, 'This page is locked, so it does not show the terminal.'), button('Unlock', () => openOverlay({ ...pinPrompt('unlock'), then: () => wantFocus('terminal-input') }), { id: 'page-unlock', icon: 'LOCK_OPEN', blocked: blocked() })),
     h('div', { key: 'screen', class: `term-field ${isHidden ? 'hides' : ''}`, onclick: () => { if (!String(getSelection())) document.getElementById('terminal-input').focus({ preventScroll: true }); } },
       h('div', { id: 'terminal-screen', class: 'term-screen', 'data-kept': '', role: 'log', 'aria-label': `Terminal of ${machine.name}`, tabindex: 0 },
         h('span', { class: 'term-probe', 'aria-hidden': 'true' }, 'MMMMMMMMMM'), h('div', { class: 'term-lines' }), h('span', { class: 'term-cursor', 'aria-hidden': 'true' })),
-      inputOf(session, machine)),
-    isTouch.matches ? keyRow(session) : h('p', { key: 'hint', class: 'small soft' }, 'Shift+Escape leaves the terminal. Ctrl+Shift+C copies, Ctrl+V pastes.'));
+      inputOf(shell, machine)),
+    isTouch.matches ? keyRow(shell) : h('p', { key: 'hint', class: 'small soft' }, 'Shift+Escape leaves the terminal. Ctrl+Shift+C copies, Ctrl+V pastes.'));
 }
 
 // It is made once and stays, since a phone writes into it bit by bit.
-function inputOf(session, machine) {
+function inputOf(shell, machine) {
   const input = h('textarea', { id: 'terminal-input', key: 'input', 'data-kept': '', class: 'term-input', rows: 1, 'aria-label': `Type into the terminal of ${machine.name}. Shift and Escape leaves it.`,
     autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'enter', value: KEEPS,
-    onkeydown: (event) => pressIn(session, event), oninput: (event) => { if (!event.isComposing) takeInput(session, event.target); } });
-  input.addEventListener('compositionend', (event) => takeInput(session, event.target));
+    onkeydown: (event) => pressIn(shell, event), oninput: (event) => { if (!event.isComposing) takeInput(shell, event.target); } });
+  input.addEventListener('compositionend', (event) => takeInput(shell, event.target));
   input.addEventListener('paste', (event) => {
     event.preventDefault();
-    pasteIn(session, event.clipboardData.getData('text/plain'));
+    pasteIn(shell, event.clipboardData.getData('text/plain'));
   });
   return input;
 }

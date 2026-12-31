@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply,
-    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, TaskAsk, UpdateAsk,
+    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -29,9 +29,20 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 12] = [
-    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route", "context",
-    "control", "start", "ssh",
+pub(crate) const GROUPS: [&str; 13] = [
+    "room",
+    "change",
+    "task",
+    "plane",
+    "arrange",
+    "updates",
+    "defaults",
+    "route",
+    "context",
+    "control",
+    "start",
+    "ssh",
+    "subagents",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -52,6 +63,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
             | StartAsk::Ran { .. },
         )
         // They need a program with a key, or are for an agent.
+        | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
             return Err(WebError::NotOffered);
         }
@@ -89,6 +101,7 @@ pub(crate) async fn handle(
         "control" => read::<ControlAsk>(body, Request::Control),
         "start" => read::<StartAsk>(body, Request::Start),
         "ssh" => read::<SshAsk>(body, Request::Ssh),
+        "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         _ => Err(WebError::NotOffered),
     }?;
     if request.rule().manages || opens(&request) {
@@ -105,7 +118,7 @@ pub(crate) async fn handle(
             daemon.ask_within(&request, AFAR).await?
         }
         // The other machine may need time, for example to test its hotkeys.
-        Request::Control(_) | Request::Start(_) | Request::Ssh(_) => {
+        Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
             owners.ask_within(daemon, &request, AFAR).await?
         }
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
@@ -119,6 +132,7 @@ pub(crate) async fn handle(
     };
     match reply {
         Reply::Done => Ok(done()),
+        Reply::Sent { messages } => json(&messages),
         reply @ (Reply::ChangeWaits { .. }
         | Reply::Outcome(_)
         | Reply::Why(_)

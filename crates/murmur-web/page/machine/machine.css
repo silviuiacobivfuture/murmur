@@ -1,14 +1,14 @@
 /* Machines, their graphs, their disks and their terminals. */
 
-.bar { display: block; height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
-.bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.meter { display: block; height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .machine-row > .leads { margin-left: 0; }
 .row-values { display: flex; gap: var(--s4); margin-top: 6px; }
 .row-value { flex: 1 1 0; min-width: 0; max-width: 200px; }
-.member .bar { margin-top: 5px; }
-.row-value .bar { margin-top: 3px; }
-.warn .bar > span { background: var(--warn); }
-.bad .bar > span { background: var(--bad); }
+.member .meter { margin-top: 5px; }
+.row-value .meter { margin-top: 3px; }
+.warn .meter > span { background: var(--warn); }
+.bad .meter > span { background: var(--bad); }
 .breaks { overflow-wrap: anywhere; }
 .ends-at { text-align: right; }
 .lines.ends-at { flex: none; min-width: 5.5em; }
@@ -48,8 +48,8 @@
 .key-mark.second { border-top: 2px dashed var(--agent); }
 .key-mark.limit { border-top: 1.5px dashed var(--soft); }
 
-.details { gap: 6px; margin-top: var(--s4); }
-.detail { min-height: 28px; align-items: baseline; }
+.facets { gap: 6px; margin-top: var(--s4); }
+.facet { min-height: 28px; align-items: baseline; }
 .amount { flex: none; min-width: 5em; text-align: right; }
 .cores { display: flex; gap: 2px; height: 48px; }
 .core { flex: 1 1 0; display: flex; align-items: flex-end; max-width: 20px; border-radius: 2px; background: var(--raised); overflow: hidden; }
@@ -76,8 +76,8 @@
 .tone-7 { --tone: color-mix(in srgb, var(--accent) 17%, var(--page)); }
 .tone-rest { --tone: var(--raised); }
 .disk-tone { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--tone); }
-.disk-parts .bar { margin-top: 5px; }
-.disk-parts .bar > span { background: var(--accent); }
+.disk-parts .meter { margin-top: 5px; }
+.disk-parts .meter > span { background: var(--accent); }
 .server-steps { gap: var(--s2); padding-left: 1.4em; }
 .command-line { padding-left: 0; }
 

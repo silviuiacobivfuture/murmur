@@ -67,6 +67,10 @@ fn open(stage: &mut Stage, view: &str) {
             stage.key(Key::Enter);
             stage.ctrl(Key::Num4);
         }
+        "Machine" => {
+            stage.machine("desk");
+            stage.wait_for("Check and repair");
+        }
         name => stage.view(name),
     }
 }
@@ -86,6 +90,8 @@ fn main() {
         "Clipboard",
         "Transfers",
         "Settings",
+        "Machines",
+        "Machine",
     ];
     for view in views.into_iter().filter(|view| view.contains(&wanted)) {
         let first = (0..9).map(|_| {
@@ -105,6 +111,10 @@ fn main() {
                 "Clipboard" => stage
                     .window
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num7),
+                "Machines" => stage
+                    .window
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num6),
+                "Machine" => app.open_machine(&"desk".parse().unwrap()),
                 "Settings" => stage
                     .window
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num8),

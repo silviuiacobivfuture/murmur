@@ -19,9 +19,10 @@ const NEAR: usize = 90;
 
 /// Where the old words have to stay: the end of the file's name, and what the line
 /// contains.
-const ALLOWED: [(&str, &str); 15] = [
+const ALLOWED: [(&str, &str); 16] = [
     // How the page reads the names that the server keeps for older machines.
     ("page/net.js", "const NEW_NAMES ="),
+    ("machine/afar-edit.js", "request: 'create_room', session:"),
     ("page/passes.js", "sessionStorage"),
     ("page/rooms.js", "sessionStorage"),
     // Nobody but a lead gets the name that it had.

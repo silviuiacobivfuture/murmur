@@ -19,6 +19,7 @@ const ACTIONS = [
   ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],
   ['Message all agents', 'everybody', 'USERS_THREE', '', () => openConversation(EVERYBODY), () => allAgents().length > 0],
   ['Go to what waits for you', 'answer allow deny', 'BELL_RINGING', 'o', () => openWaitingCard(), () => blocking().length > 0],
+  ['New agent', 'start claude open run', 'PLUS', '', () => startAgent(), mayWork],
   ['Add agents', 'claude session member', 'ROBOT', '', () => inTheRoom(({ membersEdit }) => membersEdit()), mayWork],
   ['New room', 'create', 'STACK', '', () => inTheRoom(({ roomEdit }) => roomEdit('create')), () => !whyNotManage()],
   ['Join a room', 'password', 'SIGN_IN', '', () => inTheRoom(({ roomEdit }) => roomEdit('join')), () => !whyNotManage()],

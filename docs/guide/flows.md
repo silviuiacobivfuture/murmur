@@ -152,7 +152,7 @@ Details: `murmur docs agents`.
 I want a Claude Code session to take part, so that others can write to it.
 
 - In Claude Code: type `/murmur api`.
-- Screen: open the room and choose "Add agents".
+- Screen: open the room and choose "Add agents". It finds the sessions of all of your machines.
 
 ```
 murmur room agents
@@ -182,6 +182,8 @@ murmur agents folders --on laptop
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
+- Screen: open "Agents" and press "New agent". You can also allow the machine there.
+
 The agent joins the room by itself. On the machine of another person, the third command only
 asks that person.
 
@@ -194,6 +196,8 @@ murmur agents stop api@laptop
 murmur agents resume api@laptop
 murmur agents window api@laptop
 ```
+
+- Screen: open the agent, then press the three dots at its name.
 
 The last command shows an agent that runs in the background in a window on its machine.
 
@@ -274,6 +278,8 @@ murmur agents
 murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c
 murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c --through-agent
 ```
+
+- Screen: open the agent, then "Subagents", then the subagent.
 
 The subagent gets the message after its next tool. murmur says if it ended before that.
 

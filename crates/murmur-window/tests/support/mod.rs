@@ -29,6 +29,8 @@ pub mod routing;
 pub mod sending;
 pub mod settings;
 pub mod stage;
+#[path = "../../../murmur-web/tests/common/starts.rs"]
+pub mod starts;
 pub mod talks;
 pub mod twins;
 pub mod work;
@@ -68,8 +70,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
-    /// What the machines are open for.
-    pub permits: permits::Open,
+    /// Where agents can start.
+    pub starting: starts::Starting,
 }
 
 /// Runs until it is dropped.
@@ -341,11 +343,11 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
+            Request::Start(_) | Request::Subagents(_) | Request::Control(_) | Request::Ssh(_) => {
+                return starts::answer(&mut self.starting, &mut self.status, request);
+            }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
-            Request::Control(_) | Request::Ssh(_) => {
-                return permits::reply(&mut self.permits, &mut self.status, request);
-            }
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
                 let lacks = &mut self.status.settings.lacks;
@@ -361,18 +363,14 @@ impl State {
                     picture: Some(data::picture()),
                 };
             }
-            Request::Machine(ask) => return machines::about(&mut self.permits.gauges, ask),
+            Request::Machine(ask) => return machines::about(&mut self.starting.open.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
             Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
-                return Reply::Failed(Failure {
-                    code: "pair.rejected".into(),
-                    message: "that is not the password".into(),
-                    why: "it differs".into(),
-                    fix: "try again".into(),
-                });
+                let message = "that is not the password";
+                return failure("pair.rejected", message, "it differs", "try again");
             }
             Request::Invite { password, .. } => return people::invited(password.as_ref()),
             Request::SetWeb { enabled } => {

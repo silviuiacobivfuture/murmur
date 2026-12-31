@@ -54,7 +54,7 @@ fn page(shots: &Shots, stage: &mut Stage, end: &str) {
     shots.save(stage, &format!("page-{end}"));
     stage.machine("build-box");
     stage.wait_for("What your other machines may do here");
-    stage.wait_for("0 to 100 %");
+    stage.wait_for("Now, ");
     shots.save(stage, &format!("other-{end}"));
     stage.machine("laptop");
     shots.save(stage, &format!("offline-{end}"));

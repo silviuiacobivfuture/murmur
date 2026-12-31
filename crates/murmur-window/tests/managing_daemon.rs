@@ -157,7 +157,8 @@ fn a_conversation_is_taken_out_and_comes_back() {
 fn an_agent_is_renamed() {
     let mut real = with_agents();
     let stage = &mut real.stage;
-    stage.click_on("one");
+    stage.machine("desk");
+    stage.reach("Open one, ");
     stage.act("More for one@", "Rename");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("api");
@@ -173,6 +174,8 @@ fn more_freedom_needs_a_first_pin() {
     let mut real = with_agents();
     let stage = &mut real.stage;
     stage.machine("desk");
+    // The first values move what is below them.
+    stage.wait_for("Check and repair");
     stage.pick("Receive policy for desk", "Auto");
     stage.wait_for("This needs a PIN first");
     fill(stage, "Room password", PASSWORD);

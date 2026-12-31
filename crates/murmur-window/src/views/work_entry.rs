@@ -32,6 +32,8 @@ pub enum Wish {
     LookAgain(Id, String),
     Earlier(Id),
     EarlierTalks,
+    /// Sends a text for a subagent through its agent.
+    Through(String),
 }
 
 /// How far the bar and the contents of something open are from its left.
@@ -111,6 +113,7 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             let color = if *is_thought { p.soft } else { p.text };
             entry(app, ui, at, piece, color, wish);
         }
+        What::Told(told) => super::subagent::told_line(app, ui, who, told, wish),
         What::Part { name, is_bad } => {
             let tone = if *is_bad { Tone::Bad } else { Tone::Plain };
             kit::text(ui, name, theme::medium(theme::SMALL), Some(tone));

@@ -61,7 +61,7 @@ function machineRow(machine) {
       h('span', { class: 'small soft two-lines' }, about), old && h('span', { class: 'small warn' }, old),
       values.length > 0 && h('span', { class: 'row-values' }, values.map(([what, value]) => h('span', { class: `row-value ${value.tone || ''}` },
         h('span', { class: 'line small' }, h('span', { class: 'soft grow' }, what), h('span', { class: 'medium' }, value.missing ? 'none' : value.text)),
-        h('span', { class: 'bar' }, h('span', { css: { width: `${Math.min(100, (value.share || 0) / 10)}%` } })))))));
+        h('span', { class: 'meter' }, h('span', { css: { width: `${Math.min(100, (value.share || 0) / 10)}%` } })))))));
 }
 
 // What is seldom done with a machine. The owner of a room can send any away.
@@ -96,7 +96,7 @@ function agentSettings(machine, agent, load) {
   const seen = agentLook(machine, agent);
   return row({ key: agent.name, height: null, bleed: true, leads: true, class: 'row bleed member', name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
       h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), word([titleOfAgent(agent) !== agent.name && agent.name, seen.word, load && `${percent(load.cpu)} of the processor, ${size(load.memory)}, ${plural(load.processes, 'program', 'programs')}`].filter(Boolean).join(' · '), 'small soft'),
-        load && h('span', { class: 'bar', 'aria-hidden': 'true' }, h('span', { css: { width: `${(load.cpu / 10).toFixed(1)}%` } }))),
+        load && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${(load.cpu / 10).toFixed(1)}%` } }))),
       isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
 }
 

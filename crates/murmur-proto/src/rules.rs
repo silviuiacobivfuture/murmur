@@ -342,9 +342,8 @@ impl StartAsk {
 impl SshAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::Look { .. } | Self::Result { .. } => OPEN.refused(),
-            // It only takes something away.
-            Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
+            Self::Look { .. } | Self::Result { .. } | Self::Close { .. } => OPEN.refused(),
+            Self::Allow { allowed: false, .. } => OPEN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
             // Later steps have the ID that the page got for the PIN.

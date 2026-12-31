@@ -4,7 +4,7 @@
 use eframe::egui::Ui;
 use murmur_core::Recipient;
 
-use super::{fleet, machines};
+use super::{fleet, machines, starts};
 use crate::{
     app::App,
     icons,
@@ -43,7 +43,7 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     match with {
         Recipient::Agent(address) => {
             if let Some((machine, agent)) = app.model.agent(address) {
-                let look = look::agent(agent.status, machine.online);
+                let look = look::agent_of(machine, agent);
                 kit::badge(ui, look.icon, &look.word, look.tone);
                 people::badge(ui, machine);
             } else {
@@ -60,6 +60,13 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     }
 }
 
+/// What an entry of the menu does.
+enum Does {
+    Open(Box<Overlay>),
+    Remove,
+    Run(starts::Does),
+}
+
 /// What can be done besides writing.
 pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let blocked = app.model.blocked();
@@ -71,6 +78,9 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let own = blocked.or(theirs.as_deref());
     let mut entries = Vec::new();
     let mut does = Vec::new();
+    let starts = found.map_or_else(Vec::new, |(_, (machine, agent))| {
+        starts::Does::all(starts::runs(machine, agent))
+    });
     let mut add = |[glyph, name, about]: [&'static str; 3], blocked, what| {
         entries.push(Entry {
             glyph,
@@ -83,20 +93,31 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     if let Some((who, (machine, agent))) = found {
         let about = "Its conversation, roles and settings stay.";
         let rename = Overlay::Rename(Rename::agent(machine, agent));
-        add([icons::PENCIL_SIMPLE, "Rename", about], own, Some(rename));
+        add(
+            [icons::PENCIL_SIMPLE, "Rename", about],
+            own,
+            Does::Open(Box::new(rename)),
+        );
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
             let restart = Overlay::Confirm(fleet::restart(who));
             add(
                 [icons::ARROWS_CLOCKWISE, "Restart", about],
                 blocked,
-                Some(restart),
+                Does::Open(Box::new(restart)),
             );
         }
     }
+    for (what, words) in starts {
+        add(words, blocked, Does::Run(what));
+    }
     if app.model.sorted.thread(with).is_some() {
         let about = "It comes back with a new message.";
-        add([icons::TRASH, "Remove conversation", about], blocked, None);
+        add(
+            [icons::TRASH, "Remove conversation", about],
+            blocked,
+            Does::Remove,
+        );
     }
     if let Some((_, (machine, agent))) = found {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
@@ -104,15 +125,20 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
         let about = "Its Claude keeps running and can join again.";
         let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
         let words = [icons::TRASH, "Remove from the room", about];
-        add(words, own.or(leaving), Some(dismiss));
+        add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
     }
     if entries.is_empty() {
         return;
     }
     let chosen = kit::action_menu(ui, "talk menu", &format!("More for {with}"), &entries);
     match chosen.map(|chosen| does.swap_remove(chosen)) {
-        Some(Some(overlay)) => app.overlay = Some(overlay),
-        Some(None) => app.remove_talk(with.clone(), false),
+        Some(Does::Open(overlay)) => app.overlay = Some(*overlay),
+        Some(Does::Remove) => app.remove_talk(with.clone(), false),
+        Some(Does::Run(what)) => {
+            if let Recipient::Agent(who) = with {
+                what.carry_out(app, who.clone());
+            }
+        }
         None => {}
     }
 }

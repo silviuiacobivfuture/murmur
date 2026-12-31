@@ -6,7 +6,6 @@ const openRooms = (name, ...more) => withScript(lazy, (made) => openWithPin(made
 
 // Why the room itself cannot be changed from here.
 const fixedRoom = () => guest() || blocked();
-const setting = (name, about, control) => h('div', { key: `set ${name}`, class: 'line wraps' }, h('div', { class: 'lines grow' }, word(name, 'medium'), h('span', { class: 'small soft' }, about)), control);
 
 function roomPage() {
   const { room } = state.status;

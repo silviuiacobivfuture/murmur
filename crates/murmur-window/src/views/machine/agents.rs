@@ -100,7 +100,7 @@ fn line(
 ) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
-    let state = look::agent(agent.status, machine.online);
+    let state = look::agent_of(machine, agent);
     let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
     let named = Some(agent.name.to_string()).filter(|name| *name != title);
     let uses = load.map(|load| {

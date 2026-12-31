@@ -3,8 +3,8 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    Allowed, Area, ControlAsk, ControlReply, Failure, Permit, Permits, Permitted, Reply, Request,
-    SshAsk, SshInfo, Status, TerminalAsk, TerminalReply, TerminalSaid,
+    Allowed, Area, ControlAsk, ControlReply, Failure, Permit, Permits, Permitted, Reply, SshAsk,
+    SshInfo, Status, TerminalAsk, TerminalReply, TerminalSaid,
 };
 
 use super::{afar, machines::Gauges};
@@ -42,14 +42,6 @@ fn failed(code: &str, message: &str) -> Reply {
         why: "only you know it".into(),
         fix: "type the password of the room".into(),
     })
-}
-
-pub fn reply(open: &mut Open, status: &mut Status, request: &Request) -> Reply {
-    match request {
-        Request::Control(ask) => answer(open, status, ask),
-        Request::Ssh(ask) => ssh(open, ask),
-        _ => Reply::Control(ControlReply::Warns { lines: vec![] }),
-    }
 }
 
 pub fn answer(open: &mut Open, status: &mut Status, ask: &ControlAsk) -> Reply {
@@ -135,7 +127,7 @@ const HELLO: &str = "\x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m
     ## \x1b[32mnext\x1b[m...\x1b[31morigin/next\x1b[m\r\n \x1b[31mM\x1b[m crates/api/src/routes.rs\r\n\
     \x1b[1;32mann@build-box\x1b[0m:\x1b[1;34m~/code/shop\x1b[0m$ ";
 
-fn ssh(open: &mut Open, ask: &SshAsk) -> Reply {
+pub fn ssh(open: &mut Open, ask: &SshAsk) -> Reply {
     match ask {
         SshAsk::Look { machine } => {
             let is_mac = machine.as_str() == "laptop";

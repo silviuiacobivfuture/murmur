@@ -4,6 +4,7 @@
 
 mod support;
 
+use murmur_core::PolicySource;
 use murmur_proto::Lack;
 use support::{board, managed, people, settings, stage::Stage};
 
@@ -18,6 +19,13 @@ fn stage() -> Stage {
     state.status.settings.lacks = vec![Lack::Lead];
     state.status.settings.agents[1].counts = false;
     state.rounds = 1;
+    let mut machines = state.status.machines.iter_mut();
+    let own = machines.find(|one| one.name.as_str() == "build-box");
+    let own = own.unwrap();
+    own.online = false;
+    for agent in &mut own.agents {
+        agent.policy.source = PolicySource::Default;
+    }
     Stage::new(Some(state), (1280.0, 6_000.0))
 }
 
@@ -47,7 +55,7 @@ fn open(stage: &mut Stage, screen: &str) {
             stage.wait_for("What happened");
         }
         "machines" => stage.view("Machines"),
-        "machine" => stage.machine("laptop"),
+        "machine" => stage.machine("build-box"),
         "settings" => stage.view("Settings"),
         other => panic!("no screen is called {other}"),
     }

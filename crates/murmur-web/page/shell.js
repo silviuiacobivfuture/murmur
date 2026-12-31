@@ -54,18 +54,34 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines and a terminal of one, see `machines.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
-// `made`, by their names.
-const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
+// `inside.rs`, the machines and a terminal of one, see `machines.rs`, tasks and Plane, see
+// `extra.rs`, and starting agents and their subagents, see `agents.rs`. Each puts its parts
+// into `made`, by their names.
+// `style` is there before the parts are shown.
+const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
-const machinesScript = laterScript('/machines.js');
-const terminalScript = laterScript('/terminal.js');
+const machinesScript = laterScript('/machines.js', '/machines.css');
+const terminalScript = laterScript('/terminal.js', '/machines.css');
+const agentScript = laterScript('/agents.js');
+
+function loadStyle(path) {
+  if (!path || document.getElementById(path)) return null;
+  const link = h('link', { id: path, rel: 'stylesheet', href: `${path}${pageVersion()}` });
+  return new Promise((done, failed) => {
+    link.addEventListener('load', done);
+    link.addEventListener('error', () => {
+      link.remove();
+      failed(new Error(path));
+    });
+    document.head.append(link);
+  });
+}
 
 function loadScript(script) {
   script.failure = null;
-  script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
+  script.loading ||= Promise.resolve(loadStyle(script.style)).then(() => import(`${script.path}${pageVersion()}`)).catch(() => { script.failure = OFFLINE; }).then(() => {
     script.loading = null;
     draw();
   });
@@ -92,6 +108,13 @@ function lateView(script, name, ...more) {
   return failure
     ? failedView('This page was not loaded', failure, () => loadScript(script), button('Back', goBack))
     : waitFor('Opening');
+}
+
+// A part of a view that is only there once its script came. It takes no room before.
+function latePart(script, name, ...more) {
+  if (script.made) return script.made[name](...more);
+  if (!script.loading && !script.failure) loadScript(script);
+  return null;
 }
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
@@ -161,7 +184,8 @@ function goBack() {
   } else if (state.opened) {
     state.opened = false;
     if (state.direct && trail.length) state.view = trail.pop();
-  } else state.view = trail.pop() || tabOf(state.view);
+  } else if (state.view === 'Work' && work.subagent) work.subagent = null;
+  else state.view = trail.pop() || tabOf(state.view);
   draw();
 }
 

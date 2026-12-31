@@ -17,6 +17,7 @@ pub mod people;
 pub mod permits;
 mod phones;
 pub mod router;
+pub mod starts;
 pub mod steering;
 pub mod twins;
 pub mod work;
@@ -37,7 +38,6 @@ pub use phones::Memory;
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
-    pub permits: permits::Open,
     pub status: Status,
     pub history: Vec<murmur_proto::Item>,
     /// Every request except status, history, unlocking and subscribe.
@@ -54,6 +54,7 @@ pub struct World {
     /// The password and the PIN that new rooms can take.
     pub defaults: (Option<Secret>, Option<Secret>),
     pub router: router::Router,
+    pub starting: starts::Starting,
 }
 
 pub struct Daemon {
@@ -186,14 +187,14 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
         }
-        Request::Control(_) | Request::Start(_) | Request::Ssh(_) => {
+        Request::Control(_) | Request::Start(_) | Request::Subagents(_) | Request::Ssh(_) => {
             world.asked.push(request.clone());
-            return permits::reply(&mut world.permits, &mut world.status, request);
+            return starts::answer(&mut world.starting, &mut world.status, request);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
-        Request::Machine(ask) => return machines::about(&mut world.permits.gauges, ask),
+        Request::Machine(ask) => return machines::about(&mut world.starting.open.gauges, ask),
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());
@@ -327,7 +328,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
-        Request::ChangeNets { .. } => {}
         Request::Preview { hash, .. } => {
             // Only what starts with this is a picture.
             let picture = (hash[0] == 7).then(data::picture);
@@ -346,7 +346,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
             }
         }
-        Request::MarkRead { .. } => {}
+        Request::MarkRead { .. } | Request::ChangeNets { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {
             return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));
@@ -355,7 +355,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
     Reply::Done
 }
 
-/// A server on a free local port, with its own daemon and folder.
+/// A server on a free local port.
 pub struct Setup {
     pub daemon: Daemon,
     pub server: Server,
@@ -375,8 +375,7 @@ pub async fn setup(port: u16) -> Setup {
 pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
     let folder = tempfile::tempdir().unwrap();
     let daemon = Daemon::start(folder.path().join("daemon.sock")).await;
-    let store = Memory::default();
-    let https = Https::default();
+    let (store, https) = (Memory::default(), Https::default());
     let phones = Phones::open(Box::new(store.clone())).unwrap();
     let config = Config {
         listen: ([127, 0, 0, 1], port).into(),

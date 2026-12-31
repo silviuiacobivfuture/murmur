@@ -63,11 +63,11 @@ function loadPart(machine, known, warned) {
 // What the chosen value is made of: cores, sensors, nets or places of the swap.
 function detailsOf(known) {
   const { live } = known;
-  const entry = (name, value, about) => h('div', { key: name, class: 'line detail' }, h('span', { class: 'grow breaks' }, oneLine(name, 80), about && h('span', { class: 'small soft' }, ` ${about}`)), h('span', { class: 'medium' }, value));
-  const list = (title, lines) => lines.length > 0 && h('div', { key: 'details', class: 'lines details' }, h('h3', { class: 'medium' }, title), lines);
+  const entry = (name, value, about) => h('div', { key: name, class: 'line facet' }, h('span', { class: 'grow breaks' }, oneLine(name, 80), about && h('span', { class: 'small soft' }, ` ${about}`)), h('span', { class: 'medium' }, value));
+  const list = (title, lines) => lines.length > 0 && h('div', { key: 'details', class: 'lines facets' }, h('h3', { class: 'medium' }, title), lines);
   const load = valueOf(live.cpu.load);
   switch (gauges.metric) {
-    case 'cpu': return h('div', { key: 'details', class: 'lines details' }, live.cpu.cores.length > 1 && [h('h3', { class: 'medium' }, 'Each thread'),
+    case 'cpu': return h('div', { key: 'details', class: 'lines facets' }, live.cpu.cores.length > 1 && [h('h3', { class: 'medium' }, 'Each thread'),
       h('div', { class: 'cores', role: 'img', 'aria-label': `The busiest of ${live.cpu.cores.length} threads is at ${percent(Math.max(...live.cpu.cores))}` }, live.cpu.cores.map((core) => h('span', { class: 'core' }, h('span', { css: { height: `${Math.max(2, core / 10)}%` } }))))],
     load && entry('Average load', load.map((one) => (one / 100).toFixed(2)).join(', '), 'over 1, 5 and 15 minutes'));
     case 'memory': return list('In detail', [entry('Available', size(live.memory.available), 'to programs'), valueOf(live.memory.cached) !== null && entry('Cache', size(valueOf(live.memory.cached)), 'files kept to be quick'),
@@ -89,8 +89,8 @@ function agentsOn(machine, known) {
     machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => ((loads.get(b.name) || {}).cpu || 0) - ((loads.get(a.name) || {}).cpu || 0)).map((agent) => agentSettings(machine, agent, loads.get(agent.name))))
       : note('No agent of this room is on this machine.'),
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
-    live && h('div', { key: 'programs', class: 'lines details' }, h('h3', { class: 'medium' }, 'Largest programs'), programs
-      ? programs.slice(0, 10).map((program) => h('div', { key: program.id, class: 'line detail' }, h('span', { class: 'grow breaks' }, oneLine(program.name, 60), program.agent && h('span', { class: 'small agent' }, ` ${program.agent}`)),
+    live && h('div', { key: 'programs', class: 'lines facets' }, h('h3', { class: 'medium' }, 'Largest programs'), programs
+      ? programs.slice(0, 10).map((program) => h('div', { key: program.id, class: 'line facet' }, h('span', { class: 'grow breaks' }, oneLine(program.name, 60), program.agent && h('span', { class: 'small agent' }, ` ${program.agent}`)),
         h('span', { class: 'medium amount' }, percent(program.cpu)), h('span', { class: 'soft amount' }, size(program.memory))))
       : note(missingWords(live.processes, 'the programs', specs))),
   ];
@@ -144,4 +144,4 @@ function settingsPart(machine, known) {
 Object.assign(CARD_TEXTS, { 'gauge-limits': [({ machine }) => `The warnings of ${machine} are unchanged`, ({ machine }) => `The warnings of ${machine} are changed`] });
 
 // What the page needs of these screens.
-machinesScript.made = { machinesView, machinePage, permitSheet, tendMachines, restartAgent, dismissAgent };
+machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, tendMachines, restartAgent, dismissAgent };
