@@ -36,6 +36,7 @@ mod navigation;
 mod notices;
 mod outbox;
 mod overlays;
+mod own;
 mod people;
 mod place;
 mod pointer;

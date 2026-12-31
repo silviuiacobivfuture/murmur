@@ -91,6 +91,14 @@ impl Control {
             Request::Machine(_) | Request::Control(_) | Request::Ssh(SshAsk::Look { .. }) => {
                 (self.machines.ask(request).await, None)
             }
+            Request::Login(LoginAsk::Out { .. }) => {
+                let result = self.target.send(request).await;
+                let has_ended = own::ends_login(request, &result);
+                if has_ended {
+                    *self.client.lock().await = None;
+                }
+                (result, has_ended.then_some(false))
+            }
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
                 let mut kept = self.client.lock().await;

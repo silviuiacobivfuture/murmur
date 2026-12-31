@@ -9,9 +9,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button},
-    look,
-    overlays::room::What,
-    people, text,
+    look, people, text,
     theme::{self, Tone},
 };
 
@@ -21,8 +19,8 @@ const NAMES: f32 = 104.0;
 /// How high each line is.
 const HEIGHT: f32 = 48.0;
 
-/// What the lines mean, for whom asks. The password and the PIN are explained in the
-/// words of the guide, and only here.
+/// What the lines mean, for whom asks. The PIN is explained in the words of the guide,
+/// and only here.
 fn what_is_this(ui: &mut Ui, has_pin: bool) {
     let id = Id::unique("what is this");
     let mut is_open = ui.data(|data| data.get_temp(id)).unwrap_or(false);
@@ -36,8 +34,9 @@ fn what_is_this(ui: &mut Ui, has_pin: bool) {
     let lines = [
         "A room is ready if it has a lead and at least one worker.",
         "The PIN proves that you decide, and not a program. You type it when you decide \
-         something. If you forget the PIN, set a new one with the password.",
-        "Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.",
+         something. If you forget the PIN, set a new one with your murmur password.",
+        "The PIN is only for this room. Your murmur password is another thing: it is one for all \
+         your rooms and machines, and it is in Settings.",
         "Approvals are only for messages between your agents. More freedom needs your PIN, and \
          you see first what would pass.",
     ];
@@ -62,7 +61,6 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         agents(app, ui, status);
         machines(ui, status);
         room_pin::show(app, ui, status.pin_set);
-        password(app, ui);
         room_tasks::approvals(app, ui, &status.settings);
         tasks(ui, status);
         net(ui, status);
@@ -192,23 +190,6 @@ fn machines(ui: &mut Ui, status: &Status) {
             kit::text(ui, words, theme::regular(theme::BODY), None);
         },
         |ui| leads(ui, status, ("people", "Show the people and machines")),
-    );
-}
-
-fn password(app: &mut App, ui: &mut Ui) {
-    let fixed = room_page::fixed(app);
-    line(
-        ui,
-        "Password",
-        |ui| {
-            kit::badge(ui, icons::CHECK, "Set", Tone::Plain);
-        },
-        |ui| {
-            let change = Button::new("Change").named("Change the password");
-            if ui.add(change.blocked(fixed.as_deref())).clicked() {
-                app.edit_room(What::Password);
-            }
-        },
     );
 }
 

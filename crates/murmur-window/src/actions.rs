@@ -71,7 +71,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 22] = [
+pub const ACTIONS: [Deed; 23] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -205,6 +205,13 @@ pub const ACTIONS: [Deed; 22] = [
         "",
         |app| may_work(app) && app.model.status.as_ref().is_some_and(|s| s.plane.is_none()),
         |app, _| app.go(View::Plane),
+    ),
+    deed(
+        ("Password and machines", "log in out login logout"),
+        icons::LOCK,
+        "",
+        may_work,
+        |app, ctx| app.open_password(ctx),
     ),
     deed(
         ("Lock or unlock", "pin"),

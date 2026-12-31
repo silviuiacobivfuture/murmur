@@ -256,6 +256,14 @@ fn kept(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
         (Kept::Password, now.default_password),
         (Kept::Pin, now.default_pin),
     ] {
+        // Until 0.6. It counts for nothing now, and can only go.
+        if kept == Kept::Password {
+            let name = "Default password for new rooms";
+            if is_set && change(ui, name, kept.about(), "Remove") {
+                wish = Some(Wish::Edit(What::RemoveDefault(kept)));
+            }
+            continue;
+        }
         let name = format!("Default {} for new rooms", kept.word());
         let about = if is_set { "Set" } else { "Not set" };
         let word = if is_set { "Change" } else { "Set" };

@@ -85,6 +85,8 @@ pub enum Action {
     RemoveHuman(Label),
     Unlock,
     LogIn,
+    /// The password and the machines of the Human.
+    Own(Own),
     SetPin(PinChange),
     /// What Claude Code asked for this agent.
     Dialog {
@@ -221,6 +223,7 @@ impl Action {
             Self::NotNow => "The question stays".into(),
             Self::Permits => "What is allowed on your machines is not known".into(),
             Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
+            Self::Own(own) => own.failed(),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
@@ -336,6 +339,7 @@ impl Action {
                 true => format!("Your other machines can work on {machine}"),
                 false => format!("Your other machines cannot work on {machine} any more"),
             },
+            Self::Own(own) => own.succeeded(),
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),

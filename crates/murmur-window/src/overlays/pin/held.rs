@@ -66,3 +66,16 @@ pub fn before(app: &mut App, dialog: Overlay) {
         dialog
     });
 }
+
+impl App {
+    /// Asks for the PIN, or forgets that it was given.
+    pub(crate) fn toggle_lock(&mut self) {
+        if self.model.is_locked() {
+            self.overlay = Some(Overlay::Pin(PinPrompt::unlock()));
+        } else if self.model.unlocked {
+            // Shown at once. The connection closes as soon as it is free.
+            self.link.lock();
+            self.model.unlocked = false;
+        }
+    }
+}
