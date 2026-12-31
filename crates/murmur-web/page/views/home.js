@@ -20,7 +20,7 @@ function homeView() {
     next: continuePart(open.length),
     // If nothing waits, there is only the list.
     waiting: [runningPart(), (open.length > 0 || !isGuided() || rolesNow().leading.state === 'starting') && waitingPart(open), isGuided() && lateView(lazy, 'guidePart')],
-    look: needsLook(),
+    look: [state.status.offers_permits && latePart(machinesScript, 'offerPart'), needsLook()],
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
     quiet: state.guide && state.guide.quiet && lateView(lazy, 'guideLine'),
@@ -32,8 +32,21 @@ function homeView() {
     : h('div', { class: 'home-read' }, left, right));
   return [
     header(isNarrow() ? roomChoice() : 'Home', about.filter(Boolean).join(', '), newMessage(isNarrow())),
-    column('home', null, pair([...all.waiting, all.look], all.answers), latePart(mapScript, 'mapPart', viewWidth()), pair([all.tasks, all.quiet], [all.next])),
+    column('home', null, open.length > 0 && wayToMap(), pair([...all.waiting, all.look], all.answers), latePart(mapScript, 'mapPart', viewWidth()), pair([all.tasks, all.quiet], [all.next])),
   ];
+}
+
+// What waits can fill the screen, so this says that the map is below it.
+function wayToMap() {
+  const count = allAgents().length;
+  if (!count) return null;
+  return h('div', { key: 'way to map', class: 'line' }, button(`Go to the map: ${plural(count, 'agent', 'agents')}`, () => {
+    const map = document.querySelector('[data-key=map]');
+    if (!map) return;
+    map.scrollIntoView({ block: 'start' });
+    // The arrow keys go on from there.
+    map.querySelector('.map-agent[tabindex="0"]').focus({ preventScroll: true });
+  }, { icon: 'ARROW_DOWN' }));
 }
 
 const atLeast = (number) => `${number}${inbox.more ? '+' : ''}`;

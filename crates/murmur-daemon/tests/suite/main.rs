@@ -99,6 +99,8 @@ mod takeover;
 mod takeover_attacks;
 mod takeover_page;
 mod templates;
+#[cfg(unix)]
+mod terminal;
 mod trust;
 mod trust_attacks;
 #[cfg(unix)]

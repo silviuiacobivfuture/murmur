@@ -1,6 +1,6 @@
 //! Versions, updates and restarts of any machine and agent.
 
-use eframe::egui::{Role, Ui, WidgetInfo};
+use eframe::egui::{Label, RichText, Role, Ui, WidgetInfo};
 use murmur_core::{Address, Label as Name};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Update};
 
@@ -77,7 +77,8 @@ pub fn update_all(app: &mut App, ui: &mut Ui, status: &Status) {
         }
     });
     if narrow {
-        kit::faint(ui, ABOUT);
+        let about = RichText::new(ABOUT).font(theme::regular(theme::SMALL));
+        ui.add(Label::new(about.color(theme::Palette::of(ui).faint)).wrap());
     }
 }
 

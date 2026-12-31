@@ -1,8 +1,6 @@
 //! Starting agents on machines as a daemon answers about them. Also used
 //! by the tests of the window, so that both show the same.
 
-#[path = "permits.rs"]
-mod permits;
 #[path = "subagents.rs"]
 pub mod subagents;
 #[path = "texts.rs"]
@@ -19,6 +17,8 @@ use murmur_proto::{
     Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList, StartPlace,
     StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
+
+use super::permits;
 
 pub const PIN: &str = "1234";
 pub const MINUTE: u64 = 60_000;
@@ -50,7 +50,8 @@ pub struct Starting {
     /// The first yes from another machine needs the password.
     pub password: bool,
     begun: u32,
-    open: permits::Open,
+    /// What the Human allowed, and what the machines say about themselves.
+    pub open: permits::Open,
 }
 
 impl Starting {
@@ -177,6 +178,7 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
             return texts::answer(texts, status, ask);
         }
         Request::Control(ask) => return control(starting, status, ask),
+        Request::Ssh(ask) => return permits::ssh(&mut starting.open, ask),
         Request::Start(ask) => ask,
         _ => return Reply::Done,
     };
@@ -273,7 +275,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
                     failure: None,
                 },
                 Request::EnableAgent { .. } => Reply::Done,
-                _ => return Reply::Control(ControlReply::Warns { lines: vec![] }),
+                _ => return permits::answer(&mut starting.open, status, ask),
             };
             Reply::Control(ControlReply::Done {
                 answer: Box::new(answer),

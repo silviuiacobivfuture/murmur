@@ -5,7 +5,7 @@
 //! handed out once it does not.
 
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Author, Delivery, EntryId, Message, Sender, TaskAct, TaskState};
+use murmur_proto::{Author, Delivery, EntryId, Message, Sender, TaskAct, TaskId, TaskState};
 
 use super::{subject, view::View};
 use crate::{Draft, Engine, EngineError};
@@ -105,28 +105,45 @@ impl Engine {
         };
         // There nobody has to do one after the other.
         let is_free = self.rules_of(view).is_off();
-        let is_busy = |other: &View<'_>| {
-            other.id != task
-                && other.state == TaskState::InWork
-                && other.fold.worker == view.fold.worker
-        };
-        let has_first = |view: &View<'_>| {
-            let worker = view.fold.worker.as_ref();
-            worker.is_some_and(|worker| self.owes_review(worker, &views).is_some())
-        };
         match is_current {
             false => Place::Over,
             true if must_wait => Place::Later,
-            true if !is_free
-                && view.state == TaskState::ToDo
-                && (views.iter().any(is_busy)
-                    || has_first(view)
-                    || self.not_ready(view, &views).is_some()) =>
-            {
+            true if !is_free && view.state == TaskState::ToDo && self.must_wait(view, &views) => {
                 Place::Later
             }
             true => Place::Now,
         }
+    }
+
+    /// Whether the worker of a task has something else to do first, or cannot begin it.
+    fn must_wait(&self, view: &View<'_>, all: &[View<'_>]) -> bool {
+        let worker = view.fold.worker.as_ref();
+        let is_busy = |other: &View<'_>| {
+            other.id != view.id
+                && other.state == TaskState::InWork
+                && other.fold.worker.as_ref() == worker
+        };
+        let has_first = worker.is_some_and(|worker| self.owes_review(worker, all).is_some());
+        all.iter().any(is_busy) || has_first || self.not_ready(view, all).is_some()
+    }
+
+    /// Whether the worker of a task read that it is theirs, but could not begin, since
+    /// something came before it in the same moment. That is over now, and nobody would
+    /// say so.
+    pub fn was_told_too_early(&self, task: &TaskId) -> bool {
+        let views = self.board.views();
+        let Some(view) = views.iter().find(|view| view.id == *task) else {
+            return false;
+        };
+        let is_read = |given| {
+            let mut told = self.history.replies(given);
+            told.any(|told| self.messages.state(told) == Some(Delivery::Delivered))
+        };
+        view.state == TaskState::ToDo
+            && !self.rules_of(view).is_off()
+            && view.fold.given.is_some_and(is_read)
+            && !self.is_foreign_task(view)
+            && !self.must_wait(view, &views)
     }
 
     fn outdated(&self) -> Vec<EntryId> {

@@ -34,7 +34,7 @@ async fn http(host: &str, method: &str, path: &str, more: &str, body: &str) -> (
     (code, answer)
 }
 
-fn body(answer: &str) -> serde_json::Value {
+pub fn body(answer: &str) -> serde_json::Value {
     let (_, body) = answer.split_once("\r\n\r\n").unwrap();
     serde_json::from_str(body).unwrap()
 }

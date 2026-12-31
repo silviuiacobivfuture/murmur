@@ -42,7 +42,7 @@ pub fn wanted(change: Request, room: Option<&str>, sure: bool, password: Option<
 }
 
 /// Both sides end their connections when it changes how files are sent, so beta can be away
-/// once more after it already answered.
+/// for a moment.
 async fn until_there(client: &mut Client, request: &Request) -> Reply {
     for _ in 0..100 {
         match client.request(request).await {
@@ -179,13 +179,28 @@ async fn what_beta_keeps_for_itself_is_set_from_alpha_after_a_yes() {
         let is_there = |status: &Status| all_online(2)(status) && status.waiting.is_empty();
         a.until("beta has it", is_there).await;
     }
+    // Both sides begin their connections again after a change of how files are sent,
+    // and the last end may only come now. So one answer is not enough.
     let ask = Request::Control(ControlAsk::Look {
         machine: beta(),
         room: None,
     });
-    let Reply::Control(ControlReply::Settings(now)) = until_there(&mut human, &ask).await else {
-        panic!("nothing about beta");
-    };
+    let mut in_a_row = 0;
+    for _ in 0..200 {
+        match human.request(&ask).await {
+            Ok(_) => in_a_row += 1,
+            Err(error) => {
+                assert_eq!(error.failure().code, "control.away");
+                in_a_row = 0;
+            }
+        }
+        if in_a_row == 15 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(in_a_row, 15, "beta does not stay connected");
+    let now = look(&mut human).await;
     assert_eq!(now.control, Allowed::Yes);
     assert!(is_set(&now), "{now:?}");
     let there = b.status().await;

@@ -2,7 +2,7 @@
 //! the whole screen. No letter says yes, and Enter does what has the focus,
 //! which is at first the choice that changes nothing.
 
-use eframe::egui::{Label, RichText, ScrollArea, Ui};
+use eframe::egui::{FontId, Label, RichText, ScrollArea, Ui};
 
 use murmur_proto::Failure;
 
@@ -26,6 +26,8 @@ pub struct Change<'a> {
 pub struct Ask<'a> {
     pub title: &'a str,
     pub changes: &'a [Change<'a>],
+    /// What runs, in full.
+    pub code: Option<&'a str>,
     /// The reason that was given.
     pub why: Option<&'a str>,
     /// Whether an agent could have written it.
@@ -110,6 +112,9 @@ impl Ask<'_> {
                     change.show(ui);
                 }
             });
+        }
+        if let Some(code) = self.code {
+            command(ui, code);
         }
         if let Some(why) = self.why {
             labelled(ui, "Why", |ui| {
@@ -209,6 +214,14 @@ impl Ask<'_> {
         });
         answer
     }
+}
+
+/// The whole command, and never a part: what is not seen cannot be allowed.
+pub fn command(ui: &mut Ui, code: &str) {
+    well(ui, |ui| {
+        let words = RichText::new(code).font(FontId::monospace(theme::SMALL));
+        ui.add(Label::new(words).wrap());
+    });
 }
 
 impl Change<'_> {

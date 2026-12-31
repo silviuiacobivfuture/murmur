@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk, MessageAsk,
-    NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
-    SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
+    EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk,
+    MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
+    SshAsk, StartAsk, SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -294,11 +294,10 @@ pub enum Request {
     SetPopups {
         popups: Popups,
     },
-    /// Newest first.
+    /// Newest first. `with` leaves only what this agent and any other or the Human said.
     History {
         before: Option<Timestamp>,
         limit: u16,
-        /// Only what this agent and the Human or another agent said to each other.
         #[serde(default)]
         with: Option<Address>,
     },
@@ -396,5 +395,6 @@ pub enum Request {
     Ssh(SshAsk),
     Control(ControlAsk),
     Local(LocalAsk),
+    Find(FindAsk),
     Login(LoginAsk),
 }

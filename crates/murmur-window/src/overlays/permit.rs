@@ -7,7 +7,8 @@ mod answers;
 use eframe::egui::{Key, ScrollArea, Ui};
 use murmur_core::Label;
 use murmur_proto::{
-    Allowed, Area, ControlAsk, Failure, Permits, Request, Secret, StartFolders, permit_terms,
+    Allowed, Area, ControlAsk, ControlReply, Failure, Permits, Reply, Request, Secret,
+    StartFolders, permit_terms,
 };
 
 pub use self::answers::answered;
@@ -337,4 +338,25 @@ fn own_machines(app: &App) -> Vec<(Label, bool)> {
     let machines = app.model.status.iter().flat_map(|one| &one.machines);
     let own = machines.filter(|one| !one.is_foreign);
     own.map(|one| (one.name.clone(), one.is_this)).collect()
+}
+
+impl App {
+    /// What is allowed already, for the sheet that is open.
+    pub(crate) fn learn_permits(&mut self, reply: Reply) {
+        if let Reply::Control(ControlReply::Permits { machines }) = reply
+            && let Some(sheet) = find(&mut self.overlay)
+        {
+            sheet.learned(machines);
+        }
+    }
+
+    /// Returns whether that was the last machine.
+    pub(crate) fn permitted(&mut self, machine: &Label, reply: &Reply) -> bool {
+        let is_last = answered(self, machine, Ok(reply));
+        self.permits_changed(machine);
+        if is_last && let Some(Overlay::Move(sheet)) = &mut self.overlay {
+            sheet.allowed = true;
+        }
+        is_last
+    }
 }

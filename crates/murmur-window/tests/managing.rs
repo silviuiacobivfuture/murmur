@@ -234,19 +234,17 @@ fn what_was_typed_in_a_claude_is_all_on_its_card_and_one_click_allows_it() {
     support::settings::own_only(&mut state.status);
     let change = &mut state.status.changes[0];
     change.why.clear();
+    let long = format!("send api@desk \"{}the end\"", "word ".repeat(300));
     change.change = Some(Change::Typed {
         machine: change.machine.clone(),
-        command: "send api@desk \"Hello\"".into(),
+        command: long.clone(),
         request: "{}".into(),
     });
     let outcome = change.outcome.as_mut().unwrap();
     outcome.loosens = false;
     outcome.notes = vec!["It runs once.".into()];
     let mut stage = Stage::new(Some(state), SIZE);
-    shows(
-        &stage,
-        &["Typed in ", "send api@desk \"Hello\"", "It runs once."],
-    );
+    shows(&stage, &["Typed in ", &long, "It runs once."]);
     hides(&stage, &["asks for a change", "See what it does"]);
     stage.reach("Allow");
     let asked = changes(&stage);
@@ -259,7 +257,7 @@ fn what_was_typed_in_a_claude_is_all_on_its_card_and_one_click_allows_it() {
 #[test]
 fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
     let mut stage = managing(None);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.pick("Receive policy for ", "Auto");
     shows(&stage, &["This needs a PIN first"]);
     let policies = |stage: &Stage| {

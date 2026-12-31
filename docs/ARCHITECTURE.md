@@ -140,6 +140,20 @@ password changes, so 0.6 joins them, and going back loses no room and no message
   logged in somewhere on the machine.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
 
+### What is typed in a Claude
+
+A Claude has no login, so a command after `/murmur` that needs one becomes a change that waits for the
+Human (`Change::Typed`). murmur does not believe who typed it.
+
+- The client sends the request with the words for it. The words come from the request
+  (`Request::command`), and the daemon makes them again and compares them. A request with a part that
+  no word shows cannot wait.
+- The yes carries the mark of what was shown, as for each change.
+- Only the machine where it was typed runs it, and only if that machine wrote the entry. It notes that
+  before it runs it, so a restart never runs it twice.
+- It can wait for one hour. At most 5 are open for each machine, and 20 can come in an hour.
+- Only what needs a login and nothing more can wait. A PIN or a password each time cannot.
+
 What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
 So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
 a new one.
@@ -303,23 +317,28 @@ What stays open:
 `Activity::OpenSsh` to its desktop part, which starts `murmur ssh <machine>` in a terminal. The PIN is
 typed in that terminal, and never crosses the screens.
 
-### A terminal in the page (designed, not built)
+### A terminal in the page
 
-For the phone, and for machines without a desktop:
+For the phone, and for machines without a desktop: `SshAsk::Terminal`, `ssh/terminal.rs`, `ssh/pty.rs`.
 
 - The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
-  page talks to the main machine, and that one to the target over the existing link, with a stream of
-  its own.
-- Each terminal needs the PIN when it opens, checked by the target through `human.rs`, and the
-  same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
+  page talks to the machine that serves it, and that one to the target over the existing link. The page
+  asks for new output, and the target holds the question until there is some. So there is no second kind of
+  connection, and a lost answer is asked for again by its place in the output.
+- The daemon may not run unsafe code, which a new controlling terminal needs. So it starts murmur itself
+  with a hidden command, `terminal-shell`. That one takes the pty and becomes the shell of the user.
+- `Open` and `Renew` need the PIN, checked by the target through `human.rs`, and the same yes for the
+  machine as `murmur ssh`. All other steps need the random ID, which only counts for the machine that
+  opened it. After 10 minutes without a key press it asks for the PIN again.
 - Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
   ends one minute after the page is gone, and at the latest after 8 hours.
 - Agents cannot use it. The request is refused for every client that is not a page with the PIN.
-- xterm.js draws it (MIT licence). It is one more script in the page, loaded only when a terminal opens.
-  Its size has to be measured before it is added.
-- Threats: a script in the page could type, so the rules for scripts stay strict and output only goes to
-  the library as text. Links, the clipboard and window titles from the output stay off. The main machine
-  sees what crosses the page, so it must be one of the Human's own.
+- The page draws it itself (`page/terminal`), in a script that loads only when a terminal opens. The usual
+  library, xterm.js, is larger than the whole page, and it adds styles that the page forbids.
+- Threats: a script in the page could type, so the rules for scripts stay strict and output becomes
+  text and never markup. Links, the clipboard and window titles from the output do nothing. The machine
+  that serves the page sees what crosses it, so it must be one of the Human's own.
+- Windows has no such pty here: `ssh.no_terminal`.
 
 ## Receive policy
 
@@ -575,7 +594,7 @@ murmur. What guards it:
 | It gives the yes in the Human's name, or changes the PIN | As for SSH: see "Who decides" |
 | A program makes a room with a PIN of its own | The yes does not count there. Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
 | Folders of an old yes come back | They end with the last yes |
-| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder. The machine that asked learns only its own wishes and a yes or no (`Starts::asked_for`), and nothing of the owner's folders or starts |
 | A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
 | A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
 | Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |
@@ -1017,7 +1036,8 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 - **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
   same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
   its own `requests::handle`.
-- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`. The screens of window and page send
+  each change as `ControlAsk::Do`, also for the machine itself. So there is one way for all of them.
 
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|
@@ -1261,7 +1281,8 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/more.js`). The messages, the clipboard and the transfers are in `/chat.js`.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`). The messages, the clipboard and the
+  transfers are in `/chat.js`.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1558,9 +1579,14 @@ named by labels. All of them share one account of murmur's own, not one for each
 | To do | In work | murmur, when the worker begins |
 | In work | Review | worker, Human (finish) |
 | Review | In work | reviewer, Human (give back) |
+| Review | Review, with proof | reviewer (proof) |
 | Review | Done | reviewer, Human (accept) |
 | To do, In work | To do | worker, lead, Human, murmur (stop) |
 | Later, Done, Cancelled | To do | lead, Human (move) |
+| open | the same, with a place in a plan | lead, Human (plan) |
+| open | the same, with a risk | lead, worker, reviewer, Human (risk) |
+| In work | In work, with what murmur saw of the checks | murmur (checked) |
+| Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
@@ -1611,8 +1637,67 @@ entries of one task in the order of their time, so every machine comes to the sa
   `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
   medians of the last 14 days. It is worked out from the board when somebody asks, on any
   machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
-  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
-  says what counts in all of them. There is no number about an agent in it.
+  and the preset. There is no number about an agent in it.
+- How strictly a project is checked is a `Level` (`murmur_proto::level`): a preset, or each
+  check. It is a change of the room like others (`Change::Level`), so all machines agree.
+  `FlowRules::new` works out what counts, together with who finishes tasks in the room. A
+  project without a level is Light, as before there were levels. With the yes that brings a
+  project into the room for the first time, murmur also writes Normal, marked as `first`,
+  which counts only as long as nobody set anything. `TaskAsk::Levels` reads and sets it.
+  Fewer checks than before is a change that loosens, so it needs the PIN.
+- With the level Off, `due` finds nothing to do, no news is told, `Stop` holds nobody back,
+  and the text at the start has no word about tasks. An agent that uses a task there all the
+  same gets what it asks for in one go (`board/free.rs`). `TaskEntry::free` tells the other
+  machines not to look for a role. Only the machine that writes sets it, by the level, as it
+  checks roles. Approvals, the PIN, the list of projects for Plane and private texts are not
+  part of the level, and stay.
+- A reviewer accepts with `TaskAct::Proof`: one entry for each point of "done when"
+  (`murmur_proto::points` finds them in the text, `board/proof.rs` checks the entries). The
+  engine writes `Accept` in the same transaction, unless only the Human finishes the task.
+  Then the task stays in Review with its proof, and that is the stage "You finish it". A proof
+  names the text it is about (`text_mark`), so with another text it is void, and the reviewer
+  looks again. An `Accept` from before there were proofs counts as it did.
+- The hook of `PostToolUse` writes when a Claude used a tool, changed a file or ran a command
+  into a file beside the note of its process (`murmur_client::seen`). A command is only a
+  number there, since it can hold a key. With the check `proof`, the daemon refuses a reviewer
+  that did nothing since the task came (`tasks/tried.rs`). If the hooks never said anything, it
+  knows nothing, and refuses nothing.
+- An agent that owes a review begins no other task (`Engine::owes_review`), and its next
+  message waits as long. A review that waits for something holds nothing back.
+- **The plan of a task** (`murmur_proto::plan`, `board/plan.rs`): `TaskAct::Plan` says whether it
+  is a goal, which goal it is a part of, what comes before it, and which requests ask the Human
+  about it. `TaskAct::Risk` says what can go wrong. `TaskAsk::Plan` writes a new task with all of
+  that in one step (`Engine::plan_task`), so no machine ever sees it without its place.
+- **What is not ready is held.** The lead can give out all tasks at once. The message to the worker
+  is in the log, but no machine delivers it while `not_ready` has a reason: a task before it is
+  open, a question has no answer, or risky work has no yes. So nobody has to be awake when the
+  reason goes away. `Begin` is refused as long.
+- Two machines that were apart can make a circle of what comes before what. Then no link
+  inside the circle counts, on every machine, since else all its tasks would wait for ever. On one
+  machine such an order is refused.
+- **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
+  the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
+  Only the Human finishes a goal, and cancels its open tasks with it. Nobody works on a goal itself,
+  so the lead hears it if the review gives it back. When a goal is done in which work was done twice,
+  the lead is asked once for a sentence for the room's text (`tasks/lead.rs`).
+- **Told too early.** Two agents can hear in the same moment that they can begin, and then the first
+  one holds the other back. `was_told_too_early` finds the other when nothing holds it any more, and
+  the machine of the lead gives it the task again.
+- **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
+  Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
+  never less risky.
+- **The command that checks a project** (`Change::Program`, `tasks/program.rs`): the agent runs it,
+  and murmur only looks at what the hooks noted. Claude Code runs `PostToolUse` for a command that
+  ended well and `PostToolUseFailure` for one that did not (tried with 2.1.358). A command in
+  the background counts as nothing. murmur never runs it: an agent can change what the command
+  does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
+  one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
+  while another agent there works in the same copy, by the nearest folder with `.git`. Only that
+  machine knows, so other machines show the task as given and not yet begun. A task that waits, or
+  whose agent is off, holds nobody.
+- **Handover** (`tasks/handover.rs`): the message to a new worker says who had the task, and where
+  its files are. What agents said is in the marked lines.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
@@ -1732,6 +1817,12 @@ whole text and a note. Nothing is saved.
   what a start needs: the open yes for starts on that machine, and a proof of the PIN. A machine
   without the yes is left out, and the Human reads which one that was.
 - 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
+
+**The editor** (`views/texts` in the window, `page/context` on the page). One for all three texts.
+It reads the text again every 15 seconds. What is not saved stays in `texts.json` while the window
+is hidden, and the page asks before it closes. If another text was saved meanwhile, both are
+compared line by line (`kit/diff.rs`, `context/diff.js`), and the Human keeps one. The text of
+Claude and those of others go into the editor or count only after the Human pressed a button.
 
 ### Removed conversations, templates and updates
 

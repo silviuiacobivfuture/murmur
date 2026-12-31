@@ -98,7 +98,9 @@ impl App {
     /// back.
     pub(crate) fn is_alone(&self) -> bool {
         match self.view {
-            View::Work | View::Task | View::Plane | View::Guide | View::Text => true,
+            View::Work | View::Task | View::Machine | View::Plane | View::Guide | View::Text => {
+                true
+            }
             View::Messages => !self.is_split() && self.talk.selected.is_some(),
             _ => false,
         }

@@ -2,6 +2,8 @@
 //! each that waits. `overlays::change` shows what would happen. The page has the
 //! same words in `changes.js`.
 
+pub mod run;
+
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy, PolicySource};
 use murmur_proto::{
@@ -31,6 +33,8 @@ pub struct Facts {
     pub rest: Option<String>,
     /// Messages then pass without the Human.
     pub is_trust: bool,
+    /// What runs, in full.
+    pub command: Option<String>,
 }
 
 impl Facts {
@@ -42,6 +46,7 @@ impl Facts {
             means: None,
             rest: None,
             is_trust: false,
+            command: None,
         }
     }
 
@@ -74,7 +79,7 @@ pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
     match (wisher_of(info), &info.by) {
         (Some(who), _) if is_typed(info) => format!("Typed in {}", app.words_in(room, &who)),
         _ if is_typed(info) => format!("Typed in a Claude on {}", info.machine),
-        (Some(who), _) => format!("{} asks for a change", app.words_in(room, &who)),
+        (Some(who), _) => format!("{} {}", app.words_in(room, &who), run::wish(info)),
         (_, Author::Human) => "You asked for a change".into(),
         _ => format!("Somebody on {} asks for a change", info.machine),
     }
@@ -231,10 +236,19 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                  the main machine, or to be it. If you did not choose that, say no."
             ))
         }
-        Change::Run { machine, .. } => {
-            Facts::new(machine.to_string(), None, "runs one command for an agent")
-        }
-        Change::Typed { command, .. } => Facts::new("murmur then does", None, text::clean(command)),
+        Change::Typed {
+            machine, command, ..
+        } => Facts {
+            // All of it, since one click allows it.
+            command: Some(text::clean(command)),
+            ..Facts::new("Runs once on", None, machine.to_string())
+        },
+        Change::Run {
+            machine,
+            command,
+            folder,
+            user,
+        } => run::facts(machine, command, folder.as_deref(), user),
     }
 }
 
@@ -327,7 +341,7 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                     match &who {
                         Some(who) if !is_typed(info) => {
                             let named = app.named_in(room, who);
-                            kit::agent_name(ui, &named, font, "asks for a change");
+                            kit::agent_name(ui, &named, font, run::wish(info));
                         }
                         _ => {
                             kit::text(ui, wisher_in(app, room, info), font, None);
@@ -354,6 +368,9 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 kit::note(ui, text::clean(note));
             }
         }
+        if let Some(command) = facts.as_ref().and_then(|facts| facts.command.as_ref()) {
+            kit::command(ui, command);
+        }
         waiting::reason(ui, "Why", &info.why);
         let on_its_way = "Your answer is on its way";
         let is_answering = app.is_answering_change(info.id);
@@ -364,7 +381,11 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
                 let allow = Button::new("Allow").primary().blocked(blocked.or(closed));
                 is_allowed = ui.add(allow).clicked();
             } else {
-                let see = Button::new("See what it does").primary().blocked(blocked);
+                let see = match run::is_run(info) {
+                    true => "Look and allow",
+                    false => "See what it does",
+                };
+                let see = Button::new(see).primary().blocked(blocked);
                 is_opened = ui.add(see).clicked();
             }
             let no = Button::new("No").danger().blocked(blocked);

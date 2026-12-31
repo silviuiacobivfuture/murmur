@@ -127,6 +127,21 @@ pub fn rooms(status: &mut Status, count: usize) {
     status.rooms = std::iter::once(shown.clone()).chain(others).collect();
 }
 
+/// So many messages wait for the Human, and nothing else.
+pub fn ask(status: &mut Status, count: usize) {
+    let sample = status.approvals[0].clone();
+    status.approvals = (0..count)
+        .map(|at| {
+            let mut item = sample.clone();
+            item.id.sequence += at as u64 * 1_000;
+            item
+        })
+        .collect();
+    status.changes.clear();
+    status.questions.clear();
+    status.dialogs.clear();
+}
+
 pub fn wait(status: &mut Status) {
     let away = status.machines.iter().find(|one| !one.online);
     let away = away.unwrap().name.clone();

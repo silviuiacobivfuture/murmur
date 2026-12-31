@@ -1,8 +1,6 @@
 //! The bars around the panes: what waits elsewhere, the keys of a mode, and what
 //! was done.
 
-use std::time::Duration;
-
 use eframe::egui::{
     self, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, vec2,
 };
@@ -13,7 +11,7 @@ use super::{
     parts::{bit, say, write},
     states::State,
 };
-use crate::{app::App, kit::Button, shell::SHOWN_DONE, text, theme::Palette, top};
+use crate::{app::App, kit::Button, theme::Palette, top};
 
 /// What waits and has no pane is listed up to here.
 const MOST_STRAYS: usize = 3;
@@ -105,15 +103,9 @@ pub fn mode_bar(app: &App, ui: &mut Ui, place: Rect) -> f32 {
 
 /// Says for a moment what happened.
 pub fn toast(app: &App, ui: &Ui, all: Rect) {
-    let Some(done) = &app.notices.done else {
+    let Some(done) = app.notices.shown(ui.ctx()) else {
         return;
     };
-    let left = SHOWN_DONE.saturating_sub(text::now().saturating_sub(done.at));
-    if left == 0 {
-        return;
-    }
-    ui.ctx()
-        .request_repaint_after(Duration::from_millis(left + 20));
     egui::Area::new(Id::unique("herdr toast"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::RIGHT_BOTTOM)

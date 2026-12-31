@@ -7,7 +7,11 @@ use super::{
     *,
 };
 
-async fn plan(machine: &Machine, title: &str, plan: TaskPlan) -> Result<TaskInfo, ClientError> {
+pub(super) async fn plan(
+    machine: &Machine,
+    title: &str,
+    plan: TaskPlan,
+) -> Result<TaskInfo, ClientError> {
     let ask = TaskAsk::Plan {
         from: agent("one"),
         task: Planned::New(new(title)),
@@ -21,7 +25,7 @@ async fn plan(machine: &Machine, title: &str, plan: TaskPlan) -> Result<TaskInfo
 }
 
 /// Its key in Plane, once both machines know it.
-async fn key_of(a: &Machine, b: &Machine, title: &str) -> String {
+pub(super) async fn key_of(a: &Machine, b: &Machine, title: &str) -> String {
     let mut key = String::new();
     for machine in [a, b] {
         let status = machine.until(title, |status| {
@@ -34,7 +38,12 @@ async fn key_of(a: &Machine, b: &Machine, title: &str) -> String {
     key
 }
 
-async fn until(machine: &Machine, key: &str, what: &str, done: impl Fn(&TaskInfo) -> bool) {
+pub(super) async fn until(
+    machine: &Machine,
+    key: &str,
+    what: &str,
+    done: impl Fn(&TaskInfo) -> bool,
+) {
     let is_so = |status: &Status| {
         status
             .tasks
@@ -81,6 +90,13 @@ async fn a_goal_is_reviewed_as_a_whole_and_finished_once_by_the_human() {
         .await;
         b.act(agent("api"), finish(key)).await.unwrap();
         until(&b, key, "the reviewer", |task| task.reviewer.is_some()).await;
+        for _ in 0..if key == &second { 2 } else { 0 } {
+            let missing = "The sum is wrong.".into();
+            let task = key.clone();
+            let back = TaskAct::GiveBack { task, missing };
+            b.act(agent("eye"), back).await.unwrap();
+            b.act(agent("api"), finish(key)).await.unwrap();
+        }
         assert!(wishes(&a).await.is_empty());
         b.act(agent("eye"), proof(key)).await.unwrap();
     }
@@ -90,17 +106,50 @@ async fn a_goal_is_reviewed_as_a_whole_and_finished_once_by_the_human() {
     .await;
     let told = b.turn("s-eye").await;
     assert!(told.contains("This is a whole goal"), "{told}");
+    // It comes back, and only the lead can do something about that.
+    let missing = "The receipt has another sum.".into();
+    let task = goal.clone();
+    b.act(agent("eye"), TaskAct::GiveBack { task, missing })
+        .await
+        .unwrap();
+    // It hears before that what is done.
+    loop {
+        let told = a.woken("s-one").await;
+        if told.contains("came back from the review of the whole") {
+            assert!(told.contains("another sum"), "{told}");
+            break;
+        }
+    }
+    plan(&a, "The receipt has the right sum", part(&[]))
+        .await
+        .unwrap();
+    let third = key_of(&a, &b, "The receipt has the right sum").await;
+    a.act(agent("one"), give(&third)).await.unwrap();
+    // It may hear before that what became of the others.
+    while !b.woken("s-api").await.contains("yours now") {}
+    b.act(agent("api"), finish(&third)).await.unwrap();
+    until(&b, &third, "the reviewer", |task| task.reviewer.is_some()).await;
+    b.act(agent("eye"), proof(&third)).await.unwrap();
+    until(&b, &goal, "its reviewer again", |task| {
+        task.state == TaskState::Review && task.reviewer.is_some()
+    })
+    .await;
     b.act(agent("eye"), proof(&goal)).await.unwrap();
     until(&a, &goal, "the end", |task| {
         task.marks == [Mark::NeedsFinish]
     })
     .await;
     assert_eq!(wishes(&a).await, [(goal.clone(), TaskWish::Finish)]);
-    a.act(Sender::User, TaskAct::Accept { task: goal })
+    a.act(Sender::User, TaskAct::Accept { task: goal.clone() })
         .await
         .unwrap();
     a.until("no open task", |status| status.tasks.is_empty())
         .await;
+    // It hears of everything at its next turn, and is asked for a lesson once.
+    let told = a.turn("s-one").await;
+    let asked = format!("Work was done twice in {second}, {goal}. Would one sentence");
+    assert!(told.contains(&asked), "{told}");
+    assert!(!a.turn("s-one").await.contains("Would one sentence"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

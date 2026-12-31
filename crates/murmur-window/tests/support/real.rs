@@ -37,6 +37,7 @@ impl Real {
             network: Network::Fixed(Arc::default()),
             updater: None,
             starter: None,
+            terminal: None,
             find_claude: None,
             find_tools: None,
             timing: Timing::default(),

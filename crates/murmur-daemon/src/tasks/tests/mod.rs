@@ -16,6 +16,7 @@ mod refused;
 mod rewritten;
 mod shop;
 mod stuck;
+mod whole;
 mod words;
 
 use std::{
@@ -103,6 +104,7 @@ impl Machine {
             network: Network::Fixed(addresses.clone()),
             updater: None,
             starter: None,
+            terminal: None,
             find_claude: None,
             find_tools: None,
             timing,

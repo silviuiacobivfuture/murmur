@@ -19,6 +19,21 @@ async fn sets(machine: &Machine, program: &str) {
     machine.ask(ask).await.unwrap();
 }
 
+fn makes_eye_a_worker(a: &Machine) {
+    let eye = |engine: &mut Engine| agent_ref(engine, &"eye@beta".parse().unwrap());
+    let eye = a.hub.update(eye).unwrap();
+    let patch = RoomPatch {
+        roles: vec![AgentRoles {
+            agent: eye,
+            roles: vec![WorkRole::Worker],
+        }],
+        ..RoomPatch::default()
+    };
+    a.hub
+        .update(|engine| engine.set_room(Author::Human, patch, now()))
+        .unwrap();
+}
+
 async fn task(machine: &Machine, key: &str) -> murmur_proto::Task {
     let ask = Request::Task(TaskAsk::Show { task: key.into() });
     match machine.ask(ask).await.unwrap() {
@@ -78,18 +93,7 @@ async fn where_no_hook_says_anything_the_reviewer_hears_that() {
 async fn the_next_worker_hears_what_the_one_before_left() {
     let (a, b, _plane) = shop(timing()).await;
     sets(&a, CHECK).await;
-    let eye = |engine: &mut Engine| agent_ref(engine, &"eye@beta".parse().unwrap());
-    let eye = a.hub.update(eye).unwrap();
-    let patch = RoomPatch {
-        roles: vec![AgentRoles {
-            agent: eye,
-            roles: vec![WorkRole::Worker],
-        }],
-        ..RoomPatch::default()
-    };
-    a.hub
-        .update(|engine| engine.set_room(Author::Human, patch, now()))
-        .unwrap();
+    makes_eye_a_worker(&a);
     let key = begun(&a, &b).await;
     let stop = TaskAct::Stop {
         task: key.clone(),
@@ -113,4 +117,64 @@ async fn the_next_worker_hears_what_the_one_before_left() {
     ] {
         assert!(told.contains(part), "{part} in {told}");
     }
+}
+
+/// Both can begin in the same moment, so both hear it before one of them has begun.
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_could_not_begin_in_the_same_folder_hears_when_it_can() {
+    let (a, b, _plane) = shop(timing()).await;
+    makes_eye_a_worker(&a);
+    let mut keys = Vec::new();
+    for (title, to) in [
+        ("Customers can pay by card", "api@beta"),
+        ("A receipt arrives by letter", "eye@beta"),
+    ] {
+        let key = made(&a, title).await;
+        let give = TaskAct::Give {
+            task: key.clone(),
+            to: to.parse().unwrap(),
+            note: String::new(),
+        };
+        a.act(agent("one"), give).await.unwrap();
+        keys.push(key);
+    }
+    let both = async {
+        loop {
+            let begin = |engine: &mut Engine| {
+                let sessions = ["s-api", "s-eye"];
+                let mut read = Vec::new();
+                for session in sessions {
+                    let items = engine.ready(session, false)?;
+                    read.push(items.iter().map(|item| item.id).collect::<Vec<_>>());
+                }
+                let is_there = read.iter().all(|ids| !ids.is_empty());
+                for (session, ids) in sessions.iter().zip(&read).filter(|_| is_there) {
+                    engine.delivered(session, ids, now())?;
+                }
+                Ok::<_, murmur_engine::EngineError>(is_there)
+            };
+            if b.hub.update(begin).unwrap() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(PATIENCE, both).await.unwrap();
+    let state = |key: &str| {
+        let key = key.to_owned();
+        let b = &b;
+        async move { task(b, &key).await.info.state }
+    };
+    assert_eq!(state(&keys[0]).await, TaskState::InWork);
+    assert_eq!(state(&keys[1]).await, TaskState::ToDo);
+    // It sees that it has to wait, and ends its turn.
+    b.works("s-eye", true).await;
+    b.reports("s-eye", false, Some(TurnEnd::Silent)).await;
+    b.act(agent("api"), finish(&keys[0])).await.unwrap();
+    let told = b.woken("s-eye").await;
+    assert!(
+        told.contains("You can begin now") && told.contains(&keys[1]),
+        "{told}"
+    );
+    assert_eq!(state(&keys[1]).await, TaskState::InWork);
 }
