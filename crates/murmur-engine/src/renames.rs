@@ -125,6 +125,7 @@ impl Engine {
             }
             engine.reserve_lead(claude_session, &name);
             engine.agents.disable(claude_session, strictest);
+            engine.route_asides(now)?;
             engine.save_agents()
         })
     }

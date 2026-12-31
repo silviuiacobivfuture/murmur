@@ -3,9 +3,12 @@
 
 #[cfg(target_os = "linux")]
 pub(crate) mod entry;
+mod health;
 mod i3;
 pub(crate) mod listener;
+pub(crate) mod refresh;
 mod setup;
+pub(crate) mod test;
 
 use std::path::PathBuf;
 
@@ -17,8 +20,9 @@ use murmur_desktop::{
 };
 use murmur_proto::Failure;
 
-use self::listener::State;
+pub use self::health::report;
 pub use self::setup::{any_installed, apply, take_out};
+use self::{health::Health, listener::State};
 use crate::{Outcome, failure, settings::Settings};
 
 /// The option for each action, its usual key and what it does.
@@ -65,6 +69,7 @@ pub fn command() -> Command {
                     .help("Show what would change, and change nothing"),
             ),
         )
+        .subcommand(test::command())
         .subcommand(Command::new("remove").about("Take out everything murmur set up"))
         .subcommand(Command::new("refresh").hide(true))
 }
@@ -72,7 +77,8 @@ pub fn command() -> Command {
 pub async fn run(matches: ArgMatches) -> Outcome {
     match matches.subcommand() {
         Some(("install", options)) => tokio::task::block_in_place(|| install(options)),
-        Some(("refresh", _)) => setup::refresh(),
+        Some(("refresh", options)) => refresh::run(options).await,
+        Some(("test", options)) => test::run(options).await,
         Some(_) => {
             take_out()?;
             Ok(exit::OK)
@@ -111,14 +117,10 @@ pub fn are_installed() -> bool {
     installed_at(place())
 }
 
-fn show() -> Outcome {
-    let settings = Settings::read()?;
-    let place = place();
-    let mut env = Env::real();
-    let look = env.look();
-    let mut text = look.heading("Hotkeys");
+/// The keys that count here, with what they do, in the order of `Action::ALL`.
+fn rows(hotkeys: &Hotkeys, place: Place) -> Vec<(String, &'static str)> {
     let state = State::read().filter(|_| place.needs_listener());
-    let mut rows = listed(&settings.hotkeys);
+    let mut rows = listed(hotkeys);
     for (action, keys) in state.iter().flat_map(|state| &state.keys) {
         if let Some(at) = Action::ALL.iter().position(|other| other == action)
             && !keys.is_empty()
@@ -127,10 +129,18 @@ fn show() -> Outcome {
             rows[at].0.clone_from(keys);
         }
     }
-    text += &table(&look, &rows);
+    rows
+}
+
+fn show() -> Outcome {
+    let health = Health::look(Settings::read()?);
+    let place = health.place;
+    let mut env = Env::real();
+    let look = env.look();
+    let mut text = look.heading("Hotkeys");
+    text += &table(&look, &rows(&health.settings.hotkeys, place));
     text += "\n";
-    let failure = state.and_then(|state| state.failure);
-    text += &look.hint(&if !installed_at(place) {
+    text += &look.hint(&if !health.installed {
         "They are not set up yet. Run `murmur hotkeys install`.".into()
     } else if place.needs_listener() {
         "They work in every program while murmur's background service runs. To choose other \
@@ -142,9 +152,26 @@ fn show() -> Outcome {
             place.name()
         )
     });
+    if health.loaded == Some(false) {
+        text += &look.hint("i3 has not loaded these keys yet. Run `i3-msg reload`.");
+    }
+    if let Some(command) = health::usual(&health.settings.hotkeys) {
+        text += &look.hint(
+            "This machine has its own keys. The guide names the usual ones, with \
+             Ctrl+Alt+Shift. To get those, run:",
+        );
+        // Not wrapped, so that it can be copied.
+        text += &format!("  {}\n", look.paint(Tone::Strong, &command));
+    }
+    if let Some(about) = health.second_set() {
+        text += &look.hint(&about);
+    }
+    if health.installed {
+        text += &look.hint("If a key does nothing, run `murmur hotkeys test`.");
+    }
     // Nothing more can be done if nobody reads the output.
     let _ = env.print(&text);
-    match failure.filter(|_| installed_at(place)) {
+    match health.refused {
         Some(failure) => Err(failure),
         None => Ok(exit::OK),
     }
@@ -161,8 +188,11 @@ fn table(look: &Look, rows: &[(String, &'static str)]) -> String {
 /// The keys with what they do, for people.
 pub fn listed(hotkeys: &Hotkeys) -> Vec<(String, &'static str)> {
     let keys = KEYS.iter();
-    keys.map(|(action, _, _, what)| (hotkeys.get(*action).to_string(), *what))
-        .collect()
+    keys.map(|(action, _, _, what)| {
+        let combos: Vec<_> = hotkeys.of(*action).map(ToString::to_string).collect();
+        (combos.join(" or "), *what)
+    })
+    .collect()
 }
 
 pub fn with_modifiers(modifiers: &str) -> Result<Hotkeys, Failure> {
@@ -228,7 +258,7 @@ pub fn suggested() -> Result<(Hotkeys, Option<String>), Failure> {
 }
 
 fn install(options: &ArgMatches) -> Outcome {
-    let mut hotkeys = Settings::read()?.hotkeys;
+    let mut hotkeys = Settings::read()?.hotkeys.own();
     let mut env = Env::real();
     let chosen = |option: &str| options.get_one::<String>(option);
     if KEYS.iter().all(|(_, option, ..)| chosen(option).is_none()) {
@@ -247,6 +277,7 @@ fn install(options: &ArgMatches) -> Outcome {
         }
     }
     let _ = env.print(&preview(&env.look(), &hotkeys)?);
+    let hotkeys = setup::complete(place(), &hotkeys);
     if options.get_flag("dry-run") {
         let place = place();
         if place == Place::I3 {
@@ -266,8 +297,9 @@ fn install(options: &ArgMatches) -> Outcome {
 
 /// The hotkeys, and whatever else already uses them.
 pub fn preview(look: &Look, hotkeys: &Hotkeys) -> Result<String, Failure> {
-    let mut text = table(look, &listed(hotkeys));
     let place = place();
+    let hotkeys = &setup::complete(place, hotkeys);
+    let mut text = table(look, &listed(hotkeys));
     if place != Place::I3 {
         if let Some(taken) = taken(place, hotkeys)? {
             text += &format!("  {}  {taken}\n", look.paint(Tone::Bad, "✗ taken"));

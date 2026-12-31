@@ -30,6 +30,7 @@ mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
+mod machine;
 mod main_role;
 mod news;
 // Its stand-in for Tailscale is a shell script.
@@ -49,8 +50,11 @@ mod secrets;
 mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
+mod guide;
 #[cfg(unix)]
 mod start;
+#[cfg(unix)]
+mod start_agent;
 #[cfg(unix)]
 mod start_allowed;
 #[cfg(unix)]
@@ -58,15 +62,20 @@ mod start_asleep;
 #[cfg(unix)]
 mod start_context;
 #[cfg(unix)]
+mod start_places;
+#[cfg(unix)]
 mod start_summary;
 mod steering;
 #[cfg(unix)]
 mod stolen;
 mod storage;
+mod subagents;
 mod takeover;
 mod takeover_attacks;
 mod takeover_page;
 mod templates;
+mod trust;
+mod trust_attacks;
 #[cfg(unix)]
 mod unread;
 mod versions;

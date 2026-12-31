@@ -1,5 +1,7 @@
 //! `murmur update`: checks for, installs and rolls back releases.
 
+mod after;
+
 use std::{
     io::{IsTerminal, Write},
     path::{Path, PathBuf},
@@ -15,7 +17,7 @@ use murmur_update::{Outcome as Updated, Progress, Service, Source, Updater, Vers
 use serde_json::{Value, json};
 use tokio::{runtime::Handle, task::spawn_blocking, time::timeout};
 
-use crate::{Outcome, failure, plugin_folder, spread};
+use crate::{Outcome, failure, spread};
 
 const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 /// The minisign key that signs releases, as in the install scripts.
@@ -93,9 +95,10 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     let asked = matches.get_flag(spread::ASKED);
     let result = install(matches).await;
     if asked {
-        spread::tell(result.as_ref().err().cloned()).await;
+        let left = result.as_ref().map(|(_, left)| left.clone());
+        spread::tell(left.unwrap_or_else(|failure| Some(failure.clone()))).await;
     }
-    result
+    result.map(|(code, _)| code)
 }
 
 fn updater(program: &Path) -> Result<Updater, murmur_update::UpdateError> {
@@ -126,7 +129,8 @@ fn newest() -> Result<Release, Failure> {
     })
 }
 
-async fn install(matches: ArgMatches) -> Outcome {
+/// Also what went wrong after the program was replaced.
+async fn install(matches: ArgMatches) -> Result<(u8, Option<Failure>), Failure> {
     let json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
     let program = std::env::current_exe().map_err(|error| Failure {
         code: "update.io".into(),
@@ -149,7 +153,7 @@ async fn install(matches: ArgMatches) -> Outcome {
             "current": current, "latest": version.to_string(), "newer": latest.newer,
         });
         show(json, &text, &facts);
-        return Ok(exit::OK);
+        return Ok((exit::OK, None));
     }
 
     // Stopping halfway is safe, but would leave the rest for the next update.
@@ -174,6 +178,7 @@ async fn install(matches: ArgMatches) -> Outcome {
     .await;
     ignoring.abort();
     let (updated, program) = result?;
+    let mut left = None;
     match updated {
         Updated::UpToDate(version) => show(
             json,
@@ -194,10 +199,10 @@ async fn install(matches: ArgMatches) -> Outcome {
                      what it has for them. Go back on all of them, or update this one again."
                 );
             }
-            finish(&program, &to).await;
+            left = after::finish(&program, &to).await;
         }
     }
-    Ok(exit::OK)
+    Ok((exit::OK, left))
 }
 
 fn show(json: bool, text: &str, facts: &Value) {
@@ -218,23 +223,6 @@ async fn blocking<T: Send + 'static>(
         fix: "run `murmur update` again, which also completes a half-finished one".into(),
     })?;
     result.map_err(|error| failure(&error))
-}
-
-/// What still runs the old version after the program was replaced.
-async fn finish(program: &Path, version: &Version) {
-    if let Some(running) = running_version().await
-        && running != version.to_string()
-    {
-        eprintln!("The daemon still runs {running}. Start it again to use the new version.");
-    }
-    if !plugin_folder().exists() {
-        return;
-    }
-    // There may be new ones. If not, nothing changes.
-    let _ = murmur(program, &["hotkeys", "refresh"]);
-    if murmur(program, &["plugin", "install"]).is_none() {
-        eprintln!("The Claude Code plugin is still the old one. Run `murmur plugin install`.");
-    }
 }
 
 /// Runs another copy of murmur and returns what it printed, if it succeeded.

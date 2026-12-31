@@ -63,6 +63,18 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         Event::Message(message) => {
             return frame::message(item, message, max, visible(item, message, &me.address));
         }
+        Event::ToSubagent { message, subagent } => {
+            if message.to != me.address {
+                return String::new();
+            }
+            let shown = text::block(&message.text, max);
+            let subagent = subagent.read().unwrap_or_default();
+            let title = text::quoted(&subagent.title(), 200);
+            return format!(
+                "{sent}: the Human wrote to your subagent {title}, for it alone\n{}\n",
+                shown.text
+            );
+        }
         // The clipboard is the Human's own, and may hold anything.
         Event::ClipText(_) | Event::ClipFiles(_) => return String::new(),
         Event::Answer(answer) => {

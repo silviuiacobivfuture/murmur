@@ -3,24 +3,23 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    time::{Duration, Instant},
+    path::PathBuf,
 };
 
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
 use murmur_desktop::clipboard::{self, Clip, Content};
-use murmur_proto::{Failure, Pasted, Reply, Request};
+use murmur_proto::{Failure, Pasted, Reply, Request, Status};
 use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure, start_again};
 
-/// A paste that takes longer than this says when it is ready.
-const LONG: Duration = Duration::from_secs(3);
 const READY: &str = "ready";
 
 pub async fn copy(matches: ArgMatches) -> Outcome {
     let add = matches.get_flag("add");
+    let notify = matches.get_flag("notify");
     let clip = block_in_place(|| clipboard::read(None)).map_err(|error| failure(&error))?;
     if clip.sensitive && !matches.get_flag("secret") {
         return Err(Failure {
@@ -42,9 +41,10 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
             });
         }
         Content::Text(text) => {
-            ask(&mut connect().await?, &Request::CopyText { text }).await?;
-            println!("Shared with your other machines.");
-            return Ok(exit::OK);
+            let what = characters(&text);
+            let mut client = connect().await?;
+            ask(&mut client, &Request::CopyText { text }).await?;
+            return shared(&what, notify).await;
         }
         Content::Files(files) => files,
         Content::Image(png) => {
@@ -55,11 +55,14 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
             vec![path]
         }
     };
+    let what = match &image {
+        Some(_) => "1 picture".into(),
+        None => counted(&files),
+    };
     let mut client = connect().await?;
     if !add {
         ask(&mut client, &Request::CopyFiles { files }).await?;
-        println!("Shared with your other machines.");
-        return Ok(exit::OK);
+        return shared(&what, notify).await;
     }
     let Reply::Added { files } = ask(&mut client, &Request::AddFiles { files }).await? else {
         return Err(unexpected());
@@ -75,8 +78,9 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
         files => format!("{files} files and folders are"),
     };
     println!("Added. {count} on the clipboard of your machines now.");
-    if matches.get_flag("notify") {
-        companion::tell("Added to the clipboard", &format!("{count} on it now."));
+    if notify {
+        let title = format!("Added: {what}");
+        companion::tell_if_wanted(&title, |_| format!("{count} on the clipboard now.")).await;
     }
     Ok(exit::OK)
 }
@@ -89,24 +93,62 @@ pub async fn paste(matches: ArgMatches) -> Outcome {
         return Ok(exit::OK);
     }
     let resume = matches.get_flag("continue");
-    let begun = Instant::now();
     let Reply::Pasted(content) = ask(&mut client, &Request::Paste { resume }).await? else {
         return Err(unexpected());
     };
     keep(&content)?;
     println!("What you copied last is on this machine's clipboard. Paste it as usual.");
-    // Otherwise nobody would know when a long one is ready.
-    if matches.get_flag("notify") && (resume || begun.elapsed() > LONG) {
+    if matches.get_flag("notify") {
         let what = match &content {
-            Pasted::Text(_) => "The text".into(),
-            Pasted::Files(files) => match files.as_slice() {
-                [one] => one.file_name().unwrap_or_default().to_string_lossy().into(),
-                files => format!("{} files and folders", files.len()),
-            },
+            Pasted::Text(text) => characters(text),
+            Pasted::Files(files) => counted(files),
         };
-        companion::tell("Ready to paste", &format!("{what} arrived completely."));
+        let title = format!("Ready to paste: {what}");
+        companion::tell_if_wanted(&title, |_| "Paste it here as usual.".into()).await;
     }
     Ok(exit::OK)
+}
+
+/// What a text is called in a notice, which never shows the text itself.
+fn characters(text: &str) -> String {
+    match text.chars().count() {
+        1 => "text, 1 character".into(),
+        count => format!("text, {count} characters"),
+    }
+}
+
+fn counted(files: &[PathBuf]) -> String {
+    let folders = files.iter().filter(|path| path.is_dir()).count();
+    let named = |count, one: &str| match count {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        _ => Some(format!("{count} {one}s")),
+    };
+    let both = [
+        named(files.len() - folders, "file"),
+        named(folders, "folder"),
+    ];
+    both.into_iter().flatten().collect::<Vec<_>>().join(" and ")
+}
+
+async fn shared(what: &str, notify: bool) -> Outcome {
+    println!("Shared with your other machines: {what}.");
+    if notify {
+        companion::tell_if_wanted(&format!("Shared: {what}"), whereto).await;
+    }
+    Ok(exit::OK)
+}
+
+fn whereto(status: Option<&Status>) -> String {
+    let Some(status) = status else {
+        return String::new();
+    };
+    let mut others = status.machines.iter().filter(|machine| !machine.is_this);
+    if others.any(|machine| machine.online) {
+        "On your other machine, press its keys for paste.".into()
+    } else {
+        "No other machine is online now. They get it when they are back.".into()
+    }
 }
 
 /// On X11 the clipboard's contents disappear with the program that provided
@@ -191,5 +233,22 @@ fn io(what: &str, error: &std::io::Error) -> Failure {
         message: format!("murmur could not {what}"),
         why: error.to_string(),
         fix: "check the free space and permissions of your home folder".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_says_how_much_and_never_what() {
+        assert_eq!(characters("ș"), "text, 1 character");
+        assert_eq!(characters("a secret plan"), "text, 13 characters");
+        let folder = tempfile::tempdir().unwrap();
+        let (one, two) = (folder.path().join("a.txt"), folder.path().join("b.txt"));
+        assert_eq!(counted(std::slice::from_ref(&one)), "1 file");
+        let all = [one, two, folder.path().to_owned()];
+        assert_eq!(counted(&all[..2]), "2 files");
+        assert_eq!(counted(&all), "2 files and 1 folder");
     }
 }

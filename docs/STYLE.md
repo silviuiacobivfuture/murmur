@@ -32,6 +32,7 @@ word.
 | machine | a computer with murmur on it |
 | room | a private group of machines and agents that work together |
 | agent | one Claude Code session that takes part in a room |
+| subagent | a helper that an agent starts for one part of its work |
 | lead | the one agent of a room that plans and gives out the work |
 | worker | an agent that does tasks |
 | reviewer | an agent that checks the tasks of others |
@@ -44,6 +45,8 @@ word.
 | PIN | proves that the Human decides, and not a program |
 | context text | what you write for agents about how they work: global, for a room, or for one agent |
 | policy | what happens when a message arrives for an agent |
+| scan | the look at what fills a disk |
+| warning | the notice that a machine is not well |
 
 Do not use other words for these. "Session" is only a session of Claude Code.
 

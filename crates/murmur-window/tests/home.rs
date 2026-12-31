@@ -219,7 +219,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("Back");
     shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
     // From the row of an agent, and from its conversation.
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.click_on("API refactor, api-refactor@desk");
     shows(&stage, &["With others", "Write to API refactor"]);
     stage.click("Back");
@@ -273,7 +273,7 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
     hides(&stage, &["· home, 3 waiting"]);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.click_on(" · home, 3 waiting");
     shows(&stage, &["Waiting for you"]);
 }
@@ -351,7 +351,7 @@ fn what_does_not_go_on_is_shown_once_and_leads_to_where_it_is_solved() {
     let stuck = stage.window.get_all_by_label_contains("SHOP-17, ");
     assert_eq!(stuck.count(), 1);
     stage.click_on("is not ready");
-    shows(&stage, &["Ready to work", "It needs a lead"]);
+    shows(&stage, &["Overview", "It needs a lead"]);
 }
 
 #[test]

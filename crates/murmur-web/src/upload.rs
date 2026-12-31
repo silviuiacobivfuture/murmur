@@ -11,6 +11,7 @@ use std::{
     time::Duration,
 };
 
+use aws_lc_rs::digest::{Context, SHA256};
 use http_body_util::BodyExt;
 use hyper::{HeaderMap, body::Incoming, header::CONTENT_LENGTH};
 use murmur_core::Label;
@@ -163,7 +164,8 @@ impl Uploads {
         // could still appear while its folder is deleted, and both would stay.
         let file = fs::File::create_new(&path).map_err(io_error)?;
         tokio::select! {
-            written = write(file.into(), body, size) => written?,
+            // Nothing is kept that the phone did not sign.
+            written = write(file.into(), body, size) => paired.vouch_hash(&written?)?,
             _ = paired.revoked.changed() => return Err(WebError::NotPaired),
         }
         let id = UploadId(random_hex::<16>()?);
@@ -212,8 +214,9 @@ impl Uploads {
     }
 }
 
-async fn write(mut file: File, mut body: Incoming, size: u64) -> Result<(), WebError> {
+async fn write(mut file: File, mut body: Incoming, size: u64) -> Result<[u8; 32], WebError> {
     let mut written = 0;
+    let mut hash = Context::new(&SHA256);
     loop {
         let next = tokio::time::timeout(STALLED, body.frame()).await;
         let Some(frame) = next.map_err(|_| WebError::TooSlow)? else {
@@ -225,13 +228,17 @@ async fn write(mut file: File, mut body: Incoming, size: u64) -> Result<(), WebE
             if written > size {
                 return Err(WebError::TooLarge(size));
             }
+            hash.update(&data);
             file.write_all(&data).await.map_err(io_error)?;
         }
     }
     if written != size {
         return Err(WebError::Invalid("the file did not arrive whole".into()));
     }
-    file.flush().await.map_err(io_error)
+    file.flush().await.map_err(io_error)?;
+    let mut whole = [0; 32];
+    whole.copy_from_slice(hash.finish().as_ref());
+    Ok(whole)
 }
 
 /// Undoes percent-encoding. `None` if it is not valid.

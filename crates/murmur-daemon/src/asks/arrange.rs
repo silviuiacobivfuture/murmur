@@ -8,6 +8,7 @@ use super::claudes;
 use crate::{
     DaemonError,
     clients::By,
+    guide,
     house::House,
     hub::{Hub, now},
 };
@@ -54,6 +55,7 @@ pub(super) async fn handle(
         ArrangeAsk::RenameAgent { agent, name } => {
             hub.update(|engine| engine.rename_agent(&agent, name, now()))?;
         }
+        ArrangeAsk::SetGuide { hidden, skipped } => guide::set(hub, hidden, skipped)?,
         ArrangeAsk::FindClaudes => return claudes::find(house, hub).await,
     }
     Ok(Reply::Done)

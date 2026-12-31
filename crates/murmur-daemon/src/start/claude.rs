@@ -1,37 +1,34 @@
-//! Runs Claude Code with nobody at a terminal.
+//! Runs Claude Code, in the background or for a window.
 //!
 //! What reaches a command line is fixed text, paths of this machine, the ID of a
-//! Claude session that was checked, and random letters. Other accounts can read
-//! the arguments of a program, so nothing that somebody wrote is ever in them.
+//! Claude session that was checked, random letters, and the names of an agent and
+//! of a model, which have only a few characters. Other accounts can read the
+//! arguments of a program, so no other text that somebody wrote is ever in them, and
+//! no key.
 
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
 };
 
-use murmur_proto::{CONTEXT_MARKS, START_KEY};
-use serde::Deserialize;
+use murmur_proto::{CONTEXT_MARKS, START_KEY, Secret, StartRun};
 use serde_json::json;
 use tokio::process::Command;
 
-use super::run::run;
+use super::{
+    open::{Listed, listed},
+    options::{WAKE, options},
+    run::{run, started_id},
+    state::What,
+};
 use crate::{
     DaemonError, RoleError,
     contexts::prompt::Prompt,
     profile::{Profile, random},
 };
 
-/// What Claude Code shows as the name of the session.
-pub(super) const NAME: &str = "Lead";
-/// They begin with `OWN_PROMPT`, so that hooks do not take them for the Human's.
-const BEGIN: &str = "[murmur] The Human had murmur start this Claude session to lead the work of the \
-    other agents. Read the summary that murmur gave to you. Do not repeat or start any work yet. \
-    If something in it needs a decision of the Human now, ask with murmur's ask_human tool. \
-    Otherwise say in one sentence that you are ready, and finish.";
-const WAKE: &str = "[murmur] This Claude session was asleep and has to go on. If messages follow, they \
-    are why. Otherwise finish what was open, or just finish.";
 /// The file with the settings of Claudes that murmur starts. It must stay, since
 /// Claude Code reads it again when it wakes one of them.
 const SETTINGS: &str = "start.json";
@@ -41,7 +38,7 @@ const OWN_FOLDER: &str = "orchestrator";
 /// The longest that a permission may take, with time for the daemon to deny it.
 const PERMISSION_SECONDS: u64 = 660;
 /// Belong to the Claude or the service from which the daemon was started.
-pub(super) const NOT_INHERITED: [&str; 12] = [
+pub const NOT_INHERITED: [&str; 12] = [
     START_KEY,
     CONTEXT_MARKS,
     "MURMUR_LAUNCHER",
@@ -69,53 +66,25 @@ pub struct Starter {
     pub has_plugin: Ask<bool>,
     /// The folders that Claude Code trusts, with everything in them.
     pub trusted: Ask<Vec<PathBuf>>,
+    /// The folders where somebody worked with Claude Code, the last one first.
+    pub recent: Ask<Vec<PathBuf>>,
+    /// The Human's home folder.
+    pub home: Option<PathBuf>,
     /// This program, by its full path.
     pub murmur: PathBuf,
+    /// Whether a Claude without a window keeps running here when murmur ends, and has
+    /// its login. Only where that is proven.
+    pub background: bool,
     /// Keeps a Claude running when the service that started it ends. `None` where
     /// that is not needed.
     pub systemd_run: Option<PathBuf>,
 }
 
-/// A session in the list of Claude Code.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub(super) struct Listed {
-    /// The short one, for `claude stop`.
-    id: Option<String>,
-    pub(super) session_id: String,
-    pid: Option<u32>,
-    status: Option<String>,
-    pub(super) name: Option<String>,
-    pub(super) cwd: String,
-}
-
-impl Listed {
-    /// The short ID is the beginning of the long one. For a moment after a session
-    /// woke up, the list has another long one for it.
-    fn is(&self, session: &str) -> bool {
-        let is_short = |id: &String| is_id(id) && session.starts_with(id.as_str());
-        self.session_id == session || self.id.as_ref().is_some_and(is_short)
-    }
-
-    /// Also if it is open in a terminal.
-    pub(super) fn is_running(&self) -> bool {
-        self.pid.is_some()
-    }
-
-    pub(super) fn is_busy(&self) -> bool {
-        self.status.as_deref() == Some("busy")
-    }
-}
-
-pub(super) fn listed(said: &str) -> Result<Vec<Listed>, DaemonError> {
-    let unreadable =
-        |_| RoleError::ClaudeFailed("its list of Claude sessions is unreadable".into());
-    Ok(serde_json::from_str(said).map_err(unreadable)?)
-}
-
 /// Everything that is needed to start one.
 pub(super) struct Runner {
     program: PathBuf,
+    /// The folders of `claude` and of murmur.
+    own: Vec<PathBuf>,
     path: OsString,
     socket: PathBuf,
     settings: PathBuf,
@@ -150,11 +119,15 @@ impl Runner {
         // Hooks and the MCP server start murmur, and `claude` may need its Node.
         let known = std::env::var_os("PATH").unwrap_or_default();
         let own = [&program, &starter.murmur].into_iter();
-        let own = own.filter_map(|program| program.parent().map(Path::to_owned));
-        let path = std::env::join_paths(own.chain(std::env::split_paths(&known)));
+        let own: Vec<_> = own
+            .filter_map(|program| program.parent().map(Path::to_owned))
+            .collect();
+        let all = own.iter().cloned().chain(std::env::split_paths(&known));
+        let path = std::env::join_paths(all);
         Profile::open(data)?.save(SETTINGS, &settings(&starter.murmur))?;
         Ok(Self {
             program,
+            own,
             path: path.map_err(|_| RoleError::ClaudeMissing)?,
             socket: socket.to_owned(),
             settings: data.join(SETTINGS),
@@ -171,37 +144,76 @@ impl Runner {
     /// Starts one that shows the daemon `key`, and returns its short ID.
     pub(super) async fn begin(
         &self,
+        what: &What,
         folder: &Path,
         key: &str,
-        prompt: Option<&Prompt>,
+        prompt: &Prompt,
     ) -> Result<String, DaemonError> {
+        let options = options(what, &self.settings, prompt, false)?;
         let mut claude = self.apart(folder)?;
-        claude
-            .env(START_KEY, key)
-            .args(["--bg", "--name", NAME, "--permission-mode", "default"])
-            .arg("--settings")
-            .arg(&self.settings);
-        if let Some(Prompt { file, marks }) = prompt {
-            claude
-                .env(CONTEXT_MARKS, marks)
-                .arg("--append-system-prompt-file")
-                .arg(file);
+        claude.env(START_KEY, key).arg("--bg").args(options);
+        if !prompt.marks.is_empty() {
+            claude.env(CONTEXT_MARKS, &prompt.marks);
         }
-        claude.arg(BEGIN);
         let said = run(claude).await?;
         let id = started_id(&said);
         Ok(id.ok_or_else(|| RoleError::ClaudeFailed("it did not say what it started".into()))?)
     }
 
+    /// The same for the program in a window. With `shown`, the short ID of one in the
+    /// background, the window only shows that one.
+    pub(super) fn in_window(
+        &self,
+        what: &What,
+        folder: &Path,
+        key: &str,
+        shown: Option<&str>,
+        prompt: &Prompt,
+    ) -> Result<StartRun, DaemonError> {
+        let options = match shown {
+            Some(id) => vec!["attach".into(), id.into()],
+            None => options(what, &self.settings, prompt, true)?,
+        };
+        let text = |text: &OsStr| {
+            let text = text.to_str().map(String::from);
+            text.ok_or(DaemonError::from(RoleError::Folder))
+        };
+        let own = self.own.iter().map(|folder| text(folder.as_os_str()));
+        Ok(StartRun {
+            program: text(self.program.as_os_str())?,
+            arguments: options
+                .iter()
+                .map(|one| text(one))
+                .collect::<Result<_, _>>()?,
+            folder: text(folder.as_os_str())?,
+            key: Secret(if shown.is_none() {
+                key.into()
+            } else {
+                String::new()
+            }),
+            path: own.collect::<Result<_, _>>()?,
+            own: shown.is_none(),
+            marks: prompt.marks.clone(),
+        })
+    }
+
     /// Goes on with a session that is not running. It keeps the options it was
     /// started with. If it runs after all, Claude Code starts a copy, and that
     /// is ended again.
-    pub(super) async fn wake(&self, session: &str, folder: &Path) -> Result<(), DaemonError> {
+    pub(super) async fn wake(
+        &self,
+        session: &str,
+        folder: &Path,
+        marks: &str,
+    ) -> Result<(), DaemonError> {
         if !is_id(session) {
             return Err(RoleError::ClaudeFailed("the ID is not valid".into()).into());
         }
         let mut claude = self.apart(folder)?;
         claude.args(["--resume", session, "--bg", WAKE]);
+        if !marks.is_empty() {
+            claude.env(CONTEXT_MARKS, marks);
+        }
         let said = run(claude).await?;
         let Some(id) = started_id(&said).filter(|id| !session.starts_with(id)) else {
             return Ok(());
@@ -295,32 +307,9 @@ fn settings(murmur: &Path) -> serde_json::Value {
     })
 }
 
-/// Reads `backgrounded · 1a2b3c4d`, whatever is around it.
-fn started_id(said: &str) -> Option<String> {
-    let (_, rest) = said.split_once("backgrounded")?;
-    let line = rest.lines().next()?;
-    let mut words = line.split(|c: char| !c.is_ascii_alphanumeric() && c != '-');
-    words.find(|word| is_id(word)).map(Into::into)
-}
-
 #[cfg(test)]
 mod tests {
-    use murmur_proto::OWN_PROMPT;
-
     use super::*;
-
-    #[test]
-    fn the_id_is_found_in_what_claude_says() {
-        for said in [
-            "backgrounded · 1a2b3c4d",
-            "Note: x\nbackgrounded · 1a2b3c4d · Lead\n  claude attach 1a2b3c4d\n",
-            "\u{1b}[2mbackgrounded\u{1b}[0m · 1a2b3c4d\u{1b}[0m",
-        ] {
-            assert_eq!(started_id(said).as_deref(), Some("1a2b3c4d"), "{said:?}");
-        }
-        assert_eq!(started_id("backgrounded\n1a2b3c4d"), None);
-        assert_eq!(started_id("started 1a2b3c4d"), None);
-    }
 
     #[test]
     fn nothing_but_an_id_is_taken_for_one() {
@@ -335,10 +324,5 @@ mod tests {
         ] {
             assert!(!is_id(bad), "{bad:?}");
         }
-    }
-
-    #[test]
-    fn hooks_can_tell_these_prompts_from_those_of_the_human() {
-        assert!(BEGIN.starts_with(OWN_PROMPT) && WAKE.starts_with(OWN_PROMPT));
     }
 }

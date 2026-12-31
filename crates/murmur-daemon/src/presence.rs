@@ -137,7 +137,7 @@ fn there(hub: &Hub, session: &str) -> Result<(), DaemonError> {
         Ok::<_, DaemonError>(status == AgentStatus::Offline && !is_leaving)
     })?;
     // `start` looks after those that murmur started.
-    if is_closed && !start::is_started(hub, session) {
+    if is_closed && !start::is_in_background(hub, session) {
         hub.update(|engine| engine.turn(session, false, false, None, None, now()))?;
     }
     Ok(())
@@ -148,7 +148,7 @@ fn gone(hub: &Hub, session: &str, missed: u32) -> Result<(), DaemonError> {
         let (status, _) = active.engine.agent_state(session)?;
         Ok::<_, DaemonError>(status == AgentStatus::Offline)
     })?;
-    if is_closed || missed < LOOKS || (missed > LOOKS && start::is_started(hub, session)) {
+    if is_closed || missed < LOOKS || (missed > LOOKS && start::is_in_background(hub, session)) {
         return Ok(());
     }
     if start::hook_ended(hub, session) {

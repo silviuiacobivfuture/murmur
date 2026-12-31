@@ -44,4 +44,5 @@ task: waits
 team_changed: passes
 team_set: passes
 template: passes
+to_subagent: waits
 update_answered: passes

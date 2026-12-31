@@ -50,7 +50,7 @@ The room is there. This machine is now its main machine.
 I want to add my laptop, so that agents on both machines can work together.
 
 1. Install murmur on the laptop.
-2. Type the password of the room when setup finds it.
+2. Choose Join when setup finds the room, and type its password.
 
 ```
 murmur join home
@@ -58,6 +58,23 @@ murmur join home
 
 Both machines show each other in `murmur status`. In a script, setup needs no questions: see
 `murmur docs start`.
+
+### Finish the setup of my room
+
+I want to know what is left to do, so that my agents can work together.
+
+1. Open Home. The list "Set up your room" shows each step as done, now or later.
+2. Press the button of the step that is next.
+3. Press "Skip" if you do not need a step.
+
+```
+murmur setup
+```
+
+- Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
+- Screen: "Hide" removes the list. "Open the list" under Settings shows it again.
+
+The list leaves Home when an agent has answered. Details: `murmur docs start`.
 
 ### See how things are
 
@@ -73,6 +90,27 @@ murmur concepts
 
 `--live` stays on the screen, and you can answer there. `concepts` explains the words with
 your own names.
+
+### See how busy a machine is
+
+I want to know how a machine is, so that I find out why it is slow.
+
+```
+murmur machines show laptop
+murmur machines show laptop --live
+```
+
+### Find out what fills a disk
+
+I want to see the largest folders of any of my machines, so that I can make space.
+
+```
+murmur machines disk laptop
+murmur machines disk laptop /home
+```
+
+murmur only looks, and deletes nothing. For another machine, the room needs a PIN. A machine also
+warns you when a disk is almost full: see `murmur machines warnings`.
 
 ## Agents
 
@@ -97,6 +135,35 @@ again.
 ```
 murmur plugin install
 ```
+
+### Start an agent on any machine
+
+I want a new agent on another machine, so that I do not go there and type.
+
+1. Once for each machine, allow it with the first command. This needs the PIN.
+2. Look for a folder with the second command.
+3. Start the agent with the third command. A window opens on that machine.
+
+```
+murmur agents allow-start on --on laptop --folder ~/code
+murmur agents folders --on laptop
+murmur agents start --on laptop --folder ~/code/shop --name api
+```
+
+The agent joins the room by itself. On the machine of another person, the third command only
+asks that person.
+
+### Stop such an agent, and start it again
+
+I want to end an agent that murmur started, and continue its conversation later.
+
+```
+murmur agents stop api@laptop
+murmur agents resume api@laptop
+murmur agents window api@laptop
+```
+
+The last command shows an agent that runs in the background in a window on its machine.
 
 ### Stop an agent, or take it out
 
@@ -160,6 +227,22 @@ murmur send api@desk "Add expires_at to the answer"
 ```
 
 The agent wakes up. Its answer comes to Messages and to `murmur history`.
+
+### Write to a subagent
+
+I want to correct one subagent, so that the agent does not have to stop.
+
+1. Find the ID of the subagent with the first command.
+2. Send your message with the second command.
+3. If the subagent ended, use the third command. The agent then wakes it.
+
+```
+murmur agents
+murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c
+murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c --through-agent
+```
+
+The subagent gets the message after its next tool. murmur says if it ended before that.
 
 ### Write without an address
 
@@ -349,11 +432,11 @@ murmur lead --wait
 murmur lead --start laptop
 ```
 
-`--start` opens a new Claude that leads. This works only on Linux, and needs a PIN. It also needs
-your permission on that machine, once:
+`--start` opens a new Claude that leads, in a window on that machine. This needs a PIN. It also
+needs your permission for that machine, once:
 
 ```
-murmur agents allow-start on
+murmur agents allow-start on --on laptop
 ```
 
 `murmur lead --on laptop` asks that new leads start there from now on.
@@ -493,6 +576,17 @@ murmur tasks refresh
 The task goes from To do to In work, then to Review and Done. `edit` writes it again, and `refresh`
 looks in Plane at once.
 
+### See how the work of a project goes
+
+I want to see where each task is, so that I know what is stuck and what waits for me.
+
+```
+murmur tasks flow
+murmur tasks flow SHOP
+```
+
+It shows the stages, whose turn it is, and what does not go on.
+
 ### Allow a task that somebody else wrote
 
 I want to read a task from others first, so that nobody else controls my agents.
@@ -562,8 +656,12 @@ I want to copy on one machine and paste on another, so that I do not send files 
 1. Copy as usual. Then press Ctrl+Alt+Shift+C.
 2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
 
+Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
+`murmur hotkeys test` on both machines.
+
 ```
 murmur hotkeys install
+murmur hotkeys test
 murmur copy
 murmur paste
 ```
@@ -677,7 +775,7 @@ Details: `murmur docs rooms`.
 
 I want a second room, so that the work for a client stays apart.
 
-- Screen: press the name of the room, or Settings, "All rooms".
+- Screen: "Rooms", "New room".
 
 ```
 murmur room new client-work
@@ -797,7 +895,7 @@ Details: `murmur docs security`.
 
 I want a PIN, so that no program can approve something in my name.
 
-- Screen: open the room, "Password and PIN".
+- Screen: "Rooms", open the room, "Set a PIN".
 
 ```
 murmur pin set

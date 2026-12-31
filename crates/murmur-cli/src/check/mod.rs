@@ -2,6 +2,7 @@
 //! judging them are separate, so every system can be tested on any other.
 
 mod facts;
+mod hotkeys;
 mod install;
 mod judge;
 mod phones;
@@ -15,6 +16,7 @@ use crate::{
 };
 
 pub use facts::{Claude, Desktop, FIREWALL, Facts, Firewall, Port, gather, shields_up};
+pub use hotkeys::{Hotkeys, hotkeys};
 pub use install::{Host, Os};
 pub use judge::judge;
 pub use phones::phones;
@@ -38,6 +40,10 @@ pub enum Repair {
     RestartService,
     /// Adds murmur to Claude Code.
     Plugin,
+    /// Sets the hotkeys up on this desktop.
+    Hotkeys,
+    /// Has i3 read its config again.
+    ReloadI3,
     /// Installs the client, or logs it in. Both explain themselves and ask.
     Tailscale,
 }

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{data, http::*, setup};
 use murmur_core::{Policy, Popups};
-use murmur_proto::{Activity, Failure, Request, Scope, Sender};
+use murmur_proto::{Activity, Failure, Request, Scope, Sender, TaskAsk};
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 
@@ -73,6 +73,27 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
         }
     );
     assert!(matches!(asked[5], Request::DismissAgent { .. }));
+}
+
+#[tokio::test]
+async fn a_phone_can_ask_for_the_way_of_work() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    for body in [
+        json!({"ask": "flow", "project": "SHOP"}),
+        json!({"ask": "flow"}),
+    ] {
+        let answer = setup
+            .post("/api/asks/task", &cookie, &body.to_string())
+            .await;
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        assert!(answer.text().contains("projects"), "{}", answer.text());
+    }
+    let flow = |project: Option<&str>| {
+        let project = project.map(Into::into);
+        Request::Task(TaskAsk::Flow { project })
+    };
+    assert_eq!(setup.daemon.asked(), [flow(Some("SHOP")), flow(None)]);
 }
 
 #[tokio::test]

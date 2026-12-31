@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, FindClaude, Network, Starter, Timing,
+    DaemonError, FindClaude, FindTools, Network, Starter, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -48,6 +48,8 @@ pub struct Config {
     pub starter: Option<Starter>,
     /// Tells which Claudes are open. `None` where nobody can look for them.
     pub find_claude: Option<FindClaude>,
+    /// Tells what is installed here, for the guide.
+    pub find_tools: Option<FindTools>,
     pub timing: Timing,
     /// Which murmur this is: `VERSION`, except in tests.
     pub version: String,

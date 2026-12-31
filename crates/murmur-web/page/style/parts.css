@@ -9,6 +9,9 @@
 .jump .cut { overflow: visible; }
 section.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.fold > svg, .fold > .icon { transition: transform .12s; }
+.fold[aria-expanded="true"] > svg, .fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.named > .medium:first-child { flex: none; min-width: 96px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: 24px; }
   .jumps { flex-direction: column; width: 184px; padding: 0; }
@@ -66,6 +69,8 @@ button.chip { height: 28px; border-color: var(--border); }
 .step:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 24px; bottom: 4px; width: 1px; background: var(--edge); }
 .step > .lines { gap: 8px; }
 .step-number { flex: none; width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 10px; font-size: 11.5px; line-height: 18px; text-align: center; color: var(--soft); }
+.command { padding: 2px 2px 2px 12px; border: 1px solid var(--edge); border-radius: 9px; background: var(--page); }
+.command code { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
 .step.now .step-number { border-color: var(--accent); color: var(--accent); font-weight: 630; }
 
 #undo-line {

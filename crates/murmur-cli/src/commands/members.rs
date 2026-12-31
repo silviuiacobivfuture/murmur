@@ -71,31 +71,46 @@ pub fn lacks(status: &Status) -> Option<String> {
     ))
 }
 
-async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
+async fn find(env: &mut Env, daemon: &mut Daemon) -> Result<Vec<FoundClaude>, CliError> {
     let request = Request::Arrange(ArrangeAsk::FindClaudes);
-    let (claudes, failure) = match daemon.request(env, &request).await? {
-        Reply::Claudes { claudes, failure } => (claudes, failure),
-        _ => return Err(CliError::UnexpectedReply),
+    let Reply::Claudes { claudes, failure } = daemon.request(env, &request).await? else {
+        return Err(CliError::UnexpectedReply);
     };
+    if let Some(failure) = &failure {
+        env.warn(failure);
+    }
+    Ok(claudes)
+}
+
+async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     env.concept(
         "Agents",
         "the Claude sessions that work together in a room. A room needs a lead, which gives out \
          the work, and at least one worker.",
     );
-    if let Some(failure) = &failure {
-        env.warn(failure);
-    }
+    let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
         env.note("No Claude session is open on this machine now.");
         return Ok(());
     }
-    if !env.agree(
-        "Add agents to the room now?",
-        true,
-        "/murmur in Claude Code",
-    )? {
+    let question = "Add agents to the room now?";
+    if !env.agree(question, true, "/murmur in Claude Code")? {
         return Ok(());
     }
+    pick(env, daemon, &claudes).await
+}
+
+/// For somebody who said already that they want to add some.
+pub async fn add_now(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
+    let claudes = find(env, daemon).await?;
+    if claudes.is_empty() {
+        env.note("No Claude session is open on this machine now.");
+        return Ok(());
+    }
+    pick(env, daemon, &claudes).await
+}
+
+async fn pick(env: &mut Env, daemon: &mut Daemon, claudes: &[FoundClaude]) -> Result<(), CliError> {
     let offers: Vec<_> = claudes.iter().map(offered).collect();
     let taken = env.choose_from("Which ones?", &offers, true, "/murmur in Claude Code")?;
     let mut chosen: Vec<_> = taken

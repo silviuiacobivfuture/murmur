@@ -43,8 +43,10 @@ fn cannot_start(machine: &MachineInfo) -> Option<String> {
         return Some(format!("{name} needs a newer murmur."));
     }
     let place = match machine.is_this {
-        true => "this room, under Rooms".into(),
-        false => format!("murmur's settings on {name}"),
+        true => "the room, under “New leads”".into(),
+        false => {
+            format!("murmur on {name}, on the page of this room, under “New leads”")
+        }
     };
     let refused = format!("{name} does not allow it yet. Allow it once in {place}.");
     (!may_start(machine)).then_some(refused)
@@ -249,7 +251,10 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
     for machine in own(status).filter(|machine| !machine.is_this) {
         let name = &machine.name;
         let line = cannot_start(machine).unwrap_or_else(|| {
-            format!("{name} allows it. To change that, use murmur's settings on {name}.")
+            format!(
+                "{name} allows it. Only there can you change it: open the page of this room in \
+                 murmur on {name}, “New leads”."
+            )
         });
         ui.horizontal_top(|ui| {
             kit::icon(ui, icons::LAPTOP, theme::ICON, Tone::Plain);

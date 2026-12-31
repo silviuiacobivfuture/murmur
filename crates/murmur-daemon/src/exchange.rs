@@ -25,7 +25,7 @@ use crate::{
     hub::{Hub, lock, now, trusted},
     inbox,
     link::GOODBYE,
-    plane,
+    machine, plane,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
     tasks, versions,
@@ -243,6 +243,7 @@ pub(crate) async fn receive_changes(
                 versions::heard(hub, peer, &facts)?;
                 inbox::heard(hub, peer.id);
                 changes::heard(hub, peer.id);
+                machine::heard(hub, peer.id);
                 hub.changed();
             }
             PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,

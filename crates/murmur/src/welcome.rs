@@ -20,11 +20,13 @@ pub fn wanted(arguments: &[String]) -> bool {
         && std::io::stderr().is_terminal()
 }
 
-pub fn offer(env: &mut Env, status: &Status) {
+/// Whether the Human wants to go on.
+pub fn offer(env: &mut Env, status: &Status) -> bool {
     if env.has_plan() {
         env.step();
     }
-    if offers(env).is_err() {
+    let is_stopped = offers(env).is_err();
+    if is_stopped {
         env.note(
             "\nStopped. Your room is ready. The rest can follow at any time: `murmur plugin \
              install` and `murmur hotkeys install`.",
@@ -37,6 +39,7 @@ pub fn offer(env: &mut Env, status: &Status) {
     };
     let page = last_page(&env.err_look(), status, &extras);
     env.note(&format!("\n{page}"));
+    !is_stopped
 }
 
 /// Fails only if the Human stopped.

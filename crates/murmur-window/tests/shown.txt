@@ -24,7 +24,7 @@ room | Rules
 room | Put back
 room | Language
 room | Use a template
-room | Between agents
+room | Approvals
 room | It does not count yet for:
 room | Include
 room | Work on tasks
@@ -35,8 +35,19 @@ room | Show the tasks of SHOP
 room | In rooms: 
 room | Main machine
 room | Password
-room | PIN
-room | Defaults for new rooms
+room | No PIN
+room | Set a PIN
+room | Without a PIN, an agent that runs commands could allow its own messages or write as you.
+room | The password lets a machine into the room as yours. You type it when you add a machine.
+room | The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.
+room | On any network
+room | Show the people and machines
+room | Show the tasks and projects
+room | Show the networks
+room | New leads
+room | People and machines
+room | What it is for
+room | Name and leaving
 room | Networks
 room | Storage
 room | Leave this room
@@ -61,3 +72,13 @@ settings | It lets a machine into the room as yours.
 settings | It proves that it is you who decides, and not an agent.
 settings | Always show me who gets a message first
 settings | Off: murmur sends at once when it is sure, and asks when it is not.
+rooms | New room
+rooms | Join a room
+rooms | Not ready
+rooms | No PIN
+rooms | Lead: 
+rooms | Approvals: not set
+rooms | Tasks: 
+rooms | any network
+rooms | An agent moves to another room
+rooms | Defaults for new rooms

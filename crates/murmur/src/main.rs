@@ -10,6 +10,7 @@ mod launch;
 mod page;
 mod settings;
 mod spread;
+mod started;
 mod typed;
 mod uninstall;
 mod update;
@@ -88,22 +89,29 @@ fn runtime(arguments: &[String]) -> Builder {
 }
 
 async fn command(arguments: &[String]) -> ExitCode {
+    if hotkeys::test::caught(arguments) {
+        return ExitCode::SUCCESS;
+    }
     show_missed_notices();
     let mut env = Env::real();
     env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
-    if matches!(command, None | Some("doctor" | "setup")) {
+    if matches!(command, None | Some("doctor" | "fix" | "setup")) {
         if let Some(claude) = murmur_agent::find_claude() {
             env.claude = claude.to_string_lossy().into_owned();
         }
         env.has_plugin = murmur_agent::is_plugin_installed();
+        env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
     if code == exit::OK
         && env.more_follows
         && let Some(status) = env.entered.take()
     {
-        tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+        if goes_on && let Err(error) = murmur_cli::lead_on(&mut env).await {
+            env.report(&error);
+        }
     }
     ExitCode::from(code)
 }
@@ -115,7 +123,7 @@ fn extras() -> Vec<Extra> {
     let on_error = Arg::new("notify")
         .long("notify")
         .action(ArgAction::SetTrue)
-        .help("Report errors as a notification, for use with hotkeys");
+        .help("Report the result as a notification, for use with hotkeys");
     let words = Arg::new("arguments").num_args(0..);
     vec![
         extra(
@@ -176,8 +184,15 @@ fn extras() -> Vec<Extra> {
         ),
         extra(background::command(), background::run),
         extra(
-            command("desktop", "Show notifications in this desktop session"),
+            command(
+                "desktop",
+                "Show notifications in this desktop session, and open windows for new agents",
+            ),
             companion::run,
+        ),
+        extra(
+            hidden(companion::terminal::STARTED).arg(words.clone()),
+            started::run,
         ),
         extra(hidden("hold"), clip::hold),
         extra(hidden("keys"), hotkeys::listener::run),

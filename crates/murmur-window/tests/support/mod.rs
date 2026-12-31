@@ -8,6 +8,8 @@ pub mod cards;
 pub mod data;
 pub mod defaults;
 mod guard;
+#[path = "../../../murmur-web/tests/common/guided.rs"]
+pub mod guided;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
@@ -34,7 +36,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
+    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
+    TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -192,6 +195,7 @@ impl Server {
                     | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
+                    | Request::Machine(_)
                     | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
@@ -272,7 +276,15 @@ impl State {
                 }
                 return reply;
             }
-            Request::SetPin { new, .. } => {
+            Request::ResetPin { password, .. } if password.0 != data::PASSWORD => {
+                return failure(
+                    "pair.rejected",
+                    "that is not the password",
+                    "it does not match the one of this room",
+                    "try again",
+                );
+            }
+            Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
                 self.status.pin_set = self.pin.is_some();
             }
@@ -313,6 +325,11 @@ impl State {
                     if known.name == *machine {
                         known.name = name.clone();
                     }
+                }
+            }
+            Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
+                if let Some(guide) = &mut self.status.guide {
+                    (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),

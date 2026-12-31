@@ -31,6 +31,7 @@ pub fn password() -> Option<Secret> {
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;
+pub mod https;
 pub mod inbox;
 pub mod liar;
 pub mod pages;
@@ -56,6 +57,7 @@ pub struct Machine {
     pub timing: Timing,
     /// Only tests that start a Claude have a stand-in for it.
     pub starter: Option<Starter>,
+    pub tools: Option<murmur_daemon::FindTools>,
     /// Which murmur it runs.
     pub version: String,
     /// Only tests about new versions have a stand-in for the releases.
@@ -94,6 +96,7 @@ impl Machine {
             updates: Arc::default(),
             timing: Timing::default(),
             starter: None,
+            tools: None,
             version: VERSION.into(),
             news: None,
             running: None,
@@ -127,6 +130,7 @@ impl Machine {
                 None => Network::Fixed(self.addresses.clone()),
             },
             updater: Some(updater),
+            find_tools: self.tools.clone(),
             find_claude: self.starter.as_ref().map(|starter| starter.find.clone()),
             starter: self.starter.clone(),
             timing: self.timing,

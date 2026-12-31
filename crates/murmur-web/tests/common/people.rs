@@ -29,6 +29,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         agents: agents.iter().map(|name| label(name)).collect(),
         pin_set: Some(false),
         is_ready: (owner == "dan").then_some(false),
+        brief: None,
     };
     vec![
         one(HOME, "home", "dan", &["api-review", "release-notes"], 2),
@@ -240,6 +241,7 @@ pub fn passes() -> murmur_proto::Reply {
     let pass = murmur_proto::Pass {
         machine: super::data::label("laptop"),
         url: "http://100.64.0.2:47801/".into(),
+        secure_url: Some("https://100.64.0.2:47801/".into()),
         code: murmur_proto::Secret("c".repeat(64)),
         mark: "d".repeat(64),
         seal: "e".repeat(64),

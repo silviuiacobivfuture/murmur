@@ -256,12 +256,15 @@ async fn a_lead_is_started_and_waited_for() {
     let said = done(&a, NOBODY, "agents allow-start").await;
     assert!(said.contains("beta  yes"), "{said}");
 
-    done(&a, human, start).await;
-    a.until("it starts", |s| is_starting(s, "beta")).await;
-    // What the agent asked for is done with that.
-    assert!(a.status().await.changes.is_empty());
-    let key = claude.key().await;
-    assert!(!report(&b, NEW, &key).await.is_empty());
+    let claude = async {
+        a.until("it starts", |s| is_starting(s, "beta")).await;
+        // What the agent asked for is done with that.
+        a.until("nothing is asked", |s| s.changes.is_empty()).await;
+        let key = claude.key().await;
+        assert!(!report(&b, NEW, &key).await.is_empty());
+    };
+    let (said, ()) = tokio::join!(done(&a, human, start), claude);
+    assert!(said.contains("The new lead is in the room now"), "{said}");
     a.until("it leads", |s| s.roles.leading == Leading::Here)
         .await;
 }

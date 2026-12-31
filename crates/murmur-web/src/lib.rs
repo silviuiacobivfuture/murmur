@@ -7,6 +7,8 @@
 //!
 //! - `phones`, `codes`: which phones are paired, and how one becomes paired.
 //! - `gate`: checks made before any request is answered.
+//! - `https`: https on the port of http, with a certificate from the daemon.
+//! - `signature`: requests that a phone signed with a key of its own.
 //! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
 //! - `signpost`: what a machine shows that served the page before.
 //! - `pictures`: small copies of pictures.
@@ -30,6 +32,7 @@ mod extra;
 mod gate;
 mod herdr;
 mod history;
+mod https;
 mod hub;
 mod hubs;
 mod inside;
@@ -46,6 +49,7 @@ mod roles;
 mod rooms;
 mod routes;
 mod server;
+mod signature;
 mod signpost;
 mod squeeze;
 mod unlocked;
@@ -53,7 +57,9 @@ mod upload;
 mod visits;
 
 pub use error::WebError;
+pub use https::Https;
 pub use passes::{Book, Found, Ticket, hash_of, mark_of, new_code, seal_of};
 pub use phones::{Given, Phone, PhoneStore, Phones};
 pub use server::{Config, PairCode, Server};
+pub use signature::PhoneKey;
 pub use signpost::Signpost;

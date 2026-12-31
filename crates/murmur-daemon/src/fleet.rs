@@ -3,21 +3,22 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock, Weak},
     time::{Duration, Instant},
 };
 
 use murmur_client::ClientError;
 use murmur_core::{Address, Label, MachineId};
-use murmur_proto::{Codes, Facts, Failure, Order, Reply, Request, RoleFacts, Update};
+use murmur_proto::{Codes, Facts, Failure, Order, Reply, Request, RoleFacts, StartReply, Update};
 use tokio::sync::watch;
 
 use crate::{
     DaemonError, FindClaude,
     contexts::help,
+    house::House,
     hub::{Hub, lock, now},
     lines::Lines,
-    news, start, tasks,
+    machine, news, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -34,8 +35,18 @@ const UPDATE_LIMIT: Duration = Duration::from_secs(15 * 60);
 /// More than a machine with every agent and subagent needs.
 const MAX_FACTS: usize = 256 * 1024;
 
+/// What is wanted of a `murmur claude`.
+#[derive(Debug, Clone, Copy, Default)]
+struct Asked {
+    /// How often its Claude had to start again.
+    restarts: u64,
+    end: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Fleet {
+    /// For what other machines ask, which arrives without it.
+    house: OnceLock<Weak<House>>,
     updater: Option<Updater>,
     /// From other machines.
     facts: Mutex<BTreeMap<MachineId, Facts>>,
@@ -48,8 +59,8 @@ pub(crate) struct Fleet {
     pub(crate) news: news::State,
     update: Mutex<Option<(Update, Instant)>>,
     /// `murmur claude` processes by the ID they gave their Claude. Each waits
-    /// for its number to grow.
-    launchers: Mutex<HashMap<String, watch::Sender<u64>>>,
+    /// for this to change.
+    launchers: Mutex<HashMap<String, watch::Sender<Asked>>>,
     /// The launcher of each Claude session.
     launched: Mutex<HashMap<String, String>>,
     /// Changes with every room of this machine, so that those who look at
@@ -58,12 +69,15 @@ pub(crate) struct Fleet {
     /// This machine's part in the roles. `main_role` and `start` keep it up to
     /// date, each its own fields.
     pub(crate) roles: Mutex<RoleFacts>,
+    /// `None` until somebody looked, see `guide.rs`.
+    pub(crate) tools: Mutex<Option<murmur_proto::Tools>>,
     /// Where new leads of each room start, as far as this machine knows, by its
     /// key there.
     pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
     pub(crate) helps: help::State,
+    pub(crate) gauges: machine::State,
 }
 
 impl Fleet {
@@ -78,6 +92,15 @@ impl Fleet {
             version,
             ..Self::default()
         }
+    }
+
+    pub(crate) fn belongs_to(&self, house: &Arc<House>) {
+        let _ = self.house.set(Arc::downgrade(house));
+    }
+
+    /// `None` while everything closes.
+    pub(crate) fn house(&self) -> Option<Arc<House>> {
+        self.house.get()?.upgrade()
     }
 
     /// Notes what a machine says on its connection, which began at `since`.
@@ -145,6 +168,7 @@ impl Fleet {
             version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),
+            ended_subagents: engine.ended_subagents(now()),
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
             roles: Some(roles),
@@ -152,6 +176,9 @@ impl Fleet {
             turns: tasks::turns::own(engine),
             chosen: tasks::chosen::load(engine),
             release: self.news.found(),
+            tools: *lock(&self.tools),
+            warnings: self.gauges.warnings(),
+            starts: Some(self.starts.starts(engine)),
         }
     }
 
@@ -242,10 +269,21 @@ fn restart_here(hub: &Hub, agent: &Label) {
     if let Some(launcher) = launcher
         && let Some(waiting) = lock(&hub.fleet.launchers).get(&launcher)
     {
-        waiting.send_modify(|count| *count += 1);
+        waiting.send_modify(|asked| asked.restarts += 1);
         return;
     }
     start::wake(hub, session);
+}
+
+/// Ends a Claude and the `murmur claude` around it. `false` if there is none.
+pub(crate) fn end_launched(hub: &Hub, session: &str) -> bool {
+    let launcher = lock(&hub.fleet.launched).get(session).cloned();
+    let launchers = lock(&hub.fleet.launchers);
+    let waiting = launcher.and_then(|launcher| launchers.get(&launcher));
+    waiting.is_some_and(|waiting| {
+        waiting.send_modify(|asked| asked.end = true);
+        true
+    })
 }
 
 /// Does what other machines asked for since the last time.
@@ -271,6 +309,17 @@ pub(crate) fn launched(hub: &Hub, session: String, launcher: String) {
     hub.changed();
 }
 
+fn wanted_of(hub: &Hub, launcher: &str, is_end: bool) -> Reply {
+    if is_end {
+        return Reply::Start(StartReply::End);
+    }
+    let launched = lock(&hub.fleet.launched);
+    let session = launched.iter().find(|(_, by)| *by == launcher);
+    Reply::Restart {
+        claude_session: session.map(|(session, _)| session.clone()),
+    }
+}
+
 /// Answers a `murmur claude` once its Claude has to start again.
 pub(crate) async fn wait(
     hub: &Hub,
@@ -285,12 +334,8 @@ pub(crate) async fn wait(
     hub.changed();
     let result = tokio::select! {
         _ = asked.changed() => {
-            let session = {
-                let launched = lock(&hub.fleet.launched);
-                let mut all = launched.iter();
-                all.find(|(_, by)| **by == launcher).map(|(session, _)| session.clone())
-            };
-            lines.write(&Reply::Restart { claude_session: session }).await
+            let is_end = asked.borrow().end;
+            lines.write(&wanted_of(hub, &launcher, is_end)).await
         }
         // The process ended, or has nothing to wait for.
         _ = lines.read::<Request>() => Err(ClientError::Disconnected),

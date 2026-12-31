@@ -4,8 +4,8 @@
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, ContextOf, ContextRefused, ContextWay, ContextWish,
-    EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomPatch, RoomSettings,
-    TaskState, Work, WorkRole, Written, group_of,
+    EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomBrief, RoomPatch,
+    RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -98,6 +98,17 @@ impl Engine {
             at: by.as_ref().map_or(0, |(.., at)| *at),
             by: by.map(|(by, ..)| by),
             before: text.before.clone(),
+        }
+    }
+
+    /// How the room works in short, for a list of rooms.
+    pub fn brief(&self) -> RoomBrief {
+        let state = self.room_state();
+        RoomBrief {
+            lead: self.lead(),
+            approval: state.present(),
+            tasks: state.tasks,
+            net: self.room_net().and_then(|id| self.net_name(id)),
         }
     }
 

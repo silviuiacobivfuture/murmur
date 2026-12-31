@@ -1,11 +1,11 @@
-// Everybody in the room, as part of the settings.
+// Everybody in the room, on the page of a room.
 
 function humanSettings({ humans, invitations, pin_set: pinSet }) {
   const own = humans.find((human) => human.is_you);
   const isOwner = !own || own.is_owner;
   const divided = (key, content) => [content, h('div', { key: `line ${key}`, class: 'divider' })];
   // Otherwise an agent that runs commands could invite a machine as the Human.
-  const noPin = pinSet ? null : 'Run `murmur pin set` on the computer first';
+  const noPin = pinSet ? null : `Only on ${thisMachine()}: run \`murmur pin set\` there first`;
   return card({ key: 'humans' },
     humans.map((human, index) => divided(`human ${index}`, humanLine(human, isOwner, index))),
     invitations.map((invitation, index) => divided(`invitation ${index}`, invitationLine(invitation, index))),

@@ -1,5 +1,5 @@
 //! What an agent gets of the texts, word for word. The hook of its Claude, the page,
-//! the commands and the system prompt of a lead all show what is made here.
+//! the commands and the system prompt of a started Claude all show what is made here.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 

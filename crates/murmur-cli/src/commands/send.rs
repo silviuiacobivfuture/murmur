@@ -6,7 +6,7 @@ use murmur_core::{Label, Recipient};
 use murmur_proto::{Delivery, EntryId, Hold, MachineInfo, Reply, Request, Sender, Sent, group_of};
 use tokio::time::{Instant, sleep};
 
-use super::{Outcome, show_state};
+use super::{Outcome, show_state, subagents};
 use crate::{
     CliError, Env, args,
     daemon::Daemon,
@@ -25,6 +25,9 @@ const FIRST_PAUSE: Duration = Duration::from_millis(4);
 const LONGEST_PAUSE: Duration = Duration::from_millis(50);
 
 pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
+    if let Some(subagent) = &args.aside.to_subagent {
+        return subagents::tell(env, &args, subagent).await;
+    }
     // The key of a project is written in capital letters elsewhere.
     let to: Recipient = match args.to.strip_prefix('@') {
         Some(group) => format!("@{}", group_of(group)).parse()?,
@@ -120,7 +123,7 @@ fn is_human(request: &Request) -> bool {
 /// Waits a moment for machines that are online to confirm, so that what is shown
 /// is what happened. Returns the machines that are offline, or have another version
 /// and confirm nothing until that changed.
-async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
+pub(super) async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
     let is_queued = |sent: &Sent| sent.state == Delivery::Queued;
     if !messages.iter().any(is_queued) {
         return Vec::new();

@@ -7,7 +7,9 @@ use std::{
 };
 
 use murmur_core::{Address, Label};
-use murmur_engine::{AgentSeen, Due, Engine, EngineError, Look, Seats, Seen, Telling, due};
+use murmur_engine::{
+    AgentSeen, Due, Engine, EngineError, LEAD_AWAY, Look, Seats, Seen, Telling, due,
+};
 use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
@@ -43,7 +45,7 @@ pub(crate) async fn run(house: Arc<House>) {
 /// lead's, and the receive policy of whoever gets it is about the lead. So no other
 /// machine writes it: it would pass a policy that is not meant for it, and the two
 /// halves of a divided network could each choose somebody else.
-const LEAD: &str = "the lead's machine";
+const LEAD: &str = LEAD_AWAY;
 
 /// What murmur does by itself.
 struct Step {

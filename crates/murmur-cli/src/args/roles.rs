@@ -1,5 +1,7 @@
 //! Commands about what only one machine or agent can be.
 
+use std::path::PathBuf;
+
 use clap::{ArgGroup, Args, Subcommand, ValueEnum};
 
 use super::Yes;
@@ -33,13 +35,6 @@ Examples:
 
 Asking with --on moves nothing yet. You accept it on both machines with `murmur
 requests`, or once on the page or your phone.";
-
-pub const ALLOW_START: &str = "\
-Example:
-  murmur agents allow-start on
-
-It counts for the machine where you type it. A new Claude uses your Claude plan,
-needs a PIN in the room, and starts only when you ask for it.";
 
 #[derive(Debug, Args)]
 #[command(args_conflicts_with_subcommands = true, after_help = MAIN)]
@@ -97,10 +92,13 @@ pub struct Lead {
     /// ones start]
     #[arg(long, value_name = "MACHINE", num_args = 0..=1, default_missing_value = "")]
     pub start: Option<String>,
-    /// With --start: the full path of a folder that `murmur agents allow-start`
-    /// lists [default: murmur's own]
+    /// With --start: a folder that `murmur agents folders` lists
+    /// [default: murmur's own]
     #[arg(long, value_name = "FOLDER", conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
-    pub folder: Option<String>,
+    pub folder: Option<PathBuf>,
+    /// With --start: run it in the background instead of in a window
+    #[arg(long, conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
+    pub no_window: bool,
     /// Ask no more about the one that is gone until it was back
     #[arg(long)]
     pub wait: bool,

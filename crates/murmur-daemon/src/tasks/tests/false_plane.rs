@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use murmur_engine::{Engine, task_text};
 use murmur_proto::{
-    Author, EntryId, Mark, PlaneId, PlaneInfo, PlanePerson, SharedTasks, Task, TaskAct, TaskId,
-    TaskInfo, TaskState,
+    Author, EntryId, Failure, Mark, PlaneId, PlaneInfo, PlanePerson, SharedTasks, Task, TaskAct,
+    TaskId, TaskInfo, TaskState,
 };
 use tokio::{task::JoinHandle, time::sleep};
 
@@ -20,6 +20,8 @@ pub(super) struct FalsePlane {
     pub(super) tasks: Arc<Mutex<Vec<Task>>>,
     /// Why it does not take the next act.
     refuses: Arc<Mutex<Option<String>>>,
+    /// Why it does not answer.
+    fails: Arc<Mutex<Option<Failure>>>,
     running: JoinHandle<()>,
 }
 
@@ -45,17 +47,20 @@ impl FalsePlane {
         let (hubs, all) = ([a.hub.clone(), b.hub.clone()], tasks.clone());
         let refuses = Arc::new(Mutex::new(None));
         let no = refuses.clone();
+        let fails = Arc::new(Mutex::new(None));
+        let failure = fails.clone();
         let running = tokio::spawn(async move {
             let mut last = None;
             loop {
                 // One of the machines may have been stopped.
-                _ = round(&hubs, &all, &no, &mut last);
+                _ = round(&hubs, &all, &no, &failure, &mut last);
                 sleep(std::time::Duration::from_millis(20)).await;
             }
         });
         Self {
             tasks,
             refuses,
+            fails,
             running,
         }
     }
@@ -63,6 +68,11 @@ impl FalsePlane {
     /// It does not take the next thing that is done to a task.
     pub(super) fn refuse(&self, why: &str) {
         *self.refuses.lock().unwrap() = Some(why.into());
+    }
+
+    /// It does not answer any more. What was known of it stays.
+    pub(super) fn fail(&self, failure: Failure) {
+        *self.fails.lock().unwrap() = Some(failure);
     }
 
     /// Somebody changes a task there.
@@ -120,11 +130,15 @@ fn person(name: &str) -> PlanePerson {
     }
 }
 
+/// What was shared last.
+type Last = (Vec<Task>, Vec<EntryId>, Option<Failure>);
+
 fn round(
     hubs: &[Arc<Hub>; 2],
     all: &Mutex<Vec<Task>>,
     refuses: &Mutex<Option<String>>,
-    last: &mut Option<(Vec<Task>, Vec<EntryId>)>,
+    fails: &Mutex<Option<Failure>>,
+    last: &mut Option<Last>,
 ) -> Result<(), DaemonError> {
     let unsent = hubs[0].with(|active| Ok::<_, DaemonError>(active.engine.unsent()))?;
     let mut tasks = all.lock().unwrap();
@@ -160,7 +174,8 @@ fn round(
         hubs[0].update(|engine| engine.act_alone(Author::Somebody, done, vec![], now()))?;
     }
     let seen = hubs[0].with(|active| Ok::<_, DaemonError>(seen(&active.engine)))?;
-    let list = (tasks.clone(), seen);
+    let problem = fails.lock().unwrap().clone();
+    let list = (tasks.clone(), seen, problem);
     if last.as_ref() == Some(&list) {
         return Ok(());
     }
@@ -175,7 +190,7 @@ fn round(
                 keepers: vec![],
                 at: Some(now()),
                 unsent: 0,
-                problem: None,
+                problem: list.2.clone(),
             },
             tasks: list.0.clone(),
             seen: list.1.clone(),

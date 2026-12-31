@@ -108,6 +108,29 @@ async fn a_pin_protects_access_but_not_everyday_answers() {
     assert_eq!(post(&setup, &cookie, "remove", remove).await.0, 204);
 }
 
+/// From a phone too, because the password shows who asks.
+#[tokio::test]
+async fn a_forgotten_pin_is_replaced_with_the_room_password() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let set = json!({"current": null, "new": "1234", "password": "some words"});
+    assert_eq!(post(&setup, &cookie, "pin", set).await.0, 204);
+    assert_eq!(post(&setup, &cookie, "lock", json!({})).await.0, 204);
+    let forgot = |password: &str| json!({"current": null, "new": "5678", "password": password, "forgot": true});
+    let (_, text) = post(&setup, &cookie, "pin", forgot("a guess")).await;
+    assert!(text.contains("pair.rejected"), "{text}");
+    assert!(!unlocked(&setup, &cookie).await);
+    // Without a password it is a change, which needs the PIN of now.
+    let none = json!({"current": null, "new": "5678", "forgot": true});
+    assert_ne!(post(&setup, &cookie, "pin", none).await.0, 204);
+    let right = forgot(common::nets::PASSWORD);
+    assert_eq!(post(&setup, &cookie, "pin", right).await.0, 204);
+    assert!(unlocked(&setup, &cookie).await, "it was just chosen");
+    assert_eq!(post(&setup, &cookie, "lock", json!({})).await.0, 204);
+    let unlock = json!({"pin": "5678"});
+    assert_eq!(post(&setup, &cookie, "unlock", unlock).await.0, 204);
+}
+
 #[tokio::test]
 async fn unlocking_is_for_one_phone_until_it_is_revoked() {
     let setup = setup(0).await;

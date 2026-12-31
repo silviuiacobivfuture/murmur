@@ -137,6 +137,13 @@ impl Engine {
                 self.messages
                     .add(id, at, message.clone(), received, given_up, is_here);
             }
+            Event::ToSubagent { message, subagent } => {
+                if let Ok(subagent) = subagent.read() {
+                    let given_up = self.members.is_removed(message.machine);
+                    let aside = (message.clone(), subagent.id);
+                    self.messages.add_aside(id, at, aside, received, given_up);
+                }
+            }
             Event::Progress { message, state } => {
                 if !self.is_gone(*message) {
                     self.messages.report(id.author, *message, *state);

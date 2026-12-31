@@ -3,9 +3,13 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
+mod order;
+
+pub use order::Order;
+
 use crate::{
-    AgentRef, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NetId, Packed, PhoneId,
-    Role, RoleEnd, RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    AgentRef, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NamedSubagent, NetId,
+    Packed, PhoneId, Role, RoleEnd, RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -111,26 +115,7 @@ pub struct Question {
     pub options: Vec<String>,
 }
 
-/// See `Event::Order`. It can only lead to things that are safe to repeat.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Order {
-    /// Install the newest signed release.
-    Update,
-    /// Start an agent's Claude again, in the same conversation.
-    Restart(Label),
-    /// Start a Claude that takes over as lead. It carries no command and
-    /// no text, and the machine must allow it.
-    Start {
-        /// One where an agent of this room worked before. `None` is murmur's
-        /// own empty folder.
-        folder: Option<String>,
-        /// The choice of lead that it replaces. If there is a later one,
-        /// nothing is started.
-        replaces: Option<EntryId>,
-    },
-}
-
+/// Where a message is on its way to the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Delivery {
@@ -392,7 +377,15 @@ pub enum Event {
         by: Author,
         patch: Packed<RoomPatch>,
     },
-    /// About texts for agents. Machines with murmur 0.6 keep and pass it on.
+    /// Machines with murmur 0.6 keep and pass on this, without effect.
+    ///
+    /// From the Human to one subagent of the agent that the message names, which
+    /// does not get it. It expires if the subagent ends first.
+    ToSubagent {
+        message: Message,
+        subagent: Packed<NamedSubagent>,
+    },
+    /// About texts for agents, as above.
     Context(ContextEvent),
 }
 

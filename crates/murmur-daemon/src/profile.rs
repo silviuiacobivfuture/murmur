@@ -29,8 +29,12 @@ pub(crate) const DEFAULTS: &str = "defaults.json";
 pub(crate) const ROUTER: &str = "router.json";
 /// The text for all agents, see `contexts::spread`. As `DEFAULTS`.
 pub(crate) const CONTEXTS: &str = "contexts.json";
-/// The texts that the lead of this room has in its system prompt.
-pub(crate) const PROMPT: &str = "lead_context.md";
+/// The texts that Claudes which murmur starts have in their system prompt.
+pub(crate) const PROMPT: &str = "start_context.md";
+/// As `DEFAULTS`: when this machine warns, and of what it does now.
+pub(crate) const WARNINGS: &str = "warnings.json";
+/// As `DEFAULTS`: where agents may be started.
+pub(crate) const STARTS: &str = "starts.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.
@@ -118,16 +122,16 @@ impl Profile {
         self.write(name, &json)
     }
 
-    /// Deletes the room and this machine's key. A machine that joins again
-    /// must do so with a new key.
-    ///
-    /// The room ends with one rename. If this is interrupted later, the next
-    /// start finds the renamed file and finishes the work.
     /// A file that is not JSON. Only this account can read it.
     pub(crate) fn save_text(&self, name: &str, text: &str) -> Result<(), DaemonError> {
         self.write(name, text.as_bytes())
     }
 
+    /// Deletes the room and this machine's key. A machine that joins again
+    /// must do so with a new key.
+    ///
+    /// The room ends with one rename. If this is interrupted later, the next
+    /// start finds the renamed file and finishes the work.
     pub(crate) fn erase(&self) -> Result<(), DaemonError> {
         self.begin_erasing()?;
         self.finish_erasing()

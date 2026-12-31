@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::Fake;
+use common::{Fake, JOINS};
 use murmur_agent::{HookEvent, Output, handle_hook};
 use murmur_proto::{Ask, DialogReply, OWN_PROMPT, Request};
 use serde_json::{Value, json};
@@ -137,4 +137,27 @@ async fn a_prompt_of_murmur_is_not_one_of_the_human() {
     hook(HookEvent::UserPromptSubmit, &fake, prompt).await;
     let (working, by_user, ..) = fake.turns()[0].clone();
     assert!(working && !by_user);
+}
+
+/// It learns who it is, as after /murmur, and murmur can restart and end it.
+#[tokio::test]
+async fn a_new_agent_is_told_who_it_is_at_its_first_hook() {
+    let mut fake = Fake::start().await;
+    fake.enable("s1", "api");
+    fake.context.start_key = Some(JOINS.into());
+    fake.context.launcher = Some("7-1".into());
+    let output = hook(HookEvent::Handover, &fake, json!({ "source": "startup" })).await;
+    let json: Value = serde_json::from_str(&output.stdout).unwrap();
+    assert_eq!(json["hookSpecificOutput"]["hookEventName"], "SessionStart");
+    let context = json["hookSpecificOutput"]["additionalContext"].as_str();
+    assert!(context.unwrap().contains("api@desk"), "{context:?}");
+}
+
+/// Its window still asks, so that nothing is decided for the Human.
+#[tokio::test]
+async fn in_a_window_the_terminal_goes_on_asking_without_murmur() {
+    let mut fake = Fake::stopped();
+    fake.context.launcher = Some("7-1".into());
+    let output = hook(HookEvent::Permission, &fake, bash()).await;
+    assert_eq!(output, Output::default());
 }

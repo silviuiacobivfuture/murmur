@@ -104,14 +104,27 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
     assert_eq!(skill.matches(&format!("{MURMUR} skill")).count(), 2);
     let hooks = json(&folder.path().join("murmur/hooks/hooks.json"));
     for (event, groups) in hooks["hooks"].as_object().unwrap() {
-        assert_eq!(groups.as_array().unwrap().len(), 1, "{event}");
-        for hook in groups[0]["hooks"].as_array().unwrap() {
+        let groups = groups.as_array().unwrap();
+        let count = if event == "PostToolUse" { 2 } else { 1 };
+        assert_eq!(groups.len(), count, "{event}");
+        let hooks = groups.iter().flat_map(|group| {
+            let hooks = group["hooks"].as_array().unwrap().iter();
+            hooks.map(move |hook| (group, hook))
+        });
+        for (group, hook) in hooks {
             assert_eq!(hook["command"], MURMUR);
             let name = hook["args"][1].as_str().unwrap();
             assert!(name.parse::<HookEvent>().is_ok(), "{event}: {name}");
             // Only this tool, or a process would start for every other one.
             if matches!(name, "question" | "answered") {
-                assert_eq!(groups[0]["matcher"], "AskUserQuestion");
+                assert_eq!(group["matcher"], "AskUserQuestion");
+            }
+            // It can bring something to a subagent only if Claude waits for it.
+            if name == "tool-used" {
+                assert_eq!(
+                    (&group["matcher"], &hook["async"]),
+                    (&Value::Null, &Value::Null)
+                );
             }
             if name == "question" {
                 assert_eq!(event, "PermissionRequest");

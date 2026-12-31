@@ -1,3 +1,3 @@
 // Gives the page what it needs of these screens.
 
-lazy.made = { roomsView, roomEdit, membersEdit, defaultEdit, routeEdit, routeSettings, loadRouting, sendingSettings, popupSettings };
+lazy.made = { guideView, guidePart, guideLine, guideSettings, roomsView, roomEdit, membersEdit, defaultEdit, routeEdit, routeSettings, loadRouting, sendingSettings, popupSettings };

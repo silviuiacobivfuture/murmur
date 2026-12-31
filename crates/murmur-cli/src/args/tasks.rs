@@ -7,6 +7,7 @@ pub const TASKS: &str = "\
 Examples:
   murmur tasks                              What needs you first, then the rest
   murmur tasks list --project SHOP --state review
+  murmur tasks flow SHOP                    The way of work of a project
   murmur tasks show SHOP-12
   murmur tasks new \"Customers can pay by card\" --project SHOP
   murmur tasks finish SHOP-12
@@ -84,6 +85,12 @@ pub enum Tasks {
     Show {
         /// Such as SHOP-12
         task: String,
+    },
+    /// Show the way of work of each project: stages, whose turn it is, what is stuck
+    Flow {
+        /// Only this project, by its key
+        #[arg(value_name = "PROJECT")]
+        project: Option<String>,
     },
     /// Write a new task
     New {

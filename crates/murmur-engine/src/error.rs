@@ -4,7 +4,7 @@ use std::fmt;
 
 use murmur_core::{Address, Diagnostic, Label, NameError};
 use murmur_net::NetError;
-use murmur_proto::{ContextRefused, Refused};
+use murmur_proto::{ContextRefused, NamedSubagent, Refused};
 use murmur_store::StoreError;
 
 pub use self::dialog::DialogError;
@@ -19,6 +19,10 @@ pub enum EngineError {
     Context(ContextRefused),
     UnknownMachine(Label),
     UnknownAgent(Address),
+    UnknownSubagent(String),
+    SubagentEnded(NamedSubagent),
+    /// So much would be too long for the hook that brings it.
+    SubagentText(usize),
     /// With the address that it has now.
     AgentRenamed(Address, Address),
     UnknownGroup(Label),
@@ -98,6 +102,11 @@ impl fmt::Display for EngineError {
             Self::Context(error) => error.fmt(f),
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
+            Self::UnknownSubagent(id) => write!(f, "there is no subagent {}", id.escape_debug()),
+            Self::SubagentEnded(it) => write!(f, "the subagent {} ended", it.title()),
+            Self::SubagentText(size) => {
+                write!(f, "a text of {size} bytes is too long for a subagent")
+            }
             Self::AgentRenamed(old, new) => write!(f, "{old} was renamed to {new}"),
             Self::UnknownGroup(name) => write!(f, "there is no one to reach as @{name}"),
             Self::UnknownNet(name) => write!(f, "there is no trusted net named {name}"),
@@ -137,6 +146,9 @@ impl Diagnostic for EngineError {
             Self::Context(error) => error.code(),
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
+            Self::UnknownSubagent(_) => "subagent.unknown",
+            Self::SubagentEnded(_) => "subagent.ended",
+            Self::SubagentText(_) => "subagent.too_long",
             Self::AgentRenamed(..) => "agent.renamed",
             Self::UnknownGroup(_) => "group.unknown",
             Self::UnknownNet(_) => "net.unknown",
@@ -172,6 +184,9 @@ impl Diagnostic for EngineError {
             Self::Context(error) => return error.why(),
             Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
+            Self::UnknownSubagent(_) => "this agent has none with that ID, or it ended long ago",
+            Self::SubagentEnded(_) => "a subagent gets messages only while it works",
+            Self::SubagentText(_) => "the limit is 7000 bytes, with 2 more for each line",
             Self::AgentRenamed(..) => "it got another name, and nobody else has the old one",
             Self::UnknownGroup(_) => "it has no members other than the sender",
             Self::UnknownNet(_) => "it was never added, or it was removed or renamed",
@@ -213,6 +228,9 @@ impl Diagnostic for EngineError {
                 "run `murmur agents` to list agents; a missing one joins with /murmur in its \
                  Claude session"
             }
+            Self::UnknownSubagent(_) => "run `murmur agents` to list the subagents",
+            Self::SubagentEnded(_) => "send it with `--through-agent`; the agent can wake it",
+            Self::SubagentText(_) => "send a shorter text, or send it to the agent",
             Self::AgentRenamed(_, new) => return format!("use {new}"),
             Self::UnknownGroup(_) => "write to @all, or to the agents of a project, such as @shop",
             Self::UnknownNet(_) => "run `murmur net` to list them",

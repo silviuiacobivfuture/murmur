@@ -106,13 +106,20 @@ fn keep_commands(text: &str, limit: usize) -> String {
     pieces.join("`")
 }
 
+/// In front of a line that `reflow` leaves whole, such as a command to copy: with a line
+/// end inside, it would not run. The terminal itself still breaks it.
+pub const WHOLE: char = '\u{1}';
+
 /// Breaks long lines at spaces only, so that commands and addresses stay whole.
 /// Colour codes take no room.
 pub fn reflow(text: &str, limit: Option<usize>) -> String {
     let Some(limit) = limit else {
-        return text.to_owned();
+        return text.replace(WHOLE, "");
     };
     let lines = text.split('\n').map(|line| {
+        if let Some(line) = line.strip_prefix(WHOLE) {
+            return line.to_owned();
+        }
         if visible_width(line) <= limit {
             return line.to_owned();
         }

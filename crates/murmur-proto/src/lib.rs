@@ -11,12 +11,17 @@ mod claudes;
 mod codes;
 mod context;
 mod dialog;
+mod disk;
 mod event;
 mod facts;
+mod failure;
+mod flow;
+mod guide;
 mod help;
 mod holds;
 mod inbox;
 mod invitation;
+mod machine;
 mod net;
 mod old;
 mod packed;
@@ -31,20 +36,24 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod start;
 mod storage;
+mod subagents;
 mod talk;
 mod task;
 mod template;
 mod transfer;
+mod trust;
 mod turn;
 mod updates;
 mod versions;
+mod warnings;
 mod wire;
 mod work;
 
 pub use asked::{Asked, READS};
 pub use asks::{
-    ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
@@ -63,29 +72,47 @@ pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
 };
+pub use disk::{
+    DiskAsk, DiskScan, Found, Group, GroupKind, MAX_LEVELS, MAX_PARTS, Measure, Part, Progress,
+};
 pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
 };
-pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
+pub use facts::{ChosenAgent, Facts, LastTurn, Update};
+pub use failure::Failure;
+pub use flow::{
+    Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
+    MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+};
+pub use guide::{
+    ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
+    INSTALL_WINDOWS, Step, Tools,
+};
 pub use help::{
     HELP_SECONDS, HelpAsk, HelpText, HelpTurn, MAX_HELP_TURNS, MAX_HELP_WISH, PeerHelp,
 };
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use machine::{
+    AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
+    LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
+    Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
+    SwapPlace,
+};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
-pub use people::{HumanInfo, InvitationInfo, RoomInfo};
+pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
 };
 pub use refused::Refused;
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Failure, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
+    Activity, AgentInfo, AgentStatus, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
 };
 pub use request::Request;
 pub use roles::{
@@ -99,7 +126,15 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use start::{
+    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
+    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use subagents::{
+    EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
+    SubagentEnd,
+};
 pub use talk::{RemovedTalk, Talk};
 pub use task::{
     MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, Mark, NamedAct, REVIEW_ROUNDS,
@@ -110,12 +145,14 @@ pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
 pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,
 };
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
+pub use warnings::{Warning, WarningKind, WarningLimits};
 pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, GUESTS_PROTOCOL, Greeting, HostMessage, JoinerMessage,
     OLDEST_PROTOCOL, Outdated, PROTOCOL, PeerAsk, PeerMessage, TASKS_PROTOCOL, WORK_PROTOCOL,

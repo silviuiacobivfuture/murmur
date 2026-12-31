@@ -250,7 +250,9 @@ impl Engine {
             return Ok(None);
         }
         let is_sure = match event {
-            Event::Message(message) => self.is_sure_of(message.machine),
+            Event::Message(message) | Event::ToSubagent { message, .. } => {
+                self.is_sure_of(message.machine)
+            }
             _ => self.members.iter().all(|machine| self.is_sure_of(machine)),
         };
         if is_sure {

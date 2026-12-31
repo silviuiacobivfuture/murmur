@@ -1,34 +1,26 @@
-//! Starts a Claude, and makes it the lead once it reports in.
+//! Starts a Claude, in a window or in the background, and makes it an agent once
+//! it reports in.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{path::Path, sync::Arc};
 
-use murmur_core::Recipient;
-use murmur_engine::{Draft, Engine, EngineError};
-use murmur_proto::Sender;
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{Failure, StartStep};
 use tokio::time::{Instant, sleep_until};
 
 use super::{
-    claude::{self, Runner},
-    is_allowed,
-    known::{self, Started},
-    state::{Attempt, Stage, State, Wanted},
-    summary,
+    claude::Runner,
+    is_allowed, known,
+    open::Listed,
+    places,
+    state::{Wanted, What},
 };
 use crate::{
-    DaemonError, RoleError,
-    contexts::prompt,
+    DaemonError, RoleError, StartError,
+    contexts::prompt::{self, Prompt},
     guard,
-    handover::Handed,
-    house::House,
-    hub::{Active, Hub, lock, now},
+    house::{House, Room},
+    hub::Hub,
 };
-
-/// Claude Code moves longer text from hooks to a file. The hook adds who the new
-/// one is and whom it can work with.
-const HANDOVER: usize = 7_000;
 
 /// Without a PIN, any program here could allow what the new one asks for.
 pub(crate) fn require_pin(engine: &Engine) -> Result<(), DaemonError> {
@@ -38,208 +30,269 @@ pub(crate) fn require_pin(engine: &Engine) -> Result<(), DaemonError> {
     }
 }
 
-/// Whether to start it here, and in which folder. An order can come from any
-/// machine of the Human, so nothing in it is believed.
-pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<PathBuf, DaemonError> {
+/// Whether to start it here. An order can come from any machine of the Human, so
+/// nothing in it is believed.
+pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<(), DaemonError> {
     if house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
     let is_allowed = is_allowed(house);
-    let own = claude::own_folder(&house.folder)?;
     hub.with(|active| {
         let engine = &active.engine;
         if !is_allowed {
             let name = engine.last_name(engine.id()).ok_or(EngineError::Internal)?;
             return Err(RoleError::StartNotAllowed(name).into());
         }
-        if !engine.is_owners() {
+        if matches!(wanted.what, What::Lead { .. }) && !engine.is_owners() {
             return Err(EngineError::OwnerOnly.into());
         }
         require_pin(engine)?;
-        if engine.last_lead().map(|lead| lead.chosen) != wanted.replaces {
-            return Err(RoleError::StartOutdated.into());
-        }
-        let Some(folder) = &wanted.folder else {
-            return Ok(own);
-        };
-        let is_known = *folder == *own.to_string_lossy()
-            || engine.agents().iter().any(|agent| agent.folder == *folder);
-        let folder = PathBuf::from(folder);
-        match is_known && folder.is_absolute() && folder.is_dir() {
-            true => Ok(folder),
-            false => Err(DaemonError::from(RoleError::Folder)),
+        match wanted.what {
+            What::Lead { replaces, .. }
+                if engine.last_lead().map(|lead| lead.chosen) != replaces =>
+            {
+                Err(RoleError::StartOutdated.into())
+            }
+            _ => Ok::<_, DaemonError>(()),
         }
     })
 }
 
-pub(super) fn begin(house: &Arc<House>, wanted: &Wanted) {
+/// Begins what was checked. Returns its number, which `Facts::starts` has too.
+/// `None` if the same is under way.
+pub(super) fn begin(
+    house: &Arc<House>,
+    room: &Room,
+    wanted: Wanted,
+    folder: &Path,
+) -> Result<Option<String>, DaemonError> {
+    let hub = room.hub.clone();
+    let Some(id) = hub.fleet.starts.claim(wanted, folder)? else {
+        return Ok(None);
+    };
+    hub.changed();
+    let (house, started) = (house.clone(), id.clone());
+    house.clone().spawn(async move {
+        if let Err(error) = attempt(&house, &hub, &started).await
+            && hub.fleet.starts.fail(&started, Failure::from(&error))
+        {
+            hub.problem(&error);
+        }
+        hub.changed();
+    });
+    Ok(Some(id))
+}
+
+/// Does what was ordered in the log, or what follows from something else.
+pub(super) fn begin_wanted(house: &Arc<House>, wanted: Wanted) {
     let mut rooms = house.rooms().into_iter();
     let Some(room) = rooms.find(|room| room.hub.key.id() == wanted.machine) else {
         return;
     };
-    let hub = room.hub.clone();
-    let starts = &hub.fleet.starts;
-    let claimed = check(house, &hub, wanted)
-        .and_then(|folder| Ok(starts.claim(wanted, &folder)?.map(|key| (folder, key))));
-    match claimed {
-        Ok(Some((folder, key))) => {
-            hub.changed();
-            let house = house.clone();
-            house.clone().spawn(async move {
-                if let Err(error) = attempt(&house, &hub, &folder, &key).await
-                    && hub.fleet.starts.fail(&key, &error)
-                {
-                    hub.problem(&error);
-                }
-                hub.changed();
-            });
+    let hub = &room.hub;
+    let lead = match wanted.what {
+        What::Lead { replaces, .. } => Some(replaces),
+        _ => None,
+    };
+    let begun = check(house, hub, &wanted)
+        .and_then(|()| places::usable(house, hub, wanted.folder.as_deref(), false))
+        .and_then(|folder| begin(house, &room, wanted, &folder));
+    // Without an error it began, or was ordered twice.
+    if let Err(error) = begun {
+        if let Some(replaces) = lead {
+            let starts = &hub.fleet.starts;
+            starts.refuse(hub.key.id(), replaces, Failure::from(&error));
         }
-        // Ordered twice.
-        Ok(None) => {}
-        Err(error) => {
-            starts.refuse(wanted, &error);
-            hub.problem(&error);
-            hub.changed();
-        }
+        hub.problem(&error);
+        hub.changed();
     }
 }
 
-/// Starts a Claude and waits until it reports in. If it stays silent, it ends.
-async fn attempt(house: &House, hub: &Hub, folder: &Path, key: &str) -> Result<(), DaemonError> {
+/// Starts a Claude and waits until it reports in.
+async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> {
     let starter = house.starter.as_ref().ok_or(RoleError::StartUnsupported)?;
-    let until = Instant::now() + house.timing.start_silent;
-    let mut changes = hub.changes.subscribe();
+    let starts = &hub.fleet.starts;
+    let job = |one: &mut super::state::Attempt| {
+        (
+            one.what.clone(),
+            one.folder.clone(),
+            one.key.clone(),
+            one.window,
+        )
+    };
+    let Some((mut what, folder, key, window)) = starts.with(id, job) else {
+        return Ok(());
+    };
     let runner = Runner::prepare(starter, &house.folder, &house.socket).await?;
     let has_plugin = starter.has_plugin.clone();
-    if !tokio::task::spawn_blocking(move || has_plugin())
-        .await
-        .unwrap_or(false)
-    {
+    let has_plugin = tokio::task::spawn_blocking(move || has_plugin()).await;
+    if !has_plugin.unwrap_or(false) {
         return Err(RoleError::PluginMissing.into());
     }
-    if !runner.is_logged_in().await {
-        return Err(RoleError::NotLoggedIn.into());
-    }
-    let prompt = prompt::write(hub)?;
-    let id = runner.begin(folder, key, prompt.as_ref()).await?;
-    let starts = &hub.fleet.starts;
-    loop {
-        changes.borrow_and_update();
-        if starts.has_reported(key) {
-            return Ok(());
+    let is_logged_in = runner.is_logged_in().await;
+    let note = |error: &DaemonError| starts.with(id, |one| one.note(Failure::from(error)));
+
+    // One conversation can be open only once.
+    let shown = match &what.clone() {
+        What::Again {
+            claude_session,
+            name,
+        } => {
+            let found = runner.find(claude_session).await?;
+            if found.is_some_and(|one| one.is_running()) {
+                return Err(StartError::Online(address(hub, name)?).into());
+            }
+            None
         }
-        if !starts.waits_for(key) {
-            break;
+        What::Show {
+            claude_session,
+            name,
+        } => {
+            let found = runner.find(claude_session).await?;
+            let short = found.filter(Listed::is_running).and_then(Listed::short);
+            if short.is_none() {
+                // It sleeps. In the window it wakes up, and stays there.
+                what = What::Again {
+                    claude_session: claude_session.clone(),
+                    name: name.clone(),
+                };
+                starts.with(id, |one| one.what = what.clone());
+            }
+            short
         }
-        tokio::select! {
-            _ = changes.changed() => {}
-            () = sleep_until(until) => break,
+        What::Lead { .. } | What::New(_) => None,
+    };
+
+    let texts = match &what {
+        What::Lead { .. } | What::New(_) => prompt::write(hub)?,
+        What::Again { claude_session, .. } => Prompt {
+            file: None,
+            marks: hub.with(|active| {
+                Ok::<_, DaemonError>(known::marks_of(&active.engine, claude_session))
+            })?,
+        },
+        What::Show { .. } => Prompt::default(),
+    };
+    starts.with(id, |one| one.marks = texts.marks.clone());
+    let mut in_window = false;
+    if window {
+        // What it asks in the window comes before a lock, which only hides it.
+        let is_trusted = shown.is_some() || places::is_trusted(starter, &folder);
+        if !is_logged_in {
+            note(&StartError::LoginThere.into());
+        } else if !is_trusted {
+            note(&StartError::TrustThere.into());
+        }
+        let run = runner.in_window(&what, &folder, &key, shown.as_deref(), &texts)?;
+        starts.offer(id, Some(run));
+        match starts.desk.open(id).await {
+            Ok(locked) => {
+                in_window = true;
+                starts.step(id, StartStep::Opened);
+                if locked && is_logged_in && is_trusted {
+                    note(&StartError::LockedScreen.into());
+                }
+                hub.changed();
+            }
+            Err(error) if starter.background && shown.is_none() => {
+                // The window may still come, and must find nothing.
+                starts.offer(id, None);
+                starts.with(id, |one| one.window = false);
+                let why = StartError::InBackground(error.to_string());
+                note(&why.into());
+            }
+            Err(error) => return Err(error),
         }
     }
-    let error = RoleError::Silent.into();
-    // From here on its key is worth nothing. It may have failed before that.
-    if starts.fail(key, &error) {
-        hub.problem(&error);
-    } else if starts.has_reported(key) {
-        return Ok(());
+    let mut short = None;
+    if !in_window {
+        if !starter.background {
+            return Err(StartError::NoBackground.into());
+        }
+        if !is_logged_in {
+            return Err(RoleError::NotLoggedIn.into());
+        }
+        short = Some(runner.begin(&what, &folder, &key, &texts).await?);
+        starts.step(id, StartStep::Running);
+        hub.changed();
     }
-    runner.stop(&id).await
+    match (wait(house, hub, id, in_window).await, short) {
+        (Some(error), Some(short)) => {
+            // From here on its key is worth nothing. It may have failed before that.
+            if starts.fail(id, Failure::from(&error)) {
+                hub.problem(&error);
+            } else if starts.has_joined(id) {
+                return Ok(());
+            }
+            runner.stop(&short).await
+        }
+        // A window stays as it is: somebody may sit there.
+        (Some(error), None) => Err(error),
+        (None, _) => Ok(()),
+    }
 }
 
-/// What a Claude that starts has to know. Empty unless murmur started it here
-/// to lead, which its key shows. It becomes the lead with this. Until it confirms
-/// that it has it, it can ask again, also without the key, but only while it leads.
-pub(crate) fn handover(
-    house: &House,
-    claude_session: &str,
-    key: &str,
-) -> Result<(String, Option<Handed>), DaemonError> {
-    if let Some(room) = house.room_with(claude_session)
-        && !room.hub.is_removed()
-    {
-        let unread = |active: &mut Active| summary::unread(&mut active.engine, claude_session);
-        if let Some(text) = room.hub.with(unread)? {
-            return Ok((text, Some(Handed::summary(&room.hub, claude_session))));
+/// Waits until the new one joined. Returns why it did not. It can also have ended
+/// for another reason, which is known then.
+async fn wait(house: &House, hub: &Hub, id: &str, in_window: bool) -> Option<DaemonError> {
+    let starts = &hub.fleet.starts;
+    let began = Instant::now();
+    let mut changes = hub.changes.subscribe();
+    loop {
+        changes.borrow_and_update();
+        if starts.has_joined(id) {
+            return None;
+        }
+        let silent = || DaemonError::from(RoleError::Silent);
+        let Some(step) = starts.with(id, |one| one.step) else {
+            return Some(silent());
+        };
+        let (until, error) = match (in_window, step) {
+            (true, StartStep::Running) => {
+                (house.timing.window_silent, StartError::WindowSilent.into())
+            }
+            (true, _) => (
+                house.timing.window_opens,
+                StartError::Window("nothing ran in it".into()).into(),
+            ),
+            (false, _) => (house.timing.start_silent, silent()),
+        };
+        tokio::select! {
+            _ = changes.changed() => {}
+            () = sleep_until(began + until) => return Some(error),
         }
     }
-    let starts = &house.first().hub.fleet.starts;
-    let machine = match &*lock(&starts.attempt) {
-        Some(Attempt {
-            machine,
-            stage: Stage::Running { key: expected, .. },
-            ..
-        }) if expected == key => *machine,
-        _ => return Ok(Default::default()),
-    };
-    let mut rooms = house.rooms().into_iter();
-    let room = rooms.find(|room| room.hub.key.id() == machine);
-    let Some(room) = room.filter(|_| claude::is_id(claude_session)) else {
-        return Ok(Default::default());
-    };
-    let taken = room
-        .hub
-        .update(|engine| take_over(engine, starts, claude_session, key));
-    if let Err(error) = &taken {
-        starts.fail(key, error);
-        room.hub.changed();
-    }
-    taken.map(|text| match text.is_empty() {
-        true => (text, None),
-        false => (text, Some(Handed::summary(&room.hub, claude_session))),
+}
+
+pub(super) fn address(
+    hub: &Hub,
+    agent: &murmur_core::Label,
+) -> Result<murmur_core::Address, DaemonError> {
+    let machine = hub
+        .machine_name(hub.key.id())
+        .ok_or(EngineError::Internal)?;
+    Ok(murmur_core::Address {
+        agent: agent.clone(),
+        machine,
     })
 }
 
-/// Without a handover nobody becomes the lead.
-fn take_over(
-    engine: &mut Engine,
-    starts: &State,
-    claude_session: &str,
-    key: &str,
-) -> Result<String, DaemonError> {
-    // Held to the end, so that it cannot be given up meanwhile.
-    let mut attempt = lock(&starts.attempt);
-    let Some(Attempt {
-        replaces, stage, ..
-    }) = attempt.as_mut()
-    else {
-        return Ok(String::new());
-    };
-    let folder = match stage {
-        Stage::Running {
-            key: expected,
-            folder,
-            ..
-        } if expected == key => folder.clone(),
-        _ => return Ok(String::new()),
-    };
-    if engine.last_lead().map(|lead| lead.chosen) != *replaces {
-        return Err(RoleError::StartOutdated.into());
+/// The Claude in a window runs, or never will.
+pub(super) fn ran(house: &House, id: &str, failure: Option<Failure>) {
+    let starts = &house.first().hub.fleet.starts;
+    match failure {
+        Some(failure) => _ = starts.fail(id, failure),
+        None => {
+            starts.with(id, |one| {
+                one.step = StartStep::Running;
+                // Nothing reports in from there, and the agent is one already.
+                if matches!(one.what, What::Show { .. }) {
+                    one.joined();
+                }
+            });
+        }
     }
-    let text = engine.handover(HANDOVER)?;
-    summary::save(engine, claude_session, &text)?;
-    let old = engine.lead();
-    let new = engine.enable_lead(claude_session, claude::NAME, &folder, now())?;
-    let one = Started {
-        claude_session: claude_session.to_owned(),
-        folder: folder.to_string_lossy().into_owned(),
-        ended: false,
-    };
-    if let Err(error) = known::add(engine, one) {
-        let _ = engine.disable_agent(claude_session, now());
-        return Err(error);
+    for room in house.rooms() {
+        room.hub.changed();
     }
-    *stage = Stage::Reported(key.to_owned());
-    if let Some(old) = old {
-        let draft = Draft {
-            text: format!(
-                "{new} is the lead now, since you were away. Stop coordinating the \
-                 others. If you know something about open work that is not in murmur's history, \
-                 send it to {new}."
-            ),
-            ..Draft::default()
-        };
-        // If it is gone for good, there is nobody to tell.
-        let _ = engine.send(Sender::User, &Recipient::Agent(old), draft, now());
-    }
-    Ok(text)
 }

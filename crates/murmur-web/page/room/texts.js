@@ -70,20 +70,20 @@ const saveTemplate = () => nameEdit({
   save: (name) => act({ kind: 'template', name, isNew: true, path: 'asks/room', body: { ask: 'save_template', from: { room: { name, about: `Like ${state.status.room}` } }, replace: false } }).then(loadTemplates),
 });
 
-function approvalsPart() {
+function approvalLines() {
   const { approval, agents } = roomNow();
   const none = "Each agent's own setting counts.";
   const options = [[null, 'Not set', none], ...['ask', 'auto', 'inbox', 'block'].map((policy) => [policy, look('policy', policy).word, look('policy', policy).about])];
   const late = approval ? agents.filter(({ counts }) => !counts).map(({ agent }) => at(agent)) : [];
-  return card(null,
-    setting('Between agents', approval ? look('policy', approval).about : "Not set: each agent's own setting counts.",
+  return [
+    setting('Approvals', approval ? look('policy', approval).about : "Not set: each agent's own setting counts.",
       menuButton('room-approval', 'Approvals between the agents of this room', policyWord(approval, 'Not set'), options, approval, (policy) => {
         if (policy !== approval) propose({ change: 'approval', of: 'room', policy });
       })),
     late.length > 0 && [word('It does not count yet for:', 'medium'),
       late.map((who) => h('div', { key: who, class: 'line wraps' }, grow(agentName(who, { full: true })), button('Include', () => propose({ change: 'include', agent: address(who) }), { blocked: blocked(), 'aria-label': `Include ${who}` }))),
       note('They came after you decided. Until you include them, their own setting counts.')],
-    note('This is only for messages between your agents. More freedom needs your PIN, and you see first what would pass.'));
+    note('This is only for messages between your agents. More freedom needs your PIN, and you see first what would pass.')];
 }
 
 // Of those that do not go on, for each project.

@@ -348,7 +348,7 @@ async fn teams_is_no_command() {
     let mut world = World::new();
     assert_eq!(world.alone(&["teams"]).await, 2);
     let text = world.err.text();
-    assert!(text.contains("did you mean `room`?"), "{text}");
+    assert!(text.contains("did you mean `murmur room`?"), "{text}");
 }
 
 #[tokio::test]

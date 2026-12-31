@@ -2,19 +2,22 @@
 
 const VIEWS = [
   ['Home', 'HOUSE'],
+  ['Rooms', 'STACK'],
   ['Agents', 'ROBOT'],
   ['Tasks', 'CHECK_SQUARE'],
   ['Messages', 'CHAT_TEXT'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Transfers', 'ARROWS_DOWN_UP'],
   ['Settings', 'GEAR'],
-  ['Rooms', 'STACK'],
 ];
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it. `Task` and `Plane` are not in it
 // either.
-const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings'], ['Rooms', 'Settings']]);
+const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings'], ['Guide', 'Home']]);
 const tabOf = (view) => PARTS.get(view) || view;
+const GUIDE = 'Set up your room';
+// Whether Home shows what the room still needs, and so nothing else has to say it.
+const isGuided = () => Boolean(state.guide && state.guide.on_home);
 const TABS = VIEWS.filter(([view]) => !PARTS.has(view));
 // Names that older versions used. Browsers still remember them.
 const FORMER = new Map([['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home']]);
@@ -63,6 +66,7 @@ function applyStatus(reply) {
   state.isHere = Boolean(reply.here);
   const old = state.status;
   state.status = reply.status;
+  state.guide = reply.guide || null;
   noteRoom(reply.status);
   dropNotes(reply.status);
   for (const transfer of reply.status.transfers) moved(transfer);

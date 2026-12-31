@@ -110,7 +110,13 @@ impl Engine {
     pub fn agent_offline(&mut self, claude_session: &str, now: u64) -> Result<(), EngineError> {
         let agent = self.agents.session(claude_session)?;
         agent.set_status(AgentStatus::Offline, now);
-        Ok(())
+        if !agent.end_subagents(now) {
+            return Ok(());
+        }
+        self.transact(now, |engine| {
+            engine.save_agents()?;
+            engine.route_asides(now)
+        })
     }
 
     /// How an agent here is, and since when.
@@ -142,7 +148,7 @@ impl Engine {
     pub fn queued_for(&self, machine: MachineId) -> u32 {
         let waiting = self
             .messages
-            .open()
+            .all_open()
             .filter(|(_, message, state)| message.machine == machine && *state == Delivery::Queued);
         u32::try_from(waiting.count()).unwrap_or(u32::MAX)
     }
@@ -188,6 +194,10 @@ impl Engine {
             let mut work = (agent.answering.clone(), agent.task);
             let mut told = Vec::new();
             for id in messages {
+                if engine.messages.is_aside(*id) {
+                    engine.progress(*id, Delivery::Delivered, now)?;
+                    continue;
+                }
                 let Some(hops) = engine.messages.unfinished_hops(*id, own) else {
                     continue;
                 };
@@ -240,7 +250,7 @@ impl Engine {
         for id in self.allowed_late() {
             self.settle(id, true, now)?;
         }
-        Ok(())
+        self.route_asides(now)
     }
 
     /// What is set for a message to an agent here. `None` if there is no such agent.

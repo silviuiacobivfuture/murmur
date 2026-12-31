@@ -245,6 +245,12 @@ impl PinPrompt {
                 "It applies to the whole room.",
                 "Change PIN",
             ),
+            Purpose::Edit(PinChange::Forgot) => (
+                "Set a new PIN",
+                "The room password replaces the PIN that you forgot. The new PIN applies to the \
+                 whole room.",
+                "Set new PIN",
+            ),
             Purpose::Edit(PinChange::Remove) => (
                 "Remove the PIN",
                 "Anything that can run commands on your machines can then act as you.",
@@ -267,7 +273,7 @@ impl PinPrompt {
         let (asks_current, asks_new) = match self.purpose {
             Purpose::Unlock(_) | Purpose::Edit(PinChange::Remove) => (true, false),
             Purpose::Edit(PinChange::Change) => (true, true),
-            Purpose::First(_) | Purpose::Edit(PinChange::Set) => (false, true),
+            Purpose::First(_) | Purpose::Edit(PinChange::Set | PinChange::Forgot) => (false, true),
         };
         // Who was invited to this room has none.
         let mut rooms = app.model.status.iter().flat_map(|status| &status.rooms);
@@ -343,10 +349,17 @@ impl PinPrompt {
                     Purpose::Edit(change) => change,
                     _ => PinChange::Set,
                 };
-                let request = Request::SetPin {
-                    current: (change != PinChange::Set).then_some(current),
-                    new: (change != PinChange::Remove).then_some(new),
-                    password: password.filter(|password| !password.0.is_empty()),
+                let password = password.filter(|password| !password.0.is_empty());
+                let request = match (change, password) {
+                    (PinChange::Forgot, Some(password)) => Request::ResetPin {
+                        password,
+                        new: Some(new),
+                    },
+                    (_, password) => Request::SetPin {
+                        current: (change != PinChange::Set).then_some(current),
+                        new: (change != PinChange::Remove).then_some(new),
+                        password,
+                    },
                 };
                 (Action::SetPin(change), request)
             }

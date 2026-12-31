@@ -1,0 +1,953 @@
+{
+  "agents": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "3 of 6 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "A room for this machine",
+        "why": "A room connects your machines and your agents.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
+            "text": "On Linux or macOS: Open a terminal on the other machine, and paste this."
+          },
+          {
+            "copy": "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex",
+            "text": "On Windows: Open PowerShell on the other machine, and paste this."
+          },
+          {
+            "copy": null,
+            "text": "Setup then starts there and finds the room home. Choose Join, and type the password of the room."
+          },
+          {
+            "copy": null,
+            "text": "The machine appears here when it is in the room."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "In the room: desk, laptop.",
+        "step": "machines",
+        "title": "Your other machines",
+        "why": "Agents on all machines of a room can work together.",
+        "word": "Done"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "desk: 1 agent."
+          },
+          {
+            "copy": null,
+            "text": "laptop: 1 agent."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "2 agents are in the room.",
+        "step": "agents",
+        "title": "Agents",
+        "why": "An agent is a Claude session that can send and get messages in the room.",
+        "word": "Done"
+      },
+      {
+        "action": "Choose the lead",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "now",
+        "other": null,
+        "state": "The room needs a lead and a worker.",
+        "step": "roles",
+        "title": "A lead and a worker",
+        "why": "The lead plans and gives out the work, and a worker does it.",
+        "word": "Now"
+      },
+      {
+        "action": "Keep Ask",
+        "can_skip": true,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Ask: You read each message first. The work waits until you answer."
+          },
+          {
+            "copy": null,
+            "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
+          }
+        ],
+        "mark": "later",
+        "other": "Use Auto",
+        "state": "You did not choose yet. murmur asks you about each message.",
+        "step": "passing",
+        "title": "Messages between agents",
+        "why": "You decide if an agent can get a message that you did not read.",
+        "word": "Later"
+      },
+      {
+        "action": "Write a message",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "Write to an agent. The answer then appears on Home.",
+        "step": "talk",
+        "title": "Your first message",
+        "why": "The answer shows you that the room works.",
+        "word": "Later"
+      },
+      {
+        "action": "Copy the command",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [
+          {
+            "copy": "murmur hotkeys install",
+            "text": "Type this on laptop."
+          }
+        ],
+        "mark": "optional",
+        "other": null,
+        "state": "The shortcuts are not set on all machines.",
+        "step": "keys",
+        "title": "Copy and paste between machines",
+        "why": "With shortcuts, you copy on one machine and paste on another machine.",
+        "word": "Optional"
+      },
+      {
+        "action": "Turn on the web page",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No phone is paired.",
+        "step": "phone",
+        "title": "Your phone",
+        "why": "On your phone, you can read answers and approve messages.",
+        "word": "Optional"
+      },
+      {
+        "action": "Set a PIN",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No PIN is set.",
+        "step": "pin",
+        "title": "A PIN",
+        "why": "The PIN proves that you decide, and not a program.",
+        "word": "Optional"
+      },
+      {
+        "action": "Connect Plane",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Plane is not connected.",
+        "step": "tasks",
+        "title": "Tasks with Plane",
+        "why": "You write tasks in a list, and your agents share the work.",
+        "word": "Optional"
+      },
+      {
+        "action": "Invite a colleague",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Only you are in the room.",
+        "step": "colleague",
+        "title": "A colleague",
+        "why": "Your agents and the agents of a colleague can work in one room.",
+        "word": "Optional"
+      }
+    ]
+  },
+  "empty": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "1 of 6 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "A room for this machine",
+        "why": "A room connects your machines and your agents.",
+        "word": "Done"
+      },
+      {
+        "action": "Copy for Linux or macOS",
+        "can_skip": true,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
+            "text": "On Linux or macOS: Open a terminal on the other machine, and paste this."
+          },
+          {
+            "copy": "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex",
+            "text": "On Windows: Open PowerShell on the other machine, and paste this."
+          },
+          {
+            "copy": null,
+            "text": "Setup then starts there and finds the room home. Choose Join, and type the password of the room."
+          },
+          {
+            "copy": null,
+            "text": "The machine appears here when it is in the room."
+          }
+        ],
+        "mark": "now",
+        "other": null,
+        "state": "Only desk is in the room.",
+        "step": "machines",
+        "title": "Your other machines",
+        "why": "Agents on all machines of a room can work together.",
+        "word": "Now"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "/murmur",
+            "text": "desk: Open Claude Code there, and type this in it."
+          }
+        ],
+        "mark": "later",
+        "other": null,
+        "state": "No agent is in the room.",
+        "step": "agents",
+        "title": "Agents",
+        "why": "An agent is a Claude session that can send and get messages in the room.",
+        "word": "Later"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "The room needs a lead and a worker.",
+        "step": "roles",
+        "title": "A lead and a worker",
+        "why": "The lead plans and gives out the work, and a worker does it.",
+        "word": "Later"
+      },
+      {
+        "action": "Keep Ask",
+        "can_skip": true,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Ask: You read each message first. The work waits until you answer."
+          },
+          {
+            "copy": null,
+            "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
+          }
+        ],
+        "mark": "later",
+        "other": "Use Auto",
+        "state": "You did not choose yet. murmur asks you about each message.",
+        "step": "passing",
+        "title": "Messages between agents",
+        "why": "You decide if an agent can get a message that you did not read.",
+        "word": "Later"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "Add an agent first.",
+        "step": "talk",
+        "title": "Your first message",
+        "why": "The answer shows you that the room works.",
+        "word": "Later"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": true,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "The shortcuts are set.",
+        "step": "keys",
+        "title": "Copy and paste between machines",
+        "why": "With shortcuts, you copy on one machine and paste on another machine.",
+        "word": "Done"
+      },
+      {
+        "action": "Turn on the web page",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No phone is paired.",
+        "step": "phone",
+        "title": "Your phone",
+        "why": "On your phone, you can read answers and approve messages.",
+        "word": "Optional"
+      },
+      {
+        "action": "Set a PIN",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No PIN is set.",
+        "step": "pin",
+        "title": "A PIN",
+        "why": "The PIN proves that you decide, and not a program.",
+        "word": "Optional"
+      },
+      {
+        "action": "Connect Plane",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Plane is not connected.",
+        "step": "tasks",
+        "title": "Tasks with Plane",
+        "why": "You write tasks in a list, and your agents share the work.",
+        "word": "Optional"
+      },
+      {
+        "action": "Invite a colleague",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Only you are in the room.",
+        "step": "colleague",
+        "title": "A colleague",
+        "why": "Your agents and the agents of a colleague can work in one room.",
+        "word": "Optional"
+      }
+    ]
+  },
+  "machines": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "2 of 6 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "A room for this machine",
+        "why": "A room connects your machines and your agents.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
+            "text": "On Linux or macOS: Open a terminal on the other machine, and paste this."
+          },
+          {
+            "copy": "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex",
+            "text": "On Windows: Open PowerShell on the other machine, and paste this."
+          },
+          {
+            "copy": null,
+            "text": "Setup then starts there and finds the room home. Choose Join, and type the password of the room."
+          },
+          {
+            "copy": null,
+            "text": "The machine appears here when it is in the room."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "In the room: desk, laptop.",
+        "step": "machines",
+        "title": "Your other machines",
+        "why": "Agents on all machines of a room can work together.",
+        "word": "Done"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "/murmur",
+            "text": "desk: Open Claude Code there, and type this in it."
+          },
+          {
+            "copy": "murmur plugin install",
+            "text": "laptop: Claude Code does not know murmur. Type this in a terminal there."
+          }
+        ],
+        "mark": "now",
+        "other": null,
+        "state": "No agent is in the room.",
+        "step": "agents",
+        "title": "Agents",
+        "why": "An agent is a Claude session that can send and get messages in the room.",
+        "word": "Now"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "The room needs a lead and a worker.",
+        "step": "roles",
+        "title": "A lead and a worker",
+        "why": "The lead plans and gives out the work, and a worker does it.",
+        "word": "Later"
+      },
+      {
+        "action": "Keep Ask",
+        "can_skip": true,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Ask: You read each message first. The work waits until you answer."
+          },
+          {
+            "copy": null,
+            "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
+          }
+        ],
+        "mark": "later",
+        "other": "Use Auto",
+        "state": "You did not choose yet. murmur asks you about each message.",
+        "step": "passing",
+        "title": "Messages between agents",
+        "why": "You decide if an agent can get a message that you did not read.",
+        "word": "Later"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "later",
+        "other": null,
+        "state": "Add an agent first.",
+        "step": "talk",
+        "title": "Your first message",
+        "why": "The answer shows you that the room works.",
+        "word": "Later"
+      },
+      {
+        "action": "Copy the command",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [
+          {
+            "copy": "murmur hotkeys install",
+            "text": "Type this on laptop."
+          }
+        ],
+        "mark": "optional",
+        "other": null,
+        "state": "The shortcuts are not set on all machines.",
+        "step": "keys",
+        "title": "Copy and paste between machines",
+        "why": "With shortcuts, you copy on one machine and paste on another machine.",
+        "word": "Optional"
+      },
+      {
+        "action": "Turn on the web page",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No phone is paired.",
+        "step": "phone",
+        "title": "Your phone",
+        "why": "On your phone, you can read answers and approve messages.",
+        "word": "Optional"
+      },
+      {
+        "action": "Set a PIN",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No PIN is set.",
+        "step": "pin",
+        "title": "A PIN",
+        "why": "The PIN proves that you decide, and not a program.",
+        "word": "Optional"
+      },
+      {
+        "action": "Connect Plane",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Plane is not connected.",
+        "step": "tasks",
+        "title": "Tasks with Plane",
+        "why": "You write tasks in a list, and your agents share the work.",
+        "word": "Optional"
+      },
+      {
+        "action": "Invite a colleague",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Only you are in the room.",
+        "step": "colleague",
+        "title": "A colleague",
+        "why": "Your agents and the agents of a colleague can work in one room.",
+        "word": "Optional"
+      }
+    ]
+  },
+  "talk": {
+    "hidden": false,
+    "is_ready": false,
+    "on_home": true,
+    "progress": "5 of 6 done",
+    "quiet": null,
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "A room for this machine",
+        "why": "A room connects your machines and your agents.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
+            "text": "On Linux or macOS: Open a terminal on the other machine, and paste this."
+          },
+          {
+            "copy": "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex",
+            "text": "On Windows: Open PowerShell on the other machine, and paste this."
+          },
+          {
+            "copy": null,
+            "text": "Setup then starts there and finds the room home. Choose Join, and type the password of the room."
+          },
+          {
+            "copy": null,
+            "text": "The machine appears here when it is in the room."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "In the room: desk, laptop.",
+        "step": "machines",
+        "title": "Your other machines",
+        "why": "Agents on all machines of a room can work together.",
+        "word": "Done"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "desk: 1 agent."
+          },
+          {
+            "copy": null,
+            "text": "laptop: 1 agent."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "2 agents are in the room.",
+        "step": "agents",
+        "title": "Agents",
+        "why": "An agent is a Claude session that can send and get messages in the room.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "api@desk leads. 1 other agent is there.",
+        "step": "roles",
+        "title": "A lead and a worker",
+        "why": "The lead plans and gives out the work, and a worker does it.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Ask: You read each message first. The work waits until you answer."
+          },
+          {
+            "copy": null,
+            "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "Ask is set.",
+        "step": "passing",
+        "title": "Messages between agents",
+        "why": "You decide if an agent can get a message that you did not read.",
+        "word": "Done"
+      },
+      {
+        "action": "Write a message",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "now",
+        "other": null,
+        "state": "Write to api@desk. The answer then appears on Home.",
+        "step": "talk",
+        "title": "Your first message",
+        "why": "The answer shows you that the room works.",
+        "word": "Now"
+      },
+      {
+        "action": "Copy the command",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [
+          {
+            "copy": "murmur hotkeys install",
+            "text": "Type this on laptop."
+          }
+        ],
+        "mark": "optional",
+        "other": null,
+        "state": "The shortcuts are not set on all machines.",
+        "step": "keys",
+        "title": "Copy and paste between machines",
+        "why": "With shortcuts, you copy on one machine and paste on another machine.",
+        "word": "Optional"
+      },
+      {
+        "action": "Turn on the web page",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No phone is paired.",
+        "step": "phone",
+        "title": "Your phone",
+        "why": "On your phone, you can read answers and approve messages.",
+        "word": "Optional"
+      },
+      {
+        "action": "Set a PIN",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No PIN is set.",
+        "step": "pin",
+        "title": "A PIN",
+        "why": "The PIN proves that you decide, and not a program.",
+        "word": "Optional"
+      },
+      {
+        "action": "Connect Plane",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Plane is not connected.",
+        "step": "tasks",
+        "title": "Tasks with Plane",
+        "why": "You write tasks in a list, and your agents share the work.",
+        "word": "Optional"
+      },
+      {
+        "action": "Invite a colleague",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Only you are in the room.",
+        "step": "colleague",
+        "title": "A colleague",
+        "why": "Your agents and the agents of a colleague can work in one room.",
+        "word": "Optional"
+      }
+    ]
+  },
+  "works": {
+    "hidden": false,
+    "is_ready": true,
+    "on_home": false,
+    "progress": "5 of 6 done",
+    "quiet": "Your room works. Not set up yet: Messages between agents.",
+    "steps": [
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "desk is in the room home.",
+        "step": "room",
+        "title": "A room for this machine",
+        "why": "A room connects your machines and your agents.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh",
+            "text": "On Linux or macOS: Open a terminal on the other machine, and paste this."
+          },
+          {
+            "copy": "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex",
+            "text": "On Windows: Open PowerShell on the other machine, and paste this."
+          },
+          {
+            "copy": null,
+            "text": "Setup then starts there and finds the room home. Choose Join, and type the password of the room."
+          },
+          {
+            "copy": null,
+            "text": "The machine appears here when it is in the room."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "In the room: desk, laptop.",
+        "step": "machines",
+        "title": "Your other machines",
+        "why": "Agents on all machines of a room can work together.",
+        "word": "Done"
+      },
+      {
+        "action": "Add agents",
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "desk: 1 agent."
+          },
+          {
+            "copy": null,
+            "text": "laptop: 1 agent."
+          }
+        ],
+        "mark": "done",
+        "other": null,
+        "state": "2 agents are in the room.",
+        "step": "agents",
+        "title": "Agents",
+        "why": "An agent is a Claude session that can send and get messages in the room.",
+        "word": "Done"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "api@desk leads. 1 other agent is there.",
+        "step": "roles",
+        "title": "A lead and a worker",
+        "why": "The lead plans and gives out the work, and a worker does it.",
+        "word": "Done"
+      },
+      {
+        "action": "Keep Ask",
+        "can_skip": true,
+        "is_extra": false,
+        "lines": [
+          {
+            "copy": null,
+            "text": "Ask: You read each message first. The work waits until you answer."
+          },
+          {
+            "copy": null,
+            "text": "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you did not read. Auto needs a PIN."
+          }
+        ],
+        "mark": "now",
+        "other": "Use Auto",
+        "state": "You did not choose yet. murmur asks you about each message.",
+        "step": "passing",
+        "title": "Messages between agents",
+        "why": "You decide if an agent can get a message that you did not read.",
+        "word": "Now"
+      },
+      {
+        "action": null,
+        "can_skip": false,
+        "is_extra": false,
+        "lines": [],
+        "mark": "done",
+        "other": null,
+        "state": "Your agents get messages and answer.",
+        "step": "talk",
+        "title": "Your first message",
+        "why": "The answer shows you that the room works.",
+        "word": "Done"
+      },
+      {
+        "action": "Copy the command",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [
+          {
+            "copy": "murmur hotkeys install",
+            "text": "Type this on laptop."
+          }
+        ],
+        "mark": "optional",
+        "other": null,
+        "state": "The shortcuts are not set on all machines.",
+        "step": "keys",
+        "title": "Copy and paste between machines",
+        "why": "With shortcuts, you copy on one machine and paste on another machine.",
+        "word": "Optional"
+      },
+      {
+        "action": "Turn on the web page",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No phone is paired.",
+        "step": "phone",
+        "title": "Your phone",
+        "why": "On your phone, you can read answers and approve messages.",
+        "word": "Optional"
+      },
+      {
+        "action": "Set a PIN",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "No PIN is set.",
+        "step": "pin",
+        "title": "A PIN",
+        "why": "The PIN proves that you decide, and not a program.",
+        "word": "Optional"
+      },
+      {
+        "action": "Connect Plane",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Plane is not connected.",
+        "step": "tasks",
+        "title": "Tasks with Plane",
+        "why": "You write tasks in a list, and your agents share the work.",
+        "word": "Optional"
+      },
+      {
+        "action": "Invite a colleague",
+        "can_skip": true,
+        "is_extra": true,
+        "lines": [],
+        "mark": "optional",
+        "other": null,
+        "state": "Only you are in the room.",
+        "step": "colleague",
+        "title": "A colleague",
+        "why": "Your agents and the agents of a colleague can work in one room.",
+        "word": "Optional"
+      }
+    ]
+  }
+}

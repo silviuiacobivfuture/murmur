@@ -20,6 +20,10 @@ murmur installs only signed releases. If the new version does not start, the old
 itself. After an update, start new Claude sessions, because Claude keeps the old plugin while it
 runs.
 
+An update also brings the keys and the Claude Code plugin in order, on every machine. `murmur
+update` shows one line for each, and says how many Claude sessions you must start again. If the
+keys fail, `murmur doctor` on that machine says why.
+
 If a machine is away, it updates when it is back. On a machine with 0.1.0, you must type
 `murmur update` once by hand.
 
@@ -67,6 +71,9 @@ machine of another Human.
 murmur machines list
 murmur machines rename laptop travel
 murmur machines remove travel
+murmur machines show laptop
+murmur machines disk laptop
+murmur machines warnings laptop
 ```
 
 - `list` shows the machines in the room. `murmur machines` alone shows the same.
@@ -74,6 +81,67 @@ murmur machines remove travel
   then `web@travel`.
 - `remove` takes a machine out of the room permanently. It keeps what it already received. To come
   back, it must join again.
+- `show`, `disk` and `warnings` tell you how a machine is. The next parts explain them. Without a
+  name, they are about the machine where you type.
+
+### What a machine is and how busy it is
+
+```
+murmur machines show
+murmur machines show laptop --live
+murmur machines show laptop --json
+```
+
+You see the model, the system, the processor, the memory, the disks, the heat and the battery. You
+also see the largest programs, and how much each agent uses. `--live` shows it again every
+2 seconds, until you press Ctrl+C.
+
+- Swap has the name that the system uses: swap or zram on Linux, swap on a Mac, page file on
+  Windows.
+- "Not available" is always followed by the reason. murmur never shows a guess. For example, most
+  Windows machines tell their heat only to an administrator.
+- murmur measures often only while somebody looks. At other times it looks once a minute, for the
+  history of the last 24 hours. The history starts again when murmur starts again.
+- Only you can see this. For the programs of another machine, the room needs a PIN.
+
+### What fills a disk
+
+```
+murmur machines disk
+murmur machines disk laptop
+murmur machines disk laptop /home --again
+murmur machines disk laptop --stop
+```
+
+The first command scans the disk with your files. This can take some minutes. murmur reads names
+and sizes, and never what is in a file. **It deletes nothing.** The next time you see the earlier
+result, with its time. `--again` scans again. `--stop` stops the scan that runs.
+
+- The sizes are what the files take on the disk. On Windows, they are the lengths of the files.
+- "Things that you may know" are, for example, build results, caches and models. They can be in
+  many folders, and are part of the sizes above.
+- "Not found by murmur" is the space that is used, but that no file explains. It is in folders that
+  murmur cannot read, in snapshots, or used by the system.
+- murmur leaves out network drives and other disks. Scan each disk by itself.
+- To scan another machine, the room needs a PIN, because names of files can say much about you.
+- A Mac can ask on its screen if murmur may read some folders. You can say no.
+
+### When a machine warns you
+
+```
+murmur machines warnings
+murmur machines warnings laptop --disk 5% --memory off
+murmur machines warnings --heat off
+```
+
+A machine warns you when:
+
+- less than 10% of a disk is free, and also less than 50 GB
+- a part is as hot as its maker allows, for 3 minutes
+- less than 5% of the memory is free, for 3 minutes
+
+You get one notice for each case. The next one comes only after it was better in between. Each
+machine has its own limits.
 
 ## Storage
 
@@ -111,6 +179,7 @@ machine has its own settings.
 |---|---|---|
 | `notifications` | `simple`, `buttons`, `off` | How murmur tells you that something waits. The default is `simple` |
 | `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
+| `terminal` | `auto`, or a program such as `kitty` | Which terminal opens for a new agent. The default is `auto`: murmur finds one |
 | `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
 | `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
 
@@ -118,6 +187,7 @@ machine has its own settings.
 murmur config
 murmur config set notifications buttons
 murmur config set cursor files
+murmur config set terminal kitty
 murmur config set update-check off
 murmur config set fast-sending on
 ```

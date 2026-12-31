@@ -1,6 +1,6 @@
 //! The rooms of a machine, and the Humans in one of them, for display.
 
-use murmur_core::Label;
+use murmur_core::{Address, Label, Policy};
 use serde::{Deserialize, Serialize};
 
 /// One of the rooms that a machine is in.
@@ -31,6 +31,20 @@ pub struct RoomInfo {
     /// sees to that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_ready: Option<bool>,
+    /// How it works, in short. `None` from a daemon with 0.6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<RoomBrief>,
+}
+
+/// What a list of rooms says about each of them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomBrief {
+    pub lead: Option<Address>,
+    /// Between its agents. `None` if each agent's own setting counts.
+    pub approval: Option<Policy>,
+    pub tasks: bool,
+    /// The net the room belongs to.
+    pub net: Option<Label>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

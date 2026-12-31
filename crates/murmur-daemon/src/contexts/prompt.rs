@@ -1,8 +1,12 @@
-//! The texts in the system prompt of a lead that murmur starts. Claude Code reads them
-//! from a file, since anybody on this machine can read the arguments of a program.
+//! The texts in the system prompt of each Claude that murmur starts, to lead or not. Claude
+//! Code reads them from a file, since anybody on this machine can read the arguments of a
+//! program.
 //!
-//! It keeps the system prompt of a session for good. So the Claude also gets the marks
-//! of the texts that are in it, and its hook tells only what changed since.
+//! A session keeps the system prompt with which it began, also when it is resumed, and then
+//! takes no other one. So murmur remembers the marks of the texts that are in it. The hook
+//! of the Claude gets them each time, and tells only what is different now.
+//!
+//! The text for one agent is not in the file: a new one has no name yet. Its hook tells it.
 
 use std::path::PathBuf;
 
@@ -10,21 +14,22 @@ use murmur_proto::{CONTEXT_BUDGET, ContextPart};
 
 use crate::{DaemonError, hub::Hub, profile::PROMPT};
 
+#[derive(Default)]
 pub(crate) struct Prompt {
-    pub(crate) file: PathBuf,
-    /// For `CONTEXT_MARKS`.
+    /// Only for a new session.
+    pub(crate) file: Option<PathBuf>,
+    /// For `CONTEXT_MARKS`. Empty if there are none.
     pub(crate) marks: String,
 }
 
-/// `None` if nobody wrote a text. That for one agent is not in it, since the new one has
-/// no name yet.
-pub(crate) fn write(hub: &Hub) -> Result<Option<Prompt>, DaemonError> {
+/// For a new session.
+pub(crate) fn write(hub: &Hub) -> Result<Prompt, DaemonError> {
     let read = hub.with(|active| {
         let room = active.room_name();
         Ok::<_, DaemonError>(active.engine.context_for_all(room, CONTEXT_BUDGET))
     })?;
     if read.parts.is_empty() {
-        return Ok(None);
+        return Ok(Prompt::default());
     }
     let texts: String = read.parts.iter().map(|part| part.text.as_str()).collect();
     hub.profile
@@ -32,8 +37,8 @@ pub(crate) fn write(hub: &Hub) -> Result<Option<Prompt>, DaemonError> {
     // One that was cut is told again by the hook, which has more room for it then.
     let whole = read.parts.iter().filter(|part| !part.cut);
     let marks: Vec<_> = whole.map(ContextPart::named_mark).collect();
-    Ok(Some(Prompt {
-        file: hub.profile.path(PROMPT),
+    Ok(Prompt {
+        file: Some(hub.profile.path(PROMPT)),
         marks: marks.join(";"),
-    }))
+    })
 }

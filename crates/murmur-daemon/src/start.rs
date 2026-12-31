@@ -1,17 +1,27 @@
-//! Notices that the lead is gone, and starts a new one if the Human
-//! wants that. `watch` tells how the present one is doing, `claude` runs Claude
-//! Code, `known` remembers which ones murmur started, `begin` starts one, and
-//! `asleep` wakes them.
+//! Starts agents on this machine, and notices that the lead is gone.
+//!
+//! `asks` takes what screens and other machines want, `places` says in which folders
+//! agents may start, and `begin` starts one: with a window, which `desk` opens, or in
+//! the background. `claude` runs Claude Code. `joined` makes the new one an agent, or
+//! the lead. `known` remembers which ones murmur started, `asleep` wakes them, and
+//! `watch` tells how the present lead is doing.
 
+mod asks;
 mod asleep;
 mod begin;
 mod claude;
+mod consent;
+mod desk;
+mod joined;
 mod known;
 mod open;
+mod options;
+mod places;
 mod run;
 mod state;
 pub(crate) mod summary;
 mod watch;
+mod wishes;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -20,18 +30,21 @@ use murmur_engine::{Engine, EngineError};
 use murmur_proto::{AgentStatus, EntryId, Order, Start};
 use tokio::time::{Instant, sleep_until};
 
-pub use self::claude::{FindClaude, Starter};
+pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
 pub(crate) use self::{
-    asleep::{hook_ended, wake},
-    begin::{handover, require_pin},
+    asks::{answer, handle},
+    asleep::hook_ended,
+    begin::require_pin,
+    joined::handover,
     open::{Open, claude_with, open_ones},
     run::{run_with, run_within},
     state::State,
     watch::leading,
 };
 use self::{
-    begin::{begin, check},
-    state::Wanted,
+    begin::{begin_wanted, check},
+    known::Place,
+    state::{Wanted, What},
 };
 use crate::{
     DaemonError, RoleError,
@@ -56,7 +69,7 @@ pub(crate) async fn run(house: Arc<House>) {
         changes.borrow_and_update();
         let wanted = std::mem::take(&mut *lock(&fleet.starts.wanted));
         for wanted in wanted {
-            begin(&house, &wanted);
+            begin_wanted(&house, wanted);
         }
         let folders_due = Instant::now() >= next_folders;
         if folders_due {
@@ -133,11 +146,16 @@ pub(crate) fn check_start(
     let wanted = Wanted {
         machine: hub.key.id(),
         folder,
-        replaces,
+        what: What::Lead {
+            replaces,
+            model: None,
+        },
+        window: false,
     };
     // The Human is here to hear of it.
     check(house, hub, &wanted)?;
-    if hub.fleet.starts.is_running() {
+    places::usable(house, hub, wanted.folder.as_deref(), false)?;
+    if hub.fleet.starts.is_lead_starting() {
         return Err(RoleError::Running.into());
     }
     Ok(Found::Here(wanted))
@@ -179,7 +197,11 @@ pub(crate) fn ordered(
             Wanted {
                 machine,
                 folder,
-                replaces,
+                what: What::Lead {
+                    replaces,
+                    model: None,
+                },
+                window: false,
             },
         );
     }
@@ -273,17 +295,30 @@ fn note_folders(house: &House, hub: &Hub) {
     }
 }
 
-/// Whether murmur started this Claude as a lead, so that it has no
-/// terminal where the Human could allow a tool.
+/// Whether murmur started this Claude without a terminal, so that nobody can allow a
+/// tool there, and Claude Code may put it to sleep.
+pub(crate) fn is_in_background(hub: &Hub, claude_session: &str) -> bool {
+    place_of(hub, claude_session) == Some(Place::Background)
+}
+
+/// Whether murmur started this Claude. The Human may be anywhere, so what it asks
+/// shows in murmur as well.
 pub(crate) fn is_started(hub: &Hub, claude_session: &str) -> bool {
-    let known = hub.with(|active| Ok::<_, DaemonError>(known::all(&active.engine)));
-    let known = known.unwrap_or_default();
-    known.iter().any(|one| one.claude_session == claude_session)
+    place_of(hub, claude_session).is_some()
+}
+
+fn place_of(hub: &Hub, session: &str) -> Option<Place> {
+    let place = hub.with(|active| Ok::<_, DaemonError>(known::place_of(&active.engine, session)));
+    place.ok().flatten()
 }
 
 /// Those that ended and that murmur can start again, by their Claude session.
 pub(crate) fn ended_here(engine: &Engine) -> Vec<String> {
-    let known = known::all(engine).into_iter().filter(|one| one.ended);
+    let ended = known::all(engine, Place::Background).into_iter();
+    // A window can go without a word.
+    let known = ended
+        .filter(|one| one.ended)
+        .chain(known::all(engine, Place::Window));
     let agents = engine.agents();
     let is_off = |session: &str| {
         let name = engine.agents_where(|id| id == session);
@@ -296,12 +331,38 @@ pub(crate) fn ended_here(engine: &Engine) -> Vec<String> {
         .collect()
 }
 
+/// The Human wants one back that ended, where it was.
+pub(crate) fn wake(hub: &Hub, claude_session: String) {
+    if place_of(hub, &claude_session) != Some(Place::Window) {
+        return asleep::wake(hub, claude_session);
+    }
+    let found = hub.with(|active| {
+        let mut names = active.engine.agents_where(|id| id == claude_session);
+        let mut known = known::all(&active.engine, Place::Window).into_iter();
+        let one = known.find(|one| one.claude_session == claude_session);
+        Ok::<_, DaemonError>(names.pop().zip(one))
+    });
+    if let Ok(Some((name, one))) = found {
+        let wanted = Wanted {
+            machine: hub.key.id(),
+            folder: Some(one.folder),
+            what: What::Again {
+                claude_session,
+                name,
+            },
+            window: true,
+        };
+        want(hub, wanted);
+    }
+}
+
 /// A Claude said that it ends.
 pub(crate) fn ended(hub: &Hub, claude_session: &str) {
-    let ended = hub.with(|active| known::set_ended(&active.engine, claude_session, true));
-    match ended {
-        Ok(true) => hub.changed(),
-        Ok(false) => {}
+    if !is_started(hub, claude_session) {
+        return;
+    }
+    match hub.with(|active| known::set_ended(&active.engine, claude_session, true)) {
+        Ok(()) => hub.changed(),
         Err(error) => hub.problem(&error),
     }
 }

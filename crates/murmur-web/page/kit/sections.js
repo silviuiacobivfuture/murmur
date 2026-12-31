@@ -20,7 +20,23 @@ function partAt(name, ids) {
   return begun.at(-1) || ids[0];
 }
 
+// Parts that were opened, although they are closed at first.
+const openedParts = new Set();
+const isOpenPart = (name, id, folded) => folded === undefined || openedParts.has(`${name} ${id}`);
+
+function turnPart(name, id) {
+  const key = `${name} ${id}`;
+  if (!openedParts.delete(key)) openedParts.add(key);
+  draw();
+}
+
 function jumpTo(name, id) {
+  const fold = document.getElementById(`title-${id}`);
+  if (fold.getAttribute('aria-expanded') === 'false') {
+    openedParts.add(`${name} ${id}`);
+    jumpLater(name, id);
+    return;
+  }
   jumps.set(name, { id, top: null });
   const title = document.getElementById(`title-${id}`);
   document.getElementById(`part-${id}`).scrollIntoView({ block: 'start' });
@@ -50,8 +66,9 @@ function showJump(id) {
   document.getElementById(`jump-${id}`).scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
-// Each part is an id, an icon, a title and what makes its contents. The name of
-// the page is said to screen readers.
+// Each part is an id, an icon, a title and what makes its contents. One with a
+// fifth thing is closed at first, and says that meanwhile. The name of the page
+// is said to screen readers.
 function sections(name, title, parts) {
   const shown = parts.filter(Boolean);
   const ids = shown.map(([id]) => id);
@@ -68,7 +85,12 @@ function sections(name, title, parts) {
       draw();
       showJump(next);
     } },
-      h('div', { class: 'column' }, shown.map(([id, , label, make]) =>
-        h('section', { key: id, id: `part-${id}`, class: 'part', 'aria-labelledby': `title-${id}` },
-          h('h2', { id: `title-${id}`, class: 'heading', tabindex: '-1' }, label), make())))));
+      h('div', { class: 'column' }, shown.map(([id, , label, make, folded]) => {
+        const isOpen = isOpenPart(name, id, folded);
+        return h('section', { key: id, id: `part-${id}`, class: 'part', 'aria-labelledby': `title-${id}` },
+          folded === undefined ? h('h2', { id: `title-${id}`, class: 'heading', tabindex: '-1' }, label)
+            : row({ id: `title-${id}`, height: null, class: 'row card fold', 'aria-expanded': String(isOpen), name: `${label}: ${folded}` }, () => turnPart(name, id),
+              icon('CARET_RIGHT'), h('span', { class: 'line grow wraps' }, word(label, 'heading'), word(folded, 'small soft'))),
+          isOpen && make());
+      }))));
 }

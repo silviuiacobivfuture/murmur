@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, changes, files, machines, overview, questions, requests,
-    rooms, setup, tasks, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, questions,
+    requests, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -170,7 +170,9 @@ fn view(look: &Look, status: &Status) -> String {
     }
     text += "\n";
     text += &machines::view(look, status);
-    if status.machines.len() < 2 && status.problems.is_empty() {
+    if let Some(step) = guide::next(status) {
+        text += &look.hint(&format!("Next step: {step}. `murmur setup` leads you."));
+    } else if status.machines.len() < 2 && status.problems.is_empty() {
         text += &look.hint("Run `murmur setup` on another machine to connect it.");
     }
     text += "\n";

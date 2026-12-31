@@ -15,7 +15,7 @@ use serde::Serialize;
 use crate::{
     CliError,
     ask::{Ask, ControllingTerminal, Terminal},
-    check::Host,
+    check::{Host, Hotkeys},
     json,
     look::{Look, Tone},
     service::{Service, System, Tools},
@@ -65,6 +65,9 @@ pub struct Env {
     /// What texts are written in, with its arguments.
     pub editor: String,
     pub has_plugin: bool,
+    /// Looks at the hotkeys of this machine, which only the program knows. It is
+    /// told whether the daemon runs. `None` where there can be none.
+    pub hotkeys: fn(bool) -> Option<Hotkeys>,
     /// Starts the client with the rights to change networks, on Linux.
     pub sudo: PathBuf,
     /// The daemon's UDP port and folder.
@@ -123,6 +126,7 @@ impl Env {
             claude: "claude".into(),
             editor: crate::editor::program(),
             has_plugin: true,
+            hotkeys: |_| None,
             sudo: "sudo".into(),
             port: PORT,
             data: data_folder(),

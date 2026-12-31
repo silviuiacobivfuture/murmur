@@ -1,18 +1,34 @@
 //! One long page instead of tabs, with a button for each part that leads there.
 
 use eframe::egui::{
-    Align, Context, Id, Layout, Rect, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
+    Align, Context, Id, Layout, Rect, Response, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
     scroll_area::ScrollBarVisibility, vec2,
 };
 
-use super::{PADDING, Row, column, focus_ring, icon, row};
-use crate::theme::{self, Tone};
+use super::{CardRow, PADDING, Row, column, focus_ring, icon, row};
+use crate::{
+    icons,
+    theme::{self, Tone},
+};
 
 /// One part of the page. The id tells it from the others.
 pub struct Part<'a> {
     pub id: &'a str,
     pub glyph: &'a str,
     pub title: &'a str,
+    /// What it says while it is closed. `None` for a part that is always open.
+    pub folded: Option<String>,
+}
+
+impl Part<'_> {
+    fn is_open(&self, ui: &Ui, name: &str) -> bool {
+        self.folded.is_none() || ui.data(|data| data.get_temp(opened(name, self.id)) == Some(true))
+    }
+}
+
+/// Whether the Human opened a part that is closed at first.
+fn opened(name: &str, part: &str) -> Id {
+    Id::unique(("opened part", name, part))
 }
 
 /// How wide the buttons are beside the page.
@@ -166,9 +182,15 @@ fn page(
             if begins <= seen.top() + NEAR {
                 begun = index;
             }
-            title(ui, name, part, jump == Some(index), seen.height());
-            ui.push_id(part.id, |ui| contents(ui, part.id));
-            ui.add_space(NEAR);
+            let is_reached = jump == Some(index);
+            if is_reached && part.folded.is_some() {
+                ui.data_mut(|data| data.insert_temp(opened(name, part.id), true));
+            }
+            title(ui, name, part, is_reached, seen.height());
+            if part.is_open(ui, name) {
+                ui.push_id(part.id, |ui| contents(ui, part.id));
+                ui.add_space(NEAR);
+            }
         }
         let is_scrolled = top < seen.top() - 1.0;
         if is_scrolled && ui.cursor().top() + NEAR <= seen.bottom() + 2.0 {
@@ -184,15 +206,23 @@ fn page(
 /// The title of a part, which has the focus after a jump: the keyboard and a
 /// screen reader go on from there.
 fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32) {
-    let drawn = super::heading(ui, part.title);
     let id = Id::unique(("part", name, part.id));
-    let sense = Sense::focusable_noninteractive();
-    let response = ui.interact(drawn.rect, id, sense);
-    response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, part.title));
+    let response = match &part.folded {
+        Some(state) => fold(ui, (name, id), part, state),
+        None => {
+            let drawn = super::heading(ui, part.title);
+            let response = ui.interact(drawn.rect, id, Sense::focusable_noninteractive());
+            response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, part.title));
+            response
+        }
+    };
     if is_reached {
         response.request_focus();
-        let rect = Rect::from_min_size(drawn.rect.min, vec2(1.0, height));
+        let rect = Rect::from_min_size(response.rect.min, vec2(1.0, height));
         ui.scroll_to_rect(rect, Some(Align::TOP));
+    }
+    if part.folded.is_some() {
+        return;
     }
     let mut around = response;
     around.rect = around.rect.expand(4.0);
@@ -204,4 +234,30 @@ fn title(ui: &mut Ui, name: &str, part: &Part<'_>, is_reached: bool, height: f32
         focus_ring(ui, &around, 4);
         ui.set_clip_rect(clip);
     }
+}
+
+/// The title of a part that opens and closes, with how things are.
+fn fold(ui: &mut Ui, (name, id): (&str, Id), part: &Part<'_>, state: &str) -> Response {
+    let is_open = part.is_open(ui, name);
+    let verb = if is_open { "Close" } else { "Open" };
+    let line = CardRow {
+        id,
+        height: 24.0,
+        name: &format!("{verb} {}: {state}", part.title),
+        blocked: None,
+    };
+    let pressed = line.show(ui, |ui| {
+        let caret = if is_open {
+            icons::CARET_DOWN
+        } else {
+            icons::CARET_RIGHT
+        };
+        icon(ui, caret, theme::ICON, Tone::Plain);
+        super::heading(ui, part.title);
+        super::text(ui, state, theme::regular(theme::SMALL), Some(Tone::Plain));
+    });
+    if pressed.clicked() {
+        ui.data_mut(|data| data.insert_temp(opened(name, part.id), !is_open));
+    }
+    pressed
 }

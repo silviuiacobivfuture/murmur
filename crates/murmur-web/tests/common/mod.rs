@@ -6,11 +6,14 @@ pub mod board;
 pub mod cards;
 pub mod data;
 mod guard;
+pub mod guided;
 pub mod http;
 pub mod inbox;
+pub mod machines;
 pub mod managed;
 pub mod nets;
 pub mod people;
+mod phones;
 pub mod router;
 pub mod steering;
 pub mod twins;
@@ -27,7 +30,8 @@ use murmur_proto::{
     Activity, DefaultsAsk, Delivery, EntryId, Failure, Reply, Request, Scope, Secret, Sent, Status,
     Storage,
 };
-use murmur_web::{Book, Config, Phone, PhoneStore, Phones, Server};
+use murmur_web::{Book, Config, Https, Phones, Server};
+pub use phones::Memory;
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
@@ -182,6 +186,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
+        Request::Machine(_) => return machines::no_warnings(),
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());
@@ -309,7 +314,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 expires: data::now() + 300_000,
             };
         }
-        Request::SetPin { new, .. } => {
+        Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
             world.pin = new.as_ref().map(|pin| pin.0.clone());
         }
@@ -329,6 +334,11 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::AnswerDialog { .. } => cards::answer(request, status),
+        Request::Arrange(murmur_proto::ArrangeAsk::SetGuide { hidden, skipped }) => {
+            if let Some(guide) = &mut status.guide {
+                (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
+            }
+        }
         Request::MarkRead { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {
@@ -336,19 +346,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
     }
     Reply::Done
-}
-
-#[derive(Default, Clone)]
-pub struct Memory(pub Arc<Mutex<Vec<Phone>>>);
-
-impl PhoneStore for Memory {
-    fn load(&self) -> Result<Vec<Phone>, String> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    fn save(&self, phones: &[Phone]) -> Result<(), String> {
-        *self.0.lock().unwrap() = phones.to_vec();
-        Ok(())
-    }
 }
 
 /// A server on a free local port, with its own daemon and folder.
@@ -360,6 +357,7 @@ pub struct Setup {
     /// Host and port, as in the Host header.
     pub host: String,
     pub folder: tempfile::TempDir,
+    pub https: Https,
 }
 
 pub async fn setup(port: u16) -> Setup {
@@ -371,6 +369,7 @@ pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
     let folder = tempfile::tempdir().unwrap();
     let daemon = Daemon::start(folder.path().join("daemon.sock")).await;
     let store = Memory::default();
+    let https = Https::default();
     let phones = Phones::open(Box::new(store.clone())).unwrap();
     let config = Config {
         listen: ([127, 0, 0, 1], port).into(),
@@ -379,6 +378,7 @@ pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
         downloads: folder.path().join("downloads"),
         pass: Some(Secret(guard::PASS.into())),
         book,
+        https: https.clone(),
     };
     let server = Server::start(config, phones.clone()).await.unwrap();
     let host = server.url()[7..].trim_end_matches('/').to_owned();
@@ -389,5 +389,6 @@ pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
         store,
         host,
         folder,
+        https,
     }
 }

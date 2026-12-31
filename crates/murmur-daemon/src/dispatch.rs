@@ -1,17 +1,19 @@
 //! Requests about roles, dialogs, the inbox and the work of agents. The rest is
 //! in `requests`.
 
+use std::sync::Arc;
+
 use murmur_engine::EngineError;
-use murmur_proto::{Reply, Request};
+use murmur_proto::{AppAsk, Reply, Request};
 
 use crate::{
-    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, main_role, phones, start,
-    takeover, work,
+    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, machine, main_role, phones,
+    start, takeover, trust, upkeep, work,
 };
 
 pub(crate) async fn handle(
     house: &House,
-    hub: &Hub,
+    hub: &Arc<Hub>,
     request: Request,
     by: &By,
 ) -> Result<Reply, DaemonError> {
@@ -23,6 +25,7 @@ pub(crate) async fn handle(
         Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
         Request::WaitForLead => start::wait(hub)?,
         Request::AllowStart { allowed } => start::allow(house, hub, allowed)?,
+        Request::Start(ask) => return start::handle(house, hub, ask, by).await,
         // With the codes, whoever asks could get into every page.
         Request::PhonePasses { .. } if !is_page => return Err(DaemonError::Locked),
         Request::PhonePasses { phone, held } => {
@@ -43,8 +46,34 @@ pub(crate) async fn handle(
         } => work::remember(hub, &claude_session, &path)?,
         Request::Work(ask) => return Ok(Reply::Work(work::page(hub, ask).await?)),
         Request::Block(ask) => return Ok(Reply::Block(work::block(hub, ask).await?)),
+        Request::Machine(ask) => return machine::reply(hub, ask).await,
+        Request::App(AppAsk::Set { enabled }) => trust::set(house, hub, enabled)?,
+        Request::SetLimits { limits } => upkeep::set_limits(hub, limits)?,
+        Request::SetFileLimits { limits } => upkeep::set_file_limits(hub, limits)?,
         // `requests` names those that come here.
         _ => return Err(EngineError::Internal.into()),
     }
     Ok(Reply::Done)
+}
+
+/// The Claude instance that a request is about, if it is about one.
+pub(crate) fn instance(request: &Request) -> Option<&str> {
+    match request {
+        Request::EnableAgent { claude_session, .. }
+        | Request::DisableAgent { claude_session }
+        | Request::FindAgent { claude_session }
+        | Request::AgentOffline { claude_session }
+        | Request::AskUser { claude_session, .. }
+        | Request::Turn { claude_session, .. }
+        | Request::Subagent { claude_session, .. }
+        | Request::Launched { claude_session, .. }
+        | Request::Receive { claude_session }
+        | Request::Wait { claude_session }
+        | Request::Handover { claude_session, .. }
+        | Request::OpenDialog { claude_session, .. }
+        | Request::DialogDone { claude_session, .. }
+        | Request::Transcript { claude_session, .. } => Some(claude_session),
+        Request::Subagents(ask) => ask.claude_session(),
+        _ => None,
+    }
 }

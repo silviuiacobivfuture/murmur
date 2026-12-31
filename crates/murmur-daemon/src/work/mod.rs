@@ -4,13 +4,14 @@
 //! Nothing of a transcript may get into an error, an event or a log. A request
 //! names an agent and never a file.
 
+mod glance;
 mod input;
 mod lines;
 mod local;
 mod notes;
 mod open;
 mod parse;
-mod remote;
+pub(crate) mod remote;
 mod said;
 mod time;
 
@@ -33,6 +34,7 @@ use tokio::{
     time::{Instant, sleep},
 };
 
+pub(crate) use self::glance::follow;
 pub(crate) use self::remote::ask_machine;
 use self::{local::Reading, open::Found};
 use crate::{
@@ -40,6 +42,7 @@ use crate::{
     contexts::help,
     guard::stored_pin,
     hub::{Hub, is_removed},
+    machine,
     slots::{Slot, Slots},
 };
 
@@ -77,6 +80,11 @@ impl Default for State {
 }
 
 impl State {
+    /// A place for a machine that waits for something new.
+    pub(crate) fn waiting(&self, machine: MachineId) -> Option<Slot<MachineId>> {
+        self.waiting.take(machine)
+    }
+
     async fn reader(&self, machine: MachineId) -> Result<Slot<MachineId>, WorkError> {
         let end = Instant::now() + PLACE_PATIENCE;
         loop {
@@ -168,11 +176,18 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 }
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
-/// machines of this Human, and only if the room has a PIN or nothing is read here.
+/// machines of this Human. What an agent did or has needs a room with a PIN.
 pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
-    let parsed = serde_json::from_str::<PeerWork>(ask).ok();
-    let reads = parsed.as_ref().is_none_or(PeerWork::reads);
+    let may = may_ask(hub, peer.id);
+    if may == Err(WorkRefusal::Unknown) {
+        return WorkAnswer::Refused(WorkRefusal::Unknown);
+    }
+    let ask = serde_json::from_str::<PeerWork>(ask);
+    if let Ok(PeerWork::Machine(topic)) = ask {
+        return machine::answer(hub, peer, topic).await;
+    }
+    let reads = ask.as_ref().map_or(true, PeerWork::reads);
     let allowed = || match may_ask(hub, peer.id) {
         Err(WorkRefusal::PinNeeded) if !reads => Ok(()),
         allowed => allowed,
@@ -180,7 +195,7 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     if let Err(refusal) = allowed() {
         return WorkAnswer::Refused(refusal);
     }
-    let Some(ask) = parsed else {
+    let Ok(ask) = ask else {
         return WorkAnswer::Refused(WorkRefusal::Unknown);
     };
     let read = tokio::select! {
@@ -206,7 +221,7 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
 
 /// Whether a machine may read here. Only one of this Human is told about the
 /// PIN.
-fn may_ask(hub: &Hub, machine: MachineId) -> Result<(), WorkRefusal> {
+pub(crate) fn may_ask(hub: &Hub, machine: MachineId) -> Result<(), WorkRefusal> {
     let checked = hub.with(|active| {
         let engine = &active.engine;
         if machine == engine.id() {
@@ -257,6 +272,8 @@ async fn read_here(
             hub.fleet.helps.stop(id);
             Ok(PeerWorkReply::Stopped)
         }
+        // `answer` gives it to `machine`, and `reply` is only about agents.
+        PeerWork::Machine(_) => Err(EngineError::Internal.into()),
     }
 }
 

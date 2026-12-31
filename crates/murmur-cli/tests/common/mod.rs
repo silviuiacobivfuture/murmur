@@ -174,6 +174,7 @@ impl World {
             claude: "claude".into(),
             editor: "false".into(),
             has_plugin: true,
+            hotkeys: |_| None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(3),

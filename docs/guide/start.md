@@ -76,8 +76,8 @@ For a new room, do these steps:
 3. **Keep the password in a safe place.** murmur cannot show it again.
 4. **Choose if you want a PIN.** Say no for now, unless your agents run commands without
    asking you.
-5. **Choose the Claude Code sessions** of this machine that work in the room, and which one
-   leads.
+
+Setup then shows the list "Set up your room" and leads you through it. See step 4.
 
 Good to know:
 
@@ -93,8 +93,8 @@ Good to know:
 ## 3. Join from the second machine
 
 1. Install murmur there in the same way. Setup finds the room by itself.
-2. Type the password of the room.
-3. Type `murmur`, or `murmur status`, to see how things are.
+2. Choose Join, and type the password of the room.
+3. Look at the first machine. The new machine appears there by itself.
 
 If setup finds no room, it says which computers did not answer. It then offers the same
 choices as above. Without setup, use `murmur join`, and `--through desk` to name a machine
@@ -126,7 +126,36 @@ something with Enter. You can answer what waits. Press `q` to leave.
 If you forgot what a word means, run `murmur concepts`. It explains the words with your own
 names.
 
-## 4. Add your first agent
+## 4. Follow the list "Set up your room"
+
+A new room needs a few more things before it works. murmur shows them as a list, with the
+same words in the terminal, in the window and on the page:
+
+1. **A room for this machine.**
+2. **Your other machines.** You copy one command, and paste it on the other machine. murmur
+   notices by itself when the machine is in the room.
+3. **Agents.** For each machine, the list says what is missing: Claude Code, its plugin, or
+   an agent. A room needs two agents or more.
+4. **A lead and a worker.**
+5. **Messages between agents.** You choose Ask or Auto. With Ask, you read each message
+   first, and the work waits for you. With Auto, messages arrive immediately, and agents can
+   start work that you did not read. Auto needs a PIN.
+6. **Your first message.** This step is done when an agent answers.
+
+Below them are things that you can add: shortcuts to copy and paste, your phone, a PIN,
+tasks with Plane, and a colleague.
+
+- **The list looks at the real state.** If you do a step in another way, it is done too.
+- **To leave out a step,** press "Skip". Steps 1, 3, 4 and 6 cannot be skipped, because a
+  room does not work without them.
+- **In the window and on the page,** the list is on Home until the room works.
+- **To hide it,** press "Hide". To open it again, press "Open the list" under Settings.
+- **In a terminal,** run `murmur setup` again at any time. It continues with the next step.
+  `murmur status` names that step in one line.
+
+You can also do the steps without the list. The next two parts say how.
+
+## 5. Add your first agent
 
 Agents do not appear by themselves. On each machine where an agent works:
 
@@ -140,11 +169,14 @@ Agents do not appear by themselves. On each machine where an agent works:
 If Claude does not know /murmur, run `murmur plugin install` on that machine. Then start
 Claude Code again.
 
+You can also let murmur start Claude, on any of your machines. See "Start an agent on any
+machine" in `murmur docs agents`.
+
 This Claude session is now an agent. If the machine is called desk, its address is
 `api@desk`. Without a name, the agent gets the name of the Claude session. Do the same on
 the other machine, for example with `/murmur review`.
 
-## 5. Say something
+## 6. Say something
 
 Use any terminal on any of your machines:
 

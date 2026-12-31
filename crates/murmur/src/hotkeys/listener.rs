@@ -31,6 +31,9 @@ pub(super) struct State {
     pub(super) failure: Option<Failure>,
     /// What the desktop calls the keys, if it chose others.
     pub(super) keys: Vec<(Action, String)>,
+    /// Of the second set, those that another program has.
+    #[serde(default)]
+    pub(super) missing: Vec<Action>,
 }
 
 fn state_file() -> PathBuf {
@@ -119,10 +122,11 @@ pub(crate) async fn run(_: ArgMatches) -> Outcome {
         let arguments: Vec<_> = action.arguments().split(' ').collect();
         companion::again(&arguments);
     };
-    let ready = |keys| {
+    let ready = |keys, missing| {
         let state = State {
             failure: None,
             keys,
+            missing,
         };
         state.write();
     };
@@ -137,11 +141,15 @@ pub(crate) async fn run(_: ArgMatches) -> Outcome {
                 std::process::exit(exit::OK.into());
             });
             super::entry::write();
-            murmur_desktop::hotkeys::portal::listen(&settings.hotkeys, ready, pressed)
+            murmur_desktop::hotkeys::portal::listen(
+                &settings.hotkeys,
+                |keys| ready(keys, Vec::new()),
+                pressed,
+            )
         }
         _ => native::listen(
             &settings.hotkeys,
-            || ready(Vec::new()),
+            |missing| ready(Vec::new(), missing),
             pressed,
             || version() == before,
         ),
@@ -152,7 +160,7 @@ pub(crate) async fn run(_: ArgMatches) -> Outcome {
     let failure = failure(&error);
     let state = State {
         failure: Some(failure.clone()),
-        keys: Vec::new(),
+        ..State::default()
     };
     state.write();
     companion::show_problem(failure);

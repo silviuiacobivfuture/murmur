@@ -158,3 +158,58 @@ fn phones_of_an_older_version_get_an_id_and_keep_their_cookie() {
     assert_eq!(lock(&saved)[0].name, label("anna"));
     assert!(paired.revoked.has_changed().is_ok(), "nothing was cut off");
 }
+
+/// A Human can go back to 0.6.0, which knows no keys. It reads the list as it is, and
+/// this version reads what that one wrote.
+#[test]
+fn an_older_version_reads_a_phone_that_has_a_key() {
+    #[derive(Serialize, Deserialize)]
+    struct Old {
+        name: Label,
+        token_hash: [u8; 32],
+        paired: u64,
+        #[serde(default)]
+        id: Option<PhoneId>,
+        #[serde(default)]
+        given: Option<Given>,
+    }
+    let phones = Phones::open(Box::new(Memory::default())).unwrap();
+    let (name, token) = phones.add(&label("pixel"), None, &[]).unwrap();
+    let plain = serde_json::to_string(&phones.list()).unwrap();
+    assert!(!plain.contains("key"), "as before without one");
+    let key =
+        "BO5HCEChHvjteFdxmJBb-4qPp4AP8PQ-REm1vhmgeeaJRFwA8kc-OSz-W2ZZ-YcWhxKkpzNgBjjrR2AcxwMK-9o";
+    let key = PhoneKey::try_from(key.to_owned()).unwrap();
+    let paired = phones.authenticate(&token).unwrap();
+    phones.set_key(&paired, key).unwrap();
+
+    let stored = serde_json::to_string(&phones.list()).unwrap();
+    let again: Vec<Phone> = serde_json::from_str(&stored).unwrap();
+    assert_eq!(again[0].key, Some(key));
+    let old: Vec<Old> = serde_json::from_str(&stored).unwrap();
+    assert_eq!(
+        (&old[0].name, old[0].token_hash),
+        (&name, again[0].token_hash)
+    );
+    let back = serde_json::to_string(&old).unwrap();
+    let back: Vec<Phone> = serde_json::from_str(&back).unwrap();
+    assert_eq!((back[0].key, back[0].id), (None, again[0].id));
+}
+
+/// A pass that somebody copied must not replace a phone that signs.
+#[test]
+fn a_pass_does_not_take_a_key_away() {
+    let phones = Phones::open(Box::new(Memory::default())).unwrap();
+    let id = random_id().unwrap();
+    let let_in = || phones.let_in(id, label("pixel"), GIVEN);
+    let first = let_in().unwrap();
+    let token = let_in().unwrap();
+    assert!(phones.authenticate(&first).is_none());
+    let key =
+        "BO5HCEChHvjteFdxmJBb-4qPp4AP8PQ-REm1vhmgeeaJRFwA8kc-OSz-W2ZZ-YcWhxKkpzNgBjjrR2AcxwMK-9o";
+    let paired = phones.authenticate(&token).unwrap();
+    let key = PhoneKey::try_from(key.to_owned()).unwrap();
+    phones.set_key(&paired, key).unwrap();
+    assert_eq!(let_in(), Err(WebError::Unsigned));
+    assert!(phones.authenticate(&token).is_some());
+}

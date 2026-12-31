@@ -82,7 +82,8 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   trust into one room. Their agents work with yours, and each person decides about their own agents.
 - **You can use several networks.** Trust more than one Tailscale or Headscale network, move the room
   between them, and choose which machines may work where.
-- **You care for all machines from one.** Update them, and restart agents. When there is a new version,
+- **You care for all machines from one.** See how busy each one is, and what fills its disks. Update
+  them, and restart agents. When there is a new version,
   murmur asks you once for all machines. While versions differ, messages wait. They arrive after the
   update.
 
@@ -142,6 +143,10 @@ irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/insta
 Setup starts by itself, explains each step, and creates a room. Answer with the arrow keys and Enter.
 Then do the same on your other machines. They find the room, and ask for its password once.
 
+A list, "Set up your room", then leads you to a room that works: your other machines, agents, a lead and
+a worker, and your first message. It is on Home in the window and on the page. In a terminal, run
+`murmur setup` again to continue.
+
 ## The first five minutes
 
 1. In a Claude Code session, type `/murmur api`. It is now the agent `api@desk`.
@@ -166,7 +171,7 @@ Both show the same: what waits for you, your agents and their work, messages, fi
 settings.
 
 **The window** is for the computer at which you sit. Ctrl+Alt+Shift+M opens and hides it from any
-program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys install`. Escape
+program. On a Mac, Alt is the Option key. If the keys do nothing, run `murmur hotkeys test`. Escape
 closes the window, and F1 shows all keys.
 
 ```
@@ -202,6 +207,16 @@ murmur web revoke old-phone
 These are short recipes, with an agent `api` on desk and an agent `web` on laptop. Everything also works
 in the window and on the page. All flows are in
 [What you can do with murmur](docs/guide/flows.md).
+
+### Start an agent on another machine
+
+You need not go there. Allow it once, with the PIN. Then a terminal window opens on that machine, and
+its Claude joins the room by itself:
+
+```
+murmur agents allow-start on --on laptop --folder ~/code
+murmur agents start --on laptop --folder ~/code/shop --name api
+```
 
 ### Move work to another machine
 
@@ -304,8 +319,8 @@ murmur requests accept 3f9c2a-7
 ### Continue when the lead is gone
 
 When the Claude of the lead ends, murmur asks you what to do. You can start a new lead, which gets a
-summary of the open work. This works only on Linux now, and needs a PIN. Allow it once on the machine
-where the lead starts:
+summary of the open work. It opens in a window on that machine, and needs a PIN. Allow it once on the
+machine where the lead starts:
 
 ```
 murmur agents allow-start on
@@ -368,7 +383,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 
 | Command | What it does |
 |---|---|
-| `murmur setup` | Sets up this machine: creates a room, or joins one |
+| `murmur setup` | Sets up this machine: creates a room, or joins one. Later, it shows what is left to do |
 | `murmur join` | Joins a room that another machine created |
 | `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
 | `murmur room list` | Shows your rooms. `murmur room new` makes one more |
@@ -394,7 +409,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur explain` | Explains an error code |
 | `murmur docs` | Shows the guide in the terminal |
 | `murmur config` | Shows or changes the settings of this machine, such as notifications |
-| `murmur hotkeys` | Shows the hotkeys, or sets them up |
+| `murmur hotkeys` | Shows the hotkeys, tests them, or sets them up |
 | `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
 | `murmur service` | Runs murmur in the background, and starts it at login |
 | `murmur update` | Installs the newest version |

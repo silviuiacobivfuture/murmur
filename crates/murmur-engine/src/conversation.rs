@@ -26,7 +26,7 @@ impl Talks {
     pub(crate) fn learn(&mut self, id: EntryId, event: &Event) {
         let here = |name: &Label| (id.author, name.clone());
         let talk = match event {
-            Event::Message(message) => {
+            Event::Message(message) | Event::ToSubagent { message, .. } => {
                 let to = (message.machine, message.to.agent.clone());
                 let from = match &message.from {
                     Sender::User => None,

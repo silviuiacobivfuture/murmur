@@ -1,6 +1,6 @@
-//! One room, with everything about how it works: whether it is ready, its agents,
-//! what it is for, approvals, tasks, people, password and PIN, networks, storage,
-//! its name, and leaving it.
+//! One room, with everything about how it works: an overview, its agents, tasks,
+//! people, what it is for, where new leads start, networks, storage, its name, and
+//! leaving it.
 
 use std::sync::Arc;
 
@@ -9,37 +9,77 @@ use murmur_core::{EVERYBODY, NameCheck, NameProblem, Named, Recipient};
 use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
 
 use super::{
-    fields::setting, home, nets, room_about, room_agents, room_people, room_ready, room_tasks,
-    storage,
+    home, nets, roles, room_about, room_agents, room_people, room_state, room_tasks, storage,
 };
 use crate::{
-    action::PinChange,
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button, Edited, Entry, Part, Refused, ValueRow, icon_button},
     manage::Manage,
-    overlays::{Overlay, ask_first::AskFirst, pin, pin::PinPrompt, rename::Rename, room::What},
+    overlays::{Overlay, ask_first::AskFirst, pin, rename::Rename},
     people, text,
-    theme::{self, Palette, Tone},
+    theme::{self, Palette},
 };
 
-const PARTS: [(&str, &str, &str); 10] = [
-    ("ready", icons::CROWN, "Ready to work"),
-    ("agents", icons::ROBOT, "Agents"),
-    ("about", icons::FILE, "What it is for"),
-    ("approvals", icons::HAND_PALM, "Approvals"),
-    ("tasks", icons::CHECKS, "Tasks and projects"),
-    ("people", icons::USERS_THREE, "People and machines"),
-    ("safety", icons::LOCK, "Password and PIN"),
-    ("nets", icons::PLUGS, "Networks"),
-    ("storage", icons::FILES, "Storage"),
-    ("name", icons::STACK, "Name and leaving"),
-];
+/// Those that are needed often come first and are open. The others say how things
+/// are while they are closed.
+fn parts(app: &App, status: &Status) -> [Part<'static>; 9] {
+    let now = &status.settings;
+    let purpose = match text::one_line(&now.purpose.text, 80) {
+        empty if empty.is_empty() => "Nothing written yet".into(),
+        purpose => purpose,
+    };
+    let part = |id, glyph, title, folded| Part {
+        id,
+        glyph,
+        title,
+        folded,
+    };
+    let name = status.room.as_ref().map_or("", |room| room.as_str());
+    [
+        part("state", icons::CROWN, "Overview", None),
+        part("agents", icons::ROBOT, "Agents", None),
+        part("tasks", icons::CHECKS, "Tasks and projects", None),
+        part(
+            "people",
+            icons::USERS_THREE,
+            "People and machines",
+            Some(room_people::in_short(status)),
+        ),
+        part("about", icons::FILE, "What it is for", Some(purpose)),
+        part(
+            "leads",
+            icons::DESKTOP,
+            "New leads",
+            Some(roles::leads_in_short(status)),
+        ),
+        part(
+            "nets",
+            icons::PLUGS,
+            "Networks",
+            Some(room_state::net_words(status)),
+        ),
+        part(
+            "storage",
+            icons::FILES,
+            "Storage",
+            Some(storage::in_short(app)),
+        ),
+        part(
+            "name",
+            icons::STACK,
+            "Name and leaving",
+            Some(format!("Its name is {name}")),
+        ),
+    ]
+}
 
-/// Under which name the page keeps its place. Each room has its own.
+/// Under which name the page keeps its place. Each room has its own, which stays
+/// if the room is renamed.
 pub fn name_of(status: &Status) -> String {
-    let room = status.room.as_ref();
-    format!("room {}", room.map_or("", |room| room.as_str()))
+    // The status names no room if there is only one.
+    let id = people::shown(status).map_or("", |room| &room.id);
+    format!("room {id}")
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
@@ -63,15 +103,14 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
             });
         });
     });
-    let parts = PARTS.map(|(id, glyph, title)| Part { id, glyph, title });
+    let parts = parts(app, status);
     kit::sections(ui, &name_of(status), &parts, |ui, part| match part {
-        "ready" => room_ready::show(app, ui, status),
+        "state" => room_state::show(app, ui, status),
         "agents" => room_agents::show(app, ui, status),
-        "about" => room_about::show(app, ui, status),
-        "approvals" => room_tasks::approvals(app, ui, &status.settings),
         "tasks" => room_tasks::show(app, ui, status),
         "people" => room_people::show(app, ui, status),
-        "safety" => safety(app, ui, status),
+        "about" => room_about::show(app, ui, status),
+        "leads" => roles::settings(app, ui, status),
         "nets" => kit::card(ui, |ui| nets::show(app, ui, status)),
         "storage" => kit::card(ui, |ui| storage::show(app, ui)),
         _ => {
@@ -153,102 +192,15 @@ fn name(app: &mut App, ui: &mut Ui, status: &Status) {
     }
 }
 
-fn safety(app: &mut App, ui: &mut Ui, status: &Status) {
-    let fixed = fixed(app);
-    kit::card(ui, |ui| {
-        kit::controls(ui, |ui| {
-            kit::right(ui, |ui| {
-                let change = Button::new("Change").named("Change the password");
-                if ui.add(change.blocked(fixed.as_deref())).clicked() {
-                    app.edit_room(What::Password);
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    kit::text(ui, "Password", theme::medium(theme::BODY), None);
-                    kit::faint(ui, "Lets a machine join as yours");
-                });
-            });
-        });
-    });
-    kit::card(ui, |ui| control_pin(app, ui, status.pin_set));
-    kit::card(ui, |ui| defaults(app, ui));
-}
-
-/// What the next room begins with. It is set in the settings, for all rooms.
-fn defaults(app: &mut App, ui: &mut Ui) {
-    let word = |is_set: bool| if is_set { "set" } else { "not set" };
-    let about = match app.loaded.defaults() {
-        Some(Ok(now)) => {
-            let (password, pin) = (word(now.password), word(now.pin));
-            format!("Password: {password} · PIN: {pin}")
-        }
-        Some(Err(_)) => "Not known".into(),
-        None => "Asking".into(),
-    };
-    let open = setting(ui, "Defaults for new rooms", &about, |ui| {
-        let open = Button::new("Settings").named("Open the settings");
-        ui.add(open.icon(icons::GEAR)).clicked()
-    });
-    if open {
-        app.go(View::Settings);
-    }
-}
-
-fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
-    let blocked = app.model.blocked();
-    let mut change = None;
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            if set {
-                let remove = Button::new("Remove").icon(icons::TRASH).blocked(blocked);
-                if ui.add(remove).clicked() {
-                    change = Some(PinChange::Remove);
-                }
-                if ui.add(Button::new("Change").blocked(blocked)).clicked() {
-                    change = Some(PinChange::Change);
-                }
-            } else if ui
-                .add(Button::new("Set a PIN").icon(icons::LOCK).blocked(blocked))
-                .clicked()
-            {
-                change = Some(PinChange::Set);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, "PIN", theme::medium(theme::BODY), None);
-                let (glyph, word, tone) = match (set, app.model.is_locked()) {
-                    (false, _) => (icons::LOCK_OPEN, "Not set", Tone::Plain),
-                    (true, true) => (icons::LOCK, "Set, locked", Tone::Good),
-                    (true, false) => (icons::LOCK_OPEN, "Set, unlocked", Tone::Accent),
-                };
-                kit::badge(ui, glyph, word, tone);
-            });
-        });
-    });
-    if !set {
-        kit::note(
-            ui,
-            "You need one before anything may pass without asking you, such as with Auto. If \
-             your agents run commands without asking you, set one too. Without it, they \
-             could allow their own messages or write as you.",
-        );
-    }
-    kit::note(
-        ui,
-        "With a PIN, murmur asks for it once before you write messages, allow messages or \
-         change settings. The window locks again after 10 minutes without input, or with \
-         Ctrl+L. Notifications can then no longer allow a message.",
-    );
-    if let Some(change) = change {
-        app.overlay = Some(Overlay::Pin(PinPrompt::edit(change)));
-    }
-}
-
 fn leave(app: &mut App, ui: &mut Ui, status: &Status) {
     let Some(room) = status.room.as_ref() else {
         return;
     };
     kit::card(ui, |ui| {
         let words = format!(
-            "Takes this machine out of {room}. You see what is lost before anything happens."
+            "Takes {} out of {room}. You see what is lost before anything happens. To take out \
+             another machine, remove it under Settings, “Machines and agents”.",
+            app.this_machine_name()
         );
         kit::note(ui, words);
         let leave = Button::new("Leave this room").danger();

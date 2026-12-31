@@ -46,7 +46,7 @@ machine is off, it gets the text when it is back.
 
 - **A new Claude session** gets the texts at its start.
 - **A session that is open** gets a changed text on its next turn. It does not stop its work.
-- **A lead that murmur starts** has the global text and the text of the room in its system
+- **A Claude that murmur starts** has the global text and the text of the room in its system
   prompt. It gets its own text, and each change, as the others do.
 - **A subagent** gets them only if you want that. It costs tokens each time that one starts:
   `murmur context subagents on`.

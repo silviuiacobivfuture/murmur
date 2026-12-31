@@ -46,6 +46,10 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. } | TaskAsk::Refresh)
         | Request::SaveFile { .. } => answer(request, world),
         // The daemon asks for the room password instead.
+        Request::ResetPin { password, .. } if password.0 != nets::PASSWORD => {
+            refused("pair.rejected", "that is not the password")
+        }
+        Request::ResetPin { .. } => answer(request, world),
         Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {
             refused("pair.rejected", "that is not the password")
         }
@@ -68,6 +72,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Select { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Machine(_)
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
     )

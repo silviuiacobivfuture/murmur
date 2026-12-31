@@ -37,6 +37,9 @@ struct SetPin {
     /// Missing from a page that an older version served.
     #[serde(default)]
     password: Option<Secret>,
+    /// The room password replaces the PIN of now.
+    #[serde(default)]
+    forgot: bool,
 }
 
 #[derive(Deserialize)]
@@ -171,6 +174,7 @@ impl Owners {
             current,
             new,
             password,
+            forgot,
         } = parse(body)?;
         let status = daemon.status().await?;
         if !status.pin_set {
@@ -183,10 +187,17 @@ impl Owners {
             }
             self.check_page(daemon, &status, paired).await?;
         }
-        let request = Request::SetPin {
-            current,
-            new: new.clone(),
-            password,
+        let request = match (forgot, password) {
+            // The daemon checks the password, and limits the attempts.
+            (true, Some(password)) => Request::ResetPin {
+                password,
+                new: new.clone(),
+            },
+            (_, password) => Request::SetPin {
+                current,
+                new: new.clone(),
+                password,
+            },
         };
         ask(&mut connect(daemon).await?, &request, PATIENCE).await?;
         self.unlocked.forget(daemon, paired);

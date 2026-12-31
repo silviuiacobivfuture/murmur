@@ -40,7 +40,7 @@ const isPlace = (place) => Boolean(place) && isPageUrl(place.url) && /^[0-9a-f]{
   && /^[0-9a-f]{64}$/.test(place.seal)
   && /^[0-9a-f]{64}$/.test(place.code) && isLabel(place.machine) && place.at > Date.now() - FORGET_AFTER;
 // Whatever is kept or received becomes an address that the browser opens.
-const isPageUrl = (url) => /^http:\/\/[0-9a-zA-Z.:[\]-]+\/$/.test(url);
+const isPageUrl = (url) => /^https?:\/\/[0-9a-zA-Z.:[\]-]+\/$/.test(url);
 
 function recallPlaces() {
   try {

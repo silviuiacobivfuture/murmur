@@ -145,8 +145,7 @@ fn none(app: &App, ui: &mut Ui) {
             ui,
             icons::CLIPBOARD_TEXT,
             "Nothing on the shared clipboard yet",
-            "Copy something. Then press Ctrl+Alt+Shift+C to send it to all your machines. It \
-             stays here, and you can copy it again.",
+            &how_to_share(app),
         );
     } else {
         kit::empty(
@@ -156,6 +155,18 @@ fn none(app: &App, ui: &mut Ui) {
             "Try fewer or other words. The search covers text, file names and machine names.",
         );
     }
+}
+
+/// With the keys of this machine, which can be others than the guide names.
+fn how_to_share(app: &App) -> String {
+    let how = match app.options.hotkeys.first() {
+        Some((keys, _)) => format!("press {keys}"),
+        None => "run `murmur copy` in a terminal".into(),
+    };
+    format!(
+        "Copy something. Then {how} to send it to all your machines. It stays here, and you can \
+         copy it again."
+    )
 }
 
 fn list(app: &mut App, ui: &mut Ui) {

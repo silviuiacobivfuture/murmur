@@ -9,6 +9,7 @@ use tokio::{
     time::timeout,
 };
 
+use super::claude::is_id;
 use crate::{DaemonError, RoleError};
 
 /// `claude` returns at once, but may install an update first.
@@ -21,6 +22,14 @@ const MAX_WHY: usize = 200;
 #[derive(Deserialize)]
 struct Failed {
     result: String,
+}
+
+/// Reads `backgrounded · 1a2b3c4d`, whatever is around it.
+pub(super) fn started_id(said: &str) -> Option<String> {
+    let (_, rest) = said.split_once("backgrounded")?;
+    let line = rest.lines().next()?;
+    let mut words = line.split(|c: char| !c.is_ascii_alphanumeric() && c != '-');
+    words.find(|word| is_id(word)).map(Into::into)
 }
 
 /// Runs a command and returns what it said, or why it failed.
@@ -91,4 +100,22 @@ pub(crate) async fn run_within(
     let why = why.unwrap_or("it gave no reason").chars();
     let why: String = why.filter(|c| !c.is_control()).take(MAX_WHY).collect();
     Err(failed(&why))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_id_is_found_in_what_claude_says() {
+        for said in [
+            "backgrounded · 1a2b3c4d",
+            "Note: x\nbackgrounded · 1a2b3c4d · Lead\n  claude attach 1a2b3c4d\n",
+            "\u{1b}[2mbackgrounded\u{1b}[0m · 1a2b3c4d\u{1b}[0m",
+        ] {
+            assert_eq!(started_id(said).as_deref(), Some("1a2b3c4d"), "{said:?}");
+        }
+        assert_eq!(started_id("backgrounded\n1a2b3c4d"), None);
+        assert_eq!(started_id("started 1a2b3c4d"), None);
+    }
 }

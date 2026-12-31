@@ -36,7 +36,8 @@ reported online when its machine is unreachable.
 One binary, `murmur`:
 
 - `murmur daemon`: owns all state, network connections and policy decisions.
-- `murmur desktop`: shows notifications and the cursor badge. It is separate
+- `murmur desktop`: shows notifications and the cursor badge, and opens the windows of new
+  agents. It is separate
   because a background service may have no display. It runs once per desktop
   room, started by i3 or by the daemon.
 - Everything else (CLI, `murmur mcp`, hooks, UI) is a thin client of the daemon
@@ -234,26 +235,11 @@ chooses. If it is gone, no other agent follows, and none gets its name.
 That it is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
-**Starting one.** The Human asks for it on any machine, which needs the PIN. If it
-is to run elsewhere, `Order::Start` travels in the log. It names a folder and the
-choice it replaces, and never a command or text. The machine that gets it checks
-everything itself, and shows why it refuses:
-
-- It was allowed to start a Claude, which the Human does there, once. That is for the
-  whole machine, so each of its rooms that has a PIN has to agree within 10 minutes.
-  One of them is enough to take it back.
-- The room has a PIN. Without one, any program could allow what the new one
-  asks for. If the PIN is removed later, nothing can be allowed any more.
-- Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
-- The folder is one where an agent of this room worked, or murmur's own. Claude
-  Code must trust it, which only the Human can tell it, in a terminal.
-
-It then runs `claude --bg` in a systemd scope of its own, or the Claude would end
-with the daemon. Arguments hold only fixed text, paths, and IDs that were checked,
-since other accounts can read them. A random key in its environment shows which
-Claude is the new one. With that key, its `SessionStart` hook fetches the handover,
-and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
-and nobody new leads.
+**Starting one.** A new lead is one kind of start, see "Starting agents". The machine also
+checks that nobody else was chosen meanwhile. An older request, `Order::Start` in the log,
+does the same in the background: it names a folder and the choice it replaces, never a command
+or text, and counts for 10 minutes. With its key, the new one fetches the handover, and
+only then does it lead. If that fails, nobody new leads.
 
 The handover counts as given only once the hook says that it showed it. Until then the
 daemon keeps it, also when it restarts, and hands it out again: at the next start of
@@ -268,8 +254,8 @@ moves text of a hook with more than 10,000 characters to a file, so it has at mo
 conversation stays where it was. The old lead is told in the Human's name
 that it does not lead any more, once it is there again.
 
-**What it may do.** It runs in Claude Code's normal mode, never with permissions
-bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
+**What it may do.** This is so for each Claude that murmur starts. It runs in Claude Code's
+normal mode, never with permissions bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
 tools included, is asked in murmur (see "Dialogs"). The hook for this is only in the
 settings file that murmur gives to such a Claude. In the plugin, it would start a
 process for every permission of every Claude.
@@ -282,8 +268,8 @@ not: a second one would be a copy. A copy that comes about anyway is ended. Afte
 three attempts in vain the Human is asked. One that said that it ends stays ended
 until the Human restarts it.
 
-So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
-not proven that such a Claude outlives the daemon and finds its login.
+Without a window this works only on Linux with systemd. Elsewhere it is not proven that such a
+Claude outlives the daemon and finds its login, so murmur says that it needs a window.
 
 **Router.** A message without an address is not a role: `route.rs` finds an agent for it on
 the machine where the Human writes, among the rooms that this machine is in.
@@ -311,6 +297,68 @@ a room leads it. `ArrangeAsk::FindClaudes` lists those that Claude Code has open
 agents of other rooms of the machine. It needs the PIN, since it also names Claudes that
 never had to do with murmur. One that comes from another room follows the rules of
 `/murmur move`.
+
+**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` what a room
+still needs, and holds all texts. The window and the terminal call it, and the page gets it
+finished from its server, so all three say the same. Two facts are new: each machine tells
+the others whether Claude Code, the plugin and the shortcuts are there (`Facts::tools`),
+and `Status::guide` says if an agent ever answered. What the Human skipped or hid is kept
+on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so it needs no PIN. Every step
+opens the dialog or runs the request that exists for it, with the same rules.
+## Starting agents
+
+The Human starts an agent on any own machine from any other one, in a terminal window there. A
+new lead, an agent that comes back, and a window for one in the background go the same way
+(`start/`, `StartAsk`).
+
+    client -- StartAsk::New --> daemon -- PeerAsk::Start --> daemon of the machine
+                                                             | checks, makes ID and key
+                             murmur desktop <-- Open{id} ----+
+                             | opens a terminal: murmur started ID
+                             murmur started -- Take{id} ---> program, folder and key, once
+                             | runs Claude with the key in its environment
+                             its SessionStart hook -- Handover{key} --> it is an agent
+
+- A request goes over the link to that machine and never into the log. So nothing starts later,
+  when nobody expects it. If the machine is off, the Human learns that at once.
+- `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
+  One that stops keeps its step and has a `failure`. A `hint` tells what the Human can do
+  meanwhile, such as trust the folder. Screens need nothing else.
+- Four can start at a time. A window has 30 seconds to run murmur, and Claude in it 10 minutes
+  to join, since the Human may have to log in there. In the background it has 90 seconds.
+- `murmur desktop` has the display and registers with `StartAsk::Desktop`. Without it, or without
+  a terminal, the start goes on in the background where that works, and says so. A locked screen
+  stops nothing: the window opens behind the lock.
+- The terminal is that of `murmur config set terminal`, then `$TERMINAL`, `xdg-terminal-exec`,
+  that of the desktop, and the known ones. On Linux it gets a systemd scope of its own, or it
+  would end when murmur is updated. On a Mac, `open` runs a small file, which needs no permission
+  to control other programs. On Windows it is Windows Terminal, or a console.
+- `murmur started` is `murmur claude` with another beginning. So such an agent can be restarted
+  and stopped. murmur stops only what it started.
+- Which Claudes murmur started is kept in two lists, one for windows and one for the background.
+  Versions up to 0.6.0 read only the second one, and would wake what is in it.
+
+**What a start can do.** It runs a program with the Human's rights, so this is the widest door in
+murmur. What guards it:
+
+| Threat | What stops it |
+|---|---|
+| An agent or program starts Claudes | Each request needs proof that the Human decides (`start/consent.rs`), and a room without a PIN starts nothing |
+| Somebody finds a machine unlocked in the room | That machine still needs a yes of its own, once, with the PIN |
+| A machine gives that yes in the Human's name | The machine that allows it looks at the PIN itself, with its own limit for wrong ones |
+| A program makes a room with a PIN of its own | Each room of the machine that has a PIN must agree within 10 minutes. One is enough to take it back |
+| Another Human in the room | Their machines can only leave a wish. Three can wait for each machine, for a day. The owner sees who asks, by the keys of the room, and chooses the folder |
+| A folder with settings that run programs | Only folders where agents of the room worked, murmur's own, and those that the Human allowed. "Any folder" is a choice of its own. Claude Code asks for trust itself, and murmur never answers |
+| A link or `..` leads out of a folder | Paths are resolved before they are compared. A new folder is made only directly in one that is allowed |
+| Somebody looks around on the disk | Only names of folders, only in the home folder, no hidden ones, no links out of it, with the PIN |
+| A name or folder becomes a command | No shell gets either. The terminal gets the path of murmur and an ID. `murmur started` changes the folder itself. A model has few characters and cannot look like an option |
+| Another account reads arguments | The key is never in them. It goes over the socket and is in the environment of Claude for its first run |
+
+**Limits.** Programs of the Human's own account can read the environment of the new Claude, and
+can take its start before the window does. They then join in its place, as an agent that can do no
+more than they could before. A machine of the Human with a changed murmur can say that the PIN was
+given, and start agents where that is allowed: the machine that starts them believes its own
+Human's machines, as with every other decision. It cannot give the yes for a machine that way.
 
 ## When machines come and go
 
@@ -437,6 +485,119 @@ kept, ask again when the page is reloaded, or keep nothing in a private window. 
 then shows its own error, which murmur cannot change. So the settings show the
 address of every machine that may stand in, to put on the home screen as well.
 
+## The phone app
+
+**This part is not finished, and it is off.** No screen or help shows it. The page
+over http stays as it is, whether this is on or off. A browser has push, a real app and
+keys that no script can read only on a page over https.
+
+### Https without a domain
+
+- The page speaks http and https on the same port. The first byte of a connection tells
+  which of them it is. TLS 1.3 only. A handshake has 10 seconds, and each connection
+  counts for the limits from its first moment. There is no `Strict-Transport-Security`,
+  so a phone can always go back to http.
+- Each machine that can serve the page makes a P-256 key, which never leaves it. It
+  tells the Human's other machines the public half (`TrustFacts` in the facts).
+- The machine that serves the page signs for them, a few seconds after the last one
+  asked. It makes an authority in memory, signs one certificate for each machine that
+  asks, and drops the key. The key is never written or sent, and no code can read it as
+  bytes. AWS-LC overwrites its memory.
+- The authority counts only for the exact addresses and names of these machines
+  (critical name constraints). A phone that trusts it trusts it for no other website.
+- A machine checks what it gets before it uses it: its own address, its own key and the
+  dates. The limit may have only single addresses, and names in the same network. It takes
+  a certificate only from the machine that serves the page.
+- Certificates last 820 days. A machine asks for the next one 60 days before the end,
+  and uses the old one until then. In that time phones can install the new authority.
+- A new machine or a new address gets a new authority. The others keep theirs, so a phone
+  installs one more and nothing changes for the pages that it knows.
+
+**Who gets a certificate.** Only a member of the room that belongs to the same Human,
+has the same version, and is connected. The connection proves the key of the machine. The
+address is that from which the connection comes, and the address of its page must be the
+same. The name is the one that Tailscale on the signing machine knows for this address.
+One machine gets at most 4 in a day.
+
+**Where it is kept.** The key, the certificates and the wish of the Human are in the
+encrypted settings of the room that has the page, and not in the log. A machine that is
+removed turns https off and deletes them. The newest wish of the Human's machines counts
+on all of them, except one from more than a day in the future.
+
+**Older versions** ignore the new fields, and `page_url` stays the address over http. A
+machine that goes back to 0.6.0 has only http, and keeps what it does not know.
+
+### Requests that the phone signs
+
+A cookie is a secret that travels with each request. So a phone on a page over https can
+register the public half of a key once (`POST /api/key`, signed with that key). From then
+on its cookie alone opens nothing on this machine: each request under `/api/` needs a
+signature, also those that only read. The live updates that were open before end. Phones
+without a key work as before, since browsers offer no keys over http.
+
+The phone signs this text, whose lines are separated by single line feeds:
+
+```text
+murmur-phone-v1
+<method>
+<path and query, as sent, without the signature>
+<time of the server in Unix milliseconds, 13 digits>
+<nonce of the server, 32 hex digits>
+<random, 32 hex digits>
+<SHA-256 of the body, 64 hex digits>
+```
+
+- **Signature:** ECDSA with P-256 and SHA-256, as 64 bytes (r, then s), in base64url
+  without padding.
+- **How it is sent:** `time.nonce.random.body.signature` in the header
+  `x-murmur-signed`. The browser asks for live updates, pictures and downloads by itself
+  and sends no headers, so a `GET` can have it as the last part of the query
+  (`signed=…`). The server removes it before it reads the query. A request with both is
+  refused.
+- **Nonce:** `GET /api/nonce` gives it together with the time of the server, for the
+  cookie alone. Neither is a secret. A new nonce comes after 10 minutes, and the one
+  before works for 10 more. A restart ends all of them.
+- **Time:** at most 60 seconds from that of the server.
+- **Once:** the server remembers the hash of each signed text as long as its nonce
+  works. It does not compare signatures, since anybody can make a second one for the same
+  text. It remembers only what the phone really signed, so a stranger cannot fill it.
+- **Body:** it is compared before anything is done with it. An upload is compared at the
+  end, and deleted if it differs.
+- **No way back:** a second key is refused (`web.key_known`), and a pass does not replace
+  a phone that has a key. A phone that lost its key is paired again.
+
+The server side is `crates/murmur-web/src/signature.rs`, and that of the page is
+`page/app/signing.js`, which nothing loads yet. Both are tested with the same example.
+
+| Attack | What happens |
+| --- | --- |
+| Somebody copies the cookie | It opens nothing. Without a key it opens the page, as before. |
+| Somebody copies a signed request | It works once. A copy that comes first makes the real one fail. |
+| Somebody changes a request | The signature does not fit. |
+| Somebody sends an old request | Its time, its nonce or its hash is refused. |
+| Another device has the address now | It has no certificate that the phone trusts. |
+| A machine asks for a foreign address or name | It gets no certificate, and phones would refuse one. |
+| A machine offers its own authority | The others take it only from the machine that serves the page. |
+
+**What this does not stop.**
+
+- A script that runs in the page can use the key while the page is open, and can sign
+  requests for the life of a nonce. It cannot take the key away.
+- Whoever has the cookie before the phone registers can register first. The phone then
+  gets `web.key_known` or `web.unsigned`, so it must register right after pairing.
+- A pass and a pairing code still let in whoever has them, on machines where the phone
+  has no key yet. A key belongs to one address, so a phone has one for each machine.
+- After a phone registered, the page over http is closed to its cookie from there too.
+- A browser may delete the key, as Safari does for pages that were not opened for a week.
+  Then the phone is paired again.
+- Going back to 0.6.0 ends this protection, because that version does not know keys.
+- A machine of the Human with a changed murmur can keep the key of an authority that it
+  made. It can put more single addresses, or more names in the same network, in the limit.
+  It can also turn the phone app on or off for all machines.
+- The certificate of a removed machine stays valid until it ends, for its own address.
+  If this address goes to another device, that device does not have the key.
+- A new name in the tailnet counts from the next certificate on. The address works.
+
 ## Dialogs
 
 What Claude Code itself asks: questions with choices, and for a lead that
@@ -468,6 +629,9 @@ mechanism.
   it is written to. Further lines of a value are indented, so they cannot pass for
   another field. Allowing needs the PIN, denying does not. Only Claudes that murmur
   started ask this way.
+- Such a Claude in a window asks there too, and the first answer counts. If that was the
+  window, Claude Code does not tell the hook, so the dialog stays in murmur until the turn
+  ends. If nobody answers in murmur, the window goes on asking.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
@@ -524,6 +688,69 @@ into an error, an event or a log.
   subagent it started.
 - **Hidden at first.** Thinking and the results of tools begin closed. What looks
   like a password is hidden until it is opened, which cannot catch all of them.
+
+## What a machine tells about itself
+
+`Request::Machine` asks this machine or another one of the Human what it is, how busy
+it is, and what fills its disks. `murmur-machine` measures, and knows nothing of rooms.
+Nothing of it is in the log or in `Status`.
+
+- **Own code or a library.** `sysinfo` asks the system for the processor, memory, nets
+  and processes, since macOS and Windows need unsafe calls for them, which murmur's
+  own code may not contain. On Linux murmur reads disks, heat, batteries and swap from
+  `/proc` and `/sys` itself: the library also asks network drives for their space, which
+  can wait for ever, and loads the drivers of graphics cards into the daemon.
+- **Known or not.** Each value that a system may not have is `Known`: a value, or the
+  reason why there is none. It is never 0 for that reason. Shares are in tenths of a
+  percent, heat in tenths of a degree.
+- **Cost.** One look a minute gives a point of the history, at most 1440 of them, in
+  memory. Live samples every 2 seconds are made only while somebody asked in the last
+  8 seconds, one for all who watch. Between machines it is a long poll on a stream as
+  for the work of an agent (`PeerWork::Machine`), so nothing has to be ended.
+- **Scans.** One at a time, only on request, with low priority, on a thread of its own.
+  A scan stays in one file system, follows no link or junction, and counts a file with
+  several names once. Sizes are what the disk holds, on Windows lengths. At most
+  100,000 parts are kept in memory, and the last 3 results. What cannot be read is
+  counted, and the rest up to what is used is shown as its own part. Snapshots of APFS
+  are in that rest. Nothing is ever changed or deleted, and no request exists for it.
+- **Who.** Only the Human's own machines get an answer, checked again after waiting.
+  To a machine of another Human, all is as if there was nothing to ask. Names say the
+  most: what fills a disk needs a room with a PIN if another machine asks, and so do
+  the names of programs. If a PIN is set, clients and the page need it for all of this,
+  so an agent on one machine cannot look at another one.
+- **What remains.** Who controls one of the Human's machines and knows the PIN can read
+  names of files on all of them, as they can already read the work of agents. A machine
+  of the Human can start scans on another one again and again: that costs one thread of
+  low priority. Names from other machines can hold control characters, so the terminal
+  takes them out. Without a PIN, programs of the same user can ask their own machine,
+  where they could look for themselves.
+- **Warnings.** The look of each minute also checks disks, heat and memory. A case is
+  told once, on that machine and on the others of the Human that are connected
+  (`Facts::warnings`, only sent to own machines). It ends when things are clearly better
+  than the limit, so that it does not come and go. The cases and limits are in
+  `warnings.json`, so a restart does not warn again.
+## Subagents
+
+- **Who runs.** The hooks `SubagentStart`, `PostToolUse` and `SubagentStop` say so. The list is
+  stored with the agent, so it outlasts a restart of the daemon. If a Claude ended while the
+  daemon did not run, the list is closed after a minute.
+- **What they do.** Every 3 seconds the daemon looks if the transcript of a running subagent
+  became longer. Only then it reads the end of it. Everybody on the machine can read the
+  status without a PIN. So `Facts` names only the tool, with its description or a file name.
+  Texts that look like they hold a secret are left out.
+- **A message.** `Event::ToSubagent` holds a normal message and the ID of the subagent. It is
+  an event of its own, so that no older version can take it for a message to the agent. The
+  engine keeps such messages apart (`messages/asides.rs`): what goes through the messages for
+  agents never finds one.
+- **Who may.** `Request::Subagents` needs the PIN, as a message of the Human does. The machine
+  of the agent checks again that the Human of that machine wrote it.
+- **Delivery.** The hook of the subagent takes what waits for its `agent_id`, prints it, and then
+  confirms it. `PostToolUse` prints `additionalContext`. `SubagentStop` blocks with the text as its
+  reason, but never when `stop_hook_active` is set. Claude Code gives both only to that subagent.
+- **Too late.** If the subagent is not in the list, the message is `Expired` at once. Nothing
+  else can expire it earlier than 7 days.
+- **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
+  process ends without a connection to the daemon.
 
 ## Looking after the other machines
 
@@ -724,7 +951,8 @@ in the browser.
   under the name `<machine>-browser`, and still asks there first. The code reaches
   the browser in a private file, since other accounts can read program arguments.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
-  the Host and Origin headers are checked, and no third-party content is loaded.
+  the Host and Origin headers are checked, and no third-party content is loaded. Over
+  https the cookie has its own name (`__Host-…`) and is Secure.
 - To find out why a phone cannot connect, the daemon remembers in memory when each
   other address last reached the page. `murmur web` combines that with what
   Tailscale says about the user's phones: none seen, offline, or online but never
@@ -737,7 +965,7 @@ in the browser.
 - If a PIN is set, the page asks for it before it loosens an approval setting, removes
   machines or people, invites somebody, changes a name of the Human or the nets, pairs or
   removes devices, turns itself off or changes storage limits. The same goes for allowing a tool
-  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting a
+  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), machines (`/api/about`), starting a
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.
@@ -816,7 +1044,7 @@ The tests `frozen*`, `old_*` and `words` guard both sides.
 ## Rules that came with 0.4.0
 
 The types are in `murmur-proto`: `asks.rs` (requests), `room.rs`, `change.rs`,
-`task.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
+`task.rs`, `flow.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
 `refused.rs` with every reason to say no. What is not built yet answers
 `request.not_built`, or as if it was not set up.
 
@@ -1049,6 +1277,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   included only with its `Carried`, so one that is not written yet is never taken for
   written. What murmur writes while a project is read is in that list too, and
   `Desk::has_written` says so.
+- `TaskAsk::Flow` is the way of work of each project for a picture (`murmur_proto::flow`,
+  `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
+  medians of the last 14 days. It is worked out from the board when somebody asks, on any
+  machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
+  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
+  says what counts in all of them. There is no number about an agent in it.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
@@ -1139,7 +1373,7 @@ What tells agents how to work. Three texts, and each has one place:
 |---|---|---|
 | The hook `context` at `SessionStart` | every agent | Up to 9,000 units, since Claude Code puts more than 10,000 into a file. The longest texts are cut, with a note. The tool `context` has all |
 | The same hook at `UserPromptSubmit`, and the message that wakes an agent | a change | Only what changed. `<pid>.how` keeps a mark of each text. If it does not fit beside a message, the agent is told to read it |
-| `--append-system-prompt-file` | a lead that murmur starts | Global and room. The file has mode 0600, so nothing is in the list of processes. Its marks go along in `MURMUR_CONTEXT`, and the hook leaves out what is in the prompt |
+| `--append-system-prompt-file` | every new Claude that murmur starts, in the background or in a window | Global and room. The file has mode 0600, so nothing is in the list of processes. The text for one agent comes from the hook. The marks go along in `MURMUR_CONTEXT`, and the hook leaves out what is in the prompt. A session keeps the prompt with which it began, and takes no other when it is resumed. So murmur remembers the marks, and gives them along when it starts or wakes the session again |
 | `SubagentStart` | subagents, if the Human wants it | Off by default, since each of them then costs the tokens again |
 
 `murmur claude` adds no system prompt: a new session is in no room yet, and Claude Code sends
@@ -1310,3 +1544,15 @@ How they are set depends on the desktop (`murmur_desktop::hotkeys::Place`):
   portal on Wayland, and through the system on macOS, Windows and X11. It starts again
   when the settings change, and leaves in `hotkeys.json` what became of them, so that
   `murmur hotkeys` never claims that keys work which another program holds.
+
+All of them end in the same commands, such as `murmur copy --notify`. `murmur hotkeys test`
+uses this: while it runs, a file `hotkeys-test` with its end time is in the data folder. Those
+commands then add a line to it and do nothing else. So one test covers the whole way of a key
+on every desktop, and a test that was killed ends by itself.
+
+Whoever has exactly the Super+Alt+Shift set, which setup suggests beside Moonlight, gets the
+usual set as well (`Hotkeys::also`). Portals hold one combination for each action, so not
+there. It is stored beside the four that every version reads, so older versions leave it out.
+`murmur hotkeys refresh` adds it after an update. The desktop part runs that once for each
+installed version, since an update from an older version or another machine may have no
+desktop. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.

@@ -64,6 +64,7 @@ impl Control {
             Request::SetPin { current, new, .. } => {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
+            Request::ResetPin { new, .. } => self.set_pin(request, None, new.as_ref()).await,
             Request::AcceptInvitation { .. }
             | Request::CreateRoom { .. }
             | Request::Join { .. } => (self.target.enter(request).await, None),

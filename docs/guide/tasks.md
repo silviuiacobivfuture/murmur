@@ -56,6 +56,34 @@ murmur tasks refresh
 - `show` shows all about one task, and what you can do with it now.
 - `refresh` makes murmur look in Plane immediately.
 
+### See the way of work of a project
+
+```
+murmur tasks flow
+murmur tasks flow SHOP
+```
+
+`flow` shows the way of work as a picture of its stages. You see:
+
+- how many tasks each stage has, and whose turn it is
+- what waits for you, and what does not go on
+- which agents work in the project, and what they do now
+- how long work usually takes. murmur can say this after 5 finished tasks.
+
+**You finish it** is a stage of its own. In Plane, such a task is still in Review.
+
+A task counts as "Longer than usual" after three times the usual time, and not before 2 hours.
+Without a usual time, that is 8 hours in work or 4 hours in review.
+
+The line "Checks: Light" names how strictly murmur checks the work. Light means that a task says why
+and "done when", and that somebody reviews it. All projects have Light now.
+
+If Plane does not answer, murmur shows what it knew last, with the time.
+
+There are no numbers about single agents. They would say little about good work.
+
+### A task that waits for the lead's machine
+
 Sometimes a task waits for "the lead's machine". This means that a worker finished the task while
 that machine is off. The lead must give it to a reviewer, and no other machine does that for the
 lead. The reason is that your rules for the lead decide who gets its messages. The task goes on

@@ -40,7 +40,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         return;
     }
     // Otherwise an agent that runs commands could invite a machine as the Human.
-    let no_pin = (!status.pin_set).then_some("Set a PIN below first");
+    let no_pin = (!status.pin_set).then_some("Set a PIN first");
     let invite = Button::new("Invite another machine of yours").icon(icons::USER_PLUS);
     if ui.add(invite.blocked(offline.or(no_pin))).clicked() {
         pin::before(app, Overlay::Invite(Invite::machine()));

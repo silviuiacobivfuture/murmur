@@ -59,6 +59,16 @@ impl Texts {
         let known = self.known.as_deref().unwrap_or_default();
         known.split(';').any(|one| one == part.named_mark())
     }
+
+    /// What to say of those in its system prompt that are gone.
+    fn gone(&self, read: &ContextRead) -> String {
+        let known = self.known.as_deref().unwrap_or_default().split(';');
+        let keys = known.filter_map(|one| Some(one.split_once('=')?.0));
+        let gone = keys.filter(|key| read.parts.iter().all(|part| part.key != *key));
+        gone.filter_map(context_gone)
+            .map(|line| format!("{line}\n"))
+            .collect()
+    }
 }
 
 fn lacks_hook(plugin: &Path) -> bool {
@@ -117,7 +127,7 @@ pub(crate) async fn all(
     };
     remember(context, &input.session_id, &read, |_| true);
     let new = |part: &&ContextPart| !context.texts.knows(part);
-    join(&read.intro, read.parts.iter().filter(new))
+    join(&read.intro, read.parts.iter().filter(new)) + &context.texts.gone(&read)
 }
 
 /// What is different since this agent was told last, in at most `max` units.
@@ -158,6 +168,9 @@ pub(crate) async fn news(
     for line in gone {
         out += line;
         out.push('\n');
+    }
+    if is_first {
+        out += &context.texts.gone(&read);
     }
     if quote::units(&out) > max {
         // They come with the next prompt.

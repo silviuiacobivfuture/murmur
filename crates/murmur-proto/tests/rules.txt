@@ -7,10 +7,12 @@ answer_dialog  reply={"allow":true}: pin waits
 answer_dialog  reply={"picks":[{"notes":"n","options":[1],"other":"o"}]}: pin waits
 answer_role  allow=false: nothing passes
 answer_role  allow=true: pin refused
+app set: pin passes
 arrange find_claudes: pin passes
 arrange remove_conversation: pin passes
 arrange rename_agent: pin waits
 arrange rename_room: pin passes manages
+arrange set_guide: nothing passes
 ask_role: pin refused
 ask_user: nothing passes
 block: pin refused
@@ -66,6 +68,7 @@ join: proof passes manages
 launch: nothing passes
 launched: nothing passes
 leave: pin passes manages
+machine: pin refused
 mark_read: nothing passes
 name_human: pin passes
 nets: nothing passes
@@ -108,13 +111,30 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: pin passes
 set_web: pin passes
+start again: pin refused
+start allow: proof refused
+start answer: pin refused
+start browse: pin refused
+start desktop: nothing passes
+start look: pin refused
+start new: pin refused
+start opened: nothing passes
+start ran: nothing passes
+start show: pin refused
+start stop: pin refused
+start take: nothing passes
+start wish: nothing refused
 start_orchestrator: human refused
 status: nothing passes
 storage: nothing passes
 subagent: nothing passes
+subagents stop: nothing passes
+subagents take: nothing passes
+subagents tell: pin waits
 subscribe: nothing passes
 task act from="user": pin waits
 task act from={"agent":"api"}: nothing waits
+task flow: nothing passes
 task list: nothing passes
 task refresh: nothing passes
 task show: nothing passes

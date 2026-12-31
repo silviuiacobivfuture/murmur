@@ -10,7 +10,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_net::{Members, Port};
-use murmur_proto::{Activity, Request, RoomInfo};
+use murmur_proto::{Activity, RoomInfo};
 use tokio::{
     sync::{Mutex as AsyncMutex, MutexGuard, Notify, Semaphore},
     task::{JoinSet, block_in_place},
@@ -22,15 +22,15 @@ use crate::{
     clipboard::Pastes,
     contexts, dial, dialogs,
     fleet::Fleet,
-    guard,
+    guard, guide,
     hub::{Hub, Net, lock, now},
-    inbox, main_role, nets,
+    inbox, machine, main_role, nets,
     news::{self, Checker},
     phones, plane, presence,
     profile::Profile,
     route,
     serve::Config,
-    start, takeover, tasks, upkeep, web,
+    start, takeover, tasks, trust, upkeep, web, work,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -66,6 +66,7 @@ pub(crate) struct House {
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) find_claude: Option<FindClaude>,
+    pub(crate) find_tools: Option<guide::FindTools>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
     pub(crate) main_role: main_role::State,
@@ -109,6 +110,7 @@ impl House {
             timing: config.timing,
             starter: config.starter.clone(),
             find_claude: config.find_claude.clone(),
+            find_tools: config.find_tools.clone(),
             news: config.news.clone(),
             main_role: main_role::State::default(),
             page: web::Kept::default(),
@@ -117,6 +119,7 @@ impl House {
             reopen: Notify::new(),
             tasks: Mutex::default(),
         });
+        house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
@@ -134,10 +137,14 @@ impl House {
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
+        house.spawn(trust::run(house.clone()));
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
+        house.spawn(guide::run(house.clone()));
         house.spawn(plane::run(house.clone()));
         house.spawn(contexts::spread::run(house.clone()));
+        house.spawn(machine::run(house.clone()));
+        house.spawn(work::follow(house.clone()));
         Ok(house)
     }
 
@@ -287,6 +294,7 @@ impl House {
                     agents: agents.collect(),
                     pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
                     is_ready: is_own.then(|| engine.lacks().is_empty()),
+                    brief: Some(engine.brief()),
                 })
             });
             info.ok()
@@ -370,27 +378,6 @@ impl House {
         let mut tasks = lock(&self.tasks);
         while tasks.try_join_next().is_some() {}
         tasks.spawn(task);
-    }
-}
-
-/// The Claude instance that a request is about, if it is about one.
-pub(crate) fn instance(request: &Request) -> Option<&str> {
-    match request {
-        Request::EnableAgent { claude_session, .. }
-        | Request::DisableAgent { claude_session }
-        | Request::FindAgent { claude_session }
-        | Request::AgentOffline { claude_session }
-        | Request::AskUser { claude_session, .. }
-        | Request::Turn { claude_session, .. }
-        | Request::Subagent { claude_session, .. }
-        | Request::Launched { claude_session, .. }
-        | Request::Receive { claude_session }
-        | Request::Wait { claude_session }
-        | Request::Handover { claude_session, .. }
-        | Request::OpenDialog { claude_session, .. }
-        | Request::DialogDone { claude_session, .. }
-        | Request::Transcript { claude_session, .. } => Some(claude_session),
-        _ => None,
     }
 }
 

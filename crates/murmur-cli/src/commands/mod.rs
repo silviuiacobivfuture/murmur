@@ -12,8 +12,11 @@ mod defaults;
 mod doctor;
 mod files;
 mod fix;
+mod gauges;
+mod guide;
 mod history;
 mod humans;
+mod keys;
 mod leading;
 mod live;
 mod look;
@@ -35,8 +38,10 @@ mod router;
 mod send;
 mod service;
 mod setup;
+mod starting;
 mod status;
 mod storage;
+mod subagents;
 mod tasks;
 mod templates;
 mod versions;
@@ -59,6 +64,7 @@ use crate::{
 
 type Outcome = Result<u8, CliError>;
 
+pub use guide::lead as lead_on;
 pub use machines::update as update_machines;
 pub use status::begin;
 pub use versions::answer as answer_update;

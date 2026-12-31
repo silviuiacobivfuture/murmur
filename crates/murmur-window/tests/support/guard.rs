@@ -30,6 +30,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::SetPin { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Machine(_)
             | Request::Change(ChangeAsk::Answer { allow: true, .. })
             | Request::CreateRoom { .. }
             | Request::Leave

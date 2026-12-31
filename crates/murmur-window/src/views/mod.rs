@@ -14,6 +14,7 @@ pub mod defaults;
 pub mod dialogs;
 pub mod fields;
 pub mod fleet;
+pub mod guide;
 pub mod home;
 pub mod home_rows;
 pub mod humans;
@@ -41,7 +42,9 @@ pub mod room_about;
 pub mod room_agents;
 pub mod room_page;
 pub mod room_people;
+pub mod room_pin;
 pub mod room_ready;
+pub mod room_state;
 pub mod room_tasks;
 pub mod router;
 pub mod sending;
@@ -112,6 +115,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Tasks => tasks::show(app, ui),
             View::Task => task::show(app, ui),
             View::Plane => plane::show(app, ui),
+            View::Guide => guide::show(app, ui),
         },
     });
 }

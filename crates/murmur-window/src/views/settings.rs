@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{Align, Id, Layout, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2};
-use murmur_proto::Status;
+use murmur_proto::{GUIDE, Status};
 
 use crate::{
     action::show_path,
@@ -40,6 +40,11 @@ type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
 /// What it is about, and beside or below it what can be set.
 const PARTS: [(&str, &str, Contents); 10] = [
     (
+        GUIDE,
+        "What is done, and what is left until your room works.",
+        |app, ui, _| kit::card(ui, |ui| super::guide::setting(app, ui)),
+    ),
+    (
         "Machines and agents",
         "Changes work from any machine in the room.",
         |app, ui, status| {
@@ -51,11 +56,6 @@ const PARTS: [(&str, &str, Contents); 10] = [
                 });
             }
         },
-    ),
-    (
-        "Rooms",
-        "Name, people, password, PIN, networks, lead and storage.",
-        |app, ui, status| kit::card(ui, |ui| super::places::show(app, ui, status)),
     ),
     (
         "Defaults for new rooms",

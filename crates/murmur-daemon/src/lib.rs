@@ -21,6 +21,7 @@ mod files;
 mod find;
 mod fleet;
 mod guard;
+mod guide;
 mod handover;
 mod hold;
 mod host;
@@ -31,6 +32,7 @@ mod invite;
 mod join;
 mod lines;
 mod link;
+mod machine;
 mod main_role;
 mod nets;
 mod network;
@@ -49,22 +51,28 @@ mod shared;
 mod slots;
 mod start;
 mod status;
+mod subagents;
 mod takeover;
 mod tasks;
 mod timing;
+mod trust;
 mod upkeep;
 mod versions;
 mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::{DaemonError, DefaultsError, HelpError, RoleError, RouteError, WorkError};
+pub use error::{
+    DaemonError, DefaultsError, HelpError, MachineError, RoleError, RouteError, StartError,
+    WorkError,
+};
 pub use fleet::Updater;
+pub use guide::FindTools;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
-pub use start::{FindClaude, Starter};
+pub use start::{FindClaude, NOT_INHERITED, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

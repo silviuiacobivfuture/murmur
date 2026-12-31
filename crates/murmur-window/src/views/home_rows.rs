@@ -7,7 +7,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{AgentInfo, AgentStatus, Event, InboxItem, RoomInfo, Waiting};
 
 use super::{
-    conversations, home,
+    conversations, guide, home,
     joining::{self, Missing},
 };
 use crate::{
@@ -308,7 +308,7 @@ pub fn rooms(app: &mut App, ui: &mut Ui) {
         }
     });
     let is_loaded = app.model.status.is_some();
-    if is_loaded && app.model.agents().next().is_none() {
+    if is_loaded && app.model.agents().next().is_none() && !guide::is_on_home(app) {
         joining::explain(ui, &Missing::Agents, &joining::command(&app.model));
     }
     if let Some(room) = chosen {

@@ -6,7 +6,7 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, TemplateFrom,
+    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, Step, TemplateFrom,
     UpdateAnswer,
 };
 
@@ -90,6 +90,12 @@ pub enum TaskAsk {
     },
     /// Asks Plane now.
     Refresh,
+    /// The way of work of each project, for a picture of it. `Reply::Flows`.
+    Flow {
+        /// The key of a project. `None` for all.
+        #[serde(default)]
+        project: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +146,8 @@ pub enum ArrangeAsk {
     },
     /// Which Claudes of this machine could join the room. `Reply::Claudes`.
     FindClaudes,
+    /// What the Human does not want to see in the guide of this room, on this machine.
+    SetGuide { hidden: bool, skipped: Vec<Step> },
 }
 
 /// About new versions. `Request::Update` installs one.
@@ -191,4 +199,12 @@ pub enum DefaultsAsk {
         new: Option<Secret>,
         current: Option<Secret>,
     },
+}
+
+/// Murmur as an app on phones, which needs https.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum AppAsk {
+    /// On all machines that can serve the page. No screen offers it yet.
+    Set { enabled: bool },
 }

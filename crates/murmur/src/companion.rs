@@ -1,8 +1,10 @@
-//! `murmur desktop`: turns what the daemon reports into notifications. It is a
-//! process of its own because a background service may have no display.
+//! `murmur desktop`: turns what the daemon reports into notifications, and opens
+//! windows for new agents. It is a process of its own because a background service
+//! may have no display.
 
 mod follow;
 mod show;
+pub(crate) mod terminal;
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
@@ -14,17 +16,20 @@ use std::{
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
+use murmur_core::Popups;
 use murmur_desktop::{
     bar::Bar,
     notify::{Notifier, OpenWindow, Options},
 };
-use murmur_proto::{Activity, Failure};
+use murmur_proto::{Activity, Failure, Status};
 
 use crate::{Outcome, hotkeys, settings::Settings};
 
 /// The exit code when another one is running.
 pub const ALREADY: u8 = 5;
 const RETRY: Duration = Duration::from_secs(1);
+/// How long the daemon may take to say how to notify.
+const PATIENCE: Duration = Duration::from_secs(2);
 /// How long the daemon may take to answer a status bar.
 const BAR_PATIENCE: Duration = Duration::from_secs(1);
 
@@ -43,6 +48,8 @@ pub async fn run(_: ArgMatches) -> Outcome {
     std::thread::spawn(move || show::show(&incoming, &runtime));
     let program = std::env::current_exe().ok();
     tokio::spawn(hotkeys::listener::keep());
+    hotkeys::refresh::when_new();
+    tokio::spawn(terminal::keep());
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow::all(&news).await;
@@ -55,15 +62,19 @@ pub async fn run(_: ArgMatches) -> Outcome {
     }
 }
 
-/// The system releases the lock if this process crashes.
-fn lock() -> Result<Option<File>, Failure> {
+fn lock_file() -> PathBuf {
     // A socket on Windows is in no folder.
     let beside = if cfg!(windows) {
         crate::settings::path()
     } else {
         murmur_client::default_path()
     };
-    let path = beside.with_file_name("desktop.lock");
+    beside.with_file_name("desktop.lock")
+}
+
+/// The system releases the lock if this process crashes.
+fn lock() -> Result<Option<File>, Failure> {
+    let path = lock_file();
     let failed = |error: std::io::Error| Failure {
         code: "desktop.lock".into(),
         message: format!("{} could not be used", path.display()),
@@ -79,11 +90,21 @@ fn lock() -> Result<Option<File>, Failure> {
         .truncate(false)
         .open(&path)
         .map_err(failed)?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(failed(error)),
+    // `is_running` may hold it for a moment.
+    for wait in [50, 50, 0] {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(wait)),
+            Err(TryLockError::Error(error)) => return Err(failed(error)),
+        }
     }
+    Ok(None)
+}
+
+/// Whether the desktop part runs, in this desktop session or another one.
+pub fn is_running() -> bool {
+    let file = OpenOptions::new().write(true).open(lock_file());
+    file.is_ok_and(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
 }
 
 /// Starts another murmur command, as if a hotkey had done it.
@@ -111,8 +132,22 @@ pub fn show_problem(problem: Failure) {
     let _ = notifier.notify(&Activity::Problem(problem));
 }
 
+/// Says that something was done. With notifications off, only errors are told.
+pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> String) {
+    let status = async {
+        let mut client = Client::connect(&murmur_client::default_path()).await?;
+        follow::ask_status(&mut client).await
+    };
+    let status = tokio::time::timeout(PATIENCE, status).await;
+    let status = status.ok().and_then(Result::ok);
+    let is_off = |status: &Status| status.popups == Popups::Off;
+    if !status.as_ref().is_some_and(is_off) {
+        tell(title, &body(status.as_ref()));
+    }
+}
+
 /// For commands that no terminal shows.
-pub fn tell(title: &str, body: &str) {
+fn tell(title: &str, body: &str) {
     let mut notifier = Notifier::new(options(), |_| {});
     let _ = notifier.tell(title, body);
 }

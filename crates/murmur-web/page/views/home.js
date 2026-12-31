@@ -19,10 +19,12 @@ function homeView() {
   const about = [open.length && `${atLeast(open.length)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
   const all = {
     next: continuePart(open.length),
-    waiting: [runningPart(), waitingPart(open)],
+    // If nothing waits, there is only the list.
+    waiting: [runningPart(), (open.length > 0 || !isGuided() || rolesNow().leading.state === 'starting') && waitingPart(open), isGuided() && lateView(lazy, 'guidePart')],
     look: needsLook(),
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
+    quiet: state.guide && state.guide.quiet && lateView(lazy, 'guideLine'),
     rooms: roomsPart(),
   };
   const isWide = viewWidth() >= BESIDE;
@@ -30,8 +32,8 @@ function homeView() {
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.look, all.answers, all.tasks), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.next, all.waiting, all.look, all.answers, all.tasks, all.rooms),
+        h('div', { class: 'column grow' }, all.waiting, all.look, all.answers, all.tasks, all.quiet), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
+      : column('home', WIDEST, all.next, all.waiting, all.look, all.answers, all.tasks, all.rooms, all.quiet),
   ];
 }
 
@@ -148,7 +150,7 @@ const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...awayLines(), ...oldLines(), roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('ready')]].filter(Boolean);
+  const lines = [...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -249,7 +251,7 @@ function roomsPart() {
   if (!all.length) return null;
   return homePart('rooms', all.length > 1 ? 'Rooms' : 'Room', null,
     card({ class: 'home-rows' }, all.map(roomRow)),
-    !allAgents().length && explainMissing({}));
+    !allAgents().length && !isGuided() && explainMissing({}));
 }
 
 // Leads to the agents of a room.

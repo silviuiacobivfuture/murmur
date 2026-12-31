@@ -3,9 +3,11 @@
 
 use murmur_core::Policy;
 use murmur_proto::{
-    Author, ChangeAsk, ChangeInfo, EntryId, Flow, Mark, NamedChange, Outcome, PlaneAsk, PlaneCheck,
-    PlaneId, PlaneInfo, PlanePerson, PlaneProject, PlaneState, Reply, Request, Status, Task,
-    TaskAsk, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, Written,
+    Author, ChangeAsk, ChangeInfo, EntryId, Flow, FlowAgent, FlowRules, FlowStage, FlowTask,
+    ForYou, Mark, NamedChange, Outcome, PlaneAsk, PlaneCheck, PlaneId, PlaneInfo, PlanePerson,
+    PlaneProject, PlaneState, ProjectFlow, Reply, Request, Stage, Status, Stuck, StuckWhy, Task,
+    TaskAsk, TaskFlows, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, Trend, Turn, Wanted,
+    WorkRole, Written,
 };
 
 use super::{DESK, NOW, daemon, label, with_roles};
@@ -140,6 +142,75 @@ pub fn found() -> PlaneCheck {
     }
 }
 
+/// The way of work of SHOP, with these tasks.
+pub fn flows(tasks: &[TaskInfo]) -> TaskFlows {
+    let of = |stage, state, turn: Turn| {
+        let tasks = tasks.iter().filter(|task| task.state == state);
+        let tasks = tasks.map(|task| FlowTask {
+            info: task.clone(),
+            entered: NOW - 7_200_000,
+            turn: Some(turn.clone()),
+            rounds: 1,
+        });
+        let tasks: Vec<_> = tasks.collect();
+        FlowStage {
+            stage,
+            count: tasks.len(),
+            tasks,
+            usual_ms: (stage == Stage::InWork).then_some(3_600_000),
+        }
+    };
+    let agent = "builder@desk".parse().unwrap();
+    let person = |name: &str, role| FlowAgent {
+        agent: name.parse().unwrap(),
+        roles: vec![role],
+        doing: vec![],
+        reviewing: vec![],
+        away: name.starts_with("reviewer"),
+    };
+    let flow = ProjectFlow {
+        project: "SHOP".into(),
+        name: "The \x1b[31mshop".into(),
+        rules: FlowRules::of_room(&murmur_proto::RoomSettings::default()),
+        stages: vec![
+            of(Stage::ToDo, TaskState::ToDo, Turn::You),
+            of(Stage::InWork, TaskState::InWork, Turn::Agent { agent }),
+            of(Stage::You, TaskState::Review, Turn::You),
+            of(Stage::Done, TaskState::Done, Turn::You),
+        ],
+        people: vec![
+            FlowAgent {
+                doing: vec!["SHOP-3".into()],
+                ..person("builder@desk", WorkRole::Worker)
+            },
+            person("reviewer@laptop", WorkRole::Reviewer),
+        ],
+        for_you: vec![ForYou {
+            key: "SHOP-1".into(),
+            what: Wanted::Finish,
+            since: NOW - 3_600_000,
+        }],
+        stuck: vec![Stuck {
+            key: "SHOP-3".into(),
+            why: StuckWhy::Longer,
+            since: NOW - 7_200_000,
+        }],
+        trend: Some(Trend {
+            done: vec![1; 14],
+            median_ms: Some(7_200_000),
+            you_ms: None,
+            first_try_percent: Some(80),
+            came_back: 1,
+        }),
+    };
+    TaskFlows {
+        projects: vec![flow],
+        lead: None,
+        at: Some(NOW - 60_000),
+        problem: None,
+    }
+}
+
 /// Every change waits, and every task and project is there.
 pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
     let mut others = daemon(status.clone(), vec![]);
@@ -190,6 +261,7 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
             more: false,
             problem: None,
         }),
+        Request::Task(TaskAsk::Flow { .. }) => Reply::Flows(flows(&all)),
         Request::Task(TaskAsk::Show { task }) => Reply::Task(find(task)),
         Request::Task(TaskAsk::Act { .. }) => Reply::Task(find("SHOP-1")),
         Request::Plane(PlaneAsk::Projects) => Reply::PlaneProjects {

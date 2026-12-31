@@ -80,6 +80,7 @@ impl Event {
                 Order::Restart(_) | Order::Start { .. } => Passage::Refused,
             },
             Self::Message(_)
+            | Self::ToSubagent { .. }
             | Self::Reason { .. }
             | Self::Decision { .. }
             | Self::Answer(_)
@@ -115,7 +116,7 @@ impl PeerMessage {
 impl PeerAsk {
     pub fn passage(&self) -> Passage {
         match self {
-            Self::File(_) | Self::Work(_) => Passage::Refused,
+            Self::File(_) | Self::Work(_) | Self::Start(_) => Passage::Refused,
         }
     }
 }

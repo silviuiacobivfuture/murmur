@@ -2,7 +2,8 @@
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, RoomSettings, Secret,
+    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomBrief, RoomInfo,
+    RoomSettings, Secret,
 };
 
 use super::{
@@ -28,6 +29,12 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         agents: agents.iter().map(|name| name.parse().unwrap()).collect(),
         pin_set: Some(false),
         is_ready: (owner == "dan").then_some(false),
+        brief: Some(RoomBrief {
+            lead: Some("reviewer@desk".parse().unwrap()),
+            approval: None,
+            tasks: false,
+            net: None,
+        }),
     };
     vec![
         one(

@@ -104,6 +104,8 @@ pub enum PinChange {
     Set,
     Change,
     Remove,
+    /// A new one, with the room password in place of the old one.
+    Forgot,
 }
 
 impl Action {
@@ -239,7 +241,7 @@ impl Action {
             Self::RemoveHuman(human) => format!("Removed {human} from the room"),
             Self::Unlock => "Unlocked".into(),
             Self::SetPin(PinChange::Set) => "PIN set".into(),
-            Self::SetPin(PinChange::Change) => "PIN changed".into(),
+            Self::SetPin(PinChange::Change | PinChange::Forgot) => "PIN changed".into(),
             Self::SetPin(PinChange::Remove) => "PIN removed".into(),
             Self::Dialog { agent, reply, .. } => match reply {
                 DialogReply::Picks(_) => format!("Answered {agent}"),

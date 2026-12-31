@@ -27,23 +27,26 @@ pub enum View {
     Task,
     /// Where they are kept, reached through the settings.
     Plane,
+    /// What is left to do until the room works, reached through Home and the settings.
+    Guide,
 }
 
 impl View {
     /// All that can be opened by themselves.
     pub const ALL: [Self; 8] = [
         Self::Home,
+        Self::Rooms,
         Self::Agents,
         Self::Tasks,
         Self::Messages,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
-        Self::Rooms,
     ];
     /// Those with a place in the navigation.
-    pub const TABS: [Self; 5] = [
+    pub const TABS: [Self; 6] = [
         Self::Home,
+        Self::Rooms,
         Self::Agents,
         Self::Messages,
         Self::Clipboard,
@@ -63,6 +66,7 @@ impl View {
             Self::Tasks => "Tasks",
             Self::Task => "Task",
             Self::Plane => "Plane",
+            Self::Guide => "Set up your room",
         }
     }
 
@@ -86,7 +90,8 @@ impl View {
         match self {
             Self::Work | Self::Tasks | Self::Task => Self::Agents,
             Self::Transfers => Self::Clipboard,
-            Self::Plane | Self::Rooms => Self::Settings,
+            Self::Plane => Self::Settings,
+            Self::Guide => Self::Home,
             other => other,
         }
     }
@@ -101,7 +106,7 @@ impl View {
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
             Self::Work => icons::WRENCH,
-            Self::Tasks | Self::Task | Self::Plane => icons::CHECK_SQUARE,
+            Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
         }
     }
 }

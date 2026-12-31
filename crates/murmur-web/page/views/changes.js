@@ -177,7 +177,7 @@ function whyItWaits(item, room) {
     agent: `${who} is set to Ask.`, room: 'This room is set to Ask between its agents.', machine: `Agents on ${machine} are set to Ask.`,
     kept: `A team that ${agent} was in until 0.4 was set to Ask. Set ${agent} itself to change that.`, default: `Nothing is set for ${who}, and murmur then asks you.`,
   }[kind];
-  const change = { room: () => openPart('approvals'), agent: () => openAbout(who), kept: () => openAbout(who) }[kind] || (() => openView('Settings'));
+  const change = { room: () => openPart('state'), agent: () => openAbout(who), kept: () => openAbout(who) }[kind] || (() => openView('Settings'));
   return h('div', { key: 'why it waits', class: 'line wraps' }, h('p', { class: 'note grow', role: 'status' }, says),
     room === here.id && policy === 'ask' && button('Change that', change, { small: true }));
 }

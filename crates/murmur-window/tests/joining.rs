@@ -52,9 +52,9 @@ fn explains(stage: &Stage) {
 fn without_agents_both_lists_say_how_one_joins() {
     for size in [LARGE, PHONE] {
         let mut stage = Stage::new(Some(nobody()), size);
-        stage.ctrl(Key::Num2);
-        assert!(stage.shows("No agent has joined yet. Open a terminal on that machine"));
         stage.ctrl(Key::Num3);
+        assert!(stage.shows("No agent has joined yet. Open a terminal on that machine"));
+        stage.ctrl(Key::Num4);
         assert!(stage.shows("No agent has joined yet"));
         explains(&stage);
         let mut stage = Stage::new(Some(nobody()), size);
@@ -89,7 +89,7 @@ fn a_machine_is_named_too_when_others_have_agents() {
             machine
         }));
     let mut stage = Stage::new(Some(state), LARGE);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num4);
     stage.ctrl(Key::F);
     stage.write("@studio");
     assert!(stage.shows("No agent has joined on studio"));

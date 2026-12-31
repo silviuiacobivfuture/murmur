@@ -16,6 +16,8 @@ pub(crate) const POPUPS: &str = "popups";
 pub(crate) const FAST_SENDING: &str = "fast_sending";
 /// How much this machine takes in the way of files. Not shared.
 pub(crate) const FILE_LIMITS: &str = "file_limits";
+/// Whether the guide is hidden, and which steps are skipped. Not shared.
+pub(crate) const GUIDE: &str = "guide";
 
 /// Two clocks may differ by this much: a wrong time zone is harmless. A change
 /// from further in the future is refused, or it would block all later ones.

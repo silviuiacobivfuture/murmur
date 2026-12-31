@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_proto::Status;
 
-use super::{home, home_rows, tasks};
+use super::{guide, home, home_rows, tasks};
 use crate::{
     app::{App, View},
     board::Group,
@@ -31,7 +31,7 @@ struct Line {
     to: To,
 }
 
-fn lines(status: &Status) -> Vec<Line> {
+fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
     for machine in status.machines.iter().filter(|machine| !machine.online) {
@@ -68,7 +68,9 @@ fn lines(status: &Status) -> Vec<Line> {
             });
         }
     }
-    if let Some((lacks, room)) = people::lacks(status).zip(status.room.as_ref()) {
+    // Until then the list on Home says it.
+    let lacks = people::lacks(status).filter(|_| !has_guide);
+    if let Some((lacks, room)) = lacks.zip(status.room.as_ref()) {
         lines.push(Line {
             glyph: icons::CROWN,
             title: format!("{room} is not ready"),
@@ -88,7 +90,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .filter(|task| Group::of(task) == Group::Stuck)
         .cloned()
         .collect();
-    let lines = lines(&status);
+    let lines = lines(&status, guide::is_on_home(app));
     if stuck.is_empty() && lines.is_empty() {
         return;
     }
@@ -114,7 +116,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             match one.to {
                 To::Machines => app.go(View::Settings),
-                To::Room => app.open_section(ui.ctx(), "ready"),
+                To::Room => app.open_section(ui.ctx(), "state"),
             }
         }
     });

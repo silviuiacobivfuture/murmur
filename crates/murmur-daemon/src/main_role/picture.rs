@@ -29,6 +29,7 @@ pub(super) struct Picture {
     pub(super) elsewhere: Option<Label>,
     pub(super) shown: Option<Holder>,
     pub(super) page_url: Option<String>,
+    secure_url: Option<String>,
     order: Vec<Label>,
     /// By the ID of the room.
     pub(super) places: BTreeMap<[u8; 16], Holder>,
@@ -74,7 +75,7 @@ impl Picture {
             Some(**id) != main && !matches!(reach, Some(Reach::Direct(None)))
         };
         let order = view.order.iter().filter(knows);
-        let url = |id: &MachineId| around.others.get(id)?.facts()?.page_url.clone();
+        let facts = |id: &MachineId| around.others.get(id)?.facts();
         let is_wanted = part != Part::Off && (around.choice.is_some() || holder.is_some());
         let at = holder.or(main).filter(|_| is_wanted);
         Self {
@@ -84,7 +85,8 @@ impl Picture {
             holder,
             elsewhere,
             shown,
-            page_url: at.as_ref().and_then(url),
+            page_url: at.as_ref().and_then(|at| facts(at)?.page_url.clone()),
+            secure_url: at.as_ref().and_then(|at| facts(at)?.secure_url.clone()),
             order: order.filter_map(|id| name(*id)).collect(),
             places: BTreeMap::new(),
         }
@@ -96,6 +98,7 @@ impl Picture {
         Some(Signpost {
             machine: self.elsewhere.as_ref().or(main)?.clone(),
             url: self.page_url.clone().filter(|_| self.holder.is_some()),
+            secure_url: self.secure_url.clone().filter(|_| self.holder.is_some()),
         })
     }
 

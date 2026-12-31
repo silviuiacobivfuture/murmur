@@ -6,7 +6,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, HelpText, PeerHelp};
+use crate::{Failure, HelpText, MachineReply, MachineTopic, PeerHelp};
 
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
@@ -145,7 +145,7 @@ pub struct BlockText {
     pub state: WorkState,
 }
 
-/// What one machine asks another, inside `PeerAsk::Work`.
+/// What one machine asks another, inside `PeerAsk::Work`: about an agent, or itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerWork {
@@ -154,15 +154,16 @@ pub enum PeerWork {
     /// Runs Claude there, see `HelpAsk`.
     Help(PeerHelp),
     StopHelp(String),
+    Machine(MachineTopic),
 }
 
 impl PeerWork {
-    /// Whether the answer shows something of the machine that is asked.
+    /// Whether the answer shows what an agent did or has, which needs a PIN in the room.
     pub fn reads(&self) -> bool {
         match self {
             Self::Work(_) | Self::Block(_) => true,
             Self::Help(help) => help.ask.folder,
-            Self::StopHelp(_) => false,
+            Self::StopHelp(_) | Self::Machine(_) => false,
         }
     }
 }
@@ -177,4 +178,5 @@ pub enum PeerWorkReply {
     /// It could not be done there, and why.
     Failed(Failure),
     Stopped,
+    Machine(Box<MachineReply>),
 }

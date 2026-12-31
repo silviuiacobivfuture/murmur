@@ -50,6 +50,16 @@ pub(super) async fn handle(
         }),
         TaskAsk::Act { from, act, sure } => tasks::act(hub, from, act, sure, by),
         TaskAsk::Refresh => plane::refresh(hub).await.map(|()| Reply::Done),
+        TaskAsk::Flow { project } => {
+            let plane = plane::info(hub);
+            let mut flows = tasks::flows(hub, project.as_deref())?;
+            hub.with(|active| {
+                let known = plane.as_ref().or_else(|| active.engine.plane());
+                flows.at = known.and_then(|plane| plane.at);
+                flows.problem = problem(active, plane);
+                Ok::<_, DaemonError>(Reply::Flows(flows))
+            })
+        }
     }
 }
 

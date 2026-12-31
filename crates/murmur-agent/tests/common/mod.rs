@@ -18,7 +18,7 @@ use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved};
 use murmur_proto::{
     AgentInfo, AgentStatus, Delivery, DialogReply, Failure, Item, MachineInfo, Reply, Request,
-    Sent, Status, Versions,
+    Sent, Status, SubagentAsk, Versions,
 };
 use tokio::{sync::Notify, task::JoinHandle};
 
@@ -42,6 +42,9 @@ pub struct State {
     pub versions: Option<Versions>,
     pub work: work::Work,
 }
+
+/// The key of a new agent that does not lead.
+pub const JOINS: &str = "joins";
 
 pub struct Fake {
     pub state: Arc<Mutex<State>>,
@@ -155,7 +158,10 @@ async fn serve(stream: Stream, state: Arc<Mutex<State>>, changed: Arc<Notify>) {
         if request == Request::Received {
             continue;
         }
-        let is_for_agent = matches!(request, Request::Receive { .. } | Request::Wait { .. });
+        let is_for_agent = matches!(
+            request,
+            Request::Receive { .. } | Request::Wait { .. } | Request::Subagents(_)
+        );
         state.lock().unwrap().requests.push(request.clone());
         let reply = match request {
             Request::Wait { claude_session } => wait(&claude_session, &state, &changed).await,
@@ -218,6 +224,7 @@ fn answer(state: &mut State, request: Request) -> Reply {
     match request {
         Request::Status => Reply::Status(status(state)),
         Request::Handover { key, .. } => Reply::Handover {
+            joined: key == JOINS,
             text: state.handover_by_key.remove(&key).unwrap_or_default(),
         },
         Request::Turn {
@@ -282,6 +289,15 @@ fn answer(state: &mut State, request: Request) -> Reply {
             None => not_enabled(),
         },
         Request::Receive { claude_session } => match state.agents.get(&claude_session) {
+            Some(_) => Reply::Items {
+                items: std::mem::take(&mut state.ready),
+            },
+            None => not_enabled(),
+        },
+        Request::Subagents(ask) => match state.agents.get(ask.claude_session().unwrap()) {
+            Some(_) if matches!(ask, SubagentAsk::Stop { ends: true, .. }) => {
+                Reply::Items { items: vec![] }
+            }
             Some(_) => Reply::Items {
                 items: std::mem::take(&mut state.ready),
             },

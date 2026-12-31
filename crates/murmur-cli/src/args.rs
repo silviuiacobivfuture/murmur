@@ -1,11 +1,14 @@
 //! The command line. To add a command: add a variant to `Command`, a function
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
+mod aside;
 mod context;
 mod groups;
+mod machines;
 mod plane;
 mod roles;
 mod room;
+mod starting;
 mod tasks;
 mod templates;
 
@@ -13,11 +16,14 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
+pub use machines::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
+pub use starting::*;
 pub use tasks::*;
 pub use templates::*;
 
@@ -148,7 +154,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Plane>,
     },
-    /// List, rename or remove machines
+    /// See how your machines are, rename or remove them
     Machines {
         #[command(subcommand)]
         command: Option<Machines>,
@@ -326,6 +332,8 @@ pub struct Send {
     /// With --as: why the message is needed, shown to whoever approves it
     #[arg(long, value_name = "TEXT", requires = "sender")]
     pub why: Option<String>,
+    #[command(flatten)]
+    pub aside: Aside,
 }
 
 #[derive(Debug, Args)]

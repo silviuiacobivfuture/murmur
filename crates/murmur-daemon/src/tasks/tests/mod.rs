@@ -6,6 +6,7 @@ mod false_plane;
 mod flow;
 mod in_plane;
 mod page;
+mod picture;
 mod plane;
 mod refused;
 mod rewritten;
@@ -96,6 +97,7 @@ impl Machine {
             updater: None,
             starter: None,
             find_claude: None,
+            find_tools: None,
             timing,
             version: version.into(),
             news: None,

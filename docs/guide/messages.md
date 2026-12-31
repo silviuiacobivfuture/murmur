@@ -17,6 +17,37 @@ git diff | murmur send review@desk
 - If the agent works with others for your task, they do not ask you about each message. To
   approve each of those messages, add `--ask-each`.
 
+## To a subagent
+
+An agent can start subagents for parts of its work. To correct one of them, write to it
+directly:
+
+```
+murmur agents
+murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c
+murmur send api@desk "Look only at the tests" --to-subagent explore
+murmur send api@desk "Also check the page" --to-subagent a77c02de --through-agent
+```
+
+- `murmur agents` shows the ID of each subagent. The start of the ID, or of the kind, is
+  enough if only one fits.
+- Only you can write to your subagents. No other agent and no other person can. If the room
+  has a PIN, murmur asks for it.
+- The subagent gets your message after its next tool, or before it ends. The agent itself
+  does not see the message, but the subagent can say something about it in its result.
+- The message is text only, up to 7000 bytes. You cannot attach files.
+
+The states are a little different here:
+
+- `waiting`: the subagent did not use a tool yet. A long command can take some minutes.
+- `delivered`: the subagent has it.
+- `ended before it arrived`: the subagent ended first, and did not see the message.
+
+If the subagent ended, add `--through-agent`. Then murmur sends your words to the agent, and
+asks it to give them to the subagent. Claude Code lets the agent wake a subagent that ended.
+
+The message is part of the conversation with the agent. `murmur history` names the subagent.
+
 ## Without an address
 
 Write what you want. murmur finds the room and the agent for it:

@@ -22,6 +22,10 @@ pub struct Timing {
     pub report_in: Duration,
     /// A Claude that was started and says nothing is ended.
     pub start_silent: Duration,
+    /// As `start_silent`, for one in a window, where the Human may have to answer.
+    pub window_silent: Duration,
+    /// From the window until murmur's program runs in it.
+    pub window_opens: Duration,
     /// After the daemon started, hooks have to come back for their dialogs.
     pub reclaim: Duration,
     /// A permission that nobody allows is denied.
@@ -85,6 +89,8 @@ impl Default for Timing {
             role_request: Duration::from_millis(murmur_proto::ROLE_REQUEST_MILLIS),
             report_in: Duration::from_secs(60),
             start_silent: Duration::from_secs(90),
+            window_silent: Duration::from_secs(600),
+            window_opens: Duration::from_secs(30),
             reclaim: Duration::from_secs(60),
             permission: Duration::from_secs(600),
             give_back: Duration::from_millis(murmur_engine::BACK_MILLIS),

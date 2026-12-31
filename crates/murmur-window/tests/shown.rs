@@ -32,6 +32,7 @@ fn open(stage: &mut Stage, screen: &str) {
     match screen {
         "home" => stage.view("Home"),
         "room" => stage.room("home"),
+        "rooms" => stage.view("Rooms"),
         "agent" => {
             stage.open_work("api-refactor@desk");
             stage.click("About");
@@ -51,7 +52,9 @@ fn open(stage: &mut Stage, screen: &str) {
 #[test]
 fn the_window_shows_all_of_the_list() {
     let mut missing = Vec::new();
-    for screen in ["home", "room", "agent", "tasks", "task", "settings"] {
+    for screen in [
+        "home", "rooms", "room", "agent", "tasks", "task", "settings",
+    ] {
         let texts = texts(screen);
         assert!(!texts.is_empty(), "{screen}");
         let mut stage = stage();

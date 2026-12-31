@@ -16,9 +16,10 @@ use crate::{
     AgentError, Context, Output,
     context::{Answer, within},
     frame, handover, how,
-    identity::identify,
+    identity::{Identity, identify},
     instances::{self, Note},
-    overview, permission, question, task_hook, text, told, transcript, typed, wait, woken,
+    overview, permission, question, subagent, task_hook, text, told, transcript, typed, wait,
+    woken,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -44,6 +45,8 @@ pub enum HookEvent {
     SessionEnd,
     SubagentStart,
     SubagentStop,
+    /// Any tool was used, by an agent or a subagent.
+    ToolUsed,
     /// Claude Code shows a question with choices.
     Question,
     /// Such a question was answered, wherever that was.
@@ -70,6 +73,7 @@ impl FromStr for HookEvent {
             "session-end" => Self::SessionEnd,
             "subagent-start" => Self::SubagentStart,
             "subagent-stop" => Self::SubagentStop,
+            "tool-used" => Self::ToolUsed,
             "question" => Self::Question,
             "answered" => Self::Answered,
             "permission" => Self::Permission,
@@ -110,6 +114,10 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
 
 /// As `run_hook`, with the input given.
 pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> Answer {
+    // Runs after every tool, and concerns only subagents.
+    if event == HookEvent::ToolUsed && !subagent::may_be_in_one(input) {
+        return Answer::default();
+    }
     let Ok(input) = serde_json::from_slice::<Input>(input) else {
         return Answer::default();
     };
@@ -129,6 +137,11 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::Handover => {
             return handover::take(&input, context).await.unwrap_or_default();
         }
+        HookEvent::ToolUsed => return subagent::used_tool(&input, context).await,
+        HookEvent::SubagentStop => return subagent::stop(&input, context).await,
+        HookEvent::StopFailure if !input.agent_id.is_empty() => {
+            return subagent::failed(&input, context).await;
+        }
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::Stop => task_hook::stop(&input, context).await,
         HookEvent::StopFailure => {
@@ -141,12 +154,12 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             let turn = input.broken("Interrupted by the Human", TurnEnd::Interrupted);
             report(turn, &input, context).await
         }
-        HookEvent::SubagentStart | HookEvent::SubagentStop => {
+        HookEvent::SubagentStart => {
             let request = Request::Subagent {
                 claude_session: input.session_id.clone(),
                 id: input.agent_id.clone(),
                 kind: input.agent_type.clone(),
-                running: event == HookEvent::SubagentStart,
+                running: true,
             };
             let reported = report(request, &input, context).await;
             match (event, reported) {
@@ -197,6 +210,26 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     note(input, context, found.is_ok());
     let (identity, mut client) = found?;
     transcript::tell(&mut client, input).await;
+    let mut greeting = greeting(input, context, &identity);
+    if context.texts.is_old_plugin {
+        let how = how::all(&mut client, input, context, &identity.address).await;
+        if quote::units(&greeting) + quote::units(&how) < frame::HOOK_BUDGET {
+            greeting = greeting + "\n\n" + &how;
+        } else {
+            greeting +=
+                "\n\nmurmur has texts about how you work. Read them now with the tool `context`.";
+        }
+    }
+    Ok(add_context("SessionStart", &greeting))
+}
+
+/// Tells an agent who it is and whom it can work with. `event` is the one of the
+/// hook, or Claude Code takes nothing from it.
+pub(crate) fn greet(input: &Input, context: &Context, identity: &Identity, event: &str) -> Output {
+    add_context(event, &greeting(input, context, identity))
+}
+
+fn greeting(input: &Input, context: &Context, identity: &Identity) -> String {
     let me = &identity.address;
     let work = told::all(context, &input.session_id, &identity.status, me);
     let mut greeting = format!(
@@ -212,16 +245,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     if !work.is_empty() {
         greeting = greeting + "\n\n" + &work;
     }
-    if context.texts.is_old_plugin {
-        let how = how::all(&mut client, input, context, me).await;
-        if quote::units(&greeting) + quote::units(&how) < frame::HOOK_BUDGET {
-            greeting = greeting + "\n\n" + &how;
-        } else {
-            greeting +=
-                "\n\nmurmur has texts about how you work. Read them now with the tool `context`.";
-        }
-    }
-    Ok(add_context("SessionStart", &greeting))
+    greeting
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> {
@@ -297,7 +321,7 @@ pub(crate) async fn news(
     news
 }
 
-/// Lets the daemon find the `murmur claude` that can restart this instance.
+/// Lets the daemon find the `murmur claude` that can restart or end this instance.
 pub(crate) async fn launched(
     client: &mut Client,
     input: &Input,

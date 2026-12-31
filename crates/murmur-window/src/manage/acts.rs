@@ -270,6 +270,7 @@ impl App {
                 Manage::Ask { .. }
                 | Manage::Rename { .. }
                 | Manage::Texts
+                | Manage::Guide
                 | Manage::Roles(_)
                 | Manage::UseTemplate(_)
                 | Manage::AddClaude(_),

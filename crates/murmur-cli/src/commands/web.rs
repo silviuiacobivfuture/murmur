@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_proto::{Reply, Request, Status};
+use murmur_proto::{AppAsk, Reply, Request, Status};
 use qrcode::{Color, EcLevel, QrCode};
 
 use tokio::time::sleep;
@@ -11,7 +11,7 @@ use tokio::time::sleep;
 use super::{Outcome, finish, success};
 use crate::{
     CliError, Env,
-    args::Web,
+    args::{Switch, Web},
     check::{self, Check},
     daemon::Daemon,
     error::exit,
@@ -49,6 +49,16 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
                 &reply,
                 "The web page is off. Paired devices stay paired.",
             )
+        }
+        Web::App { state } => {
+            let enabled = state == Switch::On;
+            let request = Request::App(AppAsk::Set { enabled });
+            let reply = daemon.perform(env, &request).await?;
+            let done = match enabled {
+                true => "The page gets https on all machines that can serve it.",
+                false => "The page has only http again.",
+            };
+            finish(env, &reply, done)
         }
         Web::Pair => pair(env, &mut daemon).await,
         Web::Devices => {

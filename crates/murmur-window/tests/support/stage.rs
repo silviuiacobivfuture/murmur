@@ -21,6 +21,16 @@ use murmur_window::{App, Options};
 
 use super::{Fake, State};
 
+/// The parts of the page of a room that are closed at first.
+pub const FOLDED: [&str; 6] = [
+    "People and machines",
+    "What it is for",
+    "New leads",
+    "Networks",
+    "Storage",
+    "Name and leaving",
+];
+
 pub struct Stage {
     pub window: Harness<'static, Option<App>>,
     pub daemon: Option<Fake>,
@@ -200,20 +210,15 @@ impl Stage {
 
     /// Opens a view by its name, as the navigation leads there.
     pub fn view(&mut self, name: &str) {
-        if name == "Rooms" {
-            self.ctrl(Key::Num5);
-            self.window.get_by_label("All rooms").scroll_to_me();
-            self.settle();
-            return self.click("All rooms");
-        }
         let (key, is_part) = match name {
             "Home" => (Key::Num1, false),
-            "Agents" => (Key::Num2, false),
-            "Tasks" => (Key::Num2, true),
-            "Messages" => (Key::Num3, false),
-            "Clipboard" => (Key::Num4, true),
-            "Transfers" => (Key::Num4, true),
-            _ => (Key::Num5, false),
+            "Rooms" => (Key::Num2, false),
+            "Agents" => (Key::Num3, false),
+            "Tasks" => (Key::Num3, true),
+            "Messages" => (Key::Num4, false),
+            "Clipboard" => (Key::Num5, true),
+            "Transfers" => (Key::Num5, true),
+            _ => (Key::Num6, false),
         };
         self.ctrl(key);
         if is_part {
@@ -223,10 +228,13 @@ impl Stage {
         }
     }
 
-    /// Opens the page of the shown room.
+    /// Opens the page of the shown room, with all of its parts.
     pub fn room(&mut self, name: &str) {
         self.view("Rooms");
         self.reach(&format!("Open {name}, "));
+        for part in FOLDED {
+            self.reach(&format!("Open {part}: "));
+        }
     }
 
     pub fn write(&mut self, text: &str) {

@@ -104,6 +104,10 @@ async fn what_is_in_the_system_prompt_is_not_told_again() {
     );
     fake.state().work.global = written("Answer at length", Author::Human);
     assert!(prompt(&fake).await.contains("| Answer at length"));
+    // The system prompt still has one that is gone.
+    fake.state().work.global = Default::default();
+    let text = start(&fake).await;
+    assert!(text.contains("no text for all agents any more"), "{text}");
 }
 
 /// Claude Code keeps the plugin with which a session began.

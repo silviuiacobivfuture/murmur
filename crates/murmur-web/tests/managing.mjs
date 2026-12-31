@@ -111,6 +111,13 @@ show({ pin_set: false, rooms: status.rooms.map((room) => ({ ...room, pin_set: fa
 view = draw('currentView()');
 assert.equal(buttonIn(view, 'New room').attributes['aria-disabled'], 'true');
 has(view, 'Only on desk itself, as long as home has no PIN');
+// The page of the room says it too, without a press, and the PIN can be set there.
+run('openRoom()');
+view = draw('currentView()');
+has(view, 'No PIN', 'Without a PIN, an agent that runs commands', 'Only on desk itself, as long as home has no PIN');
+assert.equal(buttonIn(view, 'Change the password').attributes['aria-disabled'], 'true');
+assert.equal(buttonIn(view, 'Set a PIN').attributes['aria-disabled'], undefined);
+run("openView('Rooms')");
 run('state.isHere = true');
 assert.equal(buttonIn(draw('currentView()'), 'New room').attributes['aria-disabled'], undefined);
 show();
@@ -234,7 +241,20 @@ has(overlay(), 'This is no address');
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');
-has(view, 'Ready to work', 'What it is for', 'Tasks and projects', 'Password: not set · PIN: set', 'Password and PIN', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
+has(view, 'Overview', 'Set, unlocked now', 'Change the PIN', 'Remove the PIN', 'Forgot the PIN', 'If you forget the PIN, set a new one with the password.', 'Networks: On any network', 'Name and leaving: Its name is home');
+hasNot(view, 'Leave this room', 'Defaults for new rooms');
+// A forgotten PIN is replaced with the password of the room.
+press(view, 'Forgot the PIN');
+has(overlay(), 'The room password replaces the PIN');
+assert.equal(buttonIn(overlay(), 'Set new PIN').attributes['data-tip'], 'Enter the room password first');
+run("Object.assign(state.overlay, { password: 'the password', fresh: '1234', repeated: '1234' })");
+press(overlay(), 'Set new PIN');
+assert.deepEqual(last('pin'), { current: null, new: '1234', password: 'the password', forgot: true });
+await settled();
+show();
+run("closeOverlay(); for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
+view = draw('currentView()');
+has(view, 'What it is for', 'Tasks and projects', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
 run("startEdit('room-name', 'barn')");
 press(draw('currentView()'), 'Save');
 assert.deepEqual(last('asks/arrange'), { ask: 'rename_room', name: 'barn' });

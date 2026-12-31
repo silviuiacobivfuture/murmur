@@ -1,5 +1,4 @@
-//! The real program, used through its command line, hooks and MCP server. It
-//! gets a home folder of its own and a stand-in for `tailscale`.
+//! The real program with a home folder of its own and a stand-in for `tailscale`.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -10,18 +9,19 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::PathBuf,
     process::{Child, Command, Output, Stdio},
-    sync::{
-        Mutex, PoisonError,
-        mpsc::{RecvTimeoutError, channel},
-    },
+    sync::mpsc::{RecvTimeoutError, channel},
     time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-/// Every page has the same address here.
-static PAGE: Mutex<()> = Mutex::new(());
+/// Every page has the same address here, also in another working copy.
+fn page_lock() -> fs::File {
+    let lock = fs::File::create("/tmp/murmur-test-page.lock").unwrap();
+    lock.lock().unwrap();
+    lock
+}
 const PROGRAM: &str = env!("CARGO_BIN_EXE_murmur");
 const PATIENCE: Duration = Duration::from_secs(20);
 const LIMIT: Duration = Duration::from_secs(90);
@@ -165,7 +165,7 @@ fn text(bytes: &[u8]) -> String {
 
 #[test]
 fn a_room_works_from_setup_to_leaving() {
-    let _page = PAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _page = page_lock();
     let mut home = Home::new();
     let stopped = home.run(&["status"], "");
     assert_eq!(stopped.status.code(), Some(3));
@@ -321,7 +321,7 @@ fn the_added_commands_explain_themselves() {
 /// The page is there for those who prefer it, and where no window can open.
 #[test]
 fn murmur_opens_in_the_browser() {
-    let _page = PAGE.lock().unwrap_or_else(PoisonError::into_inner);
+    let _page = page_lock();
     let mut home = Home::new();
     home.start();
     let refused = |home: &Home, arguments: &[&str], code: &str| {

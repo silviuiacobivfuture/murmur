@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use murmur_core::{Label, MachineId};
 use murmur_proto::{Attachment, Delivery, Event, Item, Message, Order, Sender, Status};
 
-use super::agents::policy_name;
+use super::{agents::policy_name, subagents};
 use crate::{
     ids::{attachments, short, short_hash},
     look::{Look, State, Tone, delivery_state, hold_state},
@@ -79,6 +79,9 @@ impl Names {
                 return Some(("⇅", "waits for the same version", Tone::Move));
             }
         }
+        if let Event::ToSubagent { .. } = &item.event {
+            return Some(subagents::state(state));
+        }
         let hold = match &item.event {
             Event::Message(message) => self.status.hold(&message.to, state),
             _ => None,
@@ -98,6 +101,11 @@ pub fn summary(names: &Names, item: &Item) -> String {
         Event::Message(message) => {
             let group = group(message.group.as_ref());
             format!("{} → {}{group}", sender(message, item), message.to)
+        }
+        Event::ToSubagent { message, subagent } => {
+            let title = subagent.read().unwrap_or_default().title();
+            let from = sender(message, item);
+            format!("{from} → {} › subagent {}", message.to, clean(&title))
         }
         Event::Progress { state, .. } => {
             format!("{who} marked a message {}", delivery_state(*state).1)
@@ -226,6 +234,7 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
     if matches!(
         item.event,
         Event::Message(_)
+            | Event::ToSubagent { .. }
             | Event::Answer(_)
             | Event::Question(_)
             | Event::ClipText(_)
@@ -284,7 +293,7 @@ fn context(look: &Look, item: &Item) -> String {
 
 fn body(look: &Look, event: &Event, full: bool) -> String {
     let content = match event {
-        Event::Message(message) => message.text.as_str(),
+        Event::Message(message) | Event::ToSubagent { message, .. } => message.text.as_str(),
         Event::Answer(answer) => answer.text.as_str(),
         Event::Question(question) => question.text.as_str(),
         Event::ClipText(content) => content.as_str(),
@@ -330,7 +339,7 @@ pub fn file_name(file: &Attachment) -> String {
 /// The start of a text, on one line.
 pub fn preview(event: &Event) -> String {
     let text = match event {
-        Event::Message(message) => &message.text,
+        Event::Message(message) | Event::ToSubagent { message, .. } => &message.text,
         Event::Answer(answer) => &answer.text,
         Event::Question(question) => &question.text,
         Event::ClipText(text) => text,

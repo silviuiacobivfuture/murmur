@@ -143,6 +143,8 @@ pub enum PeerAsk {
     File(FileRequest),
     /// `PeerWork` as JSON. Answered by one `WorkAnswer`.
     Work(String),
+    /// `StartAsk` as JSON. Answered by one `StartAnswer` as JSON. New after 0.6.0.
+    Start(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
