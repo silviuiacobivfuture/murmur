@@ -8,8 +8,8 @@ A machine can be in several rooms at the same time. An agent is in one at a time
 ## In the window and on the page
 
 Open the view "Rooms". On a phone, it is behind "More". It lists all rooms of this machine. Each
-line says if the room is ready, if it has a PIN, how many machines are online, and what waits for
-you. There you create a room or join one. Press a line to open the page of that room.
+line says if the room is ready, if it has a PIN, how many machines and agents it has, and what waits
+for you. There you create a room or join one. Press a line to open the page of that room.
 
 The name of your room at the top left opens its page immediately. If you have several rooms, the
 arrows beside the name change to another one.
@@ -138,6 +138,9 @@ In Claude Code, type one of these:
 
 `in` lets a new agent take part in that room. `move` takes an agent out of its room and puts
 it into another one. Its open messages in the old room end.
+
+In the window and on the page, drag the agent to the room, or press `m`. You see first what changes.
+See [the map on Home](screens.md).
 
 ## Invite a colleague
 

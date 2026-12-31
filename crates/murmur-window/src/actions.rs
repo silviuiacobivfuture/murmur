@@ -71,7 +71,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 20] = [
+pub const ACTIONS: [Deed; 21] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -119,6 +119,13 @@ pub const ACTIONS: [Deed; 20] = [
         "",
         may_work,
         |app, _| app.choose_members(),
+    ),
+    deed(
+        ("Move an agent to a room", "drag another"),
+        icons::ARROWS_LEFT_RIGHT,
+        "m",
+        |app| may_work(app) && app.rooms().len() > 1,
+        |app, ctx| app.move_near(ctx),
     ),
     deed(
         ("New room", "create"),

@@ -5,6 +5,7 @@
 pub mod afar;
 pub mod board;
 pub mod cards;
+pub mod crowd;
 pub mod data;
 mod guard;
 pub mod guided;
@@ -12,6 +13,7 @@ pub mod http;
 pub mod inbox;
 pub mod machines;
 pub mod managed;
+pub mod map;
 pub mod nets;
 pub mod people;
 pub mod permits;
@@ -110,8 +112,7 @@ async fn client(
     activity: broadcast::Sender<(Option<String>, Activity)>,
 ) {
     let mut lines = Lines::new(stream);
-    let mut unlocked = false;
-    let mut place = None;
+    let (mut unlocked, mut place) = (false, None);
     while let Ok(Some(request)) = lines.read::<Request>().await {
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
@@ -261,7 +262,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
         Request::SetLead { agent } => status.lead = Some(agent.clone()),
-        Request::RestartAgent { .. } | Request::ContinuePaste => {}
         Request::Update { .. } | Request::Task(_) | Request::Plane(_) | Request::Updates(_) => {
             return board::answer(status, request);
         }
@@ -310,17 +310,15 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             std::fs::write(&path, content).unwrap();
             return Reply::Saved { path };
         }
-        Request::CopyFiles { .. } => {}
         Request::RemoveMachine { machine } => status.machines.retain(|m| m.name != *machine),
         Request::RevokePhone { phone } => status.phones.retain(|other| other != phone),
         Request::SetWeb { enabled } => {
             status.web = enabled.then(|| "http://station.example.ts.net:47801/".into());
         }
         Request::PairPhone => {
-            return Reply::PairCode {
-                url: format!("http://127.0.0.1:1/#pair={}", "7".repeat(32)),
-                expires: data::now() + 300_000,
-            };
+            let url = format!("http://127.0.0.1:1/#pair={}", "7".repeat(32));
+            let expires = data::now() + 300_000;
+            return Reply::PairCode { url, expires };
         }
         Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
@@ -330,8 +328,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetFileLimits { limits } => world.storage.files = *limits,
         Request::Preview { hash, .. } => {
             // Only what starts with this is a picture.
-            let picture = (hash[0] == 7).then(data::picture);
-            return Reply::Preview { picture };
+            return Reply::Preview {
+                picture: (hash[0] == 7).then(data::picture),
+            };
         }
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
@@ -346,7 +345,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
             }
         }
-        Request::MarkRead { .. } | Request::ChangeNets { .. } => {}
+        Request::RestartAgent { .. } | Request::ContinuePaste | Request::MarkRead { .. } => {}
+        Request::ChangeNets { .. } | Request::CopyFiles { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
         other => {
             return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));

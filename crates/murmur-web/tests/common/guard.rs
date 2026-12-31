@@ -59,7 +59,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         }
         Request::ChangeNets { .. } => answer(request, world),
         _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
-        _ => answer(request, world),
+        _ => super::map::answer(request, world).unwrap_or_else(|| answer(request, world)),
     }
 }
 

@@ -22,6 +22,7 @@ pub mod joining;
 pub mod lead;
 pub mod machine;
 pub mod machines;
+pub mod map;
 pub mod message;
 pub mod messages;
 pub mod mobile;

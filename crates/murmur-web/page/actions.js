@@ -21,6 +21,7 @@ const ACTIONS = [
   ['Go to what waits for you', 'answer allow deny', 'BELL_RINGING', 'o', () => openWaitingCard(), () => blocking().length > 0],
   ['New agent', 'start claude open run', 'PLUS', '', () => startAgent(), mayWork],
   ['Add agents', 'claude session member', 'ROBOT', '', () => inTheRoom(({ membersEdit }) => membersEdit()), mayWork],
+  ['Move an agent to a room', 'drag another', 'ARROWS_LEFT_RIGHT', 'm', () => moveAgent(), () => mayWork() && rooms().length > 1],
   ['New room', 'create', 'STACK', '', () => inTheRoom(({ roomEdit }) => roomEdit('create')), () => !whyNotManage()],
   ['Join a room', 'password', 'SIGN_IN', '', () => inTheRoom(({ roomEdit }) => roomEdit('join')), () => !whyNotManage()],
   ['Accept an invitation', 'code join', 'SIGN_IN', '', () => openWithPin(acceptEdit()), mayWork],

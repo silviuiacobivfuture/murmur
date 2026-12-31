@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    agents, extra, herdr, inside, machines, more,
+    agents, extra, herdr, inside, machines, map, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -164,6 +164,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
+        &map::SERVED,
+        &map::SERVED_STYLE,
     ] {
         all.update(part.as_bytes());
     }
@@ -197,7 +199,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 17] = [
+static LASTING: [(&str, Part); 19] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -205,6 +207,8 @@ static LASTING: [(&str, Part); 17] = [
     ("/herdr.css", text!(herdr::SERVED_STYLE)),
     ("/tasks.js", text!(extra::SERVED)),
     ("/agents.js", text!(agents::SERVED)),
+    ("/map.js", text!(map::SERVED)),
+    ("/map.css", text!(map::SERVED_STYLE)),
     ("/page.js", text!(SERVED)),
     ("/more.js", text!(more::SERVED)),
     ("/room.js", text!(inside::SERVED)),
@@ -260,6 +264,8 @@ fn whole(path: &str) -> Option<Response> {
         "/terminal.js" => script(&machines::SERVED_TERMINAL),
         "/tasks.js" => script(&extra::SERVED),
         "/agents.js" => script(&agents::SERVED),
+        "/map.js" => script(&map::SERVED),
+        "/map.css" => style(&map::SERVED_STYLE),
         "/page.js" => script(&SERVED),
         "/page.css" => style(&SERVED_STYLE),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -322,8 +328,8 @@ mod tests {
 
     fn files(folder: &Path) -> Vec<PathBuf> {
         let entries = std::fs::read_dir(folder).unwrap();
-        let paths = entries.map(|entry| entry.unwrap().path());
-        paths
+        entries
+            .map(|entry| entry.unwrap().path())
             .flat_map(|path| match path.is_dir() {
                 true => files(&path),
                 false => vec![path],
@@ -361,26 +367,25 @@ mod tests {
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own, or none yet.
-        let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
-        let is_page = |path: &PathBuf| {
-            let mut apart = ["agents", "app", "herdr", "more", "room"].into_iter();
-            !apart.any(|name| is_apart(path, name))
-        };
+        let apart = ["agents", "app", "herdr", "more", "room"].map(|name| folder.join(name));
+        let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
+        let late = [
+            extra::SCRIPT,
+            machines::SCRIPT,
+            machines::TERMINAL,
+            agents::SCRIPT,
+            map::SCRIPT,
+        ];
         for path in files(&folder).into_iter().filter(is_page) {
-            let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            match kind {
-                Some("js") => {
-                    let late = [&extra::SCRIPT, &machines::SCRIPT, &machines::TERMINAL];
-                    let is_served = late.iter().any(|one| one.contains(&text));
-                    assert!(is_served || SCRIPT.contains(&text), "{}", path.display());
-                }
+            let is_served = match path.extension().and_then(|kind| kind.to_str()) {
+                Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
                 Some("css") => {
-                    let is_served = STYLE.contains(&text) || machines::STYLE == text;
-                    assert!(is_served, "{}", path.display());
+                    STYLE.contains(&text) || [machines::STYLE, map::STYLE].contains(&text.as_str())
                 }
-                _ => {}
-            }
+                _ => continue,
+            };
+            assert!(is_served, "{}", path.display());
         }
     }
 }

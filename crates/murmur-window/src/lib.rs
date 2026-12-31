@@ -27,6 +27,8 @@ mod look;
 mod machines;
 mod manage;
 mod model;
+mod motion;
+mod moving;
 mod names;
 mod native;
 mod navigation;

@@ -80,10 +80,9 @@ In the window or on the page, open the machine and go to "Settings".
 
 ## Change a machine
 
-On the screens, "Settings" of a machine has all of these, except those in this list. For them, use the
-terminal:
+On the screens, "Settings" of a machine has almost all of these. To move an agent to another room, drag
+it on Home. For the rest, use the terminal:
 
-- to move an agent to another room
 - to add Claude sessions that are there
 - to take an invitation there
 - to give the key of Plane to that machine.
@@ -151,7 +150,8 @@ murmur machines waiting
 murmur machines waiting --take-back 3f9c2a7b
 ```
 
-The settings of the machine show what waits too, with "Take back". The first command shows what waits. The second one forgets a change. The PIN is never on the disk.
+The first command shows what waits. The second one forgets a change. The settings of the machine
+and Home show what waits too, with "Take back". The PIN is never on the disk.
 If murmur starts again before the machine is back, run the command for the change once more.
 
 ## What works for all machines without this

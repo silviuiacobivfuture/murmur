@@ -7,6 +7,8 @@ pub mod afar;
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -42,7 +44,7 @@ use std::{
 };
 
 use murmur_client::{Lines, Listener, Stream};
-use murmur_core::{Policy, PolicySource, Resolved};
+use murmur_core::Policy;
 use murmur_proto::{
     Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, SshAsk,
     Status, TaskAsk,
@@ -322,26 +324,24 @@ impl State {
                     let here = machine.name == address.machine;
                     for agent in &mut machine.agents {
                         if here && agent.name == address.agent {
-                            agent.policy =
-                                policy.map_or(Policy::resolve(None, None), |policy| Resolved {
-                                    policy,
-                                    source: PolicySource::Agent,
-                                });
+                            agent.policy = Policy::resolve(*policy, None);
                         }
                     }
                 }
             }
             Request::RenameMachine { machine, name } => {
-                for known in &mut self.status.machines {
-                    if known.name == *machine {
-                        known.name = name.clone();
-                    }
+                let mut machines = self.status.machines.iter_mut();
+                if let Some(known) = machines.find(|one| one.name == *machine) {
+                    known.name = name.clone();
                 }
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
                 if let Some(guide) = &mut self.status.guide {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
+            }
+            _ if crowd::is_move(request) => {
+                return crowd::answer(request, &mut self.status).unwrap_or(Reply::Done);
             }
             Request::Start(_) | Request::Subagents(_) | Request::Control(_) | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
@@ -350,18 +350,18 @@ impl State {
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
-                let lacks = &mut self.status.settings.lacks;
-                lacks.retain(|one| *one != murmur_proto::Lack::Lead);
+                self.status
+                    .settings
+                    .lacks
+                    .retain(|one| *one != murmur_proto::Lack::Lead);
             }
             Request::SaveFile { folder, .. } => {
-                return Reply::Saved {
-                    path: folder.join("trace-2.json"),
-                };
+                let path = folder.join("trace-2.json");
+                return Reply::Saved { path };
             }
             Request::Preview { .. } => {
-                return Reply::Preview {
-                    picture: Some(data::picture()),
-                };
+                let picture = Some(data::picture());
+                return Reply::Preview { picture };
             }
             Request::Machine(ask) => return machines::about(&mut self.starting.open.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
