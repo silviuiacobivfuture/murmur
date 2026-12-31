@@ -13,7 +13,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Reply, Request, Secret};
+use murmur_proto::{Reply, Request, RouteAsk, Secret};
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
@@ -219,5 +219,7 @@ fn is_controlled(request: &Request) -> bool {
             | Request::CopyFiles { .. }
             | Request::Inbox
             | Request::MarkRead { .. }
+            // Takes seconds, and sends nothing.
+            | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
     )
 }

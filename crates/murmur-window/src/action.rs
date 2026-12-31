@@ -10,6 +10,7 @@ use crate::{
     manage::Manage,
     model::Model,
     outbox::Change,
+    router::Routing,
     text,
     views::{humans::invited, updates},
 };
@@ -94,6 +95,8 @@ pub enum Action {
     AllowStart(Label, bool),
     /// Rooms, names and what waits for a yes.
     Manage(Box<Manage>),
+    /// A message for which murmur finds the agent.
+    Router(Routing),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -160,6 +163,7 @@ impl Action {
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
             Self::Manage(manage) => manage.failed(),
+            Self::Router(routing) => routing.failed(),
         }
     }
 
@@ -256,6 +260,7 @@ impl Action {
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
             Self::Manage(manage) => manage.succeeded(reply),
+            Self::Router(routing) => routing.succeeded(),
         }
     }
 }

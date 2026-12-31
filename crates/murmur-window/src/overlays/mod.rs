@@ -20,6 +20,7 @@ pub mod rename;
 pub mod room;
 mod room_first;
 mod room_found;
+pub mod router;
 pub mod task;
 mod task_fields;
 
@@ -44,6 +45,7 @@ pub enum Overlay {
     Help,
     Finder(finder::Finder),
     Files(files::FilePicker),
+    Router(router::Unaddressed),
     Task(Box<task::TaskSheet>),
     /// Plane, with what the sheet keeps.
     Disconnect(kit::Asking),
@@ -141,7 +143,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let id = Id::unique("overlay");
     // What is typed there changes how much is found, so its upper edge stays.
     let area = match overlay {
-        Overlay::Finder(_) => {
+        Overlay::Finder(_) | Overlay::Router(_) => {
             let top = (screen.height() * 0.14).min(140.0);
             Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, top))
         }
@@ -158,6 +160,13 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        // They were part of writing the message, which goes on.
+        Overlay::Finder(finder)
+            if close && finder.is_part_of_message() && app.router.choice.is_some() =>
+        {
+            app.back_to_message()
+        }
+        Overlay::Files(picker) if close && picker.is_part_of_message() => app.back_to_message(),
         // A dialog may have opened another one.
         _ if close || app.overlay.is_some() => {}
         overlay => app.overlay = Some(overlay),
@@ -231,6 +240,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Help => help::show(app, ui),
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
+        Overlay::Router(message) => message.show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
         Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),

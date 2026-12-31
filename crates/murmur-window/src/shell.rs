@@ -25,6 +25,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 /// as a phone. There it leaves when one conversation or agent fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
     undo(app, ui.ctx());
+    sent(app, ui.ctx());
     if app.herdr.is_open {
         return crate::herdr::show(app, ui);
     }
@@ -84,6 +85,29 @@ fn undo(app: &mut App, ctx: &egui::Context) {
     // The button that had it is gone.
     let search = Id::unique(("field", "conversation filter"));
     ctx.memory_mut(|memory| memory.request_focus(search));
+}
+
+/// Where a message went for which murmur found the agent, with the way there.
+fn sent(app: &mut App, ctx: &egui::Context) {
+    // The other line has the same place.
+    if app.managing.undo.is_some() {
+        return;
+    }
+    let Some((said, spot)) = &mut app.router.sent else {
+        return;
+    };
+    let Some(answer) = said.show(ctx) else {
+        return;
+    };
+    let spot = spot.clone();
+    // Another room opens only once nothing is on its way.
+    if answer == Undone::Back && app.cannot_go(&spot.room).is_some() {
+        return;
+    }
+    app.router.sent = None;
+    if answer == Undone::Back {
+        app.go_to(ctx, spot);
+    }
 }
 
 fn at_side(app: &mut App, ui: &mut Ui, width: f32, narrow: bool) {

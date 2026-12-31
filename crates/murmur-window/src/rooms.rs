@@ -12,7 +12,10 @@ use crate::{
     loaded::Loaded,
     model::Model,
     people,
-    views::{clipboard::Clips, talk::Talk},
+    views::{
+        clipboard::Clips,
+        talk::{Draft, Talk},
+    },
 };
 
 const BUSY: &str = "Wait until what you asked for is done";
@@ -44,7 +47,8 @@ impl App {
     /// Messages that are not sent yet, in any room.
     pub(crate) fn unsent(&self) -> usize {
         let elsewhere = self.elsewhere.values().map(Talk::unsent);
-        self.talk.unsent() + elsewhere.sum::<usize>()
+        let unaddressed = usize::from(self.router.is_unsent());
+        self.talk.unsent() + elsewhere.sum::<usize>() + unaddressed
     }
 
     /// Keeps unsent messages for the next time the window opens.
@@ -52,12 +56,14 @@ impl App {
         if let Some(preferences) = &self.options.preferences {
             let shown = self.room.as_ref().map(|id| (id, &self.talk));
             drafts::keep(preferences, self.elsewhere.iter().chain(shown));
+            self.router.keep(preferences);
         }
     }
 
     /// The Human does not want them any more.
     pub(crate) fn forget_drafts(&mut self) {
         self.talk.drafts.clear();
+        self.router.draft = Draft::default();
         for talk in self.elsewhere.values_mut() {
             talk.drafts.clear();
         }

@@ -17,6 +17,7 @@ pub mod past;
 pub mod people;
 pub mod reading;
 pub mod real;
+pub mod routing;
 pub mod sending;
 pub mod settings;
 pub mod stage;
@@ -56,6 +57,8 @@ pub struct State {
     pub defaults: defaults::Kept,
     /// How often a task was given back.
     pub rounds: u8,
+    /// Who gets a message without an address.
+    pub routing: routing::Routing,
 }
 
 /// Runs until it is dropped.
@@ -313,6 +316,7 @@ impl State {
                 }
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
+            Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
                 let lacks = &mut self.status.settings.lacks;

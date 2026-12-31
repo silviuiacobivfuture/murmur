@@ -21,11 +21,18 @@ use crate::{
 };
 
 const LINE: f32 = 46.0;
+/// The entry with which murmur finds who gets a message.
+const ROUTER: (&str, &str) = (
+    "Let murmur choose",
+    "Finds the room and agent for your words",
+);
 
 enum Purpose {
     GoTo,
     Write,
     Files(Vec<PathBuf>),
+    /// For the message without an address, which goes with it.
+    HandOver,
 }
 
 pub struct Finder {
@@ -39,6 +46,8 @@ pub struct Finder {
 enum Found {
     View(View),
     Recipient(Recipient),
+    /// murmur finds out who gets it.
+    Router,
     /// The layout that is not open now.
     Layout(Layout),
     /// The shared clipboard, for files.
@@ -67,10 +76,19 @@ impl Finder {
         Self::new(Purpose::Files(files))
     }
 
+    pub fn hand_over() -> Self {
+        Self::new(Purpose::HandOver)
+    }
+
+    pub fn is_part_of_message(&self) -> bool {
+        matches!(self.purpose, Purpose::HandOver)
+    }
+
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, hint) = match &self.purpose {
             Purpose::GoTo => ("Go to".to_owned(), "View, agent or @group"),
             Purpose::Write => ("New message".to_owned(), "Agent, agent@machine or @group"),
+            Purpose::HandOver => ("Who gets it?".to_owned(), "Agent, agent@machine or @group"),
             Purpose::Files(files) => {
                 let count = text::plural(files.len() as u64, "file", "files");
                 (format!("Send {count} to"), "Agent, agent@machine or @group")
@@ -161,7 +179,16 @@ impl Finder {
             let title = app.model.title_of(recipient).to_lowercase();
             !recipient.to_string().starts_with(&query) && !title.starts_with(&query)
         });
+        let is_free = recipients.is_empty() || query.is_empty();
         found.extend(recipients.into_iter().map(Found::Recipient));
+        let is_meant = is_router(&query);
+        match self.purpose {
+            // Names that were typed come first, and views in "Go to".
+            Purpose::Write | Purpose::Files(_) if is_free => found.insert(0, Found::Router),
+            Purpose::Write | Purpose::Files(_) => found.push(Found::Router),
+            Purpose::GoTo if is_meant || app.herdr.is_open => found.push(Found::Router),
+            Purpose::GoTo | Purpose::HandOver => {}
+        }
         found
     }
 
@@ -175,9 +202,11 @@ impl Finder {
             })
             .collect();
         let missing = joining::missing(&app.model, &self.query, &recipients)?;
+        let mut others = found.iter().filter(|one| !matches!(one, Found::Router));
+        let is_empty = others.next().is_none();
         let is_needed = match self.purpose {
-            Purpose::GoTo => found.is_empty(),
-            _ => found.is_empty() || missing != Missing::Name,
+            Purpose::GoTo => is_empty,
+            _ => is_empty || missing != Missing::Name,
         };
         is_needed.then_some(missing)
     }
@@ -193,6 +222,18 @@ impl Finder {
                 app.go(view);
             }
             Found::Layout(layout) => app.set_layout(layout),
+            Found::Router => {
+                // Whoever typed no name began with the message.
+                let words = self.query.trim();
+                let is_search = words.starts_with('@')
+                    || is_router(&words.to_lowercase())
+                    || self
+                        .find(app)
+                        .iter()
+                        .any(|one| !matches!(one, Found::Router));
+                app.write_unaddressed(files, if is_search { "" } else { words });
+            }
+            Found::Recipient(to) if self.is_part_of_message() => app.give_unaddressed(to),
             Found::Recipient(to) if files.is_empty() => match (&self.purpose, to) {
                 (Purpose::GoTo, Recipient::Agent(agent)) => app.open_agent(agent),
                 (_, to) => app.open(to),
@@ -238,6 +279,12 @@ fn line(
             let (name, about) = layout_words(*layout);
             (icons::STACK, Tone::Plain, name.to_owned(), about.to_owned())
         }
+        Found::Router => (
+            icons::TREE_STRUCTURE,
+            Tone::Accent,
+            ROUTER.0.to_owned(),
+            ROUTER.1.to_owned(),
+        ),
         Found::Clipboard => (
             icons::CLIPBOARD_TEXT,
             Tone::Plain,
@@ -294,7 +341,11 @@ fn line(
             Color32::WHITE,
         );
         let after = after.size().x + ui.spacing().item_spacing.x;
-        let width = (ui.available_width() - after).max(0.0);
+        let width = match target {
+            // Its name says more than what is said about it.
+            Found::Router => ui.available_width(),
+            _ => (ui.available_width() - after).max(0.0),
+        };
         ui.scope(|ui| {
             ui.set_max_width(width);
             kit::agent_name(ui, &named, font, "");
@@ -309,4 +360,9 @@ fn line(
             ui.with_layout(across, |ui| kit::faint(ui, about));
         });
     })
+}
+
+/// Whether the entry of the router was looked for.
+fn is_router(query: &str) -> bool {
+    !query.is_empty() && ROUTER.0.to_lowercase().contains(query)
 }

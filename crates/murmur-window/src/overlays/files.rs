@@ -26,6 +26,8 @@ const MAX_ENTRIES: usize = 10_000;
 
 enum Purpose {
     Attach(Recipient),
+    /// To the message without an address.
+    Unaddressed,
     /// On the clipboard of the room.
     Share,
     SaveFolder,
@@ -55,6 +57,15 @@ impl FilePicker {
     pub fn attach(to: Recipient, ctx: &egui::Context) -> Self {
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         Self::new(Purpose::Attach(to), home, ctx)
+    }
+
+    pub fn unaddressed(ctx: &egui::Context) -> Self {
+        let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+        Self::new(Purpose::Unaddressed, home, ctx)
+    }
+
+    pub fn is_part_of_message(&self) -> bool {
+        matches!(self.purpose, Purpose::Unaddressed)
     }
 
     pub fn share(ctx: &egui::Context) -> Self {
@@ -111,6 +122,10 @@ impl FilePicker {
         let (title, hint) = match &self.purpose {
             Purpose::Attach(to) => (
                 format!("Attach files for {}", app.model.words_of(to)),
+                "Type a name, or a path that starts with / or ~",
+            ),
+            Purpose::Unaddressed => (
+                "Attach files".to_owned(),
                 "Type a name, or a path that starts with / or ~",
             ),
             Purpose::Share => (
@@ -281,6 +296,7 @@ impl FilePicker {
             } else {
                 match &self.purpose {
                     Purpose::Attach(to) => app.attach(to.clone(), vec![path]),
+                    Purpose::Unaddressed => app.write_unaddressed(vec![path], ""),
                     Purpose::Share => {
                         let files = vec![path];
                         app.act(Action::ShareFiles(1), Request::CopyFiles { files });
@@ -291,7 +307,7 @@ impl FilePicker {
             }
         }
         let hint = match self.purpose {
-            Purpose::Attach(_) => {
+            Purpose::Attach(_) | Purpose::Unaddressed => {
                 "Enter opens a folder or attaches a file. You can also drop files here."
             }
             Purpose::Share => "Every machine in the room can then save it.",
