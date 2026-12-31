@@ -37,7 +37,7 @@ let isDrawing = false;
 // tag and key.
 function part(tag, key, sign, make) {
   if (!isDrawing) return make();
-  const stub = document.createElement(tag);
+  const stub = tag === 'svg' ? svg(tag) : document.createElement(tag);
   stub.setAttribute('data-key', clean(key));
   stub.setAttribute('data-later', '');
   stub.later = { sign, make };
@@ -72,13 +72,20 @@ function morph(live, wanted) {
     return;
   }
   // Drawn before, and known to be the same.
-  if (wanted.later && live.sign === wanted.later.sign) return;
+  const { sign } = wanted.later || wanted;
+  if (sign !== undefined && live.sign === sign) return;
   const next = wanted.later ? build(wanted) : wanted;
   if (next.hasAttribute('data-kept')) return;
   if (live.sign !== next.sign) live.sign = next.sign;
-  for (const { name, value } of [...next.attributes]) if (live.getAttribute(name) !== value) live.setAttribute(name, value);
-  if (live.attributes.length > next.attributes.length) {
-    for (const { name } of [...live.attributes]) {
+  // The names alone are much quicker than the attributes themselves.
+  const names = next.getAttributeNames();
+  for (const name of names) {
+    const value = next.getAttribute(name);
+    if (live.getAttribute(name) !== value) live.setAttribute(name, value);
+  }
+  const old = live.getAttributeNames();
+  if (old.length > names.length) {
+    for (const name of old) {
       // The address of a picture is set after it was drawn.
       if (name !== 'style' && name !== 'src' && !next.hasAttribute(name)) live.removeAttribute(name);
     }
@@ -88,7 +95,7 @@ function morph(live, wanted) {
     live.isStyled = next.isStyled;
   }
   if (live.isHeard || next.isHeard) {
-    for (const name of HANDLERS) live[name] = next[name];
+    for (const name of HANDLERS) if (live[name] !== next[name]) live[name] = next[name];
     live.isHeard = next.isHeard;
   }
   if (live.nodeName === 'INPUT' || live.nodeName === 'TEXTAREA') {

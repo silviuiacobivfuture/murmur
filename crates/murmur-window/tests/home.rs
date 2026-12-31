@@ -8,7 +8,7 @@ use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{Closed, DialogReply, Leading, Request, Role};
 use support::{
-    State, cards, data, inbox,
+    State, cards, crowd, data, inbox,
     look::{SIZE, enabled, hides, listed, seen_in, shows, wait_until_steady},
     people::{HOME, OFFICE, shared},
     stage::Stage,
@@ -355,4 +355,28 @@ fn nothing_needs_a_look_where_all_is_well() {
     state.status.settings.lacks.clear();
     let stage = Stage::new(Some(state), (1280.0, 4_800.0));
     assert!(!stage.shows("Needs a look"));
+}
+
+#[test]
+fn the_way_to_the_map_is_above_what_waits() {
+    for count in [0, 1, 7] {
+        let mut state = data::busy();
+        crowd::ask(&mut state.status, count);
+        let mut stage = Stage::new(Some(state), PHONE);
+        if count == 0 {
+            stage.wait_for("Nothing waits for you");
+            hides(&stage, &["Go to the map"]);
+            continue;
+        }
+        stage.wait_for("Go to the map");
+        let top = |stage: &Stage, name: &str| stage.window.get_by_label(name).rect().top();
+        assert!(top(&stage, "Agents") > PHONE.1);
+        stage.click_on("Go to the map");
+        stage.settle();
+        let title = top(&stage, "Agents");
+        assert!((0.0..200.0).contains(&title), "{count}: {title}");
+        // The arrow keys go on from there.
+        let agent = stage.window.get_by_label_contains("api-refactor@desk, ");
+        assert!(agent.is_focused(), "{count}");
+    }
 }

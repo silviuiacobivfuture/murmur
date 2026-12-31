@@ -92,6 +92,8 @@ tree with a number shows how many subagents work now.
 - **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
   are behind one line for each machine. Press it to see them.
 - **On a phone,** the map is a list.
+- **When something waits for you,** it is above the map. "Go to the map" at the top of Home then
+  brings you to it.
 - **Other rooms** are below. Each shows how many of its agents work, wait or are offline. Press one
   to open it.
 

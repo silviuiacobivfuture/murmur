@@ -7,7 +7,7 @@ use eframe::egui::Key;
 use egui_kittest::kittest::{By, Queryable};
 use murmur_proto::{Area, ControlAsk, Request};
 use support::{
-    State, data,
+    State, crowd, data,
     look::{enabled, hides, shows},
     stage::Stage,
 };
@@ -134,4 +134,51 @@ fn a_cancelled_pin_opens_nothing() {
     stage.key(Key::Escape);
     hides(&stage, &["Unlock", "Allow your other machines"]);
     assert!(asked(&stage).is_empty());
+}
+
+#[test]
+fn a_move_goes_out_by_itself_after_the_yes_it_needs() {
+    let mut state = state(Some("1234"));
+    crowd::rooms(&mut state.status, 5);
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.key(Key::M);
+    for name in ["frontend@laptop", "shop"] {
+        let row = stage.window.get_all_by_label_contains(name).last();
+        row.unwrap().click();
+        stage.settle();
+    }
+    stage.click("Move");
+    shows(&stage, &["Unlock"]);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| {
+        state.refuse = Some(data::failure(
+            "control.not_allowed",
+            "laptop does not allow it",
+            "nobody said yes there",
+            "allow it",
+        ));
+    });
+    stage.write("1234");
+    stage.key(Key::Enter);
+    stage.wait_for("Allow it");
+    let moves = |stage: &Stage| {
+        let is_move = |one: &Request| matches!(one, Request::Control(ControlAsk::Do { change, .. }) if crowd::is_move(change));
+        stage.seen().iter().filter(|one| is_move(one)).count()
+    };
+    assert_eq!(moves(&stage), 1);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.refuse = None);
+    stage.click("Allow it");
+    stage.wait_for("Allow your other machines to work on laptop?");
+    password(&mut stage, "right");
+    allow(&mut stage);
+    // Nobody presses Move again.
+    stage.wait_for("is in shop now");
+    let yes = Some("right".into());
+    assert_eq!(
+        asked(&stage),
+        [("laptop".into(), vec![Area::Control], false, yes)]
+    );
+    assert_eq!(moves(&stage), 2);
+    hides(&stage, &["Allow your other machines", "to shop?"]);
 }

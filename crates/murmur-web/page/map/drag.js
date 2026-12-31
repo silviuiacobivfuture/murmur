@@ -11,7 +11,7 @@ function pressAgent(event, from) {
   if (event.button !== 0 || held || state.overlay || layout.isOpen) return;
   const who = from.getAttribute('data-drop');
   if (!agentAt(who)) return;
-  held = { who, from, id: event.pointerId, isTouch: event.pointerType !== 'mouse', x: event.clientX, y: event.clientY, isLifted: false, hasMoved: false, over: null, timer: null };
+  held = { who, from, id: event.pointerId, isTouch: event.pointerType !== 'mouse', x: event.clientX, y: event.clientY, since: event.timeStamp, isLifted: false, hasMoved: false, over: null, timer: null };
   if (held.isTouch) held.timer = setTimeout(liftAgent, LONG_PRESS);
   for (const [name, does] of HOLDS) document.addEventListener(name, does, { capture: true, passive: false });
 }
@@ -27,7 +27,11 @@ const HOLDS = [
   }],
 ];
 
+// By the clock of the screen, because the timer comes late on a device that is busy.
+const hasRested = (event) => held.isTouch && event.timeStamp - held.since >= LONG_PRESS;
+
 function liftAgent() {
+  clearTimeout(held.timer);
   held.isLifted = true;
   if (held.isTouch && navigator.vibrate) navigator.vibrate(12);
   hideTip();
@@ -42,10 +46,13 @@ function moveHeld(event) {
   const far = Math.hypot(event.clientX - held.x, event.clientY - held.y);
   if (!held.isLifted) {
     if (held.isTouch) {
-      if (far > FINGER_SLIPS) letGo();
-      return;
-    }
-    if (!event.buttons) letGo();
+      // Several moves can come as one. The first that went far tells how long it rested.
+      const { x, y } = held;
+      const left = [...(event.getCoalescedEvents ? event.getCoalescedEvents() : []), event].find((one) => Math.hypot(one.clientX - x, one.clientY - y) > FINGER_SLIPS);
+      if (!left) return;
+      if (hasRested(left)) liftAgent();
+      else letGo();
+    } else if (!event.buttons) letGo();
     else if (far > MOUSE_STARTS) liftAgent();
     if (!held || !held.isLifted) return;
   }
@@ -84,8 +91,9 @@ function letGo() {
 function dropAgent(event) {
   if (!held || event.pointerId !== held.id) return;
   const { who, over, isLifted, hasMoved, isTouch } = held;
+  const isPress = isLifted || hasRested(event);
   letGo();
-  if (!isLifted) return;
+  if (!isPress) return;
   event.preventDefault();
   // The press that ends here is no click.
   const stop = (click) => {

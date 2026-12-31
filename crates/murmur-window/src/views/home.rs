@@ -69,6 +69,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
     kit::column(ui, "home", f32::INFINITY, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
+        if !open.is_empty() {
+            map::way(app, ui);
+        }
         // What waits comes first, and the map has the whole width below it.
         let has_new = !answers.is_empty() || updates::has_part(app);
         pair(

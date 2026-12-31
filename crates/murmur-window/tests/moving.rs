@@ -56,14 +56,18 @@ fn place(stage: &Stage, name: &str) -> Pos2 {
     all.next_back().expect(name).rect().center()
 }
 
-/// The one on the map, and not one in a list above it.
+/// The one on the map, and not one in a list above it. Below the window's edge no
+/// pointer reaches it.
 fn on_map(stage: &Stage, name: &str) -> Pos2 {
     let named = |node: &egui_kittest::Node<'_>| {
         let label = node.accesskit_node().label();
         label.is_some_and(|label| label.starts_with(name))
     };
     let mut all = stage.window.query_all_by_role(Role::Button).filter(named);
-    all.next().expect(name).rect().center()
+    let at = all.next().expect(name).rect().center();
+    let window = stage.window.ctx.content_rect();
+    assert!(window.contains(at), "{name:?} is at {at}, not in {window}");
+    at
 }
 
 fn button(pos: Pos2, button: PointerButton, pressed: bool) -> Event {
