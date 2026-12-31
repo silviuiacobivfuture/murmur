@@ -10,7 +10,7 @@ pub mod confirm;
 pub mod defaults;
 pub mod files;
 pub mod finder;
-mod found;
+pub mod found;
 pub mod help;
 pub mod invite;
 mod keys;
@@ -38,6 +38,7 @@ mod room_found;
 pub mod router;
 pub mod task;
 mod task_fields;
+pub mod task_plan;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,

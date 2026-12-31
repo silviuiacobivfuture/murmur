@@ -51,8 +51,8 @@ function planStep(task, index, flow) {
   const place = task.place || {};
   const stage = (flow.stages.find(({ tasks }) => tasks.some((one) => one.key === key)) || { stage: how }).stage;
   const [glyph, name, tone] = stageLook(stage);
-  return h('li', { key, class: how === 'done' ? 'is-done' : '' }, row({ height: null, bleed: true, leads: true, name: `${index + 1}. ${oneLine(title, 100)}, ${name}` }, () => openTask(key),
-    icon(glyph, 20, tone), h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, `${index + 1}. ${oneLine(title, 100)}`),
+  return h('li', { key, class: how === 'done' ? 'is-done' : '' }, row({ height: null, bleed: true, leads: true, name: `${index + 1}. ${plainLine(title, 100)}, ${name}` }, () => openTask(key),
+    icon(glyph, 20, tone), h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, `${index + 1}. ${plainLine(title, 100)}`),
       h('span', { class: 'line wraps small soft' }, `${key} · ${name}`,
         (place.after || []).length > 0 && h('span', null, `After ${place.after.join(' and ')}`),
         place.careful && how !== 'done' && badge('WARNING', `Risky: ${RISKS[place.careful]}`, 'warn'),

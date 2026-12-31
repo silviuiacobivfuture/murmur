@@ -16,6 +16,7 @@ use crate::{
         task::TaskSheet,
     },
     prefs::Look,
+    seek::Part,
 };
 
 pub struct Deed {
@@ -71,7 +72,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 22] = [
+pub const ACTIONS: [Deed; 24] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -85,6 +86,20 @@ pub const ACTIONS: [Deed; 22] = [
         "",
         may_write_task,
         |app, _| app.overlay = Some(Overlay::Task(Box::new(TaskSheet::new_task(&app.here())))),
+    ),
+    deed(
+        ("Search messages, tasks and files", "find text words look"),
+        icons::MAGNIFYING_GLASS,
+        "alt+f",
+        always,
+        |app, _| app.open_seek(None, Part::Find),
+    ),
+    deed(
+        ("See what was decided", "history log audit past who allowed"),
+        icons::CLOCK,
+        "",
+        always,
+        |app, _| app.open_seek(None, Part::Past),
     ),
     deed(
         ("Message all agents", "everybody"),
@@ -244,7 +259,7 @@ pub const ACTIONS: [Deed; 22] = [
         |app, ctx| app.use_theme(ctx, Look::Light),
     ),
     deed(
-        ("Keyboard shortcuts", "help keys"),
+        ("Help and keyboard shortcuts", "help keys guide"),
         icons::KEYBOARD,
         "? f1",
         always,

@@ -108,7 +108,7 @@ function oneTask(id = board.key) {
   return [
     top(grow(word(id, 'strong'), faint(task.project)), task.url && outside('Open in Plane', task.url)),
     column('task', WIDEST,
-      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, oneLine(task.title, 200)),
+      h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, plainLine(task.title, 200)),
         h('div', { class: 'line wraps' }, badge(...taskState(task.state)), isRead && roundOf(read), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers')),
         (task.place || {}).part_of && h('p', { key: 'goal', class: 'line wraps' }, faint('Part of'), button(`the goal ${task.place.part_of}`, () => openTask(task.place.part_of))),
         !isGoal(task) && whoOf(task)),
@@ -119,9 +119,9 @@ function oneTask(id = board.key) {
       !isPhone() && taskActs(task),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
       isRead && [
-        read.result && taskPart('Result', h('p', { class: 'text' }, read.result)),
+        read.result && taskPart('Result', h('p', { class: 'text' }, unmarked(read.result))),
         proofPart(read), answersPart(read),
-        taskPart('What it says', h('p', { class: 'text' }, read.text || 'Nothing more than its title.'),
+        taskPart('What it says', h('p', { class: 'text' }, unmarked(read.text || 'Nothing more than its title.')),
           read.written_by && faint(`Plane says that ${oneLine(read.written_by, 60)} wrote it. That is not proven`)),
         read.steps.length > 0 && taskPart('What happened', h('ol', { class: 'steps happened' }, [...read.steps].reverse().map(taskStep))),
       ],
@@ -166,8 +166,8 @@ function taskStep({ at: time, by, part: role, state: how, note: said, what }, in
   const isPlane = !by && said === 'In Plane';
   const who = by ? agentName(at(by)) : word(isPlane ? 'Somebody in Plane' : { human: 'You', murmur: 'murmur' }[role] || 'An agent that left', 'medium');
   return h('li', { key: `${time} ${index}`, class: 'step' }, icon(glyph, 20, tone), h('div', { class: 'grow lines' },
-    h('div', { class: 'line wraps' }, who, faint(`→ ${clean(what || '') || name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
-    said && !isPlane && h('p', { class: 'text soft' }, said)));
+    h('div', { class: 'line wraps' }, who, faint(`→ ${unmarked(what || '') || name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
+    said && !isPlane && h('p', { class: 'text soft' }, unmarked(said))));
 }
 
 // What the others can do, so that nobody waits for something in vain.

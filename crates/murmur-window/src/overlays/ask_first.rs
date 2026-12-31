@@ -7,12 +7,14 @@ use super::Next;
 use crate::{
     action::Action,
     app::App,
-    kit::{Answer, Ask, Asking},
+    kit::{Answer, Ask, Asking, Change},
 };
 
 /// What the sheet says, and what a yes does.
 pub struct AskFirst {
     pub title: String,
+    /// Each thing that changes, with what it was and what it will be.
+    pub changes: Vec<[String; 3]>,
     /// What it means, with a title.
     pub effects: Option<(String, Vec<String>)>,
     pub rest: Option<&'static str>,
@@ -30,6 +32,7 @@ impl AskFirst {
     pub fn new(title: String, yes: &'static str, action: Action, request: Request) -> Self {
         Self {
             title,
+            changes: Vec::new(),
             effects: None,
             rest: None,
             typed: None,
@@ -49,8 +52,13 @@ impl AskFirst {
             .map(|(title, _)| (title.as_str(), lines.as_slice()))
             .into_iter()
             .collect();
+        let changes = self.changes.iter();
+        let changes: Vec<_> = changes
+            .map(|[what, from, to]| Change { what, from, to })
+            .collect();
         let ask = Ask {
             title: &self.title,
+            changes: &changes,
             effects: &effects,
             rest: self.rest,
             typed: self.typed.as_ref().map(|(name, of)| (name.as_str(), *of)),

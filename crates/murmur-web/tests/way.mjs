@@ -1,0 +1,196 @@
+// The way of work of a project, its checks, moving tasks, and the search with what was
+// decided. `murmur-window/tests/way.rs` does the same in the window. The daemon is imitated.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(name, data) { Object.assign(this, { nodeName: name, data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  hasAttribute(name) { return name in this.attributes; }
+  addEventListener() {}
+  cloneNode() { return this; }
+  remove() {}
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  get text() { return this.data ?? this.kids.map((kid) => kid.text).join(''); }
+  get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
+}
+const asked = [];
+const answers = {};
+const later = () => new Promise((ok) => { setTimeout(ok, 2); });
+const settled = async () => { for (let i = 0; i < 8; i += 1) await later(); };
+const fetch = async (path, { body }) => {
+  const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
+  const read = body && JSON.parse(body);
+  if (!['status', 'inbox', 'history'].includes(name)) asked.push([name, read]);
+  await later();
+  const [status, reply] = (answers[name] || (() => [204]))(read);
+  return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
+};
+const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, fetch, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  document: {
+    hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
+    createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),
+    getElementById: () => new Node('DIV'), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node('BODY'),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+});
+context.window = context;
+const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const text = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
+vm.runInContext(text(listed('src/assets.rs').slice(0, -1)), context);
+const run = (code) => vm.runInContext(code, context);
+const drawn = (code) => run(`h('div', null, ${code})`);
+context.draw = () => {};
+context.trail = [];
+const nameOf = (node) => node.attributes['aria-label'] || node.text;
+const find = (tree, name) => tree.all.find((node) => node.nodeName === 'button' && nameOf(node) === name) || assert.fail(`no button "${name}" in ${tree.text}`);
+const press = (tree, name) => {
+  const { onclick } = find(tree, name);
+  assert.ok(onclick, `"${name}" cannot be pressed: ${find(tree, name).attributes['data-tip']}`);
+  return onclick();
+};
+const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) || assert.fail(`nothing is called ${id}`);
+const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
+const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
+const sent = () => asked.splice(0);
+
+const api = { agent: 'api', machine: 'desk' };
+const web = { agent: 'web', machine: 'laptop' };
+const agent = (name) => ({ name, title: '', status: 'idle', policy: { policy: 'ask', source: 'default' } });
+const machine = (id, name, agents, more) => ({ id: [id], name, online: true, is_this: id === 1, agents: agents.map(agent), ...more });
+const task = (key, state, marks = [], more = {}) => ({ key, title: `People can use ${key}`, project: 'SHOP', state, marks: marks.map((mark) => (typeof mark === 'string' ? { mark } : mark)), worker: null, reviewer: null, since: 5, sent: true, ...more });
+const SHOP = { id: 'p1', key: 'SHOP', name: 'Shop', review: null, open: 3 };
+const status = {
+  room: 'home', version: '0.4.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: api, pin_set: false,
+  machines: [machine(1, 'desk', ['api']), machine(2, 'laptop', ['web'])],
+  settings: { tasks: true, finisher: 'reviewer', lead_begins: false, approval: null, language: 'en', lacks: [], agents: [{ agent: api, roles: ['reviewer'], project: 'SHOP', counts: true }, { agent: web, roles: ['worker'], project: 'SHOP', counts: true }], projects: [SHOP] },
+  tasks: [], plane: null,
+};
+const show = (more = {}) => {
+  Object.assign(status, more);
+  context.given = structuredClone(status);
+  run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = false');
+};
+answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state.unlocked'), problems: [], status }];
+answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
+answers.history = () => [200, []];
+
+for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS', seek: 'aroundWords' }[part]} }); })()`, context);
+const { inside } = context;
+// Later parts of a room that are only named here.
+context.toggleMenu = (menu) => { context.menu = menu; };
+
+const at = Date.now() - 7_200_000;
+const bank = task('SHOP-43', 'to_do', [], { place: { risk: 'money', asks_first: 'money can be lost', part_of: 'SHOP-40' } });
+const basket = task('SHOP-14', 'in_work', [], { worker: web });
+const flow = {
+  project: 'SHOP', name: 'Shop', rules: { preset: 'normal', checks: [] }, trend: null,
+  stages: [['to_do', [bank]], ['in_work', [basket]], ['review', []], ['you', []], ['done', []]].map(([stage, tasks]) => ({ stage, count: tasks.length, usual_ms: null, tasks: tasks.map((info) => ({ ...info, entered: at, rounds: 0, turn: null })) })),
+  goals: [], people: [{ agent: web, roles: ['worker'], doing: ['SHOP-14'], reviewing: [], away: false }],
+  for_you: [{ key: 'SHOP-43', what: 'allow', since: at }], stuck: [{ key: 'SHOP-14', why: 'outside', what: '`the texts`', since: at }],
+};
+const failed = { code: 'daemon.down', message: 'murmur did not answer', why: 'it is off', fix: 'start it' };
+answers['asks/task'] = ({ ask }) => (ask === 'flow' ? [200, { reply: 'flows', projects: [flow], lead: null, at: null, problem: null }] : [200, { reply: 'done' }]);
+const project = (level, program = null) => show({ plane: { address: 'https://plane.example.com', workspace: 'shop', at: Date.now(), unsent: 0, problem: null }, tasks: [bank, basket],
+  settings: { ...status.settings, projects: [{ ...SHOP, level, program }] } });
+project({ preset: 'normal' });
+
+// The picture says where tasks are, and whose turn it is.
+run("showProject('SHOP')");
+const view = () => drawn('extra.made.list()');
+view();
+await settled();
+assert.deepEqual(sent().filter(([, body]) => body.ask === 'flow').length, 1, 'read once');
+for (const said of ['Your turn (1)', 'Nobody begins it before you allow it.', 'The way of a task', 'Does not go on (1)', 'Who works here', 'Works on SHOP-14']) assert.ok(view().text.includes(said), said);
+await settled();
+assert.deepEqual(sent(), [], 'not again while nothing changed');
+
+// Only where the state of a task lets it go, and a risky one is not given before the yes.
+const moves = (one) => [...inside.movesOf(one).map(([stage, what, why]) => [stage, what, Boolean(why)].join(' '))];
+assert.deepEqual(moves(basket), ['to_do stop false', 'done accept false']);
+assert.deepEqual(moves(bank), ['later later false', 'in_work give true', 'done accept false']);
+assert.deepEqual(moves({ ...bank, place: { goal: true } }), []);
+const press_ = (key, more) => {
+  let isUsed = false;
+  inside.stepStage({ key, preventDefault() { isUsed = true; }, stopPropagation() {}, ...more }, basket, inside.movesOf(basket));
+  return isUsed;
+};
+assert.ok(press_('m'));
+assert.match(JSON.stringify(context.menu.options), /Take it back to To do.*Finish it.*Open the task/);
+assert.ok(!press_('m', { ctrlKey: true }), 'the browser has its own');
+assert.ok(press_('ArrowLeft', { altKey: true }));
+assert.ok(run('Boolean(state.overlay)'), 'it asks why');
+run('state.overlay = null');
+
+// Stricter is at once. Looser, and any other command, says first what it means.
+run("showProject('SHOP', 'checks')");
+const levels = () => sent().filter(([, body]) => body.ask === 'levels').map(([, body]) => body);
+const level = (tree, id) => byId(tree, `level-${id}`).onclick();
+level(view(), 'strict');
+await settled();
+assert.deepEqual(levels(), [{ ask: 'levels', project: 'SHOP', set: { preset: 'strict' } }]);
+project({ preset: 'strict' });
+level(view(), 'off');
+await settled();
+assert.deepEqual(levels(), [], 'nothing before the yes');
+assert.ok(run('Boolean(state.overlay)'));
+run('state.overlay = null');
+project({ preset: 'off' });
+const turn = view().all.find((node) => node.attributes['aria-labelledby'] === 'check-review');
+turn.onclick();
+await settled();
+assert.deepEqual(levels(), [{ ask: 'levels', project: 'SHOP', set: { preset: 'own', checks: ['review'] } }]);
+
+// The same order of strictness as in murmur-proto, `Level::is_looser_than`.
+const all = [...inside.ALL_CHECKS];
+for (const [next, before, isIt] of [
+  [{ preset: 'light' }, { preset: 'normal' }, true], [{ preset: 'normal' }, { preset: 'light' }, false], [{ preset: 'strict' }, { preset: 'normal' }, false],
+  [{ preset: 'normal' }, { preset: 'strict' }, true], [{ preset: 'off' }, { preset: 'light' }, true], [{ preset: 'own', checks: all }, { preset: 'light' }, false],
+  [{ preset: 'own', checks: all }, { preset: 'strict' }, true]]) assert.equal(Boolean(inside.isLooser(next, before)), isIt, JSON.stringify([next, before]));
+
+// A text of an agent shows no marks. What is in code stays as it is.
+for (const [written, shown] of [['Run `a**b` and **wait**', 'Run a**b and wait'], ['# Why\n```sh\nls\n```', 'Why\nls'], ['#12 is `ready`', '#12 is ready'], ['2 * 3', '2 * 3']]) {
+  context.given = written;
+  assert.equal(run('unmarked(given)'), shown);
+}
+assert.ok(!drawn("flowScript.made.way('SHOP')").text.includes('`'));
+
+// The search asks once nothing more was typed, and shows what it found around the words.
+const message = { id: { author: [2], sequence: 4 }, timestamp: { millis: at }, machine: 'laptop', event: { message: { from: { agent: 'web' }, to: api, machine: [1], group: null, reply_to: null, hops: 0, text: 'The `basket` keeps everything until tomorrow', attachments: [] } } };
+answers['asks/find'] = ({ ask, before }) => (ask === 'past' ? [200, { reply: 'past', next: null, lines: [{ id: { author: [1], sequence: 9 }, at: { millis: at }, kind: 'decision', by: { by: 'you' }, machine: 'desk', what: 'allowed a task', note: 'It is `fine`', task: 'SHOP-43', unproven: true }] }]
+  : before ? [500, failed] : [200, { reply: 'found', items: [message], tasks: [basket], next: { millis: 1 } }]);
+run('openSeekView()');
+const search = () => drawn("seekScript.made.view()");
+assert.match(search().text, /Type at least two letters/);
+write(search(), 'seek', 'b');
+await new Promise((ok) => { setTimeout(ok, 280); });
+assert.deepEqual(sent().filter(([path]) => path === 'asks/find'), []);
+run("openSeekView('basket')");
+search();
+await settled();
+assert.deepEqual(sent().filter(([path]) => path === 'asks/find').map(([, body]) => body), [{ ask: 'words', text: 'basket', before: null, limit: 30 }]);
+for (const said of ['Tasks (1)', 'Messages and texts (1 so far)', 'The basket keeps', 'There may be more further back']) assert.ok(search().text.includes(said), said);
+assert.equal(search().all.filter(({ nodeName }) => nodeName === 'mark')[0].text, 'basket');
+press(search(), 'Look further back');
+await settled();
+assert.ok(search().text.includes('The search did not work'));
+assert.ok(search().text.includes('Messages and texts'), 'what was found stays');
+
+// What was decided, with who might have been a program.
+run("openSeekView(null, 'past')");
+search();
+await settled();
+for (const said of ['Today', 'You', 'allowed a task', '“It is fine”', 'on desk', 'Without the PIN, so perhaps by a program', 'This is the beginning of what is kept.']) assert.ok(search().text.includes(said) || (said === 'Today' && search().text.includes('Yesterday')), said);
+context.document.querySelector = (what) => (what === 'meta[name="guide"]' ? Object.assign(new Node('META'), { attributes: { content: 'https://example.com/guide' } }) : null);
+assert.ok(drawn('seekScript.made.guide()').text.includes('Security and the PIN'));

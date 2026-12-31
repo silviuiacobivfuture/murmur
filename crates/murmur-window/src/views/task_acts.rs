@@ -89,6 +89,15 @@ impl Act {
         }
     }
 
+    /// The same for this task. Of a goal it says that all of it is meant.
+    pub fn word_for(self, task: &TaskInfo) -> &'static str {
+        match self {
+            Self::Accept if task.place.goal => "Finish the goal",
+            Self::Cancel if task.place.goal => "Stop the goal",
+            _ => self.word(task.state),
+        }
+    }
+
     /// What is said afterwards, before the name of the task.
     pub fn done(self) -> &'static str {
         match self {
@@ -215,6 +224,20 @@ fn may(act: &NamedAct, state: TaskState, part: TaskPart) -> bool {
         .is_some_and(|(parts, _)| parts.contains(&part))
 }
 
+/// Somebody else wrote it, or it is risky.
+pub fn is_asked(task: &TaskInfo) -> bool {
+    task.place.asks_first || task.marks.contains(&Mark::Foreign)
+}
+
+/// Nobody works on a goal itself.
+const OF_GOALS: [Act; 5] = [
+    Act::Accept,
+    Act::Cancel,
+    Act::Unclear,
+    Act::PutAway,
+    Act::Allow,
+];
+
 /// What the Human can do with a task now, the two that fit best first.
 pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
     let has = |fits: fn(&Mark) -> bool| task.marks.iter().any(fits);
@@ -224,9 +247,12 @@ pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
     }
     let is_refused = has(|mark| matches!(mark, Mark::Refused { .. }));
     let is_yours = has(|mark| matches!(mark, Mark::Refused { yours: true, .. }));
-    let is_foreign = task.marks.contains(&Mark::Foreign);
+    let is_asked = is_asked(task);
+    let is_goal = task.place.goal && task.state.is_open();
     let fitting: &[Act] = match task.state {
-        _ if is_foreign => &[Act::Allow, Act::Cancel],
+        _ if is_goal && task.marks.contains(&Mark::NeedsFinish) => &[Act::Accept, Act::Cancel],
+        _ if is_goal => &[Act::Cancel],
+        _ if is_asked => &[Act::Allow, Act::Cancel],
         TaskState::Later => &[Act::ToDo, Act::Accept],
         TaskState::ToDo => &[Act::Give, Act::Accept],
         TaskState::InWork => &[Act::Accept, Act::Stop],
@@ -236,9 +262,10 @@ pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
     let first: Vec<_> = is_yours.then_some(Act::PutAway).into_iter().collect();
     let first = [first.as_slice(), fitting].concat();
     let makes_sense = |act: &Act| match act {
+        _ if is_goal && !OF_GOALS.contains(act) => false,
         Act::PutAway => is_refused,
-        Act::Allow => is_foreign,
-        Act::Give => !is_foreign,
+        Act::Allow => is_asked,
+        Act::Give => !is_asked,
         Act::Stop => task.worker.is_some(),
         _ => true,
     };
@@ -339,60 +366,4 @@ pub fn others_can(state: TaskState, part: TaskPart, finisher: Finisher) -> Strin
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn task(state: TaskState, marks: Vec<Mark>) -> TaskInfo {
-        TaskInfo {
-            key: "SHOP-1".into(),
-            title: "Customers can pay by card".into(),
-            project: "SHOP".into(),
-            state,
-            marks,
-            worker: None,
-            reviewer: None,
-            since: 0,
-            sent: true,
-            seen: String::new(),
-            place: Default::default(),
-        }
-    }
-
-    #[test]
-    fn only_what_is_possible_is_offered() {
-        let foreign = acts_of(&task(TaskState::ToDo, vec![Mark::Foreign]));
-        assert_eq!(foreign[..2], [Act::Allow, Act::Cancel]);
-        assert!(!foreign.contains(&Act::Give));
-        let to_do = acts_of(&task(TaskState::ToDo, vec![]));
-        assert_eq!(to_do[..2], [Act::Give, Act::Accept]);
-        assert!(!to_do.contains(&Act::Allow) && !to_do.contains(&Act::Stop));
-        assert_eq!(acts_of(&task(TaskState::Done, vec![])), [Act::ToDo]);
-        assert_eq!(Act::ToDo.word(TaskState::Done), "Open again");
-    }
-
-    #[test]
-    fn a_reviewer_cannot_finish_what_only_the_human_may() {
-        let can = |finisher| others_can(TaskState::Review, TaskPart::Reviewer, finisher);
-        assert_eq!(
-            can(Finisher::Reviewer),
-            "finish it, give it back or say what it waits for"
-        );
-        assert_eq!(
-            can(Finisher::Human),
-            "give it back or say what it waits for"
-        );
-    }
-
-    /// The page and the window name everything the same.
-    #[test]
-    fn the_page_has_the_same_words() {
-        let page = include_str!("../../../murmur-web/page/views/task.js");
-        for act in Act::ALL {
-            let mut all = vec![act.word(TaskState::ToDo), act.done(), act.about()];
-            all.extend(act.words().map(|words| words.label));
-            for words in all {
-                assert!(page.contains(&format!("'{words}'")), "{words}");
-            }
-        }
-    }
-}
+mod tests;

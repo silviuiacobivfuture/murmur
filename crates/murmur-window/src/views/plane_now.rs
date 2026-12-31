@@ -4,6 +4,7 @@ use eframe::egui::{Label, RichText, Ui};
 use murmur_proto::{PlaneAsk, PlaneInfo, PlaneProject, Request};
 
 use super::{
+    fields::setting,
     plane::{ask, in_words},
     plane_steps::what_is_sent,
     task::outside,
@@ -11,6 +12,7 @@ use super::{
 use crate::{
     action::Action,
     app::App,
+    board::Part,
     icons,
     kit::{self, Answer, Ask, Asking, Button},
     overlays::{self, Next, Overlay},
@@ -34,6 +36,20 @@ pub fn show(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
     part(ui, "Projects of your agents", |ui| used(app, ui));
     part(ui, "The key", |ui| key(app, ui, plane));
     what_is_sent(ui);
+}
+
+/// How much is checked in each project, in the settings.
+pub fn checks(app: &mut App, ui: &mut Ui) {
+    for project in app.task_projects().to_vec() {
+        let name = format!("Checks of {}", one_line(&project.name, 40));
+        let level = project.level.preset.word();
+        let about = format!("{} in this room: {level}", project.key);
+        let label = format!("Change the checks of {}", project.key);
+        let button = Button::new("Change").named(&label);
+        if setting(ui, &name, &about, |ui| ui.add(button).clicked()) {
+            app.show_project(&project.key, Part::Checks);
+        }
+    }
 }
 
 fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {

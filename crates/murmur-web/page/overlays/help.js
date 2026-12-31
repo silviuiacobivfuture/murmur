@@ -1,7 +1,7 @@
 // The list of keys that do something now, after the pages of the guide. `KEYS` in keys.js says when that is.
 
 const KEY_NAMES = {
-  arrowdown: '↓', arrowup: '↑', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
+  arrowdown: '↓', arrowup: '↑', arrowleft: '←', arrowright: '→', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
 };
 const labelOfKey = (key) => KEY_NAMES[key] || (/^1./.test(key) ? key : key.toUpperCase());
 // `ctrl++` is Ctrl with +.

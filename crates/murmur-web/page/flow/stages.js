@@ -88,8 +88,8 @@ function stageTask(task, stage, flow) {
   const isDone = stage === 'done';
   const moves = movesOf(task);
   return h('div', { key: `task ${key}`, class: 'stage-task', 'data-task': key, onkeydown: (event) => stepStage(event, task, moves) },
-    h('button', { type: 'button', class: 'stage-open', onclick: () => openTask(key), 'data-item': '', 'aria-label': [oneLine(title, 100), key, stageLook(stage)[1], ...slow, `since ${span(entered)}`].join(', ') },
-      h('span', { class: 'medium' }, oneLine(title, 100)),
+    h('button', { type: 'button', class: 'stage-open', onclick: () => openTask(key), 'data-item': '', 'aria-label': [plainLine(title, 100), key, stageLook(stage)[1], ...slow, `since ${span(entered)}`].join(', ') },
+      h('span', { class: 'medium' }, plainLine(title, 100)),
       h('span', { class: 'line wraps small soft' }, `${key} · ${isDone ? when(entered) : span(entered)}`, rounds > 0 && !isDone && !has('rounds') && badge('ARROW_BEND_UP_LEFT', `Round ${rounds + 1}`, 'plain', `Given back ${plural(rounds, 'time', 'times')}`)),
       !isDone && !has('outside') && turnMark(task, flows.found.lead),
       place.careful && !isDone && badge('WARNING', 'Risky', 'warn', `Risky: ${RISKS[place.careful] || 'something can go wrong'}`),

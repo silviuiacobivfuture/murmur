@@ -160,7 +160,7 @@ impl Palette {
             .unwrap_or_else(|| Self::pick(ui.visuals().dark_mode))
     }
 
-    fn pick(dark: bool) -> Self {
+    pub(crate) fn pick(dark: bool) -> Self {
         if dark { DARK } else { LIGHT }
     }
 
