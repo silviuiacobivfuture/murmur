@@ -364,10 +364,20 @@ async fn lossy(fast: bool) -> Duration {
     let start = Instant::now();
     let files = vec![path];
     fleet[0].ask(Request::CopyFiles { files }).await.unwrap();
-    let started = |s: &murmur_proto::Status| !s.transfers.is_empty();
-    fleet[1].until("the file starts", started).await;
-    let ended = |s: &murmur_proto::Status| s.transfers.is_empty();
-    fleet[1].until("the file is here", ended).await;
+    // The transfer itself can be over before a busy machine looks at it once.
+    let received = fleet[1].folder.path().join("data/files/received");
+    let is_here = || {
+        let all = fs::read_dir(&received).into_iter().flatten().flatten();
+        all.map(|file| file.path())
+            .any(|path| path.extension().is_none())
+    };
+    let arrived = async {
+        while !is_here() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let arrived = timeout(common::PATIENCE, arrived).await;
+    arrived.expect("the file never arrived");
     start.elapsed()
 }
 
