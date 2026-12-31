@@ -197,7 +197,12 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
             _ => Server::start(config, paired).await,
         };
-        let started = started.inspect_err(|_| *lock(&web.port) = 0)?;
+        // A signpost is of use only where the page was, so it tries the same port again.
+        let started = started.inspect_err(|_| {
+            if is_page {
+                *lock(&web.port) = 0;
+            }
+        })?;
         *lock(&web.port) = started.port();
         *lock(&web.address) = is_page.then(|| started.url());
         *server = Some(Running {

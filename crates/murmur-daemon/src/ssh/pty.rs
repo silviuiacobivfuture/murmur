@@ -86,10 +86,11 @@ mod unix {
             fcntl_setfd(&master, FdFlags::CLOEXEC).map_err(failed)?;
             grantpt(&master).map_err(failed)?;
             unlockpt(&master).map_err(failed)?;
-            tcsetwinsize(&master, size(wanted)).map_err(failed)?;
             let name = ptsname(&master, Vec::new()).map_err(failed)?;
             let flags = OFlags::RDWR | OFlags::NOCTTY | OFlags::CLOEXEC;
             let slave = rustix::fs::open(&name, flags, Mode::empty()).map_err(failed)?;
+            // macOS refuses a size until the other end is open.
+            tcsetwinsize(&master, size(wanted)).map_err(failed)?;
             let shell = start(helper, folder, slave)?;
             let master = File::from(master);
             let shared = Arc::<Shared>::default();

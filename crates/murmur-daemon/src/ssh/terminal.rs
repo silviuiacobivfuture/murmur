@@ -154,6 +154,8 @@ impl Terminals {
     }
 
     fn find(&self, id: &str, by: MachineId) -> Result<Arc<Terminal>, SshProblem> {
+        // The last look can be a while ago.
+        self.clean();
         let open = lock(&self.open);
         let found = open.get(id).filter(|terminal| terminal.by == by);
         found.cloned().ok_or(SshProblem::TerminalGone)
