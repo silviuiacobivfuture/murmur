@@ -240,6 +240,12 @@ pub enum Web {
     Pair,
     /// List paired devices
     Devices,
+    /// Let phones open the page over https. Not ready yet, so no help shows it
+    #[command(hide = true)]
+    App {
+        #[arg(value_enum)]
+        state: Switch,
+    },
     /// Remove a device's access
     Revoke {
         #[arg(value_name = "DEVICE")]

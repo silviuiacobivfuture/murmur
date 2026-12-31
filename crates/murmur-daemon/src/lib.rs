@@ -51,6 +51,7 @@ mod status;
 mod takeover;
 mod tasks;
 mod timing;
+mod trust;
 mod upkeep;
 mod versions;
 mod web;

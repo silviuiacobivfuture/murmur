@@ -1,0 +1,7 @@
+{
+  "key": "BO5HCEChHvjteFdxmJBb-4qPp4AP8PQ-REm1vhmgeeaJRFwA8kc-OSz-W2ZZ-YcWhxKkpzNgBjjrR2AcxwMK-9o",
+  "method": "POST",
+  "target": "/api/00000000000000000000000000000001/upload?name=caf%C3%A9.txt",
+  "body": "crème\n",
+  "signed": "1800000000000.0123456789abcdef0123456789abcdef.b0cbdc796712d0345ed7b4048ad9fb1b.1ef21a4dae2c5b1e4395137d6f5b829cb959e7bdccdd67897be8a93547af5584.PRz1Ngzu1X-vyNl99-GNjfa2UTujtiCKnGKUWJTPawZUfxF9qXy0IKbmeTjUyLZHNAUiWOMQaPfA4Zi4XyeYHg"
+}

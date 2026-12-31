@@ -54,3 +54,4 @@
 {"reply":"why","policy":"ask","because":{"line":"kept"}}
 {"reply":"routed","places":[{"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"leads":true,"project":"Shop"}],"sure":false,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
 {"reply":"router","always_ask":true}
+{"reply":"passes","passes":[{"machine":"desk","url":"u","secure_url":"w","code":"c","mark":"m","seal":"s"}]}

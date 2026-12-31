@@ -24,7 +24,7 @@ pub(crate) type Response = hyper::Response<Body>;
 /// on murmur's port. Which ones those are is not known here for long: a browser
 /// keeps the page.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    img-src 'self'; font-src 'self'; connect-src 'self' http://*:47801; manifest-src 'self'; base-uri 'none'; \
+    img-src 'self'; font-src 'self'; connect-src 'self' http://*:47801 https://*:47801; manifest-src 'self'; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'; \
     require-trusted-types-for 'script'; trusted-types 'none'";
 
@@ -105,15 +105,18 @@ pub(crate) fn error(error: &WebError) -> Response {
 pub(crate) fn status(error: &WebError) -> StatusCode {
     match error {
         WebError::NotPaired => StatusCode::UNAUTHORIZED,
-        WebError::BadCode | WebError::BadPass | WebError::WrongHost | WebError::WrongOrigin => {
-            StatusCode::FORBIDDEN
-        }
+        WebError::BadCode
+        | WebError::BadPass
+        | WebError::Unsigned
+        | WebError::WrongHost
+        | WebError::WrongOrigin => StatusCode::FORBIDDEN,
         WebError::NotOffered | WebError::UnknownItem => StatusCode::NOT_FOUND,
         WebError::Invalid(_) => StatusCode::BAD_REQUEST,
         WebError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
         WebError::Throttled { .. } | WebError::Busy => StatusCode::TOO_MANY_REQUESTS,
         WebError::TooManyPhones
         | WebError::UnknownUpload
+        | WebError::KeyKnown
         | WebError::Locked
         | WebError::Elsewhere(_)
         | WebError::Moved(_)

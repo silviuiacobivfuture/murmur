@@ -13,22 +13,25 @@ use hyper::{Request, body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use murmur_proto::{Secret, Visit};
 use tokio::{
+    io::{AsyncRead, AsyncWrite},
     net::{TcpListener, TcpStream},
     task::{JoinHandle, JoinSet},
 };
 
 use crate::{
-    Phones, WebError,
+    Https, Phones, WebError,
     codes::Codes,
     daemon::Daemon,
     download::Downloads,
     gate::Gate,
+    https::{Scheme, scheme_of},
     hubs::Hubs,
     limits::{Attempts, Connections},
     owner::Owners,
     passes::Book,
     respond::Response,
     routes::Context,
+    signature::Signatures,
     signpost::Post,
     upload::Uploads,
     visits::Visits,
@@ -54,6 +57,8 @@ pub struct Config {
     pub pass: Option<Secret>,
     /// The phones of the Human's other machines. Without it none of them get in.
     pub book: Option<Arc<dyn Book>>,
+    /// Turns https on beside http, once it has a certificate.
+    pub https: Https,
 }
 
 /// A link that pairs one phone, to be shown as a QR code.
@@ -112,6 +117,7 @@ impl Server {
             phones,
             book: config.book,
             codes: Codes::default(),
+            signatures: Signatures::default(),
             attempts: Attempts::default(),
             visits: Visits::default(),
             hubs: Hubs::start(daemon.clone()),
@@ -121,7 +127,7 @@ impl Server {
             daemon,
         });
         let tasks = vec![
-            tokio::spawn(accept(listener, Site::Page(context.clone()))),
+            tokio::spawn(accept(listener, Site::Page(context.clone()), config.https)),
             tokio::spawn(clean(context.clone())),
         ];
         Ok(Self {
@@ -216,7 +222,7 @@ async fn clean(context: Arc<Context>) {
     }
 }
 
-pub(crate) async fn accept(listener: TcpListener, site: Site) {
+pub(crate) async fn accept(listener: TcpListener, site: Site, https: Https) {
     let connections = Connections::default();
     let mut open = JoinSet::new();
     loop {
@@ -235,20 +241,40 @@ pub(crate) async fn accept(listener: TcpListener, site: Site) {
             phones.visited();
         }
         if let Some(slot) = connections.open(from) {
-            let site = site.clone();
+            let (site, https) = (site.clone(), https.clone());
             open.spawn(async move {
-                serve(stream, from, site).await;
+                receive(stream, from, site, https).await;
                 drop(slot);
             });
         }
     }
 }
 
-async fn serve(stream: TcpStream, from: IpAddr, site: Site) {
+/// Whatever this takes, it counts as an open connection of that device.
+async fn receive(stream: TcpStream, from: IpAddr, site: Site, https: Https) {
     // Small live updates must not wait to be combined.
     let _ = stream.set_nodelay(true);
-    let service = service_fn(|request| {
+    match scheme_of(&stream, HEADER_PATIENCE).await {
+        Some(Scheme::Http) => serve(stream, (from, Scheme::Http), site).await,
+        Some(Scheme::Https) => {
+            if let Some(stream) = https.accept(stream).await {
+                tokio::select! {
+                    () = serve(stream, (from, Scheme::Https), site) => {}
+                    () = https.turned_off() => {}
+                }
+            }
+        }
+        None => {}
+    }
+}
+
+async fn serve<S>(stream: S, (from, scheme): (IpAddr, Scheme), site: Site)
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let service = service_fn(|mut request| {
         let site = site.clone();
+        request.extensions_mut().insert(scheme);
         async move { Ok::<_, Infallible>(site.answer(from, request).await) }
     });
     // Errors here are phones that went away, or senders of invalid HTTP.

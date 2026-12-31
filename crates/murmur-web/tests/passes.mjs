@@ -205,7 +205,7 @@ await phone.run('load()');
 assert.equal(phone.reloads, 1);
 
 // Nothing that was kept or sent can become another kind of link.
-for (const url of ['javascript:alert(1)', 'https://100.64.0.2/', 'http://a/x', 'http://a b/', 'http://a@b/']) {
+for (const url of ['javascript:alert(1)', 'https://100.64.0.2/x', 'http://a/x', 'http://a b/', 'http://a@b/']) {
   assert.equal(phone.run(`isPageUrl(${JSON.stringify(url)})`), false, url);
 }
 process.exit(0);

@@ -14,6 +14,7 @@ use tokio::sync::{oneshot, watch};
 use crate::{
     WebError,
     codes::{hash, random_hex, unix_millis},
+    signature::{PhoneKey, hash_of_body},
 };
 
 const MAX_PHONES: usize = 16;
@@ -35,6 +36,9 @@ pub struct Phone {
     /// `None` if it was paired with this machine itself, or by an older version.
     #[serde(default)]
     pub given: Option<Given>,
+    /// With it, its cookie alone opens nothing here. `None` without https.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<PhoneKey>,
 }
 
 /// The pass that let a phone in. The access ends with the machine that gave it.
@@ -65,7 +69,27 @@ struct Entry {
 pub(crate) struct Paired {
     pub name: Label,
     pub id: Option<PhoneId>,
+    pub key: Option<PhoneKey>,
+    /// What the phone signed: the hash that the body of its request must have.
+    pub body: Option<[u8; 32]>,
     pub revoked: watch::Receiver<()>,
+    token_hash: [u8; 32],
+}
+
+impl Paired {
+    /// Refuses a body that is not the one that the phone signed.
+    pub fn vouch(&self, body: &[u8]) -> Result<(), WebError> {
+        self.body
+            .map_or(Ok(()), |_| self.vouch_hash(&hash_of_body(body)))
+    }
+
+    /// As `vouch`, with the SHA-256 of the body.
+    pub fn vouch_hash(&self, body: &[u8; 32]) -> Result<(), WebError> {
+        match self.body {
+            Some(signed) if signed != *body => Err(WebError::Unsigned),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The paired phones. It works whether or not the page is turned on.
@@ -153,7 +177,15 @@ impl Phones {
     ) -> Result<String, WebError> {
         let _saving = lock(&self.saving);
         let mut phones = self.list();
-        phones.retain(|phone| phone.id != Some(id));
+        let is_it = |phone: &Phone| phone.id == Some(id);
+        // Or whoever got hold of a pass could take the place of a phone that signs.
+        if phones
+            .iter()
+            .any(|phone| is_it(phone) && phone.key.is_some())
+        {
+            return Err(WebError::Unsigned);
+        }
+        phones.retain(|phone| !is_it(phone));
         self.enter(phones, name, id, Some(given))
     }
 
@@ -175,6 +207,7 @@ impl Phones {
             paired: unix_millis(SystemTime::now()),
             id: Some(id),
             given,
+            key: None,
         };
         phones.push(phone.clone());
         self.store.save(&phones).map_err(WebError::Store)?;
@@ -222,6 +255,27 @@ impl Phones {
         })
     }
 
+    /// Ends the live streams that were opened without it. Blocks while saving. Of
+    /// two at once, only the first gets its key.
+    pub(crate) fn set_key(&self, paired: &Paired, key: PhoneKey) -> Result<(), WebError> {
+        self.amend(|phone| {
+            if phone.token_hash != paired.token_hash {
+                return Ok(());
+            }
+            match phone.key.replace(key) {
+                Some(known) if known != key => Err(WebError::KeyKnown),
+                _ => Ok(()),
+            }
+        })?;
+        // Whoever copied the cookie could still be listening.
+        for entry in self.entries().iter_mut() {
+            if entry.phone.token_hash == paired.token_hash {
+                entry.streams.clear();
+            }
+        }
+        Ok(())
+    }
+
     /// Takes over phones that were paired with this machine in another room.
     /// Their cookies keep working. Blocks while saving.
     pub fn adopt(&self, others: Vec<Phone>) -> Result<(), WebError> {
@@ -245,7 +299,8 @@ impl Phones {
         Ok(())
     }
 
-    /// Compares against every phone in constant time.
+    /// Whose cookie this is. That is not enough for a phone with a key, see
+    /// `Signatures::admit`. Compares against every phone in constant time.
     pub(crate) fn authenticate(&self, token: &str) -> Option<Paired> {
         let given = hash(token);
         let mut found = None;
@@ -254,6 +309,9 @@ impl Phones {
                 found = Some(Paired {
                     name: entry.phone.name.clone(),
                     id: entry.phone.id,
+                    key: entry.phone.key,
+                    body: None,
+                    token_hash: entry.phone.token_hash,
                     revoked: entry.alive.subscribe(),
                 });
             }

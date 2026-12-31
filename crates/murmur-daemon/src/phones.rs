@@ -46,6 +46,9 @@ const DAY: Duration = Duration::from_millis(DAY_MILLIS);
 /// Several things often change at once.
 const TOGETHER: Duration = Duration::from_millis(50);
 
+/// Of a page over http, and over https if it has that.
+type Urls = (String, Option<String>);
+
 /// When each phone got a pass for each machine.
 #[derive(Default)]
 pub(crate) struct Given(Mutex<HashMap<(PhoneId, MachineId), Vec<Instant>>>);
@@ -78,7 +81,7 @@ fn age(since: u64) -> Option<u64> {
 
 /// Where a phone of this Human can go, and the address of the page there: first
 /// the machine that serves it, then those that stand in.
-fn places(house: &House, engine: &Engine, hub: &Hub) -> Vec<(MachineId, Label, String)> {
+fn places(house: &House, engine: &Engine, hub: &Hub) -> Vec<(MachineId, Label, Urls)> {
     let holder = holder(house);
     let order = engine.main_choice().map_or_else(Vec::new, |choice| {
         [choice.main].into_iter().chain(choice.order).collect()
@@ -94,7 +97,7 @@ fn places(house: &House, engine: &Engine, hub: &Hub) -> Vec<(MachineId, Label, S
             // Also of one that is away, with what it said last.
             let facts = hub.fleet.of(id)?.roles?;
             let url = facts.page_url.clone().filter(|_| may_serve(&facts))?;
-            Some((id, name, url))
+            Some((id, name, (url, facts.secure_url)))
         })
         .collect();
     places.sort_by_key(|(id, ..)| rank(id));
@@ -119,7 +122,7 @@ pub(crate) fn passes(
     let mut new = Vec::new();
     hub.with(|active| {
         let engine = &active.engine;
-        for (id, machine, url) in places(house, engine, hub) {
+        for (id, machine, (url, secure_url)) in places(house, engine, hub) {
             let is_good = |hash: &&[u8; 32]| {
                 let since = engine.given_pass(hash, phone, id);
                 since.and_then(age).is_some_and(|age| age < RENEW_MILLIS)
@@ -137,6 +140,7 @@ pub(crate) fn passes(
                 machine,
                 seal: seal_of(hash, &url),
                 url,
+                secure_url,
                 code,
                 mark: mark_of(hash),
             });

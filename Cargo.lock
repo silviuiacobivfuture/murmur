@@ -2840,6 +2840,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "murmur-cert"
+version = "0.6.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "rcgen",
+ "rustls",
+ "time",
+ "zeroize",
+]
+
+[[package]]
 name = "murmur-cli"
 version = "0.6.0"
 dependencies = [
@@ -2892,6 +2904,7 @@ dependencies = [
  "getrandom 0.4.4",
  "image",
  "murmur-agent",
+ "murmur-cert",
  "murmur-cli",
  "murmur-client",
  "murmur-core",
@@ -2905,11 +2918,13 @@ dependencies = [
  "murmur-web",
  "quinn",
  "rustix 1.1.7",
+ "rustls",
  "semver",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "zeroize",
 ]
 
@@ -3056,16 +3071,15 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "murmur-cert",
  "murmur-client",
  "murmur-core",
  "murmur-proto",
  "qrcodegen",
- "rcgen",
  "rustls",
  "serde",
  "serde_json",
  "tempfile",
- "time",
  "tokio",
  "tokio-rustls",
  "ureq",

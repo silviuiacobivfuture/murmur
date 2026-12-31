@@ -6,13 +6,13 @@
   <array>
     <dict>
       <key>PayloadCertificateFileName</key>
-      <string>murmur-trial.cer</string>
+      <string>murmur.cer</string>
       <key>PayloadContent</key>
-      <data>{{ca}}</data>
+      <data>{{authority}}</data>
       <key>PayloadDisplayName</key>
-      <string>murmur trial</string>
+      <string>{{title}}</string>
       <key>PayloadIdentifier</key>
-      <string>murmur.trial.certificate</string>
+      <string>murmur.{{mark}}.certificate</string>
       <key>PayloadType</key>
       <string>com.apple.security.root</string>
       <key>PayloadUUID</key>
@@ -22,11 +22,11 @@
     </dict>
   </array>
   <key>PayloadDescription</key>
-  <string>Lets this phone trust the trial page of murmur on one address. Remove it after the trial.</string>
+  <string>{{about}}</string>
   <key>PayloadDisplayName</key>
-  <string>murmur trial</string>
+  <string>{{title}}</string>
   <key>PayloadIdentifier</key>
-  <string>murmur.trial</string>
+  <string>murmur.{{mark}}</string>
   <key>PayloadType</key>
   <string>Configuration</string>
   <key>PayloadUUID</key>

@@ -242,7 +242,9 @@ async fn fixing_asks_before_each_change() {
 
 /// What looks like a code in the sources and is none: file names, and what older
 /// machines call some codes.
-const NOT_CODES: [&str; 5] = [
+const NOT_CODES: [&str; 7] = [
+    "murmur.invalid",
+    "murmur.mobileconfig",
     "internal.key_check",
     "murmur.daemon",
     "main.not_in_session",

@@ -59,6 +59,8 @@ mod takeover;
 mod takeover_attacks;
 mod takeover_page;
 mod templates;
+mod trust;
+mod trust_attacks;
 #[cfg(unix)]
 mod unread;
 mod versions;

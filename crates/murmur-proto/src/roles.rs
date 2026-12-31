@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret};
+use crate::{EntryId, Failure, Secret, TrustFacts};
 
 /// A request to move a role ends by itself after this long.
 pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
@@ -150,6 +150,9 @@ pub struct Roles {
 pub struct RoleFacts {
     /// Where its page is, or would be if it served one.
     pub page_url: Option<String>,
+    /// The same over https, if it has a certificate for that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secure_url: Option<String>,
     /// Its page is on, with the rooms and not only a signpost.
     pub serving: bool,
     /// Its page can start. A main machine without this is replaced.
@@ -178,6 +181,12 @@ pub struct RoleFacts {
     pub folders: Vec<String>,
     /// A lead started here asks for permissions in murmur.
     pub asks_permission: bool,
+    /// Its part in the phone app. `None` as long as nobody ever turned that on.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::facts::readable"
+    )]
+    pub trust: Option<TrustFacts>,
 }
 
 /// The last attempt to start a lead on a machine.
@@ -195,6 +204,9 @@ pub struct Pass {
     pub machine: Label,
     /// The address of the page there.
     pub url: String,
+    /// The same over https, if it has that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secure_url: Option<String>,
     /// Empty if the phone has it already.
     pub code: Secret,
     /// The hash of the code, which is no secret among the Human's machines and

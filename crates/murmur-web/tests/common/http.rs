@@ -2,7 +2,7 @@
 //! what a browser never would.
 
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
 };
 
@@ -32,7 +32,7 @@ pub async fn exchange(host: &str, request: &[u8]) -> Answer {
 }
 
 /// The same on a connection that the test opened itself.
-pub async fn converse(mut stream: TcpStream, request: &[u8]) -> Answer {
+pub async fn converse(mut stream: impl AsyncRead + AsyncWrite + Unpin, request: &[u8]) -> Answer {
     stream.write_all(request).await.unwrap();
     let mut all = Vec::new();
     // A refused upload may reset the connection after the answer.
@@ -132,7 +132,7 @@ impl Setup {
 }
 
 /// Reads until some text arrives, or panics after a few seconds.
-pub async fn read_until(stream: &mut TcpStream, text: &str) -> String {
+pub async fn read_until(stream: &mut (impl AsyncRead + Unpin), text: &str) -> String {
     let mut seen = String::new();
     let read = async {
         let mut chunk = [0; 4096];
