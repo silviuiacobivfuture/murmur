@@ -138,7 +138,8 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
         let tone = Palette::of(ui).accent.gamma_multiply(0.12);
         let over = Vec2::new(8.0, 0.0);
         // The list ends where the words do.
-        let painter = ui.painter().with_clip_rect(ui.clip_rect().expand2(over));
+        let mut painter = ui.painter().clone();
+        painter.set_clip_rect(ui.clip_rect().expand2(over));
         painter.rect_filled(rect.expand2(over), theme::ROUND, tone);
     }
     let response = ui.interact(rect, id, Sense::focusable_noninteractive());
