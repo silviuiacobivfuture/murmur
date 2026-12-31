@@ -4,7 +4,7 @@
 
 use crate::{
     ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, RouteAsk,
-    Sender, TaskAsk, UpdateAsk,
+    Sender, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -173,6 +173,7 @@ impl Request {
             Self::Updates(ask) => ask.rule(),
             Self::Defaults(ask) => ask.rule(),
             Self::Route(ask) => ask.rule(),
+            Self::Start(ask) => ask.rule(),
         }
     }
 }
@@ -248,6 +249,31 @@ impl RouteAsk {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
             Self::Set { .. } => PIN,
+        }
+    }
+}
+
+impl StartAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // The machine that has to allow it checks the PIN in it.
+            Self::Allow { .. } => rule(Needs::Proof).refused(),
+            // The daemon wants to see the PIN itself for these. The page alone is
+            // not enough, nor is a room without a PIN.
+            Self::Look { .. }
+            | Self::Browse { .. }
+            | Self::New { .. }
+            | Self::Again { .. }
+            | Self::Show { .. }
+            | Self::Stop { .. }
+            | Self::Answer { .. } => PIN.refused(),
+            // It starts nothing.
+            Self::Wish { .. } => OPEN.refused(),
+            // By programs that murmur started, which know no PIN. All they can get is
+            // what the Human allowed before.
+            Self::Desktop { .. } | Self::Opened { .. } | Self::Take { .. } | Self::Ran { .. } => {
+                OPEN
+            }
         }
     }
 }

@@ -84,9 +84,39 @@ pub fn is_plugin_installed() -> bool {
 /// The folders that the Human accepted in Claude Code, by its own list. It also
 /// trusts everything in them. Empty if the list has a form not known here.
 pub fn trusted_folders() -> Vec<PathBuf> {
+    trusted_in(&own_list())
+}
+
+/// The folders where somebody worked with Claude Code, the last one first. Empty if
+/// its list has a form not known here.
+pub fn recent_folders() -> Vec<PathBuf> {
+    let set = env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+    let talks = set.or_else(|| Some(env::home_dir()?.join(".claude")));
+    let talks = talks.unwrap_or_default().join("projects");
+    recent_in(&own_list(), &talks)
+}
+
+fn own_list() -> Vec<u8> {
     let set = env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
     let folder = set.or_else(env::home_dir).unwrap_or_default();
-    trusted_in(&fs::read(folder.join(".claude.json")).unwrap_or_default())
+    fs::read(folder.join(".claude.json")).unwrap_or_default()
+}
+
+/// Claude Code keeps the conversations of a folder in one that is called like it,
+/// with a hyphen for every sign that is no letter or digit.
+fn recent_in(list: &[u8], talks: &Path) -> Vec<PathBuf> {
+    let list: serde_json::Value = serde_json::from_slice(list).unwrap_or_default();
+    let folders = list["projects"].as_object().into_iter().flatten();
+    let mut found: Vec<_> = folders
+        .filter_map(|(folder, _)| {
+            let is_plain = |c: char| c.is_ascii_alphanumeric();
+            let name = folder.replace(|c| !is_plain(c), "-");
+            let used = fs::metadata(talks.join(name)).ok()?.modified().ok()?;
+            Some((used, PathBuf::from(folder)))
+        })
+        .collect();
+    found.sort_by(|one, other| other.cmp(one));
+    found.into_iter().map(|(_, folder)| folder).collect()
 }
 
 fn trusted_in(list: &[u8]) -> Vec<PathBuf> {
@@ -126,6 +156,26 @@ mod tests {
         for other in ["", "{}", "[]", r#"{"projects":[1]}"#] {
             assert!(trusted_in(other.as_bytes()).is_empty());
         }
+    }
+
+    #[test]
+    fn the_folder_of_the_last_conversation_comes_first() {
+        let talks = tempfile::tempdir().unwrap();
+        for (age, name) in [(9, "-code-shop-app"), (1, "-code-web")] {
+            fs::create_dir(talks.path().join(name)).unwrap();
+            let then = std::time::SystemTime::now() - Duration::from_secs(age * 60);
+            // A folder can be opened for writing nowhere, but its time can be set.
+            let folder = fs::File::open(talks.path().join(name));
+            if folder.and_then(|folder| folder.set_modified(then)).is_err() {
+                return;
+            }
+        }
+        let list = r#"{"projects":{"/code/shop.app":{},"/code/web":{},"/never":{}}}"#;
+        assert_eq!(
+            recent_in(list.as_bytes(), talks.path()),
+            [PathBuf::from("/code/web"), "/code/shop.app".into()]
+        );
+        assert!(recent_in(b"[]", talks.path()).is_empty());
     }
 
     #[test]

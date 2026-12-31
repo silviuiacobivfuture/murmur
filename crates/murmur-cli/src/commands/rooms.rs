@@ -7,7 +7,7 @@ use murmur_core::{Label, Named, check_name};
 use murmur_proto::{ArrangeAsk, Change, Request, RoomInfo, Status};
 
 pub use show::{agents_in, tasks};
-pub use work::unlock;
+pub use work::{project_ref, unlock};
 
 use super::{
     NO_ROOM, Outcome, changes, create, defaults, finish, members, perform, templates, welcome,

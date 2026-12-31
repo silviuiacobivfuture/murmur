@@ -23,6 +23,7 @@ pub(crate) async fn handle(
         Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
         Request::WaitForLead => start::wait(hub)?,
         Request::AllowStart { allowed } => start::allow(house, hub, allowed)?,
+        Request::Start(ask) => return start::handle(house, hub, ask, by).await,
         // With the codes, whoever asks could get into every page.
         Request::PhonePasses { .. } if !is_page => return Err(DaemonError::Locked),
         Request::PhonePasses { phone, held } => {

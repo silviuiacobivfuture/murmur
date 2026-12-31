@@ -215,6 +215,7 @@ Asked on 2026-12-26.
 | 168 | The screens show all there is to know about a room, an agent, a project and a machine | Done | For 0.5.0. One list of texts is tested against window and page |
 | 169 | Docs that are complete and easy to understand, with every flow as a user story | Done | For 0.6.0. `murmur docs flows`. A test looks for every command in the guide |
 | 170 | Aviation-standard English as the convention | Done | The guide in 0.6.0, the older texts of terminal, errors, window and page in the version after it. The principles of ASD-STE100, in `docs/STYLE.md`. Tests limit the length of sentences |
+| 183 | Start a new agent on any machine from anywhere, in a terminal window there, on by default | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The mechanism and the terminal commands are there: `murmur agents start`, `stop`, `resume`, `window`, `folders` and `allow-start --on`. Window, page and phone do not have it yet |
 
 ## Waiting for a look on real machines
 

@@ -203,6 +203,16 @@ These are short recipes, with an agent `api` on desk and an agent `web` on lapto
 in the window and on the page. All flows are in
 [What you can do with murmur](docs/guide/flows.md).
 
+### Start an agent on another machine
+
+You need not go there. Allow it once, with the PIN. Then a terminal window opens on that machine, and
+its Claude joins the room by itself:
+
+```
+murmur agents allow-start on --on laptop --folder ~/code
+murmur agents start --on laptop --folder ~/code/shop --name api
+```
+
 ### Move work to another machine
 
 You leave the desk and want to continue on the laptop. Let the agents do it:
@@ -304,8 +314,8 @@ murmur requests accept 3f9c2a-7
 ### Continue when the lead is gone
 
 When the Claude of the lead ends, murmur asks you what to do. You can start a new lead, which gets a
-summary of the open work. This works only on Linux now, and needs a PIN. Allow it once on the machine
-where the lead starts:
+summary of the open work. It opens in a window on that machine, and needs a PIN. Allow it once on the
+machine where the lead starts:
 
 ```
 murmur agents allow-start on

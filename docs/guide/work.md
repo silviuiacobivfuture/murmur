@@ -284,7 +284,8 @@ murmur lead --wait
 murmur lead --start laptop
 ```
 
-`--start` opens a new Claude on that machine, in the background. It gets a summary of the
+`--start` opens a new Claude in a window on that machine. `--no-window` runs it in the
+background. It gets a summary of the
 open work, and leads when it is ready. It does not know the old conversation.
 
 - If you name no machine, it starts where new leads start. `murmur lead` shows that machine.
@@ -294,9 +295,11 @@ open work, and leads when it is ready. It does not know the old conversation.
 
 You need these first:
 
-- Linux with systemd on the machine where it starts, and Claude Code logged in there.
+- Claude Code on the machine where it starts, logged in. Without a window, also Linux with
+  systemd.
 - A PIN in the room: `murmur pin set`.
-- Your permission, once on that machine: `murmur agents allow-start on`. `off` takes it back.
+- Your permission for that machine, once: `murmur agents allow-start on --on laptop`. `off` takes
+  it back.
 
 Such a Claude uses your Claude plan, as any other does. If it wants to use a tool that your
 settings in Claude Code do not allow, it asks you in murmur. `murmur agents allow-start` alone

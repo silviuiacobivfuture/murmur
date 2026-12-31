@@ -15,7 +15,7 @@ use crate::{
     AgentError, Context, Output,
     context::{Answer, within},
     frame, handover,
-    identity::identify,
+    identity::{Identity, identify},
     instances::{self, Note},
     overview, permission, question, task_hook, text, told, transcript, typed, wait, woken,
 };
@@ -186,6 +186,12 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     note(input, context, found.is_ok());
     let (identity, mut client) = found?;
     transcript::tell(&mut client, input).await;
+    Ok(greet(input, context, &identity, "SessionStart"))
+}
+
+/// Tells an agent who it is and whom it can work with. `event` is the one of the
+/// hook, or Claude Code takes nothing from it.
+pub(crate) fn greet(input: &Input, context: &Context, identity: &Identity, event: &str) -> Output {
     let me = &identity.address;
     let work = told::all(context, &input.session_id, &identity.status, me);
     let mut greeting = format!(
@@ -201,7 +207,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     if !work.is_empty() {
         greeting = greeting + "\n\n" + &work;
     }
-    Ok(add_context("SessionStart", &greeting))
+    add_context(event, &greeting)
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> {
@@ -264,7 +270,7 @@ pub(crate) async fn news(client: &mut Client, input: &Input, context: &Context) 
     })
 }
 
-/// Lets the daemon find the `murmur claude` that can restart this instance.
+/// Lets the daemon find the `murmur claude` that can restart or end this instance.
 pub(crate) async fn launched(
     client: &mut Client,
     input: &Input,

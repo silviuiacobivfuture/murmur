@@ -254,9 +254,13 @@ pub(crate) async fn handle(
             claude_session,
             key,
         } => {
-            let (text, handed) = start::handover(house, &claude_session, &key)?;
-            let after = handed.map_or(After::Nothing, After::Handed);
-            return Ok((Reply::Handover { text }, after));
+            let joined = start::handover(house, &claude_session, &key)?;
+            let after = joined.handed.map_or(After::Nothing, After::Handed);
+            let reply = Reply::Handover {
+                text: joined.text,
+                joined: joined.is_agent,
+            };
+            return Ok((reply, after));
         }
         Request::Receive { claude_session } => {
             let (items, handed) = handover::take(hub, &claude_session, false)?;
@@ -364,6 +368,7 @@ pub(crate) async fn handle(
         | Request::SetMainOrder { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
+        | Request::Start(_)
         | Request::PhonePasses { .. }
         | Request::DialogDone { .. }
         | Request::AnswerDialog { .. }

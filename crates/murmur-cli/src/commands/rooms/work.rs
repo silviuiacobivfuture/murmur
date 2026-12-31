@@ -73,6 +73,21 @@ pub async fn role(env: &mut Env, agent: &str, roles: &[RoleWord], writer: &Write
     write(env, &mut daemon, &status, patch, writer, &done).await
 }
 
+/// The project with this key, for an agent that is still to come.
+pub async fn project_ref(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    typed: &str,
+) -> Result<ProjectRef, CliError> {
+    let projects = plane::reachable(env, daemon).await?;
+    let found = named(&projects, typed)?;
+    Ok(ProjectRef {
+        id: found.id.clone(),
+        key: found.key.clone(),
+        review: review_state(found, None)?,
+    })
+}
+
 pub async fn project(
     env: &mut Env,
     agent: &str,

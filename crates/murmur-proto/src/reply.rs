@@ -9,8 +9,8 @@ use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
     HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
     PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
-    RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
-    Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
+    RoomInfo, RoomSettings, Routed, Secret, StartReply, Storage, Task, TaskInfo, TaskList,
+    TemplateInfo, Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +89,9 @@ pub enum Reply {
     /// Answers `Handover`. Empty if this Claude is not to lead.
     Handover {
         text: String,
+        /// murmur started it as an agent that does not lead, and it is one now.
+        #[serde(default, skip_serializing_if = "is_false")]
+        joined: bool,
     },
     /// Answers `PhonePasses`: one for each machine that may stand in.
     Passes {
@@ -139,6 +142,8 @@ pub enum Reply {
     Router {
         always_ask: bool,
     },
+    /// Answers `StartAsk`.
+    Start(StartReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

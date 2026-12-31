@@ -84,6 +84,71 @@ their results.
 - **Passwords and keys:** murmur hides a result that looks like it holds one, until you open
   it. murmur cannot recognise all of them. Take care when somebody can see your screen.
 
+## Start an agent on any machine
+
+You can start a new agent without going to its machine. A terminal window opens there, Claude
+starts in it, and joins the room by itself. You do not type `/murmur`.
+
+First, allow it once for each machine. murmur shows what this allows, and asks for the PIN:
+
+```
+murmur agents allow-start on --on laptop --folder ~/code
+```
+
+Then start as many agents as you want:
+
+```
+murmur agents start --on laptop --folder ~/code/shop --name api
+```
+
+murmur shows each step: the window is open, Claude runs, the agent joined. If it stops, murmur
+says why and what to do.
+
+- **Machine:** `--on` names it. Without `--on`, the agent starts on this machine.
+- **Folder:** `murmur agents folders --on laptop` shows recent folders. Add a folder to look into
+  it. `--create` makes a new one. Without `--folder`, the agent works in murmur's own folder.
+- **More:** `--role worker`, `--project SHOP` and `--model opus`. Each is optional.
+- **Without a window:** `--no-window`. This works only on Linux with systemd.
+
+Good to know:
+
+- If nobody is logged in at the desktop, no window can open. On Linux with systemd, the agent
+  then runs in the background, and murmur says so.
+- If the screen is locked, the window opens behind the lock.
+- If Claude Code does not know the folder, it asks in the window if you trust it. Only you can
+  answer that. murmur waits 10 minutes.
+- If the agent wants to use a tool, it asks in the window and in murmur. The first answer counts.
+- To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
+  murmur find one.
+- To allow every folder, use `--any-folder`. To take the permission back, use
+  `murmur agents allow-start off --on laptop`.
+
+Stop such an agent, start it again in its old conversation, or bring one from the background into a
+window:
+
+```
+murmur agents stop api@laptop
+murmur agents resume api@laptop
+murmur agents window api@laptop
+```
+
+murmur can stop only an agent that it started.
+
+### On the machine of another person
+
+You can only ask. The same command sends a request, and nothing starts:
+
+```
+murmur agents start --on nadia-mac --name api --why "Your half of the shop"
+```
+
+The owner says yes and chooses the folder, or says no:
+
+```
+murmur agents start --wish 1a2b --folder ~/code/shop
+murmur agents start --refuse 1a2b
+```
+
 ## Restart an agent from another machine
 
 murmur can only restart a Claude that it started. On the machine of the agent, use
@@ -102,8 +167,7 @@ murmur agents restart api@desk
 **Warning:** this interrupts what the agent does now. Claude starts again in the same
 terminal and continues the conversation.
 
-murmur can also start a new Claude that leads. For that, a machine needs your permission
-with `murmur agents allow-start on`. See `murmur docs work`.
+Agents that murmur started itself can be restarted too.
 
 ## Remove an agent from another machine
 

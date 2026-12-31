@@ -111,6 +111,7 @@ machine has its own settings.
 |---|---|---|
 | `notifications` | `simple`, `buttons`, `off` | How murmur tells you that something waits. The default is `simple` |
 | `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
+| `terminal` | `auto`, or a program such as `kitty` | Which terminal opens for a new agent. The default is `auto`: murmur finds one |
 | `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
 | `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
 
@@ -118,6 +119,7 @@ machine has its own settings.
 murmur config
 murmur config set notifications buttons
 murmur config set cursor files
+murmur config set terminal kitty
 murmur config set update-check off
 murmur config set fast-sending on
 ```

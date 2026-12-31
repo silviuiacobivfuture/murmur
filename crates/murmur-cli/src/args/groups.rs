@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand};
 
-use super::{ALLOW_START, Asker, Limit, POLICIES, Switch, Yes};
+use super::{ALLOW_START, AllowStart, Asker, Limit, POLICIES, Places, Resume, Start, Stop, Yes};
 
 /// A PIN is always typed on a terminal, so none of these takes one.
 #[derive(Debug, Clone, Copy, Subcommand)]
@@ -108,12 +108,22 @@ pub struct Target {
 pub enum Agents {
     /// Show agents and what they are working on
     List,
-    /// Whether your other machines may start a Claude on this one
-    #[command(after_help = ALLOW_START)]
-    AllowStart {
-        /// Leave it out to see which machines allow it
-        allowed: Option<Switch>,
+    /// Start a new agent on any of your machines, in a window there
+    Start(Start),
+    /// End the Claude of an agent that murmur started
+    Stop(Stop),
+    /// Start an agent that is offline again, in its old conversation
+    Resume(Resume),
+    /// Show an agent that runs in the background in a window on its machine
+    Window {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
     },
+    /// Show where agents can start on a machine, and what is missing there
+    Folders(Places),
+    /// Whether agents may be started on a machine, and in which folders
+    #[command(after_help = ALLOW_START)]
+    AllowStart(AllowStart),
     /// Start an agent's Claude again, in the same conversation
     ///
     /// Works for agents that were started with `murmur claude`. A turn in

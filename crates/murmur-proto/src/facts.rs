@@ -6,7 +6,7 @@ use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd};
+use crate::{EntryId, Failure, Release, RoleFacts, Starts, TaskId, TurnEnd};
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
 /// the enums in them. A part that cannot be read is no news about that part only.
@@ -47,6 +47,9 @@ pub struct Facts {
         deserialize_with = "readable_items"
     )]
     pub chosen: Vec<ChosenAgent>,
+    /// `None` for a machine with 0.6.0 or older.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub starts: Option<Starts>,
 }
 
 /// Nothing instead of what this version cannot read.
@@ -68,7 +71,7 @@ fn readable_values<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     Ok(all.filter_map(read).collect())
 }
 
-fn readable_items<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+pub(crate) fn readable_items<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     from: D,
 ) -> Result<Vec<T>, D::Error> {
     let all = Vec::<Value>::deserialize(from)?.into_iter();

@@ -4,7 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::{ClientError, Stream};
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, StartAsk};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
@@ -131,6 +131,10 @@ async fn serve(
             Request::Launch { launcher } => {
                 let waited = fleet::wait(hub, lines, launcher).await;
                 waited.map(|()| None)
+            }
+            Request::Start(StartAsk::Desktop { terminal }) => {
+                let served = hub.fleet.starts.desk.serve(lines, terminal).await;
+                served.map(|()| None)
             }
             Request::OpenDialog {
                 claude_session,

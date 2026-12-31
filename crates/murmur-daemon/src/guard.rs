@@ -105,7 +105,11 @@ pub(crate) async fn unlock_client(
 }
 
 /// Returns the current PIN if `pin` is right, or if there is no PIN.
-async fn unlock(house: &House, hub: &Hub, pin: Option<Secret>) -> Result<StoredPin, DaemonError> {
+pub(crate) async fn unlock(
+    house: &House,
+    hub: &Hub,
+    pin: Option<Secret>,
+) -> Result<StoredPin, DaemonError> {
     let current = hub.with(|active| stored_pin(&active.engine))?;
     let Some(hash) = current.1.clone() else {
         return Ok(current);

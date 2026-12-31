@@ -2,6 +2,7 @@
 //! machine. Nothing else can restart a program in someone's terminal.
 
 use std::{
+    ffi::OsString,
     process::{Command as Process, Stdio},
     time::Duration,
 };
@@ -9,7 +10,8 @@ use std::{
 use clap::{Arg, ArgMatches, Command};
 use murmur_agent::LAUNCHER;
 use murmur_client::Client;
-use murmur_proto::{Failure, Reply, Request};
+use murmur_daemon::NOT_INHERITED;
+use murmur_proto::{Failure, Reply, Request, START_KEY, StartReply};
 use tokio::{process::Child, time::timeout};
 
 use crate::{Outcome, arguments};
@@ -49,32 +51,102 @@ pub fn command() -> Command {
         )
 }
 
+/// How the Claude is started.
+pub struct Begin {
+    pub program: OsString,
+    pub path: Option<OsString>,
+    /// Shows the daemon that it is the one that it started. For the first run only.
+    pub key: Option<String>,
+    /// Whether it can be restarted, and is an agent of its own.
+    pub restarts: bool,
+    /// The window was opened by another program, maybe one that Claude Code runs.
+    pub is_new: bool,
+}
+
+pub enum Ended {
+    Itself(u8),
+    /// The Human ended it from elsewhere, or closed the window.
+    Wanted,
+}
+
 pub async fn run(matches: ArgMatches) -> Outcome {
-    let given = arguments(&matches);
+    let begin = Begin {
+        program: "claude".into(),
+        path: None,
+        key: None,
+        restarts: true,
+        is_new: false,
+    };
+    Ok(match keep(arguments(&matches), begin, async || {}).await? {
+        Ended::Itself(code) => code,
+        Ended::Wanted => 0,
+    })
+}
+
+/// Runs Claude, again and again if the Human wants that. Calls `runs` once it does.
+pub async fn keep(
+    given: Vec<String>,
+    mut begin: Begin,
+    runs: impl AsyncFnOnce(),
+) -> Result<Ended, Failure> {
     let mut now = given.clone();
+    let mut runs = Some(runs);
     let launcher = format!("{}-{}", std::process::id(), started());
     let terminal = terminal_state();
     // Claude decides what Ctrl+C means. It must not end this program.
     let ignoring = tokio::spawn(async { while tokio::signal::ctrl_c().await.is_ok() {} });
-    let code = loop {
-        let mut claude = tokio::process::Command::new("claude")
-            .args(&now)
-            .env(LAUNCHER, &launcher)
-            .spawn()
-            .map_err(|error| missing(&error))?;
-        let session = tokio::select! {
+    let ended = loop {
+        let mut claude = tokio::process::Command::new(&begin.program);
+        claude.args(&now);
+        if begin.is_new {
+            for name in NOT_INHERITED {
+                claude.env_remove(name);
+            }
+        }
+        if let Some(path) = &begin.path {
+            claude.env("PATH", path);
+        }
+        if let Some(key) = begin.key.take() {
+            claude.env(START_KEY, key);
+        }
+        if begin.restarts {
+            claude.env(LAUNCHER, &launcher);
+        }
+        let mut claude = claude.spawn().map_err(|error| missing(&error))?;
+        if let Some(runs) = runs.take() {
+            runs().await;
+        }
+        let wanted = tokio::select! {
             ended = claude.wait() => {
                 let code = ended.ok().and_then(|status| status.code());
-                break code.and_then(|code| u8::try_from(code).ok()).unwrap_or(1);
+                let code = code.and_then(|code| u8::try_from(code).ok());
+                break Ended::Itself(code.unwrap_or(1));
             }
-            session = asked(&launcher) => session,
+            wanted = asked(&launcher), if begin.restarts => wanted,
+            () = closed(), if begin.is_new => Wanted::End,
         };
         end(&mut claude).await;
         restore(terminal.as_deref());
-        now = again(&given, session.as_deref());
+        now = match wanted {
+            Wanted::Restart(session) => again(&given, session.as_deref()),
+            Wanted::End => break Ended::Wanted,
+        };
     };
     ignoring.abort();
-    Ok(code)
+    Ok(ended)
+}
+
+/// Completes when somebody closes the window.
+async fn closed() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut closed) = signal(SignalKind::hangup()) {
+            closed.recv().await;
+            return;
+        }
+    }
+    std::future::pending().await
 }
 
 /// Tells apart two processes that had the same number one after the other.
@@ -92,20 +164,27 @@ fn missing(error: &std::io::Error) -> Failure {
     }
 }
 
-/// Completes when the Human wants a restart, with the session to continue.
-/// Claude works the same while the daemon is away.
-async fn asked(launcher: &str) -> Option<String> {
+enum Wanted {
+    /// With the session to continue.
+    Restart(Option<String>),
+    End,
+}
+
+/// Completes when the Human wants a restart or an end. Claude works the same while
+/// the daemon is away.
+async fn asked(launcher: &str) -> Wanted {
     loop {
         let wait = async {
             let mut client = Client::connect(&murmur_client::default_path()).await.ok()?;
             let launcher = launcher.to_owned();
             match client.request(&Request::Launch { launcher }).await.ok()? {
-                Reply::Restart { claude_session } => Some(claude_session),
+                Reply::Restart { claude_session } => Some(Wanted::Restart(claude_session)),
+                Reply::Start(StartReply::End) => Some(Wanted::End),
                 _ => None,
             }
         };
-        if let Some(session) = wait.await {
-            return session;
+        if let Some(wanted) = wait.await {
+            return wanted;
         }
         tokio::time::sleep(RECONNECT).await;
     }

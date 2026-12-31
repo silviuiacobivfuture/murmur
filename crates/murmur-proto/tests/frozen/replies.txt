@@ -54,3 +54,11 @@
 {"reply":"why","policy":"ask","because":{"line":"kept"}}
 {"reply":"routed","places":[{"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"leads":true,"project":"Shop"}],"sure":false,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
 {"reply":"router","always_ask":true}
+{"reply":"start","start":"done"}
+{"reply":"start","start":"place","allowed":true,"folders":{"list":["/a"],"any":true},"terms":["t"],"terms_any":["u"],"terminal":"kitty","no_window":null,"background":true,"missing":{"code":"net.lost","message":"m","why":"w","fix":"f"},"home":"/h","recent":[{"path":"/a","name":"a","trusted":true,"allowed":false}]}
+{"reply":"start","start":"folders","path":"/a","parent":null,"folders":[{"path":"/a","name":"a","trusted":true,"allowed":false}],"more":true}
+{"reply":"start","start":"begun","id":"1a"}
+{"reply":"start","start":"open","id":"1a"}
+{"reply":"start","start":"run","program":"/c","arguments":["--name","api"],"folder":"/a","key":"k","path":["/b"],"own":true}
+{"reply":"start","start":"end"}
+{"reply":"handover","text":"","joined":true}

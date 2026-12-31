@@ -5,12 +5,47 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Facts, Failure, Holder, Holding, Leading, Request, RoleFacts};
+use murmur_proto::{
+    Facts, Failure, Holder, Holding, Leading, NewAgent, Reply, Request, RoleFacts, StartAsk,
+    StartInfo, StartReply, StartStep, Starts, Status,
+};
 
 fn start(machine: &str, folder: Option<&str>) -> Request {
-    Request::StartLead {
+    Request::Start(StartAsk::New {
         machine: label(machine),
-        folder: folder.map(Into::into),
+        agent: NewAgent {
+            folder: folder.map(Into::into),
+            lead: true,
+            ..NewAgent::default()
+        },
+    })
+}
+
+/// A daemon whose machines start at once whatever is asked for.
+fn starts(mut status: Status) -> impl FnMut(&Request) -> Reply + Send {
+    for machine in &mut status.machines {
+        let info = StartInfo {
+            id: "1a".into(),
+            name: None,
+            lead: true,
+            window: true,
+            folder: "/work".into(),
+            step: StartStep::Joined,
+            since: NOW,
+            failure: None,
+            hint: None,
+            wish: None,
+        };
+        let facts = machine.facts.get_or_insert_default();
+        facts.starts = Some(Starts {
+            now: vec![info],
+            agents: Vec::new(),
+        });
+    }
+    let mut other = daemon(status, vec![]);
+    move |request| match request {
+        Request::Start(_) => Reply::Start(StartReply::Begun { id: "1a".into() }),
+        request => other(request),
     }
 }
 
@@ -34,10 +69,10 @@ async fn a_lead_starts_where_the_human_says_or_at_home() {
     ] {
         let mut world = World::new();
         let line = [&base[..], more].concat();
-        let code = world.run(&line, daemon(status, vec![])).await;
+        let code = world.run(&line, starts(status)).await;
         assert_eq!(code, 0, "{}", world.err.text());
         assert_eq!(world.changes(), [expected]);
-        assert!(world.out.text().contains("within 90 seconds"));
+        assert!(world.out.text().contains("The new lead is in the room"));
     }
 
     // One that works is not replaced by accident.
@@ -50,7 +85,7 @@ async fn a_lead_starts_where_the_human_says_or_at_home() {
     assert!(world.changes().is_empty());
     let mut world = World::new();
     let line = [&base[..], &["desk", "--yes"]].concat();
-    assert_eq!(world.run(&line, daemon(led, vec![])).await, 0);
+    assert_eq!(world.run(&line, starts(led)).await, 0);
     assert_eq!(world.changes(), [start("desk", None)]);
 }
 

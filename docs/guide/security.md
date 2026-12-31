@@ -42,7 +42,7 @@ You need the PIN also for these actions:
 - allow a tool
 - look at the work of an agent
 - move the main machine, or the machine where new leads start
-- start a lead
+- start an agent or a lead, or allow that on a machine
 
 You never need the PIN to say no. You can always deny or refuse.
 
@@ -65,6 +65,25 @@ password too, to show that you set it and not a program.
 |---|---|---|
 | Password | It lets a machine into the room as yours | When you add a machine |
 | PIN | It proves that you decide, on a machine that is in the room already | When you decide something |
+
+## Starting agents on your machines
+
+You can let murmur start Claude on a machine. This is the widest permission in murmur, because a
+started Claude has your rights on that computer.
+
+- It is off until you allow it, once for each machine, with the PIN.
+- Each start needs the PIN too. An agent cannot start another agent.
+- Agents start only in folders that you allowed, or where your agents worked before. Every folder
+  is a choice of its own.
+- Claude Code still asks before it uses a tool, as your settings say.
+- Other people in the room can only ask you.
+
+If you lose a machine, remove it at once: until then, it can start agents where you allowed it.
+To take a permission back:
+
+```
+murmur agents allow-start off --on laptop
+```
 
 ## When you lose a machine
 

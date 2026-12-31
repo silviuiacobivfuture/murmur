@@ -11,6 +11,8 @@ const TIMING: Timing = Timing {
     role_request: secs(600),
     report_in: secs(60),
     start_silent: secs(90),
+    window_silent: secs(600),
+    window_opens: secs(30),
     reclaim: secs(60),
     permission: secs(600),
     give_back: secs(1_800),

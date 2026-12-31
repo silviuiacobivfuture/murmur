@@ -155,8 +155,8 @@ impl RoleError {
             Self::StartNotAllowed(name) => (
                 "start.not_allowed",
                 format!("{name} does not let others start a Claude"),
-                "you have to allow this once on the machine itself",
-                "allow it in the settings there",
+                "you have to allow this once for each machine",
+                "run `murmur agents allow-start on` there, or add `--on` with its name",
             ),
             Self::StartOutdated => (
                 "start.outdated",
@@ -185,8 +185,8 @@ impl RoleError {
             Self::Folder => (
                 "start.folder",
                 "this folder cannot be used".into(),
-                "it is gone, or no agent of this room worked in it",
-                "choose another folder",
+                "it is gone, or you did not allow starts in it",
+                "choose another folder, or allow this one",
             ),
             Self::Silent => (
                 "start.silent",
@@ -233,7 +233,7 @@ impl RoleError {
             Self::StartUnsupported => (
                 "start.unsupported",
                 "murmur cannot start a Claude on this machine".into(),
-                "so far this is proven only on Linux with systemd",
+                "it does not know where its own program is",
                 "choose another machine, or run `murmur claude` here yourself",
             ),
         }

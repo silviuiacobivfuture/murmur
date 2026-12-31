@@ -6,7 +6,7 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope,
+    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope, StartAsk,
 };
 
 /// Open requests of one agent, and in a room.
@@ -164,6 +164,10 @@ impl Request {
             },
             Self::SetLead { agent } => Change::Lead { agent },
             Self::StartLead { machine, folder } => Change::StartLead { machine, folder },
+            Self::Start(StartAsk::New { machine, agent }) if agent.lead => Change::StartLead {
+                machine,
+                folder: agent.folder,
+            },
             _ => return None,
         })
     }

@@ -29,6 +29,7 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod start;
 mod storage;
 mod talk;
 mod task;
@@ -87,6 +88,10 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use start::{
+    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
+    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use talk::{RemovedTalk, Talk};
 pub use task::{

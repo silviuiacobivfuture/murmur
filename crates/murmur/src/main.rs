@@ -10,6 +10,7 @@ mod launch;
 mod page;
 mod settings;
 mod spread;
+mod started;
 mod typed;
 mod uninstall;
 mod update;
@@ -176,8 +177,15 @@ fn extras() -> Vec<Extra> {
         ),
         extra(background::command(), background::run),
         extra(
-            command("desktop", "Show notifications in this desktop session"),
+            command(
+                "desktop",
+                "Show notifications in this desktop session, and open windows for new agents",
+            ),
             companion::run,
+        ),
+        extra(
+            hidden(companion::terminal::STARTED).arg(words.clone()),
+            started::run,
         ),
         extra(hidden("hold"), clip::hold),
         extra(hidden("keys"), hotkeys::listener::run),
