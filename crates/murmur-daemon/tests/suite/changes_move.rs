@@ -1,6 +1,7 @@
 //! `/murmur move`, with what Claude Code really runs, against a whole daemon.
 
 use murmur_agent::{Context, HookEvent, handle_hook, run_skill};
+use murmur_client::Client;
 use murmur_core::Policy;
 use murmur_proto::{Change, Reply, Request, Scope, Secret, Status};
 
@@ -100,6 +101,25 @@ async fn in_a_room_with_a_pin_it_says_what_to_do_and_moves_after_the_yes() {
     };
     machine.until("it moved", moved).await;
     assert_eq!(place(&machine).await, at("work"));
+    // Each room says who is in the other, and nothing of what they do.
+    let who = async |client: &mut Client| {
+        let Reply::Status(status) = client.request(&Request::Status).await.unwrap() else {
+            panic!("no status");
+        };
+        let rooms = status.rooms.into_iter();
+        let rooms = rooms.map(|room| {
+            let agents = room.members.into_iter().flat_map(|one| one.agents);
+            let agents = agents.map(|agent| agent.name.to_string()).collect();
+            (room.name.to_string(), agents)
+        });
+        rooms.collect::<Vec<(String, Vec<String>)>>()
+    };
+    let there = vec!["api".to_owned()];
+    let expected = [("home".to_owned(), vec![]), ("work".to_owned(), there)];
+    assert_eq!(who(&mut home).await, expected);
+    // The shown room says it with its own machines.
+    let expected = [("home".to_owned(), vec![]), ("work".to_owned(), vec![])];
+    assert_eq!(who(&mut work).await, expected);
     // The hooks of the same Claude go on in the new room.
     let input = format!(r#"{{"session_id":"{CLAUDE}","prompt":"hello"}}"#);
     let output = handle_hook(

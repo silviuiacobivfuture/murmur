@@ -15,7 +15,7 @@ use eframe::egui::{
 use crate::{
     App, Options, WindowError,
     chrome::{self, Asked},
-    i3,
+    i3, motion,
     native::{self, Kind},
     pointer,
     prefs::{At, Prefs},
@@ -107,6 +107,7 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
             // Agents write any sign. One that no font has is a box, never the end.
             ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
             let wishes = Wishes::listen(&options.socket, ctx.clone());
+            motion::learn();
             let mut app = App::new(ctx, options)?;
             // On Wayland the display for X11 programs knows nothing of it.
             if let Some(pointer) = (!is_wayland()).then(pointer::from_display).flatten() {

@@ -807,10 +807,13 @@ murmur room new studio --default-password --default-pin
 
 I want an agent in another room, so that it helps there.
 
+- On Home: drag the agent to the room. On a phone, hold it for a moment first. Or press `m`.
+  Read what changes, and press "Move".
 - In Claude Code: type `/murmur move client-work`.
 - From any machine: run `murmur agents move api@desk client-work`.
 
-An agent is in one room at a time. In a room with a PIN, the move waits for your yes.
+An agent is in one room at a time. In a room with a PIN, a move from Claude Code waits for your yes.
+If the machine is off, the move waits until it is back, for up to 7 days.
 
 ### Rename or leave a room
 

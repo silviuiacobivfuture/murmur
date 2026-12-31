@@ -34,6 +34,7 @@ use crate::{
 pub use area::{column, lazily, rows, space_beside, to_edge};
 pub use ask::{Answer, Ask, Asking, Change};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys};
+pub(crate) use button::warmth;
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{INK_HOVERED, INK_PRESSED};
@@ -49,7 +50,7 @@ pub use sections::{Part, go_to, sections};
 pub use segments::segmented;
 pub use steps::{Step, Went, role_chips, role_choice, steps};
 pub use tip::tip;
-pub use undo::{Entry, Undo, Undone, action_menu, actions};
+pub use undo::{Entry, Undo, Undone, action_menu, actions, actions_at};
 pub use versions::{Chosen, Updating, Versioned, versions};
 pub use whose::{agent_name, is_tight, machine_icon, place_mark};
 

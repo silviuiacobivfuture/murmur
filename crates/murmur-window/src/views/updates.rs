@@ -176,6 +176,14 @@ pub fn running(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// Whether `part` has something to say.
+pub fn has_part(app: &App) -> bool {
+    app.inbox.quiet().iter().any(|entry| match &entry.what {
+        Waiting::Versions { versions } => !versions.running,
+        what => matches!(what, Waiting::Update { .. }),
+    })
+}
+
 /// On Home, what waits for nobody: versions that were put off, and a new version
 /// that can be installed.
 pub fn part(app: &mut App, ui: &mut Ui) {

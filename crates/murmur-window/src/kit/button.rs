@@ -159,7 +159,7 @@ pub(super) fn raised(ui: &Ui) -> Color32 {
 
 /// How much something shows that the pointer is on it, up to 1. A press shows
 /// at once.
-pub(super) fn warmth(ui: &Ui, response: &Response) -> f32 {
+pub(crate) fn warmth(ui: &Ui, response: &Response) -> f32 {
     let id = response.id.with("warm");
     let warm = ui
         .ctx()

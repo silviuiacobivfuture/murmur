@@ -21,6 +21,7 @@ use crate::{
     loaded::Loaded,
     manage::Managing,
     model::{Follow, Model},
+    moving::Moving,
     names::Renames,
     notices::Notices,
     overlays::Overlay,
@@ -72,6 +73,7 @@ pub struct App {
     pub(crate) board: Board,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
+    pub(crate) moving: Moving,
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
     pub(crate) typing: bool,
@@ -128,6 +130,7 @@ impl App {
             board: Board::default(),
             herdr: Herdr::default(),
             drag: Drag::default(),
+            moving: Moving::default(),
             typing: false,
             asked: keys::Asked::default(),
             chrome: Chrome::default(),
@@ -239,6 +242,7 @@ impl App {
         self.update(ui.ctx());
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
+        self.watch_moving(ui.ctx());
         let already_open = self.overlay.is_some();
         let before = self.view;
         marks::turn(ui.ctx());
@@ -252,6 +256,7 @@ impl App {
             marks::forget(ui.ctx());
         }
         dropping::hint(self, ui.ctx());
+        self.show_moving(ui.ctx());
         // The key that opened a dialog must not also act in it.
         if already_open {
             crate::overlays::show(self, ui.ctx());
@@ -279,15 +284,6 @@ impl App {
             self.board.setup.leave();
             if self.model.unlocked {
                 self.toggle_lock();
-            }
-        }
-    }
-
-    /// Tells the daemon which answers were read.
-    fn send_marks(&mut self) {
-        for mark in self.inbox.take_marks() {
-            if let Err(mark) = self.link.read(mark) {
-                self.inbox.keep_marks(vec![mark]);
             }
         }
     }
