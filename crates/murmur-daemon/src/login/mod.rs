@@ -21,7 +21,7 @@ use std::{
 };
 
 use murmur_client::place::{Caller, Place};
-use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, Status};
+use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, StartAsk, Status};
 use tokio::task::block_in_place;
 
 use self::kept::Kept;
@@ -216,7 +216,11 @@ pub(crate) fn check(
         (needs, _) => needs,
     };
     match needs {
-        Needs::Nothing => return Ok(false),
+        // It gives the key of a new agent to the window that was opened for that.
+        Needs::Nothing => match request {
+            Request::Start(StartAsk::Take { .. }) if seat.is_agent(house) => {}
+            _ => return Ok(false),
+        },
         // An agent does not know what has to be in it. But murmur never asks for that in a
         // Claude, and an agent must not choose the first one.
         Needs::Proof if rule.manages && in_use(house) && seat.is_agent(house) => {

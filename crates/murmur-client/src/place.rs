@@ -6,6 +6,10 @@
 //! terminal, even if it was started in one. What this cannot tell from the Human is a
 //! program of the same user that types into another terminal, or that debugs it.
 //!
+//! What murmur opened itself, such as the window of a new agent, is below murmur. Who
+//! started murmur says nothing about that: it can have been a Claude. So the search ends
+//! there. Every Claude that runs in such a window is found before.
+//!
 //! On Windows a program can name any other one as its parent, and there are no sessions.
 //! So there no client is ever in a terminal, and each one shows a secret itself. The chain
 //! only serves to refuse those below a Claude.
@@ -77,7 +81,7 @@ impl Caller {
             Began::At(started) => started,
             Began::Asked(answer) => answer.join().ok().flatten(),
         };
-        match judge((self.pid, started), claudes, look) {
+        match judge((self.pid, started), claudes, std::process::id(), look) {
             Place::Terminal(_) if cfg!(windows) => Place::Nowhere,
             place => place,
         }
@@ -87,6 +91,7 @@ impl Caller {
 fn judge(
     (pid, started): (u32, Option<String>),
     claudes: &[u32],
+    murmur: u32,
     look: impl Fn(u32) -> Option<Process>,
 ) -> Place {
     // Without a time, nobody can say if it is still the same one.
@@ -96,14 +101,14 @@ fn judge(
     };
     let (mut at, mut one, mut terminal) = (pid, client.clone(), None);
     for _ in 0..MAX_PARENTS {
-        if claudes.contains(&at) || is_claude(&one) {
+        if claudes.contains(&at) || (at != murmur && is_claude(&one)) {
             return Place::Agent;
         }
         if at == client.leader {
             terminal = Some(format!("{at} {}", one.started));
         }
-        // The first process of all, or of a container.
-        if one.parent <= 1 {
+        // This one, or the first process of all or of a container.
+        if at == murmur || one.parent <= 1 {
             return terminal.map_or(Place::Nowhere, Place::Terminal);
         }
         at = one.parent;
@@ -241,6 +246,9 @@ mod tests {
     /// Number, parent, first of the session, program and first argument.
     type Row = (u32, u32, u32, &'static str, &'static str);
 
+    /// The process of the daemon.
+    const MURMUR: u32 = 90;
+
     /// A terminal, its shell, and murmur in it.
     const PLAIN: [Row; 4] = [
         (10, 1, 10, "systemd", "--user"),
@@ -264,7 +272,7 @@ mod tests {
             })
             .collect();
         let started = Some(format!("at {pid}"));
-        judge((pid, started), &[77], |pid| all.get(&pid).cloned())
+        judge((pid, started), &[77], MURMUR, |pid| all.get(&pid).cloned())
     }
 
     fn with(more: &[Row]) -> Vec<Row> {
@@ -317,6 +325,28 @@ mod tests {
         assert_eq!(place(&own, 63), Place::Agent);
     }
 
+    /// Something in a Claude started murmur, and that opened a window.
+    #[test]
+    fn a_window_that_murmur_opened_is_no_agent_whoever_started_murmur() {
+        let opened = with(&[
+            (60, 30, 30, "claude", ""),
+            (MURMUR, 60, 30, "murmur", "daemon"),
+            (91, MURMUR, 30, "murmur", "desktop"),
+            (92, 91, 92, "/usr/bin/kitty", ""),
+            (93, 92, 93, "murmur", "start"),
+            (94, 93, 93, "claude", ""),
+            (95, 94, 93, "murmur", "status"),
+        ]);
+        assert_eq!(place(&opened, 92), Place::Terminal("92 at 92".into()));
+        assert_eq!(place(&opened, 93), Place::Terminal("93 at 93".into()));
+        // The Claude in that window, and the one that started murmur.
+        assert_eq!(place(&opened, 95), Place::Agent);
+        let beside = [&opened[..], &[(61, 60, 30, "murmur", "")]].concat();
+        assert_eq!(place(&beside, 61), Place::Agent);
+        // Without a session of its own it has no terminal, also not that of murmur.
+        assert_eq!(place(&opened, 91), Place::Nowhere);
+    }
+
     #[test]
     fn one_that_was_left_behind_is_in_no_terminal() {
         // Its parent ended, so the system gave it another one.
@@ -347,7 +377,8 @@ mod tests {
                 ..Process::default()
             })
         };
-        let place = |started: Option<&str>| judge((30, started.map(str::to_owned)), &[], look);
+        let place =
+            |started: Option<&str>| judge((30, started.map(str::to_owned)), &[], MURMUR, look);
         assert_eq!(place(Some("at 8")), Place::Terminal("30 at 8".into()));
         assert_eq!(place(Some("at 7")), Place::Nowhere);
         // The system did not say when the client began.
@@ -368,6 +399,54 @@ mod tests {
         child.kill().unwrap();
         child.wait().unwrap();
         assert_eq!(place, Place::Agent);
+    }
+
+    /// Runs in a process of its own below a Claude, which the next test starts.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "it is part of the next one"]
+    fn below_a_claude() {
+        let place = |mark: Option<&str>| {
+            let mut child = std::process::Command::new("cat");
+            for (name, _) in std::env::vars().filter(|(name, _)| name.starts_with("CLAUDE")) {
+                child.env_remove(name);
+            }
+            child.envs(mark.map(|mark| (mark, "1")));
+            let pipe = std::process::Stdio::piped;
+            let mut child = child.stdin(pipe()).stdout(pipe()).spawn().unwrap();
+            let caller = Caller::new(child.id());
+            // Its variables are those of this process until it became the other program.
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let place = caller.place(&[]);
+            child.kill().unwrap();
+            child.wait().unwrap();
+            place
+        };
+        println!("started {:?}", place(None));
+        println!("marked {:?}", place(Some("CLAUDECODE")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn murmur_can_be_started_in_a_claude_and_what_it_starts_is_no_agent() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = std::env::temp_dir().join(format!("murmur-place-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let claude = folder.join("claude");
+        std::fs::write(&claude, "#!/bin/sh\n\"$@\"\nexit $?\n").unwrap();
+        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut below = std::process::Command::new(&claude);
+        below.arg(std::env::current_exe().unwrap());
+        below.args(["--ignored", "--nocapture", "below_a_claude"]);
+        let output = below.env("CLAUDECODE", "1").output().unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(said.contains("started Nowhere"), "{said}");
+        // Only there does the system tell the variables of others.
+        if cfg!(target_os = "linux") {
+            assert!(said.contains("marked Agent"), "{said}");
+        }
     }
 
     #[test]
