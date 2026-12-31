@@ -74,6 +74,27 @@ murmur concepts
 `--live` stays on the screen, and you can answer there. `concepts` explains the words with
 your own names.
 
+### See how busy a machine is
+
+I want to know how a machine is, so that I find out why it is slow.
+
+```
+murmur machines show laptop
+murmur machines show laptop --live
+```
+
+### Find out what fills a disk
+
+I want to see the largest folders of any of my machines, so that I can make space.
+
+```
+murmur machines disk laptop
+murmur machines disk laptop /home
+```
+
+murmur only looks, and deletes nothing. For another machine, the room needs a PIN. A machine also
+warns you when a disk is almost full: see `murmur machines warnings`.
+
 ## Agents
 
 Details: `murmur docs agents`.

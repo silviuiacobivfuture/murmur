@@ -182,6 +182,12 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
+        Request::Machine(_) => {
+            return Reply::Machine(murmur_proto::MachineReply::Warnings {
+                limits: murmur_proto::WarningLimits::default(),
+                now: Vec::new(),
+            });
+        }
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());

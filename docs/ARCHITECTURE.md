@@ -525,6 +525,47 @@ into an error, an event or a log.
 - **Hidden at first.** Thinking and the results of tools begin closed. What looks
   like a password is hidden until it is opened, which cannot catch all of them.
 
+## What a machine tells about itself
+
+`Request::Machine` asks this machine or another one of the Human what it is, how busy
+it is, and what fills its disks. `murmur-machine` measures, and knows nothing of rooms.
+Nothing of it is in the log or in `Status`.
+
+- **Own code or a library.** `sysinfo` asks the system for the processor, memory, nets
+  and processes, since macOS and Windows need unsafe calls for them, which murmur's
+  own code may not contain. On Linux murmur reads disks, heat, batteries and swap from
+  `/proc` and `/sys` itself: the library also asks network drives for their space, which
+  can wait for ever, and loads the drivers of graphics cards into the daemon.
+- **Known or not.** Each value that a system may not have is `Known`: a value, or the
+  reason why there is none. It is never 0 for that reason. Shares are in tenths of a
+  percent, heat in tenths of a degree.
+- **Cost.** One look a minute gives a point of the history, at most 1440 of them, in
+  memory. Live samples every 2 seconds are made only while somebody asked in the last
+  8 seconds, one for all who watch. Between machines it is a long poll on a stream as
+  for the work of an agent (`PeerWork::Machine`), so nothing has to be ended.
+- **Scans.** One at a time, only on request, with low priority, on a thread of its own.
+  A scan stays in one file system, follows no link or junction, and counts a file with
+  several names once. Sizes are what the disk holds, on Windows lengths. At most
+  100,000 parts are kept in memory, and the last 3 results. What cannot be read is
+  counted, and the rest up to what is used is shown as its own part. Snapshots of APFS
+  are in that rest. Nothing is ever changed or deleted, and no request exists for it.
+- **Who.** Only the Human's own machines get an answer, checked again after waiting.
+  To a machine of another Human, all is as if there was nothing to ask. Names say the
+  most: what fills a disk needs a room with a PIN if another machine asks, and so do
+  the names of programs. If a PIN is set, clients and the page need it for all of this,
+  so an agent on one machine cannot look at another one.
+- **What remains.** Who controls one of the Human's machines and knows the PIN can read
+  names of files on all of them, as they can already read the work of agents. A machine
+  of the Human can start scans on another one again and again: that costs one thread of
+  low priority. Names from other machines can hold control characters, so the terminal
+  takes them out. Without a PIN, programs of the same user can ask their own machine,
+  where they could look for themselves.
+- **Warnings.** The look of each minute also checks disks, heat and memory. A case is
+  told once, on that machine and on the others of the Human that are connected
+  (`Facts::warnings`, only sent to own machines). It ends when things are clearly better
+  than the limit, so that it does not come and go. The cases and limits are in
+  `warnings.json`, so a restart does not warn again.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running
@@ -737,7 +778,7 @@ in the browser.
 - If a PIN is set, the page asks for it before it loosens an approval setting, removes
   machines or people, invites somebody, changes a name of the Human or the nets, pairs or
   removes devices, turns itself off or changes storage limits. The same goes for allowing a tool
-  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting a
+  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), machines (`/api/about`), starting a
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.

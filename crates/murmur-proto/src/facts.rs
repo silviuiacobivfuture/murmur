@@ -6,7 +6,7 @@ use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd};
+use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd, Warning};
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
 /// the enums in them. A part that cannot be read is no news about that part only.
@@ -47,6 +47,12 @@ pub struct Facts {
         deserialize_with = "readable_items"
     )]
     pub chosen: Vec<ChosenAgent>,
+    /// What is wrong with the machine now, such as a full disk.
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "readable_items"
+    )]
+    pub warnings: Vec<Warning>,
 }
 
 /// Nothing instead of what this version cannot read.

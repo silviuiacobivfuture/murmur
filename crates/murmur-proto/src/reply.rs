@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
-    HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
-    PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
+    HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted,
+    Picture, PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
     RoomInfo, RoomSettings, Routed, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo,
     Transfer, UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
@@ -139,6 +139,7 @@ pub enum Reply {
     Router {
         always_ask: bool,
     },
+    Machine(MachineReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

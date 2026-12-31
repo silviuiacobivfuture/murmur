@@ -24,6 +24,7 @@ mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
+mod machine;
 mod main_role;
 mod news;
 // Its stand-in for Tailscale is a shell script.

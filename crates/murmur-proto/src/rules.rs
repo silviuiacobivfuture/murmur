@@ -137,8 +137,8 @@ impl Request {
             Self::AnswerRole { .. } | Self::AskRole { .. } | Self::RestartAgent { .. } => {
                 PIN.refused()
             }
-            // They can hold secrets.
-            Self::Work(_) | Self::Block(_) => PIN.refused(),
+            // They can hold secrets, or say much about the Human.
+            Self::Work(_) | Self::Block(_) | Self::Machine(_) => PIN.refused(),
 
             Self::DismissAgent { .. }
             | Self::Update { .. }

@@ -11,6 +11,7 @@ mod defaults;
 mod doctor;
 mod files;
 mod fix;
+mod gauges;
 mod history;
 mod humans;
 mod leading;

@@ -43,6 +43,7 @@ pub fn reads(request: &Request) -> bool {
     matches!(
         request,
         Request::Work(_)
+            | Request::Machine(_)
             | Request::Storage
             | Request::Nets
             | Request::Preview { .. }

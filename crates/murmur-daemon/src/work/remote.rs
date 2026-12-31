@@ -1,4 +1,4 @@
-//! Asks the machine of an agent for its work, over `PeerAsk::Work`. Machines
+//! Asks another machine about an agent or about itself, over `PeerAsk::Work`. Machines
 //! below `WORK_PROTOCOL` are too old for it.
 
 use std::time::Duration;
@@ -22,29 +22,60 @@ use crate::{
 /// the page waits for an answer.
 const PATIENCE: Duration = Duration::from_millis(WORK_WAIT_MILLIS as u64 + 15_000);
 
-pub(super) async fn ask(
+/// Why there was no answer.
+pub(crate) enum Silence {
+    Away,
+    Outdated,
+    Other(DaemonError),
+}
+
+impl From<DaemonError> for Silence {
+    fn from(error: DaemonError) -> Self {
+        Self::Other(error)
+    }
+}
+
+/// One question to another machine, and its answer.
+pub(crate) async fn exchange(
     hub: &Hub,
     machine: MachineId,
-    agent: &Address,
     ask: &PeerWork,
-) -> Result<PeerWorkReply, DaemonError> {
+) -> Result<WorkAnswer, Silence> {
     versions::require_same(hub, machine)?;
-    let away = || DaemonError::from(WorkError::Away(agent.machine.clone()));
     let peer = lock(&hub.links).get(&machine).map(|link| link.peer.clone());
-    let peer = peer.ok_or_else(away)?;
-    let protocol = link::protocol(hub, &peer).await.map_err(|_| away())?;
-    if protocol < WORK_PROTOCOL {
-        return Err(WorkError::Outdated(agent.machine.clone()).into());
+    let peer = peer.ok_or(Silence::Away)?;
+    let protocol = link::protocol(hub, &peer).await;
+    if protocol.map_err(|_| Silence::Away)? < WORK_PROTOCOL {
+        return Err(Silence::Outdated);
     }
-    let ask = serde_json::to_string(ask).map_err(|_| EngineError::Internal)?;
+    let ask = serde_json::to_string(ask).map_err(|_| DaemonError::from(EngineError::Internal))?;
     let exchange = async {
         let (mut send, mut receive) = peer.connection.open_bi().await.map_err(NetError::from)?;
         say(&mut send, &PeerAsk::Work(ask)).await?;
         let _ = send.finish();
         hear::<WorkAnswer>(&mut receive).await
     };
-    let answer = timeout(PATIENCE, exchange).await.map_err(|_| away())?;
-    match answer.map_err(|_| away())? {
+    let answer = timeout(PATIENCE, exchange).await;
+    answer
+        .map_err(|_| Silence::Away)?
+        .map_err(|_| Silence::Away)
+}
+
+pub(super) async fn ask(
+    hub: &Hub,
+    machine: MachineId,
+    agent: &Address,
+    ask: &PeerWork,
+) -> Result<PeerWorkReply, DaemonError> {
+    let answer = exchange(hub, machine, ask).await.map_err(|silence| {
+        let name = agent.machine.clone();
+        match silence {
+            Silence::Away => WorkError::Away(name).into(),
+            Silence::Outdated => WorkError::Outdated(name).into(),
+            Silence::Other(error) => error,
+        }
+    })?;
+    match answer {
         WorkAnswer::Given(reply) => {
             serde_json::from_str(&reply).map_err(|_| NetError::Incompatible.into())
         }

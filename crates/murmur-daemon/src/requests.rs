@@ -371,7 +371,8 @@ pub(crate) async fn handle(
         | Request::MarkRead { .. }
         | Request::Transcript { .. }
         | Request::Work(_)
-        | Request::Block(_)) => dispatch::handle(house, hub, request, &by).await?,
+        | Request::Block(_)
+        | Request::Machine(_)) => dispatch::handle(house, hub, request, &by).await?,
         request @ (Request::Room(_)
         | Request::Change(_)
         | Request::Task(_)

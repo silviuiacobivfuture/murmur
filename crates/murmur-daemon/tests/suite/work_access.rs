@@ -27,7 +27,7 @@ use crate::common::{
 };
 
 /// Asks as another machine does, without a daemon that would refuse first.
-async fn ask_raw(peer: &murmur_net::Peer, ask: &str) -> Option<WorkAnswer> {
+pub async fn ask_raw(peer: &murmur_net::Peer, ask: &str) -> Option<WorkAnswer> {
     let (mut send, mut receive) = peer.connection.open_bi().await.ok()?;
     let bytes = murmur_proto::encode(&PeerAsk::Work(ask.into())).unwrap();
     murmur_net::write_frame(&mut send, &bytes).await.ok()?;
@@ -50,7 +50,7 @@ fn given(answer: Option<WorkAnswer>) -> WorkPage {
 }
 
 /// Takes the place of `machine` in its connection to `other`.
-async fn instead_of(machine: &mut Machine, other: &Machine) -> (Raw, murmur_net::Peer) {
+pub async fn instead_of(machine: &mut Machine, other: &Machine) -> (Raw, murmur_net::Peer) {
     machine.stop().await;
     let raw = Raw::instead_of(machine);
     let address = other.addresses.lock().unwrap()[0];

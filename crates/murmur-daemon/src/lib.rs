@@ -30,6 +30,7 @@ mod invite;
 mod join;
 mod lines;
 mod link;
+mod machine;
 mod main_role;
 mod nets;
 mod network;
@@ -57,7 +58,7 @@ mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::{DaemonError, DefaultsError, RoleError, RouteError, WorkError};
+pub use error::{DaemonError, DefaultsError, MachineError, RoleError, RouteError, WorkError};
 pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};

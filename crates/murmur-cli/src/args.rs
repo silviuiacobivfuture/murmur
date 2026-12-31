@@ -2,6 +2,7 @@
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
 mod groups;
+mod machines;
 mod plane;
 mod roles;
 mod room;
@@ -13,6 +14,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 pub use groups::*;
+pub use machines::*;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
@@ -140,7 +142,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Plane>,
     },
-    /// List, rename or remove machines
+    /// See how your machines are, rename or remove them
     Machines {
         #[command(subcommand)]
         command: Option<Machines>,

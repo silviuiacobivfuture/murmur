@@ -215,6 +215,7 @@ Asked on 2026-12-26.
 | 168 | The screens show all there is to know about a room, an agent, a project and a machine | Done | For 0.5.0. One list of texts is tested against window and page |
 | 169 | Docs that are complete and easy to understand, with every flow as a user story | Done | For 0.6.0. `murmur docs flows`. A test looks for every command in the guide |
 | 170 | Aviation-standard English as the convention | Done | The guide in 0.6.0, the older texts of terminal, errors, window and page in the version after it. The principles of ASD-STE100, in `docs/STYLE.md`. Tests limit the length of sentences |
+| 184 | Machines tell all about themselves: what they are, how busy they are, and what fills their disks, with warnings | In progress | For the version after 0.6.0. Asked for on 2026-12-31. The daemon, the page's `/api/about` and the terminal have it: `murmur machines show`, `disk` and `warnings`. The screens with gauges and charts are missing. Not yet tried on a real Mac or Windows machine. It deletes nothing; a clean-up is only proposed |
 
 ## Waiting for a look on real machines
 
