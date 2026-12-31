@@ -83,6 +83,8 @@ fn whoever_was_told_too_early_is_told_again() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     moves_to(b, "/b");
+    let beta = Scope::Machine("beta".parse().unwrap());
+    b.set_policy(&beta, Some(Policy::Auto), 1_000).unwrap();
     let first = made(a, "Customers can pay by card");
     let second = made(a, "A receipt arrives by letter");
     for (task, who) in [(&first, "two"), (&second, "eye")] {
@@ -95,8 +97,6 @@ fn whoever_was_told_too_early_is_told_again() {
         a.act_alone(by("one"), give, vec![to], 1_000).unwrap();
     }
     sync(a, b);
-    let beta = Scope::Machine("beta".parse().unwrap());
-    b.set_policy(&beta, Some(Policy::Auto), 1_000).unwrap();
     let read = |engine: &mut Engine, session: &str| {
         let items = engine.ready(session, false).unwrap();
         items.iter().map(|item| item.id).collect::<Vec<_>>()

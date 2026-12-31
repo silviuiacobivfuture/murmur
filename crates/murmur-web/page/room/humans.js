@@ -39,6 +39,6 @@ function invitationLine({ human, expires }, index) {
     button('Cancel', cancel, { blocked: blocked(), 'aria-label': `Cancel the invitation for ${whom}` }));
 }
 
-const removeHuman = (human) => askFirst(`Remove ${human} from the room?`,
+const removeHuman = (human) => askWithPassword(`Remove ${human} from the room?`,
   `All machines of ${human} leave the room. They keep what they already received, and need a new invitation to come back.`,
   'Remove from room', { kind: 'exclude', human, path: 'exclude', body: { human } });

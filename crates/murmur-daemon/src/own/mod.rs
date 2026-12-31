@@ -11,6 +11,7 @@
 //! `told` is what other machines and screens see of all that.
 
 mod adopt;
+mod alike;
 mod enter;
 mod lost;
 pub(crate) mod password;
@@ -44,6 +45,7 @@ use crate::{
     house::{House, Room},
     hub::{Hub, lock, now},
     human::Proven,
+    login::Compared,
     profile::Profile,
     shared,
 };
@@ -115,6 +117,13 @@ impl Own {
 pub(crate) fn keeper(hub: &Hub) -> Option<Arc<Hub>> {
     let group = hub.fleet.house()?.own.group()?;
     (!std::ptr::eq(Arc::as_ptr(&group), hub)).then_some(group)
+}
+
+/// Whether this hub is the group of the Human's machines.
+pub(crate) fn is_group(hub: &Hub) -> bool {
+    let house = hub.fleet.house();
+    let group = house.and_then(|house| house.own.group());
+    group.is_some_and(|group| std::ptr::eq(Arc::as_ptr(&group), hub))
 }
 
 fn root(house: &House) -> PathBuf {
@@ -207,25 +216,31 @@ async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
     Ok(())
 }
 
-pub(crate) async fn handle(house: &Arc<House>, ask: LoginAsk) -> Result<Reply, DaemonError> {
+pub(crate) async fn handle(
+    house: &Arc<House>,
+    ask: LoginAsk,
+    compared: &Compared,
+) -> Result<Reply, DaemonError> {
     let reply = match ask {
         LoginAsk::Find => enter::find(house).await?,
         LoginAsk::Join {
             through,
             machine,
             password,
+            current,
         } => {
-            enter::join(house, through, machine, password).await?;
+            let passwords = (password, current);
+            enter::join(house, through, machine, passwords, compared).await?;
             LoginReply::State(info(house))
         }
         LoginAsk::Rooms => LoginReply::Rooms {
             rooms: rooms::list(house)?,
         },
         LoginAsk::Enter { rooms, password } => LoginReply::Rooms {
-            rooms: rooms::enter(house, rooms, password).await?,
+            rooms: rooms::enter(house, rooms, password, compared).await?,
         },
         LoginAsk::Remove { machine, password } => LoginReply::Removed {
-            missed: lost::remove(house, &machine, password).await?,
+            missed: lost::remove(house, &machine, password, compared).await?,
         },
         LoginAsk::Forgot { new } => {
             lost::forgot(house, new).await?;
@@ -253,9 +268,7 @@ pub(crate) async fn answer(
     let group = house.own.group().ok_or(DaemonError::NoRoom)?;
     let is_group = Arc::ptr_eq(&group, hub);
     match ask {
-        PeerOwn::TakeIn { password } if !is_group => {
-            adopt::take_in(&house, hub, peer.id, password).await
-        }
+        PeerOwn::TakeIn { proof } if !is_group => adopt::take_in(&house, hub, peer, proof).await,
         PeerOwn::Enter { room } if is_group => rooms::let_in(&house, room, proven).await,
         PeerOwn::EnterLater { room, ticket } if is_group => {
             rooms::let_in_later(&house, peer.id, room, &ticket).await

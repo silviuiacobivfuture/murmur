@@ -101,13 +101,34 @@ Your yes counts for exactly what you saw, on any of your machines. If something 
 meanwhile, murmur shows it again and asks once more. An agent perhaps wrote the reason, so
 look at the effects and not at the reason.
 
-- **A yes that gives more freedom needs a PIN.** Without one, any program on your machines
-  could say yes for you. If the room has none, you can set it there.
+- **A yes that gives more freedom needs your login,** and the PIN if the room has one. In a
+  room without a PIN, a phone cannot say such a yes. You can set the PIN there.
 - **"No" and "Not now" need no PIN.** "Not now" leaves the change waiting. After a "No",
   murmur refuses the same request of an agent for a day.
 - **A stricter setting** needs no PIN in a room without one.
 - **`/murmur move`** in a room with a PIN also waits for your yes. The agent then moves by
   itself.
+
+## Commands that you type in Claude Code
+
+An agent can make a command look as if you typed it. So a command that needs your login does not
+run at once there. It becomes a question to you:
+
+```
+/murmur send web@laptop "Is the login test green?"
+```
+
+The window, the page, your phone and a notification then show "Typed in api@desk" with the whole
+command. Press "Allow", and murmur does exactly that, once. In a terminal, use
+`murmur requests accept`. If you did not type it, press "No".
+
+- Your yes is possible for one hour. After that, type the command again.
+- At most 5 of them wait for each machine, and at most 20 can come in an hour.
+- With `--file`, the file goes as it is at the moment of your yes.
+- Some commands need a PIN or your password each time, or ask you questions. They do not work in
+  Claude Code. murmur says so, and you run them in a terminal or use the window.
+
+## Answer changes in a terminal
 
 In a terminal, `murmur requests` lists them, and so does `murmur requests list`:
 

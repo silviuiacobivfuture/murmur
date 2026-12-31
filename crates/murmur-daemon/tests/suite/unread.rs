@@ -1,4 +1,6 @@
-//! Messages that were handed out but never read.
+//! Messages that were handed out but never read. A client that ends in the middle is made by
+//! hand here, on a socket that Windows does not have.
+#![cfg(unix)]
 
 use std::time::Duration;
 

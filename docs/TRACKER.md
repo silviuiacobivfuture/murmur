@@ -95,7 +95,7 @@ something named in the notes.
 | 60 | Steer agents: deny with a reason, add instructions, answer their questions | Done | A note with Allow or Deny, and questions with suggested answers, in the window, the page and the command line |
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Done | The switch next to Send in the window and the page, and `--ask-each` |
 | 62 | One lead for each room: the first agent, movable from any machine and interface | Done | Window, page and `murmur lead`. Tried with three real Claudes: the lead handed out two parts, checked both and gave one result |
-| 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
+| 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. What needs your login waits for your yes, with one click. Commands that ask for a password or PIN stay in the terminal |
 | 64 | Security analysis of everything, with fixes | Done | Five problems fixed, the worst in `murmur paste` and in what `/murmur` commands show Claude. Open question below |
 | 65 | Analysis of what goes over the network, with fixes | Done | Fixed: every machine sent each entry to all others, both sides kept connections alive, and the page was loaded anew each time. 78 % less traffic with 5 machines. In 0.1.4 |
 | 66 | Memory leak and performance analysis, with fixes | Done | Fixed: with more than 10,000 messages from one machine, a restart could give agents old messages again. Starting reads the history once. Half an hour of use at full speed took no more memory in the end |

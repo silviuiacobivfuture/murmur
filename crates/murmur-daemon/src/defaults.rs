@@ -14,6 +14,7 @@ use crate::{
     guard::{self, blocking},
     house::{House, Room},
     hub::{Active, Hub, now},
+    login::{Compared, LoginError},
     own,
     profile::{DEFAULTS, Profile},
     web,
@@ -234,7 +235,11 @@ fn check_first(house: &House, hub: &Hub, by: &By) -> Result<(), DaemonError> {
             .into()),
         };
     }
-    Ok(())
+    // No PIN shows it. A program that a Claude left would else choose that of later rooms.
+    match house.own.group().is_none() || by.is_in || by.is_page {
+        true => Ok(()),
+        false => Err(LoginError::Needed.into()),
+    }
 }
 
 /// What a new room is protected with, as rooms keep it.
@@ -247,6 +252,7 @@ pub(crate) async fn protection(
     house: &House,
     password: Option<Secret>,
     pin: FirstPin,
+    compared: &Compared,
 ) -> Result<Protection, DaemonError> {
     let _alone = house.defaults.lock().await;
     let kept = load(&house.profile()?)?;
@@ -254,7 +260,7 @@ pub(crate) async fn protection(
         // There is one for all. An older program still sends one, which has to be it.
         (Some(password), typed) => {
             if let Some(typed) = typed {
-                own::password::typed(house, typed).await?;
+                compared.note(&own::password::typed(house, typed).await?);
             }
             password
         }

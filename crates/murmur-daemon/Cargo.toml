@@ -34,6 +34,10 @@ zeroize = "1"
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["fs", "process", "pty", "std", "termios"] }
 
+[target.'cfg(windows)'.dependencies]
+# How long the computer runs.
+winsafe = { version = "0.0.29", features = ["kernel"] }
+
 [dev-dependencies]
 murmur-agent.workspace = true
 murmur-cli.workspace = true

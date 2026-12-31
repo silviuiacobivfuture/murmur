@@ -108,6 +108,8 @@ async fn a_goal_of_four_tasks_goes_all_the_way() {
     // The Human answers one, and allows the other.
     answers(&b, "At most 20 euro").await;
     begins(&b, gift).await;
+    // Else the other machine still shows the state of before, which looks the same as later.
+    until(&a, gift, "work", |task| task.state == TaskState::InWork).await;
     // Its Claude is closed in the middle, and comes back.
     b.ends("s-api").await;
     until(&a, gift, "it is back", |task| task.state == TaskState::ToDo).await;

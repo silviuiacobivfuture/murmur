@@ -131,3 +131,77 @@ impl<A, M> Change<A, M> {
         (is_all && read.command().as_ref() == Some(command)).then_some(read)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::panic)]
+
+    use super::*;
+    use crate::{EntryId, Passage, Secret};
+
+    fn send(text: &str) -> Request {
+        Request::Send {
+            from: Sender::User,
+            to: "web@laptop".parse().unwrap(),
+            text: text.into(),
+            files: vec!["/a b/c".into()],
+            reply_to: Some(EntryId {
+                author: murmur_core::MachineId([0xab; 32]),
+                sequence: 7,
+            }),
+            why: "so".into(),
+            next: String::new(),
+            together: false,
+        }
+    }
+
+    #[test]
+    fn the_words_say_all_that_a_request_does() {
+        let words = send("one\n\"two\" \\ \u{202e}three").command().unwrap();
+        assert_eq!(
+            words,
+            "send web@laptop \"one ⏎ \\\"two\\\" \\\\ [U+202E]three\" --file \"/a b/c\" \
+             --reply-to abababababababab-7 --why \"so\" --ask-each"
+        );
+        let mut more = send("x");
+        if let Request::Send { next, .. } = &mut more {
+            *next = "and then".into();
+        }
+        assert_eq!(more.command(), None, "a part that no word shows");
+        assert_eq!(send(&"x".repeat(MAX_COMMAND)).command(), None);
+    }
+
+    #[test]
+    fn nothing_waits_that_needs_more_than_a_login() {
+        let machine: Label = "desk".parse().unwrap();
+        let secret = || Secret("x".into());
+        let agent = || "api@desk".parse().unwrap();
+        for request in [
+            Request::Leave,
+            Request::RemoveMachine {
+                machine: machine.clone(),
+            },
+            Request::PairPhone,
+            Request::ResetPin {
+                password: secret(),
+                new: None,
+            },
+            Request::AllowStart { allowed: true },
+            Request::RestartAgent { agent: agent() },
+            Request::SetLead { agent: agent() },
+        ] {
+            assert_eq!(request.command(), None, "{request:?}");
+        }
+        for request in [
+            send("x"),
+            Request::DismissAgent { agent: agent() },
+            Request::Update { machines: vec![] },
+            Request::WaitForLead,
+        ] {
+            let rule = request.rule();
+            assert!(rule.needs == Needs::Login && rule.passage != Passage::Refused);
+            let change = NamedChange::typed(machine.clone(), &request).unwrap();
+            assert_eq!(change.request(), Some(request));
+        }
+    }
+}

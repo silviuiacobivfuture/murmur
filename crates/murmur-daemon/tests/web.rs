@@ -109,6 +109,27 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
         (Policy::Auto, PolicySource::Agent)
     );
 
+    // To send somebody away, even that is not enough. The PIN was given.
+    for (password, code) in [
+        ("", "login.password"),
+        (r#","password":"a guess""#, "pair.rejected"),
+        // It is right, and the machine is another question.
+        (r#","password":"correct horse battery""#, "machine."),
+        ("", "login.password"),
+    ] {
+        for (path, body) in [
+            ("remove", r#"{"machine":"far""#),
+            ("exclude", r#"{"human":"bob""#),
+        ] {
+            let path = format!("/api/{path}");
+            let body = format!("{body}{password}}}");
+            let (status, answer) = http(&first, "POST", &path, &cookie, &body).await;
+            assert_ne!(status, 204, "{answer}");
+            let is_right = code == "machine." && !answer.contains("login.");
+            assert!(is_right || answer.contains(code), "{path}: {answer}");
+        }
+    }
+
     // A restart changes nothing, except the port that only tests leave open.
     machine.stop().await;
     machine.resume().await;

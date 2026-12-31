@@ -176,5 +176,11 @@ async fn whoever_could_not_begin_in_the_same_folder_hears_when_it_can() {
         told.contains("You can begin now") && told.contains(&keys[1]),
         "{told}"
     );
-    assert_eq!(state(&keys[1]).await, TaskState::InWork);
+    // The daemon notes it when the agent has read the message, a moment later.
+    let begins = async {
+        while state(&keys[1]).await != TaskState::InWork {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(PATIENCE, begins).await.unwrap();
 }
