@@ -24,3 +24,30 @@ async fn the_mark_of_the_password_brings_no_machine_into_the_group() {
     }
     b.stop().await;
 }
+
+/// It told no room that it is in, and has another name there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_machine_that_hides_in_a_room_is_told() {
+    let (mut a, mut b) = with_pin().await;
+    let is_one = |status: &Status| status.login.as_ref().unwrap().machines.len() == 2;
+    a.until("one group", is_one).await;
+    let rename = Request::RenameMachine {
+        machine: "beta".parse().unwrap(),
+        name: "printer".parse().unwrap(),
+    };
+    a.unlocked(PIN).await.request(&rename).await.unwrap();
+    b.stop().await;
+    a.stop().await;
+    a.as_own = true;
+    raw::set(&a, "own_rooms", &(0u64, Vec::<OwnRooms>::new()));
+    a.as_own = false;
+    a.resume().await;
+    let remove = Request::Login(LoginAsk::Remove {
+        machine: "beta".parse().unwrap(),
+        password: secret(PASSWORD),
+    });
+    let Reply::Login(LoginReply::Removed { missed }) = a.ask(remove).await.unwrap() else {
+        panic!("no answer about the rooms");
+    };
+    assert_eq!(missed, ["home".parse().unwrap()]);
+}
