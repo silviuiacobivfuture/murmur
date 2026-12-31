@@ -18,6 +18,7 @@ mod derive;
 mod dialogs;
 mod engine;
 mod error;
+mod granted;
 mod handover;
 mod history;
 mod humans;

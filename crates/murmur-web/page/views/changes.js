@@ -8,8 +8,11 @@ const policyWord = (policy, none) => (policy ? look('policy', policy).word : non
 // Who asks: an address, or null if no agent did.
 const wisherOf = ({ by, machine }) => (by.agent ? `${by.agent}@${machine}` : null);
 // "api on desk asks for a change", and the same for the others.
+// A command after `/murmur` in a Claude. All of it is on its card, so one tap allows it.
+const isTyped = ({ change }) => Boolean(change && change.change === 'typed');
 function wisherIn(info, room) {
   const who = wisherOf(info);
+  if (isTyped(info)) return `Typed in ${who ? nameIn(who, room) : `a Claude on ${info.machine}`}`;
   if (who) return `${nameIn(who, room)} asks for a change`;
   return info.by === 'human' ? 'You asked for a change' : `Somebody on ${info.machine} asks for a change`;
 }
@@ -36,6 +39,7 @@ function changeFacts(change, room = here.id) {
     case 'rename_room': return { what: 'Name of the room', before: isKnown ? state.status.room : roomCalled(room), after: change.name, means: 'Everything in it stays. Others join with the new name.' };
     case 'leave': return { what: change.machine, after: 'leaves the room', means: `What ${change.machine} has of this room is deleted there.` };
     case 'plane_key': return { what: 'The key of Plane', after: `goes to ${change.machine} too`, means: `${change.machine} can then do in Plane all that the key allows. It is to stand in for the main machine, or to be it. If you did not choose that, say no.` };
+    case 'typed': return { what: 'murmur then does', after: change.command };
     case 'run': return { what: change.machine, after: 'runs one command for an agent' };
     default: return { what: 'Something this page does not know', after: 'Reload the page' };
   }
@@ -106,12 +110,15 @@ function changeSheet(change, outcome, room, again, more) {
   });
 }
 
+// The yes is for the outcome that the Human saw.
+const answerChange = (info, room, allow) => act({
+  kind: 'change', room, allow, info, path: 'asks/change', body: { ask: 'answer', id: info.id, allow, seen: allow && info.outcome ? info.outcome.seen : '' },
+});
+
 // A request that waits. The yes is for the outcome that is on this sheet.
 function openChange(info, room = here.id, isAgain = false) {
-  const { id, change, outcome, why, blocked: closed } = info;
-  const answer = (allow) => act({
-    kind: 'change', room, allow, info, path: 'asks/change', body: { ask: 'answer', id, allow, seen: allow && outcome ? outcome.seen : '' },
-  });
+  const { change, outcome, why, blocked: closed } = info;
+  const answer = (allow) => answerChange(info, room, allow);
   const about = {
     title: wisherIn(info, room), why: clean(why).trim(), isAgent: Boolean(why.trim()), run: () => answer(true), no: { label: 'No', run: () => answer(false) },
   };
@@ -134,12 +141,14 @@ function changeCard(info, room = here.id) {
   const reason = blocked() || (isPending((action) => action.kind === 'change' && action.info && idOf(action.info.id) === key) ? 'Your answer is on its way' : null);
   return block({ key, class: 'approval' },
     h('div', { class: 'line' }, icon('HAND_PALM', 20, 'warn'),
-      who ? agentName(who, { kind: 'strong', full: true, room, after: 'asks for a change', grow: true }) : h('span', { class: 'strong grow' }, wisherIn(info, room)),
+      who && !isTyped(info) ? agentName(who, { kind: 'strong', full: true, room, after: 'asks for a change', grow: true }) : h('span', { class: 'strong grow' }, wisherIn(info, room)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('div', { class: 'well changes' }, facts ? changeLine([facts.what, facts.before, facts.after]) : note('This machine cannot show it. Update murmur here, or say no.')),
+    isTyped(info) && info.outcome && info.outcome.notes.map((text) => note(text)),
     reasonLine('Why', why),
-    h('div', { key: 'answer', class: 'line' }, button('See what it does', () => openChange(info, room), { look: 'primary', blocked: reason }),
-      button('No', () => act({ kind: 'change', room, allow: false, info, path: 'asks/change', body: { ask: 'answer', id: info.id, allow: false } }), { look: 'danger', blocked: reason })));
+    h('div', { key: 'answer', class: 'line' }, isTyped(info) ? button('Allow', () => answerChange(info, room, true), { look: 'primary', blocked: reason || (info.blocked && info.blocked.message) })
+      : button('See what it does', () => openChange(info, room), { look: 'primary', blocked: reason }),
+      button('No', () => answerChange(info, room, false), { look: 'danger', blocked: reason })));
 }
 
 // Shows what a change of the Human would do, and makes it after the yes. What

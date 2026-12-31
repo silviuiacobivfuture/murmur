@@ -11,8 +11,8 @@ use crate::{AgentError, Context, instances};
 /// The command follows the hook at once.
 const FRESH: Duration = Duration::from_secs(60);
 
-/// Takes the words of the `/murmur` the Human just typed.
-pub fn take_typed(context: &Context) -> Result<String, AgentError> {
+/// Takes the words of the `/murmur` the Human just typed, with the session of that Claude.
+pub fn take_typed(context: &Context) -> Result<(String, String), AgentError> {
     let session = context
         .claude_session
         .clone()
@@ -25,7 +25,7 @@ pub fn take_typed(context: &Context) -> Result<String, AgentError> {
     let words = fs::read_to_string(&path);
     let _ = fs::remove_file(&path);
     match (age, words) {
-        (Ok(age), Ok(words)) if age < FRESH => Ok(words),
+        (Ok(age), Ok(words)) if age < FRESH => Ok((session, words)),
         _ => Err(AgentError::NotTyped),
     }
 }
@@ -94,7 +94,7 @@ mod tests {
         };
         note(&context("s1"), "s1", "/murmur approvals allow a-1");
         assert!(take_typed(&context("s2")).is_err());
-        let words = take_typed(&context("s1")).unwrap();
+        let (_, words) = take_typed(&context("s1")).unwrap();
         assert_eq!(words, "approvals allow a-1");
         assert!(take_typed(&context("s1")).is_err());
         // A session ID is part of a file name.

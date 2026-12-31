@@ -94,6 +94,7 @@ impl Engine {
                 | Change::MoveAgent { .. }
                 | Change::Leave { .. }
                 | Change::Run { .. }
+                | Change::Typed { .. }
         );
         if !is_personal && !self.is_owners() {
             return Err(Refused::NotRoomOwner.into());
@@ -126,6 +127,15 @@ impl Engine {
                 match texts.into_iter().flatten().any(is_bad) {
                     true => Err(Refused::ChangeUnreadable.into()),
                     false => Ok(()),
+                }
+            }
+            Change::Typed {
+                machine, command, ..
+            } => {
+                self.require_own_machine(*machine)?;
+                match command_problem(command) {
+                    Some(_) => Err(Refused::ChangeUnreadable.into()),
+                    None => Ok(()),
                 }
             }
             Change::Work { agent, project } => {
@@ -227,7 +237,8 @@ impl Engine {
             | Change::MoveAgent { .. }
             | Change::Leave { .. }
             | Change::PlaneKey { .. }
-            | Change::Run { .. } => false,
+            | Change::Run { .. }
+            | Change::Typed { .. } => false,
         }
     }
 

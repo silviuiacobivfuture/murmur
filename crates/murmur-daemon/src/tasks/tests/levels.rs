@@ -30,11 +30,13 @@ async fn to_check_more_needs_nothing_and_to_check_less_the_pin() {
     assert!(known[0].rules.has(Check::Review));
     levels(&b, Some(Level::of(Preset::Strict))).await.unwrap();
     until(&a, Preset::Strict).await;
-    // Nobody can show without a PIN that they are the Human.
+    // Without a PIN a login is enough. See `levels_login` for who has none.
     let off = Level::of(Preset::Off);
-    let refused = levels(&a, Some(off.clone())).await;
     let ask = |refused: Result<_, ClientError>| code(refused.map(|_| Reply::Done));
-    assert_eq!(ask(refused), "change.needs_pin");
+    levels(&a, Some(off.clone())).await.unwrap();
+    until(&b, Preset::Off).await;
+    levels(&a, Some(Level::of(Preset::Strict))).await.unwrap();
+    until(&b, Preset::Strict).await;
     let pin = || Secret("482915".into());
     let set = Request::SetPin {
         current: None,

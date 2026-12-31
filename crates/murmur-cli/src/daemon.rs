@@ -6,7 +6,7 @@ use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
 use murmur_proto::{
     ChangeAsk, ContextAsk, ControlReply, HELP_SECONDS, Item, LoginAsk, LoginInfo, LoginReply,
-    Reply, Request, Secret, Sender, Status,
+    NamedChange, Reply, Request, Secret, Sender, Status,
 };
 use tokio::time::timeout;
 
@@ -103,6 +103,11 @@ impl Daemon {
                 _ => return Err(CliError::Client(ClientError::Refused(refused))),
             };
             let Some(proof) = proof else {
+                if let Some(session) = env.typed_in.clone()
+                    && let Some(waits) = self.ask_typed(env, &session, request).await?
+                {
+                    return Ok(waits);
+                }
                 // An agent, or a script. It can still ask the Human for the change.
                 let change = request.change();
                 let change = change.ok_or(CliError::Client(ClientError::Refused(refused)))?;
@@ -117,6 +122,48 @@ impl Daemon {
             self.is_unlocked |= refused.code == "control.locked";
             shown.push(refused.code);
         }
+    }
+
+    /// Leaves what was typed in a Claude to the Human, since an agent could type it too.
+    /// `None` if it needs more than a login, or cannot wait.
+    async fn ask_typed(
+        &mut self,
+        env: &Env,
+        session: &str,
+        request: &Request,
+    ) -> Result<Option<Reply>, CliError> {
+        let status = self.status().await?;
+        let Some(machine) = this_machine(&status) else {
+            return Ok(None);
+        };
+        let Some(change) = NamedChange::typed(machine.clone(), request) else {
+            return Ok(None);
+        };
+        // On its own, since a request about a Claude goes to the room of that Claude.
+        let find = Request::FindAgent {
+            claude_session: session.into(),
+        };
+        let found = match Self::open(&env.socket).await {
+            Ok(mut other) => other.send(&find).await,
+            Err(error) => Err(error),
+        };
+        let agent = match found {
+            Ok(Reply::Enabled { address, .. }) => address.agent,
+            _ => return self.ask_from(Sender::User, change).await.map(Some),
+        };
+        match self.ask_from(Sender::Agent(agent), change.clone()).await {
+            // It is in another room.
+            Err(error) if error.failure().code == "agent.not_enabled" => {
+                self.ask_from(Sender::User, change).await.map(Some)
+            }
+            result => result.map(Some),
+        }
+    }
+
+    async fn ask_from(&mut self, from: Sender, change: NamedChange) -> Result<Reply, CliError> {
+        let why = String::new();
+        self.send(&Request::Change(ChangeAsk::Ask { from, change, why }))
+            .await
     }
 
     /// What logs in here, once somebody typed it.

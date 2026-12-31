@@ -1,11 +1,12 @@
 //! Who stands in is in the log, where a machine that somebody took over can write
 //! too. So the key goes on only after the Human said so where it is.
 
+use murmur_client::place::Place;
 use murmur_proto::{Change, ChangeAsk, ChangeInfo, Request, SharedSecret, Status};
 
 use super::{
     super::keep::{self, What},
-    allowed::{PIN, answer, human, typed, with_pin},
+    allowed::{answer, human, typed, with_pin},
     common::{Machine, raw::Raw},
     daemons::{ask, asks, connect, has_key, has_problem, pair, plane_of, set_order, until_key},
     engine::on,
@@ -113,20 +114,30 @@ async fn a_no_holds_until_the_human_names_it_where_the_key_is() {
     assert!(!has_key(&b).await);
 }
 
-/// Without a PIN nobody can tell whose yes it is.
+/// Without a PIN the login shows whose yes it is. An agent has none.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_room_without_a_pin_needs_one_for_the_yes() {
+async fn in_a_room_without_a_pin_the_yes_needs_a_login() {
     let fake = plane();
     let (a, b, _log) = pair().await;
     ask(&a, connect(&fake)).await.unwrap();
     b.until("alpha asks", asks("alpha")).await;
     set_order(&b, &["beta"]).await;
     let change = key_for(&a, "beta").await;
-    assert_eq!(change.blocked.as_ref().unwrap().code, "change.needs_pin");
-    let refused = a.ask(answer(&change)).await.unwrap_err();
-    assert_eq!(refused.failure().code, "change.needs_pin");
-    a.set_pin(None, Some(PIN)).await;
-    human(&a, answer(&change)).await.unwrap();
+    assert_eq!(change.blocked, None);
+    let human = a.place.lock().unwrap().clone();
+    for (place, code) in [
+        (Place::Agent, "login.agent"),
+        (Place::Nowhere, "login.needed"),
+        (Place::Terminal("another".into()), "login.needed"),
+    ] {
+        *a.place.lock().unwrap() = place;
+        let mut client = a.client().await;
+        let refused = client.request(&answer(&change)).await.unwrap_err();
+        assert_eq!(refused.failure().code, code);
+    }
+    assert!(!has_key(&b).await);
+    *a.place.lock().unwrap() = human;
+    a.ask(answer(&change)).await.unwrap();
     until_key(&b, true).await;
 }
 

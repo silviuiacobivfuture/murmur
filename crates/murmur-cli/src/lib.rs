@@ -37,7 +37,7 @@ pub use commands::{
     settings::{get as settings, view as settings_view},
     there::{set as set_on, told},
 };
-pub use env::{Env, data_folder};
+pub use env::{Env, TYPED_IN, data_folder};
 pub use error::{CliError, exit};
 pub use explain::{Explanation, all as explanations, find as explanation};
 pub use look::{Look, Tone};

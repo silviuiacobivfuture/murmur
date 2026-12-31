@@ -58,6 +58,7 @@ mod template;
 mod transfer;
 mod trust;
 mod turn;
+mod typed;
 mod updates;
 mod verdict;
 mod versions;
@@ -190,6 +191,7 @@ pub use template::{
 pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
+pub use typed::{MAX_OPEN_TYPED, MAX_TYPED_AN_HOUR, TYPED_MILLIS};
 pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,

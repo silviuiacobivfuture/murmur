@@ -43,8 +43,8 @@ pub async fn run(given: &[String]) -> Output {
     if !given.is_empty() {
         return run_skill(&given.join(" "), &context).await;
     }
-    let words = match take_typed(&context) {
-        Ok(words) => words,
+    let (session, words) = match take_typed(&context) {
+        Ok(typed) => typed,
         Err(error) => return shown(format!("{}\n", error.failure())),
     };
     let first = words.split_whitespace().next().unwrap_or_default();
@@ -66,7 +66,7 @@ pub async fn run(given: &[String]) -> Output {
     }
     // It goes to Claude, and lists hold text of other agents, even messages the
     // user has not allowed yet.
-    shown(disarm(&carry_out(&words).await))
+    shown(disarm(&carry_out(&words, &session).await))
 }
 
 fn shown(stdout: String) -> Output {
@@ -120,11 +120,13 @@ fn needs_terminal(name: &str) -> Failure {
     }
 }
 
-async fn carry_out(words: &[String]) -> String {
+async fn carry_out(words: &[String], session: &str) -> String {
     let run = async {
         let output = Command::new(std::env::current_exe()?)
             .args(words)
             .env("MURMUR_NO_TERMINAL", "1")
+            // What needs a login becomes a question to the Human.
+            .env(murmur_cli::TYPED_IN, session)
             // The Human typed this, not Claude.
             .env_remove("CLAUDECODE")
             .stdin(Stdio::null())

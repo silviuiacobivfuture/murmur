@@ -183,11 +183,20 @@ pub async fn accept(
         if !info.why.trim().is_empty() {
             env.note(CARE);
         }
-        env.confirm_with("Change this?", false)?;
+        let is_typed = matches!(info.change, Some(murmur_proto::Change::Typed { .. }));
+        let question = if is_typed {
+            "Allow this?"
+        } else {
+            "Change this?"
+        };
+        env.confirm_with(question, false)?;
         match say(env, daemon, &info, true).await {
             Err(error) if code(&error) == OUTDATED => {
                 info = again(daemon, &info, error).await?;
                 env.note(AGAIN);
+            }
+            reply if is_typed => {
+                return finish(env, &reply?, "Allowed. murmur does it now.");
             }
             reply => {
                 let what = info

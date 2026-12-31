@@ -59,7 +59,7 @@ mod welcome;
 mod yes;
 
 use murmur_core::Label;
-use murmur_proto::{Reply, Request, Status};
+use murmur_proto::{Change, Reply, Request, Status};
 
 use crate::{
     CliError, Env, args,
@@ -168,6 +168,12 @@ fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
         let look = env.look();
         let blocked = change.blocked.as_ref();
         let text = match blocked {
+            _ if let Some(Change::Typed { command, .. }) = &change.change => format!(
+                "Not done yet. This waits for your yes for one hour: {command}\nAllow it in \
+                 murmur's window, on the page, on your phone, or in a terminal with `murmur \
+                 requests accept {}`.",
+                crate::ids::short(change.id)
+            ),
             Some(failure) => format!("{WAITS} {failure}"),
             None => WAITS.into(),
         };
