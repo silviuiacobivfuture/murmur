@@ -1412,6 +1412,7 @@ named by labels. All of them share one account of murmur's own, not one for each
 | Later, Done, Cancelled | To do | lead, Human (move) |
 | open | the same, with a place in a plan | lead, Human (plan) |
 | open | the same, with a risk | lead, worker, reviewer, Human (risk) |
+| In work | In work, with what murmur saw of the checks | murmur (checked) |
 | Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
@@ -1507,6 +1508,18 @@ entries of one task in the order of their time, so every machine comes to the sa
 - **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
   Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
   never less risky.
+- **The command that checks a project** (`Change::Program`, `tasks/program.rs`): the agent runs it,
+  and murmur only looks at what the hooks noted. Claude Code runs `PostToolUse` for a command that
+  ended well and `PostToolUseFailure` for one that did not (tried with 2.1.358). A command in
+  the background counts as nothing. murmur never runs it: an agent can change what the command
+  does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
+  one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
+  while another agent there works in the same copy, by the nearest folder with `.git`. Only that
+  machine knows, so other machines show the task as given and not yet begun. A task that waits, or
+  whose agent is off, holds nobody.
+- **Handover** (`tasks/handover.rs`): the message to a new worker says who had the task, and where
+  its files are. What agents said is in the marked lines.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

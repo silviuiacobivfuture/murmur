@@ -105,9 +105,22 @@ pub struct Task {
     pub id: Option<TaskId>,
     #[serde(default, skip_serializing_if = "TaskProof::is_empty")]
     pub proof: TaskProof,
+    /// Whether the command of the project ended well before it was finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<TaskProgram>,
     /// What the Human was asked about it. Only in an answer to `TaskAsk::Show`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub answers: Vec<TaskAnswer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskProgram {
+    pub command: String,
+    /// When it ended well, in Unix milliseconds. `None`: murmur could not see it.
+    #[serde(default)]
+    pub passed: Option<u64>,
+    /// When its worker finished the task.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

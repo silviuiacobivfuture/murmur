@@ -77,6 +77,7 @@ fn info(key: &str, title: &str, state: TaskState, minutes: u64) -> TaskInfo {
 
 fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
         key: key.into(),

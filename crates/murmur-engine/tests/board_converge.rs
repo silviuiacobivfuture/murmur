@@ -25,7 +25,7 @@ impl Dice {
 fn any_act(dice: &mut Dice, task: TaskId, other: TaskId) -> TaskAct {
     let why = || "x".to_owned();
     let to = agent(2, ["two", "eye"][dice.roll(2)]);
-    match dice.roll(19) {
+    match dice.roll(20) {
         0..=2 => give(&task, to),
         3 | 4 => TaskAct::Begin { task },
         5 | 6 => finish(&task),
@@ -43,6 +43,11 @@ fn any_act(dice: &mut Dice, task: TaskId, other: TaskId) -> TaskAct {
             after: (dice.roll(2) == 0).then(|| vec![other]),
             asks: Vec::new(),
             note: String::new(),
+        },
+        18 => TaskAct::Checked {
+            task,
+            command: "make check".into(),
+            passed: (dice.roll(2) == 0).then_some(1),
         },
         17 => TaskAct::Follow {
             task,

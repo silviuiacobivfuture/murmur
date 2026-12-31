@@ -2,7 +2,9 @@
 //! request reads and sets it, from every screen and machine of the Human.
 
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Change, FlowRules, Level, ProjectInfo, ProjectLevel, ProjectLevels, Refused};
+use murmur_proto::{
+    Change, FlowRules, Level, PlaneId, ProjectInfo, ProjectLevel, ProjectLevels, Refused,
+};
 
 use crate::{
     DaemonError, changes,
@@ -15,11 +17,31 @@ use crate::{
 pub(crate) fn levels(
     hub: &Hub,
     project: Option<&str>,
-    set: Option<Level>,
+    (level, program): (Option<Level>, Option<String>),
     by: &By,
 ) -> Result<ProjectLevels, DaemonError> {
-    if let Some(level) = set {
-        hub.update(|engine| change(engine, project, level, by))?;
+    if let Some(level) = level {
+        hub.update(|engine| {
+            let (project, key) = named(engine, project)?;
+            let level = Change::Level {
+                project,
+                key,
+                level: level.tidy(),
+                first: false,
+            };
+            change(engine, level, by)
+        })?;
+    }
+    if let Some(program) = program {
+        hub.update(|engine| {
+            let (project, key) = named(engine, project)?;
+            let program = Change::Program {
+                project,
+                key,
+                command: Some(program.trim().to_owned()).filter(|typed| !typed.is_empty()),
+            };
+            change(engine, program, by)
+        })?;
     }
     hub.with(|active| {
         let settings = active.engine.room_settings();
@@ -35,6 +57,7 @@ pub(crate) fn levels(
             project: one.key,
             name: one.name,
             level: one.level,
+            program: one.program,
         });
         Ok::<_, DaemonError>(ProjectLevels {
             projects: projects.collect(),
@@ -62,21 +85,14 @@ fn find(all: Vec<ProjectInfo>, typed: Option<&str>) -> Result<ProjectInfo, Daemo
     })
 }
 
+fn named(engine: &Engine, typed: Option<&str>) -> Result<(PlaneId, String), DaemonError> {
+    let found = find(engine.room_settings().projects, typed)?;
+    Ok((found.id, found.key))
+}
+
 /// To check more needs nothing. To check less needs the Human, like every change by
 /// which more passes without them.
-fn change(
-    engine: &mut Engine,
-    project: Option<&str>,
-    level: Level,
-    by: &By,
-) -> Result<(), DaemonError> {
-    let found = find(engine.room_settings().projects, project)?;
-    let change = Change::Level {
-        project: found.id,
-        key: found.key,
-        level: level.tidy(),
-        first: false,
-    };
+fn change(engine: &mut Engine, change: Change, by: &By) -> Result<(), DaemonError> {
     let outcome = match engine.preview(&change) {
         Err(EngineError::Refused(Refused::ChangeNothing)) => return Ok(()),
         outcome => outcome?,

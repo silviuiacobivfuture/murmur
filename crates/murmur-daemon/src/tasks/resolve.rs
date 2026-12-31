@@ -104,7 +104,10 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
             return Err(Refused::TaskForm("it is no single step".into()).into());
         }
         // Only murmur itself knows when these happened.
-        TaskAct::Begin { .. } | TaskAct::Follow { .. } | TaskAct::Carried { .. } => {
+        TaskAct::Begin { .. }
+        | TaskAct::Follow { .. }
+        | TaskAct::Checked { .. }
+        | TaskAct::Carried { .. } => {
             return Err(Refused::TaskNotAllowed {
                 state: TaskState::ToDo,
                 who: &[TaskPart::Murmur],

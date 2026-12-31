@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, TaskAct, TaskDraft, TaskEntry, TaskPart,
-    TaskState, TriedPoint,
+    TaskProgram, TaskState, TriedPoint,
 };
 
 use super::{
@@ -87,6 +87,8 @@ pub(super) struct Fold {
     pub(super) since: u64,
     /// The last act that counted, in the order of all entries.
     pub(super) latest: Option<Moment>,
+    /// What murmur saw of the command of the project before it was finished.
+    pub(super) program: Option<TaskProgram>,
     /// When it was last opened again after it was done. Only for display, since some
     /// machines may have deleted what was before.
     pub(super) reopened: Option<u64>,
@@ -188,7 +190,7 @@ impl Fold {
         }
         let is_worker = self.worker.as_ref() == Some(actor);
         // Only the machine of its worker can know that a task reached it.
-        if is_worker && matches!(entry.act, TaskAct::Begin { .. }) {
+        if is_worker && matches!(entry.act, TaskAct::Begin { .. } | TaskAct::Checked { .. }) {
             parts.push(TaskPart::Murmur);
         }
         if entry.free {
@@ -266,6 +268,7 @@ impl Fold {
                 | TaskAct::Carried { .. }
                 | TaskAct::Plan { .. }
                 | TaskAct::Risk { .. }
+                | TaskAct::Checked { .. }
         );
         if !is_remark {
             self.waits = None;
@@ -295,7 +298,17 @@ impl Fold {
                 self.given = Some(id);
                 self.allow(entry, is_human);
             }
+            TaskAct::Checked {
+                command, passed, ..
+            } => {
+                self.program = Some(TaskProgram {
+                    command: command.clone(),
+                    passed: *passed,
+                    at: at.0.millis,
+                });
+            }
             TaskAct::Begin { .. } => {
+                self.program = None;
                 self.worked.extend(self.worker.clone());
                 self.begun.insert(id);
             }
@@ -310,7 +323,10 @@ impl Fold {
                     checked => format!("{}\n\nChecked: {checked}", result.trim()),
                 };
             }
-            TaskAct::GiveBack { .. } => self.rounds = self.rounds.saturating_add(1),
+            TaskAct::GiveBack { .. } => {
+                self.program = None;
+                self.rounds = self.rounds.saturating_add(1);
+            }
             TaskAct::Wait { what, .. } => {
                 self.waits = Some(what.trim().to_owned()).filter(|what| !what.is_empty());
             }
@@ -364,21 +380,6 @@ impl Fold {
         self.seen = text_mark(&self.title, &self.text);
     }
 
-    /// An entry that does not say for which text allows none.
-    fn allow(&mut self, entry: &TaskEntry, is_human: bool) {
-        let text = entry.text.clone().filter(|_| is_human);
-        // Murmur repeats a yes for another text, but only one that there was.
-        if !entry.murmur || self.cared.contains(&self.seen) {
-            self.cared.extend(text.clone());
-        }
-        self.allowed.extend(text);
-    }
-
-    /// The Human knows what they wrote themselves.
-    fn care_for_own(&mut self, is_human: bool) {
-        self.cared.extend(is_human.then(|| self.seen.clone()));
-    }
-
     /// Everybody who worked on it, or has it now.
     pub(super) fn workers(&self) -> impl Iterator<Item = &AgentRef> {
         self.worked.iter().chain(&self.worker)
@@ -390,10 +391,5 @@ impl Fold {
             true => &self.tried,
             false => &[],
         }
-    }
-
-    /// The Human allowed another text than it has now.
-    pub(super) fn is_rewritten(&self) -> bool {
-        !self.allowed.is_empty() && !self.allowed.contains(&self.seen)
     }
 }

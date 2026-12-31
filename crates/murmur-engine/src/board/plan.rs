@@ -189,10 +189,11 @@ impl Engine {
             return None;
         }
         let first = self.before(view, all);
-        first.first().map(|first| Held::NotReady {
+        let first = first.first().map(|first| Held::NotReady {
             after: first.key(),
             state: first.state,
-        })
+        });
+        first.or_else(|| self.same_copy(view, all).map(Held::SameCopy))
     }
 
     pub(super) fn place_of(&self, view: &View<'_>, all: &[View<'_>]) -> TaskPlace {

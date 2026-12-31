@@ -18,6 +18,15 @@ Examples:
 
 Then the project has your own choice of checks, and no level.";
 
+pub const PROGRAM: &str = "\
+Examples:
+  murmur room program SHOP \"scripts/check.sh\"
+  murmur room program SHOP             Which command it is
+  murmur room program SHOP --none      No command
+
+Agents run it with their own permissions, and murmur looks whether it ended well. murmur
+never runs it. To set it needs your PIN.";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum LevelWord {
     /// Agents work freely, and murmur moves no task

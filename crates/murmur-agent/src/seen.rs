@@ -32,6 +32,13 @@ pub(crate) fn used(input: &Input, context: &Context) {
     note(tool(input), input, context);
 }
 
+/// `PostToolUseFailure`, which Claude Code runs in its place for a command that failed.
+pub(crate) fn failed(input: &Input, context: &Context) {
+    if let Some(command) = input.tool_input["command"].as_str() {
+        note(Tool::Failed(seen::mark(command)), input, context);
+    }
+}
+
 fn tool(input: &Input) -> Tool {
     let name = input.tool_name.as_str();
     let is_ours = name.starts_with("mcp__") && name.contains("murmur");

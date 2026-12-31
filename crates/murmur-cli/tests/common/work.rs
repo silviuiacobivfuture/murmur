@@ -226,6 +226,7 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
         Task {
             proof: Default::default(),
             answers: Vec::new(),
+            program: None,
             info: info.clone(),
             text: "It says \x1b[31mthis".into(),
             written_by: "Mallory".into(),

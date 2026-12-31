@@ -2,7 +2,7 @@
 
 use murmur_proto::{Mark, Task, TaskInfo, TaskPart, TaskState, TaskStep, TaskWish};
 
-use super::place::{answers, asks_first, place, risk};
+use super::place::{answers, asks_first, place, program, risk};
 use crate::{
     look::{Look, State, Tone},
     text::{clean, clean_lines, count, indent},
@@ -261,6 +261,7 @@ pub fn full(look: &Look, task: &Task) -> String {
     if let Some(url) = &task.url {
         text += &format!("  {}\n", clean(url));
     }
+    text += &program(look, task);
     text += &answers(look, task);
     if !task.result.trim().is_empty() {
         text += &format!("\n{}", look.heading("Result"));

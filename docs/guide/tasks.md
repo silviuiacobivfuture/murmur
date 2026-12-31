@@ -252,6 +252,38 @@ murmur room check SHOP reminders off
 The checks are `ready`, `order`, `review`, `proof`, `program`, `careful`, `you-finish` and
 `reminders`. `murmur room level` shows which of them are on.
 
+### Let agents run your checks before they finish
+
+Many projects have a command that checks all of it, for example the tests. Tell murmur which one:
+
+```
+murmur room program SHOP "scripts/check.sh"
+murmur room program SHOP
+murmur room program SHOP --none
+```
+
+- With the check `program`, an agent cannot finish a task before this command ended well. If the
+  agent changes a file after that, it must run the command again.
+- The agent runs the command with its own permissions. murmur never runs it, it only looks at the
+  result. So an agent gets no new permissions this way.
+- The reviewer and you see when the command passed. That does not show that the tests are good.
+- If murmur could not see the command, for example because Claude was started before an update,
+  the agent can finish the task. The reviewer then hears that murmur did not see it.
+
+murmur asks for the PIN of the room, because agents run what you write there. An agent can propose
+a command, and you decide.
+
+### Two agents in one folder
+
+With the check `order`, two agents do not work on tasks in the same folder at the same time. murmur
+gives the second task out when the first one is finished. To let agents work at the same time, start
+each one in a copy of its own, for example a git worktree.
+
+If another agent takes over a task, murmur tells it who had the task before and where the files are.
+It also says why the work stopped, and what the last review missed.
+
+### Who can change the level
+
 To check less, murmur asks for the PIN of the room. To check more, it asks for nothing. An agent
 can see the level, but it cannot make it less strict. The level counts on all of your machines.
 

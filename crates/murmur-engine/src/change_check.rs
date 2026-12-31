@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, NameError, Named, command_problem, is_hidden};
-use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROJECTS, Refused};
+use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROGRAM, MAX_PROJECTS, Refused};
 
 use crate::{Engine, EngineError};
 
@@ -38,6 +38,16 @@ pub(crate) fn tidy(mut change: Change) -> Change {
             tidy(&mut project.0);
             tidy(key);
             *level = level.clone().tidy();
+        }
+        Change::Program {
+            project,
+            key,
+            command,
+        } => {
+            tidy(&mut project.0);
+            tidy(key);
+            let typed = command.take().map(|typed| typed.trim().to_owned());
+            *command = typed.filter(|typed| !typed.is_empty());
         }
         Change::You {
             person: Some(person),
@@ -146,6 +156,30 @@ impl Engine {
                     false => Err(Refused::PlaneProject(key.clone()).into()),
                 }
             }
+            Change::Program {
+                project,
+                key,
+                command,
+            } => {
+                if !self.projects().iter().any(|one| one.id == *project) {
+                    return Err(Refused::PlaneProject(key.clone()).into());
+                }
+                let Some(command) = command else {
+                    return Ok(());
+                };
+                let is_plain = !command.contains(char::is_control);
+                match is_plain
+                    && command_problem(command).is_none()
+                    && command.chars().count() <= MAX_PROGRAM
+                {
+                    true => Ok(()),
+                    false => Err(Refused::TaskForm(format!(
+                        "the command has to be one line that you can read, with {MAX_PROGRAM} \
+                         characters at most"
+                    ))
+                    .into()),
+                }
+            }
             _ => Ok(()),
         }
     }
@@ -181,6 +215,9 @@ impl Engine {
             Change::RoomFinisher { finisher } => state.finisher == *finisher,
             Change::RoomLeadBegins { allowed } => state.lead_begins == *allowed,
             Change::Level { project, level, .. } => state.level_of(project) == *level,
+            Change::Program {
+                project, command, ..
+            } => state.programs.get(project) == command.as_ref(),
             Change::Plane { address, workspace } => {
                 state.plane.as_ref() == Some(&(address.clone(), workspace.clone()))
             }

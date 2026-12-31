@@ -209,6 +209,23 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.no_check",
+        "The project has a command that has to end well before an agent finishes a task. murmur did not see that after the last change of the agent.",
+        &[
+            "The agent runs exactly this command, not in the background, and repairs what it finds.",
+            "See or change the command with `murmur room program SHOP`.",
+            "Turn the check off with `murmur room check SHOP program off`.",
+        ],
+    ),
+    entry(
+        "task.same_copy",
+        "Another agent works on a task in the same folder. Two agents at once would mix up their changes.",
+        &[
+            "Wait. murmur gives the task to its agent when the other task is finished.",
+            "Start one of the agents in a copy of its own, such as a git worktree.",
+        ],
+    ),
+    entry(
         "task.own_work",
         "Whoever worked on a task cannot review it, also under another name.",
         &["The lead names another reviewer. If there is none, the Human finishes the task."],

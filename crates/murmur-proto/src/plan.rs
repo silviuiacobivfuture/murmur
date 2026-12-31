@@ -175,6 +175,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Plan { task, .. }
             | Self::Risk { task, .. }
             | Self::Follow { task, .. }
+            | Self::Checked { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } => None,
         }
@@ -200,6 +201,7 @@ impl<A, T> TaskAct<A, T> {
             | Self::Plan { task, .. }
             | Self::Risk { task, .. }
             | Self::Follow { task, .. }
+            | Self::Checked { task, .. }
             | Self::Allow { task, .. } => Some(task),
             Self::New { .. } | Self::Carried { .. } => None,
         }

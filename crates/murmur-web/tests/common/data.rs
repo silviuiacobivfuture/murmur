@@ -125,6 +125,7 @@ pub fn transfer(done: u64) -> Transfer {
 
 pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
         key: key.into(),
@@ -134,7 +135,6 @@ pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     }
 }
 
-/// Two projects, and an agent that has none.
 fn settings() -> RoomSettings {
     use WorkRole::{Reviewer, Worker};
     let agents = [

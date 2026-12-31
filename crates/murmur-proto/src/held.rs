@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use murmur_core::Diagnostic;
+use murmur_core::{Diagnostic, Label};
 
 use crate::{LOOSE_TASKS, MAX_GOAL_TASKS, MOST_POINTS, Risk, TaskState};
 
@@ -38,6 +38,10 @@ pub enum Held {
     Circle(String),
     /// The lead made many tasks that belong to no goal.
     NeedsGoal,
+    /// This command did not end well after the last change of its worker.
+    NoCheck(String),
+    /// This agent works in the same folder now.
+    SameCopy(Label),
 }
 
 impl fmt::Display for Held {
@@ -72,6 +76,13 @@ impl fmt::Display for Held {
             Self::Goal(key) => write!(f, "{key} is a goal, and its tasks are the work"),
             Self::GoalFull => write!(f, "a goal has {MAX_GOAL_TASKS} tasks at most"),
             Self::Circle(key) => write!(f, "{key} waits for this task already"),
+            Self::NoCheck(command) => write!(
+                f,
+                "murmur did not see `{command}` end well after your last change"
+            ),
+            Self::SameCopy(agent) => {
+                write!(f, "{agent} works in the same copy of the files")
+            }
             Self::NeedsGoal => write!(
                 f,
                 "there are {LOOSE_TASKS} new tasks within a day that belong to no goal"
@@ -95,6 +106,8 @@ impl Diagnostic for Held {
             Self::Goal(_) => "task.goal",
             Self::Circle(_) => "task.circle",
             Self::NeedsGoal => "task.needs_goal",
+            Self::NoCheck(_) => "task.no_check",
+            Self::SameCopy(_) => "task.same_copy",
         }
     }
 
@@ -113,6 +126,8 @@ impl Diagnostic for Held {
             Self::Goal(_) => "a goal is done when its tasks are",
             Self::Circle(_) => "then nobody could begin either of them",
             Self::NeedsGoal => "nobody would look whether all of it works together",
+            Self::NoCheck(_) => "the Human wants it to pass before a task is finished",
+            Self::SameCopy(_) => "two tasks at once would mix up their changes",
         }
         .into()
     }
@@ -131,6 +146,14 @@ impl Diagnostic for Held {
             Self::GoalFull => "make two goals, each with a result of its own",
             Self::NotReady { .. } | Self::QuestionOpen(_) => {
                 "do nothing: murmur hands it out by itself as soon as that is so"
+            }
+            Self::NoCheck(_) => {
+                "run exactly this command with nothing added, not in the background, and repair \
+                 what it finds. Then say `finished` again"
+            }
+            Self::SameCopy(_) => {
+                "do nothing: murmur hands it out by itself when that task is finished. With a \
+                 copy of its own, such as a git worktree, an agent need not wait"
             }
             Self::Careful(_) => "wait: murmur asks the Human, and tells you when they said yes",
             Self::Goal(_) => "give one of its tasks to an agent",

@@ -72,6 +72,11 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
             check,
             switch,
         } => level::check(env, &project, check, switch).await,
+        Room::Program {
+            project,
+            command,
+            none,
+        } => level::program(env, &project, command, none).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,

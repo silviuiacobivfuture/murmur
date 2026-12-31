@@ -24,7 +24,7 @@ pub async fn level(env: &mut Env, typed: Option<String>, to: Option<LevelWord>) 
     let project = typed.map(|typed| tasks::project(&status, &typed));
     let project = project.transpose()?;
     let set = to.map(|to| Level::of(to.preset()));
-    ask(env, &mut daemon, project, set, &status).await
+    ask(env, &mut daemon, project, (set, None), &status).await
 }
 
 pub async fn check(env: &mut Env, typed: &str, check: CheckWord, switch: Switch) -> Outcome {
@@ -35,20 +35,37 @@ pub async fn check(env: &mut Env, typed: &str, check: CheckWord, switch: Switch)
     }
     let project = tasks::project(&status, typed)?;
     let set = project.level.with(check.check(), switch == Switch::On);
-    ask(env, &mut daemon, Some(project), Some(set), &status).await
+    ask(env, &mut daemon, Some(project), (Some(set), None), &status).await
+}
+
+pub async fn program(
+    env: &mut Env,
+    typed: &str,
+    command: Option<String>,
+    is_none: bool,
+) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    if status.room.is_none() {
+        return finish(env, &Reply::Done, NO_ROOM);
+    }
+    let project = tasks::project(&status, typed)?;
+    let set = (None, command.or_else(|| is_none.then(String::new)));
+    ask(env, &mut daemon, Some(project), set, &status).await
 }
 
 async fn ask(
     env: &mut Env,
     daemon: &mut Daemon,
     project: Option<&ProjectInfo>,
-    set: Option<Level>,
+    (set, program): (Option<Level>, Option<String>),
     status: &Status,
 ) -> Outcome {
-    let is_change = set.is_some();
+    let is_change = set.is_some() || program.is_some();
     let ask = TaskAsk::Levels {
         project: project.map(|one| one.key.clone()),
         set,
+        program,
     };
     let Reply::Levels(levels) = daemon.request(env, &Request::Task(ask)).await? else {
         return Err(CliError::UnexpectedReply);
@@ -103,6 +120,22 @@ fn full(look: &Look, one: &ProjectLevel) -> String {
             false => look.paint(Tone::Quiet, &line),
         };
         text.push('\n');
+    }
+    if rules.has(Check::Program) {
+        text += &indent(
+            &match &one.program {
+                Some(command) => {
+                    format!("Before they finish a task, agents run: {}", clean(command))
+                }
+                None => format!(
+                    "There is no command for the check \"{}\" yet. Set it with `murmur room \
+                     program`.",
+                    Check::Program.word()
+                ),
+            },
+            2,
+            look.width,
+        );
     }
     text
 }

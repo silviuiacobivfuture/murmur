@@ -234,6 +234,7 @@ impl Shelf {
             steps: Vec::new(),
             id: Some(task_id(given.id, item.id)),
             answers: Vec::new(),
+            program: None,
         }
     }
 }

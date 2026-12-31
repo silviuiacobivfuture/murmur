@@ -294,6 +294,10 @@ impl Engine {
             steps: steps.collect(),
             id: Some(view.id.clone()),
             answers: Vec::new(),
+            program: fold
+                .program
+                .clone()
+                .filter(|_| view.state != TaskState::InWork),
             proof: TaskProof {
                 points: match view.state {
                     // Of a closed one everybody may see why.

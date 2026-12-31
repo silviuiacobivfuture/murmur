@@ -13,6 +13,8 @@
 
 mod acts;
 mod checks;
+mod consent;
+mod copy;
 mod flow;
 mod free;
 mod moved;

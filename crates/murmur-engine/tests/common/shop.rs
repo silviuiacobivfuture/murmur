@@ -227,6 +227,7 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
     Task {
         proof: Default::default(),
         answers: Vec::new(),
+        program: None,
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: format!("Thing number {number}"),

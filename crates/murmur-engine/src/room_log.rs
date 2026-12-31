@@ -160,6 +160,7 @@ fn is_about_room(change: &Change) -> bool {
             | Change::RoomFinisher { .. }
             | Change::RoomLeadBegins { .. }
             | Change::Level { .. }
+            | Change::Program { .. }
     )
 }
 

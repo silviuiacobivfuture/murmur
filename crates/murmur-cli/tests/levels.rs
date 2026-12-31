@@ -10,23 +10,31 @@ use murmur_proto::{
     TaskAsk,
 };
 
+fn locked() -> Reply {
+    Reply::Failed(Failure {
+        code: "control.locked".into(),
+        message: "only the Human can do that".into(),
+        why: "the room has a PIN".into(),
+        fix: "enter it".into(),
+    })
+}
+
 /// Answers as the daemon does, and wants the PIN for what is looser.
 fn answers(state: Status, is_locked: bool) -> impl FnMut(&Request) -> Reply {
     let mut is_locked = is_locked;
     let mut others = careful(state.clone());
     move |request| match request {
-        Request::Task(TaskAsk::Levels { set, .. }) => {
+        Request::Task(TaskAsk::Levels { set, program, .. }) => {
+            if is_locked && program.is_some() {
+                return locked();
+            }
             let level = set.clone().unwrap_or_else(|| Level::of(Preset::Normal));
             if is_locked && level.is_looser_than(&Level::of(Preset::Normal)) {
-                return Reply::Failed(Failure {
-                    code: "control.locked".into(),
-                    message: "only the Human can do that".into(),
-                    why: "the room has a PIN".into(),
-                    fix: "enter it".into(),
-                });
+                return locked();
             }
             let one = &state.settings.projects[0];
             let projects = vec![ProjectLevel {
+                program: program.clone().filter(|typed| !typed.is_empty()),
                 id: one.id.clone(),
                 project: one.key.clone(),
                 name: one.name.clone(),
@@ -108,4 +116,33 @@ async fn one_check_makes_the_choice_your_own() {
     let line = ["room", "level", "NOPE", "strict"];
     assert_eq!(world.run(&line, answers(with_tasks(), false)).await, 2);
     assert!(sent(&world).is_empty());
+}
+
+#[tokio::test]
+async fn the_command_before_the_end_is_shown_set_and_taken_away() {
+    let run = |line: &'static [&'static str]| async move {
+        let mut world = World::new();
+        world.person(&[]);
+        world.pins(&["482915"]);
+        let code = world.run(line, answers(with_tasks(), true)).await;
+        let programs = world
+            .changes()
+            .into_iter()
+            .filter_map(|request| match request {
+                Request::Task(TaskAsk::Levels { set, program, .. }) => Some((set, program)),
+                _ => None,
+            });
+        let programs = programs.collect::<Vec<_>>().pop();
+        (code, world.out.text() + &world.err.text(), programs)
+    };
+    let (code, text, _) = run(&["room", "program", "SHOP"]).await;
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("murmur room program"), "{text}");
+    let (code, text, asked) = run(&["room", "program", "SHOP", "make check"]).await;
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("agents run: make check"), "{text}");
+    assert_eq!(asked, Some((None, Some("make check".into()))));
+    let (code, text, asked) = run(&["room", "program", "SHOP", "--none"]).await;
+    assert_eq!(code, 0, "{text}");
+    assert_eq!(asked, Some((None, Some(String::new()))));
 }

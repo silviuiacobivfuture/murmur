@@ -207,3 +207,4 @@
 {"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"proof","task":"SHOP-12","tried":["t"]},"sure":false}
 {"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"part_of":"SHOP-10","after":["SHOP-11"],"risk":"money"},"sure":false}
 {"request":"task","ask":"plan","from":{"agent":"api"},"task":{"new":{"act":"new","project":null,"draft":{"title":"t","why":"w","done_when":"d","not":""},"module":null,"later":false}},"plan":{"goal":true,"questions":[{"ask":"a","proposed":"p"}]},"sure":true}
+{"request":"task","ask":"levels","project":"SHOP","program":"scripts/check.sh"}

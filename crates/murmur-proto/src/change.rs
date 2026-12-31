@@ -17,6 +17,8 @@ pub const MAX_ROOM_CHANGES: usize = 20;
 pub const REFUSED_MILLIS: u64 = 24 * 60 * 60 * 1000;
 /// Of the reason, in characters.
 pub const MAX_WHY: usize = 500;
+/// Of the command that checks a project, in characters.
+pub const MAX_PROGRAM: usize = 200;
 
 /// Whose approval setting. Rule 2.2 in ARCHITECTURE.md says which one counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +82,16 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// nobody set anything for it.
         #[serde(default, skip_serializing_if = "is_false")]
         first: bool,
+    },
+    /// The command that agents run before they finish a task of a project. They run it
+    /// with their own permissions, and murmur only looks whether it ended well.
+    Program {
+        project: PlaneId,
+        /// Such as SHOP. For display.
+        key: String,
+        /// `None`: there is nothing to run.
+        #[serde(default)]
+        command: Option<String>,
     },
     /// Which Plane. The key never is in an entry.
     Plane {
@@ -259,6 +271,15 @@ impl<A, M> Change<A, M> {
                 key,
                 level,
                 first,
+            },
+            Self::Program {
+                project,
+                key,
+                command,
+            } => Change::Program {
+                project,
+                key,
+                command,
             },
             Self::Plane { address, workspace } => Change::Plane { address, workspace },
             Self::You { person } => Change::You { person },

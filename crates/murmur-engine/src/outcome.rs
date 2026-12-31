@@ -293,6 +293,8 @@ impl Engine {
             Change::StartLead { .. }
             | Change::Plane { .. }
             | Change::MoveAgent { .. }
+            // Agents run it, or the task is finished without it.
+            | Change::Program { .. }
             | Change::Run { .. } => true,
             Change::You { person } => person.is_some(),
             Change::RoomTasks { on } => *on,

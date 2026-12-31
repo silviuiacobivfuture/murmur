@@ -65,8 +65,8 @@ pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
 pub use change::{
-    ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
-    Outcome, REFUSED_MILLIS,
+    ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_PROGRAM, MAX_ROOM_CHANGES, MAX_WHY,
+    NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use codes::Codes;
@@ -165,7 +165,7 @@ pub use task::{
     MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, NamedAct, REVIEW_ROUNDS,
     TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState,
 };
-pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskStep, TaskWish};
+pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, TaskWish};
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };

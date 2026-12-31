@@ -23,6 +23,7 @@ fn nobody() -> State {
 /// Its last agent has just left it.
 fn project(state: &mut State, key: &str) {
     state.status.settings.projects.push(ProjectInfo {
+        program: None,
         level: murmur_proto::Level::default(),
         id: PlaneId("p9".into()),
         key: key.into(),

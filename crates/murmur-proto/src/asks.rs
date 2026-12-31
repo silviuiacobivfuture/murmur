@@ -114,6 +114,10 @@ pub enum TaskAsk {
         /// Sets this for that one project.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         set: Option<Level>,
+        /// Sets the command that agents run before they finish a task there. An empty
+        /// one takes it away. Both need the PIN.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        program: Option<String>,
     },
 }
 

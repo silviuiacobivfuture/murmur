@@ -37,6 +37,22 @@ pub fn place(look: &Look, task: &Task) -> String {
     lines.collect()
 }
 
+/// Whether the command of the project passed before the task was finished.
+pub fn program(look: &Look, task: &Task) -> String {
+    let Some(program) = &task.program else {
+        return String::new();
+    };
+    let command = clean(&program.command);
+    let text = match program.passed {
+        Some(at) => format!(
+            "`{command}` passed {} before it was finished",
+            crate::look::duration(program.at.saturating_sub(at) / 1000)
+        ),
+        None => format!("murmur could not see whether `{command}` passed"),
+    };
+    indent(&text, 2, look.width)
+}
+
 /// What the Human was asked, with their answers.
 pub fn answers(look: &Look, task: &Task) -> String {
     let mut text = String::new();

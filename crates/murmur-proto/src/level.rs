@@ -278,4 +278,7 @@ pub struct ProjectLevel {
     pub level: Level,
     /// What follows from it, with every check on or off.
     pub rules: FlowRules,
+    /// What agents run before they finish a task, with the check `program`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
 }

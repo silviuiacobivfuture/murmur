@@ -6,7 +6,11 @@ use super::{flow::code, *};
 
 async fn levels(machine: &Machine, set: Option<Level>) -> Result<Vec<ProjectLevel>, ClientError> {
     let project = Some("shop".to_owned());
-    let ask = Request::Task(TaskAsk::Levels { project, set });
+    let ask = Request::Task(TaskAsk::Levels {
+        project,
+        set,
+        program: None,
+    });
     match machine.ask(ask).await? {
         Reply::Levels(levels) => Ok(levels.projects),
         other => panic!("{other:?}"),
@@ -46,7 +50,11 @@ async fn to_check_more_needs_nothing_and_to_check_less_the_pin() {
         .unwrap();
     let project = Some("SHOP".to_owned());
     let set = Some(off);
-    let ask = Request::Task(TaskAsk::Levels { project, set });
+    let ask = Request::Task(TaskAsk::Levels {
+        project,
+        set,
+        program: None,
+    });
     human.request(&ask).await.unwrap();
     until(&b, Preset::Off).await;
 }

@@ -168,6 +168,14 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         task: T,
         risk: Risk,
     },
+    /// By murmur, right before its worker finishes it: when the command of the project
+    /// ended well for the last time. `None`: murmur could not see it.
+    Checked {
+        task: T,
+        command: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        passed: Option<u64>,
+    },
     /// By murmur: a goal goes where its tasks are.
     Follow {
         task: T,
@@ -297,6 +305,7 @@ impl<A, T> TaskAct<A, T> {
             (Self::Risk { .. }, Later | ToDo | InWork | Review) => {
                 (&[Human, Lead, Worker, Reviewer], from)
             }
+            (Self::Checked { .. }, InWork) => (&[Murmur], from),
             (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
             (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
             (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),

@@ -205,6 +205,7 @@ fn apply(status: &mut Status, change: NamedChange) {
                 && settings.projects.iter().all(|one| one.id != project.id)
             {
                 settings.projects.push(ProjectInfo {
+                    program: None,
                     level: murmur_proto::Level::default(),
                     id: project.id,
                     name: project.key.clone(),

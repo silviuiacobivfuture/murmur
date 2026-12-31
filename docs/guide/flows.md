@@ -603,6 +603,17 @@ murmur tasks show SHOP-10
 
 You allow risky tasks first, such as those with money. At the end, you finish the goal.
 
+### Let agents run the tests before they finish a task
+
+I want to know that the checks of my project pass, so that nobody finishes work that is broken.
+
+```
+murmur room program SHOP "scripts/check.sh"
+murmur tasks show SHOP-12
+```
+
+The agent runs the command itself. `show` says when it passed.
+
 ### Allow a task that somebody else wrote
 
 I want to read a task from others first, so that nobody else controls my agents.

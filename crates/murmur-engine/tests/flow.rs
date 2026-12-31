@@ -19,6 +19,7 @@ const NOW: u64 = 100 * DAY;
 
 fn info() -> ProjectInfo {
     ProjectInfo {
+        program: None,
         level: murmur_proto::Level::default(),
         id: project(),
         key: "SHOP".into(),

@@ -86,6 +86,23 @@ impl Engine {
         self.write_act(alone(by, act), tell, now)
     }
 
+    /// `act_telling`, right after what murmur saw of the same agent. Both or none.
+    pub fn act_after(
+        &mut self,
+        by: Author,
+        (first, act): (Option<TaskAct>, TaskAct),
+        sure: bool,
+        tell: Vec<Telling>,
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
+        self.transact(now, |engine| {
+            if let Some(first) = first {
+                engine.act_alone(by.clone(), first, Vec::new(), now)?;
+            }
+            engine.act_telling(by, act, None, sure, tell, now)
+        })
+    }
+
     /// The Human wrote these tasks anew in Plane, before that is in the list. If
     /// they had allowed what was there, they need not do so again. If somebody else
     /// had changed it meanwhile, they may not have seen that, and are asked.

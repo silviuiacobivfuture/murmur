@@ -47,6 +47,8 @@ pub enum HookEvent {
     SubagentStop,
     /// Any tool was used, by an agent or a subagent.
     ToolUsed,
+    /// A command of an agent failed.
+    ToolFailed,
     /// Claude Code shows a question with choices.
     Question,
     /// Such a question was answered, wherever that was.
@@ -74,6 +76,7 @@ impl FromStr for HookEvent {
             "subagent-start" => Self::SubagentStart,
             "subagent-stop" => Self::SubagentStop,
             "tool-used" => Self::ToolUsed,
+            "tool-failed" => Self::ToolFailed,
             "question" => Self::Question,
             "answered" => Self::Answered,
             "permission" => Self::Permission,
@@ -136,6 +139,10 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::ToolUsed => {
             seen::used(&input, context);
             return subagent::used_tool(&input, context).await;
+        }
+        HookEvent::ToolFailed => {
+            seen::failed(&input, context);
+            Ok(Output::default())
         }
         HookEvent::SubagentStop => return subagent::stop(&input, context).await,
         HookEvent::StopFailure if !input.agent_id.is_empty() => {

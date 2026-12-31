@@ -12,6 +12,8 @@
 //! - `flow`: the way of work of each project, for a picture.
 //! - `levels`: how strictly it is checked.
 //! - `plan`: goals, the order of tasks, and what the Human has to say first.
+//! - `program`: whether the command of the project ended well before a task is finished.
+//! - `handover`: what the next worker has to know of the one before.
 //! - `resolve`: from what people type to what the log names.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
@@ -21,9 +23,11 @@ mod around;
 pub(crate) mod chosen;
 mod flow;
 mod give;
+mod handover;
 mod lead;
 mod levels;
 mod plan;
+mod program;
 mod resolve;
 mod tell;
 mod tried;
@@ -75,8 +79,8 @@ pub(crate) struct State {
     off: Mutex<BTreeMap<(MachineId, Label), u64>>,
     /// Since when this machine is on its network.
     on_net: Mutex<Option<Instant>>,
-    /// Since when tasks are in review, as seen from here.
-    reached: Mutex<BTreeMap<TaskId, u64>>,
+    /// Since when tasks are in work or in review, as seen from here.
+    reached: Mutex<BTreeMap<TaskId, (TaskState, u64)>>,
     /// When each agent here was last woken only for news.
     woken: Mutex<HashMap<String, Instant>>,
 }

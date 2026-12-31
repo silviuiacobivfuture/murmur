@@ -290,6 +290,7 @@ mod tests {
 
     fn project(key: &str) -> murmur_proto::ProjectInfo {
         murmur_proto::ProjectInfo {
+            program: None,
             level: murmur_proto::Level::default(),
             id: murmur_proto::PlaneId(key.into()),
             key: key.into(),

@@ -4,7 +4,7 @@ use murmur_core::{Address, Recipient, quote};
 use murmur_engine::{Draft, Engine, EngineError, Telling, task_text};
 use murmur_proto::{AgentRef, Author, NamedAct, Reply, Sender, Task, TaskAct, TaskId, TaskState};
 
-use super::{resolve::resolve, tried, turns};
+use super::{handover::before, program, resolve::resolve, tried, turns};
 use crate::{
     DaemonError,
     clients::By,
@@ -110,19 +110,25 @@ pub(crate) fn act(
         let act = resolve(engine, act)?;
         let id = act.task().cloned();
         let mut tasks = engine.tasks().into_iter();
-        let task = tasks.find(|task| task.id == id);
+        let mut task = tasks.find(|task| task.id == id);
         if let (TaskAct::Proof { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &task) {
             tried::check(hub, engine, agent, task)?;
         }
+        let mut checked = None;
+        if let (TaskAct::Finish { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &mut task)
+        {
+            task.program = program::check(hub, engine, agent, task)?;
+            let seen = task.program.clone().zip(id.clone());
+            checked = seen.map(|(seen, task)| TaskAct::Checked {
+                task,
+                command: seen.command,
+                passed: seen.passed,
+            });
+        }
         let tell = task.map(|task| telling(engine, &from, &act, &task));
-        let entry = engine.act_telling(
-            author.clone(),
-            act.clone(),
-            None,
-            sure,
-            tell.unwrap_or_default(),
-            now(),
-        )?;
+        let tell = tell.unwrap_or_default();
+        let acts = (checked, act.clone());
+        let entry = engine.act_after(author.clone(), acts, sure, tell, now())?;
         if let Author::Agent(agent) = author {
             turns::acted(engine, agent)?;
         }
@@ -202,12 +208,22 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
     };
     let (to, text) = match act {
         TaskAct::Give { to, note, .. } => {
-            let (note, about) = (part("Note: ", note), theirs(&[("", about)]));
-            (address(to), format!("This task is yours now.{note}{about}"))
+            let to = address(to);
+            let before = to.as_ref().and_then(|to| before(engine, task, to));
+            let mut said = vec![("", about)];
+            let theirs_too = before.iter().flat_map(|before| &before.said);
+            said.extend(theirs_too.map(|(head, text)| (*head, text.as_str())));
+            let (note, about) = (part("Note: ", note), theirs(&said));
+            let before = before.as_ref().map_or("", |before| before.text.as_str());
+            let ask = program::ask(engine, task);
+            (
+                to,
+                format!("This task is yours now.{note}{before}{ask}{about}"),
+            )
         }
         TaskAct::Review { by, .. } if task.info.state == TaskState::Review => {
             let about = theirs(&[("", about), ("Result: ", &task.result)]);
-            let how = tried::how(engine, task);
+            let how = tried::how(engine, task, task.program.as_ref());
             (address(by), format!("Please review this task.{how}{about}"))
         }
         TaskAct::Finish {
@@ -215,7 +231,7 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
         } => {
             let result = part("Result: ", result) + &part("Checked: ", checked);
             let about = theirs(&[("", about)]);
-            let how = tried::how(engine, task);
+            let how = tried::how(engine, task, task.program.as_ref());
             let text = format!("This task is finished. Please review it.{how}{result}{about}");
             (task.info.reviewer.clone(), text)
         }

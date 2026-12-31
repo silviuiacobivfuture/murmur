@@ -135,6 +135,16 @@ pub(crate) fn task(task: &Task, me: Option<&Address>, max: usize) -> String {
         });
     let tried: Vec<_> = tried.collect();
     out += &labelled("Tried by its reviewer", &tried.join("\n\n"), note);
+    if let Some(program) = &task.program {
+        let command = text::quoted(&program.command, REASON);
+        out += &match program.passed {
+            Some(at) => format!(
+                "murmur saw the command {command} pass at {}, before it was finished\n",
+                text::utc(at)
+            ),
+            None => format!("murmur could not see whether the command {command} passed\n"),
+        };
+    }
     if task.rounds > 0 {
         out += &format!("Given back so far: {}\n", task.rounds);
     }
@@ -169,6 +179,7 @@ mod tests {
 
     fn attacked() -> Task {
         Task {
+            program: None,
             proof: Default::default(),
             answers: Vec::new(),
             id: None,

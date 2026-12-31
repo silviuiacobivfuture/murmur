@@ -69,6 +69,10 @@ impl Did {
             TaskAct::Plan { goal: true, .. } => Self::Other("Made a goal"),
             TaskAct::Plan { .. } => Self::Other("Planned"),
             TaskAct::Risk { .. } => Self::Other("Looked at what can go wrong"),
+            TaskAct::Checked {
+                passed: Some(_), ..
+            } => Self::Other("The checks passed"),
+            TaskAct::Checked { .. } => Self::Other("murmur could not see the checks"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
             TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
             TaskAct::Wait { .. } => Self::Other("Waits"),

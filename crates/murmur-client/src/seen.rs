@@ -35,6 +35,8 @@ pub enum Tool {
     Edit,
     /// The command with this mark ended well, and not in the background.
     Ran(u64),
+    /// The same one failed.
+    Failed(u64),
 }
 
 /// Tells one command from another. The command itself can hold a key, so no file has it.

@@ -45,6 +45,8 @@ pub(crate) struct State {
     pub(crate) lead_begins: bool,
     /// Those that somebody set. All others are Light.
     pub(crate) levels: BTreeMap<PlaneId, Level>,
+    /// What agents run before they finish a task, by project.
+    pub(crate) programs: BTreeMap<PlaneId, String>,
     /// Every project that ever came into the room.
     pub(crate) known: BTreeSet<PlaneId>,
     pub(crate) renamed: BTreeMap<AgentRef, Label>,
@@ -81,6 +83,7 @@ impl State {
         *self = Self {
             known,
             levels: std::mem::take(&mut self.levels),
+            programs: std::mem::take(&mut self.programs),
             renamed: std::mem::take(&mut self.renamed),
             plane: self.plane.take(),
             you: self.you.take(),
@@ -285,6 +288,12 @@ impl State {
                     self.levels.insert(project.clone(), level.clone().tidy());
                 }
             }
+            Change::Program {
+                project, command, ..
+            } => match command {
+                Some(command) => _ = self.programs.insert(project.clone(), command.clone()),
+                None => _ = self.programs.remove(project),
+            },
             Change::RoomTasks { on } => self.tasks = *on,
             Change::RoomFinisher { finisher } => self.finisher = *finisher,
             Change::RoomLeadBegins { allowed } => self.lead_begins = *allowed,

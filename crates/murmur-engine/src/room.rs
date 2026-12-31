@@ -135,6 +135,7 @@ impl Engine {
             key: project.key,
             review: project.review.map(|state| state.0),
             level: state.level_of(&project.id),
+            program: state.programs.get(&project.id).cloned(),
             id: project.id,
             open: 0,
         });

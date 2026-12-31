@@ -9,7 +9,7 @@ use murmur_proto::{Check, Level, Mark, Preset};
 use super::{flow::code, *};
 
 /// What a hook of this Claude writes down after a tool.
-fn uses(machine: &Machine, session: &str, what: Tool) {
+pub(super) fn uses(machine: &Machine, session: &str, what: Tool) {
     let socket = socket(&machine.folder);
     let folder = folder(&socket).unwrap();
     std::fs::create_dir_all(&folder).unwrap();
@@ -33,7 +33,11 @@ async fn a_reviewer_that_did_nothing_is_refused_and_the_human_finishes_after_it(
     let level = Level::of(Preset::Normal).with(Check::YouFinish, true);
     let project = Some("SHOP".into());
     let set = Some(level);
-    let ask = Request::Task(TaskAsk::Levels { project, set });
+    let ask = Request::Task(TaskAsk::Levels {
+        project,
+        set,
+        program: None,
+    });
     a.ask(ask).await.unwrap();
     let key = begun(&a, &b).await;
     uses(&b, "s-eye", Tool::Other);

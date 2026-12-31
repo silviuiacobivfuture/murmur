@@ -64,6 +64,7 @@ fn full(is_lead: bool) -> (Status, Address) {
         }],
         projects: (0..10)
             .map(|place| ProjectInfo {
+                program: None,
                 level: murmur_proto::Level::default(),
                 id: PlaneId(place.to_string()),
                 key: key.clone(),

@@ -6,6 +6,7 @@ fn task(state: TaskState) -> Task {
     Task {
         proof: Default::default(),
         answers: Vec::new(),
+        program: None,
         info: TaskInfo {
             key: "SHOP-1".into(),
             title: "t".into(),

@@ -58,8 +58,12 @@ pub(super) async fn handle(
             plan,
             sure,
         } => tasks::plan(hub, &from, task, plan, sure, by),
-        TaskAsk::Levels { project, set } => {
-            let levels = tasks::levels(hub, project.as_deref(), set, by)?;
+        TaskAsk::Levels {
+            project,
+            set,
+            program,
+        } => {
+            let levels = tasks::levels(hub, project.as_deref(), (set, program), by)?;
             Ok(Reply::Levels(levels))
         }
         TaskAsk::Refresh => plane::refresh(hub).await.map(|()| Reply::Done),

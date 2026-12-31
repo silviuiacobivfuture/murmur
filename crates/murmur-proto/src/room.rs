@@ -318,6 +318,9 @@ pub struct ProjectInfo {
     /// How strictly murmur checks the work in it. Left out if it is Light.
     #[serde(default, skip_serializing_if = "Level::is_default")]
     pub level: Level,
+    /// The command that agents run before they finish a task of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
 }
 
 pub(crate) fn is_false(value: &bool) -> bool {

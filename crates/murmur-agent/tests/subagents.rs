@@ -130,6 +130,12 @@ async fn murmur_knows_whether_an_agent_used_a_tool() {
         hook(HookEvent::ToolUsed, &fake, &uses(name, input)).await;
         assert_eq!(known(), Some(expected), "{name}");
     }
+    // As Claude Code 2 reports a command that ended with an error.
+    let failed = json!({"session_id": "s1", "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash", "tool_input": command(json!({})), "error": "Exit code 3"});
+    let output = hook(HookEvent::ToolFailed, &fake, &failed).await;
+    assert_eq!(output, Output::default());
+    assert_eq!(known(), Some(Tool::Failed(mark("scripts/check.sh"))));
     let end = json!({"session_id": "s1", "hook_event_name": "SessionEnd", "reason": "exit"});
     hook(HookEvent::SessionEnd, &fake, &end).await;
     assert_eq!(known(), None);
