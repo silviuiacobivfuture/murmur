@@ -1,17 +1,13 @@
-//! The password of the room, as it was proven on this machine. The shared one can be
+//! The password of the Human, as it was proven on this machine. The shared one can be
 //! replaced by any machine of the Human, also by one that somebody took, so it proves
-//! nothing. A room from before this has none until somebody types the password here.
+//! nothing. The group of the own machines keeps it for all rooms, see `own`; until there
+//! is one, the room does.
 
 use murmur_engine::Engine;
-use murmur_pair::Verifier;
-use murmur_proto::{Area, Knows, PeerAsked, ProofProblem, Secret};
+use murmur_proto::{Area, Knows, ProofProblem};
 
-use super::{Proven, far, own_name};
-use crate::{
-    DaemonError,
-    hub::{Hub, lock},
-    shared,
-};
+use super::own_name;
+use crate::{DaemonError, hub::Hub, own, shared};
 
 /// Its verifier, or `None` where nobody showed the password. Not shared.
 const PROVEN: &str = "password_proven";
@@ -19,6 +15,13 @@ const PROVEN: &str = "password_proven";
 pub(crate) fn proven(engine: &Engine) -> Result<Option<Vec<u8>>, DaemonError> {
     let kept = shared::load::<Option<Vec<u8>>>(engine, PROVEN)?;
     Ok(kept.and_then(|(_, verifier)| verifier))
+}
+
+/// The one that counts in a room of this machine.
+pub(crate) fn proven_for(hub: &Hub) -> Result<Option<Vec<u8>>, DaemonError> {
+    let keeper = own::keeper(hub);
+    let hub = keeper.as_deref().unwrap_or(hub);
+    hub.with(|active| proven(&active.engine))
 }
 
 /// Only for a password that somebody showed on this machine, or for `None`.
@@ -29,39 +32,10 @@ pub(crate) fn keep_password(
     shared::save_here(engine, PROVEN, &verifier)
 }
 
-/// After a change by somebody who showed the old one. The Human's other machines that
-/// are there learn the new one, with the same proof. The others stay with the old one.
-pub(crate) fn tell_password(hub: &std::sync::Arc<Hub>, old: Secret, verifier: Vec<u8>) {
-    let machines: Vec<_> = lock(&hub.links).keys().copied().collect();
-    for machine in machines {
-        let is_own = |active: &mut crate::hub::Active| {
-            Ok::<_, DaemonError>(active.engine.is_same_human(machine))
-        };
-        if !hub.with(is_own).unwrap_or(false) {
-            continue;
-        }
-        let (task_hub, old, verifier) = (hub.clone(), old.clone(), verifier.clone());
-        hub.spawn(async move {
-            let asked = PeerAsked::Password { verifier };
-            // If it fails, that machine asks for the old one.
-            let _ = far::ask(&task_hub, machine, &asked, Some((Knows::Password, old))).await;
-        });
-    }
-}
-
-pub(super) fn change(hub: &Hub, shown: Proven, verifier: &Vec<u8>) -> Result<(), DaemonError> {
-    if !matches!(shown, Proven(Some(Knows::Password))) {
-        return Err(missing(hub, Area::Starts)?.into());
-    }
-    Verifier::from_bytes(verifier)?;
-    hub.with(|active| keep_password(&active.engine, Some(verifier)))
-}
-
 /// What to say when the password would be needed.
 pub(super) fn missing(hub: &Hub, area: Area) -> Result<ProofProblem, DaemonError> {
-    let is_known = hub.with(|active| proven(&active.engine))?.is_some();
     let name = own_name(hub);
-    Ok(match is_known {
+    Ok(match proven_for(hub)?.is_some() {
         true => ProofProblem::Password(name),
         false => ProofProblem::OnlyThere(name, area),
     })

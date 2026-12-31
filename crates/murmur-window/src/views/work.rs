@@ -14,7 +14,7 @@ use crate::{
     herdr::{self, look},
     icons,
     kit::{self, Button, icon_button},
-    overlays::{Overlay, pin::PinPrompt},
+    overlays::{Overlay, login, pin::PinPrompt},
     text, theme,
     work::{STEP, Tab, talks::Filter},
 };
@@ -290,6 +290,11 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
                  only in a room with a PIN."
             ),
         ),
+        "login.needed" => (
+            icons::LOCK,
+            "You are not logged in".to_owned(),
+            "What an agent did can hold secrets, so it needs your login.".into(),
+        ),
         "work.outdated" => (
             icons::DOWNLOAD_SIMPLE,
             format!("murmur on {on} is too old for this"),
@@ -325,6 +330,13 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
             let set = Button::new("Set a PIN").icon(icons::LOCK).primary();
             if ui.add(set.blocked(blocked)).clicked() {
                 app.overlay = Some(Overlay::Pin(PinPrompt::edit(PinChange::Set)));
+            }
+            return;
+        }
+        if failure.code == "login.needed" {
+            let log_in = Button::new("Log in").icon(icons::LOCK_OPEN).primary();
+            if ui.add(log_in.blocked(blocked)).clicked() {
+                login::hold(&mut app.overlay, None, &failure.code);
             }
             return;
         }

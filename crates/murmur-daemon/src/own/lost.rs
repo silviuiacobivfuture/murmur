@@ -1,0 +1,249 @@
+//! What is gone: a machine that was lost or stolen, and a password that nobody knows any
+//! more.
+
+use std::{collections::BTreeSet, sync::Arc};
+
+use murmur_core::{Label, MachineId};
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{Forgotten, Secret};
+use serde::{Deserialize, Serialize};
+
+use super::{
+    in_rooms, load,
+    password::{self, check_new, keep, make, spread},
+    rooms, save, told,
+};
+use crate::{
+    DaemonError, OwnError,
+    house::House,
+    hub::{Hub, now},
+    profile::random,
+    shared::{self, PASSWORD},
+};
+
+/// New passwords that wait.
+const FORGOTTEN: &str = "password_forgotten";
+/// Those that somebody stopped, or that count by now.
+const STOPPED: &str = "password_stopped";
+/// More than anybody needs. A program could begin them without end.
+const MAX_WAITING: usize = 4;
+const MAX_STOPPED: usize = 256;
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(super) struct Waiting {
+    pub(super) what: Forgotten,
+    /// When this machine heard of it, by its own clock.
+    pub(super) heard: u64,
+}
+
+pub(super) fn waiting(engine: &Engine) -> Result<Vec<Waiting>, DaemonError> {
+    load(engine, FORGOTTEN)
+}
+
+pub(super) fn stopped(engine: &Engine) -> Result<Vec<[u8; 16]>, DaemonError> {
+    load(engine, STOPPED)
+}
+
+/// Another password that counts after a day, unless somebody stops it on any machine.
+pub(super) async fn forgot(house: &House, new: Secret) -> Result<(), DaemonError> {
+    let _alone = house.own.alone.lock().await;
+    let group = house.own.group().ok_or(OwnError::NoPassword)?;
+    check_new(house, &new)?;
+    let made = make(new).await?;
+    let machine = group
+        .machine_name(group.key.id())
+        .ok_or(DaemonError::NoRoom)?;
+    let what = Forgotten {
+        id: random()?,
+        machine,
+        key: made.signer.id(),
+        verifier: made.verifier,
+    };
+    group.with(|active| {
+        let engine = &active.engine;
+        let mut all = waiting(engine)?;
+        if all.len() >= MAX_WAITING {
+            return Err(OwnError::AlreadyForgotten.into());
+        }
+        all.push(Waiting { what, heard: now() });
+        save(engine, FORGOTTEN, &all)
+    })?;
+    told::refresh(house)
+}
+
+/// Ends all that wait, on every machine.
+pub(super) async fn stop(house: &House) -> Result<(), DaemonError> {
+    let _alone = house.own.alone.lock().await;
+    let group = house.own.group().ok_or(OwnError::NoPassword)?;
+    group.with(|active| {
+        let engine = &active.engine;
+        let ids: Vec<_> = waiting(engine)?.iter().map(|one| one.what.id).collect();
+        end(engine, ids)
+    })?;
+    told::refresh(house)
+}
+
+fn end(engine: &Engine, ids: Vec<[u8; 16]>) -> Result<(), DaemonError> {
+    let mut over = stopped(engine)?;
+    over.extend(ids);
+    over.dedup();
+    let extra = over.len().saturating_sub(MAX_STOPPED);
+    over.drain(..extra);
+    let mut all = waiting(engine)?;
+    all.retain(|one| !over.contains(&one.what.id));
+    save(engine, STOPPED, &over)?;
+    save(engine, FORGOTTEN, &all)
+}
+
+/// Takes what others say, lets a new password count when its day is over, and removes a
+/// machine from the rooms here that another one removed from the group.
+pub(super) fn settle(house: &House) -> Result<(), DaemonError> {
+    let group = house.own.group().ok_or(DaemonError::NoRoom)?;
+    let heard = told::heard(&group);
+    let day = house.timing.forgotten.as_millis() as u64;
+    let due = group.with(|active| {
+        let engine = &active.engine;
+        let (mut over, mut all) = (stopped(engine)?, waiting(engine)?);
+        let before = (over.clone(), all.clone());
+        for facts in heard {
+            for id in facts.stopped {
+                if !over.contains(&id) {
+                    over.push(id);
+                }
+            }
+            for what in facts.forgotten {
+                let is_new = all.iter().all(|one| one.what.id != what.id);
+                if is_new && all.len() < MAX_WAITING {
+                    all.push(Waiting { what, heard: now() });
+                }
+            }
+        }
+        all.retain(|one| !over.contains(&one.what.id));
+        if (&over, &all) != (&before.0, &before.1) {
+            let extra = over.len().saturating_sub(MAX_STOPPED);
+            over.drain(..extra);
+            save(engine, STOPPED, &over)?;
+            save(engine, FORGOTTEN, &all)?;
+        }
+        let mut due: Vec<_> = all
+            .into_iter()
+            .filter(|one| one.heard + day <= now())
+            .collect();
+        due.sort_by_key(|one| one.heard);
+        Ok::<_, DaemonError>(due.pop().map(|one| one.what))
+    })?;
+    if let Some(what) = due {
+        count(house, &group, what)?;
+    }
+    remove_here(house, &group)
+}
+
+/// Its day is over, and nobody stopped it.
+fn count(house: &House, group: &Hub, what: Forgotten) -> Result<(), DaemonError> {
+    murmur_pair::Verifier::from_bytes(&what.verifier)?;
+    let known = group.with(|active| password::shared(&active.engine))?;
+    if known.as_ref() != Some(&what.verifier) {
+        shared::change_here(group, PASSWORD, what.verifier.clone())?;
+    }
+    group.with(|active| {
+        let engine = &active.engine;
+        keep(engine, &what.verifier, Some(what.key))?;
+        end(
+            engine,
+            waiting(engine)?
+                .into_iter()
+                .map(|one| one.what.id)
+                .collect(),
+        )
+    })?;
+    spread(house, group)
+}
+
+/// Takes a machine out of the group, and out of every room here. The others do the same
+/// once they hear of it. Returns the rooms in which it is not known here which one it is.
+pub(super) async fn remove(
+    house: &House,
+    machine: &Label,
+    password: Secret,
+) -> Result<Vec<Label>, DaemonError> {
+    password::typed(house, password).await?;
+    let _alone = house.own.alone.lock().await;
+    let group = house.own.group().ok_or(OwnError::NoPassword)?;
+    let id = group.update(|engine| engine.remove(machine, now()))?;
+    remove_here(house, &group)?;
+    let known: BTreeSet<_> = rooms::shared_with(&group, id)?
+        .into_iter()
+        .map(|(room, ..)| room)
+        .collect();
+    // One with its name is left in a room, but it never said that this is its place.
+    let mut missed = Vec::new();
+    for room in in_rooms(house) {
+        let Some((room_id, name)) = room.hub.room() else {
+            continue;
+        };
+        let is_left = room.hub.with(|active| {
+            let engine = &active.engine;
+            let mut own = engine.machines().into_iter();
+            Ok::<_, DaemonError>(own.any(|(id, name)| name == *machine && engine.is_same_human(id)))
+        })?;
+        if is_left && !known.contains(&room_id) {
+            missed.push(name);
+        }
+    }
+    told::refresh(house)?;
+    Ok(missed)
+}
+
+/// Machines that are not in the group any more are taken out of the rooms here.
+fn remove_here(house: &House, group: &Hub) -> Result<(), DaemonError> {
+    if group.is_removed() {
+        return Ok(());
+    }
+    let gone = group.with(|active| {
+        let engine = &active.engine;
+        let known = rooms::known(engine)?.into_iter().map(|one| one.machine);
+        Ok::<_, DaemonError>(
+            known
+                .filter(|id| !engine.is_member(*id))
+                .collect::<Vec<_>>(),
+        )
+    })?;
+    for machine in gone {
+        let places = rooms::shared_with(group, machine)?;
+        for room in in_rooms(house) {
+            let id = room.hub.room_id();
+            let Some((.., key)) = places.iter().find(|place| Some(place.0) == id) else {
+                continue;
+            };
+            let name = room.hub.with(|active| {
+                let engine = &active.engine;
+                let is_there = engine.is_same_human(*key) && *key != engine.id();
+                let mut machines = engine.machines().into_iter().filter(|_| is_there);
+                let name = machines.find_map(|(id, name)| (id == *key).then_some(name));
+                Ok::<_, EngineError>(name)
+            })?;
+            if let Some(name) = name {
+                room.hub.update(|engine| engine.remove(&name, now()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the machine with this key in a room was taken out of the group.
+pub(super) fn was_removed(
+    group: &Arc<Hub>,
+    room: [u8; 16],
+    key: MachineId,
+) -> Result<bool, DaemonError> {
+    group.with(|active| {
+        let engine = &active.engine;
+        let known = rooms::known(engine)?.into_iter();
+        let mut gone = known.filter(|one| !engine.is_member(one.machine));
+        Ok::<_, DaemonError>(gone.any(|one| {
+            one.rooms
+                .iter()
+                .any(|it| it.id == room && it.machine == key)
+        }))
+    })
+}

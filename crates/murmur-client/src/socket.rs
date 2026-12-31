@@ -31,6 +31,17 @@ pub fn default_path() -> PathBuf {
     }
 }
 
+/// The process at the other end. `None` where that cannot be told, as on Windows.
+pub fn process_of(stream: &Stream) -> Option<u32> {
+    #[cfg(unix)]
+    return stream.peer_cred().ok()?.pid()?.try_into().ok();
+    #[cfg(windows)]
+    {
+        let _ = stream;
+        None
+    }
+}
+
 #[cfg(unix)]
 mod unix {
     use std::{

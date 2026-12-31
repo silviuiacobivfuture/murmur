@@ -52,10 +52,6 @@ pub fn full(look: &Look, status: &Status, defaults: Set) -> String {
     let is_set = |is_set| if is_set { "set" } else { "not set" };
     for (name, value) in [
         ("PIN of this room", is_set(status.pin_set)),
-        (
-            "Default password for new rooms here",
-            is_set(defaults.password),
-        ),
         ("Default PIN for new rooms here", is_set(defaults.pin)),
     ] {
         text += &indent(&format!("{name}: {value}"), 2, look.width);

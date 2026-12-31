@@ -164,7 +164,7 @@ impl Diagnostic for WebError {
             Self::WrongHost => "only this machine's tailnet address and name are accepted",
             Self::WrongOrigin => "only murmur's own page may ask for changes",
             Self::NotOffered => {
-                "setup, the room password and leaving can only be done on a computer"
+                "setup, the murmur password and leaving can only be done on a computer"
             }
             Self::TooLarge(limit) => return format!("the limit is {}", size(*limit)),
             Self::TooSlow => "the connection is slow, or the daemon is busy",

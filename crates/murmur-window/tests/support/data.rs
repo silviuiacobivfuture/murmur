@@ -187,6 +187,7 @@ pub fn empty() -> State {
         read: vec![],
         work: super::work::Work::default(),
         defaults: super::defaults::Kept::default(),
+        login: Default::default(),
         rounds: 0,
         routing: Default::default(),
         starting: super::starts::Starting::on("desk"),

@@ -4,7 +4,7 @@
 //!
 //! The machine that is to be opened believes nothing that another one merely says. One
 //! that somebody took is still a member until the Human removes it, and it can change
-//! the PIN and the password of the room for all others. So each machine keeps for
+//! the PIN and the password for all others. So each machine keeps for
 //! itself, and never takes from others: the password that was proven on it (`password`),
 //! and the PIN with which the Human said yes for it (`yes`). `far` checks both without
 //! learning them.
@@ -20,7 +20,7 @@ use murmur_proto::{Area, Knows, PinMark, ProofProblem, Secret, SshProblem};
 
 pub(crate) use self::{
     far::{Unheard, allow_there, answer, ask, forbid_there},
-    password::{keep_password, proven, tell_password},
+    password::{keep_password, proven, proven_for},
     yes::{allow, forbid, is_open, is_paused, pin_changed, require},
 };
 use crate::{
@@ -48,9 +48,15 @@ pub(crate) enum Shown<'a> {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Proven(Option<Knows>);
 
+impl Proven {
+    pub(crate) fn is_password(self) -> bool {
+        matches!(self, Self(Some(Knows::Password)))
+    }
+}
+
 impl Shown<'_> {
     pub(crate) fn is_password(&self) -> bool {
-        matches!(self, Self::Far(Proven(Some(Knows::Password))))
+        matches!(self, Self::Far(proven) if proven.is_password())
     }
 }
 

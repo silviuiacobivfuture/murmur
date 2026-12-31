@@ -29,6 +29,9 @@ impl Real {
             .unwrap();
         let (stop, stopped) = oneshot::channel::<()>();
         let config = Config {
+            find_place: Some(std::sync::Arc::new(|_| {
+                murmur_client::place::Place::Terminal("tests".into())
+            })),
             folder: stage.folder.path().join("data"),
             socket: stage.socket(),
             network: Network::Fixed(Arc::default()),

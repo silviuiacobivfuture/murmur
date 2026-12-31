@@ -16,7 +16,7 @@ use crate::{
 
 /// The other computer first asks its Tailscale who this one is, and the first
 /// packets may take a detour.
-const SEARCH_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const SEARCH_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) async fn find(hub: &Arc<Hub>, net: &Net) -> Result<Reply, DaemonError> {
     let own = net.port().local_address()?;
@@ -75,7 +75,7 @@ pub(crate) async fn describe(
     }
 }
 
-async fn ask(
+pub(crate) async fn ask(
     net: &Net,
     address: SocketAddr,
     question: &JoinerMessage,

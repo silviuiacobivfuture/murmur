@@ -164,7 +164,7 @@ impl App {
     }
 
     pub(crate) fn show_room(&mut self, ctx: &Context, to: Option<String>) {
-        let link = Link::start(self.options.socket.clone(), to.clone(), ctx.clone());
+        let link = Link::start(&self.options, to.clone(), ctx.clone());
         match link {
             Ok(link) => self.link = link,
             Err(error) => {

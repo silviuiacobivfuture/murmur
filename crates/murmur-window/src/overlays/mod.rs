@@ -12,6 +12,7 @@ mod found;
 pub mod help;
 pub mod invite;
 pub mod limits;
+pub mod login;
 pub mod members;
 pub mod moving;
 pub mod name;
@@ -75,6 +76,7 @@ pub enum Overlay {
     /// A picture of a message, large.
     Picture(Attachment),
     Pin(pin::PinPrompt),
+    LogIn(login::LogIn),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
@@ -115,6 +117,7 @@ impl Overlay {
         matches!(
             self,
             Self::Pin(_)
+                | Self::LogIn(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Net(_)
@@ -134,6 +137,7 @@ impl Overlay {
             | Self::Confirm(_)
             | Self::Pair(_)
             | Self::Pin(_)
+            | Self::LogIn(_)
             | Self::Default(_)
             | Self::Name(_)
             | Self::Rename(_)
@@ -178,6 +182,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     };
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
+        Overlay::LogIn(login) if close => login.cancelled(app),
         Overlay::Permit(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
@@ -286,6 +291,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Permit(sheet) => sheet.show(app, ui),
         Overlay::Picture(file) => picture::show(app, ui, file),
         Overlay::Pin(pin) => pin.show(app, ui),
+        Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),

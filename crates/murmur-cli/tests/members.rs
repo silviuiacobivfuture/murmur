@@ -5,7 +5,10 @@
 mod common;
 
 use common::{World, empty, label, status};
-use murmur_proto::{ArrangeAsk, ElsewhereAgent, FoundClaude, Lack, Reply, Request, RoomSettings};
+use murmur_proto::{
+    ArrangeAsk, ElsewhereAgent, FoundClaude, Lack, LoginAsk, LoginInfo, LoginReply, Reply, Request,
+    RoomSettings,
+};
 
 fn claude(session: &str, title: &str, room: Option<&str>) -> FoundClaude {
     FoundClaude {
@@ -149,7 +152,6 @@ async fn a_new_room_asks_for_its_agents() {
         "correct horse",
         "correct horse",
         "n",
-        "n",
         "",
         "1 2",
         "1",
@@ -197,21 +199,17 @@ async fn whoever_has_a_pin_hears_that_the_room_is_there_and_why_it_is_asked() {
     let mut world = World::new();
     world.person(&["n"]);
     world.pins(&["1234"]);
-    let line = [
-        "room",
-        "new",
-        "shop",
-        "--machine",
-        "desk",
-        "--default-password",
-        "--default-pin",
-    ];
+    let line = ["room", "new", "shop", "--machine", "desk", "--default-pin"];
     let mut daemon = daemon;
     let with_defaults = move |request: &Request| match request {
         Request::Defaults(_) => Reply::Defaults {
             password: true,
             pin: true,
         },
+        Request::Login(LoginAsk::Show) => Reply::Login(LoginReply::State(LoginInfo {
+            has_password: true,
+            ..LoginInfo::default()
+        })),
         other => daemon(other),
     };
     assert_eq!(

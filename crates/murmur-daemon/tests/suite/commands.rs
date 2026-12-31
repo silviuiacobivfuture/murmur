@@ -9,6 +9,7 @@ use std::{
 };
 
 use murmur_cli::{Ask, Env, run_with};
+use murmur_client::place::Place;
 use murmur_proto::{Holding, Request, Role, Secret, Status};
 
 use crate::{
@@ -284,6 +285,10 @@ async fn no_program_loosens_a_policy_with_a_command() {
             a.ask(set).await.unwrap();
         }
         for by in [By::Agent, By::Program] {
+            *a.place.lock().unwrap() = match by {
+                By::Agent => Place::Agent,
+                _ => Place::Nowhere,
+            };
             for line in [
                 "policy set auto",
                 "policy set auto --json",
@@ -298,5 +303,6 @@ async fn no_program_loosens_a_policy_with_a_command() {
                 assert_eq!(policy, murmur_core::Policy::Ask, "{line}: {code} {said}");
             }
         }
+        *a.place.lock().unwrap() = Place::Terminal("tests".into());
     }
 }

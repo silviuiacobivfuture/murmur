@@ -115,3 +115,13 @@
 .asked dd { margin-top: 4px; }
 .plan-fields { gap: var(--s3); }
 .plan-fields .permission { align-items: flex-start; }
+
+/* Search, history and the pages of the guide. */
+mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; }
+.past-line { gap: var(--s3); padding: var(--s2) 0; }
+.past-text { gap: 2px; overflow-wrap: anywhere; }
+.past-text .agent-name { display: inline-flex; vertical-align: bottom; max-width: 100%; }
+.past-text .line.wraps { flex-wrap: wrap; gap: 0 var(--s2); }
+.guide-links { list-style: none; margin: 4px 0 8px; padding: 0; }
+.guide-links .button { white-space: normal; text-align: left; justify-content: flex-start; }
+.guide-links .button + .small { margin-left: 16px; }

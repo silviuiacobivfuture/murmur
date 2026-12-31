@@ -1,71 +1,71 @@
 accept_invitation: proof passes manages
 add_files: nothing passes
 agent_offline: nothing passes
-allow_start: pin passes
+allow_start: login passes
 answer_dialog  reply={"allow":false}: nothing passes
-answer_dialog  reply={"allow":true}: pin waits
-answer_dialog  reply={"picks":[{"notes":"n","options":[1],"other":"o"}]}: pin waits
+answer_dialog  reply={"allow":true}: login waits
+answer_dialog  reply={"picks":[{"notes":"n","options":[1],"other":"o"}]}: login waits
 answer_role  allow=false: nothing passes
-answer_role  allow=true: pin refused
-app set: pin passes
-arrange find_claudes: pin passes
-arrange move_agent: pin passes
-arrange remove_conversation: pin passes
-arrange rename_agent: pin waits
-arrange rename_room: pin passes manages
+answer_role  allow=true: login refused
+app set: login passes
+arrange find_claudes: login passes
+arrange move_agent: login passes
+arrange remove_conversation: login passes
+arrange rename_agent: login waits
+arrange rename_room: login passes manages
 arrange set_guide: nothing passes
-ask_role: pin refused
+ask_role: login refused
 ask_user: nothing passes
-block: pin refused
-cancel_invitation: pin passes
-cancel_role: pin passes
+block: login refused
+cancel_invitation: login passes
+cancel_role: login passes
 change answer allow=false: nothing passes
-change answer allow=true: pin passes
+change answer allow=true: login passes
 change ask: nothing passes
 change preview: nothing passes
 change_nets: proof passes
-change_password: pin passes manages
-context accept: pin passes
+change_password: proof passes manages
+context accept: login passes
 context as_read: nothing passes
-context back: pin passes
-context help: pin passes
+context back: login passes
+context help: login passes
 context proposals: nothing passes
-context propose from="user": pin passes
+context propose from="user": login passes
 context propose from={"agent":"api"}: nothing passes
 context refuse note=" ": nothing passes
-context refuse note="n": pin passes
+context refuse note="n": login passes
 context seen: nothing passes
-context set from="user": pin passes
+context set from="user": login passes
 context set from={"agent":"api"}: nothing passes
-context share: pin passes
+context share: login passes
 context show: nothing passes
 context stop_help: nothing passes
-context subagents: pin passes
-context withdraw: pin passes
+context subagents: login passes
+context withdraw: login passes
 continue_paste: nothing passes
-control allow: pin refused manages
-control bring: pin refused manages
-control do: pin refused manages
-control keep: pin refused
-control look: pin refused
+control allow: login refused manages
+control bring: login refused manages
+control do: login refused manages
+control keep: login refused
+control look: login refused
 control not_now: nothing passes
-control permit: pin refused manages
-control permits: pin passes
-control take_back: pin passes
+control permit: login refused manages
+control permits: login passes
+control take_back: login passes
 control waiting: nothing passes
 copy_files: nothing passes
 copy_text: nothing passes
 create_session: proof passes manages
 decide  allow=false note=" ": nothing passes
-decide  allow=false note="no": pin passes
-decide  allow=true note="n": pin waits
-decide  allow=true: pin waits
+decide  allow=false note="no": login passes
+decide  allow=true note="n": login waits
+decide  allow=true: login waits
 defaults password: proof passes manages
 defaults pin: proof passes manages
 defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
-dismiss_agent: pin passes
+dismiss_agent: login passes
 enable_agent  switch=false: nothing passes
 enable_agent  switch=true: human passes
 find past: nothing passes
@@ -76,44 +76,56 @@ forget_paste: nothing passes
 handover: nothing passes
 history: nothing passes
 inbox: nothing passes
-invite: pin passes
+invite: login passes
 join: proof passes manages
 launch: nothing passes
 launched: nothing passes
-leave: pin passes manages
+leave: login passes manages
 local check: nothing passes
-local cursor: pin passes manages
-local install_keys: pin passes manages
+local cursor: login passes manages
+local install_keys: login passes manages
 local look: nothing passes
-local remove_keys: pin passes manages
-local repair: pin passes manages
-local restart: pin passes manages
-local rollback: pin passes manages
-local terminal: pin passes manages
-local test_keys: pin passes manages
-machine: pin refused
+local remove_keys: login passes manages
+local repair: login passes manages
+local restart: login passes manages
+local rollback: login passes manages
+local terminal: login passes manages
+local test_keys: login passes manages
+login enter: proof passes manages
+login find: nothing passes
+login forgot: proof passes manages
+login in: proof passes
+login join: proof passes manages
+login key: login passes
+login out: nothing passes
+login remove: proof passes manages
+login rooms: nothing passes
+login show: nothing passes
+login stop: nothing passes
+login use: proof passes
+machine: login refused
 mark_read: nothing passes
-messages again: pin waits
-messages take_back: pin passes
-name_human: pin passes
+messages again: login waits
+messages take_back: login passes
+name_human: login passes
 nets: nothing passes
 open_dialog: nothing passes
-pair_phone: pin passes
+pair_phone: login passes
 paste: nothing refused
 phone_passes: proof passes
-plane check: pin passes
-plane connect: pin passes
-plane disconnect: pin passes
-plane projects: pin passes
+plane check: login passes
+plane connect: login passes
+plane disconnect: login passes
+plane projects: login passes
 preview: nothing passes
 receive: nothing passes
 received: nothing passes
-remove_human: pin passes
-remove_machine: pin passes
-rename_machine: pin passes
+remove_human: password passes
+remove_machine: password passes
+rename_machine: login passes
 reset_pin: proof passes
-restart_agent: pin refused
-revoke_phone: pin passes
+restart_agent: login refused
+revoke_phone: login passes
 room change: nothing passes
 room delete_template: nothing passes
 room save_template: nothing passes
@@ -121,39 +133,39 @@ room templates: nothing passes
 room use_template: nothing passes
 room why: nothing passes
 route find: nothing passes
-route set: pin passes
+route set: login passes
 route show: nothing passes
 save_file: nothing passes
 select: nothing passes
-send  from="user": pin waits
+send  from="user": login waits
 send  from={"agent":"api"}: nothing waits
 set_fast_sending: nothing passes
-set_file_limits: pin passes
-set_limits: pin passes
-set_main_order: pin passes
+set_file_limits: login passes
+set_limits: login passes
+set_main_order: login passes
 set_orchestrator: human refused
 set_pin: proof passes
 set_policy: human passes
-set_popups: pin passes
-set_web: pin passes
+set_popups: login passes
+set_web: login passes
+ssh allow: login refused
 ssh allow: nothing refused
-ssh allow: pin refused
 ssh close: nothing refused
-ssh connect: pin refused
+ssh connect: login refused
 ssh look: nothing refused
 ssh result: nothing refused
-ssh window: pin refused
-start again: pin refused
+ssh window: login refused
+start again: login refused
 start allow: proof refused
-start answer: pin refused
-start browse: pin refused
+start answer: login refused
+start browse: login refused
 start desktop: nothing passes
-start look: pin refused
-start new: pin refused
+start look: login refused
+start new: login refused
 start opened: nothing passes
 start ran: nothing passes
-start show: pin refused
-start stop: pin refused
+start show: login refused
+start stop: login refused
 start take: nothing passes
 start wish: nothing refused
 start_orchestrator: human refused
@@ -162,9 +174,9 @@ storage: nothing passes
 subagent: nothing passes
 subagents stop: nothing passes
 subagents take: nothing passes
-subagents tell: pin waits
+subagents tell: login waits
 subscribe: nothing passes
-task act from="user": pin waits
+task act from="user": login waits
 task act from={"agent":"api"}: nothing waits
 task flow: nothing passes
 task levels: nothing passes
@@ -178,11 +190,11 @@ transfers again: nothing passes
 transfers cancel: nothing passes
 turn: nothing passes
 unlock: proof passes
-update: pin passes
+update: login passes
 update_ended: nothing passes
-updates answer: pin passes
+updates answer: login passes
 updates check: nothing passes
-updates look: pin passes
+updates look: login passes
 wait: nothing passes
-wait_for_orchestrator: pin passes
-work: pin refused
+wait_for_orchestrator: login passes
+work: login refused

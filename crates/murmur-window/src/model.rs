@@ -39,6 +39,8 @@ pub struct Model {
     /// Most recent first.
     pub transfers: Vec<Transfer>,
     pub unlocked: bool,
+    /// How often the Human logged in here.
+    pub logins: u32,
 }
 
 /// What the app has to do after an update.
@@ -61,6 +63,7 @@ impl Model {
             outbox: Outbox::default(),
             transfers: Vec::new(),
             unlocked: false,
+            logins: 0,
         }
     }
 

@@ -23,7 +23,7 @@ use crate::{
     guard,
     house::{House, Room, hex},
     hub::{Hub, now},
-    plane, start,
+    own, plane, start,
 };
 
 /// The first version that knows settings of rooms.
@@ -51,13 +51,14 @@ pub(crate) fn heard(hub: &Hub, machine: MachineId) {
     });
 }
 
-/// Whether a yes over this connection is the Human's. Without a PIN in the room
-/// nobody can tell, so nothing gets looser there.
+/// Whether a yes over this connection is the Human's. In a room without a PIN the login
+/// shows it.
 pub(crate) fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
     match has_pin(engine)? {
         true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
         true => Err(DaemonError::Locked),
-        false if outcome.loosens => Err(Refused::ChangeNeedsPin.into()),
+        // The page alone is open to whoever holds the phone.
+        false if outcome.loosens && !by.is_in => Err(Refused::ChangeNeedsPin.into()),
         false => Ok(()),
     }
 }
@@ -223,12 +224,13 @@ pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, Daemon
     if changes.is_empty() {
         return Ok(changes);
     }
-    let has_pin = has_pin(engine)?;
+    // Without a PIN, the login shows that it is the Human.
+    let can_allow = has_pin(engine)? || own::password::shared(engine)?.is_some();
     for info in &mut changes {
         let loosens = info.outcome.as_ref().is_some_and(|outcome| outcome.loosens);
         let blocked = match &info.change {
             None => Some(Refused::ChangeUnreadable),
-            Some(_) if loosens && !has_pin => Some(Refused::ChangeNeedsPin),
+            Some(_) if loosens && !can_allow => Some(Refused::ChangeNeedsPin),
             Some(_) => None,
         };
         info.blocked = blocked.as_ref().map(Failure::from);

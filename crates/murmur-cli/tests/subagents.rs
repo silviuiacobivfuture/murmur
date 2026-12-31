@@ -1,4 +1,5 @@
 //! The subagents of an agent in the terminal, and messages to one of them.
+#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;

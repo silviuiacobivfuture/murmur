@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, LocalAsk, PlaneInfo, Status};
 
-use super::{Outcome, background, keys, network, success, there, versions};
+use super::{Outcome, background, keys, network, password, success, there, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -90,6 +90,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
             checks.push(peers(status));
             checks.push(versions::check(status));
             checks.push(pin(status));
+            checks.extend(password::check(&env.look(), status));
             checks.push(web(status));
             checks.extend(status.plane.as_ref().map(|it| plane(status, it)));
             checks.extend(super::ssh::examine(env, status).await);

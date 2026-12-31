@@ -258,7 +258,7 @@ async fn the_page_answers_for_the_home_of_another_room() {
     let office = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "bee".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(crate::common::PASSWORD.into())),
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
@@ -273,7 +273,7 @@ async fn the_page_answers_for_the_home_of_another_room() {
     let join = Request::Join {
         through,
         machine: "ay".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Secret(crate::common::PASSWORD.into()),
         room: Some(bytes.try_into().unwrap()),
         another: true,
     };

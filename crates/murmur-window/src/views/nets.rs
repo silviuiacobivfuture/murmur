@@ -82,7 +82,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::note(
         ui,
         guest.as_deref().unwrap_or(
-            "Every change asks for the room password. Machines on different nets cannot \
+            "Every change asks for your murmur password. Machines on different nets cannot \
              reach each other.",
         ),
     );

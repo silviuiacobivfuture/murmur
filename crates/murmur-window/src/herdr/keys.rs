@@ -341,6 +341,7 @@ mod tests {
             preferences: Some(preferences),
             downloads: folder.path().into(),
             hotkeys: Vec::new(),
+            key: Default::default(),
         };
         let mut app = App::new(&ctx, options).unwrap();
         let frame = |app: &mut App, key: Option<(Key, Modifiers)>| {

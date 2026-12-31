@@ -180,6 +180,10 @@ impl Engine {
         self.key.id()
     }
 
+    pub fn room(&self) -> &RoomId {
+        &self.room
+    }
+
     pub fn versions(&self) -> &VersionVector {
         &self.versions
     }

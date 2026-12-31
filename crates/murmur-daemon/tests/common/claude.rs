@@ -11,9 +11,10 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_daemon::{Starter, Timing};
-use murmur_proto::{AgentStatus, Leading, MachineInfo, Reply, Request, Secret, Start, Status};
+use murmur_proto::{AgentStatus, Leading, Reply, Request, Secret, Start, Status};
 use tokio::time::timeout;
 
+pub use super::pages::role_facts;
 use super::{Machine, PATIENCE, pair};
 
 pub const PIN: &str = "4071";
@@ -150,10 +151,17 @@ pub fn quick() -> Timing {
 
 /// As the Human, who knows the PIN.
 pub async fn human(machine: &Machine, request: Request) -> Result<Reply, ClientError> {
-    let mut client = machine.client().await;
-    let pin = Secret(PIN.into());
-    client.request(&Request::Unlock { pin }).await?;
-    client.request(&request).await
+    let unlock = Request::Unlock {
+        pin: Secret(PIN.into()),
+    };
+    let done = machine.ask_once(&[&unlock, &request]).await;
+    match done {
+        // What cannot be undone wants more than the PIN.
+        Err(ClientError::Refused(refused)) if refused.code == "login.password" => {
+            machine.ask(request).await
+        }
+        done => done,
+    }
 }
 
 pub async fn human_code(machine: &Machine, request: Request) -> String {
@@ -223,12 +231,6 @@ pub fn status_of(status: &Status, agent: &str) -> Option<AgentStatus> {
     let all = status.machines.iter().flat_map(|machine| &machine.agents);
     let mut all = all.filter(|one| one.name.as_str() == agent);
     all.next().map(|agent| agent.status)
-}
-
-pub fn role_facts(status: &Status, name: &str) -> Option<murmur_proto::RoleFacts> {
-    let is_it = |machine: &&MachineInfo| machine.name.as_str() == name;
-    let machine = status.machines.iter().find(is_it)?;
-    machine.facts.clone()?.roles
 }
 
 pub fn is_starting(status: &Status, name: &str) -> bool {

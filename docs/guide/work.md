@@ -304,7 +304,7 @@ You need these first:
   systemd.
 - A PIN in the room: `murmur pin set`.
 - Your permission for that machine, once: `murmur agents allow-start on --on laptop`. `off` takes
-  it back. From another machine, the first time also needs the password of the room.
+  it back. From another machine, the first time also needs your murmur password.
 
 Such a Claude uses your Claude plan, as any other does. If it wants to use a tool that your
 settings in Claude Code do not allow, it asks you in murmur. `murmur agents allow-start` alone

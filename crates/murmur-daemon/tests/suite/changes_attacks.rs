@@ -85,7 +85,7 @@ async fn a_changed_machine_cannot_allow_what_was_not_asked_yet() {
     let remove = Request::RemoveMachine {
         machine: "beta".parse().unwrap(),
     };
-    a.unlocked(PIN).await.request(&remove).await.unwrap();
+    a.ask(remove).await.unwrap();
     liar.claim(yes(asked.id, vec![one_of(&a)])).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     let status = a.status().await;

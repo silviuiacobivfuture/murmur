@@ -30,6 +30,7 @@ mod machine;
 mod messages;
 mod net;
 mod old;
+mod own;
 mod packed;
 mod paste;
 mod people;
@@ -128,6 +129,11 @@ pub use machine::{
 pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
+pub use own::{
+    FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, LoginAsk, LoginInfo, LoginReply,
+    MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
+    PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
+};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};

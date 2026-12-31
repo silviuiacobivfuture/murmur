@@ -69,7 +69,7 @@ const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
 const flowScript = laterScript('/flow.js', '/flow.css');
 const planeScript = laterScript('/plane.js');
-const seekScript = laterScript('/seek.js');
+const seekScript = laterScript('/seek.js', '/flow.css');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
 

@@ -1,0 +1,309 @@
+//! The machines of the Human as a group of their own, beside the rooms. It holds the one
+//! password of murmur, and knows which machine is in which room.
+//!
+//! It is built like a room, with a log, keys and removal of its own, but no list shows
+//! it and nobody finds it who does not know its ID. It is in a folder that 0.6.0 does not
+//! look at, so going back to that version works.
+//!
+//! `password` keeps and changes the password, `adopt` begins the group with the password
+//! of a room and brings groups together, `rooms` lets a machine into further rooms,
+//! `enter` logs a machine in, `lost` is for a machine or a password that is gone, and
+//! `told` is what other machines and screens see of all that.
+
+mod adopt;
+mod enter;
+mod lost;
+pub(crate) mod password;
+mod rooms;
+mod told;
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+
+use murmur_core::MachineId;
+use murmur_engine::Engine;
+use murmur_net::Peer;
+use murmur_proto::{Activity, LoginAsk, LoginReply, PeerOwn, PeerOwnAnswer, Reply};
+use serde::{Serialize, de::DeserializeOwned};
+use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
+
+pub(crate) use self::{
+    adopt::carry_over,
+    enter::found_here,
+    told::{State, facts, info},
+};
+use crate::{
+    DaemonError,
+    house::{House, Room},
+    hub::{Hub, lock, now},
+    human::Proven,
+    profile::Profile,
+    shared,
+};
+
+const FOLDER: &str = "own";
+/// Several things often change at once.
+const CALM: Duration = Duration::from_millis(100);
+/// For what depends on the time only.
+const LOOK: Duration = Duration::from_secs(30);
+const SOON: Duration = Duration::from_secs(3);
+
+#[derive(Default)]
+pub(crate) struct Own {
+    /// The one in use is the first. A second one is there while this machine goes to
+    /// another group.
+    places: Mutex<Vec<Arc<Room>>>,
+    /// Held while the group or the password changes.
+    alone: AsyncMutex<()>,
+    /// Something is to be tried again soon.
+    has_failed: AtomicBool,
+    /// Until when a machine is not asked for something again.
+    tried: Mutex<HashMap<(MachineId, [u8; 16]), Instant>>,
+}
+
+impl Own {
+    /// Its hub is in no room until there is a password.
+    pub(crate) fn hub(&self) -> Option<Arc<Hub>> {
+        lock(&self.places).first().map(|place| place.hub.clone())
+    }
+
+    /// `None` until there is a password.
+    pub(crate) fn group(&self) -> Option<Arc<Hub>> {
+        self.hub().filter(|hub| hub.is_in_room())
+    }
+
+    fn place(&self) -> Result<Arc<Room>, DaemonError> {
+        lock(&self.places)
+            .first()
+            .cloned()
+            .ok_or(DaemonError::NoRoom)
+    }
+
+    pub(crate) fn places(&self) -> Vec<Arc<Room>> {
+        lock(&self.places).clone()
+    }
+
+    /// The machine was there, but did not answer.
+    fn try_soon(&self, machine: MachineId, about: [u8; 16]) {
+        lock(&self.tried).insert((machine, about), Instant::now() + SOON);
+        self.has_failed.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether to ask a machine for something now. At most once a minute.
+    fn may_try(&self, machine: MachineId, about: [u8; 16]) -> bool {
+        const PAUSE: Duration = Duration::from_secs(60);
+        let mut tried = lock(&self.tried);
+        let now = Instant::now();
+        tried.retain(|_, until| now < *until);
+        let is_new = !tried.contains_key(&(machine, about));
+        if is_new {
+            tried.insert((machine, about), now + PAUSE);
+        }
+        is_new
+    }
+}
+
+/// The hub that keeps the password for a room: that of the group. `None` if there is no
+/// group, or if this is it.
+pub(crate) fn keeper(hub: &Hub) -> Option<Arc<Hub>> {
+    let group = hub.fleet.house()?.own.group()?;
+    (!std::ptr::eq(Arc::as_ptr(&group), hub)).then_some(group)
+}
+
+fn root(house: &House) -> PathBuf {
+    house.folder.join(FOLDER)
+}
+
+/// Opens the group, and begins it with the password of a room if there is none yet.
+pub(crate) async fn open(house: &Arc<House>) -> Result<(), DaemonError> {
+    let folder = block_in_place(|| kept(&root(house)))?;
+    let place = match folder {
+        Some(folder) => house.open_own(&folder).await?,
+        None => house.open_own(&new_folder(house)).await?,
+    };
+    lock(&house.own.places).push(place);
+    adopt::begin(house).await?;
+    told::refresh(house)
+}
+
+fn new_folder(house: &House) -> PathBuf {
+    root(house).join(format!("{:013}", now()))
+}
+
+/// The newest one that is complete. What is left of others is deleted.
+fn kept(root: &Path) -> Result<Option<PathBuf>, DaemonError> {
+    if !root.try_exists()? {
+        return Ok(None);
+    }
+    let mut folders = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        folders.push(entry?.path());
+    }
+    folders.sort();
+    let mut kept = None;
+    for folder in folders.into_iter().rev() {
+        let profile = Profile::open(&folder)?;
+        profile.finish_erasing()?;
+        // One that cannot be read is an error, and not one that is not there.
+        match profile.enrolment()? {
+            Some(_) if kept.is_none() => kept = Some(folder),
+            _ => std::fs::remove_dir_all(&folder)?,
+        }
+    }
+    Ok(kept)
+}
+
+/// Right after this machine entered a room, so that whoever asks next finds a password.
+pub(crate) async fn entered(house: &House) -> Result<(), DaemonError> {
+    let _alone = house.own.alone.lock().await;
+    adopt::begin(house).await?;
+    told::refresh(house)
+}
+
+/// Keeps the group, the rooms and the password in step for as long as murmur runs.
+pub(crate) async fn run(house: Arc<House>) {
+    let mut changes = house.first().hub.fleet.changes.subscribe();
+    loop {
+        changes.borrow_and_update();
+        if let Err(error) = step(&house).await {
+            house.first().hub.problem(&error);
+            sleep(LOOK).await;
+        }
+        let pause = match house.own.has_failed.swap(false, Ordering::Relaxed) {
+            true => SOON,
+            false => LOOK,
+        };
+        tokio::select! {
+            changed = changes.changed() => if changed.is_err() { return },
+            () = sleep(pause.min(house.timing.forgotten)) => {}
+        }
+        sleep(CALM).await;
+    }
+}
+
+async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
+    {
+        let _alone = house.own.alone.lock().await;
+        // `entered` does it afterwards.
+        if !house.is_entering() {
+            adopt::begin(house).await?;
+        }
+        adopt::come_together(house).await;
+        if house.own.group().is_some() {
+            password::believe(house)?;
+            lost::settle(house)?;
+            rooms::note(house)?;
+        }
+        told::refresh(house)?;
+    }
+    rooms::use_tickets(house).await;
+    Ok(())
+}
+
+pub(crate) async fn handle(house: &Arc<House>, ask: LoginAsk) -> Result<Reply, DaemonError> {
+    let reply = match ask {
+        LoginAsk::Find => enter::find(house).await?,
+        LoginAsk::Join {
+            through,
+            machine,
+            password,
+        } => {
+            enter::join(house, through, machine, password).await?;
+            LoginReply::State(info(house))
+        }
+        LoginAsk::Rooms => LoginReply::Rooms {
+            rooms: rooms::list(house)?,
+        },
+        LoginAsk::Enter { rooms, password } => LoginReply::Rooms {
+            rooms: rooms::enter(house, rooms, password).await?,
+        },
+        LoginAsk::Remove { machine, password } => LoginReply::Removed {
+            missed: lost::remove(house, &machine, password).await?,
+        },
+        LoginAsk::Forgot { new } => {
+            lost::forgot(house, new).await?;
+            LoginReply::State(info(house))
+        }
+        LoginAsk::Stop => {
+            lost::stop(house).await?;
+            LoginReply::State(info(house))
+        }
+        // `login` answers them.
+        _ => return Err(murmur_engine::EngineError::Internal.into()),
+    };
+    house.tell_all(&Activity::StatusChanged);
+    Ok(Reply::Login(reply))
+}
+
+/// For another machine of this Human, in a room or in the group.
+pub(crate) async fn answer(
+    hub: &Arc<Hub>,
+    peer: &Peer,
+    ask: PeerOwn,
+    proven: Proven,
+) -> Result<PeerOwnAnswer, DaemonError> {
+    let house = hub.fleet.house().ok_or(DaemonError::NoRoom)?;
+    let group = house.own.group().ok_or(DaemonError::NoRoom)?;
+    let is_group = Arc::ptr_eq(&group, hub);
+    match ask {
+        PeerOwn::TakeIn { password } if !is_group => {
+            adopt::take_in(&house, hub, peer.id, password).await
+        }
+        PeerOwn::Enter { room } if is_group => rooms::let_in(&house, room, proven).await,
+        PeerOwn::EnterLater { room, ticket } if is_group => {
+            rooms::let_in_later(&house, peer.id, room, &ticket).await
+        }
+        PeerOwn::Changed { verifier, key } if is_group => {
+            password::changed(&house, proven, &verifier, key)?;
+            Ok(PeerOwnAnswer::Done)
+        }
+        // On the wrong connection.
+        _ => Err(DaemonError::NoRoom),
+    }
+}
+
+/// A setting of the group that is not shared.
+pub(crate) fn load<T: DeserializeOwned + Default>(
+    engine: &Engine,
+    name: &str,
+) -> Result<T, DaemonError> {
+    Ok(shared::load::<T>(engine, name)?
+        .map(|(_, value)| value)
+        .unwrap_or_default())
+}
+
+pub(crate) fn save<T: Serialize>(
+    engine: &Engine,
+    name: &str,
+    value: &T,
+) -> Result<(), DaemonError> {
+    shared::save_here(engine, name, value)
+}
+
+/// Those that the Human made, and not those they were invited to.
+fn own_rooms(house: &House) -> Vec<Arc<Room>> {
+    let mut rooms = in_rooms(house);
+    rooms.retain(|room| {
+        let is_own = room
+            .hub
+            .with(|active| Ok::<_, DaemonError>(!active.engine.is_foreign_room()));
+        is_own.unwrap_or(false)
+    });
+    rooms
+}
+
+fn in_rooms(house: &House) -> Vec<Arc<Room>> {
+    let mut rooms = house.rooms();
+    rooms.retain(|room| {
+        let hub = &room.hub;
+        hub.is_in_room() && !hub.is_removed() && !hub.is_leaving.load(Ordering::Relaxed)
+    });
+    rooms
+}

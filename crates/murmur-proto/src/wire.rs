@@ -203,6 +203,8 @@ pub enum JoinerMessage {
         id: [u8; 8],
         request: Vec<u8>,
     },
+    /// Whose machine it is, see `HostMessage::Own`.
+    DescribeOwn,
 }
 
 /// Answers to a `JoinerMessage`.
@@ -241,6 +243,12 @@ pub enum HostMessage {
         name: Label,
         founder: MachineId,
         human: HumanId,
+    },
+    /// The group of the Human's machines, for `Join`. A stranger is told only the ID.
+    Own {
+        group: [u8; 16],
+        name: Option<Label>,
+        machines: Vec<Label>,
     },
 }
 

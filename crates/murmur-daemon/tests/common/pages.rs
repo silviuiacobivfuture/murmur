@@ -167,3 +167,9 @@ pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
     tokio::time::sleep(quick().look * 2).await;
     all
 }
+
+pub fn role_facts(status: &Status, name: &str) -> Option<RoleFacts> {
+    let is_it = |machine: &&murmur_proto::MachineInfo| machine.name.as_str() == name;
+    let machine = status.machines.iter().find(is_it)?;
+    machine.facts.clone()?.roles
+}

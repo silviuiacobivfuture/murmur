@@ -10,6 +10,7 @@ use crate::short::without_comments;
 pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/seek/find.js"),
     include_str!("../page/seek/past.js"),
+    include_str!("../page/seek/guide.js"),
     include_str!("../page/seek/start.js"),
 );
 

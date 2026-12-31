@@ -68,7 +68,7 @@ fn one_of(env: &mut Env, mut choices: Vec<Choice>) -> Result<Option<Choice>, Cli
         _ => "\nFound your rooms. Join one, and this machine works with the others in it.",
     });
     let join = |choice: &Choice| {
-        let about = "You need its password.";
+        let about = "You need the password of murmur there.";
         Offer::new(format!("Join {}", room::describe(choice)), about)
     };
     let mut offers: Vec<_> = choices.iter().map(join).collect();
@@ -139,7 +139,7 @@ async fn ways(env: &mut Env, computers: Vec<Computer>) -> Result<Way, CliError> 
     )];
     offers.extend(open.iter().map(|computer| {
         let label = format!("Join the room on {}", computer.name);
-        Offer::new(label, "It answered. You need the password of its room.")
+        Offer::new(label, "It answered. You need the password of murmur there.")
     }));
     offers.push(Offer::new(
         "Join by address",

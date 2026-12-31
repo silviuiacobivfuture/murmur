@@ -124,7 +124,7 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     stage.click("Change its settings");
     stage.click("Allow");
     stage.wait_for("Another machine wants it");
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write("secret of the room");
     stage.click("Allow");
     // Back in the sheet, which looks again.
@@ -150,7 +150,7 @@ fn sessions_of_another_machine_join_the_room() {
     stage.wait_for("It does not show its sessions to your other machines yet.");
     stage.click("Allow it on laptop");
     stage.wait_for("Allow your other machines to work on laptop?");
-    stage.reach("Room password");
+    stage.reach("Murmur password");
     stage.write("secret of the room");
     stage.click("Allow");
     stage.wait_for("Price list");

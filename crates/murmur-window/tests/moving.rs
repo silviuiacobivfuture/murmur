@@ -306,7 +306,7 @@ fn another_machine_can_want_the_password_once_more() {
     let mut state = plain();
     state.refuse = Some(data::failure(
         "control.password_needed",
-        "this needs the room password",
+        "this needs your murmur password",
         "only you know it",
         "enter it",
     ));

@@ -7,13 +7,11 @@ use murmur_proto::{Event, Reply, Request, Secret, Sender, Status};
 
 use crate::common::{Machine, PASSWORD, all_online, items, pair, raw::Raw};
 
-const OTHER: &str = "staple battery horse";
-
 fn create(name: &str, another: bool) -> Request {
     Request::CreateRoom {
         room: name.parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Some(Secret(OTHER.into())),
+        password: Some(Secret(PASSWORD.into())),
         another,
         pin: murmur_proto::FirstPin::None,
     }
@@ -93,7 +91,7 @@ async fn two() -> (Machine, Machine, Machine) {
     c.ask(Request::Join {
         through: office.address,
         machine: "gamma".parse().unwrap(),
-        password: Secret(OTHER.into()),
+        password: Secret(PASSWORD.into()),
         room: Some(office.id),
         another: false,
     })
@@ -161,7 +159,8 @@ async fn another_room_has_to_be_asked_for_by_a_new_name() {
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
-    assert_eq!(a.code(weak).await, "pair.password_too_short");
+    // The murmur password is there already, and this is another one.
+    assert_eq!(a.code(weak).await, "pair.rejected");
     // Nothing is left of it.
     assert_eq!(names(&a.status().await), ["home"]);
     let folder = a.folder.path().join("data/sessions");

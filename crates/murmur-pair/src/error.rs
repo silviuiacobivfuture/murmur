@@ -23,10 +23,10 @@ pub enum PairError {
 impl fmt::Display for PairError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::PasswordTooShort { .. } => "the room password is too short",
+            Self::PasswordTooShort { .. } => "the password is too short",
             Self::PinTooShort { .. } => "the PIN is too short",
             Self::WrongPin => "the PIN is not correct",
-            Self::Rejected => "the room password was not accepted",
+            Self::Rejected => "the password was not accepted",
             Self::Malformed => "the other machine sent an invalid pairing message",
             Self::Throttled { .. } => "too many failed attempts",
             Self::Internal => "pairing failed unexpectedly",
@@ -55,7 +55,7 @@ impl Diagnostic for PairError {
                 format!("it must have at least {minimum} characters")
             }
             Self::WrongPin => "it does not match the PIN set for this room".into(),
-            Self::Rejected => "the password does not match this room".into(),
+            Self::Rejected => "it is not the murmur password of this room's machines".into(),
             Self::Malformed => "the machines may be running incompatible versions".into(),
             Self::Throttled { retry_after_secs } => {
                 format!("new attempts are blocked for {retry_after_secs} seconds")
@@ -68,8 +68,8 @@ impl Diagnostic for PairError {
         match self {
             Self::PasswordTooShort { .. } => "use several unrelated words",
             Self::Rejected => {
-                "try again; if it is forgotten, run `murmur room password` \
-                 on a machine that is already in the room"
+                "try again; if it is forgotten, run `murmur password forgot` \
+                 on a machine that has it"
             }
             Self::PinTooShort { .. } => "choose a longer one",
             Self::WrongPin => "try again; if it is forgotten, run `murmur pin reset`",

@@ -179,7 +179,7 @@ impl fmt::Display for CliError {
             Self::PinNotSet => f.write_str("this room has no PIN"),
             Self::PinNeedsTerminal => f.write_str("the PIN can only be typed on a terminal"),
             Self::PasswordNeedsTerminal => {
-                f.write_str("the room password can only be typed on a terminal here")
+                f.write_str("the murmur password can only be typed on a terminal here")
             }
             Self::NothingToSend => f.write_str("there is nothing to send"),
             Self::UnnamedAgent => f.write_str("the sending agent is not named"),
@@ -307,7 +307,7 @@ impl Diagnostic for CliError {
                 "a PIN given by a script, by an agent or in a file would protect nothing"
             }
             Self::PasswordNeedsTerminal => {
-                "this change is only for the Human, and an agent could use any other way"
+                "this is only for the Human, and an agent runs commands too"
             }
             Self::NothingToSend => "there is no text and no file",
             Self::UnnamedAgent => {
@@ -346,12 +346,15 @@ impl Diagnostic for CliError {
             Self::Declined => "run it again and answer yes, or add --yes",
             Self::Interrupted => "run the command again; it is safe to repeat",
             Self::PasswordMismatch => "run the command again and type the same password twice",
-            Self::PasswordMissing => "enter the room password, or pipe it to --password-stdin",
+            Self::PasswordMissing => "enter your murmur password, or pipe it to --password-stdin",
             Self::PinMismatch => "run the command again and type the same PIN twice",
             Self::PinAlreadySet => "run `murmur pin change`",
             Self::PinNotSet => "run `murmur pin set`",
-            Self::PinNeedsTerminal | Self::PasswordNeedsTerminal => {
+            Self::PinNeedsTerminal => {
                 "run the command yourself in a terminal, outside Claude Code and without --json"
+            }
+            Self::PasswordNeedsTerminal => {
+                "run it yourself in a terminal; a script adds --password-stdin and pipes it in"
             }
             Self::NothingToSend => "add a text, pipe one in, or add --file <path>",
             Self::UnnamedAgent => "add --as <name> with this agent's murmur name",

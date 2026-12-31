@@ -37,7 +37,8 @@ async fn a_forged_pin_and_password_do_not_shut_the_human_out() {
         password: secret(password),
         new: Some(secret(PIN)),
     };
-    assert_eq!(b.code(reset(THEIR_WORDS)).await, "proof.wrong_password");
+    // The password is not kept in the room any more, so replacing it there does nothing.
+    assert_eq!(b.code(reset(THEIR_WORDS)).await, "pair.rejected");
     b.ask(reset(PASSWORD)).await.unwrap();
     b.unlocked(PIN).await;
 
@@ -45,7 +46,7 @@ async fn a_forged_pin_and_password_do_not_shut_the_human_out() {
     let mut human = b.client().await;
     assert_eq!(code(&mut human, unlock(PIN)).await, "pin.wrong");
     assert_eq!(code(&mut human, unlock(THEIR_WORDS)).await, "pin.wrong");
-    assert_eq!(code(&mut human, remove("alpha")).await, "control.locked");
+    assert_eq!(code(&mut human, remove("alpha")).await, "login.password");
     human.request(&unlock(PASSWORD)).await.unwrap();
     // It is no PIN, so it opens nothing.
     assert_eq!(code(&mut human, allow(None)).await, "control.locked");
@@ -53,10 +54,7 @@ async fn a_forged_pin_and_password_do_not_shut_the_human_out() {
         password: secret("a new and long one"),
         current: Some(secret(current)),
     };
-    assert_eq!(
-        code(&mut human, change(THEIR_WORDS)).await,
-        "proof.wrong_password"
-    );
+    assert_eq!(code(&mut human, change(THEIR_WORDS)).await, "pair.rejected");
     human.request(&remove("alpha")).await.unwrap();
     b.until("alpha is gone", |status| status.machines.len() == 1)
         .await;

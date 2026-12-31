@@ -69,7 +69,7 @@ too, before you switch it.
 
 ## The password
 
-Each change on this page needs the password of the room, every time. murmur accepts it only from
+Each change on this page needs your murmur password, every time. murmur accepts it only from
 you: in a terminal, in the settings of the window, or on the page. It does not accept the
 password as an option, through a pipe or inside Claude Code. Thus agents cannot change nets with
 murmur.

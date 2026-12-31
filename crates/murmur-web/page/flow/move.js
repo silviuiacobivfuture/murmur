@@ -76,16 +76,17 @@ function liftTask() {
   hideTip();
   document.body.classList.add('is-dragging');
   document.body.append(h('div', { id: 'task-ghost' }, icon('CHECK_SQUARE', 18, 'own'), word(`${lifted.task.key} ${oneLine(lifted.task.title, 40)}`, 'medium')));
+  placeTask();
+  say(`${lifted.task.key} is lifted. Drop it on another stage. Escape puts it back.`);
+}
+
+// Each time, since the page may have been drawn anew in between.
+function placeTask() {
   for (const box of document.querySelectorAll('[data-stage]')) {
     const move = lifted.moves.find(([stage]) => stage === box.dataset.stage);
     box.classList.toggle('can-drop', Boolean(move && !move[2]));
     box.classList.toggle('no-drop', !(move && !move[2]) && box.dataset.stage !== lifted.task.state);
   }
-  placeTask();
-  say(`${lifted.task.key} is lifted. Drop it on another stage. Escape puts it back.`);
-}
-
-function placeTask() {
   const ghost = document.getElementById('task-ghost');
   if (ghost) ghost.style.transform = `translate(${Math.min((lifted.nx ?? lifted.x) + 10, innerWidth - ghost.offsetWidth - 8)}px, ${(lifted.ny ?? lifted.y) + (lifted.isTouch ? -56 : 12)}px)`;
 }

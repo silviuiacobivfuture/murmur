@@ -191,7 +191,7 @@ impl Permit {
         let blocked = blocked.or(self.parts.is_empty().then_some("Choose at least one part"));
         let blocked = blocked.or(is_done.then_some("All of this is allowed already"));
         let missing = asks && self.password.is_empty();
-        let blocked = blocked.or(missing.then_some("Enter the room password first"));
+        let blocked = blocked.or(missing.then_some("Enter your murmur password first"));
         ui.add_space(4.0);
         let mut next = Next::Stay;
         let mut yes = false;
@@ -234,7 +234,7 @@ impl Permit {
                 .any(|(name, is_this)| !is_this && machines.contains(name) && !self.is_known(name));
         let mut entered = false;
         if asks {
-            let field = Field::new(("pin", "password"), "Room password").secret();
+            let field = Field::new(("pin", "password"), "Murmur password").secret();
             let field = field.show(ui, &mut self.password);
             if self.needs_password {
                 focus_once(&mut self.focused, &field);
