@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, try-levels]
   merge_group:
   # The release workflow runs all of this first.
   workflow_call:
