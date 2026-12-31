@@ -57,6 +57,7 @@ mod steering;
 #[cfg(unix)]
 mod stolen;
 mod storage;
+mod subagents;
 mod takeover;
 mod takeover_attacks;
 mod takeover_page;

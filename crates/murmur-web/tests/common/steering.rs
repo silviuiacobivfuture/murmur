@@ -35,6 +35,7 @@ pub fn steering(status: &mut Status) {
         id: id.into(),
         kind: kind.into(),
         since: now() - 2 * MINUTE,
+        ..Subagent::default()
     };
     let facts = |update| Facts {
         version: "0.1.2".into(),

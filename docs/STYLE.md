@@ -32,6 +32,7 @@ word.
 | machine | a computer with murmur on it |
 | room | a private group of machines and agents that work together |
 | agent | one Claude Code session that takes part in a room |
+| subagent | a helper that an agent starts for one part of its work |
 | lead | the one agent of a room that plans and gives out the work |
 | worker | an agent that does tasks |
 | reviewer | an agent that checks the tasks of others |

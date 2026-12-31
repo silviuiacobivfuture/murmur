@@ -50,6 +50,7 @@ mod shared;
 mod slots;
 mod start;
 mod status;
+mod subagents;
 mod takeover;
 mod tasks;
 mod timing;

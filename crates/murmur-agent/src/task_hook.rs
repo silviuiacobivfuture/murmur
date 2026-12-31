@@ -104,7 +104,7 @@ async fn open_task(input: &Input, context: &Context) -> Result<Option<String>, A
     .await
 }
 
-fn hold_back(reason: &str) -> Output {
+pub(crate) fn hold_back(reason: &str) -> Output {
     let output = json!({ "decision": "block", "reason": reason });
     Output {
         stdout: format!("{output}\n"),

@@ -161,13 +161,14 @@ pub fn members(engine: &Engine, group: &str) -> Vec<String> {
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
     use Event::{
         ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Later, Message,
-        Progress, Reason, Task,
+        Progress, Reason, Task, ToSubagent,
     };
     let key = key(seed);
     let body = encode(event).unwrap();
     let passing = matches!(
         event,
         Message(_)
+            | ToSubagent { .. }
             | Progress { .. }
             | Decision { .. }
             | Reason { .. }

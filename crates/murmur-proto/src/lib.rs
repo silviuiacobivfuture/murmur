@@ -34,6 +34,7 @@ mod route;
 mod rules;
 mod scope;
 mod storage;
+mod subagents;
 mod talk;
 mod task;
 mod template;
@@ -67,7 +68,7 @@ pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
 };
-pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
+pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use flow::{
     Check, FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowCheck, FlowRules, FlowStage, FlowTask, ForYou,
     MAX_FLOW_TASKS, Preset, ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
@@ -111,6 +112,10 @@ pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use subagents::{
+    EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
+    SubagentEnd,
+};
 pub use talk::{RemovedTalk, Talk};
 pub use task::{
     MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, Mark, NamedAct, REVIEW_ROUNDS,

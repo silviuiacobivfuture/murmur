@@ -1,6 +1,7 @@
 //! The command line. To add a command: add a variant to `Command`, a function
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
+mod aside;
 mod groups;
 mod machines;
 mod plane;
@@ -13,6 +14,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+pub use aside::*;
 pub use groups::*;
 pub use machines::*;
 pub use plane::*;
@@ -320,6 +322,8 @@ pub struct Send {
     /// With --as: why the message is needed, shown to whoever approves it
     #[arg(long, value_name = "TEXT", requires = "sender")]
     pub why: Option<String>,
+    #[command(flatten)]
+    pub aside: Aside,
 }
 
 #[derive(Debug, Args)]

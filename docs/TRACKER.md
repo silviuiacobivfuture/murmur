@@ -220,6 +220,7 @@ Asked on 2026-12-26.
 | 184 | Machines tell all about themselves: what they are, how busy they are, and what fills their disks, with warnings | In progress | For the version after 0.6.0. Asked for on 2026-12-31. The daemon, the page's `/api/about` and the terminal have it: `murmur machines show`, `disk` and `warnings`. The screens with gauges and charts are missing. Not yet tried on a real Mac or Windows machine. It deletes nothing; a clean-up is only proposed |
 | 189 | See the way of work of each Plane project: stages, whose turn it is, what waits for the Human, and what is stuck | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The facts and `murmur tasks flow` are there. The picture in the window and on the page is missing |
 | 190 | A more mature way of work | In progress | Asked for on 2026-12-31. For the version after 0.6.0. The facts name the checks that are on. New checks, goals and the setting for each project are missing |
+| 173 | See what each subagent does, and write directly to one of them | In progress | For the version after 0.6.0. Terminal, history and delivery are done, and tried with a real Claude. The window and the page do not have it yet |
 
 ## Waiting for a look on real machines
 

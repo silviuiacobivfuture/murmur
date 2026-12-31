@@ -110,7 +110,7 @@ fn entry(query: &str) -> Option<(EntryId, Timestamp)> {
 
 fn shorten(mut item: Item) -> Shown {
     let text = match &mut item.event {
-        Event::Message(message) => &mut message.text,
+        Event::Message(message) | Event::ToSubagent { message, .. } => &mut message.text,
         Event::Answer(answer) => &mut answer.text,
         Event::Question(question) => &mut question.text,
         Event::ClipText(text) => text,

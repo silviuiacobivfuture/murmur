@@ -3,8 +3,7 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk,
-    RouteAsk, Sender, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk, SubagentAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -174,6 +173,7 @@ impl Request {
             Self::Defaults(ask) => ask.rule(),
             Self::Route(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
+            Self::Subagents(ask) => ask.rule(),
         }
     }
 }
@@ -259,6 +259,12 @@ impl AppAsk {
     fn rule(&self) -> Rule {
         match self {
             Self::Set { .. } => PIN,
+impl SubagentAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // As a message of the Human to the agent.
+            Self::Tell { .. } => PIN.waits(),
+            Self::Take { .. } | Self::Stop { .. } => OPEN,
         }
     }
 }

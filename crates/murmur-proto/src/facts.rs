@@ -6,7 +6,7 @@ use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{EntryId, Failure, Release, RoleFacts, TaskId, Tools, TurnEnd, Warning};
+use crate::{EndedSubagent, EntryId, Failure, Release, RoleFacts, Subagent, TaskId, Tools, TurnEnd, Warning};
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
 /// the enums in them. A part that cannot be read is no news about that part only.
@@ -56,6 +56,12 @@ pub struct Facts {
         deserialize_with = "readable_items"
     )]
     pub warnings: Vec<Warning>,
+    /// Subagents that ended a short time ago, newest last.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "readable_values"
+    )]
+    pub ended_subagents: BTreeMap<Label, Vec<EndedSubagent>>,
 }
 
 /// Nothing instead of what this version cannot read.
@@ -111,16 +117,6 @@ pub enum Update {
     Failed(Failure),
 }
 
-/// An agent that a Claude instance started for a part of its work.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subagent {
-    pub id: String,
-    /// Such as "Explore".
-    pub kind: String,
-    /// In Unix milliseconds.
-    pub since: u64,
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -146,6 +142,9 @@ mod tests {
                 {"task":{"elsewhere":1},"agent":"api"},
                 {"task":{"plane":{"project":"p","item":"i"}},"agent":"web"}],
             "tools":{"claude":"on_the_moon"},
+            "ended_subagents":{
+                "api":[{"id":"s1","kind":"Explore","since":1,"at":2,"how":"eaten"}],
+                "web":[{"id":"s2","kind":"Explore","since":1,"at":2,"how":"done"}]},
             "weather":"rain"}"#;
         let facts: Facts = serde_json::from_str(said).unwrap();
         assert_eq!(facts.version, "9.0.0");
@@ -166,5 +165,7 @@ mod tests {
         let chosen: Vec<_> = facts.chosen.iter().map(|one| one.agent.as_str()).collect();
         assert_eq!(chosen, ["web"]);
         assert_eq!(facts.tools, None);
+        let ended: Vec<_> = facts.ended_subagents.values().flatten().collect();
+        assert_eq!((ended.len(), ended[0].id.as_str()), (1, "s2"));
     }
 }

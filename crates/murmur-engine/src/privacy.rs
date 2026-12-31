@@ -97,7 +97,7 @@ impl Engine {
             }
         };
         match event {
-            Event::Message(message) => shown_if(same(&message.machine)),
+            Event::Message(message) | Event::ToSubagent { message, .. } => shown_if(same(&message.machine)),
             Event::Reason { message, .. }
             | Event::Progress { message, .. }
             | Event::Decision { message, .. } => self.sight_of_message(*message, reader),

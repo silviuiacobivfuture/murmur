@@ -16,9 +16,10 @@ pub(crate) struct Input {
     pub(crate) cwd: String,
     pub(super) reason: String,
     pub(crate) prompt: String,
-    pub(super) last_assistant_message: Option<String>,
-    pub(super) agent_id: String,
-    pub(super) agent_type: String,
+    pub(crate) last_assistant_message: Option<String>,
+    /// Only in a subagent.
+    pub(crate) agent_id: String,
+    pub(crate) agent_type: String,
     pub(crate) tool_name: String,
     pub(crate) tool_input: Value,
     pub(crate) tool_response: Value,

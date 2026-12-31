@@ -53,7 +53,7 @@ impl Engine {
         if !self.has_other_version(machine) {
             return 0;
         }
-        let messages = self.messages.open().filter(|(id, message, state)| {
+        let messages = self.messages.all_open().filter(|(id, message, state)| {
             *state == Delivery::Queued
                 && (message.machine == machine
                     || (id.author == machine && message.machine == self.id()))

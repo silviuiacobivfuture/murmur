@@ -6,9 +6,7 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure,
-    FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
-    RouteAsk, Scope, Secret, Sender, TaskAsk, TurnEnd, UpdateAsk, WorkAsk,
+    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure, FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, TaskAsk, TurnEnd, UpdateAsk, WorkAsk, SubagentAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -397,4 +395,5 @@ pub enum Request {
     Route(RouteAsk),
     Machine(MachineAsk),
     App(AppAsk),
+    Subagents(SubagentAsk),
 }

@@ -30,7 +30,7 @@ use crate::{
     profile::Profile,
     route,
     serve::Config,
-    start, takeover, tasks, trust, upkeep, web,
+    start, takeover, tasks, trust, upkeep, web, work,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -138,6 +138,7 @@ impl House {
         house.spawn(guide::run(house.clone()));
         house.spawn(plane::run(house.clone()));
         house.spawn(machine::run(house.clone()));
+        house.spawn(work::follow(house.clone()));
         Ok(house)
     }
 
@@ -390,6 +391,7 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::OpenDialog { claude_session, .. }
         | Request::DialogDone { claude_session, .. }
         | Request::Transcript { claude_session, .. } => Some(claude_session),
+        Request::Subagents(ask) => ask.claude_session(),
         _ => None,
     }
 }

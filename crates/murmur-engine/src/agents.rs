@@ -8,7 +8,7 @@ use std::{
 };
 
 use murmur_core::{Label, Policy};
-use murmur_proto::{AgentInfo, AgentStatus, EntryId, Subagent};
+use murmur_proto::{AgentInfo, AgentStatus, EndedSubagent, EntryId, Subagent};
 use serde::{Deserialize, Serialize};
 
 use self::naming::usable;
@@ -68,8 +68,12 @@ pub(crate) struct Agent {
     /// Two hooks report the end of a turn, and its answer counts once.
     #[serde(skip)]
     pub(crate) answered: bool,
-    #[serde(skip)]
+    /// Kept, so that what waits for one still reaches it after the daemon was
+    /// started again.
+    #[serde(default)]
     pub(crate) subagents: Vec<Subagent>,
+    #[serde(skip)]
+    pub(crate) ended: Vec<EndedSubagent>,
 }
 
 fn offline() -> AgentStatus {
@@ -81,9 +85,6 @@ impl Agent {
         if self.status != status {
             self.status = status;
             self.since = now;
-            if status == AgentStatus::Offline {
-                self.subagents.clear();
-            }
         }
     }
 
@@ -177,6 +178,7 @@ impl Agents {
                 task: None,
                 answered: false,
                 subagents: Vec::new(),
+                ended: Vec::new(),
             };
             self.by_session.insert(session.to_owned(), agent);
         }
@@ -205,6 +207,7 @@ impl Agents {
                 agent.task = before.task;
                 agent.answered = before.answered;
                 agent.subagents.clone_from(&before.subagents);
+                agent.ended.clone_from(&before.ended);
             }
         }
     }

@@ -25,6 +25,16 @@ fn message(seed: u8) -> Event {
     })
 }
 
+fn to_subagent(seed: u8) -> Event {
+    let Event::Message(message) = message(seed) else {
+        panic!("no message");
+    };
+    Event::ToSubagent {
+        message,
+        subagent: Packed::raw("{}".into()),
+    }
+}
+
 fn later(event: &Event) -> Event {
     Event::Later {
         since: "0.4.0".into(),
@@ -136,6 +146,8 @@ fn kinds() -> Vec<(Event, bool, bool)> {
             true,
             false,
         ),
+        (to_subagent(3), false, false),
+        (to_subagent(2), false, true),
         // What waits for a machine is seen by whoever may see it then.
         (later(&message(3)), false, false),
         (later(&message(2)), false, true),

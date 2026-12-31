@@ -64,7 +64,26 @@ An agent is `offline` when its Claude is closed. This is also so if somebody kil
 closed its terminal. You see this after a few seconds. The agent keeps its name and its
 messages. On Windows, this needs Claude Code 2.1.214 or newer.
 
-While subagents of an agent run, murmur lists them with it.
+## Subagents
+
+An agent can start *subagents*. Each one does a part of the work, and gives its result to the
+agent. Below the list of agents, `murmur agents` shows the subagents of each:
+
+```
+Subagents of api@desk
+KIND     ID        STATE      FOR  TASK                 NOW
+Explore  a3f09b1c  ● working  4m   Find the login code  Read: session.rs
+Plan     a77c02de  ✓ done     9m   Plan the new table   The plan has three steps…
+```
+
+- **TASK** is what the agent called the work.
+- **NOW** is the last tool that the subagent used. murmur does not show commands here, because
+  they can hold passwords.
+- If a subagent ended, you see how it ended, and the start of its last words. It leaves the
+  list after 30 minutes.
+- Only your own machines get this. Other people in the room do not see it.
+
+You can write to a subagent while it works. See `murmur docs messages`.
 
 ## What others see
 

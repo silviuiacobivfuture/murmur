@@ -22,6 +22,7 @@ mod room_text;
 mod room_tools;
 mod shown;
 mod skill;
+mod subagent;
 mod task_hook;
 mod task_tools;
 mod template_tools;

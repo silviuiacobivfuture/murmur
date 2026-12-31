@@ -345,22 +345,13 @@ fn room_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 48] = [
+    const CHANGES: &[&str] = &[
         "decide", "policy", "machine", "dismiss", "send", "share", "upload", "discard", "unlock",
         "lock", "pin", "remove", "pairing", "revoke", "page", "limits", "space", "nets", "lead",
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
-<<<<<<< ours
-        "accept", "dialog", "read", "work", "block", "wait", "claude", "start", "allow", "role",
-        "answer", "cancel", "order", "passes", "create", "join", "find", "leave", "password",
-        "key",
-||||||| base
-        "accept", "dialog", "read", "work", "block", "wait", "claude", "start", "allow", "role",
-        "answer", "cancel", "order", "passes", "create", "join", "find", "leave", "password",
-=======
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "role", "answer", "cancel", "order", "passes", "create", "join", "find", "leave",
-        "password",
->>>>>>> theirs
+        "password", "key",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

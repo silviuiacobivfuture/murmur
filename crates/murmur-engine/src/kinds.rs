@@ -39,6 +39,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::UpdateAnswered { .. }
         | Event::AgentNamed { .. } => true,
         Event::Message(_)
+        | Event::ToSubagent { .. }
         | Event::Progress { .. }
         | Event::Decision { .. }
         | Event::ClipText(_)

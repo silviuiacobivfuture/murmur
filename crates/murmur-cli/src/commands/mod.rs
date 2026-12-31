@@ -39,6 +39,7 @@ mod service;
 mod setup;
 mod status;
 mod storage;
+mod subagents;
 mod tasks;
 mod templates;
 mod versions;

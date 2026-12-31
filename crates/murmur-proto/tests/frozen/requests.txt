@@ -161,3 +161,7 @@
 {"request":"task","ask":"flow","project":"SHOP"}
 {"request":"task","ask":"flow","project":null}
 {"request":"app","ask":"set","enabled":true}
+{"request":"subagents","ask":"tell","agent":{"agent":"api","machine":"desk"},"subagent":"s1","text":"t","through":true}
+{"request":"subagents","ask":"take","claude_session":"claude-1","id":"s1","kind":"Explore"}
+{"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":false}
+{"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":true,"failed":true}
