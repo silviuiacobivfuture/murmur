@@ -3,12 +3,14 @@
 
 use std::{
     io,
+    os::windows::io::AsHandle,
     path::{Path, PathBuf},
     pin::Pin,
     task::{Context, Poll},
     time::{Duration, Instant},
 };
 
+use interprocess::os::windows::named_pipe::{PipeStream, pipe_mode::Bytes};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf},
     net::windows::named_pipe::{ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions},
@@ -96,6 +98,19 @@ pub async fn connect(path: &Path) -> Result<Stream, ClientError> {
         Err(error) if error.raw_os_error() == Some(NOT_FOUND) => Err(ClientError::NotRunning),
         Err(error) => Err(ClientError::Io(error.to_string())),
     }
+}
+
+/// The process of a client.
+pub fn process_of(stream: &Stream) -> Option<u32> {
+    let Stream::Server(pipe) = stream else {
+        return None;
+    };
+    let pipe = pipe.as_handle().try_clone_to_owned().ok()?;
+    let pipe = PipeStream::<Bytes, Bytes>::try_from(pipe).ok()?;
+    let process = pipe.client_process_id().ok();
+    // Else it would wait until the client has read all, in a thread of its own.
+    pipe.evade_limbo();
+    process
 }
 
 pub struct Listener {
@@ -187,6 +202,21 @@ mod tests {
         leaves.await.unwrap();
         let _client = connect(&path).await.unwrap();
         second.accept().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_process_of_a_client_is_known_and_the_connection_stays() {
+        let path = name("process");
+        let mut listener = Listener::bind(&path).await.unwrap();
+        let mut client = connect(&path).await.unwrap();
+        let mut served = listener.accept().await.unwrap();
+        assert_eq!(process_of(&served), Some(std::process::id()));
+        client.write_all(b"x").await.unwrap();
+        let mut heard = [0];
+        served.read_exact(&mut heard).await.unwrap();
+        served.write_all(b"y").await.unwrap();
+        client.read_exact(&mut heard).await.unwrap();
+        assert_eq!(heard, *b"y");
     }
 
     #[tokio::test(flavor = "multi_thread")]

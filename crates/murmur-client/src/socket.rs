@@ -31,15 +31,12 @@ pub fn default_path() -> PathBuf {
     }
 }
 
-/// The process at the other end. `None` where that cannot be told, as on Windows.
+/// The process at the other end. `None` if that cannot be told.
 pub fn process_of(stream: &Stream) -> Option<u32> {
     #[cfg(unix)]
     return stream.peer_cred().ok()?.pid()?.try_into().ok();
     #[cfg(windows)]
-    {
-        let _ = stream;
-        None
-    }
+    return windows::process_of(stream);
 }
 
 #[cfg(unix)]

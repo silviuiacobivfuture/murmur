@@ -38,7 +38,7 @@ Without a login, everything goes on: your agents work, messages arrive, and ques
 
 On Windows, murmur cannot see safely in which terminal a command runs. Thus each command there that
 needs you asks for the password or the PIN. The window asks once each time that you open it from a
-terminal.
+terminal. murmur also refuses a Claude on Windows, and the programs that it started.
 
 ## Agents cannot log in
 

@@ -7,7 +7,8 @@
 //! program of the same user that types into another terminal, or that debugs it.
 //!
 //! On Windows a program can name any other one as its parent, and there are no sessions.
-//! So there no client is ever in a terminal, and each one shows a secret itself.
+//! So there no client is ever in a terminal, and each one shows a secret itself. The chain
+//! only serves to refuse those below a Claude.
 
 use std::thread::JoinHandle;
 
@@ -76,7 +77,10 @@ impl Caller {
             Began::At(started) => started,
             Began::Asked(answer) => answer.join().ok().flatten(),
         };
-        judge((self.pid, started), claudes, look)
+        match judge((self.pid, started), claudes, look) {
+            Place::Terminal(_) if cfg!(windows) => Place::Nowhere,
+            place => place,
+        }
     }
 }
 
@@ -203,9 +207,27 @@ fn look(pid: u32) -> Option<Process> {
     })
 }
 
+/// Neither the arguments nor the environment of others can be read there without unsafe
+/// calls. A Claude below `node` is known by the notes of its hooks.
 #[cfg(windows)]
-fn look(_: u32) -> Option<Process> {
-    None
+fn look(pid: u32) -> Option<Process> {
+    use winsafe::{HPROCESS, co};
+
+    let started = instances::started(pid)?;
+    let (parent, name) = instances::listed(pid)?;
+    let access = co::PROCESS::QUERY_LIMITED_INFORMATION;
+    let path = HPROCESS::OpenProcess(access, false, pid)
+        .and_then(|process| process.QueryFullProcessImageName(co::PROCESS_NAME::WIN32))
+        .unwrap_or_default();
+    // The number of a parent that ended can belong to a later one.
+    let is_older = instances::began(parent) <= instances::began(pid);
+    (instances::started(pid)? == started).then_some(Process {
+        parent: if is_older { parent } else { 0 },
+        leader: 0,
+        started,
+        names: vec![name, path, String::new()],
+        has_claudes_mark: false,
+    })
 }
 
 #[cfg(test)]
@@ -330,6 +352,22 @@ mod tests {
         assert_eq!(place(Some("at 7")), Place::Nowhere);
         // The system did not say when the client began.
         assert_eq!(place(None), Place::Nowhere);
+    }
+
+    /// With the list of processes of the system that this runs on.
+    #[test]
+    fn what_a_claude_started_is_an_agent() {
+        // Waits for what it is told.
+        let mut child = std::process::Command::new(match cfg!(windows) {
+            true => "more",
+            false => "cat",
+        });
+        let pipe = std::process::Stdio::piped;
+        let mut child = child.stdin(pipe()).stdout(pipe()).spawn().unwrap();
+        let place = Caller::new(child.id()).place(&[std::process::id()]);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(place, Place::Agent);
     }
 
     #[test]

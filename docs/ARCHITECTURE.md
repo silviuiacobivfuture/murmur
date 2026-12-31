@@ -128,7 +128,7 @@ password changes, so 0.6 joins them, and going back loses no room and no message
 |---|---|---|
 | Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. The daemon reads the start of the client when it connects, and compares it before it trusts the place. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
 | macOS | The same with `/bin/ps`. The environment is not looked at | The same |
-| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
+| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself, and nothing is kept. The client of the pipe and its parents, from the list of processes, only serve to refuse an agent. A parent that began after its child is another one | That an agent which named another parent does not know the password |
 
 - A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
   The daemon writes it into the group with a mark of that start (`login/boot.rs`). Windows
