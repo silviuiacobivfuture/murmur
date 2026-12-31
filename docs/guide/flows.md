@@ -906,6 +906,22 @@ The first command is necessary only once for each machine. It asks for the PIN a
 of the room. If your own SSH setup works, you do not
 need it.
 
+### Change a machine without going to it
+
+I want to change and repair my computer at home from my laptop, so that I do not have to be there.
+
+```
+murmur machines allow-control on --on desk
+murmur config --on desk
+murmur config set notifications off --on desk
+murmur hotkeys install --on desk
+murmur doctor --on desk
+```
+
+The first command is necessary only once for each machine. It asks for the PIN and for the password
+of the room. If the machine is off, small changes wait: `murmur machines waiting`. Details:
+`murmur docs afar`.
+
 ### Let an agent run one command on another machine
 
 I want an agent to look at a full disk on my server, but only with my yes.

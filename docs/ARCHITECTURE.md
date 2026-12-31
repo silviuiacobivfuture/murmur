@@ -938,6 +938,61 @@ Nothing of it is in the log or in `Status`.
   `murmur claude` therefore runs Claude Code itself, waits for the daemon, and
   starts it again with the same options and `--resume`.
 
+## One machine set from another
+
+The Human sees and sets each of their machines from all the others and from the page. There is one
+way for this, and not one for each setting: `Request::Control`, `Area::Control`, `control/`.
+
+- **The request.** `ControlAsk::Do` has a machine and a request that this machine could also carry
+  out for itself. `Request::control()` lists the few that another machine may ask for, and says how
+  each is treated. All others are refused, so a new request is closed until somebody adds it there.
+- **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
+  same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
+  its own `requests::handle`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+
+| Kind | What | What the Human shows | If the machine is away |
+|---|---|---|---|
+| Reads | Settings, storage, nets, checks | The PIN at the asking machine | Refused |
+| CanWait | Notifications, cursor badge, limits, router, version check, fast sending | The PIN | Waits |
+| Now | Hotkeys, terminal, page on, defaults, new room, new name of a room | The PIN | Refused |
+| Cuts | Leave, page off, restart, repair | The PIN, after a warning | Refused |
+| Tries | Another network | The PIN, after a warning | Refused |
+
+`ControlAsk::Bring` brings a machine into another room. The asking machine checks the password of that
+room, makes an invitation for one use, and sends it with the verifier. So the room counts the machine as
+one where the password was proven.
+
+**Secrets.** `Request::take_secrets` takes them out before a request travels. A new default password or
+PIN, and those of a new room, go as a verifier or a hash. The password of a net change is dropped, since
+the proof replaces it. To replace a default that is set needs a proof of the password of the room.
+
+**Other rooms.** The PIN of the shared room says nothing about a room with another PIN. So that room must
+have its own yes on the machine.
+
+**A network is only tried.** The machine writes to `trial.json` where it came from, answers, and then
+switches. The asking machine sends `Keep` as soon as it reaches it again. `Keep` counts only after the
+switch and only from the machine that asked. After 120 seconds without it, the machine goes back, also
+if it restarted in between.
+
+**What waits** is in `later.json` on the asking machine, for up to 7 days, at most 50 changes. A newer
+change of the same setting replaces the older one. The PIN is only in memory, for 24 hours. After a
+restart the change waits until the Human asks again.
+
+**The program.** Hotkeys, the cursor badge, the terminal, `doctor` and a restart belong to the program
+and not to the daemon. The daemon starts `murmur local`, which reads one `LocalAsk` and answers with one
+line. A restart runs outside the service, 2 seconds after the answer.
+
+| Threat | What happens |
+|---|---|
+| A program on the asking machine | It has no PIN, and its own connection is locked |
+| A stolen machine, also with a new PIN or password | The yes pauses, or there is none. Wrong PINs are counted there |
+| An old exchange sent again, or a proof for another request | The proof is bound to the connection and to the hash of the request |
+| A machine of another Human | Refused before any counter, always with the same answer |
+
+What stays open: a hash of a short PIN can be guessed by the machine that gets it. That machine is one
+of the Human's own, and keeps the same hash in any case.
+
 ## Reconciliation
 
 - Each machine writes its own append-only log with a gapless sequence number.
