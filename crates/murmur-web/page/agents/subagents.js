@@ -124,7 +124,8 @@ function writeTo(who, { id }, isOver) {
   return h('div', { key: 'write', class: 'well composer' },
     isOver && h('p', { class: 'small soft' }, `It is finished. Only ${shortOf(who)} can still reach it, and passes this on.`),
     h('textarea', {
-      id: 'subagent-text', rows: 1, value: text, placeholder: isOver ? `Send through ${shortOf(who)}` : 'Write to this subagent', 'aria-label': 'Write to this subagent',
+      // On a phone it has no button for files at its left.
+      id: 'subagent-text', css: { 'grid-column': '1 / 3' }, rows: 1, value: text, placeholder: isOver ? `Send through ${shortOf(who)}` : 'Write to this subagent', 'aria-label': 'Write to this subagent',
       oninput: (event) => {
         drafts.set(key, event.target.value);
         draw();
@@ -135,6 +136,6 @@ function writeTo(who, { id }, isOver) {
         send();
       },
     }),
-    h('div', { class: 'line actions' }, h('span', { class: `small grow ${cost > MAX_SUBAGENT ? 'bad' : 'soft'}` }, cost > MAX_SUBAGENT * 0.8 ? `${cost} of ${MAX_SUBAGENT} bytes` : isOver ? '' : 'It gets this at its next tool use'),
+    h('div', { class: 'line actions' }, h('span', { class: `small grow ${cost > MAX_SUBAGENT ? 'bad' : 'soft'}`, css: { 'grid-column': '1 / -1' } }, cost > MAX_SUBAGENT * 0.8 ? `${cost} of ${MAX_SUBAGENT} bytes` : isOver ? '' : 'It gets this at its next tool use'),
       button(isSending ? 'Sending' : 'Send', send, { icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, blocked: reason })));
 }
