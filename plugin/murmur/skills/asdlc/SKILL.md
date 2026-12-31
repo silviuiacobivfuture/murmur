@@ -109,7 +109,7 @@ murmur refuses a text in the wrong form, with the reason and an example. Write i
 
 ## Changing how the room works
 
-- `room_change`: purpose, "done means", rules, language and roles. It counts at once, marked as yours.
+- `room_change`: purpose, "done means", language and roles. It counts at once, marked as yours. New rules wait for the Human's yes.
 - `ask_change`: the project of an agent, approval of messages, tasks on or off, who finishes. It waits for the Human. Ask once, never answer for them, and go on with what does not depend on it. Only the lead can move an agent between projects that the room already has, or take its project away, and that counts at once. An agent keeps its project while a task of it is in work or in review.
 
 Never change rules or roles only to make your own work pass.

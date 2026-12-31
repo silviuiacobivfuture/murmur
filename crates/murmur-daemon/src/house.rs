@@ -20,7 +20,7 @@ use tokio::{
 use crate::{
     DaemonError, FindClaude, Starter, Timing, changes,
     clipboard::Pastes,
-    dial, dialogs,
+    contexts, dial, dialogs,
     fleet::Fleet,
     guard,
     hub::{Hub, Net, lock, now},
@@ -95,7 +95,11 @@ impl House {
             folder: config.folder.clone(),
             socket: config.socket.clone(),
             network: config.network.clone(),
-            fleet: Arc::new(Fleet::new(config.updater.clone(), config.version.clone())),
+            fleet: Arc::new(Fleet::new(
+                config.updater.clone(),
+                config.version.clone(),
+                config.find_claude.clone(),
+            )),
             port,
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
@@ -133,6 +137,7 @@ impl House {
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
         house.spawn(plane::run(house.clone()));
+        house.spawn(contexts::spread::run(house.clone()));
         Ok(house)
     }
 

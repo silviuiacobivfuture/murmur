@@ -149,3 +149,17 @@
 {"request":"route","ask":"find","text":"x","files":["a"]}
 {"request":"route","ask":"show"}
 {"request":"route","ask":"set","always_ask":true}
+{"request":"context","ask":"show","of":"global"}
+{"request":"context","ask":"as_read","agent":{"agent":"api","machine":"desk"}}
+{"request":"context","ask":"set","from":"user","of":{"agent":{"agent":"api","machine":"desk"}},"text":"t","over":"v"}
+{"request":"context","ask":"back","of":"room","version":null}
+{"request":"context","ask":"propose","from":"user","of":{"agent":{"agent":"api","machine":"desk"}},"way":"replace","text":"t","why":"w"}
+{"request":"context","ask":"proposals"}
+{"request":"context","ask":"accept","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"over":"v","text":null,"note":""}
+{"request":"context","ask":"refuse","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"note":"n"}
+{"request":"context","ask":"withdraw","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"context","ask":"seen","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"context","ask":"share","agent":{"agent":"api","machine":"desk"},"shared":true}
+{"request":"context","ask":"subagents","on":true}
+{"request":"context","ask":"help","id":"h","of":"room","text":"t","wish":"w","turns":[{"wish":"w","text":"t"}],"facts":true,"folder":false}
+{"request":"context","ask":"stop_help","id":"h"}

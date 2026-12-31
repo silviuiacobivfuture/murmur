@@ -22,6 +22,23 @@ change ask: nothing passes
 change preview: nothing passes
 change_nets: proof passes
 change_password: pin passes manages
+context accept: pin passes
+context as_read: nothing passes
+context back: pin passes
+context help: pin passes
+context proposals: nothing passes
+context propose from="user": pin passes
+context propose from={"agent":"api"}: nothing passes
+context refuse note=" ": nothing passes
+context refuse note="n": pin passes
+context seen: nothing passes
+context set from="user": pin passes
+context set from={"agent":"api"}: nothing passes
+context share: pin passes
+context show: nothing passes
+context stop_help: nothing passes
+context subagents: pin passes
+context withdraw: pin passes
 continue_paste: nothing passes
 copy_files: nothing passes
 copy_text: nothing passes

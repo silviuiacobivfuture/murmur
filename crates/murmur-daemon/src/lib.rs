@@ -9,6 +9,7 @@ mod asks;
 mod changes;
 mod clients;
 mod clipboard;
+mod contexts;
 mod defaults;
 mod dial;
 mod dialogs;
@@ -57,7 +58,7 @@ mod web;
 mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::{DaemonError, DefaultsError, RoleError, RouteError, WorkError};
+pub use error::{DaemonError, DefaultsError, HelpError, RoleError, RouteError, WorkError};
 pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};

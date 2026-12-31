@@ -90,6 +90,7 @@ mod tests {
             launcher: None,
             start_key: None,
             has_terminal: true,
+            texts: Default::default(),
         };
         note(&context("s1"), "s1", "/murmur approvals allow a-1");
         assert!(take_typed(&context("s2")).is_err());

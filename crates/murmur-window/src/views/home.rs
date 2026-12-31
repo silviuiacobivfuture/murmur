@@ -320,6 +320,19 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         }
         Waiting::Change { change } => changes::card(app, ui, room, change),
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
+        // It has no card yet.
+        Waiting::Context { .. } => {
+            kit::text(
+                ui,
+                waiting_line::title(app, entry),
+                theme::medium(theme::BODY),
+                None,
+            );
+            kit::note(
+                ui,
+                "Run `murmur requests` in a terminal to read it and to answer.",
+            );
+        }
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
         Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }

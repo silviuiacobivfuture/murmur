@@ -12,6 +12,12 @@ mod changes_move;
 mod claudes;
 mod clipboard;
 mod commands;
+mod contexts;
+#[cfg(unix)]
+mod contexts_help;
+mod contexts_humans;
+#[cfg(unix)]
+mod contexts_page;
 mod contract;
 mod cut_off;
 mod daemons;
@@ -49,6 +55,8 @@ mod start;
 mod start_allowed;
 #[cfg(unix)]
 mod start_asleep;
+#[cfg(unix)]
+mod start_context;
 #[cfg(unix)]
 mod start_summary;
 mod steering;

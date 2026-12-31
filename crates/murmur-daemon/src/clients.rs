@@ -8,7 +8,7 @@ use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
-    DaemonError, dialogs, fleet,
+    DaemonError, contexts, dialogs, fleet,
     guard::{self, Unlocked},
     handover::{Handed, next_request, wait},
     house::{House, Room, instance},
@@ -162,13 +162,17 @@ async fn serve(
                     gave_pin: guard::gave_pin(hub, &visitor.unlocked),
                     reads: lines.reads,
                 };
+                let help = contexts::help::id_of(&request);
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
-                    Ok(()) => handle(&house, &room, request, by).await,
+                    Ok(()) => {
+                        let done = handle(&house, &room, request, by);
+                        contexts::help::attended(hub, lines, help, done).await
+                    }
                     Err(error) => Err(error),
                 };
                 let (reply, after) = match result {
                     Ok(answer) => answer,
-                    Err(error) => (Reply::Failed(Failure::from(&error)), After::Nothing),
+                    Err(error) => (Reply::Failed(failure(&error)), After::Nothing),
                 };
                 // Whoever comes after the answer must not end with this room.
                 if matches!(after, After::Forget) {
@@ -197,6 +201,14 @@ async fn serve(
 enum Then {
     Stay(Option<Handed>),
     Move(Arc<Room>),
+}
+
+/// What another machine answered keeps its own code.
+fn failure(error: &DaemonError) -> Failure {
+    match error {
+        DaemonError::Client(there) => there.failure(),
+        error => Failure::from(error),
+    }
 }
 
 /// Even if the client is gone, or the machine would have left the room

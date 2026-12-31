@@ -9,20 +9,17 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
-    time::Duration,
 };
 
-use murmur_proto::START_KEY;
+use murmur_proto::{CONTEXT_MARKS, START_KEY};
 use serde::Deserialize;
 use serde_json::json;
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
-    time::timeout,
-};
+use tokio::process::Command;
 
+use super::run::run;
 use crate::{
     DaemonError, RoleError,
+    contexts::prompt::Prompt,
     profile::{Profile, random},
 };
 
@@ -43,15 +40,10 @@ const SETTINGS: &str = "start.json";
 const OWN_FOLDER: &str = "orchestrator";
 /// The longest that a permission may take, with time for the daemon to deny it.
 const PERMISSION_SECONDS: u64 = 660;
-/// `claude` returns at once, but may install an update first.
-const LIMIT: Duration = Duration::from_secs(45);
-/// What a program that ended may still have to say. Something it started can
-/// hold the pipe open for good.
-const DRAIN: Duration = Duration::from_millis(500);
-const MAX_WHY: usize = 200;
 /// Belong to the Claude or the service from which the daemon was started.
-pub(super) const NOT_INHERITED: [&str; 11] = [
+pub(super) const NOT_INHERITED: [&str; 12] = [
     START_KEY,
+    CONTEXT_MARKS,
     "MURMUR_LAUNCHER",
     "CLAUDECODE",
     "CLAUDE_PID",
@@ -177,14 +169,25 @@ impl Runner {
     }
 
     /// Starts one that shows the daemon `key`, and returns its short ID.
-    pub(super) async fn begin(&self, folder: &Path, key: &str) -> Result<String, DaemonError> {
+    pub(super) async fn begin(
+        &self,
+        folder: &Path,
+        key: &str,
+        prompt: Option<&Prompt>,
+    ) -> Result<String, DaemonError> {
         let mut claude = self.apart(folder)?;
         claude
             .env(START_KEY, key)
             .args(["--bg", "--name", NAME, "--permission-mode", "default"])
             .arg("--settings")
-            .arg(&self.settings)
-            .arg(BEGIN);
+            .arg(&self.settings);
+        if let Some(Prompt { file, marks }) = prompt {
+            claude
+                .env(CONTEXT_MARKS, marks)
+                .arg("--append-system-prompt-file")
+                .arg(file);
+        }
+        claude.arg(BEGIN);
         let said = run(claude).await?;
         let id = started_id(&said);
         Ok(id.ok_or_else(|| RoleError::ClaudeFailed("it did not say what it started".into()))?)
@@ -298,64 +301,6 @@ fn started_id(said: &str) -> Option<String> {
     let line = rest.lines().next()?;
     let mut words = line.split(|c: char| !c.is_ascii_alphanumeric() && c != '-');
     words.find(|word| is_id(word)).map(Into::into)
-}
-
-/// Runs a command and returns what it said, or why it failed.
-pub(super) async fn run(command: Command) -> Result<String, DaemonError> {
-    run_with(command, Vec::new()).await
-}
-
-/// As `run`, for a program that reads `input`.
-pub(crate) async fn run_with(mut command: Command, input: Vec<u8>) -> Result<String, DaemonError> {
-    if !input.is_empty() {
-        command.stdin(Stdio::piped());
-    }
-    let failed = |why: &str| DaemonError::from(RoleError::ClaudeFailed(why.into()));
-    let mut child = command.spawn().map_err(|e| failed(&e.to_string()))?;
-    let (out, err) = (child.stdout.take(), child.stderr.take());
-    if let Some(mut stdin) = child.stdin.take() {
-        // One that ends without reading it says why in its own words.
-        tokio::spawn(async move { stdin.write_all(&input).await });
-    }
-    let (mut said, mut complained) = (Vec::new(), Vec::new());
-    let ended = {
-        let read = async {
-            if let (Some(mut out), Some(mut err)) = (out, err) {
-                let _ = tokio::join!(out.read_to_end(&mut said), err.read_to_end(&mut complained));
-            }
-        };
-        tokio::pin!(read);
-        let both = async {
-            tokio::select! {
-                () = &mut read => child.wait().await,
-                ended = child.wait() => {
-                    let _ = timeout(DRAIN, &mut read).await;
-                    ended
-                }
-            }
-        };
-        timeout(LIMIT, both).await
-    };
-    let status = match ended {
-        Ok(status) => status.map_err(|e| failed(&e.to_string()))?,
-        Err(_) => return Err(failed("it took too long")),
-    };
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    if status.success() {
-        return Ok(text(&said));
-    }
-    let (complained, said) = (text(&complained), text(&said));
-    if [&complained, &said]
-        .iter()
-        .any(|text| text.contains("not trusted"))
-    {
-        return Err(RoleError::Untrusted.into());
-    }
-    let mut lines = complained.lines().chain(said.lines()).map(str::trim);
-    let why = lines.find(|line| !line.is_empty());
-    let why = why.unwrap_or("it gave no reason").chars();
-    let why: String = why.filter(|c| !c.is_control()).take(MAX_WHY).collect();
-    Err(failed(&why))
 }
 
 #[cfg(test)]

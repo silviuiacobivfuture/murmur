@@ -71,6 +71,7 @@ impl Fake {
                 launcher: None,
                 start_key: None,
                 has_terminal: true,
+                texts: Default::default(),
             },
             task: None,
             _folder: folder,

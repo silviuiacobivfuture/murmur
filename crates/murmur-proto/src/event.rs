@@ -1,12 +1,11 @@
-//! Contents of the replicated log. Variants and fields may only be appended,
-//! because older entries must stay readable.
+//! Contents of the log. Variants and fields may only be appended, for older entries.
 
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, Change, Closed, Dialog, DialogReply, NetId, Packed, PhoneId, Role, RoleEnd,
-    RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    AgentRef, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NetId, Packed, PhoneId,
+    Role, RoleEnd, RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -132,7 +131,6 @@ pub enum Order {
     },
 }
 
-/// Where a message is on its way to the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Delivery {
@@ -394,6 +392,8 @@ pub enum Event {
         by: Author,
         patch: Packed<RoomPatch>,
     },
+    /// About texts for agents. Machines with murmur 0.6 keep and pass it on.
+    Context(ContextEvent),
 }
 
 #[cfg(test)]

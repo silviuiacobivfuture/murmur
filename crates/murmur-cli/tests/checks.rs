@@ -249,9 +249,9 @@ const NOT_CODES: [&str; 5] = [
     "orchestrator.away",
     "ui.no_session",
 ];
-const FILE_ENDINGS: [&str; 17] = [
+const FILE_ENDINGS: [&str; 18] = [
     "sock", "service", "db", "json", "txt", "exe", "conf", "d", "xml", "log", "key", "cmd", "rs",
-    "plist", "pdf", "jpg", "dll",
+    "plist", "pdf", "jpg", "dll", "md",
 ];
 
 fn sources(folder: &Path, found: &mut Vec<String>) {

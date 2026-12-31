@@ -18,6 +18,15 @@
             "command": "murmur",
             "args": [
               "hook",
+              "context"
+            ],
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
               "wait"
             ],
             "asyncRewake": true,
@@ -35,6 +44,15 @@
             "args": [
               "hook",
               "user-prompt-submit"
+            ],
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "context"
             ],
             "timeout": 5
           }

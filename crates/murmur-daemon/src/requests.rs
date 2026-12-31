@@ -377,7 +377,8 @@ pub(crate) async fn handle(
         | Request::Task(_)
         | Request::Plane(_)
         | Request::Arrange(_)
-        | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
+        | Request::Updates(_)
+        | Request::Context(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
         // Handled by `clients`, since they use the connection themselves.

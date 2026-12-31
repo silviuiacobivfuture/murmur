@@ -4,7 +4,10 @@ use std::{path::Path, process::Stdio};
 
 use tokio::process::Command;
 
-use super::claude::{FindClaude, Listed, NOT_INHERITED, is_id, listed, run};
+use super::{
+    claude::{FindClaude, Listed, NOT_INHERITED, is_id, listed},
+    run::run,
+};
 use crate::{DaemonError, RoleError};
 
 /// A Claude that is open on this machine.

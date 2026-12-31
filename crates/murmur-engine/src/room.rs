@@ -3,8 +3,9 @@
 
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef,
-    Refused, RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    AgentRef, ApprovalOf, Author, Change, ContextOf, ContextRefused, ContextWay, ContextWish,
+    EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomPatch, RoomSettings,
+    TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -88,19 +89,21 @@ impl Engine {
         missing.map(|(_, lack)| lack).collect()
     }
 
+    /// A text for display.
+    pub(crate) fn as_written(&self, text: &Text) -> Written {
+        let by = text.by.clone();
+        Written {
+            text: text.text.clone(),
+            machine: by.as_ref().and_then(|(_, id, _)| self.members.name(*id)),
+            at: by.as_ref().map_or(0, |(.., at)| *at),
+            by: by.map(|(by, ..)| by),
+            before: text.before.clone(),
+        }
+    }
+
     /// All about how the room works, for display.
     pub fn room_settings(&self) -> RoomSettings {
         let state = self.room_state();
-        let written = |text: &Text| {
-            let by = text.by.clone();
-            Written {
-                text: text.text.clone(),
-                machine: by.as_ref().and_then(|(_, id, _)| self.members.name(*id)),
-                at: by.as_ref().map_or(0, |(.., at)| *at),
-                by: by.map(|(by, ..)| by),
-                before: text.before.clone(),
-            }
-        };
         let mut agents: Vec<_> = self
             .own_agents()
             .iter()
@@ -124,9 +127,9 @@ impl Engine {
             open: 0,
         });
         RoomSettings {
-            purpose: written(&state.purpose),
-            done: written(&state.done),
-            rules: written(&state.rules),
+            purpose: self.as_written(&state.purpose),
+            done: self.as_written(&state.done),
+            rules: self.as_written(&state.rules),
             language: state.language,
             approval: state.present(),
             agents,
@@ -138,8 +141,14 @@ impl Engine {
         }
     }
 
-    /// Changes the texts of the room and the roles of its agents.
-    pub fn set_room(&mut self, by: Author, patch: RoomPatch, now: u64) -> Result<(), EngineError> {
+    /// Changes the texts of the room and the roles of its agents. New rules by an agent
+    /// only become a proposal, whose ID this returns.
+    pub fn set_room(
+        &mut self,
+        by: Author,
+        mut patch: RoomPatch,
+        now: u64,
+    ) -> Result<Option<EntryId>, EngineError> {
         self.require_author(&by)?;
         if !self.is_owners() {
             return Err(Refused::NotRoomOwner.into());
@@ -148,12 +157,28 @@ impl Engine {
         for one in &patch.roles {
             self.require_own(&one.agent)?;
         }
-        if self.is_same_room(&patch) {
-            return Ok(());
+        let held = &self.room_state().rules;
+        if patch.over.as_deref().is_some_and(|over| over != held.id()) {
+            return Err(ContextRefused::Changed.into());
         }
-        let patch = Packed::new(&patch).map_err(|_| EngineError::Internal)?;
-        self.record_for_room(Event::RoomSet { by, patch }, now)?;
-        Ok(())
+        let by_agent = matches!(by, Author::Agent(_));
+        let rules = patch.rules.take_if(|new| by_agent && *new != held.text);
+        self.transact(now, |engine| {
+            if !engine.is_same_room(&patch) {
+                let by = by.clone();
+                let patch = Packed::new(&patch).map_err(|_| EngineError::Internal)?;
+                engine.record_for_room(Event::RoomSet { by, patch }, now)?;
+            }
+            let Some(text) = rules else {
+                return Ok(None);
+            };
+            let wish = ContextWish {
+                way: ContextWay::Replace,
+                text,
+                why: String::new(),
+            };
+            engine.wish(by, ContextOf::Room, wish, now).map(Some)
+        })
     }
 
     /// What a team of 0.4 said about an agent ends with a new setting for it. An

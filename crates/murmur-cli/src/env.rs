@@ -62,6 +62,8 @@ pub struct Env {
     /// The `claude` command, and whether it has murmur's plugin. The program
     /// finds out, since this crate knows nothing of plugins.
     pub claude: String,
+    /// What texts are written in, with its arguments.
+    pub editor: String,
     pub has_plugin: bool,
     /// Starts the client with the rights to change networks, on Linux.
     pub sudo: PathBuf,
@@ -119,6 +121,7 @@ impl Env {
             tailnet: murmur_tailnet::Client::default(),
             tailscale: tailscale_program(),
             claude: "claude".into(),
+            editor: crate::editor::program(),
             has_plugin: true,
             sudo: "sudo".into(),
             port: PORT,

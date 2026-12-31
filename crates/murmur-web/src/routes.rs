@@ -138,7 +138,7 @@ impl Context {
         }
         require(&parts.headers, JSON)?;
         let limit = match path {
-            "/api/send" | "/api/dialog" | "/api/asks/route" => MAX_MESSAGE,
+            "/api/send" | "/api/dialog" | "/api/asks/route" | "/api/asks/context" => MAX_MESSAGE,
             _ => MAX_BODY,
         };
         let body = read(body, limit).await?;

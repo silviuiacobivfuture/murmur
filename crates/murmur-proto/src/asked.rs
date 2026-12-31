@@ -7,8 +7,9 @@ use crate::{Event, Order, Request};
 
 /// Raised with every kind of event or order that is added, since a client that
 /// gets one it does not know can read nothing of the whole reply. 2 also knows
-/// the error codes of 0.4.0, see `Codes`, and what is new in its inbox.
-pub const READS: u16 = 2;
+/// the error codes of 0.4.0, see `Codes`, and what is new in its inbox. 3 knows texts
+/// for agents.
+pub const READS: u16 = 3;
 
 /// A request as it is sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +81,7 @@ impl Event {
             | Self::UpdateAnswered { .. }
             | Self::AgentNamed { .. }
             | Self::Later { .. } => 2,
+            Self::Context(_) => 3,
         };
         since <= reads
     }

@@ -14,6 +14,7 @@ use crate::{
     answers::Answers,
     arrange::Arranged,
     board::Board,
+    contexts::Contexts,
     conversation::Talks,
     dialogs::Dialogs,
     history::History,
@@ -71,6 +72,7 @@ pub struct Engine {
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
     pub(crate) templates: crate::templates::Templates,
+    pub(crate) contexts: Contexts,
     pub(crate) board: Board,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
@@ -140,6 +142,7 @@ impl Engine {
             answers: Answers::default(),
             arranged: Arranged::default(),
             templates: crate::templates::Templates::default(),
+            contexts: Contexts::default(),
             board: Board::default(),
             marks,
             orders: Vec::new(),
@@ -300,6 +303,7 @@ impl Engine {
                 | Event::UpdateAnswered { .. }
                 | Event::AgentNamed { .. }
                 | Event::Task(_)
+                | Event::Context(_)
                 | Event::Later { .. }
         ) {
             return None;

@@ -18,7 +18,9 @@ use super::{
     summary,
 };
 use crate::{
-    DaemonError, RoleError, guard,
+    DaemonError, RoleError,
+    contexts::prompt,
+    guard,
     handover::Handed,
     house::House,
     hub::{Active, Hub, lock, now},
@@ -118,7 +120,8 @@ async fn attempt(house: &House, hub: &Hub, folder: &Path, key: &str) -> Result<(
     if !runner.is_logged_in().await {
         return Err(RoleError::NotLoggedIn.into());
     }
-    let id = runner.begin(folder, key).await?;
+    let prompt = prompt::write(hub)?;
+    let id = runner.begin(folder, key, prompt.as_ref()).await?;
     let starts = &hub.fleet.starts;
     loop {
         changes.borrow_and_update();

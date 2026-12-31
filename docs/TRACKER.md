@@ -216,6 +216,12 @@ Asked on 2026-12-26.
 | 169 | Docs that are complete and easy to understand, with every flow as a user story | Done | For 0.6.0. `murmur docs flows`. A test looks for every command in the guide |
 | 170 | Aviation-standard English as the convention | Done | The guide in 0.6.0, the older texts of terminal, errors, window and page in the version after it. The principles of ASD-STE100, in `docs/STYLE.md`. Tests limit the length of sentences |
 
+## For the version after 0.6.0
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | In progress | The core, the agents and the terminal have it: `murmur context`. The editor in window and page follows. Every own machine and the phone can do all of it. See Context texts in ARCHITECTURE.md |
+
 ## Waiting for a look on real machines
 
 | Request | What to look at |

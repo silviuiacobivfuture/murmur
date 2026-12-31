@@ -129,6 +129,7 @@ impl Engine {
             | Event::ConversationRemoved { .. }
             | Event::UpdateAnswered { .. }
             | Event::AgentNamed { .. } => Sight::Hidden,
+            Event::Context(event) => shown_if(self.may_see_context(event, reader)),
             // Whoever may see what is in it may see it now.
             Event::Later { event, .. } => match decode(event) {
                 Ok(Event::Later { .. }) | Err(_) => Sight::Hidden,

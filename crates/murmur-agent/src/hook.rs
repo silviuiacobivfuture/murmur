@@ -6,7 +6,8 @@ mod input;
 use std::{io::Read, str::FromStr, time::Duration};
 
 use murmur_client::Client;
-use murmur_proto::{OWN_PROMPT, Reply, Request, TurnEnd};
+use murmur_core::quote;
+use murmur_proto::{Reply, Request, TurnEnd};
 use serde_json::json;
 
 pub(crate) use input::Input;
@@ -14,7 +15,7 @@ pub(crate) use input::Input;
 use crate::{
     AgentError, Context, Output,
     context::{Answer, within},
-    frame, handover,
+    frame, handover, how,
     identity::identify,
     instances::{self, Note},
     overview, permission, question, task_hook, text, told, transcript, typed, wait, woken,
@@ -37,6 +38,9 @@ pub enum HookEvent {
     Wait,
     StopFailure,
     Interrupt,
+    /// The texts about how the agent works, beside `SessionStart` and
+    /// `UserPromptSubmit`.
+    Context,
     SessionEnd,
     SubagentStart,
     SubagentStop,
@@ -61,6 +65,7 @@ impl FromStr for HookEvent {
             "stop" => Self::Stop,
             "wait" => Self::Wait,
             "stop-failure" => Self::StopFailure,
+            "context" => Self::Context,
             "interrupt" => Self::Interrupt,
             "session-end" => Self::SessionEnd,
             "subagent-start" => Self::SubagentStart,
@@ -143,8 +148,13 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
                 kind: input.agent_type.clone(),
                 running: event == HookEvent::SubagentStart,
             };
-            report(request, &input, context).await
+            let reported = report(request, &input, context).await;
+            match (event, reported) {
+                (HookEvent::SubagentStart, Ok(_)) => how::for_subagent(&input, context).await,
+                (_, reported) => reported,
+            }
         }
+        HookEvent::Context => how::hook(&input, context).await,
         HookEvent::Question => question::ask(&input, context).await,
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
@@ -152,6 +162,7 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
                 told::forget(context);
+                how::forget(context);
                 woken::take(context, &input.session_id);
             }
             ended(&input, context).await
@@ -201,12 +212,21 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     if !work.is_empty() {
         greeting = greeting + "\n\n" + &work;
     }
+    if context.texts.is_old_plugin {
+        let how = how::all(&mut client, input, context, me).await;
+        if quote::units(&greeting) + quote::units(&how) < frame::HOOK_BUDGET {
+            greeting = greeting + "\n\n" + &how;
+        } else {
+            greeting +=
+                "\n\nmurmur has texts about how you work. Read them now with the tool `context`.";
+        }
+    }
     Ok(add_context("SessionStart", &greeting))
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> {
     typed::note(context, &input.session_id, &input.prompt);
-    let by_user = is_from_user(&input.prompt);
+    let by_user = input.is_from_user();
     // What the Human types here stays here: other machines only see that it works.
     let activity = if by_user {
         "Working in its own Claude session"
@@ -237,7 +257,8 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
     .await;
     note(input, context, received.is_ok());
     let (items, handing, mut client) = received?;
-    let news = news(&mut client, input, context).await;
+    let how = context.texts.is_old_plugin;
+    let news = news(&mut client, input, context, how).await;
     transcript::tell(&mut client, input).await;
     let messages = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     let mut said = news;
@@ -257,11 +278,23 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
 
 /// What changed for this agent in its room, its work and its tasks. Empty if that
 /// cannot be told now: then it is on the next turn, and messages never wait for it.
-pub(crate) async fn news(client: &mut Client, input: &Input, context: &Context) -> String {
-    let found = within(NEWS_LIMIT, identify(client, &input.session_id)).await;
-    found.map_or(String::new(), |me| {
-        told::news(context, &input.session_id, &me.status, &me.address)
-    })
+/// `with_how`: no other hook tells how it works on this turn.
+pub(crate) async fn news(
+    client: &mut Client,
+    input: &Input,
+    context: &Context,
+    with_how: bool,
+) -> String {
+    let Ok(me) = within(NEWS_LIMIT, identify(client, &input.session_id)).await else {
+        return String::new();
+    };
+    let mut news = told::news(context, &input.session_id, &me.status, &me.address);
+    if with_how {
+        let how = how::news(client, input, context, &me.address, how::BESIDE);
+        let how = within(NEWS_LIMIT, async { Ok(how.await) }).await;
+        news += &how.unwrap_or_default();
+    }
+    news
 }
 
 /// Lets the daemon find the `murmur claude` that can restart this instance.
@@ -309,35 +342,6 @@ fn note(input: &Input, context: &Context, enabled: bool) {
     }
 }
 
-/// Claude Code also submits prompts of its own, for example when a background
-/// task ends. They must not reset the limit on messages between agents.
-fn is_from_user(prompt: &str) -> bool {
-    const NOT_FROM_USER: [&str; 8] = [
-        "<system-reminder",
-        "<system-note",
-        "<task-notification",
-        "<cross-session-message",
-        "<agent-message",
-        "<wake",
-        "<relay",
-        "Stop hook",
-    ];
-    let start = prompt.trim_start();
-    // Some of them have a label in brackets first.
-    let tag = match start
-        .strip_prefix('[')
-        .and_then(|rest| rest.split_once(']'))
-    {
-        Some((label, rest)) if label.len() <= 80 => rest.trim_start(),
-        _ => start,
-    };
-    let is_internal = |text: &str| NOT_FROM_USER.iter().any(|name| text.starts_with(name));
-    !start.starts_with(OWN_PROMPT)
-        && !is_internal(start)
-        && !is_internal(tag)
-        && !prompt.contains("<murmur-message ")
-}
-
 pub(crate) fn add_context(event: &str, context: &str) -> Output {
     let output = json!({
         "hookSpecificOutput": { "hookEventName": event, "additionalContext": context }
@@ -345,25 +349,5 @@ pub(crate) fn add_context(event: &str, context: &str) -> Output {
     Output {
         stdout: format!("{output}\n"),
         ..Output::default()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_the_user_counts_as_the_user() {
-        for prompt in ["Fix the login", "[draft] fix it", "<div> is not closed", ""] {
-            assert!(is_from_user(prompt), "{prompt:?}");
-        }
-        for prompt in [
-            "<task-notification>\n<task-id>1</task-id>",
-            " [agent] <cross-session-message from=\"x\">",
-            "[murmur] This Claude session was asleep",
-            "Stop hook feedback: <murmur-message id=\"a-1\"",
-        ] {
-            assert!(!is_from_user(prompt), "{prompt:?}");
-        }
     }
 }

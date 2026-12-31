@@ -25,17 +25,19 @@ use murmur_core::{Address, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_net::Peer;
 use murmur_proto::{
-    At, BlockAsk, BlockText, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer, WorkAsk,
-    WorkPage, WorkRefusal, WorkState, decode, encode,
+    At, BlockAsk, BlockText, Failure, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer,
+    WorkAsk, WorkPage, WorkRefusal, WorkState, decode, encode,
 };
 use tokio::{
     task::block_in_place,
     time::{Instant, sleep},
 };
 
+pub(crate) use self::remote::ask_machine;
 use self::{local::Reading, open::Found};
 use crate::{
     DaemonError, WorkError,
+    contexts::help,
     guard::stored_pin,
     hub::{Hub, is_removed},
     slots::{Slot, Slots},
@@ -135,7 +137,7 @@ pub(crate) async fn page(hub: &Hub, ask: WorkAsk) -> Result<WorkPage, DaemonErro
             Err(WorkError::Missing.into())
         }
         PeerWorkReply::Work(page) => Ok(page),
-        PeerWorkReply::Block(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -144,7 +146,7 @@ pub(crate) async fn block(hub: &Hub, ask: BlockAsk) -> Result<BlockText, DaemonE
     let agent = ask.agent.clone();
     match reply(hub, &agent, PeerWork::Block(ask)).await? {
         PeerWorkReply::Block(text) => Ok(text),
-        PeerWorkReply::Work(_) => Err(murmur_net::NetError::Incompatible.into()),
+        _ => Err(murmur_net::NetError::Incompatible.into()),
     }
 }
 
@@ -166,13 +168,19 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 }
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
-/// machines of this Human, and only if the room has a PIN.
+/// machines of this Human, and only if the room has a PIN or nothing is read here.
 pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
-    if let Err(refusal) = may_ask(hub, peer.id) {
+    let parsed = serde_json::from_str::<PeerWork>(ask).ok();
+    let reads = parsed.as_ref().is_none_or(PeerWork::reads);
+    let allowed = || match may_ask(hub, peer.id) {
+        Err(WorkRefusal::PinNeeded) if !reads => Ok(()),
+        allowed => allowed,
+    };
+    if let Err(refusal) = allowed() {
         return WorkAnswer::Refused(refusal);
     }
-    let Ok(ask) = serde_json::from_str::<PeerWork>(ask) else {
+    let Some(ask) = parsed else {
         return WorkAnswer::Refused(WorkRefusal::Unknown);
     };
     let read = tokio::select! {
@@ -181,7 +189,7 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
         _ = peer.connection.closed() => return WorkAnswer::Refused(WorkRefusal::Unknown),
     };
     // It may have been removed in this very moment.
-    if let Err(refusal) = may_ask(hub, peer.id) {
+    if let Err(refusal) = allowed() {
         return WorkAnswer::Refused(refusal);
     }
     match read {
@@ -240,6 +248,14 @@ async fn read_here(
                 },
             };
             Ok(PeerWorkReply::Block(text))
+        }
+        PeerWork::Help(help) => Ok(match help::for_peer(hub, help).await {
+            Ok(text) => PeerWorkReply::Help(text),
+            Err(error) => PeerWorkReply::Failed(Failure::from(&error)),
+        }),
+        PeerWork::StopHelp(id) => {
+            hub.fleet.helps.stop(id);
+            Ok(PeerWorkReply::Stopped)
         }
     }
 }

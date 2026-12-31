@@ -13,6 +13,9 @@ pub const MAX_HANDOVER: usize = 16 * 1024;
 /// The environment variable by which the hooks of a Claude know that murmur just
 /// started it to lead. It holds a random key that works once.
 pub const START_KEY: &str = "MURMUR_START";
+/// Environment variable with the marks of the texts that are in the system prompt of a
+/// Claude, see `ContextPart::named_mark`.
+pub const CONTEXT_MARKS: &str = "MURMUR_CONTEXT";
 /// How prompts begin that murmur itself gives to a Claude. They are not the
 /// Human's.
 pub const OWN_PROMPT: &str = "[murmur]";

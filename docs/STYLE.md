@@ -42,6 +42,7 @@ word.
 | page | the same in a browser or on a phone |
 | password | lets a machine join a room |
 | PIN | proves that the Human decides, and not a program |
+| context text | what you write for agents about how they work: global, for a room, or for one agent |
 | policy | what happens when a message arrives for an agent |
 
 Do not use other words for these. "Session" is only a session of Claude Code.

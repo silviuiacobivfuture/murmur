@@ -31,6 +31,8 @@ case "$1" in
   stop) ;;
   -p)
     cat > "$here/asked"
+    pwd > "$here/folder"
+    if [ -e "$here/slow" ]; then echo x >> "$here/began"; exec sleep 30; fi
     if [ -e "$here/broken" ]; then echo "no space left" >&2; exit 1; fi
     cat "$here/choice" ;;
   *)

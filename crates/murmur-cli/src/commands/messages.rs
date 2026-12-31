@@ -210,6 +210,7 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::RoomRenamed { .. }
         | Event::ConversationRemoved { .. }
         | Event::UpdateAnswered { .. }
+        | Event::Context(_)
         | Event::Later { .. } => news::summary(names, item),
     }
 }

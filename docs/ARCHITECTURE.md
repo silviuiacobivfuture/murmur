@@ -1075,9 +1075,9 @@ state of a task to be the same everywhere.
 `SessionStart` tells an agent its address, room, project, roles and open tasks. Later the
 hooks for a prompt and for a message that wakes it tell only what changed. For that,
 `<pid>.told` beside the note of its Claude keeps a hash of each part. Compaction starts
-over with everything. All of it has fixed limits, tested with the longest names and texts:
-2,500 bytes for the texts of the room, 1,200 for tasks. Text from Plane is always in a
-`<murmur-task>` frame with marked lines, that of the room in `<murmur-room>` with its author.
+over with everything. All of it has fixed limits, tested with the longest names and texts,
+1,200 bytes for tasks. Text from Plane is always in a `<murmur-task>` frame with marked lines.
+The texts about how to work have a hook of their own, see [Context texts](#context-texts).
 In the message that hands a task on its lines are marked as well, since that message can be
 the Human's.
 
@@ -1105,6 +1105,68 @@ Claude Code starts the two `Stop` hooks at the same time and waits only for the 
 The tools for the room and tasks send only requests that need nothing, or `ChangeAsk::Ask`,
 where the daemon decides by the change itself. A test holds them to that. Not even the names
 of what only the Human or murmur does, such as allowing a task, exist there.
+
+### Context texts
+
+What tells agents how to work. Three texts, and each has one place:
+
+| Text | Where it is | Who writes it | Who can read it |
+|---|---|---|---|
+| global | `Event::Context(Set)` without an agent, in every room of the Human | the Human | their machines |
+| room | `RoomSettings::rules`, with purpose and done | the owner of the room | everybody in the room |
+| agent | `Event::Context(Set)` with an agent, in its room | the Human of the agent | their machines, others after `Shown` |
+
+- **Order.** Global, room, agent. The later one wins, and what the Human says directly comes
+  before all. In the room of another Human the room comes first, so that nobody else's text
+  wins over that of the agent's own Human. No text gives a right.
+- **Old data.** The rules of a room are its text, so what was written before still counts.
+  An older version keeps the new entries as `Later` and loses nothing. Its agents get only
+  the texts of the room, and `ContextInfo::notes` names the machine.
+- **Limits.** 4,000 characters for each text, 500 for a reason. 20 versions of each.
+- **Who writes.** `Set` from an agent becomes a proposal, also `rules` in `RoomAsk::Change`.
+  A Human without a shown PIN is `Author::Somebody`. They cannot replace a global text that
+  was written with a PIN (`context.unproven`), since a room without a PIN would open all others.
+- **Two at once.** A writer names the version they saw (`over`). If it is not the one of now,
+  the daemon refuses (`context.changed`). If two machines could not hear each other, the later
+  entry counts, and it is marked `unseen`, so that the screens show the other one.
+- **Global in several rooms.** A room is a log of its own. The daemon copies the newest global
+  text into each room of the machine that lacks it (`contexts/spread.rs`), and keeps it in
+  `contexts.json` for rooms that come later. A version has the same ID in each room.
+
+**How it reaches Claude** (`ContextTexts` in `murmur-proto` makes the words, for all):
+
+| Way | For whom | What to know |
+|---|---|---|
+| The hook `context` at `SessionStart` | every agent | Up to 9,000 units, since Claude Code puts more than 10,000 into a file. The longest texts are cut, with a note. The tool `context` has all |
+| The same hook at `UserPromptSubmit`, and the message that wakes an agent | a change | Only what changed. `<pid>.how` keeps a mark of each text. If it does not fit beside a message, the agent is told to read it |
+| `--append-system-prompt-file` | a lead that murmur starts | Global and room. The file has mode 0600, so nothing is in the list of processes. Its marks go along in `MURMUR_CONTEXT`, and the hook leaves out what is in the prompt |
+| `SubagentStart` | subagents, if the Human wants it | Off by default, since each of them then costs the tokens again |
+
+`murmur claude` adds no system prompt: a new session is in no room yet, and Claude Code sends
+the prompt of the beginning again when a session is resumed, also after a change. A session
+that began with an older plugin gets the texts from the other two hooks.
+
+**Proposals** (`Wished`, `Answered`). For an own text they come from agents. Another Human of
+the room can propose a text for one agent, never for the global text or the room.
+
+- The owner sees who asks, the present text and the whole result, on every machine. A yes names
+  the version that they saw. They can accept another text, or refuse with a note.
+- The one who asks does not get the present text, unless it is shared. `Add` works without it.
+- One open proposal for each asker and text, 10 in a day, and none for a day after the same was
+  refused. Every machine checks this when it reads the log, so a changed murmur cannot flood.
+- The one who asked is told for 7 days, or until `Seen`. An agent hears it with its texts.
+
+**Help from Claude** (`ContextAsk::Help`). The daemon keeps no conversation: the client sends the
+earlier turns along. It runs `claude -p` as the router does, without tools, and answers with a
+whole text and a note. Nothing is saved.
+
+- With `folder`, it runs on the machine of the agent, in that folder, with `Read`, `Glob` and
+  `Grep` only and without the settings, hooks and servers of the project. Files that usually
+  hold secrets are denied.
+- Without it, it runs here. If there is no Claude or no login, another machine of the Human does
+  it (`PeerWork::Help`), which needs the same version. Only a look at a folder there needs a
+  PIN in the room, as every look at the work of an agent does.
+- 180 seconds at most, three at once. `StopHelp` ends it, and so does a client that goes.
 
 ### Removed conversations, templates and updates
 

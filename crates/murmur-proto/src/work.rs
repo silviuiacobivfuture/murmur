@@ -6,6 +6,8 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
+use crate::{Failure, HelpText, PeerHelp};
+
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
 /// Bytes of one page as JSON. A frame between machines allows 1 MiB.
@@ -149,6 +151,20 @@ pub struct BlockText {
 pub enum PeerWork {
     Work(WorkAsk),
     Block(BlockAsk),
+    /// Runs Claude there, see `HelpAsk`.
+    Help(PeerHelp),
+    StopHelp(String),
+}
+
+impl PeerWork {
+    /// Whether the answer shows something of the machine that is asked.
+    pub fn reads(&self) -> bool {
+        match self {
+            Self::Work(_) | Self::Block(_) => true,
+            Self::Help(help) => help.ask.folder,
+            Self::StopHelp(_) => false,
+        }
+    }
 }
 
 /// The answer to it, inside `WorkAnswer::Given`.
@@ -157,4 +173,8 @@ pub enum PeerWork {
 pub enum PeerWorkReply {
     Work(WorkPage),
     Block(BlockText),
+    Help(HelpText),
+    /// It could not be done there, and why.
+    Failed(Failure),
+    Stopped,
 }

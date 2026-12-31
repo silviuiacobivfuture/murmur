@@ -1,6 +1,7 @@
 //! The command line. To add a command: add a variant to `Command`, a function
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
+mod context;
 mod groups;
 mod plane;
 mod roles;
@@ -12,6 +13,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
 pub use plane::*;
 pub use roles::*;
@@ -52,6 +54,12 @@ pub enum Command {
     Room {
         #[command(subcommand)]
         command: Option<Room>,
+    },
+    /// Tell your agents how to work: all of them, those of a room, or one
+    #[command(after_help = CONTEXT)]
+    Context {
+        #[command(subcommand)]
+        command: Option<Context>,
     },
     /// Keep a password and a PIN that new rooms on this machine can take
     Defaults {

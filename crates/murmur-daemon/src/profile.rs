@@ -27,6 +27,10 @@ pub(crate) const FILES: &str = "files";
 pub(crate) const DEFAULTS: &str = "defaults.json";
 /// As `DEFAULTS`.
 pub(crate) const ROUTER: &str = "router.json";
+/// The text for all agents, see `contexts::spread`. As `DEFAULTS`.
+pub(crate) const CONTEXTS: &str = "contexts.json";
+/// The texts that the lead of this room has in its system prompt.
+pub(crate) const PROMPT: &str = "lead_context.md";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.
@@ -37,7 +41,7 @@ pub(crate) const PAGE_OFF: &str = "page_off.json";
 /// Files on their way to a paired phone.
 pub(crate) const DOWNLOADS: &str = "downloads";
 /// What belongs to one room, apart from its own file and the key.
-const CONTENTS: [&str; 5] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS];
+const CONTENTS: [&str; 6] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS, PROMPT];
 
 /// Everything needed to reopen the room after a restart.
 #[derive(Clone, Serialize, Deserialize)]
@@ -119,6 +123,11 @@ impl Profile {
     ///
     /// The room ends with one rename. If this is interrupted later, the next
     /// start finds the renamed file and finishes the work.
+    /// A file that is not JSON. Only this account can read it.
+    pub(crate) fn save_text(&self, name: &str, text: &str) -> Result<(), DaemonError> {
+        self.write(name, text.as_bytes())
+    }
+
     pub(crate) fn erase(&self) -> Result<(), DaemonError> {
         self.begin_erasing()?;
         self.finish_erasing()

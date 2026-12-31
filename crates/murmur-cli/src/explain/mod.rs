@@ -2,6 +2,7 @@
 //! sure that no code in the workspace is missing.
 
 mod asks;
+mod contexts;
 mod humans;
 mod local;
 mod names;
@@ -47,6 +48,7 @@ const fn entry(
 pub fn all() -> Vec<Explanation> {
     let mut entries = [
         asks::ENTRIES,
+        contexts::ENTRIES,
         humans::ENTRIES,
         local::ENTRIES,
         names::ENTRIES,

@@ -7,12 +7,10 @@ mod common;
 
 use common::{
     Fake, from_agent,
-    work::{shop, task, written},
+    work::{shop, task},
 };
 use murmur_agent::{HookEvent, Output, handle_hook};
-use murmur_proto::{
-    AgentStatus, Author, Mark, Request, RoomSettings, TaskState, TurnEnd, WorkRole,
-};
+use murmur_proto::{AgentStatus, Mark, Request, RoomSettings, TaskState, TurnEnd, WorkRole};
 use serde_json::{Value, json};
 
 const WORKER: &[WorkRole] = &[WorkRole::Worker];
@@ -250,10 +248,6 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     for part in [
         "you are the agent builder@desk",
         "reviewer@laptop is the lead",
-        "<murmur-room name=\"home\">",
-        "Purpose, by your Human:\n| Sell more shoes",
-        "Done means, written on desk, not proven to be the Human:\n| Tried by hand",
-        "Rules, by the agent api@desk:\n| Never on Fridays",
         "Your roles: worker. Your project: SHOP.",
         "written in Română, and finished by the reviewer",
         "As a worker",
@@ -271,20 +265,6 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
         )
     };
     assert_eq!(prompt().await, Output::default(), "nothing is new");
-
-    let rules = written("Only on Fridays", Author::Human);
-    let set = |fake: &Fake| {
-        let mut state = fake.state();
-        state.work.settings.rules = rules.clone();
-    };
-    set(&fake);
-    let news = said(&prompt().await);
-    assert!(news.contains("| Only on Fridays"), "{news}");
-    assert!(
-        !news.contains("SHOP-1") && !news.contains("As a worker"),
-        "{news}"
-    );
-    assert_eq!(prompt().await, Output::default(), "told twice");
 
     // Another name, the lead, a new role and no task any more, all with a message.
     fake.enable("s1", "maker");
@@ -311,7 +291,6 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     for part in [
         "You have no roles and no project here any more.",
         "You have no part in tasks now.",
-        "The room has no purpose",
     ] {
         assert!(news.contains(part), "{news}");
     }
@@ -320,7 +299,7 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     set_back(&fake);
     let compact = json!({"source": "compact"});
     let text = said(&hook(HookEvent::SessionStart, &fake, compact).await);
-    assert!(text.contains("| Sell more shoes"), "{text}");
+    assert!(text.contains("As a reviewer"), "{text}");
 }
 
 fn set_back(fake: &Fake) {

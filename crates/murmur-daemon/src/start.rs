@@ -8,6 +8,7 @@ mod begin;
 mod claude;
 mod known;
 mod open;
+mod run;
 mod state;
 pub(crate) mod summary;
 mod watch;
@@ -23,8 +24,8 @@ pub use self::claude::{FindClaude, Starter};
 pub(crate) use self::{
     asleep::{hook_ended, wake},
     begin::{handover, require_pin},
-    claude::run_with,
     open::{Open, claude_with, open_ones},
+    run::{run_with, run_within},
     state::State,
     watch::leading,
 };
