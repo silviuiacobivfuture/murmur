@@ -26,8 +26,8 @@ use murmur_core::{Address, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_net::Peer;
 use murmur_proto::{
-    At, BlockAsk, BlockText, Failure, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer,
-    WorkAsk, WorkPage, WorkRefusal, WorkState, decode, encode,
+    At, BlockAsk, BlockText, PeerWork, PeerWorkReply, WORK_WAIT_MILLIS, WorkAnswer, WorkAsk,
+    WorkPage, WorkRefusal, WorkState, decode, encode,
 };
 use tokio::{
     task::block_in_place,
@@ -39,11 +39,11 @@ pub(crate) use self::remote::ask_machine;
 use self::{local::Reading, open::Found};
 use crate::{
     DaemonError, WorkError,
-    contexts::help,
     guard::stored_pin,
     hub::{Hub, is_removed},
     machine,
     slots::{Slot, Slots},
+    ssh,
 };
 
 /// Where the transcripts of the agents here are, by Claude session.
@@ -177,7 +177,7 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
 /// machines of this Human. What an agent did or has needs a room with a PIN.
-pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
+pub(crate) async fn answer(hub: &Arc<Hub>, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
     let may = may_ask(hub, peer.id);
     if may == Err(WorkRefusal::Unknown) {
@@ -198,6 +198,11 @@ pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     let Ok(ask) = ask else {
         return WorkAnswer::Refused(WorkRefusal::Unknown);
     };
+    if let PeerWork::Ssh(ask) = ask {
+        let reply = PeerWorkReply::Ssh(ssh::answer(hub, peer, ask).await);
+        let json = serde_json::to_string(&reply);
+        return json.map_or(WorkAnswer::Refused(WorkRefusal::Unknown), WorkAnswer::Given);
+    }
     let read = tokio::select! {
         read = read_here(hub, peer.id, &ask) => read,
         // Nobody is left to wait for it.
@@ -264,16 +269,14 @@ async fn read_here(
             };
             Ok(PeerWorkReply::Block(text))
         }
-        PeerWork::Help(help) => Ok(match help::for_peer(hub, help).await {
-            Ok(text) => PeerWorkReply::Help(text),
-            Err(error) => PeerWorkReply::Failed(Failure::from(&error)),
-        }),
         PeerWork::StopHelp(id) => {
             hub.fleet.helps.stop(id);
             Ok(PeerWorkReply::Stopped)
         }
         // `answer` gives it to `machine`, and `reply` is only about agents.
         PeerWork::Machine(_) => Err(EngineError::Internal.into()),
+        // `answer` has its own way for them.
+        PeerWork::Ssh(_) => Err(EngineError::Internal.into()),
     }
 }
 

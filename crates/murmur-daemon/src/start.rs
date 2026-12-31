@@ -6,11 +6,11 @@
 //! the lead. `known` remembers which ones murmur started, `asleep` wakes them, and
 //! `watch` tells how the present lead is doing.
 
+mod allowing;
 mod asks;
 mod asleep;
 mod begin;
 mod claude;
-mod consent;
 mod desk;
 mod joined;
 mod known;
@@ -23,20 +23,23 @@ pub(crate) mod summary;
 mod watch;
 mod wishes;
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{path::Path, sync::Arc};
 
-use murmur_core::Label;
+use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{AgentStatus, EntryId, Order, Start};
+use murmur_proto::{AgentStatus, Area, Knows, PeerAsked, Start};
 use tokio::time::{Instant, sleep_until};
 
 pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
 pub(crate) use self::{
-    asks::{answer, handle},
+    allowing::{allow, forbid},
+    asks::{answer, handle, may_ask, ordered},
     asleep::hook_ended,
     begin::require_pin,
+    claude::letters,
     joined::handover,
     open::{Open, claude_with, open_ones},
+    places::forget as forget_folders,
     run::{run_with, run_within},
     state::State,
     watch::leading,
@@ -47,16 +50,12 @@ use self::{
     state::{Wanted, What},
 };
 use crate::{
-    DaemonError, RoleError,
+    DaemonError, RoleError, StartError,
+    clients::By,
     house::House,
-    hub::{Active, Hub, lock, now},
-    shared, versions, web,
+    hub::{Hub, lock, now},
+    human, versions,
 };
-
-/// Whether this machine may start a Claude because another one asks. Not shared.
-const ALLOWED: &str = "start_allowed";
-/// Nobody wants a lead any more that they asked for this long ago.
-const ORDER_MILLIS: u64 = 10 * 60 * 1000;
 
 /// Does what was asked for, notices when the lead goes or comes back,
 /// and wakes the Claudes that murmur started.
@@ -64,7 +63,7 @@ pub(crate) async fn run(house: Arc<House>) {
     let fleet = house.first().hub.fleet.clone();
     let mut changes = fleet.changes.subscribe();
     let mut next_folders = Instant::now();
-    *lock(&fleet.starts.allowed) = is_allowed(&house);
+    *lock(&fleet.starts.able) = house.starter.is_some();
     loop {
         changes.borrow_and_update();
         let wanted = std::mem::take(&mut *lock(&fleet.starts.wanted));
@@ -97,11 +96,8 @@ pub(crate) async fn run(house: Arc<House>) {
 /// Where a Claude is to start, and what to do for it.
 pub(crate) enum Found {
     Here(Wanted),
-    There(Order),
+    There(MachineId, PeerAsked),
 }
-
-/// How long the first room waits for the next one to agree.
-const AGREED_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// Whether `machine`, which can be this one, could start a Claude that leads now.
 /// Returns what to do here if it is this one.
@@ -111,7 +107,7 @@ pub(crate) fn check_start(
     machine: &Label,
     folder: Option<String>,
 ) -> Result<Found, DaemonError> {
-    let (is_here, replaces) = hub.with(|active| {
+    let (id, replaces) = hub.with(|active| {
         let engine = &active.engine;
         if !engine.is_owners() {
             return Err(EngineError::OwnerOnly.into());
@@ -123,8 +119,7 @@ pub(crate) fn check_start(
         if !engine.is_same_human(id) {
             return Err(EngineError::NotYours(machine.clone()).into());
         }
-        let is_here = id == engine.id();
-        if !is_here {
+        if id != engine.id() {
             versions::require_same_in(engine, id)?;
             if !lock(&hub.links).contains_key(&id) {
                 return Err(RoleError::ReceiverAway(machine.clone()).into());
@@ -138,10 +133,10 @@ pub(crate) fn check_start(
                 return Err(RoleError::Running.into());
             }
         }
-        Ok::<_, DaemonError>((is_here, engine.last_lead().map(|lead| lead.chosen)))
+        Ok::<_, DaemonError>((id, engine.last_lead().map(|lead| lead.chosen)))
     })?;
-    if !is_here {
-        return Ok(Found::There(Order::Start { folder, replaces }));
+    if id != hub.key.id() {
+        return Ok(Found::There(id, PeerAsked::Lead { folder, replaces }));
     }
     let wanted = Wanted {
         machine: hub.key.id(),
@@ -161,17 +156,20 @@ pub(crate) fn check_start(
     Ok(Found::Here(wanted))
 }
 
-/// Asks `machine` to start it. The Human said yes to that.
-pub(crate) fn start(
+/// Asks `machine` to start it. The Human said yes to that, and `may_ask` looked if they
+/// can prove it there.
+pub(crate) async fn start(
     house: &House,
     hub: &Hub,
-    machine: &Label,
-    folder: Option<String>,
+    (machine, folder): (&Label, Option<String>),
+    by: &By,
 ) -> Result<(), DaemonError> {
     match check_start(house, hub, machine, folder)? {
         Found::Here(wanted) => want(hub, wanted),
-        Found::There(order) => {
-            hub.update(|engine| engine.order(std::slice::from_ref(machine), &order, now()))?;
+        Found::There(id, asked) => {
+            let pin = human::carried(hub, Area::Starts, by)?;
+            let asked = human::ask(hub, id, &asked, Some((Knows::Pin, pin))).await;
+            asked.map_err(|error| error.or_away(StartError::Away(machine.clone())))?;
         }
     }
     Ok(())
@@ -182,90 +180,8 @@ fn want(hub: &Hub, wanted: Wanted) {
     hub.fleet.starts.look.notify_one();
 }
 
-/// Another machine of this Human asks for it. Nothing happens unless that was
-/// allowed here, `replaces` is still the newest choice, and the order is young.
-pub(crate) fn ordered(
-    hub: &Hub,
-    folder: Option<String>,
-    replaces: Option<EntryId>,
-    age_millis: u64,
-) {
-    if age_millis < ORDER_MILLIS {
-        let machine = hub.key.id();
-        want(
-            hub,
-            Wanted {
-                machine,
-                folder,
-                what: What::Lead {
-                    replaces,
-                    model: None,
-                },
-                window: false,
-            },
-        );
-    }
-}
-
 pub(crate) fn wait(hub: &Hub) -> Result<(), DaemonError> {
     hub.update(|engine| engine.wait_for_lead(now()))
-}
-
-fn is_allowed(house: &House) -> bool {
-    let is_allowed = |active: &mut Active| {
-        let stored = shared::load::<bool>(&active.engine, ALLOWED).ok().flatten();
-        Ok::<_, DaemonError>(stored.is_some_and(|(_, allowed)| allowed))
-    };
-    let mut rooms = house.rooms().into_iter();
-    house.starter.is_some() && rooms.any(|room| room.hub.with(is_allowed).unwrap_or(false))
-}
-
-/// Whether other machines may start a Claude here. Applies to this machine, so
-/// all its rooms remember the same. The PIN of `hub` was given.
-///
-/// A program can make a room of its own, so the PIN of one is not enough: each
-/// room that has one has to agree. Taking it back needs only one of them.
-pub(crate) fn allow(house: &House, hub: &Hub, allowed: bool) -> Result<(), DaemonError> {
-    if allowed && house.starter.is_none() {
-        return Err(RoleError::StartUnsupported.into());
-    }
-    let mut rooms = house.rooms();
-    rooms.retain(|room| room.hub.is_in_room());
-    let first = rooms.first().ok_or(DaemonError::NoRoom)?;
-    let mut with_pin = Vec::new();
-    for room in &rooms {
-        if web::has_pin(&room.hub)? {
-            with_pin.push(&room.hub);
-        }
-    }
-    let is_one = with_pin.iter().any(|other| other.key.id() == hub.key.id());
-    let missing = {
-        let mut agreed = lock(&first.hub.fleet.starts.agreed);
-        agreed.retain(|_, at| at.elapsed() < AGREED_FOR);
-        if allowed && is_one {
-            agreed.insert(hub.key.id(), Instant::now());
-        }
-        let is_missing = |other: &&&Arc<Hub>| !agreed.contains_key(&other.key.id());
-        match allowed {
-            true => with_pin.iter().find(is_missing),
-            false => with_pin.first().filter(|_| !is_one),
-        }
-    };
-    if let Some(missing) = missing {
-        let (_, name) = missing.room().ok_or(DaemonError::NoRoom)?;
-        return Err(RoleError::StartOtherPin(name).into());
-    }
-    lock(&first.hub.fleet.starts.agreed).clear();
-    for room in &rooms {
-        let save = |active: &mut Active| shared::save_here(&active.engine, ALLOWED, &allowed);
-        room.hub.with(save)?;
-    }
-    *lock(&first.hub.fleet.starts.allowed) = allowed;
-    for room in rooms {
-        note_folders(house, &room.hub);
-        room.hub.changed();
-    }
-    Ok(())
 }
 
 /// Finds out where a lead of this room can start.
@@ -273,7 +189,9 @@ fn note_folders(house: &House, hub: &Hub) {
     let starts = &hub.fleet.starts;
     let mut found = Vec::new();
     if let Some(starter) = &house.starter
-        && *lock(&starts.allowed)
+        && hub
+            .with(|active| human::is_open(&active.engine, Area::Starts))
+            .unwrap_or(false)
         && let Ok(own) = claude::own_folder(&house.folder)
     {
         let trusted = tokio::task::block_in_place(|| (starter.trusted)());

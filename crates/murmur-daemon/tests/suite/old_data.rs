@@ -119,7 +119,8 @@ async fn everything_that_an_older_version_left_is_still_there() {
     machine.ask(unlock("4711")).await.unwrap();
 }
 
-/// What the older version stored about the password lets a machine in.
+/// What the older version stored about the password lets a machine in. Any other machine
+/// could have put it there, so it proves nothing before the Human types it here.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_password_from_before_still_lets_a_machine_in() {
     let machine = updated().await;
@@ -133,6 +134,49 @@ async fn the_password_from_before_still_lets_a_machine_in() {
     let joined = |status: &murmur_proto::Status| status.machines.len() == 3;
     new.until("all machines", joined).await;
     machine.until("the new machine", joined).await;
+
+    let own = machine.status().await.machines;
+    let own = own.into_iter().find(|one| one.is_this).unwrap();
+    new.until("the PIN", |status| status.pin_set).await;
+    let mut human = new.unlocked("4711").await;
+    let allow = |password: &str| {
+        Request::Ssh(murmur_proto::SshAsk::Allow {
+            machine: own.name.clone(),
+            allowed: true,
+            port: None,
+            before: None,
+            password: Some(Secret(password.into())),
+        })
+    };
+    let refused = human.request(&allow(PASSWORD)).await.unwrap_err();
+    assert_eq!(refused.failure().code, "proof.only_there");
+    let reset = |password: &str| Request::ResetPin {
+        password: Secret(password.into()),
+        new: Some(Secret("4711".into())),
+    };
+    assert_eq!(
+        machine.code(reset("another long one")).await,
+        "pair.rejected"
+    );
+    machine.ask(reset(PASSWORD)).await.unwrap();
+    // The new machine hears of that PIN, which is the same one with a new stamp.
+    let told = async {
+        loop {
+            human = new.unlocked("4711").await;
+            match human.request(&allow(PASSWORD)).await {
+                // Or it heard of it just after it was opened.
+                Err(error)
+                    if ["proof.behind", "control.locked"]
+                        .contains(&error.failure().code.as_str()) => {}
+                done => return done.unwrap(),
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    };
+    let told = tokio::time::timeout(crate::common::PATIENCE, told).await;
+    told.unwrap();
+    let refused = human.request(&allow("another long one")).await.unwrap_err();
+    assert_eq!(refused.failure().code, "proof.wrong_password");
 }
 
 /// So that 0.3.0 finds everything again if the Human goes back to it.

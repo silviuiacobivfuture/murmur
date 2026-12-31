@@ -127,16 +127,13 @@ pub async fn allow_start(
         .perform(env, &Request::AllowStart { allowed })
         .await?;
     let this = this_machine(status).map_or("this machine", Label::as_str);
-    let mut done = match allowed {
+    let done = match allowed {
         true => format!(
             "You can start agents on {this} from any of your machines now, and from \
              your phone."
         ),
         false => format!("Your other machines cannot start a Claude on {this} any more."),
     };
-    if allowed && !status.pin_set {
-        done += " It also needs a PIN: `murmur pin set`.";
-    }
     finish(env, &reply, &done)
 }
 

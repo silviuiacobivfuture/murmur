@@ -42,6 +42,8 @@ mod old_data;
 mod page_room;
 mod phones;
 mod projects;
+#[cfg(unix)]
+mod proofs;
 mod removal;
 mod rooms;
 #[cfg(unix)]
@@ -51,6 +53,10 @@ mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
 mod guide;
+#[cfg(unix)]
+mod ssh;
+#[cfg(unix)]
+mod ssh_commands;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]
@@ -70,6 +76,7 @@ mod steering;
 mod stolen;
 mod storage;
 mod subagents;
+mod swapped;
 mod takeover;
 mod takeover_attacks;
 mod takeover_page;
@@ -80,5 +87,9 @@ mod trust_attacks;
 mod unread;
 mod versions;
 mod versions_mend;
+#[cfg(unix)]
+mod ways_out;
 mod work;
 mod work_access;
+#[cfg(unix)]
+mod yes;

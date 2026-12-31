@@ -36,6 +36,7 @@ function changeFacts(change, room = here.id) {
     case 'rename_room': return { what: 'Name of the room', before: isKnown ? state.status.room : roomCalled(room), after: change.name, means: 'Everything in it stays. Others join with the new name.' };
     case 'leave': return { what: change.machine, after: 'leaves the room', means: `What ${change.machine} has of this room is deleted there.` };
     case 'plane_key': return { what: 'The key of Plane', after: `goes to ${change.machine} too`, means: `${change.machine} can then do in Plane all that the key allows. It is to stand in for the main machine, or to be it. If you did not choose that, say no.` };
+    case 'run': return { what: change.machine, after: 'runs one command for an agent' };
     default: return { what: 'Something this page does not know', after: 'Reload the page' };
   }
 }

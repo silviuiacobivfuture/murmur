@@ -86,6 +86,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "If the error shows a time, wait for it. Then try again.",
             "If it is forgotten, run `murmur pin reset`. It asks for the room password instead.",
+            "If somebody else changed it, type the room password in place of the PIN. This works to remove a machine, to change the password and to leave the room.",
             "If the password is forgotten too, nothing can prove who you are. The next steps delete the history. Stop murmur with `murmur service stop` on each machine. Delete its data folder there. Then run `murmur setup`.",
         ],
     ),

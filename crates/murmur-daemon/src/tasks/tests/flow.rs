@@ -266,6 +266,7 @@ async fn with_a_pin_nobody_acts_as_the_human_without_it() {
     let accept = || TaskAct::Accept { task: key.clone() };
     assert_eq!(code(a.act(Sender::User, accept()).await), "control.locked");
     let by = |is_proven| By {
+        pin: None,
         is_page: false,
         is_proven,
         gave_pin: is_proven,

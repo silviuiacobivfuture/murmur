@@ -64,9 +64,18 @@
 {"reply":"passes","passes":[{"machine":"desk","url":"u","secure_url":"w","code":"c","mark":"m","seal":"s"}]}
 {"reply":"start","start":"done"}
 {"reply":"start","start":"place","allowed":true,"folders":{"list":["/a"],"any":true},"terms":["t"],"terms_any":["u"],"terminal":"kitty","no_window":null,"background":true,"missing":{"code":"net.lost","message":"m","why":"w","fix":"f"},"home":"/h","recent":[{"path":"/a","name":"a","trusted":true,"allowed":false}]}
+{"reply":"start","start":"place","allowed":true,"is_paused":true,"folders":{"list":["/a"],"any":true},"terms":["t"],"terms_any":["u"],"terminal":"kitty","no_window":null,"background":true,"missing":{"code":"net.lost","message":"m","why":"w","fix":"f"},"home":"/h","recent":[{"path":"/a","name":"a","trusted":true,"allowed":false}]}
 {"reply":"start","start":"folders","path":"/a","parent":null,"folders":[{"path":"/a","name":"a","trusted":true,"allowed":false}],"more":true}
 {"reply":"start","start":"begun","id":"1a"}
 {"reply":"start","start":"open","id":"1a"}
 {"reply":"start","start":"run","program":"/c","arguments":["--name","api"],"folder":"/a","key":"k","path":["/b"],"own":true}
 {"reply":"start","start":"end"}
 {"reply":"handover","text":"","joined":true}
+{"reply":"activity","activity":"open_ssh","machine":"laptop"}
+{"reply":"ssh","machine":"laptop","address":"100.64.0.2","user":"ana","port":22,"host_keys":["ssh-ed25519 AAAA"],"server":"OpenSSH_10.0","system":"linux","allowed":true,"is_paused":true,"problem":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}
+{"reply":"ssh_access","id":"0a","address":"100.64.0.2","user":"ana","port":22,"host_keys":["ssh-ed25519 AAAA"],"seconds":60}
+{"reply":"ran","state":"waiting"}
+{"reply":"ran","state":"refused"}
+{"reply":"ran","state":"running"}
+{"reply":"ran","state":"done","code":0,"output":"o","errors":"e","is_cut":true,"too_long":true,"millis":5}
+{"reply":"ran","state":"failed","failure":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}

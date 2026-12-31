@@ -223,6 +223,15 @@ impl Members {
         self.removed.contains_key(&machine)
     }
 
+    /// How often it was removed by itself, or by one that may do that. Also if it does
+    /// not count any more, since that one was removed before.
+    pub(crate) fn removals_of(&self, machine: MachineId) -> usize {
+        let all = self.removals.iter();
+        let may = |by| self.is_owners(by) || self.same_human(by, machine);
+        all.filter(|(id, removal)| removal.machine == machine && may(id.author))
+            .count()
+    }
+
     pub(crate) fn removed_machines(&self) -> impl Iterator<Item = MachineId> + '_ {
         self.removed.keys().copied()
     }

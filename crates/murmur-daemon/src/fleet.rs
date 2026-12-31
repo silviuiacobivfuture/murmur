@@ -9,16 +9,21 @@ use std::{
 
 use murmur_client::ClientError;
 use murmur_core::{Address, Label, MachineId};
-use murmur_proto::{Codes, Facts, Failure, Order, Reply, Request, RoleFacts, StartReply, Update};
+use murmur_proto::{
+    AgentStatus, Area, Codes, Facts, Failure, Knows, Order, PeerAsked, Reply, Request, RoleFacts,
+    StartReply, Update,
+};
 use tokio::sync::watch;
 
 use crate::{
-    DaemonError, FindClaude,
+    DaemonError, FindClaude, StartError,
+    clients::By,
     contexts::help,
     house::House,
     hub::{Hub, lock, now},
+    human,
     lines::Lines,
-    machine, news, start, tasks,
+    machine, news, ssh, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -78,6 +83,8 @@ pub(crate) struct Fleet {
     pub(crate) work: work::State,
     pub(crate) helps: help::State,
     pub(crate) gauges: machine::State,
+    pub(crate) ssh: ssh::State,
+    pub(crate) human: human::State,
 }
 
 impl Fleet {
@@ -238,9 +245,8 @@ pub(crate) fn update_ended(hub: &Hub, failure: Option<Failure>) {
     hub.changed();
 }
 
-pub(crate) fn restart(hub: &Hub, agent: &Address) -> Result<(), DaemonError> {
-    let order = Order::Restart(agent.agent.clone());
-    let known = hub.with(|active| {
+pub(crate) async fn restart(hub: &Hub, agent: &Address, by: &By) -> Result<(), DaemonError> {
+    let (machine, known, has_ended) = hub.with(|active| {
         let engine = &active.engine;
         let id = engine.find_agent(agent)?;
         versions::require_same_in(engine, id)?;
@@ -249,30 +255,47 @@ pub(crate) fn restart(hub: &Hub, agent: &Address) -> Result<(), DaemonError> {
         } else {
             hub.fleet.of(id)
         };
-        Ok::<_, DaemonError>(facts)
+        let agents = engine.agents_on(id).into_iter();
+        let mut ended = agents.filter(|one| one.status == AgentStatus::Offline);
+        Ok::<_, DaemonError>((id, facts, ended.any(|one| one.name == agent.agent)))
     })?;
     let can = known.is_some_and(|facts| facts.restartable.contains(&agent.agent));
     if !can {
         return Err(DaemonError::NotRestartable(agent.clone()));
     }
+    // That starts a Claude there, so the machine wants to know who asks.
+    if has_ended && machine != hub.key.id() {
+        let pin = human::carried(hub, Area::Starts, by)?;
+        let asked = PeerAsked::Wake {
+            agent: agent.agent.clone(),
+        };
+        let asked = human::ask(hub, machine, &asked, Some((Knows::Pin, pin))).await;
+        let away = StartError::Away(agent.machine.clone());
+        return asked.map(|_| ()).map_err(|error| error.or_away(away));
+    }
     let machines = [agent.machine.clone()];
-    if hub.update(|engine| engine.order(&machines, &order, now()))? {
-        restart_here(hub, &agent.agent);
+    if hub.update(|engine| engine.order(&machines, &Order::Restart(agent.agent.clone()), now()))?
+        && let Some(ended) = restart_here(hub, &agent.agent)
+    {
+        human::require(hub, Area::Starts)?;
+        start::wake(hub, ended);
     }
     Ok(())
 }
 
-fn restart_here(hub: &Hub, agent: &Label) {
+/// Tells the program around a Claude to start it again. Returns its session if there
+/// is no such program.
+pub(crate) fn restart_here(hub: &Hub, agent: &Label) -> Option<String> {
     let session = hub.with(|active| Ok::<_, DaemonError>(active.engine.session_named(agent)));
-    let Ok(Some(session)) = session else { return };
+    let session = session.ok().flatten()?;
     let launcher = lock(&hub.fleet.launched).get(&session).cloned();
     if let Some(launcher) = launcher
         && let Some(waiting) = lock(&hub.fleet.launchers).get(&launcher)
     {
         waiting.send_modify(|asked| asked.restarts += 1);
-        return;
+        return None;
     }
-    start::wake(hub, session);
+    Some(session)
 }
 
 /// Ends a Claude and the `murmur claude` around it. `false` if there is none.
@@ -292,9 +315,10 @@ pub(crate) fn carry_out(hub: &Hub) {
     for (order, age) in orders.unwrap_or_default() {
         match order {
             Order::Update => update_this(hub),
-            Order::Restart(agent) if age < RESTART_WITHIN_MILLIS => restart_here(hub, &agent),
-            Order::Restart(_) => {}
-            Order::Start { folder, replaces } => start::ordered(hub, folder, replaces, age),
+            // Only one that runs. The log does not prove that the Human wants a new one.
+            Order::Restart(agent) if age < RESTART_WITHIN_MILLIS => _ = restart_here(hub, &agent),
+            // As until 0.6. Now it comes as `PeerAsked::Lead`, with a proof.
+            Order::Restart(_) | Order::Start { .. } => {}
         }
     }
 }

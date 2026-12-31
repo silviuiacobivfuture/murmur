@@ -38,6 +38,7 @@ mod router;
 mod send;
 mod service;
 mod setup;
+mod ssh;
 mod starting;
 mod status;
 mod storage;
@@ -49,6 +50,7 @@ mod watch;
 mod watch_log;
 mod web;
 mod welcome;
+mod yes;
 
 use murmur_core::Label;
 use murmur_proto::{Reply, Request, Status};
@@ -106,6 +108,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Tasks { command } => tasks::run(env, command).await,
         Command::Plane { command } => plane::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,
+        Command::Ssh(args) => ssh::run(env, args).await,
         Command::Net { command } => nets::run(env, command).await,
         Command::Pin(command) => pin::run(env, command).await,
         Command::Web { command } => web::run(env, command).await,

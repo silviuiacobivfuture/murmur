@@ -7,15 +7,17 @@
 //! agent that runs commands can therefore pose as another local agent, but not
 //! as the Human.
 
+use std::sync::Arc;
+
 use murmur_engine::{Engine, EngineError};
-use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{Needs, Request, Secret, decode, encode};
+use murmur_pair::{Attempts, MIN_PASSWORD_CHARS, PairError, Verifier, check_pin, hash_pin};
+use murmur_proto::{Needs, ProofProblem, Request, Secret, decode, encode};
 
 use crate::{
     DaemonError, defaults,
     house::House,
     hub::{Hub, now},
-    join,
+    human, join,
     shared::{self, PASSWORD, PIN, Stamped},
 };
 
@@ -39,6 +41,9 @@ pub(crate) enum Unlocked {
     No,
     /// It gave this PIN, or there was none. Ends when the PIN changes.
     With(StoredPin),
+    /// It gave the password that was proven here, in place of the PIN. Somebody who took
+    /// a machine can change the PIN, and must not keep the Human from what ends that.
+    Password(Vec<u8>),
     /// It is the web page. Pairing a phone needed the PIN.
     Page,
 }
@@ -82,8 +87,22 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
     match unlocked {
         _ if current.1.is_none() => Ok(()),
         Unlocked::With(pin) if *pin == current => Ok(()),
+        Unlocked::Password(shown) if is_way_out(request) => {
+            match hub.with(|active| human::proven(&active.engine))? {
+                Some(proven) if proven == *shown => Ok(()),
+                _ => Err(DaemonError::Locked),
+            }
+        }
         _ => Err(DaemonError::Locked),
     }
+}
+
+/// What the Human needs to get rid of a machine that somebody took.
+fn is_way_out(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::RemoveMachine { .. } | Request::ChangePassword { .. } | Request::Leave
+    )
 }
 
 /// Allows protected actions for the right PIN, and for the web page. `home` is
@@ -101,7 +120,19 @@ pub(crate) async fn unlock_client(
             false => Unlocked::No,
         });
     }
-    unlock(house, hub, Some(pin)).await.map(Unlocked::With)
+    match unlock(house, hub, Some(pin.clone())).await {
+        Err(wrong @ DaemonError::Pair(PairError::WrongPin)) => {
+            let proven = hub.with(|active| human::proven(&active.engine))?;
+            // One that is too short was meant as a PIN.
+            match proven.filter(|_| pin.0.chars().count() >= MIN_PASSWORD_CHARS) {
+                Some(proven) if check_proven(hub, pin).await.is_ok() => {
+                    Ok(Unlocked::Password(proven))
+                }
+                _ => Err(wrong),
+            }
+        }
+        shown => shown.map(Unlocked::With),
+    }
 }
 
 /// Returns the current PIN if `pin` is right, or if there is no PIN.
@@ -127,7 +158,7 @@ pub(crate) async fn unlock(
 }
 
 /// Counts an attempt before it is checked, so that a crash cannot hide it.
-fn attempt(hub: &Hub, name: &str) -> Result<(), DaemonError> {
+pub(crate) fn attempt(hub: &Hub, name: &str) -> Result<(), DaemonError> {
     hub.with(|active| {
         let stored = active.engine.setting(name)?;
         let state = stored.map(|bytes| decode(&bytes)).transpose();
@@ -143,7 +174,7 @@ fn save(engine: &Engine, name: &str, attempts: &Attempts) -> Result<(), DaemonEr
     Ok(engine.set_setting(name, &state)?)
 }
 
-fn keep(hub: &Hub, name: &str, attempts: &Attempts) -> Result<(), DaemonError> {
+pub(crate) fn keep(hub: &Hub, name: &str, attempts: &Attempts) -> Result<(), DaemonError> {
     hub.with(|active| save(&active.engine, name, attempts))
 }
 
@@ -155,16 +186,23 @@ pub(crate) async fn blocking<T: Send + 'static>(
     Ok(result.map_err(|_| PairError::Internal)??)
 }
 
-async fn store_new(hub: &Hub, new: Option<Secret>) -> Result<(), DaemonError> {
-    let hash = match new {
-        Some(pin) => Some(blocking(move || hash_pin(&pin.0)).await?),
-        None => None,
+/// By somebody who showed the PIN of `before`, or the password.
+async fn store_new(hub: &Hub, new: Option<Secret>, before: &StoredPin) -> Result<(), DaemonError> {
+    let Some(new) = new else {
+        return shared::change_here(hub, PIN, None::<Vec<u8>>);
     };
-    shared::change_here(hub, PIN, hash)
+    let pin = new.clone();
+    let hash = blocking(move || hash_pin(&pin.0)).await?;
+    shared::change_here(hub, PIN, Some(hash))?;
+    human::pin_changed(hub, before, new).await
 }
 
 /// Changes the PIN or the password.
-pub(crate) async fn change(house: &House, hub: &Hub, request: Request) -> Result<(), DaemonError> {
+pub(crate) async fn change(
+    house: &House,
+    hub: &Arc<Hub>,
+    request: Request,
+) -> Result<(), DaemonError> {
     match request {
         Request::ChangePassword { password, current } => {
             change_password(hub, current, password).await
@@ -191,7 +229,7 @@ async fn set_pin(
     if before.1.is_none() && new.is_some() {
         prove_human(hub, password).await?;
     }
-    store_new(hub, new).await
+    store_new(hub, new, &before).await
 }
 
 /// Before the first PIN. Any program can ask for one, and could then do all that
@@ -209,15 +247,17 @@ async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonEr
     if !is_owner {
         return is_alone.then_some(()).ok_or(DaemonError::NothingToProve);
     }
-    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?).await
+    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?, true).await
 }
 
-/// Shows with the password that the Human asks.
-async fn prove(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
-    if is_unproven(hub)? {
+/// Shows with the password that the Human asks. `shared_too`: see `compare`.
+async fn prove(hub: &Hub, password: Secret, shared_too: bool) -> Result<(), DaemonError> {
+    let is_known = hub.with(|active| human::proven(&active.engine))?.is_some();
+    let is_unproven = is_unproven(hub)?;
+    if !is_known && is_unproven {
         return Err(DaemonError::PasswordReplaced);
     }
-    check_password(hub, password).await
+    compare(hub, password, shared_too && !is_unproven).await
 }
 
 /// Whether the password of now is one that anybody could have chosen here.
@@ -235,22 +275,31 @@ fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
 /// too, and so can a program. Its new one is then good for joining, and not for the
 /// first PIN.
 async fn change_password(
-    hub: &Hub,
+    hub: &Arc<Hub>,
     current: Option<Secret>,
     new: Secret,
 ) -> Result<(), DaemonError> {
-    // `check` asked for the PIN, if there is one.
-    let has_pin = hub.with(|active| stored_pin(&active.engine))?.1.is_some();
-    let is_proven = match current {
-        _ if has_pin => true,
+    // `check` asked for the PIN, if there is one. It can be one of somebody who took a
+    // machine, so it does not replace a password that was proven here.
+    let (has_pin, is_known) = hub.with(|active| {
+        let engine = &active.engine;
+        let is_known = human::proven(engine)?.is_some();
+        Ok::<_, DaemonError>((stored_pin(engine)?.1.is_some(), is_known))
+    })?;
+    let is_proven = match &current {
         Some(current) => {
-            check_password(hub, current).await?;
-            !is_unproven(hub)?
+            check_proven(hub, current.clone()).await?;
+            has_pin || is_known || !is_unproven(hub)?
         }
-        None => false,
+        None if is_known && has_pin => return join::change_password(hub, new).await.map(|_| ()),
+        None => has_pin,
     };
-    join::change_password(hub, new).await?;
+    let verifier = join::change_password(hub, new).await?;
     if is_proven {
+        hub.with(|active| human::keep_password(&active.engine, Some(&verifier)))?;
+        if let Some(current) = current {
+            human::tell_password(hub, current, verifier);
+        }
         return Ok(());
     }
     hub.with(|active| {
@@ -263,16 +312,54 @@ async fn change_password(
 /// For a forgotten PIN. The room password is a stronger secret, which only
 /// the Human knows.
 async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
-    prove(hub, password).await?;
+    prove(hub, password, false).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
-    store_new(hub, new).await
+    let before = hub.with(|active| stored_pin(&active.engine))?;
+    store_new(hub, new, &before).await
 }
 
-/// Whether this is the room password. Attempts are limited.
+/// Whether this is the room password.
 pub(crate) async fn check_password(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
-    let verifier = hub.with(|active| shared::load::<Vec<u8>>(&active.engine, PASSWORD))?;
-    let (_, verifier) = verifier.ok_or(DaemonError::NoRoom)?;
+    compare(hub, password, true).await
+}
+
+/// Whether this is the password that was proven here, or the shared one if none was. Any
+/// machine of the Human can replace the shared one, also one that somebody took.
+async fn check_proven(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+    compare(hub, password, false).await
+}
+
+/// Attempts are limited. `shared_too`: the shared password counts also if another one was
+/// proven here, for a Human who forgot that one.
+async fn compare(hub: &Hub, password: Secret, shared_too: bool) -> Result<(), DaemonError> {
+    let (proven, shared) = hub.with(|active| {
+        let engine = &active.engine;
+        let shared = shared::load::<Vec<u8>>(engine, PASSWORD)?;
+        Ok::<_, DaemonError>((human::proven(engine)?, shared.map(|(_, shared)| shared)))
+    })?;
+    let shared = shared.ok_or(DaemonError::NoRoom)?;
+    let first = proven.clone().unwrap_or_else(|| shared.clone());
+    let other = (first != shared).then(|| shared.clone());
+    let is_replaced = other.is_some();
+    let second = other.filter(|_| shared_too);
     attempt(hub, RESET_ATTEMPTS)?;
-    blocking(move || Verifier::from_bytes(&verifier)?.check(&password.0)).await?;
-    keep(hub, RESET_ATTEMPTS, &Attempts::default())
+    let checked = blocking(move || {
+        let is = |verifier: &[u8]| Verifier::from_bytes(verifier)?.check(&password.0);
+        match (is(&first), second) {
+            (Err(PairError::Rejected), Some(second)) => is(&second),
+            (checked, _) => checked,
+        }
+    });
+    checked.await.map_err(|error| match error {
+        DaemonError::Pair(PairError::Rejected) if is_replaced => {
+            ProofProblem::WrongPassword(human::own_name(hub)).into()
+        }
+        error => error,
+    })?;
+    keep(hub, RESET_ATTEMPTS, &Attempts::default())?;
+    // Now it is proven here too, unless anybody could have chosen it.
+    if proven.is_none() && !is_unproven(hub)? {
+        hub.with(|active| human::keep_password(&active.engine, Some(&shared)))?;
+    }
+    Ok(())
 }

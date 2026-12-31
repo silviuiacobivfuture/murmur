@@ -2,8 +2,9 @@
 
 use murmur_core::{Entry, MachineId, Timestamp};
 use murmur_proto::{
-    FileAnswer, FileRequest, Greeting, HostMessage, HumanId, Invitation, JoinerMessage, PROTOCOL,
-    Packed, PeerAsk, PeerMessage, WorkAnswer, WorkRefusal, encode, signing_bytes,
+    FileAnswer, FileRequest, Greeting, HostMessage, HumanId, Invitation, JoinerMessage, Knows,
+    Opening, PROTOCOL, Packed, PeerAsk, PeerMessage, ProofStep, WorkAnswer, WorkRefusal, encode,
+    signing_bytes,
 };
 use serde::Serialize;
 
@@ -69,8 +70,19 @@ fn messages_between_machines_keep_their_bytes() {
         &[
             PeerAsk::File(file.clone()),
             PeerAsk::Work("{}".into()),
-            PeerAsk::Start("{}".into()),
+            PeerAsk::Proven(Opening {
+                ask: "{}".into(),
+                proof: None,
+            }),
+            PeerAsk::Proven(Opening {
+                ask: "{}".into(),
+                proof: Some((Knows::Password, vec![1, 2])),
+            }),
         ],
+    );
+    lines += &all(
+        "proof",
+        &[ProofStep::Prove(vec![1, 2]), ProofStep::Answer("{}".into())],
     );
     lines += &all(
         "work",

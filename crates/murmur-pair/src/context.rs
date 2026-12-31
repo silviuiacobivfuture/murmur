@@ -2,6 +2,12 @@
 
 use murmur_core::MachineId;
 
+/// What both sides of an exchange agree on, or it fails.
+pub trait Bind {
+    #[doc(hidden)]
+    fn encode(&self) -> Vec<u8>;
+}
+
 /// Both sides must build an identical context or pairing fails. This stops a
 /// handshake being relayed to another machine or connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,15 +21,43 @@ pub struct Context {
     pub channel: [u8; 32],
 }
 
-impl Context {
+impl Bind for Context {
     /// Every field has a fixed length, so the encoding is unambiguous.
-    pub(crate) fn encode(&self) -> Vec<u8> {
+    fn encode(&self) -> Vec<u8> {
         [
             b"murmur-pair-v1".as_slice(),
             &self.room,
             &self.joiner.0,
             &self.responder.0,
             &self.channel,
+        ]
+        .concat()
+    }
+}
+
+/// Binds a proof that the Human is behind something to that, and to the same as
+/// `Context`. The machine that is asked keeps the verifier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asking {
+    pub room: [u8; 16],
+    pub asker: MachineId,
+    pub asked: MachineId,
+    pub channel: [u8; 32],
+    /// BLAKE3 of the request, with which secret it is about.
+    pub request: [u8; 32],
+}
+
+impl Bind for Asking {
+    /// As that of `Context`, with another beginning, so that neither passes for the
+    /// other.
+    fn encode(&self) -> Vec<u8> {
+        [
+            b"murmur-prove-v1".as_slice(),
+            &self.room,
+            &self.asker.0,
+            &self.asked.0,
+            &self.channel,
+            &self.request,
         ]
         .concat()
     }

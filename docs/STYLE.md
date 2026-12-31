@@ -41,6 +41,7 @@ word.
 | main machine | the machine that serves the page |
 | window | murmur's own program window on a computer |
 | page | the same in a browser or on a phone |
+| to open a machine | to get a terminal on another machine by SSH |
 | password | lets a machine join a room |
 | PIN | proves that the Human decides, and not a program |
 | context text | what you write for agents about how they work: global, for a room, or for one agent |

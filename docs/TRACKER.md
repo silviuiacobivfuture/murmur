@@ -229,7 +229,8 @@ Asked on 2026-12-26.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | In progress | The core, the agents and the terminal have it: `murmur context`. The editor in window and page follows. Every own machine and the phone can do all of it. See Context texts in ARCHITECTURE.md |
+| 175 | A text for all agents, for each room and for each agent, written with the help of Claude. Another Human of the room can ask for a change, and the owner decides | In progress | The core, the agents and the terminal have it: `murmur context`. The editor in window and page follows. Every own machine and the phone can do all of it. Help from Claude on another machine needs what a start there needs. See Context texts in ARCHITECTURE.md |
+| 185 | Open any own machine by SSH, from the command line and from the screens. Agents can ask for it too, and always need the Human's yes | In progress | `murmur ssh`, the requests for the screens and the tools for agents are built, and tested with whole daemons and a real SSH server on Linux. The screens follow. Each answer of the Human now names the exact request, for all kinds of requests, so no machine can swap one after the yes. Not yet tried: a real Mac, Windows, Tailscale SSH and a phone |
 
 ## Waiting for a look on real machines
 

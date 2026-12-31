@@ -84,14 +84,26 @@ async fn a_phone_does_all_with_the_texts_of_agents_on_every_machine() {
 
     let help = json!({"ask": "help", "id": "h", "of": "global", "text": "First",
         "wish": "about tests"});
+    // To run a Claude on another machine needs a PIN, which this room does not have.
+    let look = json!({"ask": "help", "id": "l", "of": {"agent": two}, "text": "", "wish": "x",
+        "folder": true});
+    for ask in [&help, &look] {
+        let (_, refused) = phone.post("/api/asks/context", &ask.to_string()).await;
+        assert!(refused.contains("start.pin_needed"), "{refused}");
+    }
+    a.set_pin(None, Some(PIN)).await;
+    b.until("the PIN", |status| status.pin_set).await;
+    human(&b, Request::AllowStart { allowed: true })
+        .await
+        .unwrap();
+    let (_, refused) = phone.post("/api/asks/context", &help.to_string()).await;
+    assert!(refused.contains("control.locked"), "{refused}");
+    let pin = json!({ "pin": PIN }).to_string();
+    let (code, answer) = phone.post("/api/unlock", &pin).await;
+    assert!(matches!(code, 200 | 204), "{answer}");
     let help = ask(&phone, help).await;
     assert_eq!(
         (&help["text"], &help["machine"]),
         (&json!("Test it."), &json!("beta"))
     );
-    // A look at a folder on another machine needs a PIN, which this room does not have.
-    let look = json!({"ask": "help", "id": "l", "of": {"agent": two}, "text": "", "wish": "x",
-        "folder": true});
-    let (_, refused) = phone.post("/api/asks/context", &look.to_string()).await;
-    assert!(refused.contains("work.pin_needed"), "{refused}");
 }

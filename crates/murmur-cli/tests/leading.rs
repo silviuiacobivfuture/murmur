@@ -178,5 +178,6 @@ async fn who_allows_a_start_is_shown() {
     let on = [&line[..], &["on"]].concat();
     world.run(&on, daemon(state, vec![])).await;
     assert_eq!(world.changes(), [Request::AllowStart { allowed: true }]);
-    assert!(world.out.text().contains("murmur pin set"));
+    // The daemon refuses it without a PIN, and says so itself.
+    assert!(!world.out.text().contains("murmur pin set"));
 }

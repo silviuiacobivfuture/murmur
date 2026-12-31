@@ -12,6 +12,7 @@ impl Engine {
     /// Notes an entry whose body will be deleted one day.
     pub(super) fn keep(&mut self, id: EntryId, event: &Event, weight: Weight) {
         match event {
+            Event::Settled(settled) => self.keep(id, &settled.plain(), weight),
             Event::Message(message) | Event::ToSubagent { message, .. } => {
                 let bucket = self.bucket_for(message.machine, &message.to.agent);
                 let files = &message.attachments;

@@ -111,6 +111,13 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: pin passes
 set_web: pin passes
+ssh allow: nothing refused
+ssh allow: pin refused
+ssh close: nothing refused
+ssh connect: pin refused
+ssh look: nothing refused
+ssh result: nothing refused
+ssh window: pin refused
 start again: pin refused
 start allow: proof refused
 start answer: pin refused

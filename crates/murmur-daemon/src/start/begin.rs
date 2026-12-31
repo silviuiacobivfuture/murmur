@@ -4,12 +4,12 @@
 use std::{path::Path, sync::Arc};
 
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Failure, StartStep};
+use murmur_proto::{Area, Failure, StartStep};
 use tokio::time::{Instant, sleep_until};
 
 use super::{
     claude::Runner,
-    is_allowed, known,
+    known,
     open::Listed,
     places,
     state::{Wanted, What},
@@ -20,6 +20,7 @@ use crate::{
     guard,
     house::{House, Room},
     hub::Hub,
+    human,
 };
 
 /// Without a PIN, any program here could allow what the new one asks for.
@@ -36,13 +37,9 @@ pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<(), Dae
     if house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
-    let is_allowed = is_allowed(house);
+    human::require(hub, Area::Starts)?;
     hub.with(|active| {
         let engine = &active.engine;
-        if !is_allowed {
-            let name = engine.last_name(engine.id()).ok_or(EngineError::Internal)?;
-            return Err(RoleError::StartNotAllowed(name).into());
-        }
         if matches!(wanted.what, What::Lead { .. }) && !engine.is_owners() {
             return Err(EngineError::OwnerOnly.into());
         }

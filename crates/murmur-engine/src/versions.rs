@@ -126,10 +126,14 @@ pub(crate) fn inside(event: &Event) -> Option<Event> {
     (!is_lasting(&event) && event.passage() == Passage::Waits).then_some(event)
 }
 
-/// What an entry says, also if it was written to wait for a version.
+/// What an entry says, also if it was written to wait for a version. An answer comes
+/// without what it was for, which `Engine` has checked.
 pub fn read_event(body: &[u8]) -> Option<Event> {
     let event = decode(body).ok()?;
-    Some(inside(&event).unwrap_or(event))
+    Some(match inside(&event).unwrap_or(event) {
+        Event::Settled(settled) => settled.plain(),
+        event => event,
+    })
 }
 
 /// Also shown before it counts, so that the Human sees what waits.

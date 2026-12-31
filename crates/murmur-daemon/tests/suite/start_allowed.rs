@@ -37,7 +37,7 @@ async fn each_room_with_a_pin_has_to_agree() {
         let refused = client.request(&request).await.unwrap_err();
         refused.failure().code
     };
-    assert_eq!(code(&mut own, allow(true)).await, "start.other_pin");
+    assert_eq!(code(&mut own, allow(true)).await, "start.pin_needed");
     let pin = Request::SetPin {
         current: None,
         new: Some(secret("9999")),

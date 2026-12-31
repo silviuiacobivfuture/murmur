@@ -37,6 +37,17 @@ pub(super) fn room(machine: &Machine) -> [u8; 16] {
 
 /// Makes a machine whose daemon has stopped forget where the others are.
 pub fn forget_addresses(machine: &Machine) {
+    // What cannot be read counts as nothing.
+    store(machine).set_setting("addresses", &[]).unwrap();
+}
+
+/// Changes a setting of a machine whose daemon has stopped.
+pub fn set<T: serde::Serialize>(machine: &Machine, name: &str, value: &T) {
+    let bytes = encode(value).unwrap();
+    store(machine).set_setting(name, &bytes).unwrap();
+}
+
+fn store(machine: &Machine) -> murmur_store::Store {
     #[derive(serde::Deserialize)]
     struct Stored {
         storage_key: [u8; 32],
@@ -44,9 +55,7 @@ pub fn forget_addresses(machine: &Machine) {
     let data = machine.folder.path().join("data");
     let json = fs::read(data.join("session.json")).unwrap();
     let stored: Stored = serde_json::from_slice(&json).unwrap();
-    let store = murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap();
-    // What cannot be read counts as nothing.
-    store.set_setting("addresses", &[]).unwrap();
+    murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap()
 }
 
 pub struct Raw {
@@ -117,7 +126,10 @@ pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry
                 counter: sequence as u32,
             },
             // The other kinds that tests write are deleted one day.
-            lasting: matches!(event, Event::MachineRemoved { .. }),
+            lasting: matches!(
+                event,
+                Event::MachineRemoved { .. } | Event::ChangeAsked { .. }
+            ),
             hash: *blake3::hash(&body).as_bytes(),
             signature: [0; 64],
             body,

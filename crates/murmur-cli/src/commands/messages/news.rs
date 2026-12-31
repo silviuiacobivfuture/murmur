@@ -1,5 +1,6 @@
 //! Entries that are new in 0.4.0, in one line each.
 
+use murmur_core::show_command;
 use murmur_proto::{
     Author, Change, ContextEvent, Event, Item, RoomPatch, Talk, TaskAct, UpdateAnswer,
 };
@@ -36,6 +37,13 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         }
         Event::ChangeAsked { by, change, .. } => {
             let what = change.read().ok();
+            if let Some(Change::Run {
+                machine, command, ..
+            }) = &what
+            {
+                let (machine, command) = (names.get(*machine), show_command(command));
+                return format!("{} asks to run on {machine}: {command}", author(by));
+            }
             let what = what.map_or("something that a newer murmur knows", |c| wish(&c));
             format!("{} asks to change {what}", author(by))
         }
@@ -146,5 +154,6 @@ fn wish(change: &Change) -> &'static str {
         Change::MoveAgent { .. } => "the room of an agent",
         Change::RenameRoom { .. } => "the name of the room",
         Change::Leave { .. } => "which machines are in the room",
+        Change::Run { .. } => "what runs on another machine",
     }
 }

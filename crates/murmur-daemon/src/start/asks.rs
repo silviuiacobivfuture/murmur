@@ -1,24 +1,23 @@
 //! What screens, the terminal and other machines ask about starting agents.
 //!
-//! The machine where the Human is checks their PIN, and the one that has to do it
-//! checks everything else itself: that the Human allowed starts there, the folder,
-//! and that the asking machine is theirs. For the yes itself it checks the PIN again,
-//! since nothing it knows says yet that starts are wanted there.
+//! The machine that has to do it checks everything itself: that the Human is behind it
+//! (`human`), that they allowed starts there, the folder, and that the asking machine
+//! is theirs.
 
 use std::sync::Arc;
 
-use murmur_core::{Address, Label, MachineId, NameCheck, Named};
+use murmur_core::{Address, MachineId, NameCheck, Named};
 use murmur_engine::EngineError;
-use murmur_net::Peer;
+use murmur_net::NetError;
 use murmur_proto::{
-    AgentStatus, Author, Change, Failure, NewAgent, PeerAsk, Reply, Sender, StartAsk, StartReply,
+    AgentStatus, Area, Author, Change, EntryId, Knows, NamedChange, NewAgent, PeerAnswer,
+    PeerAsked, Reply, Sender, StartAsk, StartReply,
 };
-use tokio::time::{Duration, timeout};
 
 use super::{
+    allowing::allow_by,
     begin::{self, address, begin, check},
     claude::Runner,
-    consent::{Proof, human_decides},
     known::{self, Place},
     open::Listed,
     options::check_model,
@@ -29,14 +28,10 @@ use crate::{
     DaemonError, RoleError, StartError,
     clients::By,
     fleet,
-    host::{hear, say},
     house::{House, Room},
-    hub::{Hub, is_removed, lock, now},
-    versions,
+    hub::{Hub, now},
+    human::{self, Shown},
 };
-
-/// The other machine may have to ask Claude Code for its login.
-const PATIENCE: Duration = Duration::from_secs(60);
 
 /// By a client of this machine.
 pub(crate) async fn handle(
@@ -75,106 +70,87 @@ pub(crate) async fn handle(
         }
         Ok::<_, DaemonError>(id)
     })?;
-    match ask {
-        StartAsk::Wish { .. } => {}
-        StartAsk::Allow { .. } => human_decides(house, hub, Proof::Later).await?,
-        _ => human_decides(house, hub, Proof::Client(by)).await?,
+    if let StartAsk::Allow { .. } = ask {
+        return allow_by(house, hub, (machine, &name), ask).await;
+    }
+    let is_wish = matches!(ask, StartAsk::Wish { .. });
+    if !is_wish {
+        human::decides(hub, Area::Starts, &Shown::Here(by)).await?;
     }
     if machine != hub.key.id() {
-        return elsewhere(hub, (machine, &name), &ask).await;
+        let pin = match is_wish {
+            true => None,
+            false => Some((Knows::Pin, human::carried(hub, Area::Starts, by)?)),
+        };
+        let asked = human::ask(hub, machine, &PeerAsked::Start(ask), pin).await;
+        return match asked.map_err(|error| error.or_away(StartError::Away(name)))? {
+            PeerAnswer::Start(reply) => Ok(Reply::Start(reply)),
+            _ => Err(NetError::Incompatible.into()),
+        };
     }
     let house = hub.fleet.house().ok_or(EngineError::Internal)?;
-    here(&house, hub.key.id(), ask, machine)
-        .await
-        .map(Reply::Start)
+    let reply = answer(&house, hub, machine, ask, Shown::Here(by)).await?;
+    Ok(Reply::Start(reply))
 }
 
-async fn elsewhere(
+/// Before a yes is written down: whether the Human who says it can prove it to the
+/// machine where a lead is to start.
+pub(crate) fn may_ask(hub: &Hub, change: &NamedChange, by: &By) -> Result<(), DaemonError> {
+    let Change::StartLead { machine, .. } = change else {
+        return Ok(());
+    };
+    let name = hub.machine_name(hub.key.id());
+    match name.as_ref() == Some(machine) {
+        true => Ok(()),
+        false => human::carried(hub, Area::Starts, by).map(|_| ()),
+    }
+}
+
+/// Another machine of this Human asks for a lead. Nothing happens unless that is
+/// allowed here, and `replaces` is still the newest choice.
+pub(crate) async fn ordered(
     hub: &Hub,
-    (machine, name): (MachineId, &Label),
-    ask: &StartAsk,
-) -> Result<Reply, DaemonError> {
-    versions::require_same(hub, machine)?;
-    let away = || DaemonError::from(StartError::Away(name.clone()));
-    let peer = lock(&hub.links).get(&machine).map(|link| link.peer.clone());
-    let peer = peer.ok_or_else(away)?;
-    let ask = serde_json::to_string(ask).map_err(|_| EngineError::Internal)?;
-    let exchange = async {
-        let opened = peer.connection.open_bi().await;
-        let (mut send, mut receive) = opened.map_err(murmur_net::NetError::from)?;
-        say(&mut send, &PeerAsk::Start(ask)).await?;
-        let _ = send.finish();
-        hear::<String>(&mut receive).await
+    folder: Option<String>,
+    replaces: Option<EntryId>,
+    shown: Shown<'_>,
+) -> Result<(), DaemonError> {
+    human::decides(hub, Area::Starts, &shown).await?;
+    let wanted = Wanted {
+        machine: hub.key.id(),
+        folder,
+        what: What::Lead {
+            replaces,
+            model: None,
+        },
+        window: false,
     };
-    let answer = timeout(PATIENCE, exchange).await.map_err(|_| away())?;
-    let answer = answer.map_err(|_| away())?;
-    let answer: Result<StartReply, Failure> =
-        serde_json::from_str(&answer).map_err(|_| murmur_net::NetError::Incompatible)?;
-    Ok(answer.map_or_else(Reply::Failed, Reply::Start))
+    super::want(hub, wanted);
+    Ok(())
 }
 
-/// Answers another machine. `ask` is a `StartAsk` as JSON, and the answer is a
-/// `Result<StartReply, Failure>` as JSON.
-pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> String {
-    let answer = async {
-        let ask: StartAsk =
-            serde_json::from_str(ask).map_err(|_| murmur_net::NetError::Incompatible)?;
-        hub.with(|active| {
-            let engine = &active.engine;
-            if !engine.is_member(peer.id) || is_removed(engine) {
-                return Err(DaemonError::Removed);
-            }
-            // Whoever asks from outside learns nothing else.
-            match engine.is_same_human(peer.id) || matches!(ask, StartAsk::Wish { .. }) {
-                true => Ok(()),
-                false => Err(StartError::NotYours(hub_name(engine)?).into()),
-            }
-        })?;
-        versions::require_same(hub, peer.id)?;
-        let house = hub.fleet.house().ok_or(EngineError::Internal)?;
-        here(&house, hub.key.id(), ask, peer.id).await
-    };
-    let answer = answer.await.map_err(|error| Failure::from(&error));
-    serde_json::to_string(&answer).unwrap_or_default()
-}
-
-fn hub_name(engine: &murmur_engine::Engine) -> Result<Label, EngineError> {
-    engine.last_name(engine.id()).ok_or(EngineError::Internal)
-}
-
-/// Does it on this machine, in the room where it has the key `machine`.
-async fn here(
+/// Does it on this machine, in the room of `hub`.
+pub(crate) async fn answer(
     house: &Arc<House>,
-    machine: MachineId,
-    ask: StartAsk,
+    hub: &Hub,
     asker: MachineId,
+    ask: StartAsk,
+    shown: Shown<'_>,
 ) -> Result<StartReply, DaemonError> {
+    let machine = hub.key.id();
     let mut rooms = house.rooms().into_iter();
     let room = rooms.find(|room| room.hub.key.id() == machine);
     let room = room.ok_or(DaemonError::NoRoom)?;
-    let hub = &room.hub;
-    if !matches!(ask, StartAsk::Wish { .. }) {
-        human_decides(house, hub, Proof::OwnMachine).await?;
+    let is_proven = human::decides(hub, Area::Starts, &shown).await;
+    if !matches!(ask, StartAsk::Wish { .. } | StartAsk::Look { .. }) {
+        is_proven.clone()?;
     }
     Ok(match ask {
-        StartAsk::Look { .. } => StartReply::Place(Box::new(places::look(house, hub).await?)),
+        StartAsk::Look { .. } => {
+            StartReply::Place(Box::new(places::look(house, hub, is_proven.is_ok()).await?))
+        }
         StartAsk::Browse { folder, .. } => {
             let list = || places::browse(house, hub, folder.as_deref());
             StartReply::Folders(tokio::task::block_in_place(list)?)
-        }
-        StartAsk::Allow {
-            allowed,
-            folders,
-            pin,
-            ..
-        } => {
-            human_decides(house, hub, Proof::Given(pin)).await?;
-            super::allow(house, hub, allowed)?;
-            if let Some(folders) = folders.filter(|_| allowed) {
-                places::choose(house, &folders)?;
-                super::note_folders(house, hub);
-            }
-            StartReply::Done
         }
         StartAsk::New { agent, .. } => new(house, &room, agent)?,
         StartAsk::Again { agent, window } => again(house, &room, &agent, window)?,
@@ -197,10 +173,11 @@ async fn here(
             hub.changed();
             answered
         }
-        StartAsk::Desktop { .. }
+        StartAsk::Allow { .. }
+        | StartAsk::Desktop { .. }
         | StartAsk::Opened { .. }
         | StartAsk::Take { .. }
-        | StartAsk::Ran { .. } => return Err(murmur_net::NetError::Incompatible.into()),
+        | StartAsk::Ran { .. } => return Err(NetError::Incompatible.into()),
     })
 }
 

@@ -50,6 +50,12 @@ impl Engine {
         self.members.is_owners(self.id())
     }
 
+    /// How often this machine was removed. A removal ends if the machine that made it
+    /// was removed before, and then this one is a member again.
+    pub fn own_removals(&self) -> u64 {
+        self.members.removals_of(self.id()) as u64
+    }
+
     pub fn has_guests(&self) -> bool {
         self.members.has_guests()
     }
@@ -223,6 +229,13 @@ impl Engine {
     }
 
     /// Each Human decides about their own machines and agents.
+    /// Finds a machine of this Human by its name.
+    pub fn own_machine(&self, name: &Label) -> Result<MachineId, EngineError> {
+        let machine = self.require_machine(name)?;
+        self.require_same_human(machine)?;
+        Ok(machine)
+    }
+
     pub(crate) fn require_same_human(&self, machine: MachineId) -> Result<(), EngineError> {
         if self.is_same_human(machine) {
             Ok(())

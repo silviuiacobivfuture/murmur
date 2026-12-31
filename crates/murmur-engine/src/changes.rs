@@ -262,6 +262,13 @@ impl Engine {
         }
     }
 
+    /// What was asked for, and the Human's answer if there is one.
+    pub fn change_and_answer(&self, id: EntryId) -> Option<(Change, Option<bool>)> {
+        let asked = self.room_log.folded().asked.get(&id)?;
+        let answer = asked.answer.map(|(allow, _)| allow);
+        Some((asked.change.change()?.clone(), answer))
+    }
+
     /// The change that an open request is about, as things are now.
     pub fn change_asked(&self, id: EntryId) -> Result<Change, EngineError> {
         let change = self.open_change(id)?.change.change().cloned();

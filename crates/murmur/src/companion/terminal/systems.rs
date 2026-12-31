@@ -5,19 +5,23 @@ use std::{
     process::Command,
 };
 
-use super::{STARTED, quiet, which};
+use super::{quiet, which};
 use crate::settings::Settings;
 
 /// A file that the terminal runs needs no permission to control other programs. It
-/// has nothing secret in it, and `murmur started` removes it.
-pub(super) fn on_mac(murmur: &Path, id: &str) -> std::io::Result<()> {
-    let file = script(id);
+/// has nothing secret in it, and removes itself.
+pub(super) fn on_mac(murmur: &Path, name: &str, words: &[&str]) -> std::io::Result<()> {
+    let file = script(name);
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let mut text = b"#!/bin/sh\nexec ".to_vec();
+    let mut text = b"#!/bin/sh\nrm -f -- \"$0\"\nexec ".to_vec();
     text.extend(quoted(murmur));
-    text.extend(format!(" {STARTED} {id}\n").as_bytes());
+    for word in words {
+        text.push(b' ');
+        text.extend(quoted(Path::new(word)));
+    }
+    text.push(b'\n');
     std::fs::write(&file, text)?;
     #[cfg(unix)]
     {
@@ -55,22 +59,22 @@ fn quoted(path: &Path) -> Vec<u8> {
     text
 }
 
-pub(super) fn on_windows(murmur: &Path, id: &str) -> std::io::Result<()> {
+pub(super) fn on_windows(murmur: &Path, words: &[&str]) -> std::io::Result<()> {
     let chosen = Settings::load().terminal;
     // It takes a semicolon for the end of a command, also in a path.
-    let is_plain = !murmur.to_string_lossy().contains(';');
+    let is_plain = !murmur.to_string_lossy().contains(';') && !words.concat().contains(';');
     if chosen.is_none()
         && is_plain
         && let Some(wt) = which("wt.exe")
     {
         let mut tab = Command::new(wt);
         tab.args(["-w", "-1", "new-tab", "--"]).arg(murmur);
-        if quiet(tab.args([STARTED, id])).spawn().is_ok() {
+        if quiet(tab.args(words)).spawn().is_ok() {
             return Ok(());
         }
     }
     let mut console = Command::new(murmur);
-    console.args([STARTED, id]);
+    console.args(words);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

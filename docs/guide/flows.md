@@ -140,7 +140,8 @@ murmur plugin install
 
 I want a new agent on another machine, so that I do not go there and type.
 
-1. Once for each machine, allow it with the first command. This needs the PIN.
+1. Once for each machine, allow it with the first command. This needs the PIN and the password of
+   the room. On the machine itself, the PIN is enough.
 2. Look for a folder with the second command.
 3. Start the agent with the third command. A window opens on that machine.
 
@@ -887,6 +888,39 @@ murmur main order laptop
 
 The first command asks for the move, and you accept it with `murmur requests`. The second one says
 who takes over if the main machine is away for 2 minutes.
+
+## Other machines
+
+Details: `murmur docs ssh`.
+
+### Open a terminal on another machine
+
+I want to work on my laptop from my desk, so that I do not have to walk to it.
+
+```
+murmur ssh laptop --allow
+murmur ssh laptop
+murmur ssh laptop -- uptime
+```
+
+The first command is necessary only once for each machine. It asks for the PIN and for the password
+of the room. If your own SSH setup works, you do not
+need it.
+
+### Let an agent run one command on another machine
+
+I want an agent to look at a full disk on my server, but only with my yes.
+
+1. The agent asks for one command and gives a reason.
+2. You see the full command, the machine and the user, on any machine or phone.
+3. Allow it with your PIN, or refuse it.
+
+```
+murmur requests
+murmur requests accept 3f9c2a-7
+```
+
+The command runs once. The agent gets the result.
 
 ## Security
 

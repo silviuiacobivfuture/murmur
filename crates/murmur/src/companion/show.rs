@@ -79,6 +79,7 @@ impl Screen {
             }
             News::Activity(activity) => match *activity {
                 Activity::ContinuePaste => super::again(&["paste", "--continue", "--notify"]),
+                Activity::OpenSsh { machine } => super::ssh_window::open(&room, &machine),
                 activity => {
                     if let Activity::ApprovalNeeded(item) = &activity {
                         let before = lock(&self.rooms).insert(item.id, room.clone());

@@ -1,6 +1,7 @@
 agent_dismissed: passes
 agent_named: passes
 agent_renamed: passes
+altered: passes
 answer: waits
 change_answered: passes
 change_asked: passes
@@ -40,6 +41,9 @@ room_renamed: passes
 room_set: passes
 session_home: passes
 session_moved: passes
+settled: passes
+settled: refused
+settled: waits
 task: waits
 team_changed: passes
 team_set: passes

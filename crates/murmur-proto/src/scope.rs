@@ -6,7 +6,7 @@ use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
 /// Text that must never appear in logs or error messages.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Secret(pub String);
 

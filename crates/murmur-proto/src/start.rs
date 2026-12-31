@@ -73,13 +73,20 @@ pub enum StartAsk {
         machine: Label,
         folder: Option<String>,
     },
-    /// The yes for a machine, or its end. The machine checks the PIN itself.
+    /// The yes for a machine, or its end, which needs no PIN.
     Allow {
         machine: Label,
         allowed: bool,
         /// `None` keeps those that there are.
         folders: Option<StartFolders>,
+        #[serde(default)]
         pin: Secret,
+        /// As in `SshAsk::Allow`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<Secret>,
+        /// As in `SshAsk::Allow`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<Secret>,
     },
     /// `StartReply::Begun`. How it goes is in `Facts::starts` of that machine.
     New { machine: Label, agent: NewAgent },
@@ -172,6 +179,9 @@ pub enum StartReply {
 pub struct StartPlace {
     /// The Human said yes there.
     pub allowed: bool,
+    /// The PIN of the room is not the one of that yes, so it does not count now.
+    #[serde(skip_serializing_if = "is_false")]
+    pub is_paused: bool,
     pub folders: StartFolders,
     /// What a yes to a list of folders allows, one sentence each, and one to any
     /// folder. To be shown before the PIN.

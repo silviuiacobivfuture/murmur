@@ -10,7 +10,7 @@ use std::{
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
-    EntryId, Failure, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
+    Area, EntryId, Failure, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
 };
 use tokio::{sync::Notify, time::Instant};
 
@@ -18,6 +18,7 @@ use super::{asleep, claude, desk::Desk, known, watch, wishes::Wish};
 use crate::{
     DaemonError, StartError,
     hub::{lock, now},
+    human,
 };
 
 /// Starts under way at once.
@@ -34,10 +35,8 @@ pub(crate) struct State {
     pub(super) wanted: Mutex<Vec<Wanted>>,
     /// Something above changed, or a Claude may sleep.
     pub(super) look: Notify,
-    pub(super) allowed: Mutex<bool>,
-    /// The rooms whose PIN was shown for allowing it, and when, while others are
-    /// missing.
-    pub(super) agreed: Mutex<BTreeMap<MachineId, Instant>>,
+    /// Whether murmur knows how to start a Claude here.
+    pub(super) able: Mutex<bool>,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
     pub(super) care: Mutex<HashMap<String, asleep::Care>>,
@@ -146,7 +145,9 @@ pub(crate) struct Wanted {
 impl State {
     /// What this machine tells about starting a lead for this room.
     pub(crate) fn describe(&self, engine: &Engine, facts: &mut RoleFacts) {
-        facts.start_allowed = *lock(&self.allowed);
+        // What cannot be read allows nothing.
+        let is_open = human::is_open(engine, Area::Starts).unwrap_or(false);
+        facts.start_allowed = is_open && *lock(&self.able);
         facts.asks_permission = facts.start_allowed;
         facts.folders = lock(&self.folders)
             .get(&engine.id())

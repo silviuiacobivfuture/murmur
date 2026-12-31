@@ -7,7 +7,7 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
-use murmur_proto::AgentStatus;
+use murmur_proto::{AgentStatus, Area};
 use tokio::time::Instant;
 
 use super::{
@@ -18,7 +18,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Hub, lock, now},
-    tasks,
+    human, tasks,
 };
 
 /// A hook begins to wait only a moment after the turn ended.
@@ -73,7 +73,9 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
     if !house.starter.as_ref().is_some_and(|one| one.background) {
         return next;
     }
+    let mut is_open = false;
     let known = hub.with(|active| {
+        is_open = human::is_open(&active.engine, Area::Starts)?;
         let mut found = Vec::new();
         for mut one in known::all(&active.engine, Place::Background) {
             let engine = &mut active.engine;
@@ -110,6 +112,9 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
             continue;
         }
         let care = all.entry(one.claude_session.clone()).or_default();
+        // To wake one starts a Claude, so it needs the same yes.
+        care.wanted &= is_open;
+        let has_message = has_message && is_open;
         let is_silent = now().saturating_sub(agent.since) > SILENT_MILLIS;
         let is_needed = match agent.status {
             _ if care.wanted => true,

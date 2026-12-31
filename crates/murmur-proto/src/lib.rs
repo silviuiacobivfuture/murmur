@@ -28,6 +28,7 @@ mod packed;
 mod paste;
 mod people;
 mod plane;
+mod proof;
 mod refused;
 mod reply;
 mod request;
@@ -36,6 +37,8 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod ssh;
+mod ssh_problem;
 mod start;
 mod storage;
 mod subagents;
@@ -46,6 +49,7 @@ mod transfer;
 mod trust;
 mod turn;
 mod updates;
+mod verdict;
 mod versions;
 mod warnings;
 mod wire;
@@ -110,6 +114,7 @@ pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
 };
+pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use refused::Refused;
 pub use reply::{
     Activity, AgentInfo, AgentStatus, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
@@ -126,6 +131,11 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use ssh::{
+    PeerSsh, PeerSshReply, RUN_BYTES, RUN_SECONDS, RUN_WAIT_MILLIS, Ran, RunResult, SSH_SECONDS,
+    SshAccess, SshAsk, SshInfo,
+};
+pub use ssh_problem::{SshProblem, server_steps};
 pub use start::{
     MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
     StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
@@ -151,6 +161,7 @@ pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,
 };
+pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
 pub use warnings::{Warning, WarningKind, WarningLimits};
 pub use wire::{

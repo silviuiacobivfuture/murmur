@@ -33,6 +33,7 @@ impl Event {
     /// For an entry that is for a machine of another version, or by one.
     pub fn passage(&self) -> Passage {
         match self {
+            Self::Settled(settled) => settled.plain().passage(),
             Self::MachineJoined { .. }
             | Self::MachineRemoved { .. }
             | Self::MachineRenamed { .. }
@@ -50,6 +51,7 @@ impl Event {
             | Self::TeamSet { .. }
             | Self::RoomSet { .. }
             | Self::Context(_)
+            | Self::Altered(_)
             | Self::Template { .. }
             | Self::ConversationRemoved { .. }
             | Self::UpdateAnswered { .. }
@@ -116,7 +118,7 @@ impl PeerMessage {
 impl PeerAsk {
     pub fn passage(&self) -> Passage {
         match self {
-            Self::File(_) | Self::Work(_) | Self::Start(_) => Passage::Refused,
+            Self::File(_) | Self::Work(_) | Self::Proven(_) => Passage::Refused,
         }
     }
 }

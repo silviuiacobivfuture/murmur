@@ -4,6 +4,7 @@
 
 mod follow;
 mod show;
+mod ssh_window;
 pub(crate) mod terminal;
 
 use std::{

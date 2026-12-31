@@ -189,6 +189,9 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                  the main machine, or to be it. If you did not choose that, say no."
             ))
         }
+        Change::Run { machine, .. } => {
+            Facts::new(machine.to_string(), None, "runs one command for an agent")
+        }
     }
 }
 

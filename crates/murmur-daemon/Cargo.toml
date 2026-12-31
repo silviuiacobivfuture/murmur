@@ -32,7 +32,7 @@ tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-mult
 zeroize = "1"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
 
 [dev-dependencies]
 murmur-agent.workspace = true

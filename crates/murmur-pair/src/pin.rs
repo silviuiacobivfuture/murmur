@@ -5,7 +5,7 @@ use rand::{RngCore, rngs::OsRng};
 
 use crate::{PairError, suite::stretcher};
 
-const MIN_CHARS: usize = 4;
+pub(crate) const MIN_CHARS: usize = 4;
 const SALT_LEN: usize = 16;
 const HASH_LEN: usize = 32;
 

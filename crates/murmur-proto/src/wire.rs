@@ -5,7 +5,7 @@ use std::{fmt, net::SocketAddr};
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{AgentInfo, HumanId, Packed, SharedSecret, SharedTasks};
+use crate::{AgentInfo, HumanId, Opening, Packed, SharedSecret, SharedTasks};
 
 /// Raised only for changes that older versions cannot read.
 pub const PROTOCOL: u16 = 5;
@@ -143,8 +143,8 @@ pub enum PeerAsk {
     File(FileRequest),
     /// `PeerWork` as JSON. Answered by one `WorkAnswer`.
     Work(String),
-    /// `StartAsk` as JSON. Answered by one `StartAnswer` as JSON. New after 0.6.0.
-    Start(String),
+    /// What the Human may have to prove. New after 0.6.0.
+    Proven(Opening),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

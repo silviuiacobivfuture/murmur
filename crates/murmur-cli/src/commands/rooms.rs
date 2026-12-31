@@ -180,13 +180,19 @@ pub fn view(look: &Look, status: &Status) -> String {
 async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
     // Fail before asking for a password that could not be used.
     let status = Daemon::connect(env).await?.status().await?;
-    // The PIN shows it as well, and is asked for later.
     let mut current = None;
-    if !from_stdin && status.room.is_some() && !status.pin_set {
-        env.note(
-            "Enter the current password first. If you forgot it, press Enter: machines can then \
-             join with the new one, but this machine cannot set or reset a PIN with it.",
-        );
+    if !from_stdin && status.room.is_some() {
+        env.note(match status.pin_set {
+            true => {
+                "Enter the current password first. Then your other machines take the new one too. \
+                 If you forgot it, press Enter. Machines can then join with the new one, but the \
+                 old one still counts to reset the PIN or to allow something from afar."
+            }
+            false => {
+                "Enter the current password first. If you forgot it, press Enter: machines can \
+                 then join with the new one, but this machine cannot set or reset a PIN with it."
+            }
+        });
         current = env
             .pin("Current room password: ")?
             .filter(|password| !password.0.is_empty());

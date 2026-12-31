@@ -121,6 +121,7 @@ impl House {
         });
         house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
+        house.fleet.ssh.open(&house.network, &house.folder);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
             // One damaged room must not keep the others from working.
@@ -348,6 +349,7 @@ impl House {
         } else {
             block_in_place(|| room.hub.profile.remove())?;
         }
+        start::forget_folders(self)?;
         self.tell_all(&Activity::StatusChanged);
         Ok(())
     }
@@ -364,6 +366,7 @@ impl House {
     }
 
     pub(crate) async fn close(&self) {
+        self.fleet.ssh.close();
         let mut tasks = std::mem::take(&mut *lock(&self.tasks));
         tasks.shutdown().await;
         for room in self.rooms() {

@@ -82,6 +82,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
             checks.push(pin(status));
             checks.push(web(status));
             checks.extend(status.plane.as_ref().map(|it| plane(status, it)));
+            checks.extend(super::ssh::examine(env, status).await);
         }
     } else {
         for name in ["Room", "Machines"] {
