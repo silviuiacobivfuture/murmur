@@ -193,7 +193,7 @@ fn letters_can_be_turned_off() {
     std::fs::write(prefs, r#"{"letters":false}"#).unwrap();
     stage.reopen();
     steady(&mut stage);
-    for key in [Key::A, Key::D, Key::J, Key::Num2, Key::N] {
+    for key in [Key::A, Key::D, Key::J, Key::Num3, Key::N] {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
@@ -213,7 +213,7 @@ fn the_list_of_keys_is_about_the_place() {
     shows(&stage, &["Here, in Home", "Allow the marked message"]);
     hides(&stage, &["Next conversation"]);
     stage.key(Key::Escape);
-    stage.key(Key::Num3);
+    stage.key(Key::Num4);
     stage.key(Key::F1);
     shows(&stage, &["Here, in Messages", "Next conversation"]);
     hides(&stage, &["Allow the marked message"]);
@@ -265,7 +265,7 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
 #[test]
 fn escape_closes_a_menu_and_chooses_nothing() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num6);
     stage.click("Receive policy for docs@desk: Inbox");
     let option = Role::MenuItemRadio;
     let is_open = |stage: &Stage| stage.window.query_all_by_role(option).next().is_some();

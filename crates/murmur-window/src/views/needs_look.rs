@@ -114,7 +114,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             match one.to {
                 To::Machines => app.go(View::Settings),
-                To::Room => app.open_section(ui.ctx(), "ready"),
+                To::Room => app.open_section(ui.ctx(), "state"),
             }
         }
     });

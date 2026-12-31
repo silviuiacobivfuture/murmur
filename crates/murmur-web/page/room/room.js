@@ -1,5 +1,5 @@
-// The page of the shown room: whether it is ready, its agents, what it is for,
-// approvals, tasks, people, password and PIN, networks, storage, and leaving it.
+// The page of the shown room: an overview, its agents, tasks, people, what it is
+// for, where new leads start, networks, storage, its name, and leaving it.
 
 // Opens a dialog of /more.js.
 const openRooms = (name, ...more) => withScript(lazy, (made) => openWithPin(made[name](...more)));
@@ -16,16 +16,15 @@ function roomPage() {
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'All rooms', goBack), grow(h('h1', { class: 'cut title' }, room), mark && word(mark, 'small guest')),
       message, actionMenu('room-menu', `More for ${room}`, [{ name: 'Save as a template', about: 'Its texts and roles, for another room.', icon: 'FILE', blocked: blocked(), run: () => openOverlay(saveTemplate()) }])),
     sections('room', room, [
-      ['ready', 'CROWN', 'Ready to work', readyPart],
+      ['state', 'CROWN', 'Overview', statePart],
       ['agents', 'ROBOT', 'Agents', agentsPart],
-      ['about', 'FILE', 'What it is for', textsPart],
-      ['approvals', 'HAND_PALM', 'Approvals', approvalsPart],
       ['tasks', 'CHECKS', 'Tasks and projects', projectsPart],
-      ['people', 'USERS_THREE', 'People and machines', peoplePart],
-      ['safety', 'LOCK', 'Password and PIN', safetyPart],
-      ['nets', 'PLUGS', 'Networks', netSettings],
-      ['storage', 'FILES', 'Storage', storageSettings],
-      ['name', 'STACK', 'Name and leaving', namePart],
+      ['people', 'USERS_THREE', 'People and machines', peoplePart, peopleWords()],
+      ['about', 'FILE', 'What it is for', textsPart, oneLine((roomNow().purpose || {}).text || '', 80) || 'Nothing written yet'],
+      ['leads', 'DESKTOP', 'New leads', leadSettings, rolesNow().home ? `Start on ${rolesNow().home.machine}` : 'Not known yet'],
+      ['nets', 'PLUGS', 'Networks', netSettings, netWords()],
+      ['storage', 'FILES', 'Storage', storagePart, storageWords()],
+      ['name', 'STACK', 'Name and leaving', namePart, `Its name is ${room}`],
     ]),
   ];
 }
@@ -36,23 +35,75 @@ const LACKS = {
 };
 const addAgents = () => button('Add agents', () => openRooms('membersEdit'), { icon: 'ROBOT', blocked: blocked() });
 
-function readyPart() {
-  const { lacks } = roomNow();
+const peopleWords = () => [state.status.humans.length > 1 && plural(state.status.humans.length, 'person', 'people'),
+  onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length }),
+  state.status.phones.length > 0 && plural(state.status.phones.length, 'phone', 'phones')].filter(Boolean).join(' · ');
+const netWords = () => (state.status.net ? `Only on ${state.status.net}` : 'On any network');
+const storageWords = () => (state.storage ? `${size(state.storage.bytes + state.storage.received)} used on ${thisMachine()}` : 'Asking');
+
+// One line: its name, how it is, and what changes it or leads to it.
+const stateLine = (name, now, ...controls) => h('div', { key: `state ${name}`, class: 'line wraps' }, h('div', { class: 'line grow named' }, word(name, 'medium'), now), h('div', { class: 'line' }, controls));
+const leadsTo = (id, name) => button('Show', () => jumpTo('room', id), { 'aria-label': name });
+
+// How the room is, before anything is opened.
+function statePart() {
+  const { lacks, tasks, projects } = roomNow();
   const { lead } = state.status;
   const mark = lead && agentAt(at(lead));
   const seen = mark && agentLook(mark.machine, mark.agent);
+  const reason = whyNotManage();
+  const count = machines().reduce((sum, { agents }) => sum + agents.length, 0);
+  return card({ key: 'state' },
+    stateLine('State', lacks.length ? badge('WARNING', 'Not ready', 'warn') : badge('CHECK_CIRCLE', 'Ready', 'good'), lacks.includes('worker') && chooseWorker()),
+    lacks.length ? Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])) : note('It has a lead and at least one worker.'),
+    lacks.length > 0 && note('Until then the lead gives out no tasks. You still can.'),
+    divider(),
+    stateLine('Lead', [lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'), seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)],
+      lead ? chooseLead('Change', 'Change the lead') : chooseLead('Choose the lead', 'Choose the lead')),
+    divider(),
+    stateLine('Agents', word(count ? plural(count, 'agent', 'agents') : 'None yet'), addAgents()),
+    divider(),
+    stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('people', 'Show the people and machines')),
+    divider(),
+    pinLines(state.status.pin_set),
+    divider(),
+    passwordLines(reason),
+    PASSWORD_OR_PIN.map(note),
+    divider(),
+    approvalLines(),
+    divider(),
+    stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
+    divider(),
+    stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks')));
+}
+
+// The PIN: whether there is one, whether it is unlocked now, and what can be done.
+function pinLines(isSet) {
+  const edit = (purpose) => () => openOverlay(pinPrompt(purpose));
+  let mark = badge('LOCK_OPEN', 'No PIN', 'warn');
+  if (isSet) mark = isLocked() ? badge('LOCK', 'Set, locked', 'good') : badge('LOCK_OPEN', 'Set, unlocked now', 'accent');
+  const isTheirs = guest();
+  const change = (label, purpose, name, why) => button(label, edit(purpose), { id: `pin-${purpose}`, blocked: blocked() || why, 'aria-label': name });
   return [
-    card({ key: 'ready' },
-      line(lacks.length ? badge('WARNING', 'Not ready', 'warn') : badge('CHECK_CIRCLE', 'Ready', 'good')),
-      lacks.length ? Object.keys(LACKS).filter((what) => lacks.includes(what)).map((what) => note(LACKS[what])) : note('It has a lead and at least one worker.'),
-      lacks.length > 0 && [note('Until then the lead gives out no tasks. You still can.'),
-        h('div', { key: 'choose', class: 'line wraps' }, lacks.includes('lead') && chooseLead('Choose the lead', 'Choose the lead'), lacks.includes('worker') && chooseWorker(), addAgents())],
-      divider(),
-      h('div', { key: 'lead', class: 'line wraps' }, grow(word('Lead', 'medium'), lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'),
-        seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)), lead && chooseLead('Change', 'Change the lead'))),
-    leadSettings(),
+    stateLine('PIN', mark, isSet
+      ? [change('Change', 'change', 'Change the PIN'), change('Remove', 'remove', 'Remove the PIN'), change('Forgot it', 'forgot', 'Forgot the PIN', isTheirs && 'Only the owner of a room knows its password')]
+      : button('Set a PIN', edit('set'), { id: 'pin-set', icon: 'LOCK', look: 'primary', blocked: blocked() || (isTheirs && `Only on ${thisMachine()}: run \`murmur pin set\` there`) })),
+    note(isSet ? (isHome() ? PIN_HOME : PIN_AWAY) : 'Without a PIN, an agent that runs commands could allow its own messages or write as you.'),
+    !isSet && isTheirs && note(`Only on ${thisMachine()}: run \`murmur pin set\` there. With the PIN, a lost phone could bring machines into this room in your name.`),
   ];
 }
+// The password of the room, on one line.
+const passwordLines = (reason) => [
+  stateLine('Password', badge('CHECK', 'Set', 'plain'), button('Change', () => openRooms('roomEdit', 'password'), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' })),
+  !guest() && reason && reason !== blocked() && note(`${reason}.`),
+];
+// What each is for and when it is typed, in the words of the guide. Said only here.
+const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.',
+  'The password lets a machine into the room as yours. You type it when you add a machine.'];
+const PIN_AWAY = 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.';
+const PIN_HOME = 'This page asks for it once before you change who has access, storage limits or the main machine. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.';
+
+const storagePart = () => [storageSettings(), note(`This is about ${thisMachine()} only. Each machine keeps its own messages and files. To change another one, open murmur there.`)];
 
 // A menu with the agents of this Human but one, or nothing if there are none.
 function chooseAgent(id, text, name, except, choose, why) {
@@ -74,7 +125,6 @@ function agentsPart() {
     known.map(({ key, name }) => group(`${key} · ${oneLine(name, 60)}`, all.filter((who) => workOf(who).project === key))),
     group('Without a project', all.filter((who) => !isKnown(who))),
     group('Of others', others),
-    line(addAgents()),
   ];
 }
 
@@ -110,15 +160,9 @@ function peoplePart() {
   ];
 }
 
-const safetyPart = () => [
-  card({ key: 'password' }, h('div', { class: 'line wraps' }, grow(word('Password', 'medium'), faint('Lets a machine join as yours')),
-    button('Change', () => openRooms('roomEdit', 'password'), { id: 'room-password', blocked: guest() || whyNotManage(), 'aria-label': 'Change the password' }))),
-  pinSettings(state.status.pin_set),
-  card({ key: 'defaults' }, setting('Defaults for new rooms', defaultsWords(), button('Settings', () => openView('Settings'), { icon: 'GEAR', 'aria-label': 'Open the settings' }))),
-];
-
 function namePart() {
   const { room } = state.status;
+  const reason = whyNotManage();
   const others = rooms().filter(({ is_shown: shown }) => !shown).map(({ name }) => name);
   return [
     card({ key: 'name' }, valueRow('room-name', 'Name', room, {
@@ -126,7 +170,9 @@ function namePart() {
       save: (name) => act({ kind: 'rename', from: room, to: name, path: 'asks/arrange', body: { ask: 'rename_room', name } }),
     }), machines().some(({ facts }) => facts && /^0\.3\./.test(facts.version)) && note('Machines with murmur 0.3 show the old name until they are updated.')),
     card({ key: 'leave' }, note(`Takes ${thisMachine()} out of ${room}. You see what is lost before anything happens.`),
-      line(button('Leave this room', () => openWithPin(leaving()), { id: 'room-leave', look: 'danger', blocked: whyNotManage() }))),
+      line(button('Leave this room', () => openWithPin(leaving()), { id: 'room-leave', look: 'danger', blocked: reason }))),
+    reason && reason !== blocked() && note(`${reason}.`),
+    note(`Only ${thisMachine()} leaves here. To take out another machine, remove it under Settings, “Machines and agents”.`),
   ];
 }
 

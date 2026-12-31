@@ -84,6 +84,7 @@ fn rooms_are_created_renamed_and_left() {
     let stage = &mut real.stage;
     stage.view("Rooms");
     stage.reach("Open client");
+    stage.reach("Name and leaving");
     stage.reach("Edit Name");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("studio");

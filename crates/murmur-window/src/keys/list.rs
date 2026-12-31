@@ -191,7 +191,7 @@ pub const KEYS: &[Binding] = &[
         |app| !app.inbox.open().is_empty(),
         answer::open,
     ),
-    told(Everywhere, "1–5 ctrl+1–5", "Open a view", always),
+    told(Everywhere, "1–6 ctrl+1–6", "Open a view", always),
     key(Everywhere, "alt+pagedown", "Next view", always, |app, _| {
         acts::turn_view(app, 1)
     }),

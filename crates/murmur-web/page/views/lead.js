@@ -6,7 +6,7 @@ const mayStart = (machine) => Boolean(roleFacts(machine) && roleFacts(machine).s
 function cannotStart(machine) {
   if (!machine.online) return `${machine.name} is offline.`;
   if (!roleFacts(machine)) return `${machine.name} needs a newer murmur.`;
-  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'this room, under Rooms' : `murmur's settings on ${machine.name}`}.`}`;
+  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'the room, under “New leads”' : `murmur on ${machine.name}, on the page of this room, under “New leads”`}.`}`;
 }
 
 const isLeaderless = () => rolesNow().leading.state === 'away';
@@ -119,7 +119,7 @@ function startSettings() {
       : faint('Not known yet')),
     note(START_MEANS),
     others.map((machine) => h('div', { key: `start ${machine.name}`, class: 'line top' }, icon('LAPTOP', 16),
-      note(cannotStart(machine) || `${machine.name} allows it. To change that, use murmur's settings on ${machine.name}.`))),
+      note(cannotStart(machine) || `${machine.name} allows it. Only there can you change it: open the page of this room in murmur on ${machine.name}, “New leads”.`))),
     rolesNow().leading.state === 'waiting' && leadCard(rolesNow()));
 }
 

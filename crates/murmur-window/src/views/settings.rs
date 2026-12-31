@@ -38,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
 
 /// What it is about, and beside or below it what can be set.
-const PARTS: [(&str, &str, Contents); 10] = [
+const PARTS: [(&str, &str, Contents); 9] = [
     (
         "Machines and agents",
         "Changes work from any machine in the room.",
@@ -51,11 +51,6 @@ const PARTS: [(&str, &str, Contents); 10] = [
                 });
             }
         },
-    ),
-    (
-        "Rooms",
-        "Name, people, password, PIN, networks, lead and storage.",
-        |app, ui, status| kit::card(ui, |ui| super::places::show(app, ui, status)),
     ),
     (
         "Defaults for new rooms",

@@ -159,6 +159,7 @@ fn a_guest_sees_the_texts_and_cannot_change_them() {
     let mut stage = Stage::new(Some(state), TALL);
     stage.view("Rooms");
     stage.reach("Open office, ");
+    stage.reach("What it is for");
     stage.wait_for("Everything about the office.");
     assert!(!enabled(&stage, "Edit Purpose"));
 }
@@ -263,7 +264,7 @@ fn groups_are_everybody_and_the_projects() {
     });
     assert!(sent);
     stage.reach("6 agents");
-    shows(&stage, &["Ready to work", "Without a project"]);
+    shows(&stage, &["Overview", "Without a project"]);
 }
 
 #[test]
@@ -299,4 +300,78 @@ fn the_last_agent_of_a_project_leaves_its_tasks_behind() {
     stage.settle();
     stage.pick(&format!("Project of {who}"), "No project");
     hides(&stage, &["It is the last agent of"]);
+}
+
+/// What is closed says how things are, and nothing important is in it alone.
+#[test]
+fn the_overview_says_all_states_and_the_closed_parts_say_theirs() {
+    let mut stage = Stage::new(Some(shared()), TALL);
+    stage.view("Rooms");
+    stage.reach("Open home, ");
+    shows(
+        &stage,
+        &[
+            "Not ready",
+            "No PIN",
+            "Set a PIN",
+            "The password lets a machine into the room as yours.",
+            "The PIN proves that you decide, and not a program.",
+            "Not set: each agent's own setting counts.",
+            "Off, Plane is not connected",
+            "On any network",
+            "Open Networks: On any network",
+            "Open Name and leaving: Its name is home",
+        ],
+    );
+    hides(&stage, &["Leave this room", "Set, "]);
+    stage.reach("Show the networks");
+    shows(&stage, &["Close Networks: ", "Every change asks for"]);
+    stage.reach("Close Networks: ");
+    hides(&stage, &["Every change asks for"]);
+}
+
+#[test]
+fn a_forgotten_pin_is_replaced_with_the_password() {
+    let mut state = shared();
+    state.pin = Some("4711".into());
+    state.status.pin_set = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Rooms");
+    stage.reach("Open home, ");
+    shows(&stage, &["Set, locked", "Change the PIN", "Remove the PIN"]);
+    stage.reach("Forgot the PIN");
+    shows(&stage, &["The room password replaces the PIN"]);
+    for text in ["a guess", data::PASSWORD] {
+        for (field, typed) in [
+            ("Room password", text),
+            ("New PIN", "1234"),
+            ("New PIN again", "1234"),
+        ] {
+            stage.click(field);
+            stage.write(typed);
+        }
+        stage.click("Set new PIN");
+        stage.settle();
+        if text == "a guess" {
+            shows(&stage, &["that is not the password"]);
+        }
+    }
+    stage.wait_for("PIN changed");
+    shows(&stage, &["Set, unlocked now"]);
+    let daemon = stage.daemon.as_ref().unwrap().state.clone();
+    assert_eq!(daemon.lock().unwrap().pin.as_deref(), Some("1234"));
+}
+
+/// The room of somebody else has no password that this Human knows.
+#[test]
+fn a_guest_sees_why_the_pin_cannot_be_reset() {
+    let mut state = shared();
+    state.elsewhere[0].1.pin = Some("4711".into());
+    state.elsewhere[0].1.status.pin_set = true;
+    let mut stage = Stage::new(Some(state), TALL);
+    stage.view("Rooms");
+    stage.reach("Open office, ");
+    stage.wait_for("Set, locked");
+    assert!(enabled(&stage, "Change the PIN"));
+    assert!(!enabled(&stage, "Forgot the PIN"));
 }

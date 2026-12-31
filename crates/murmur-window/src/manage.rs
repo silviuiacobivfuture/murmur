@@ -140,7 +140,7 @@ impl Manage {
             Self::Default(kept, change) => {
                 let done = match change {
                     PinChange::Set => "set",
-                    PinChange::Change => "changed",
+                    PinChange::Change | PinChange::Forgot => "changed",
                     PinChange::Remove => "removed",
                 };
                 format!("The default {} is {done}", kept.word())

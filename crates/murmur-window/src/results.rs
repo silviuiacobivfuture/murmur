@@ -45,6 +45,7 @@ impl App {
             request,
             Request::Unlock { .. }
                 | Request::SetPin { .. }
+                | Request::ResetPin { .. }
                 | Request::ChangeNets { .. }
                 | Request::Invite { .. }
                 | Request::AcceptInvitation { .. }

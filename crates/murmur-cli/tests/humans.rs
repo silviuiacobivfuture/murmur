@@ -32,6 +32,7 @@ fn room(name: &str, owner: Option<&str>, is_own: bool) -> RoomInfo {
         agents: vec![label("builder")],
         pin_set: None,
         is_ready: None,
+        brief: None,
     }
 }
 

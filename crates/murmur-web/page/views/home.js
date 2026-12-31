@@ -148,7 +148,7 @@ const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...awayLines(), ...oldLines(), roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('ready')]].filter(Boolean);
+  const lines = [...awayLines(), ...oldLines(), roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });

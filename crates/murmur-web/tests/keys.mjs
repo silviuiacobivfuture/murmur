@@ -67,10 +67,12 @@ for (const [group, pressed, what, when, act] of run('KEYS')) {
 }
 
 // Views, by letter and as before with Ctrl.
-says('2', 'tab Agents');
-says('3', 'tab Messages');
+says('2', 'tab Rooms');
+says('3', 'tab Agents');
+says('4', 'tab Messages');
+says('6', 'tab Settings');
 says('1', 'tab Home');
-assert.equal(press('3', { ctrlKey: true })[0], 'tab Messages, focus composer');
+assert.equal(press('4', { ctrlKey: true })[0], 'tab Messages, focus composer');
 run("state.view = 'Agents'");
 says('PageDown', 'view Tasks', { altKey: true });
 says('PageDown', 'view Messages', { altKey: true });

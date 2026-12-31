@@ -282,6 +282,7 @@ impl House {
                     agents: agents.collect(),
                     pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
                     is_ready: is_own.then(|| engine.lacks().is_empty()),
+                    brief: Some(engine.brief()),
                 })
             });
             info.ok()

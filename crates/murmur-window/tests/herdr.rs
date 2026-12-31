@@ -57,7 +57,7 @@ fn three() -> Stage {
 #[test]
 fn it_is_chosen_in_settings_or_go_to_and_there_is_always_a_way_back() {
     let mut stage = Stage::new(Some(state()), LARGE);
-    stage.ctrl(Key::Num5);
+    stage.ctrl(Key::Num6);
     let choice = |stage: &mut Stage, name| {
         let choice = Role::RadioButton;
         let choice = stage.window.get_by_role_and_label(choice, name);

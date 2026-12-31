@@ -2,18 +2,18 @@
 
 const VIEWS = [
   ['Home', 'HOUSE'],
+  ['Rooms', 'STACK'],
   ['Agents', 'ROBOT'],
   ['Tasks', 'CHECK_SQUARE'],
   ['Messages', 'CHAT_TEXT'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Transfers', 'ARROWS_DOWN_UP'],
   ['Settings', 'GEAR'],
-  ['Rooms', 'STACK'],
 ];
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it. `Task` and `Plane` are not in it
 // either.
-const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings'], ['Rooms', 'Settings']]);
+const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const TABS = VIEWS.filter(([view]) => !PARTS.has(view));
 // Names that older versions used. Browsers still remember them.

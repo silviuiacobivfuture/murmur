@@ -309,7 +309,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 expires: data::now() + 300_000,
             };
         }
-        Request::SetPin { new, .. } => {
+        Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
             world.pin = new.as_ref().map(|pin| pin.0.clone());
         }

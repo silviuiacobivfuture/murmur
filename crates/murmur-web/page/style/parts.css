@@ -9,6 +9,9 @@
 .jump .cut { overflow: visible; }
 section.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+.fold > svg, .fold > .icon { transition: transform .12s; }
+.fold[aria-expanded="true"] > svg, .fold[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.named > .medium:first-child { flex: none; min-width: 96px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: 24px; }
   .jumps { flex-direction: column; width: 184px; padding: 0; }

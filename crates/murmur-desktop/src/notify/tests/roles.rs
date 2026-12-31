@@ -156,6 +156,7 @@ fn a_request_to_move_a_role_is_told_once() {
             agents: Vec::new(),
             pin_set: None,
             is_ready: None,
+            brief: None,
         };
         let status = Status {
             room: Some("office".parse().unwrap()),

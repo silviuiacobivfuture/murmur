@@ -23,7 +23,7 @@ fn each_way_on_without_an_lead_is_offered_where_it_is_possible() {
             "docs@desk · for 7 min",
             "The last start did not work",
             "Claude Code is not logged in [start.not_logged_in]",
-            "desk does not allow it yet. Allow it once in this room, under Rooms.",
+            "desk does not allow it yet. Allow it once in the room, under “New leads”.",
             "build-box is offline.",
             "Before it runs a command, it asks you here.",
         ],
@@ -88,7 +88,6 @@ fn only_the_owner_of_a_room_chooses_another_lead() {
 fn the_settings_ask_for_a_move_and_change_the_order() {
     let mut stage = listed(cards::quiet());
     stage.room("home");
-    stage.reach("Ready to work");
     shows(
         &stage,
         &[

@@ -21,7 +21,7 @@ const OVERLAY_FOCUS = {
   pair: () => null,
   limits: () => 'limit-messages',
   space: () => 'limit-space',
-  pin: (overlay) => (overlay.purpose === 'set' ? 'pin-password' : 'pin-current'),
+  pin: (overlay) => (['set', 'forgot'].includes(overlay.purpose) ? 'pin-password' : 'pin-current'),
   net: (overlay) => (['add', 'rename'].includes(overlay.what) ? 'net-name' : 'net-password'),
   invite: ({ isHuman, made }) => (isHuman && !made ? 'human-name' : null),
   accept: () => 'invitation',

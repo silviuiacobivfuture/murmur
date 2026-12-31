@@ -631,7 +631,7 @@ Details: `murmur docs rooms`.
 
 I want a second room, so that the work for a client stays apart.
 
-- Screen: press the name of the room, or Settings, "All rooms".
+- Screen: "Rooms", "New room".
 
 ```
 murmur room new client-work
@@ -751,7 +751,7 @@ Details: `murmur docs security`.
 
 I want a PIN, so that no program can approve something in my name.
 
-- Screen: open the room, "Password and PIN".
+- Screen: "Rooms", open the room, "Set a PIN".
 
 ```
 murmur pin set
