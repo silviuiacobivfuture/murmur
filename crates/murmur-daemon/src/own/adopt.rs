@@ -306,8 +306,9 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
         old
     };
     if let Some(old) = old {
-        house.close_own(&old).await?;
+        // First, because murmur can end while the old one closes.
         house.login.save(house)?;
+        house.close_own(&old).await?;
     }
     entered
 }
