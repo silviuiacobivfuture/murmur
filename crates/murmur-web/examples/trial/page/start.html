@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>murmur trial</title>
+<link rel="stylesheet" href="/trial.css">
+<link rel="icon" href="/icon-192.png">
+<body data-app="{{app}}">
+<h1>murmur trial</h1>
+<p class="quiet" id="where"></p>
+
+<section data-for="iphone">
+  <h2>Get the certificate</h2>
+  <ol>
+    <li>Make sure that you use Safari.</li>
+    <li>Tap the button.</li>
+    <li>Tap Allow.</li>
+    <li>Tap Close.</li>
+  </ol>
+  <a class="button" href="/trial.mobileconfig">Get the certificate</a>
+</section>
+<section data-for="iphone">
+  <h2>Install the certificate</h2>
+  <ol>
+    <li>Open the Settings app.</li>
+    <li>Tap Profile Downloaded.</li>
+    <li>Tap More Details, then tap "murmur trial".</li>
+    <li>Compare the SHA-256 fingerprint with the one below. If it is different, stop.</li>
+    <li>Go back, then tap Install.</li>
+  </ol>
+  <code>{{fingerprint}}</code>
+</section>
+<section data-for="iphone">
+  <h2>Trust the certificate</h2>
+  <ol>
+    <li>In Settings, open General, then About.</li>
+    <li>At the end of the page, tap Certificate Trust Settings.</li>
+    <li>Turn on "murmur trial".</li>
+    <li>Tap Continue.</li>
+  </ol>
+</section>
+
+<section data-for="other">
+  <h2>Get the certificate</h2>
+  <p>Tap the button. Your device saves a file.</p>
+  <a class="button" href="/murmur-trial.crt">Get the certificate</a>
+</section>
+<section data-for="other">
+  <h2>Install the certificate</h2>
+  <ol>
+    <li>Open the Settings app.</li>
+    <li>Search for "CA certificate", and open it.</li>
+    <li>Read the warning, then tap Install anyway.</li>
+    <li>Choose the file murmur-trial.crt.</li>
+  </ol>
+  <p>This is the SHA-256 fingerprint of the certificate:</p>
+  <code>{{fingerprint}}</code>
+</section>
+
+<section data-for="iphone other">
+  <h2>Open the trial</h2>
+  <p id="state">The page looks if your phone trusts the certificate.</p>
+  <a class="button" id="open" hidden>Open the trial</a>
+</section>
+<button id="next">Next step</button>
+<button id="back" class="plain">Back</button>
+<script src="/shared.js"></script>
+<script src="/start.js"></script>
+</body>
+</html>

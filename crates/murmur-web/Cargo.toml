@@ -25,7 +25,19 @@ tempfile = "3"
 tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
+aws-lc-rs = "1.20"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+time = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { workspace = true, features = ["io-std", "test-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+
+# Tries installing the page and push on a real phone. Not part of murmur.
+[[example]]
+name = "trial"
+path = "examples/trial/main.rs"
+test = true
 
 [lints]
 workspace = true
