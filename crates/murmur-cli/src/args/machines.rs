@@ -2,7 +2,16 @@
 
 use clap::{Args, Subcommand};
 
-use super::Yes;
+use super::{Switch, Yes};
+
+const ALLOW_CONTROL: &str = "\
+Examples:
+  murmur machines allow-control on                Say yes for this machine
+  murmur machines allow-control on --on desk      Say yes for another one
+  murmur config set notifications off --on desk   Change a setting of it
+
+These commands take --on: config, hotkeys, storage, defaults, router, net, room list,
+room new, room rename, join, leave, doctor and service restart.";
 
 #[derive(Debug, Subcommand)]
 pub enum Machines {
@@ -20,6 +29,15 @@ pub enum Machines {
     Disk(DiskArgs),
     /// Show or change when a machine warns you
     Warnings(WarningArgs),
+    /// Whether a machine takes its settings from your other machines too
+    #[command(after_help = ALLOW_CONTROL)]
+    AllowControl(AllowControl),
+    /// Show the changes that wait for a machine that is off
+    Waiting {
+        /// Forget the change with this ID
+        #[arg(long, value_name = "ID")]
+        take_back: Option<String>,
+    },
     /// Give a machine another name
     Rename { machine: String, name: String },
     /// Remove a machine from the room for good
@@ -28,6 +46,15 @@ pub enum Machines {
         #[command(flatten)]
         yes: Yes,
     },
+}
+
+#[derive(Debug, Args)]
+pub struct AllowControl {
+    /// Leave it out to see if the machine allows it
+    pub allowed: Option<Switch>,
+    /// The machine that allows it [default: this one]
+    #[arg(long, value_name = "MACHINE")]
+    pub on: Option<String>,
 }
 
 #[derive(Debug, Args)]

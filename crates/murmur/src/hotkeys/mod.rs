@@ -1,6 +1,7 @@
 //! `murmur hotkeys`: shows them, changes them and sets them up, in the way of
 //! the desktop that runs here.
 
+mod afar;
 #[cfg(target_os = "linux")]
 pub(crate) mod entry;
 mod health;
@@ -20,10 +21,14 @@ use murmur_desktop::{
 };
 use murmur_proto::Failure;
 
+pub(crate) use self::afar::for_afar;
 pub use self::health::report;
 pub use self::setup::{any_installed, apply, take_out};
 use self::{health::Health, listener::State};
-use crate::{Outcome, failure, settings::Settings};
+use crate::{
+    Outcome, failure,
+    settings::{self, Settings},
+};
 
 /// The option for each action, its usual key and what it does.
 const KEYS: [(Action, &str, &str, &str); 4] = [
@@ -61,6 +66,7 @@ pub fn command() -> Command {
     }
     Command::new("hotkeys")
         .about("Show the hotkeys, or set them up")
+        .arg(settings::on_argument())
         .subcommand(
             install.arg(
                 Arg::new("dry-run")
@@ -75,6 +81,9 @@ pub fn command() -> Command {
 }
 
 pub async fn run(matches: ArgMatches) -> Outcome {
+    if let Some(env) = settings::on(&matches).await? {
+        return afar::there(env, &matches).await;
+    }
     match matches.subcommand() {
         Some(("install", options)) => tokio::task::block_in_place(|| install(options)),
         Some(("refresh", options)) => refresh::run(options).await,
@@ -258,24 +267,8 @@ pub fn suggested() -> Result<(Hotkeys, Option<String>), Failure> {
 }
 
 fn install(options: &ArgMatches) -> Outcome {
-    let mut hotkeys = Settings::read()?.hotkeys.own();
+    let hotkeys = chosen(|option| options.get_one::<String>(option).cloned())?;
     let mut env = Env::real();
-    let chosen = |option: &str| options.get_one::<String>(option);
-    if KEYS.iter().all(|(_, option, ..)| chosen(option).is_none()) {
-        let (free, why) = suggested()?;
-        hotkeys = free;
-        if let Some(why) = why {
-            env.note(&why);
-        }
-    }
-    for (action, option, ..) in KEYS {
-        if let Some(keys) = chosen(option) {
-            let combo = keys
-                .parse()
-                .map_err(|error: DesktopError| failure(&error))?;
-            hotkeys.set(action, combo);
-        }
-    }
     let _ = env.print(&preview(&env.look(), &hotkeys)?);
     let hotkeys = setup::complete(place(), &hotkeys);
     if options.get_flag("dry-run") {
@@ -293,6 +286,28 @@ fn install(options: &ArgMatches) -> Outcome {
     }
     apply(&hotkeys)?;
     Ok(exit::OK)
+}
+
+/// The keys to set up: those that `chosen` has for an option, and else those of before,
+/// or a free set.
+pub(crate) fn chosen(chosen: impl Fn(&str) -> Option<String>) -> Result<Hotkeys, Failure> {
+    let mut hotkeys = Settings::read()?.hotkeys.own();
+    if KEYS.iter().all(|(_, option, ..)| chosen(option).is_none()) {
+        let (free, why) = suggested()?;
+        hotkeys = free;
+        if let Some(why) = why {
+            Env::real().note(&why);
+        }
+    }
+    for (action, option, ..) in KEYS {
+        if let Some(keys) = chosen(option) {
+            let combo = keys
+                .parse()
+                .map_err(|error: DesktopError| failure(&error))?;
+            hotkeys.set(action, combo);
+        }
+    }
+    Ok(hotkeys)
 }
 
 /// The hotkeys, and whatever else already uses them.

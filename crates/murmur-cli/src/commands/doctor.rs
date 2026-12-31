@@ -1,9 +1,9 @@
 //! `murmur doctor`: every layer from the system to the other machines.
 
 use murmur_client::ClientError;
-use murmur_proto::{Failure, PlaneInfo, Status};
+use murmur_proto::{Failure, LocalAsk, PlaneInfo, Status};
 
-use super::{Outcome, background, keys, network, success, versions};
+use super::{Outcome, background, keys, network, success, there, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -15,6 +15,16 @@ use crate::{
 };
 
 pub async fn run(env: &mut Env, args: args::Doctor) -> Outcome {
+    there::set(env, args.on.on).await?;
+    if env.on.is_some() {
+        env.sure = args.yes;
+        let ask = if args.fix {
+            LocalAsk::Repair
+        } else {
+            LocalAsk::Check
+        };
+        return there::local(env, ask).await;
+    }
     if args.fix && !args.yes && !env.can_ask() {
         return Err(CliError::NeedsInput {
             what: "your confirmation for each change",

@@ -4,13 +4,14 @@ mod show;
 mod work;
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{ArrangeAsk, Change, Request, RoomInfo, Status};
+use murmur_proto::{ArrangeAsk, Change, Reply, Request, RoomInfo, Status};
 
 pub use show::{agents_in, tasks};
 pub use work::{project_ref, role, unlock};
 
 use super::{
-    NO_ROOM, Outcome, changes, create, defaults, finish, members, perform, templates, welcome,
+    NO_ROOM, Outcome, changes, create, defaults, finish, members, perform, settings, templates,
+    there, welcome,
 };
 use crate::{
     Env,
@@ -25,14 +26,29 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
     use args::Room;
     match command.unwrap_or(Room::Show) {
         Room::Show => show(env).await,
-        Room::List => list(env).await,
+        Room::List { on } => {
+            there::set(env, on.on).await?;
+            list(env).await
+        }
         Room::New {
             name,
-            entry,
+            mut entry,
             protection,
+            on,
         } => {
+            there::set(env, on.on).await?;
             let name = check_name(Named::Room, &name)?;
             let mut daemon = Daemon::connect(env).await?;
+            if let Some(machine) = env.on.clone() {
+                entry.machine = entry.machine.or(Some(machine.to_string()));
+                let how = (&entry, &protection);
+                create::room(env, &mut daemon, &name, how, true, false).await?;
+                let done = format!(
+                    "The room {name} is there, on {machine}. To bring another machine into it, \
+                     run `murmur join {name}` on that machine."
+                );
+                return finish(env, &Reply::Done, &done);
+            }
             create::room(env, &mut daemon, &name, (&entry, &protection), true, true).await?;
             members::after_creating(env, &mut daemon).await?;
             let status = daemon.status().await?;
@@ -67,7 +83,15 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         Room::Finisher { who, asker } => work::finisher(env, who, &asker).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
         Room::Template { command } => templates::run(env, command).await,
-        Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,
+        Room::Rename {
+            room,
+            name,
+            asker,
+            on,
+        } => {
+            there::set(env, on.on).await?;
+            rename(env, room, &name, &asker).await
+        }
         Room::Password { password_stdin } => password(env, password_stdin).await,
     }
 }
@@ -98,6 +122,16 @@ async fn show(env: &mut Env) -> Outcome {
 }
 
 async fn list(env: &mut Env) -> Outcome {
+    if env.on.is_some() {
+        let rooms = settings::get(env).await?.rooms;
+        if env.json {
+            env.print_json(&serde_json::json!({ "rooms": rooms }))?;
+        } else {
+            let text = settings::rooms(&env.look(), &rooms);
+            env.print(&text)?;
+        }
+        return Ok(exit::OK);
+    }
     let status = Daemon::connect(env).await?.status().await?;
     if env.json {
         env.print_json(&serde_json::json!({ "rooms": status.rooms }))?;
@@ -121,7 +155,7 @@ async fn rename(env: &mut Env, room: String, name: &str, asker: &Asker) -> Outco
          use the new name."
     );
     // Everybody but the Human at a terminal can only ask for it.
-    if asker.by.is_some() || !changes::is_by_hand(env) {
+    if env.on.is_none() && (asker.by.is_some() || !changes::is_by_hand(env)) {
         let change = Change::RenameRoom { name };
         return changes::propose(env, &mut daemon, &status, change, asker, &done).await;
     }
