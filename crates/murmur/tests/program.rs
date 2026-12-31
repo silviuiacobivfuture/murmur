@@ -60,7 +60,10 @@ fn a_room_works_from_setup_to_leaving() {
     assert!(type_in_claude("policy set login-fix@desk auto").contains("login-fix"));
     let agents = type_in_claude("agents");
     assert!(agents.contains("login-fix"), "{agents}");
-    assert!(type_in_claude("send nobody@desk \"Don't\"").contains("error["));
+    // An agent can type as well, so what acts for the Human waits for a yes in murmur.
+    let sent = type_in_claude("send login-fix@desk \"Don't\"");
+    assert!(sent.contains("This waits for your yes"), "{sent}");
+    assert!(!home.ok(&["history"], "").contains("Don't"));
     assert!(type_in_claude("pin set").contains("error[skill.terminal]"));
     assert!(type_in_claude("status").contains("login-fix@desk"));
 
