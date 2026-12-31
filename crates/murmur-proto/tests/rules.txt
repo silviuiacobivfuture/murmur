@@ -68,6 +68,8 @@ disable_agent: nothing passes
 dismiss_agent: login passes
 enable_agent  switch=false: nothing passes
 enable_agent  switch=true: human passes
+find past: nothing passes
+find words: nothing passes
 find_agent: nothing passes
 find_sessions: nothing passes
 forget_paste: nothing passes

@@ -2,6 +2,7 @@
 name = "murmur-web"
 description = "Murmur's web page and the small HTTP server behind it."
 version.workspace = true
+repository.workspace = true
 license-file.workspace = true
 publish = false
 edition.workspace = true

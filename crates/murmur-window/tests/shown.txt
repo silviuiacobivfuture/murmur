@@ -34,7 +34,6 @@ room | Work on tasks
 room | Who finishes a task
 room | Tasks that others write
 room | Open in Plane
-room | Show the tasks of SHOP
 room | In rooms: 
 room | Main machine
 room | Password
@@ -68,7 +67,6 @@ agent | Folder
 agent | Who reaches it
 agent | Its own setting
 tasks | The room is not ready: it needs a lead.
-tasks | Project: All projects
 task | Worker
 task | Reviewer
 task | Round 2

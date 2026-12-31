@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
-    Event, Facts, Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, PasteInfo, Pasted,
+    Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
+    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, Past, PasteInfo, Pasted,
     Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reason, Release, RemovedTalk,
     RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo, StartReply,
     Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer, UpdateNotice, Versions,
@@ -158,6 +158,9 @@ pub enum Reply {
     Control(ControlReply),
     /// Answers `Local`.
     Local(LocalReply),
+    /// Answer `Find`.
+    Found(Findings),
+    Past(Past),
     /// Answers `Login`.
     Login(LoginReply),
 }

@@ -87,9 +87,11 @@ answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
 // The screens that few people open come later.
-assert.match(drawn("lateView(extra, 'plane')").text, /Opening|not loaded/);
-vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, readPlane, setup, planePage, actsOf, TASK_ACTS }; })()`, context);
+assert.match(drawn("lateView(planeScript, 'view')").text, /Opening|not loaded/);
+vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, actsOf, TASK_ACTS }; })()`, context);
 vm.runInContext(`(() => { ${text(listed('src/machines.rs'))} })()`, context);
+vm.runInContext(`(() => {\n${text(listed('src/plane.rs'))}\n;Object.assign(globalThis.inside, { readPlane, setup, planePage }); })()`, context);
+for (const part of ['flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n})()`, context);
 const { inside } = context;
 
 // Off until Plane is connected, and then until the room has tasks.
@@ -258,7 +260,7 @@ assert.equal(inside.planePage('https://api.plane.so', 'shop'), 'https://app.plan
 // Connecting: step by step, and the key is gone once it was used or left.
 show({ plane: null, tasks: [], pin_set: true });
 run("openView('Plane')");
-const guide = () => drawn('extra.made.plane()');
+const guide = () => drawn('planeScript.made.view()');
 const KEY = 'plane_api_made-up';
 press(guide(), 'Go on');
 write(guide(), 'plane-address', 'https://plane.example.com/shop');
@@ -299,7 +301,7 @@ assert.match(sheet().text, /The key is deleted on desk and laptop.*all tasks sta
 run('state.overlay = null');
 press(guide(), 'Use another key');
 write(guide(), 'plane-key', KEY);
-run('extra.made.leave()');
+run('planeScript.made.leave()');
 assert.equal(inside.setup.key, '', 'leaving the page forgets it');
 assert.ok(!JSON.stringify([context.localStorage.kept, context.sessionStorage.kept, [...run('pending.values()')]]).includes(KEY));
 
@@ -357,7 +359,7 @@ assert.deepEqual(sent(), [['asks/updates', { ask: 'look', enabled: false }]]);
 
 // Everything that can be pressed or written in has a name.
 show({ plane, tasks: all });
-for (const code of ['extra.made.list()', 'tasksPart()', 'extra.made.plane()', "extra.made.task('S-3')", 'planeSettings()']) {
+for (const code of ['extra.made.list()', 'tasksPart()', 'planeScript.made.view()', "extra.made.task('S-3')", 'planeSettings()']) {
   for (const node of drawn(code).all.filter(({ nodeName }) => ['button', 'input', 'textarea', 'a'].includes(nodeName))) assert.ok(nameOf(node).trim(), code);
 }
 

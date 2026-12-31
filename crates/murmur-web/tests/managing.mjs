@@ -552,9 +552,9 @@ assert.equal(last('asks/change').ask, 'preview');
 run('closeOverlay()');
 // The room has a card for it, and its agents below its name.
 run('openRoom()');
-has(draw('currentView()'), 'SHOP · Shop', 'Agents: web', 'To do 1', 'Show the tasks of SHOP', 'Without a project');
+has(draw('currentView()'), 'SHOP · Shop', 'Agents: web', 'To do 1', 'Show the way of work of SHOP', 'Without a project');
 assert.deepEqual(plain(run("recipients().filter((to) => to.startsWith('@'))")).sort(), ['@all', '@shop']);
-press(draw('currentView()'), 'Show the tasks of SHOP');
+press(draw('currentView()'), 'Show the way of work of SHOP');
 assert.deepEqual([run('state.view'), run('tasksHere().project')], ['Tasks', 'SHOP']);
 
 // What waits is in one order, whatever it is about: different versions hold up

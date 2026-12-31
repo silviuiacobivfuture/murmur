@@ -245,6 +245,7 @@ fn is_controlled(request: &Request) -> bool {
         request,
         Request::Status
             | Request::History { .. }
+            | Request::Find(_)
             | Request::SaveFile { .. }
             | Request::Preview { .. }
             | Request::Storage

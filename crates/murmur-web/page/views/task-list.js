@@ -1,21 +1,58 @@
 // The list of tasks, with its filters. It is loaded once somebody opens it, see
 // `lateView`.
 
-const newTaskButton = (options) => button('New task', () => openExtra('sheet', 'new', null), { look: 'primary', blocked: blocked(), ...options });
+const newTaskButton = (options) => button('New task', () => openExtra('sheet', 'new', null, undefined, (taskProjects().find(({ key }) => key === board.project) || {}).id), { look: 'primary', blocked: blocked(), ...options });
+
+// All tasks, and one page for each project.
+function projectTabs() {
+  const projects = taskProjects();
+  if (!projects.length) return null;
+  const tab = (key, name, tip) => h('button', { key: `tab ${key}`, type: 'button', class: `segment ${board.project === key ? 'selected' : ''}`, 'aria-current': board.project === key ? 'page' : null, 'data-tip': tip, onclick: () => showProject(key) }, name);
+  return h('nav', { key: 'projects', class: 'segments', 'aria-label': 'Projects' }, tab('', 'All tasks', null), projects.map(({ key, name }) => tab(key, isPhone() ? key : oneLine(name, 30), `${oneLine(name, 80)}, ${key}`)));
+}
+const PROJECT_PARTS = [['way', 'CHECKS', 'Way of work'], ['list', 'CHECK_SQUARE', 'Tasks'], ['checks', 'SHIELD_CHECK', 'Checks']];
+
+function projectView({ key, name, ...project }) {
+  const { part } = board;
+  const isOff = levelName(project) === 'Off';
+  return [
+    header(oneLine(name, 60), `${key} · ${isOff ? 'Agents work free' : `Checks: ${levelName(project)}`}`, newTaskButton({ icon: 'PLUS', bareIcon: isPhone() })),
+    projectTabs(),
+    h('div', { key: 'part', class: 'line wraps project-parts' }, segmented('Part of the project', PROJECT_PARTS, part, (next) => {
+      board.part = next;
+      draw();
+    }), part !== 'checks' && planeAge()),
+    planeProblem(),
+    part === 'list' ? listPart(key) : lateView(flowScript, part === 'checks' ? 'checks' : 'way', key),
+  ];
+}
+
+const planeProblem = () => plane() && plane().problem && h('div', { key: 'problem', class: 'notice bad' }, h('h2', { class: 'strong' }, `Plane does not answer. This is ${plane().at ? `from ${when(plane().at)}` : 'the last that is known'}, and changes wait`), failureLines(plane().problem));
+
+function listPart(project) {
+  const { group, closed } = board;
+  const all = openTasks().filter((task) => !project || task.project === project);
+  const listed = (group === 'closed' ? (closed && closed.tasks) || [] : all).filter((task) => (!project || task.project === project) && (!group || group === 'closed' || groupOf(task) === group));
+  return [
+    (all.length > 0 || group !== '') && taskFilters(all),
+    group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),
+    listed.length ? column('tasks', WIDEST, !project && !group && latePart(flowScript, 'overview'), byGroup(listed).map(taskGroup))
+      : !project && !group && taskProjects().length ? column('tasks', WIDEST, latePart(flowScript, 'overview'), noTasks(true, group)) : noTasks(true, group),
+  ];
+}
 
 function tasksView() {
-  const { project, group, closed } = tasksHere();
+  const { project } = tasksHere();
   const all = openTasks();
-  const listed = (group === 'closed' ? (closed && closed.tasks) || [] : all).filter((task) => (!project || task.project === project)
-    && (!group || group === 'closed' || groupOf(task) === group));
+  const chosen = taskProjects().find(({ key }) => key === project);
+  if (plane() && chosen) return projectView(chosen);
   const isOn = Boolean(plane() && taskProjects().length);
   return [
     header('Tasks', isOn ? `${all.length} open` : '', isOn && newTaskButton({ icon: 'PLUS', bareIcon: isPhone() })),
     isOn && roomLacks() && h('div', { key: 'not ready', class: 'line wraps' }, icon('WARNING', 18, 'warn'), h('div', { class: 'grow' }, note(`The room is not ready: it needs ${roomLacks()}. The lead gives out no tasks until then.`)), button('Open the room', () => openPart('state'))),
-    isOn && (all.length > 0 || group !== '') && taskFilters(),
-    plane() && plane().problem && h('div', { key: 'problem', class: 'notice bad' }, h('h2', { class: 'strong' }, 'Plane does not answer. This list may be old'), failureLines(plane().problem)),
-    group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),
-    listed.length ? column('tasks', WIDEST, byGroup(listed).map(taskGroup)) : noTasks(isOn, group || project),
+    isOn && projectTabs(),
+    planeProblem(),
+    isOn ? listPart('') : noTasks(false, ''),
   ];
 }
 
@@ -34,16 +71,15 @@ function noTasks(isOn, isFiltered) {
   if (group === 'closed' && !closed) return waitFor('Loading tasks');
   if (isFiltered) {
     return empty('CHECK_SQUARE', 'No such tasks', 'No task fits what you chose above.', button('Show all', () => {
-      Object.assign(board, { project: '', group: '' });
+      board.group = '';
       draw();
     }));
   }
   return empty('CHECK_SQUARE', 'No open tasks', 'Write what you want to have. The lead gives it to an agent.', newTaskButton());
 }
 
-function taskFilters() {
-  const projects = taskProjects();
-  const groups = [['', 'All open', 'What needs you first'], ...byGroup(openTasks()).map(([value, name, list]) => [value, name, plural(list.length, 'task', 'tasks')]), ['closed', 'Finished', 'Done and cancelled']];
+function taskFilters(all) {
+  const groups = [['', 'All open', 'What needs you first'], ...byGroup(all).map(([value, name, list]) => [value, name, plural(list.length, 'task', 'tasks')]), ['closed', 'Finished', 'Done and cancelled']];
   const choose = (name) => (value) => {
     board[name] = value;
     if (value === 'closed') loadClosed();
@@ -54,15 +90,16 @@ function taskFilters() {
     return menuButton(`tasks-${name}`, `${label}: ${text}`, text, options, board[name], choose(name));
   };
   return h('div', { key: 'filters', class: 'line wraps' }, menu('group', 'Which tasks', groups),
-    projects.length > 1 && menu('project', 'Project', [['', 'All projects', ''], ...projects.map(({ key, name }) => [key, key, oneLine(name, 80)])]),
-    planeAge());
+    !board.project && planeAge());
 }
 
 // How fresh the list is, and the way to look at once.
 function planeAge() {
   const { at: seen, unsent } = plane();
+  // On a phone the space is for the tasks, as long as the list is fresh.
+  const isFresh = isPhone() && seen && !plane().problem && now() - seen < HOUR;
   return h('span', { key: 'age', class: 'line age' }, unsent > 0 && badge('CLOCK', `${plural(unsent, 'change', 'changes')} not in Plane yet`, 'warn'),
-    faint(seen ? `Plane: ${when(seen)}` : 'Not read yet'),
+    !isFresh && faint(seen ? `Plane: ${when(seen)}` : 'Not read yet'),
     iconButton('ARROWS_CLOCKWISE', 'Look in Plane now', () => act({ kind: 'refresh', path: 'asks/task', body: { ask: 'refresh' } }), { blocked: blocked() }));
 }
 

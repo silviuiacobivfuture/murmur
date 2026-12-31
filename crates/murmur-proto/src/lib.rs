@@ -16,6 +16,7 @@ mod disk;
 mod event;
 mod facts;
 mod failure;
+mod find;
 mod flow;
 mod guide;
 mod held;
@@ -100,6 +101,9 @@ pub use event::{
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
+pub use find::{
+    FOUND_AT_ONCE, FindAsk, Findings, MAX_FIND, MIN_FIND, Past, PastBy, PastKind, PastLine,
+};
 pub use flow::{
     FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
     ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,

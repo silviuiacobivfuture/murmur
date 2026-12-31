@@ -55,17 +55,21 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks and
-// Plane, see `extra.rs`, starting agents and their subagents, see `agents.rs`, the texts for
-// agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. Each puts
+// `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks, see
+// `extra.rs`, Plane, see `plane.rs`, starting agents and their subagents, see `agents.rs`, the texts for
+// agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. The way
+// of work of the projects is in `flow.rs`, and search with the history in `seek.rs`. Each puts
 // its parts into `made`, by their names.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
-const extra = laterScript('/tasks.js');
+const extra = laterScript('/tasks.js', '/flow.css');
 const machinesScript = laterScript('/machines.js');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
+const flowScript = laterScript('/flow.js', '/flow.css');
+const planeScript = laterScript('/plane.js');
+const seekScript = laterScript('/seek.js', '/flow.css');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
 
@@ -202,7 +206,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

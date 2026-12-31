@@ -14,6 +14,8 @@ const useTheme = (theme) => () => {
   draw();
 };
 
+const openSeekView = (text = null, part = 'find') => withScript(seekScript, ({ open }) => open(text, part));
+
 const ACTIONS = [
   ['New message', 'write send', 'CHAT_TEXT', 'n alt+n', () => openOverlay(finder('write')), null],
   ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],

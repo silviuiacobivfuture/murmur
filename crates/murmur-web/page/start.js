@@ -27,7 +27,7 @@ function drawPage() {
   if (state.status) restoreDrafts();
   tendWork();
   // Nothing secret stays once Plane's page is left.
-  if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
+  if (planeScript.made && (state.view !== 'Plane' || isUnattended())) planeScript.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
   // A page with a way back needs the whole height of a narrow screen.
@@ -81,7 +81,8 @@ function currentView() {
     Tasks: () => lateView(extra, 'list'),
     Task: () => taskView(),
     Text: () => lateView(contextScript, 'contextView'),
-    Plane: () => lateView(extra, 'plane'),
+    Plane: () => lateView(planeScript, 'view'),
+    Search: () => lateView(seekScript, 'view'),
     Messages: conversationsView,
     Clipboard: () => lateView(chat, 'clipboardView'),
     Transfers: () => lateView(chat, 'transfersView'),
