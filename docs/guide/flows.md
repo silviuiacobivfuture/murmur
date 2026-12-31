@@ -1082,7 +1082,7 @@ Details: `murmur docs login`.
 
 I want another password, so that nobody who knows the old one gets in.
 
-- Screen: "Rooms", open a room, "Password".
+- Screen: "Settings", "Password and machines".
 
 ```
 murmur password

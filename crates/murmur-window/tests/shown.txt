@@ -124,11 +124,13 @@ talk | Works: Bash: cargo test routes
 stopped | Stopped: limit reached
 stopped | write to it to go on
 home | A new password was chosen on laptop
+home | Somebody tries passwords on laptop
 home | tablet has another password
 settings | Password and machines
 settings | One password for all your rooms and machines. A room can have a PIN besides.
 settings | Change the password
 settings | A new password was chosen on laptop
+settings | Somebody tries passwords on laptop
 settings | Stop it
 settings | Your password changed while this machine was off
 settings | Enter it

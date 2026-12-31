@@ -225,6 +225,18 @@ fn problems(look: &Look, info: &LoginInfo) -> Vec<(&'static str, String, String)
             "`murmur explain login.other_password` says how both get the same one.".into(),
         ));
     }
+    if let Some(one) = &info.guessed {
+        all.push((
+            "password.guessed",
+            format!(
+                "Somebody tries passwords on {}. The last wrong one came from {} at {}",
+                clean(one.machine.as_str()),
+                one.from,
+                look.time(one.at)
+            ),
+            "`murmur explain password.guessed` says what to do.".into(),
+        ));
+    }
     all
 }
 

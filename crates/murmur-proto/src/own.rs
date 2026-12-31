@@ -3,7 +3,7 @@
 //! The group holds the password, and which machine is in which room. It opens no room by
 //! itself: a machine gets into one only while the password is proven.
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
@@ -35,6 +35,20 @@ pub struct OwnFacts {
     /// Those of `forgotten` that somebody stopped, or that are over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stopped: Vec<[u8; 16]>,
+    /// Somebody tries passwords at this machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guessed: Option<Guessed>,
+}
+
+/// Many wrong passwords or invitations in a day, more than typing errors explain.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Guessed {
+    /// Whose door it was.
+    pub machine: Label,
+    /// Where the last one came from.
+    pub from: IpAddr,
+    /// When, in Unix milliseconds.
+    pub at: u64,
 }
 
 /// In which rooms a machine is.
@@ -263,6 +277,9 @@ pub struct LoginInfo {
     /// Machines in a room of this one with another password.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub others: Vec<Label>,
+    /// The newest, on any machine of the Human that is there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guessed: Option<Guessed>,
 }
 
 fn is_false(value: &bool) -> bool {

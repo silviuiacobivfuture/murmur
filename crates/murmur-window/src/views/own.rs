@@ -2,7 +2,7 @@
 //! The PIN of a room is on the page of that room.
 
 use eframe::egui::Ui;
-use murmur_proto::{LoginInfo, Status};
+use murmur_proto::{Guessed, LoginInfo, Status};
 
 use super::room_state::{line, wrong};
 use crate::{
@@ -142,7 +142,19 @@ pub fn problems(status: &Status) -> Vec<(String, String)> {
             "Your machines should have one together.".into(),
         ));
     }
+    if let Some(one) = &info.guessed {
+        all.push((guess_title(one), guess_from(one)));
+    }
     all
+}
+
+fn guess_title(one: &Guessed) -> String {
+    format!("Somebody tries passwords on {}", one.machine)
+}
+
+fn guess_from(one: &Guessed) -> String {
+    let at = text::exact(one.at);
+    format!("The last wrong one came from {} at {at}.", one.from)
 }
 
 fn waits(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
@@ -184,6 +196,17 @@ fn waits(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
              Or do the same there, if the one of here is right."
         );
         joins |= one(ui, title, &about, "Take its password");
+    }
+    if let Some(guessed) = &info.guessed {
+        let about = format!(
+            "{} Each further one has to wait longer. If it was none of your machines, take that \
+             computer off your network.",
+            guess_from(guessed)
+        );
+        kit::badge(ui, icons::WARNING, &guess_title(guessed), Tone::Warn);
+        ui.add_space(4.0);
+        kit::note(ui, &about);
+        ui.add_space(12.0);
     }
     if is_stopped {
         let ask = murmur_proto::Request::Login(murmur_proto::LoginAsk::Stop);

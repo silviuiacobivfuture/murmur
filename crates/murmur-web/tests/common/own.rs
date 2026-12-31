@@ -4,8 +4,8 @@ use std::net::SocketAddr;
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, ForgottenInfo, FoundHuman, LoginAsk, LoginInfo, LoginReply, OwnMachine, Reply,
-    RoomState, RoomThere, Status,
+    Failure, ForgottenInfo, FoundHuman, Guessed, LoginAsk, LoginInfo, LoginReply, OwnMachine,
+    Reply, RoomState, RoomThere, Status,
 };
 
 fn label(text: &str) -> Label {
@@ -42,6 +42,11 @@ pub fn worries(status: &mut Status, counts_at: u64) {
         machine: label("laptop"),
         counts_at,
     }];
+    login.guessed = Some(Guessed {
+        machine: label("laptop"),
+        from: [192, 0, 2, 7].into(),
+        at: counts_at - 1000 * 60 * 60 * 24,
+    });
 }
 
 fn room(id: u8, name: &str, is_own: bool, state: RoomState) -> RoomThere {

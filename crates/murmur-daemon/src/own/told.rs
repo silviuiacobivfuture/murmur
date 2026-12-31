@@ -2,15 +2,15 @@
 //! change, since whoever asks holds the lock of a room, and two locks at once could wait
 //! for each other.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
-use murmur_proto::{Facts, ForgottenInfo, LoginInfo, OwnFacts, OwnMachine};
+use murmur_proto::{Facts, ForgottenInfo, Guessed, LoginInfo, OwnFacts, OwnMachine};
 
 use super::{adopt, in_rooms, load, lost, password, rooms};
 use crate::{
-    DaemonError,
+    DaemonError, door,
     house::House,
     hub::{Hub, lock},
     human::proven,
@@ -77,7 +77,7 @@ pub(super) fn refresh(house: &House) -> Result<(), DaemonError> {
         return Ok(());
     };
     let day = house.timing.forgotten.as_millis() as u64;
-    let (told, mut info) = group.with(|active| {
+    let (mut told, mut info) = group.with(|active| {
         let engine = &active.engine;
         let (shared, proven) = (password::shared(engine)?, proven(engine)?);
         let waiting = lost::waiting(engine)?;
@@ -88,6 +88,7 @@ pub(super) fn refresh(house: &House) -> Result<(), DaemonError> {
             changes: password::changes(engine)?,
             forgotten: waiting.iter().map(|one| one.what.clone()).collect(),
             stopped: lost::stopped(engine)?,
+            guessed: None,
         };
         let machine = |(id, name)| OwnMachine {
             name,
@@ -111,6 +112,9 @@ pub(super) fn refresh(house: &House) -> Result<(), DaemonError> {
         };
         Ok::<_, DaemonError>((told, info))
     })?;
+    told.guessed = guessed(house, &group)?;
+    let others = heard(&group).into_iter().filter_map(|facts| facts.guessed);
+    info.guessed = others.chain(told.guessed.clone()).max_by_key(|one| one.at);
     for room in in_rooms(house) {
         for (machine, facts) in heard_with(&room.hub) {
             let name = room.hub.machine_name(machine);
@@ -132,4 +136,17 @@ pub(super) fn refresh(house: &House) -> Result<(), DaemonError> {
         }
     }
     Ok(())
+}
+
+/// Who tries passwords here, at the group or at any room.
+fn guessed(house: &House, group: &Arc<Hub>) -> Result<Option<Guessed>, DaemonError> {
+    let Some(machine) = group.machine_name(group.key.id()) else {
+        return Ok(None);
+    };
+    let mut newest = None;
+    for hub in in_rooms(house).iter().map(|room| &room.hub).chain([group]) {
+        let here = hub.with(|active| door::guesser(&active.engine))?;
+        newest = newest.max(here.map(|(from, at)| (at, from)));
+    }
+    Ok(newest.map(|(at, from)| Guessed { machine, from, at }))
 }

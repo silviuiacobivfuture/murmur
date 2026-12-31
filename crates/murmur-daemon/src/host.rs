@@ -10,7 +10,7 @@ use quinn::{RecvStream, SendStream};
 
 use crate::{
     DaemonError,
-    door::Guest,
+    door::{self, Guest},
     house::House,
     hub::{Hub, now},
     invite, nets, own,
@@ -140,9 +140,11 @@ async fn admit(
     if !hub.is_in_room() || !nets::may_offer(hub) {
         return say(send, &HostMessage::Nothing).await;
     }
-    let attempt = hub.door.attempt(guest, now() / 1000);
-    if let Err(PairError::Throttled { retry_after_secs }) = attempt {
-        return say(send, &HostMessage::Throttled { retry_after_secs }).await;
+    match door::attempt(hub, guest) {
+        Err(DaemonError::Pair(PairError::Throttled { retry_after_secs })) => {
+            return say(send, &HostMessage::Throttled { retry_after_secs }).await;
+        }
+        counted => counted?,
     }
     let Some(verifier) = verifier(hub, by, peer.id)? else {
         let answer = match by {
@@ -167,7 +169,7 @@ async fn admit(
     if pending.finish(&finalization).is_err() {
         return say(send, &HostMessage::Rejected).await;
     }
-    hub.door.succeeded(guest);
+    door::succeeded(hub, guest)?;
     match by {
         By::Invitation(id) => {
             // Somebody else may have used it in the meantime.

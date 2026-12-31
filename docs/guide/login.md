@@ -52,6 +52,18 @@ program that a Claude left running is in no terminal of yours, so it has no logi
 keyboard or change the files of murmur. The login stops agents that use murmur, and mistakes. It does
 not stop a program that wants to attack you.
 
+## In the window and on the page
+
+Open Settings, "Password and machines". You find it with Ctrl+K too. There you can:
+
+- choose or change the password, or replace one that you forgot
+- stop a new password that somebody else chose
+- see your machines, and remove one from all rooms
+- find your other machines, and choose the rooms of this machine
+
+The page has the same as the window. Only "Log out" is missing: a phone stays paired until you remove
+it. If something is wrong with the password, Home shows it below "Needs a look".
+
 ## Add a machine
 
 Install murmur there and run `murmur setup`. It finds your other machines and asks for the password.
@@ -99,6 +111,22 @@ murmur password stop
 
 Nobody can take murmur from you in a minute at your open computer. Until the new password counts,
 everything works as before.
+
+## If somebody tries passwords
+
+After four wrong passwords from one computer, each further one has to wait longer, up to 15 minutes. A
+restart of murmur or of the computer does not change that.
+
+After 10 wrong passwords or invitations within a day, all your machines show it, with the address of the
+last one:
+
+```
+murmur status
+murmur doctor
+```
+
+If the address is not one of your machines, take that computer off your network. If your password is
+short, change it.
 
 ## If a machine is lost
 
