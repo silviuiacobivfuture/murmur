@@ -83,9 +83,9 @@ pub(super) fn load(house: &House) -> Result<Kept, DaemonError> {
         return Ok(fresh);
     };
     let kept: Kept = group.with(|active| self::load_from(&active.engine))?;
-    Ok(match boot.is_some() && kept.boot == boot {
-        true => kept,
-        false => fresh,
+    Ok(match (&kept.boot, &boot) {
+        (Some(before), Some(now)) if boot::is_same(before, now) => Kept { boot, ..kept },
+        _ => fresh,
     })
 }
 
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn this_computer_has_one_mark_until_it_restarts() {
-        assert_eq!(boot::id(), boot::id());
-        assert_eq!(boot::id().is_some(), cfg!(unix));
+        let (before, now) = (boot::id().unwrap(), boot::id().unwrap());
+        assert!(boot::is_same(&before, &now));
     }
 }

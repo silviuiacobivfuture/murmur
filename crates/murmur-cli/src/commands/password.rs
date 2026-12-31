@@ -167,8 +167,9 @@ pub async fn remove_machine(
     };
     for room in &missed {
         env.note(&format!(
-            "In the room {room} a machine has the same name, and murmur does not know if it is \
-             this one. If it is, run `murmur machines remove {machine} --room {room}`."
+            "In the room {room} there is a machine of yours that murmur does not know. It can be \
+             the one that you removed, with another name. Look with `murmur machines --room \
+             {room}`, and remove it with `murmur machines remove <name> --room {room}`."
         ));
     }
     let mut done = format!("Removed {machine} from all your machines and rooms.");

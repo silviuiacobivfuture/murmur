@@ -107,7 +107,7 @@ rooms each one is in. To be in the group opens no room.
 | A new machine | `LoginAsk::Join`: OPAQUE against a machine of the group (`JoinerMessage::DescribeOwn`). If the new machine has a password, `current` has to be it, since the other one replaces it |
 | Its rooms | `LoginAsk::Enter`: a proof of the password to a machine of each room (`PeerOwn::Enter`) |
 | A room whose machines are off | A `Ticket`, signed with a key that only the password gives, for this machine, these rooms and 24 hours |
-| Machines from before the group | A machine in a room of the same Human shows a mark of the same verifier (`PeerOwn::TakeIn`). Whoever has a machine has that anyway, and it opens nothing |
+| Machines from before the group | Two machines in a room of the same Human tell a mark of their verifier. If it is the same, one asks with `PeerOwn::TakeIn` for a place in the other group. The mark is no proof, since each machine of the room hears it. So each one shows a keyed hash that needs the verifier, over this connection, the room and its own key (`own/alike.rs`). Whoever has a machine has the verifier, and the group opens nothing |
 | Two groups with one password | The one with the lower ID stays, and the other one joins it |
 
 **A change** is signed with the key of the old password (`PasswordChange`), so a machine that was off
@@ -126,12 +126,14 @@ password changes, so 0.6 joins them, and going back loses no room and no message
 
 | System | Where a command sits | What is only believed |
 |---|---|---|
-| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
+| Linux | The peer of the socket, then each parent in `/proc` up to the first process of the terminal, with its start time. The daemon reads the start of the client when it connects, and compares it before it trusts the place. A Claude among all parents, or a variable of Claude Code in one of them, makes it an agent. A gap means no terminal | A program of the same user can type into another terminal, or debug a process |
 | macOS | The same with `/bin/ps`. The environment is not looked at | The same |
-| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself | That an agent does not know the password |
+| Windows | Never in a terminal. A program there can name any parent, so each command shows a secret itself, and nothing is kept. The client of the pipe and its parents, from the list of processes, only serve to refuse an agent. A parent that began after its child is another one | That an agent which named another parent does not know the password |
 
 - A login of a terminal ends with it, after 12 hours without use, and when the computer starts again.
-  The daemon writes it into the group with a mark of that start (`login/boot.rs`).
+  The daemon writes it into the group with a mark of that start (`login/boot.rs`). Windows
+  has no such mark. There it is the time of the start, worked out from how long the computer runs. The
+  clock can move it by 2 minutes, but never by as much as the computer ran before.
 - A window holds a key. `murmur desktop` keeps it in memory for the next window and gives it through a
   pipe. No file has it, since an agent could read that.
 - The page is let in by its pass, as before. It counts as logged in.
@@ -1428,7 +1430,7 @@ words, so nobody loosens a line without noticing.
 | Nothing | Anybody, agents and hooks too |
 | Proof | Its handler checks a password, a PIN or a code in it |
 | Login | The Human is logged in where the client is, or it is the page. Also the PIN, if the room has one |
-| Password | The password each time, since it cannot be undone. The page shows the PIN instead |
+| Password | The password each time, since it cannot be undone. The page asks for it too, and sends it as `LoginAsk::In` on a connection of its own just before. There it counts for one request and logs nobody in (`login/page.rs`) |
 | Human | It loosens something. Only by a yes to a `Change` |
 | Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
 

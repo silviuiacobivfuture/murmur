@@ -19,7 +19,8 @@ You log in once after the computer starts. The login counts for one place:
 - **The window:** until the computer restarts, also if you close the window. After 30 days murmur
   asks again.
 - **The page:** a phone that you paired is logged in. In a room without a PIN, it cannot let more
-  messages pass without your yes. See `murmur docs screens`.
+  messages pass without your yes. To remove a machine or a person, you type the password there too. See
+  `murmur docs screens`.
 
 In a new terminal, murmur asks for the password when it needs you. If the room has a PIN, it then asks
 for the PIN too. The PIN alone does not log you in, because any program can make a room with a PIN that
@@ -36,8 +37,9 @@ You do not need the first command. If a login is missing, each command asks for 
 Without a login, everything goes on: your agents work, messages arrive, and questions wait.
 
 On Windows, murmur cannot see safely in which terminal a command runs. Thus each command there that
-needs you asks for the password or the PIN. The window asks once each time that you open it from a
-terminal. An update of murmur ends each login there.
+needs you asks for the password, and then for the PIN if the room has one. The window asks once each
+time that you open it from a terminal. murmur also refuses a Claude on Windows, and the programs that
+it started.
 
 ## Agents cannot log in
 

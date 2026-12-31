@@ -221,7 +221,7 @@ impl Context {
             "/api/unlock" => owners.unlock(daemon, body, paired).await,
             "/api/lock" => owners.lock(daemon, body, paired),
             "/api/pin" => owners.set_pin(daemon, body, paired).await,
-            "/api/remove" => owners.forward::<owner::Remove>(daemon, body).await,
+            "/api/remove" => owners.with_password::<owner::Remove>(daemon, body).await,
             "/api/pairing" => owners.pair(daemon, body).await,
             "/api/revoke" => owners.forward::<owner::Revoke>(daemon, body).await,
             "/api/page" => owners.forward::<owner::SetPage>(daemon, body).await,
@@ -235,7 +235,11 @@ impl Context {
                     .await
             }
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
-            "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
+            "/api/exclude" => {
+                owners
+                    .with_password::<people::RemoveHuman>(daemon, body)
+                    .await
+            }
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
             "/api/work" => roles::work(daemon, body).await,

@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 
 use murmur_proto::*;
 
-use super::login::{alone, at, change, code, is_in, secret, terminal};
+use super::login::{alone, at, change, code, is_in, log_in, secret, terminal};
 use crate::common::*;
 
 const PIN: &str = "4711";
@@ -76,4 +76,19 @@ async fn the_human_brings_two_machines_together_with_both_passwords() {
     assert!(is_in(&mut at(&a, terminal("one")).await).await);
     assert_eq!(code(&mut one, &reset(PASSWORD, PIN)).await, "pair.rejected");
     assert_eq!(code(&mut one, &reset(THEIRS, PIN)).await, "done");
+}
+
+/// Rooms that come later would have a PIN that the program knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_sets_no_default_pin_for_later_rooms() {
+    let a = alone().await;
+    let mut left = at(&a, terminal("left")).await;
+    let set = Request::Defaults(DefaultsAsk::Pin {
+        new: Some(secret(PIN)),
+        current: None,
+    });
+    assert_eq!(code(&mut left, &set).await, "login.needed");
+    let mut human = at(&a, terminal("one")).await;
+    log_in(&mut human, PASSWORD, false).await.unwrap();
+    human.request(&set).await.unwrap();
 }
