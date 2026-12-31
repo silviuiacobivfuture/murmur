@@ -276,6 +276,23 @@ for (const [typed, through] of [['100.64.0.7', '100.64.0.7:47800'], ['100.64.0.7
 run("Object.assign(state.overlay, { address: 'desk', password: 'p' })");
 has(overlay(), 'This is no address');
 
+// Whoever sends a machine or a person away types the password each time.
+answers.exclude = ({ password }) => (password === 'p' ? [204] : failure('pair.rejected'));
+show({ humans: [{ name: 'dan', is_you: true, is_owner: true, machines: ['desk'] }, { name: 'ann', is_you: false, is_owner: false, machines: ['far'] }] });
+run("closeOverlay(); openRoom(); openedParts.add('room people')");
+press(draw('currentView()'), 'Remove ann from the room');
+assert.equal(buttonIn(overlay(), 'Remove from room').attributes['data-tip'], 'Enter your murmur password first');
+for (const password of ['guess', 'p']) {
+  run(`state.overlay.password = '${password}'`);
+  press(overlay(), 'Remove from room');
+  assert.deepEqual(last('exclude'), { human: 'ann', password });
+  assert.equal(run('state.overlay.password'), '', 'it is held no longer than needed');
+  await settled();
+  if (password === 'guess') has(overlay(), 'it says pair.rejected');
+}
+assert.equal(run('state.overlay'), null);
+show();
+
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');

@@ -19,7 +19,6 @@ use crate::{
     hub::Hub,
     inbox::{self, Pile},
     lines::Lines,
-    login,
     requests::{After, handle},
     upkeep,
 };
@@ -119,7 +118,7 @@ async fn serve(
                 lines.write(&reply).await.map(|()| None)
             }
             Request::Login(ask) if ask.is_here() => {
-                let answer = login::ask(&house, &mut visitor.seat.login, ask).await;
+                let answer = visitor.seat.log_in(&house, ask).await;
                 let reply = match answer {
                     Ok(reply) => Reply::Login(reply),
                     Err(error) => Reply::Failed(error.failure()),

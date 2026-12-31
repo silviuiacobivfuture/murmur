@@ -9,6 +9,7 @@
 
 mod boot;
 mod kept;
+pub(crate) mod page;
 
 use std::{
     collections::HashMap,

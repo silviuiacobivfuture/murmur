@@ -1,7 +1,9 @@
 //! What a local client has shown, in the room that it is with.
 
+use std::sync::Arc;
+
 use murmur_client::{Stream, process_of};
-use murmur_proto::{Needs, Request, Secret};
+use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -115,6 +117,18 @@ impl Seat {
         Ok(())
     }
 
+    /// The requests that are about the place of the client itself.
+    pub(super) async fn log_in(
+        &mut self,
+        house: &Arc<House>,
+        ask: LoginAsk,
+    ) -> Result<LoginReply, DaemonError> {
+        match self.is_page {
+            true => login::page::ask(house, &mut self.login, ask).await,
+            false => login::ask(house, &mut self.login, ask).await,
+        }
+    }
+
     /// After a request that was carried out. The page is no place where the Human logs in.
     pub(super) fn enter(&mut self, house: &House, compared: &Compared) -> Result<(), DaemonError> {
         match self.is_page {
@@ -131,7 +145,11 @@ impl Seat {
         request: &Request,
     ) -> Result<(), DaemonError> {
         // The Human paired the phone of the page, which counts as a login in every room.
-        if !self.is_page {
+        if self.is_page {
+            if login::page::check(house, hub, &mut self.login, request)? {
+                return Ok(());
+            }
+        } else {
             if login::check(house, hub, &mut self.login, request)? {
                 return Ok(());
             }

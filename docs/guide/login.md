@@ -19,7 +19,8 @@ You log in once after the computer starts. The login counts for one place:
 - **The window:** until the computer restarts, also if you close the window. After 30 days murmur
   asks again.
 - **The page:** a phone that you paired is logged in. In a room without a PIN, it cannot let more
-  messages pass without your yes. See `murmur docs screens`.
+  messages pass without your yes. To remove a machine or a person, you type the password there too. See
+  `murmur docs screens`.
 
 In a new terminal, murmur asks for the password when it needs you. If the room has a PIN, it then asks
 for the PIN too. The PIN alone does not log you in, because any program can make a room with a PIN that

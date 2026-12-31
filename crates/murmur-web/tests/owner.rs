@@ -4,8 +4,8 @@
 
 mod common;
 
-use common::{Setup, setup};
-use murmur_proto::{Limits, Request, Secret};
+use common::{Setup, nets::PASSWORD, setup};
+use murmur_proto::{Limits, LoginAsk, Request, Secret};
 use serde_json::{Value, json};
 
 async fn post(setup: &Setup, cookie: &str, path: &str, body: Value) -> (u16, String) {
@@ -28,7 +28,7 @@ async fn without_a_pin_everything_offered_works() {
     let cookie = setup.pair().await;
     let limits: Value = serde_json::from_str(LIMITS).unwrap();
     for (path, body) in [
-        ("remove", json!({"machine": "studio"})),
+        ("remove", json!({"machine": "studio", "password": PASSWORD})),
         ("revoke", json!({"phone": "old"})),
         ("page", json!({"enabled": true})),
         ("limits", limits),
@@ -39,18 +39,22 @@ async fn without_a_pin_everything_offered_works() {
     }
     let asked = setup.daemon.asked();
     let machine = "studio".parse().unwrap();
-    assert_eq!(asked[0], Request::RemoveMachine { machine });
+    // The password goes first, on the same connection.
+    let password = Secret(PASSWORD.into());
+    let once = true;
+    let typed = Request::Login(LoginAsk::In { password, once });
+    assert_eq!(asked[..2], [typed, Request::RemoveMachine { machine }]);
     let limits = Limits {
         messages: Some(10),
         clips: None,
         bytes: Some(5),
     };
-    assert_eq!(asked[3], Request::SetLimits { limits });
+    assert_eq!(asked[4], Request::SetLimits { limits });
     let limits = murmur_proto::FileLimits {
         space: 7,
         automatic: 3,
     };
-    assert_eq!(asked[4], Request::SetFileLimits { limits });
+    assert_eq!(asked[5], Request::SetFileLimits { limits });
     let storage = setup.get("/api/storage", &cookie).await;
     let storage: Value = serde_json::from_slice(&storage.body).unwrap();
     assert_eq!(storage["limits"]["messages"], 10);
@@ -87,9 +91,7 @@ async fn a_pin_protects_access_but_not_everyday_answers() {
 
     let hello = json!({"to": "docs@laptop", "text": "hi", "reply_to": null});
     assert_eq!(post(&setup, &cookie, "send", hello).await.0, 200);
-    let remove = json!({"machine": "studio"});
     for (path, body) in [
-        ("remove", remove.clone()),
         ("revoke", json!({"phone": "pixel"})),
         ("page", json!({"enabled": false})),
         ("limits", serde_json::from_str(LIMITS).unwrap()),
@@ -105,7 +107,29 @@ async fn a_pin_protects_access_but_not_everyday_answers() {
     let unlock = json!({"pin": "1234"});
     assert_eq!(post(&setup, &cookie, "unlock", unlock).await.0, 204);
     assert!(unlocked(&setup, &cookie).await);
-    assert_eq!(post(&setup, &cookie, "remove", remove).await.0, 204);
+    let revoke = json!({"phone": "pixel"});
+    assert_eq!(post(&setup, &cookie, "revoke", revoke).await.0, 204);
+}
+
+/// Whoever holds an unlocked phone sends nobody away.
+#[tokio::test]
+async fn whoever_sends_a_machine_or_a_human_away_types_the_password_each_time() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    for (path, name) in [("remove", "machine"), ("exclude", "human")] {
+        let mut body = json!({ name: "bob" });
+        for (password, code) in [
+            (None, "login.password"),
+            (Some("a guess"), "pair.rejected"),
+            (Some(PASSWORD), ""),
+            (None, "login.password"),
+        ] {
+            body["password"] = json!(password);
+            let (status, text) = post(&setup, &cookie, path, body.clone()).await;
+            assert_eq!(status == 204, code.is_empty(), "{path}: {text}");
+            assert!(text.contains(code) && !text.contains("a guess"), "{text}");
+        }
+    }
 }
 
 /// From a phone too, because the password shows who asks.

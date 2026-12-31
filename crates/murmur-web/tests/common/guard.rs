@@ -1,6 +1,8 @@
 //! Asks for the PIN as the real daemon does.
 
-use murmur_proto::{DefaultsAsk, Failure, Reply, Request, RouteAsk, Secret, StartAsk, TaskAsk};
+use murmur_proto::{
+    DefaultsAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, StartAsk, TaskAsk,
+};
 
 use super::{World, answer, nets};
 
@@ -40,6 +42,18 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         Request::SetPin { current, .. } if !is_pin(current) => {
             refused("control.wrong_pin", "that is not the PIN")
         }
+        Request::Login(LoginAsk::In { password, .. }) => {
+            if password.0 != nets::PASSWORD {
+                return refused("pair.rejected", "that is not the password");
+            }
+            world.asked.push(request.clone());
+            Reply::Done
+        }
+        // It counts for the next request, and there the PIN is no question any more.
+        Request::RemoveMachine { .. } | Request::RemoveHuman { .. } => match world.asked.last() {
+            Some(Request::Login(LoginAsk::In { .. })) => answer(request, world),
+            _ => refused("login.password", "this needs the password each time"),
+        },
         Request::Status
         | Request::History { .. }
         | Request::Storage

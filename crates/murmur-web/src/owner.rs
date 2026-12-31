@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_proto::{FileLimits, Limits, NetChange, Reply, Request, Secret, Status};
+use murmur_proto::{FileLimits, Limits, LoginAsk, NetChange, Reply, Request, Secret, Status};
 use qrcodegen::{QrCode, QrCodeEcc};
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +50,9 @@ struct Nothing {}
 #[serde(deny_unknown_fields)]
 pub(crate) struct Remove {
     machine: Label,
+    /// Each time, since whoever holds the phone could send everybody away.
+    #[serde(default)]
+    password: Option<Secret>,
 }
 
 #[derive(Deserialize)]
@@ -96,9 +99,9 @@ impl From<SetSpace> for Request {
     }
 }
 
-impl From<Remove> for Request {
-    fn from(Remove { machine }: Remove) -> Self {
-        Self::RemoveMachine { machine }
+impl From<Remove> for (Request, Option<Secret>) {
+    fn from(Remove { machine, password }: Remove) -> Self {
+        (Request::RemoveMachine { machine }, password)
     }
 }
 
@@ -244,6 +247,25 @@ impl Owners {
         match self.ask(daemon, &parse::<T>(body)?.into()).await? {
             Reply::Done | Reply::Enabled { .. } => Ok(done()),
             reply @ Reply::ChangeWaits { .. } => json(&reply),
+            _ => Err(unexpected()),
+        }
+    }
+
+    /// The same with the murmur password, which the daemon checks. It counts for this
+    /// request only, so both go on a connection of their own.
+    pub async fn with_password<T>(&self, daemon: &Daemon, body: &[u8]) -> Result<Response, WebError>
+    where
+        T: serde::de::DeserializeOwned + Into<(Request, Option<Secret>)>,
+    {
+        let (request, password) = parse::<T>(body)?.into();
+        let mut client = connect(daemon).await?;
+        if let Some(password) = password {
+            let once = true;
+            let typed = Request::Login(LoginAsk::In { password, once });
+            ask(&mut client, &typed, PATIENCE).await?;
+        }
+        match ask(&mut client, &request, PATIENCE).await? {
+            Reply::Done => Ok(done()),
             _ => Err(unexpected()),
         }
     }

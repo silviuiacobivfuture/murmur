@@ -1392,7 +1392,7 @@ words, so nobody loosens a line without noticing.
 | Nothing | Anybody, agents and hooks too |
 | Proof | Its handler checks a password, a PIN or a code in it |
 | Login | The Human is logged in where the client is, or it is the page. Also the PIN, if the room has one |
-| Password | The password each time, since it cannot be undone. The page shows the PIN instead |
+| Password | The password each time, since it cannot be undone. The page asks for it too, and sends it as `LoginAsk::In` on a connection of its own just before. There it counts for one request and logs nobody in (`login/page.rs`) |
 | Human | It loosens something. Only by a yes to a `Change` |
 | Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
 
