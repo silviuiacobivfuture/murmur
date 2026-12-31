@@ -53,14 +53,14 @@ use support::{State, data, people, stage::Stage};
 const LARGE: (f32, f32) = (1120.0, 740.0);
 const SMALL: (f32, f32) = (460.0, 620.0);
 
-/// In the order of the names of the pictures.
-const VIEWS: [&str; 6] = [
-    "Agents",
-    "Messages",
-    "Clipboard",
-    "Transfers",
-    "Home",
-    "Settings",
+/// The names of the pictures, and what is in them.
+const VIEWS: [(&str, &str); 6] = [
+    ("overview", "Agents"),
+    ("conversations", "Messages"),
+    ("clipboard", "Clipboard"),
+    ("transfers", "Transfers"),
+    ("approvals", "Home"),
+    ("settings", "Settings"),
 ];
 
 struct Shots(PathBuf);
@@ -212,15 +212,7 @@ fn nets(shots: &Shots) {
 
 fn views(shots: &Shots) {
     let mut stage = open(Some(data::busy()), LARGE);
-    let names = [
-        "overview",
-        "conversations",
-        "clipboard",
-        "transfers",
-        "approvals",
-        "settings",
-    ];
-    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+    for (index, (name, key)) in VIEWS.into_iter().enumerate() {
         stage.view(key);
         shots.save(&mut stage, &format!("{:02}-{name}", index + 1));
     }
@@ -350,15 +342,7 @@ fn states(shots: &Shots) {
 
 fn small(shots: &Shots) {
     let mut stage = open(Some(data::busy()), SMALL);
-    let names = [
-        "overview",
-        "conversations",
-        "clipboard",
-        "transfers",
-        "approvals",
-        "settings",
-    ];
-    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+    for (index, (name, key)) in VIEWS.into_iter().enumerate() {
         stage.view(key);
         shots.save(&mut stage, &format!("{}-small-{name}", 50 + index));
     }

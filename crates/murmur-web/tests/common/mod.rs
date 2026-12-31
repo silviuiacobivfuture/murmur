@@ -117,10 +117,7 @@ async fn client(
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
             while let Ok((room, update)) = updates.recv().await {
-                if room != place {
-                    continue;
-                }
-                if lines.write(&Reply::Activity(update)).await.is_err() {
+                if room == place && lines.write(&Reply::Activity(update)).await.is_err() {
                     return;
                 }
             }
