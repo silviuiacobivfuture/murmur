@@ -31,6 +31,7 @@ use crate::{
     reads::Reads,
     results::Pending,
     router::Router,
+    seek::Seek,
     shell, text,
     texts::Texts,
     theme,
@@ -78,6 +79,7 @@ pub struct App {
     pub(crate) work: Work,
     pub(crate) machines: Machines,
     pub(crate) board: Board,
+    pub(crate) seek: Seek,
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
@@ -140,6 +142,7 @@ impl App {
             work: Work::default(),
             machines: Machines::default(),
             board: Board::default(),
+            seek: Seek::default(),
             texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
@@ -166,6 +169,7 @@ impl App {
                 if let Some(result) = self.loaded.answered(ctx, id, *result)
                     && let Some(result) = self.work_answered(ctx, id, result)
                     && let Some(result) = self.board_answered(id, result)
+                    && let Some(result) = self.seek_answered(id, result)
                     && let Some(result) = self.machine_answered(id, result)
                 {
                     self.answered(id, result);
@@ -259,6 +263,7 @@ impl App {
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
         self.watch_moving(ui.ctx());
+        self.watch_tasks(ui.ctx());
         let already_open = self.overlay.is_some();
         let before = self.view;
         marks::turn(ui.ctx());
@@ -274,6 +279,7 @@ impl App {
         }
         dropping::hint(self, ui.ctx());
         self.show_moving(ui.ctx());
+        self.show_lifted(ui.ctx());
         // The key that opened a dialog must not also act in it.
         if already_open {
             crate::overlays::show(self, ui.ctx());

@@ -140,7 +140,7 @@ fn tasks_are_shown_by_project_and_lead_to_the_list() {
     stage.reach("Turn off tasks");
     assert_eq!(previews(&stage), [Change::RoomTasks { on: false }]);
     let mut stage = room(working());
-    stage.reach("Show the tasks of SHOP");
+    stage.reach("Show the way of work of SHOP");
     shows(&stage, &["SHOP-9"]);
     hides(&stage, &["WEB-3, "]);
 }

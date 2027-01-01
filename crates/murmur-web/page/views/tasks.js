@@ -47,9 +47,9 @@ function readMark(found) {
   const name = markName(found);
   const [glyph, word, about, isYours] = MARKS[name];
   // What was refused comes as sentences.
-  if (name.startsWith('refused')) return { name, glyph, word, about: `${clean(what)} ${about}`, isYours };
+  if (name.startsWith('refused')) return { name, glyph, word, about: `${unmarked(what)} ${about}`, isYours };
   if (name === 'asks_first') return { name, glyph, word, about: `${kind} ${about}`, isYours };
-  return { name, glyph, word: what ? `Waits: ${oneLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
+  return { name, glyph, word: what ? `Waits: ${plainLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
 }
 // The mark of a task that counts most, and all others that only the Human can do
 // something about: none of them may hide another.
@@ -117,9 +117,9 @@ function taskLine(task, room = here.id) {
   const mark = markOfTask(task);
   const who = how === 'review' ? reviewer || worker : worker;
   const about = [key, project, name, who && at(who), mark && mark.word].filter(Boolean).join(', ');
-  return row({ key: `task ${key}`, height: null, bleed: true, name: `${oneLine(title, 100)}, ${about}` }, () => openTask(key, room),
+  return row({ key: `task ${key}`, height: null, bleed: true, name: `${plainLine(title, 100)}, ${about}` }, () => openTask(key, room),
     icon(glyph, 18, tone),
-    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, oneLine(title, 100)),
+    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, plainLine(title, 100)),
       h('span', { class: 'line wraps task-about' }, faint(`${key} · ${name}`), who && agentName(at(who), { kind: 'small soft', room }),
         mark && badge(mark.glyph, mark.word, mark.isYours ? 'warn' : 'plain', mark.about))),
     faint(when(since)));
@@ -137,9 +137,9 @@ function tasksPart() {
 
 const isGoal = ({ place }) => Boolean(place && place.goal);
 const taskTitle = ({ task: { title, ...task }, wish }) => ({
-  allow: `May your agents do “${oneLine(title, 80)}”?`,
-  refused: `Plane did not take your change of “${oneLine(title, 80)}”`,
-}[wish] || `Is ${isGoal(task) ? 'the goal ' : ''}“${oneLine(title, 80)}” finished?`);
+  allow: `May your agents do “${plainLine(title, 80)}”?`,
+  refused: `Plane did not take your change of “${plainLine(title, 80)}”`,
+}[wish] || `Is ${isGoal(task) ? 'the goal ' : ''}“${plainLine(title, 80)}” finished?`);
 
 // By what the Human is asked: the button that needs no more words, and the other.
 const WISHES = {

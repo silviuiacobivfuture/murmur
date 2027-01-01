@@ -44,7 +44,7 @@ function taskSheetView(overlay) {
   const isDoubt = failure && failure.code === 'task.alike';
   return [
     overlayTitle(title),
-    h('div', { key: 'about', class: 'scroll ask-about' }, !isNew && h('p', { class: 'soft' }, `${task.key} · ${oneLine(task.title, 100)}`),
+    h('div', { key: 'about', class: 'scroll ask-about' }, !isNew && h('p', { class: 'soft' }, `${task.key} · ${plainLine(task.title, 100)}`),
       isNew && newTaskFields(overlay),
       isEdit && [...textFields(overlay), (task.place || {}).careful && note('It is risky work, so you are asked again when the text changes.')],
       what === 'plan' && planFields(overlay, task),

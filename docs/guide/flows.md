@@ -371,6 +371,18 @@ I want to find what an agent wrote, so that I do not read all of it.
 
 - Screen: open the conversation and press `f`, or the magnifying glass.
 
+### Search in everything
+
+I want to find a message, a task or a file, so that I do not have to know where it was.
+
+- Screen: press Alt+F and type a word. Or press Ctrl+K, type it, and choose "Look for".
+
+### See what was decided
+
+I want to see who allowed or changed something, so that I can check it later.
+
+- Screen: press Ctrl+K and choose "See what was decided".
+
 ## Approvals and questions
 
 Details: `murmur docs approvals`.

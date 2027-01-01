@@ -127,6 +127,9 @@ assert.deepEqual(names('fix the login'), ['murmur']);
 assert.ok(!names('', 'go').includes('murmur'));
 run('layout.isOpen = true');
 assert.equal(names('', 'go')[0], 'murmur');
+// Enter takes the first, so the search in all texts comes after it.
+const deeds = plain(run("find({ ...finder('go'), query: 'fix the login' })"));
+assert.deepEqual(deeds, [{ router: true }, { all: 'fix the login' }]);
 run('layout.isOpen = false');
 
 // Sure: it goes out once, in the room of the agent, with the Human's own words.

@@ -1,16 +1,17 @@
 //! One task: what it says, who works on it, what happened, and what can be done.
 
-use eframe::egui::{Align, Label, Layout, Rect, RichText, Ui, Vec2};
+use eframe::egui::{Align, Label, Layout, Rect, RichText, Ui};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Finisher, Mark, REVIEW_ROUNDS, Task, TaskInfo, TaskPart, TaskState, TaskStep};
 
-use super::{task_acts, task_card, tasks};
+use super::{task_acts, task_buttons, task_proof, tasks, way};
 use crate::{
     app::{App, View},
-    board, icons,
-    kit::{self, Button, Entry, icon_button},
+    board::{self, Why},
+    icons,
+    kit::{self, Button, icon_button},
     overlays,
-    text::{self, clean, one_line},
+    text::{self, one_line, unmarked},
     theme::{self, Palette, Tone},
 };
 
@@ -47,11 +48,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         kit::column(ui, "task", theme::WIDEST, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             title(app, ui, &task, read.as_ref().map_or(0, |read| read.rounds));
+            if !task.place.goal {
+                ui.add_space(4.0);
+                task_proof::way(app, ui, &task, read.as_ref());
+                ui.add_space(8.0);
+            }
             for mark in board::marks(&task) {
                 notice(app, ui, &task, &mark);
             }
+            task_proof::held(app, ui, &task);
+            if task.place.goal {
+                way::plan(app, ui, &task);
+            }
             if !small {
-                kit::controls(ui, |ui| acts(app, ui, &task));
+                kit::controls(ui, |ui| task_buttons::show(app, ui, &task));
             }
             if let Some(failure) = &app.board.failure {
                 overlays::failure_lines(ui, failure);
@@ -63,7 +73,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         });
     });
     if small {
-        kit::controls(ui, |ui| acts(app, ui, &task));
+        kit::controls(ui, |ui| task_buttons::show(app, ui, &task));
     }
 }
 
@@ -98,10 +108,10 @@ pub fn outside(ui: &mut Ui, word: &str, url: &str) {
 }
 
 /// `rounds` is how often it was given back.
-fn title(app: &App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
+fn title(app: &mut App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        let words = one_line(&task.title, 200);
+        let words = text::plain_line(&task.title, 200);
         let words = RichText::new(words).font(theme::bold(theme::PAGE));
         ui.add(Label::new(words).wrap());
         ui.horizontal_wrapped(|ui| {
@@ -120,6 +130,18 @@ fn title(app: &App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
                 kit::badge(ui, icons::CLOCK, "Not in Plane yet", Tone::Warn).on_hover_text(tip);
             }
         });
+        if let Some(goal) = &task.place.part_of {
+            kit::controls(ui, |ui| {
+                kit::faint(ui, "Part of");
+                if ui.add(Button::new(&format!("the goal {goal}"))).clicked() {
+                    let room = app.here();
+                    app.open_task(ui.ctx(), &room, goal);
+                }
+            });
+        }
+        if task.place.goal {
+            return;
+        }
         for (part, who) in [("Worker", &task.worker), ("Reviewer", &task.reviewer)] {
             kit::labelled_in(ui, 64.0, part, |ui| match who {
                 Some(who) => name(app, ui, who),
@@ -142,18 +164,21 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
         true => Tone::Warn,
         false => Tone::Plain,
     };
-    let is_about = matches!(
-        mark.mark,
-        Mark::NeedsFinish
-            | Mark::Foreign
-            | Mark::Rewritten
-            | Mark::Waits { .. }
-            | Mark::AgentAway
-            | Mark::Refused { .. }
-    );
-    let answers = matches!(mark.mark, Mark::AsksYou | Mark::NeedsYes);
-    let title = match mark.mark {
-        Mark::Waits { .. } => "It waits",
+    let is_about = match &mark.why {
+        Why::AsksFirst | Why::Question => true,
+        Why::Mark(mark) => matches!(
+            mark,
+            Mark::NeedsFinish
+                | Mark::Foreign
+                | Mark::Rewritten
+                | Mark::Waits { .. }
+                | Mark::AgentAway
+                | Mark::Refused { .. }
+        ),
+    };
+    let answers = matches!(mark.why, Why::Mark(Mark::AsksYou | Mark::NeedsYes));
+    let title = match mark.why {
+        Why::Mark(Mark::Waits { .. }) => "It waits",
         _ => &mark.word,
     };
     kit::block(ui, |ui| {
@@ -179,59 +204,7 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
     });
 }
 
-/// The two that fit best, and a menu with the others.
-fn acts(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
-    let room = app.here();
-    let blocked = task_card::blocked(app, &room, &task.key);
-    let all = task_acts::acts_of(task);
-    let (first, more) = all.split_at(all.len().min(2));
-    let mut chosen = None;
-    let wide = theme::is_small(ui).then(|| {
-        let menu = if more.is_empty() {
-            0.0
-        } else {
-            theme::control(ui) + theme::GAP
-        };
-        let gaps = theme::GAP * (first.len() - 1) as f32;
-        (ui.available_width() - menu - gaps) / first.len() as f32
-    });
-    for (index, act) in first.iter().enumerate() {
-        let mut button = Button::new(act.word(task.state)).icon(act.icon());
-        if index == 0 {
-            button = button.primary();
-        }
-        let button = button.blocked(blocked);
-        let pressed = match wide {
-            // Side by side over the whole width, for a thumb.
-            Some(width) => {
-                let size = Vec2::new(width, theme::control(ui));
-                let pressed = ui.allocate_ui(size, |ui| ui.add(button.wide()));
-                pressed.inner
-            }
-            None => ui.add(button),
-        };
-        if pressed.clicked() {
-            chosen = Some(*act);
-        }
-    }
-    if !more.is_empty() {
-        let entries: Vec<_> = more
-            .iter()
-            .map(|act| Entry {
-                glyph: act.icon(),
-                name: act.word(task.state),
-                about: act.about(),
-                blocked,
-            })
-            .collect();
-        chosen = chosen.or(kit::action_menu(ui, "task-more", "More", &entries).map(|n| more[n]));
-    }
-    if let Some(act) = chosen {
-        task_card::start(app, &room, task, act);
-    }
-}
-
-fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
+pub(super) fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         kit::section_title(ui, title, |_| {});
@@ -239,16 +212,18 @@ fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     });
 }
 
-fn body(ui: &mut Ui, words: &str) {
-    let words = RichText::new(clean(words)).font(theme::regular(theme::BODY));
+pub(super) fn body(ui: &mut Ui, words: &str) {
+    let words = RichText::new(unmarked(words)).font(theme::regular(theme::BODY));
     let words = crate::herdr::look::lined(words.color(Palette::of(ui).text));
     ui.add(Label::new(words).wrap().selectable(true));
 }
 
-fn whole(app: &App, ui: &mut Ui, task: &Task) {
+fn whole(app: &mut App, ui: &mut Ui, task: &Task) {
     if !task.result.is_empty() {
         part(ui, "Result", |ui| body(ui, &task.result));
     }
+    task_proof::proof(ui, task);
+    task_proof::answers(app, ui, task);
     part(ui, "What it says", |ui| {
         body(
             ui,
@@ -304,7 +279,7 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
                         kit::text(ui, who, theme::medium(theme::BODY), None);
                     }
                 }
-                let what = match clean(&step.what) {
+                let what = match unmarked(&step.what) {
                     nothing if nothing.is_empty() => look.word.to_string(),
                     what => what,
                 };
@@ -313,7 +288,7 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
                 kit::faint(ui, time).on_hover_text(text::exact(step.at));
             });
             if !step.note.is_empty() && !is_plane {
-                kit::note(ui, clean(&step.note));
+                kit::note(ui, unmarked(&step.note));
             }
         });
         icon

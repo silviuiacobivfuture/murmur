@@ -82,6 +82,30 @@ If Plane does not answer, murmur shows what it knew last, with the time.
 
 There are no numbers about single agents. They would say little about good work.
 
+In the window and on the page, open "Tasks" and choose a project at the top. The project has three
+parts:
+
+- **Way of work:** the picture. "Your turn" is first, with one button for each thing. Then you see the
+  goals, the stages with their tasks, and what does not go on.
+- **Tasks:** the same tasks as a list.
+- **Checks:** how strictly murmur checks the work, see below.
+
+"All tasks" shows a bar for each project, and what needs you in all of them.
+
+### Move a task
+
+To move a task, drag it to another stage of the picture. With a finger, hold it first until it lifts.
+With the keyboard, use these keys on the marked task:
+
+| Key | What it does |
+|---|---|
+| `m` | open the menu of the task, with each place where it can go |
+| Alt+Right | move it to the next stage |
+| Alt+Left | move it back |
+
+A stage that cannot take the task stays grey. murmur asks for a reason or for an agent if it needs
+one. It asks "Is this task finished?" before a task goes to Done.
+
 ### A task that waits for the lead's machine
 
 Sometimes a task waits for "the lead's machine". This means that a worker finished the task while
@@ -111,7 +135,12 @@ Tell the lead what you want to have. It makes a goal of it, with a few tasks, an
 sentences what it plans. The work begins at once. If the plan is wrong, tell the lead, or change
 a task yourself.
 
-You can also write a goal and its tasks:
+In the window and on the page, open the goal to see the plan. It shows the tasks in their order, and
+which of them are risky. Press "Stop the goal" to stop it. murmur asks you before it cancels the open
+tasks.
+
+You can also write a goal and its tasks. On the screen, press "New task". Its last part has the goal,
+the order and the risk. In a terminal:
 
 ```
 murmur tasks new "Customers buy without calling us" --project SHOP --goal --why "Calls cost us an hour a day" --done "A new customer buys a book alone"
@@ -131,7 +160,8 @@ murmur tasks new "A receipt arrives by email" --project SHOP --part-of SHOP-10 -
   that goal, murmur asks the lead once for a lesson. The lead can then propose one sentence for the
   [text of the room](context.md). It counts only after your yes.
 
-To change this for a task that is there already:
+To change this for a task that is there already, open it and choose "Goal, order and risk" in its
+menu. In a terminal:
 
 ```
 murmur tasks plan SHOP-12 --part-of SHOP-10
@@ -164,6 +194,8 @@ This needs the check `careful`. With the level Strict, you allow and finish each
 murmur tasks edit SHOP-12
 murmur tasks edit SHOP-12 "Customers can pay by card or invoice" --why "Companies ask for it" --done "Both ways show the order as paid"
 ```
+
+On the screen, open the task and choose "Change the text" in its menu.
 
 `edit` writes the full text again: title, reason, "done when" and what is not part of it. murmur
 asks for what you do not give. You can edit only a task that was written in murmur. If somebody
@@ -244,6 +276,12 @@ murmur room level SHOP off
 - **Light**: for small things. A task says when it is done, and another agent tries the result.
 - **Normal**: for most work. The reviewer also says what it tried, for each point of the task.
 - **Strict**: for money and private data. You allow and finish each task.
+
+On the screen, open "Checks" of the project in "Tasks". The page of the room and "Settings" also lead
+there. Each check says what it does and what it costs.
+
+If you want fewer checks than before, murmur first shows what ends, and asks for your PIN. More
+checks count at once.
 
 A new project begins with Normal. A project that you had before this version has Light.
 

@@ -103,7 +103,7 @@ function chooseProject(who, now, chosen) {
 
 function taskLineOf(who) {
   const task = taskOf(who);
-  return task ? setting('Task', `${task.key} ${oneLine(task.title, 100)} · ${taskState(task.state)[1]}`, button('Open', () => openTask(task.key), { 'aria-label': `Open the task ${task.key}` })) : setting('Task', 'None now');
+  return task ? setting('Task', `${task.key} ${plainLine(task.title, 100)} · ${taskState(task.state)[1]}`, button('Open', () => openTask(task.key), { 'aria-label': `Open the task ${task.key}` })) : setting('Task', 'None now');
 }
 
 function reachedBy(machine, agent) {

@@ -1314,10 +1314,10 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/own.js`, `/more.js`). The messages, the clipboard
-  and the transfers are in `/chat.js`. The settings of the web page, the pairing code and the sheets
-  for an invitation are in `/sheets.js`. `/first.js` is not counted: it only says why the
-  page did not start.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
+  `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
+  the web page, the pairing code and the sheets for an invitation are in `/sheets.js`.
+  `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
@@ -1976,6 +1976,15 @@ Each machine has its own setting, in Settings or with
   by itself: a dot moves for about a second after a message that is new.
 - A view that shows an agent says so with `moving::agent_shown` (`data-drop`). It can then be dragged,
   held and moved with `m`. The sheet `overlays/moving` (`map/move.js`) is the only way to a move.
+- The way of work is `views/way` in the window, and `page/flow` on the page. Both draw what
+  `TaskAsk::Flow` says and work out nothing themselves. They read it again only while it is shown and
+  something about the tasks changed. The words for stages, checks and reasons are compared by a test.
+- A task goes to another stage by drag, menu or keys. All three use the same list
+  (`way/moves::of`, `movesOf`), and end in the acts of the page of the task.
+- Search and history are `views/seek` and `page/seek`. `Request::Find` looks in the log of the shown
+  room, from new to old and in parts, so that a long log does not stop the daemon.
+- What an agent wrote is shown through `text::unmarked` (`unmarked`) where it is plain text, so that no
+  marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
   `actionMenu`), and not on a row beside it.
 - The Human can write directly to any agent in the room. The sender is recorded as

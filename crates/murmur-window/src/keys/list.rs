@@ -10,7 +10,11 @@ use crate::{
     app::{App, View},
     inbox::{self, Kind},
     overlays::{Overlay, finder::Finder},
-    views::{find_here, messages, ways::Way},
+    views::{
+        find_here, messages,
+        way::moves::{self, Press},
+        ways::Way,
+    },
 };
 
 const fn key(
@@ -168,6 +172,27 @@ const FIRST: &[Binding] = &[
         |app, ctx| acts::on_message(app, ctx, Way::Edit),
     ),
     key(Here, "m", "More for it", is_talking, acts::more),
+    key(
+        Here,
+        "m",
+        "Move the marked task",
+        moves::is_marked,
+        |app, ctx| moves::press(app, ctx, Press::Menu),
+    ),
+    key(
+        Here,
+        "alt+right",
+        "Move it to the next stage",
+        moves::is_marked,
+        |app, ctx| moves::press(app, ctx, Press::On),
+    ),
+    key(
+        Here,
+        "alt+left",
+        "Move it back",
+        moves::is_marked,
+        |app, ctx| moves::press(app, ctx, Press::Back),
+    ),
     key(
         Here,
         "f",

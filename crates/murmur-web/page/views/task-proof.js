@@ -53,13 +53,13 @@ function proofPart({ proof, program }) {
   if (!points.length && !program) return null;
   return taskPart('Proof',
     points.length > 0 && h('ol', { class: 'proof' }, points.map(({ point, tried }, index) => h('li', { key: `point ${index}` }, icon('CHECK_CIRCLE', 20, 'good'),
-      h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, point), h('p', { class: 'small soft' }, 'The reviewer tried it'), h('p', { class: 'text soft' }, tried))))),
+      h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, unmarked(point)), h('p', { class: 'small soft' }, 'The reviewer tried it'), h('p', { class: 'text soft' }, unmarked(tried)))))),
     program && h('div', { key: 'program', class: 'line top' }, icon(program.passed ? 'CHECK_CIRCLE' : 'WARNING', 20, program.passed ? 'good' : 'warn'),
       h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, program.passed ? 'The check command ended well' : 'murmur did not see the check command end well'), h('p', null, h('code', null, program.command)), h('p', { class: 'small soft' }, when(program.passed || program.at)))));
 }
 
 function answersPart({ answers = [] }) {
   if (!answers.length) return null;
-  return taskPart('Questions', h('dl', { class: 'asked' }, answers.map(({ ask, answer }, index) => h('div', { key: `ask ${index}` }, h('dt', { class: 'medium' }, ask),
-    h('dd', { class: 'line top' }, answer ? [icon('CHECK', 18, 'good'), h('span', { class: 'text' }, answer)] : [icon('HAND_PALM', 18, 'warn'), h('span', null, 'Waits for your answer. '), button('Answer', () => openView('Home'), { small: true })])))));
+  return taskPart('Questions', h('dl', { class: 'asked' }, answers.map(({ ask, answer }, index) => h('div', { key: `ask ${index}` }, h('dt', { class: 'medium' }, unmarked(ask)),
+    h('dd', { class: 'line top' }, answer ? [icon('CHECK', 18, 'good'), h('span', { class: 'text' }, unmarked(answer))] : [icon('HAND_PALM', 18, 'warn'), h('span', null, 'Waits for your answer. '), button('Answer', () => openView('Home'), { small: true })])))));
 }

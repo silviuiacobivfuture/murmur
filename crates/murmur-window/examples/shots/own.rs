@@ -43,6 +43,8 @@ pub fn all(shots: &Shots) {
             save(&mut one, "home");
             settings(&mut one);
             save(&mut one, "worries");
+            one.reach("Enter it");
+            save(&mut one, "login");
             let mut one = stage(own::calm);
             settings(&mut one);
             save(&mut one, "calm");

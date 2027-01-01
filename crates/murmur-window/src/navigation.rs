@@ -36,7 +36,7 @@ pub fn at_side(app: &mut App, ui: &mut Ui) {
     }
     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
         let help = Button::new("Shortcuts").icon(icons::KEYBOARD).key("?");
-        if ui.add(help.named("Keyboard shortcuts")).clicked() {
+        if ui.add(help.named("Help and keyboard shortcuts")).clicked() {
             app.overlay = Some(Overlay::Help);
         }
         let find = Button::new("Go to").icon(icons::MAGNIFYING_GLASS);

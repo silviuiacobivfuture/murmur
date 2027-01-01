@@ -35,7 +35,7 @@ const tasksOf = (flow) => flow.stages.flatMap(({ tasks }) => tasks);
 const taskIn = (flow, key) => tasksOf(flow).find((task) => task.key === key) || openTasks().find((task) => task.key === key) || null;
 const nameOfTask = (flow, key) => {
   const task = taskIn(flow, key);
-  return task ? oneLine(task.title, 100) : key;
+  return task ? plainLine(task.title, 100) : key;
 };
 
 // How long something takes, as `span` says it since a moment.
@@ -62,7 +62,7 @@ const STUCK = {
   interrupted: () => ['Its agent was interrupted', 'Write to the agent to go on.'],
   silent: () => ['Its agent says nothing about it', 'Ask the agent how far it is.'],
   refused: () => ['Plane did not take a change', 'Open the task to see it.'],
-  outside: ({ what }) => [`Waits for ${oneLine(what, 90)}`, 'Nobody in the room can do that.'],
+  outside: ({ what }) => [`Waits for ${plainLine(what, 90)}`, 'Nobody in the room can do that.'],
   rounds: ({ times }) => [`Given back ${plural(times, 'time', 'times')}`, 'Perhaps the task does not say well enough what you want.'],
   longer: () => ['Takes much longer than usual', 'Ask the agent what is in the way.'],
 };
@@ -76,5 +76,5 @@ function turnMark({ turn, marks = [] }, lead) {
   if (turn.turn === 'lead') return lead ? agentName(at(lead), { kind: 'small soft' }) : badge('CROWN', 'Needs a lead', 'plain');
   if (turn.turn === 'plane') return badge('ARROWS_CLOCKWISE', 'On its way to Plane', 'plain');
   const waits = marks.find(({ mark }) => mark === 'waits');
-  return badge('CLOCK', waits ? `Waits for ${oneLine(waits.what, 60)}` : 'Waits for something else', 'plain');
+  return badge('CLOCK', waits ? `Waits for ${plainLine(waits.what, 60)}` : 'Waits for something else', 'plain');
 }

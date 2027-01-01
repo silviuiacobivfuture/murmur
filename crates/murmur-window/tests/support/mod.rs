@@ -295,6 +295,9 @@ impl State {
                 }
                 return reply;
             }
+            Request::Find(ask) => {
+                return board::found::find(&self.status, self.history.iter(), ask);
+            }
             Request::ResetPin { password, .. } if password.0 != data::PASSWORD => {
                 return failure(
                     "pair.rejected",
