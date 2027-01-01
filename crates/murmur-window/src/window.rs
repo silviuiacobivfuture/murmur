@@ -66,7 +66,7 @@ pub fn remember(at: At, options: &Options) -> Result<(), WindowError> {
 
 /// Shows the window and returns when it is closed. If it is already open, that
 /// window does what is wished. Must be called on the main thread.
-pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
+pub fn run(options: Options, mut wish: Wish) -> Result<Outcome, WindowError> {
     if !is_possible() {
         return Err(WindowError::NoDisplay);
     }
@@ -84,7 +84,10 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
                 return Ok(Outcome::Focused);
             }
             Some(Reply::Hidden) => return Ok(Outcome::Hidden),
-            Some(Reply::OpenAnother) | None => {}
+            Some(Reply::OpenAnother) => {}
+            // Another one is about to open. It must not hide at once.
+            None if wish == Wish::Toggle => wish = Wish::Show,
+            None => {}
         }
         if since.elapsed() > PATIENCE {
             return Err(WindowError::AlreadyOpen);
