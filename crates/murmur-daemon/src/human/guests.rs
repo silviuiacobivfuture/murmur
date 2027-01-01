@@ -59,15 +59,25 @@ pub(super) async fn answer(
     match &act {
         GuestAct::Stop { agent } => {
             start::stop(house, hub, &here(hub, agent)?).await?;
+            hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
         }
         GuestAct::Start { agent, .. } => {
-            if let Some(ended) = fleet::restart_here(hub, agent) {
-                start::wake(hub, ended);
-            }
+            start_again(house, hub, agent)?;
+            hub.update(|engine| engine.note_done(peer.id, &act, now()))?;
         }
         _ => {}
     }
     Ok(GuestAnswer::Done)
+}
+
+/// Refused here if this machine starts nothing, so that nobody is told of a start that
+/// never comes.
+pub(crate) fn start_again(house: &House, hub: &Hub, agent: &Label) -> Result<(), DaemonError> {
+    if let Some(ended) = fleet::restart_here(hub, agent) {
+        start::check_open(house, hub)?;
+        start::wake(hub, ended);
+    }
+    Ok(())
 }
 
 fn here(hub: &Hub, agent: &Label) -> Result<Address, DaemonError> {

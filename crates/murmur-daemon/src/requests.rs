@@ -383,7 +383,7 @@ pub(crate) async fn handle(
         Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
-        Request::Share(ask) => human::share(hub, ask).await?,
+        Request::Share(ask) => human::share(hub, ask, &by).await?,
         Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }

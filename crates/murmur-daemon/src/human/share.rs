@@ -6,16 +6,17 @@ use murmur_engine::{Engine, EngineError};
 use murmur_net::NetError;
 use murmur_proto::{
     GuestAnswer, GuestDone, HumanId, PeerAnswer, PeerAsked, Reply, Share, ShareAsk, ShareInfo,
-    ShareReply,
+    ShareReply, SharedState, SharedView,
 };
 
 use super::far;
 use crate::{
     DaemonError,
+    clients::By,
     hub::{Hub, lock, now},
 };
 
-pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError> {
+pub(crate) async fn share(hub: &Hub, ask: ShareAsk, by: &By) -> Result<Reply, DaemonError> {
     Ok(match ask {
         ShareAsk::Show => hub.with(|active| {
             let engine = &active.engine;
@@ -23,7 +24,7 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             Ok::<_, DaemonError>(Reply::Share(ShareReply::State {
                 given: engine.shares_given().into_iter().map(info).collect(),
                 got: engine.shares_got().into_iter().map(info).collect(),
-                views: lock(&hub.borrowed).views.values().cloned().collect(),
+                views: views(hub, by),
             }))
         })?,
         ShareAsk::Give {
@@ -92,6 +93,21 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             }
         }
     })
+}
+
+/// What others show to this Human, and not to the agents and programs here. Those learn
+/// that something waits, which the pop-ups need, and no word of it.
+fn views(hub: &Hub, by: &By) -> Vec<SharedView> {
+    let mut all: Vec<_> = lock(&hub.borrowed).views.values().cloned().collect();
+    if by.is_page || by.is_in || by.gave_pin {
+        return all;
+    }
+    for view in &mut all {
+        if let SharedState::Open(open) = &mut view.state {
+            open.without_texts();
+        }
+    }
+    all
 }
 
 /// By the name that this machine shows for them, which is never that of two.

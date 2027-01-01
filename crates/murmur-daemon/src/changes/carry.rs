@@ -4,14 +4,14 @@ use std::sync::{Arc, atomic::Ordering};
 
 use murmur_core::Label;
 use murmur_engine::EngineError;
-use murmur_proto::{Change, GuestWish, HumanId};
+use murmur_proto::{Change, GuestAct, GuestWish, HumanId};
 
 use super::typed;
 use crate::{
-    DaemonError, agents, fleet,
+    DaemonError, agents,
     house::{House, Room},
     hub::{Active, Hub, now},
-    start, work,
+    human, work,
 };
 
 /// Does what the Human allowed on whichever machine, and what is for this one.
@@ -58,8 +58,12 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
                 }
             }
             Change::ForGuest {
-                agent, who, wish, ..
-            } => grant_guest(hub, &agent.agent, who, wish),
+                agent,
+                who,
+                wish,
+                claude,
+                ..
+            } => grant_guest(house, hub, (&agent.agent, &claude), who, wish),
             typed @ Change::Typed { .. } => typed::run(house, room, &typed).await,
             _ => Ok(()),
         };
@@ -70,14 +74,19 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
 }
 
 fn grant_guest(
+    house: &House,
     hub: &Hub,
-    agent: &Label,
+    agent: (&Label, &str),
     who: Option<HumanId>,
     wish: GuestWish,
 ) -> Result<(), DaemonError> {
-    let starts = hub.update(|engine| engine.grant_guest((agent, who), wish, now()))?;
-    if starts && let Some(ended) = fleet::restart_here(hub, agent) {
-        start::wake(hub, ended);
+    if hub.update(|engine| engine.grant_guest(agent, who, wish, now()))? {
+        human::start_again(house, hub, agent.0)?;
+        let act = GuestAct::Start {
+            agent: agent.0.clone(),
+            unasked: true,
+        };
+        hub.update(|engine| engine.note_guest(who, &act, None, now()))?;
     }
     Ok(())
 }

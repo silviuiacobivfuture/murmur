@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use murmur_core::{Label, MachineId, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentStatus, DialogReply, EntryId, Item};
+use crate::{AgentStatus, Ask, DialogReply, EntryId, Event, Item};
 
 /// The preset: eight hours.
 pub const SHARE_MILLIS: u64 = 8 * 60 * 60 * 1000;
@@ -239,6 +239,40 @@ pub struct GuestView {
     pub dialogs: Vec<Item>,
     /// Messages and answers of the agents here, newest first.
     pub history: Vec<Item>,
+}
+
+impl GuestView {
+    /// Leaves who is there and what waits, without a word that somebody wrote.
+    pub fn without_texts(&mut self) {
+        self.history.clear();
+        for agent in &mut self.agents {
+            agent.title.clear();
+            agent.activity.clear();
+        }
+        let waiting = self.approvals.iter_mut().chain(&mut self.questions);
+        for item in waiting.chain(&mut self.dialogs) {
+            item.reason = None;
+            match &mut item.event {
+                Event::Message(message) => {
+                    message.text.clear();
+                    message.attachments.clear();
+                }
+                Event::Question(question) => {
+                    question.text.clear();
+                    question.why.clear();
+                    question.options.clear();
+                }
+                Event::Dialog(dialog) => match &mut dialog.ask {
+                    Ask::Questions(all) => all.clear(),
+                    Ask::Permission(permission) => {
+                        permission.detail.clear();
+                        permission.is_cut = true;
+                    }
+                },
+                _ => {}
+            }
+        }
+    }
 }
 
 /// An agent without its folder, which is none of a guest's business.

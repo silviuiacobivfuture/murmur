@@ -78,6 +78,8 @@ impl Engine {
             let name = self.human_name(self.human_of(id.author));
             name.map_or("Another Human".to_owned(), |name| name.to_string())
         });
+        // What a guest did is not the Human's own word.
+        let other = other.or_else(|| self.guest_author(id));
         Some(PastLine {
             id,
             at: shown.at,

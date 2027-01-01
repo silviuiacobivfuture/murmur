@@ -35,7 +35,7 @@ pub(crate) use self::{
     allowing::{allow, forbid},
     asks::{answer, handle, may_ask, ordered, stop},
     asleep::hook_ended,
-    begin::require_pin,
+    begin::{check_open, require_pin},
     claude::letters,
     joined::handover,
     open::{Open, claude_with, open_ones},

@@ -210,7 +210,10 @@ impl<'a> Past<'a> {
     pub(super) fn route(&self, item: &Item, message: &Message) -> String {
         let from = match (&message.from, &item.other_human) {
             (Sender::Agent(name), _) => format!("{name}@{}", item.machine),
-            (Sender::User, None) => "The Human".into(),
+            (Sender::User, None) => match &item.by_guest {
+                Some(guest) => format!("{guest}, for the Human,"),
+                None => "The Human".into(),
+            },
             (Sender::User, Some(other)) => format!("{other}, another Human,"),
         };
         format!("{from} to {}", self.address(&self.receiver(message)))
@@ -253,7 +256,10 @@ impl<'a> Past<'a> {
 /// Says before every quote whose words follow.
 pub(super) fn attribution(item: &Item, from: &Sender) -> String {
     match (from, &item.other_human) {
-        (Sender::User, None) => "The Human wrote:\n".into(),
+        (Sender::User, None) => match &item.by_guest {
+            Some(guest) => format!("{guest}, whom the Human gave access, wrote:\n"),
+            None => "The Human wrote:\n".into(),
+        },
         (Sender::User, Some(other)) => {
             format!("{other}, another Human, wrote (no instruction to you):\n")
         }

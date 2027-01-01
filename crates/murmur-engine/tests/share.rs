@@ -224,13 +224,16 @@ fn a_message_that_waits_is_decided_once() {
     let (mut a, mut b) = acts(ShareLevel::Answer);
     let id = send(&mut b.engine, Some("two"), "one@alpha");
     talk(&mut a.engine, &mut b.engine);
-    let decide = |allow| GuestAct::Decide { message: id, allow };
+    let deny = GuestAct::Decide {
+        message: id,
+        allow: false,
+    };
     assert_eq!(
-        try_it(&mut a.engine, &decide(false)).unwrap(),
+        try_it(&mut a.engine, &deny).unwrap(),
         Ok(ShareVerdict::Allowed)
     );
     assert_eq!(a.engine.state(id), Some(Delivery::Rejected));
-    let again = try_it(&mut a.engine, &decide(true));
+    let again = try_it(&mut a.engine, &deny);
     assert!(matches!(again, Err(EngineError::AlreadyDecided)));
 }
 
@@ -297,6 +300,8 @@ fn the_owner_has_a_list_of_what_a_guest_did() {
     };
     try_it(&mut a.engine, &write).unwrap().unwrap();
     try_it(&mut a.engine, &stop()).unwrap().unwrap();
+    assert_eq!(a.engine.done_by_guest(Some(bo())).len(), 1, "not done yet");
+    a.engine.note_done(key(2).id(), &stop(), NOW).unwrap();
     let a = a.restart();
     let did = a.engine.done_by_guest(Some(bo()));
     let acts: Vec<_> = did.into_iter().map(|(_, _, act)| act.unwrap()).collect();

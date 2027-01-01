@@ -110,7 +110,8 @@ async fn answer_file(
     let id = progress.id();
     let copy = async {
         while let Some(chunk) = block_in_place(|| reader.next_chunk())? {
-            if !hub.trusts(peer.id) {
+            // The access of a guest can end meanwhile.
+            if !hub.trusts(peer.id) || !hub.with(may_fetch)? {
                 return Err(DaemonError::FileUnavailable);
             }
             let Ok(sent) = timeout(STALLED, send.write_all(&chunk)).await else {

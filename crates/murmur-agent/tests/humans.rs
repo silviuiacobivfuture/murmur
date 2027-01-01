@@ -6,7 +6,7 @@ mod common;
 
 use common::{Fake, from_agent, item};
 use murmur_agent::{HookEvent, handle_hook, run_skill};
-use murmur_proto::{Request, Sender};
+use murmur_proto::{Event, Request, Sender};
 use serde_json::json;
 
 /// Only their own Human can tell an agent what to do.
@@ -36,6 +36,31 @@ async fn words_of_another_human_are_never_taken_for_a_prompt() {
         2,
         "{shown}"
     );
+}
+
+/// Whoever may only answer gives no tasks, and nobody speaks for the Human unseen.
+#[tokio::test]
+async fn a_guest_has_a_name_and_gets_only_what_their_access_allows() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "builder");
+    let mut full = item(1, Sender::User, "Use the new list");
+    full.by_guest = Some("ann".into());
+    let mut answer = item(2, Sender::User, "The new one");
+    answer.by_guest = Some("ann".into());
+    if let Event::Message(message) = &mut answer.event {
+        message.reply_to = Some(full.id);
+    }
+    fake.arrive(full);
+    fake.arrive(answer);
+    let input = json!({"session_id": "s1", "prompt": "go on"});
+    let input = serde_json::to_vec(&input).unwrap();
+    let output = handle_hook(HookEvent::UserPromptSubmit, &input, &fake.context).await;
+    let shown = output.stdout.replace("\\\"", "\"");
+    assert_eq!(shown.matches(r#"sender="human""#).count(), 2, "{shown}");
+    assert_eq!(shown.matches(r#"guest="ann""#).count(), 2, "{shown}");
+    assert_eq!(shown.matches("full access").count(), 1, "{shown}");
+    assert!(shown.contains("not as a new task"), "{shown}");
+    assert!(!shown.contains("Written by the Human."), "{shown}");
 }
 
 #[tokio::test]

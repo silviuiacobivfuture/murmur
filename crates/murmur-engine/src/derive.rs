@@ -268,7 +268,10 @@ impl Engine {
                     self.shares.learn(moment, (giver, *with), share.as_ref());
                 }
             }
-            Event::GuestDid { who, act, entry } => self.shares.did((id, at), *who, act, *entry),
+            Event::GuestDid { who, act, entry } => {
+                let is_own = self.is_own_word(id.author);
+                self.shares.did((id, at, is_own), *who, act, *entry);
+            }
             Event::Altered(altered) => {
                 self.note_altered(id.author, at.millis.min(received), altered);
             }

@@ -210,6 +210,12 @@ time. There are three levels:
 | `answer` | the same | allow, deny and answer for you |
 | `full` | the same | also write to your agents, and start, stop, rename or remove them |
 
+With `answer`, Ann cannot allow the messages that she or her own agents send to your agents.
+Those wait for you.
+
+Warning: with `view`, Ann already sees the whole commands that Claude asks you about. If a
+command has a password or a key in it, she sees that too.
+
 Warning: with `answer` or `full`, Ann decides in your place. With `full`, your agents do what
 Ann writes, on your machines and with your files. Give it only to a person you trust fully.
 
@@ -236,7 +242,11 @@ An agent that Ann starts runs as it ran before. If it ran without questions, it 
 Ann never gets your password or your PIN. She also does not see your clipboard, your other
 rooms or the folders of your agents. She can open the files of messages that she sees.
 
-What Ann does is marked with her name. Your agents also see that Ann wrote, and not you.
+What Ann does is marked with her name. Your agents also see that Ann wrote, and not you. They
+know that her words are not your own yes.
+
+On Ann's computer, her agents and other programs do not see your texts. Only Ann does, after
+she types her password.
 
 ## See who has access, and end it
 

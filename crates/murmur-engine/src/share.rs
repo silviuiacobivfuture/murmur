@@ -4,15 +4,16 @@
 //! is who: a guest stays a guest, and all that they do is done by a machine of the
 //! Human who gave the access, after `Engine::guest_verdict`.
 
+mod acts;
 mod kept;
 
-use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
+use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
     AgentRef, Author, Change, EntryId, Event, GuestAct, GuestAgent, GuestView, GuestWish, Item,
-    Packed, Scope, Sender, Share, ShareLevel, ShareRefusal, ShareVerdict,
+    Packed, Sender, Share, ShareLevel, ShareRefusal, ShareVerdict,
 };
 
-use crate::{DialogError, Draft, Engine, EngineError};
+use crate::{Engine, EngineError};
 
 /// Entries of a page of the history.
 const GUEST_PAGE: usize = 50;
@@ -65,7 +66,7 @@ impl Engine {
     pub fn done_by_guest(&self, who: Human) -> Vec<(Timestamp, MachineId, Option<GuestAct>)> {
         let all = self.shares.done.iter().rev();
         let own = all.filter(|(_, (by, guest, _))| *guest == who && self.is_same_human(*by));
-        own.map(|(at, (by, _, act))| (*at, *by, act.read().ok()))
+        own.map(|((at, _), (by, _, act))| (*at, *by, act.read().ok()))
             .collect()
     }
 
@@ -171,6 +172,17 @@ impl Engine {
     ) -> Result<(Human, ShareVerdict), ShareRefusal> {
         let (guest, share) = self.guest_share(asker, now)?;
         let verdict = share.may_act(act, self.is_looser(act), self.id(), now)?;
+        // Below full access nobody writes to an agent, also not by a message of their own
+        // that they then allow.
+        if let GuestAct::Decide {
+            message,
+            allow: true,
+        } = act
+            && share.level != ShareLevel::Full
+            && self.human_of(message.author) == guest
+        {
+            return Err(ShareRefusal::Level(ShareLevel::Full));
+        }
         Ok((guest, verdict))
     }
 
@@ -186,97 +198,20 @@ impl Engine {
         match act {
             GuestAct::Policy { agent, policy } => {
                 let own = self.agents.policy_of(agent);
-                let present = own.unwrap_or_else(|| self.machine_policy().policy);
+                // What counts without one of its own depends on who writes.
+                let present = own.unwrap_or_else(|| {
+                    let machine = self.machine_policy().policy;
+                    let here = AgentRef {
+                        machine: self.id(),
+                        agent: agent.clone(),
+                    };
+                    let room = self.room_state().strictest_for(&here);
+                    room.map_or(machine, |room| room.stricter(machine))
+                });
                 strictness(*policy) < strictness(present)
             }
             _ => false,
         }
-    }
-
-    /// Does for a guest what only changes the room: all but starting and stopping, which
-    /// the daemon does. The access is checked in the same step. Everything is for agents
-    /// of this machine only.
-    pub fn act_for_guest(
-        &mut self,
-        asker: MachineId,
-        act: &GuestAct,
-        now: u64,
-    ) -> Result<Result<ShareVerdict, ShareRefusal>, EngineError> {
-        let (guest, verdict) = match self.guest_verdict(asker, act, now) {
-            Ok(allowed) => allowed,
-            Err(refusal) => return Ok(Err(refusal)),
-        };
-        if verdict != ShareVerdict::Allowed {
-            return Ok(Ok(verdict));
-        }
-        self.transact(now, |engine| {
-            let entry = engine.do_for_guest(act, now)?;
-            engine.note_guest(guest, act, entry, now)
-        })?;
-        Ok(Ok(verdict))
-    }
-
-    fn do_for_guest(&mut self, act: &GuestAct, now: u64) -> Result<Option<EntryId>, EngineError> {
-        let here = self.members.name(self.id()).ok_or(EngineError::Internal)?;
-        let at = |agent: &Label| Address {
-            agent: agent.clone(),
-            machine: here.clone(),
-        };
-        match act {
-            GuestAct::Decide { message, allow } => {
-                let open = self.messages.open_message(*message);
-                if open.is_none_or(|open| open.machine != self.id()) {
-                    return Err(EngineError::AlreadyDecided);
-                }
-                self.decide(*message, *allow, now)?;
-            }
-            GuestAct::Reply { question, text } => {
-                let asked = self.questions().into_iter().find(|one| one.id == *question);
-                let from = match asked.map(|one| (one.id.author, one.event)) {
-                    Some((author, Event::Question(asked))) if author == self.id() => asked.from,
-                    _ => return Err(EngineError::AlreadyDecided),
-                };
-                let draft = Draft {
-                    text: text.clone(),
-                    reply_to: Some(*question),
-                    ..Draft::default()
-                };
-                return self.write_to(at(&from), draft, now);
-            }
-            GuestAct::Dialog { dialog, reply } => {
-                if dialog.author != self.id() {
-                    return Err(DialogError::Closed.into());
-                }
-                self.answer_dialog(*dialog, reply.clone(), now)?;
-            }
-            GuestAct::Write { agent, text } => {
-                let draft = Draft {
-                    text: text.clone(),
-                    ..Draft::default()
-                };
-                return self.write_to(at(agent), draft, now);
-            }
-            GuestAct::Rename { agent, name } => {
-                self.rename_agent(&at(agent), Some(name.clone()), now)?;
-            }
-            GuestAct::Policy { agent, policy } => {
-                self.set_policy(&Scope::Agent(at(agent)), Some(*policy), now)?;
-            }
-            GuestAct::Remove { agent } => self.dismiss_agent(&at(agent), now)?,
-            // What these do is not in the log. Only that they were done is.
-            GuestAct::Start { .. } | GuestAct::Stop { .. } => {}
-        }
-        Ok(None)
-    }
-
-    fn write_to(
-        &mut self,
-        to: Address,
-        draft: Draft,
-        now: u64,
-    ) -> Result<Option<EntryId>, EngineError> {
-        let sent = self.send(Sender::User, &Recipient::Agent(to), draft, now)?;
-        Ok(sent.first().map(|sent| sent.id))
     }
 
     /// Asks the Human for what a guest may not do alone. It waits with all other
@@ -301,9 +236,7 @@ impl Engine {
             | GuestAct::Stop { .. }
             | GuestAct::Rename { .. } => return Err(EngineError::Internal),
         };
-        if !self.agents.has(agent) {
-            return Err(EngineError::NotEnabled);
-        }
+        let claude = self.session_named(agent).ok_or(EngineError::NotEnabled)?;
         let name = self
             .human_name(who)
             .map_or_else(|| "Another person".into(), Into::into);
@@ -315,6 +248,7 @@ impl Engine {
             who,
             name,
             wish,
+            claude,
         };
         // Somebody: the Human did not ask for it themselves.
         self.ask_change(Author::Somebody, change, "", now).map(drop)
@@ -323,7 +257,8 @@ impl Engine {
     /// After the Human's yes. Refused if the access ended meanwhile. Returns whether the daemon has to start the agent.
     pub fn grant_guest(
         &mut self,
-        (agent, who): (&Label, Human),
+        (agent, claude): (&Label, &str),
+        who: Human,
         wish: GuestWish,
         now: u64,
     ) -> Result<bool, EngineError> {
@@ -335,6 +270,10 @@ impl Engine {
         if !share.is_some_and(is_full) {
             return Err(EngineError::NoSuchGuest);
         }
+        // The name can have gone to another one since the question.
+        if self.session_named(agent).as_deref() != Some(claude) {
+            return Err(EngineError::RequestEnded);
+        }
         let agent = agent.clone();
         let act = match wish {
             GuestWish::Start => GuestAct::Start {
@@ -344,23 +283,7 @@ impl Engine {
             GuestWish::Policy(policy) => GuestAct::Policy { agent, policy },
             GuestWish::Remove => GuestAct::Remove { agent },
         };
-        self.transact(now, |engine| {
-            let entry = engine.do_for_guest(&act, now)?;
-            engine.note_guest(who, &act, entry, now)
-        })?;
+        self.do_and_note(who, &act, now)?;
         Ok(wish == GuestWish::Start)
-    }
-
-    /// Writes down what a guest had done here, in the same step as what came of it.
-    pub fn note_guest(
-        &mut self,
-        who: Human,
-        act: &GuestAct,
-        entry: Option<EntryId>,
-        now: u64,
-    ) -> Result<(), EngineError> {
-        let act = Packed::new(act).map_err(|_| EngineError::Internal)?;
-        self.record(Event::GuestDid { who, act, entry }, now)?;
-        Ok(())
     }
 }

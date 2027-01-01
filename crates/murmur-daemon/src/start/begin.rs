@@ -31,19 +31,24 @@ pub(crate) fn require_pin(engine: &Engine) -> Result<(), DaemonError> {
     }
 }
 
-/// Whether to start it here. An order can come from any machine of the Human, so
-/// nothing in it is believed.
-pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<(), DaemonError> {
+/// Whether this machine starts agents at all.
+pub(crate) fn check_open(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     if house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
     human::require(hub, Area::Starts)?;
+    hub.with(|active| require_pin(&active.engine))
+}
+
+/// Whether to start it here. An order can come from any machine of the Human, so
+/// nothing in it is believed.
+pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<(), DaemonError> {
+    check_open(house, hub)?;
     hub.with(|active| {
         let engine = &active.engine;
         if matches!(wanted.what, What::Lead { .. }) && !engine.is_owners() {
             return Err(EngineError::OwnerOnly.into());
         }
-        require_pin(engine)?;
         match wanted.what {
             What::Lead { replaces, .. }
                 if engine.last_lead().map(|lead| lead.chosen) != replaces =>

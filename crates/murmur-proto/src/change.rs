@@ -150,6 +150,9 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// For display.
         name: String,
         wish: GuestWish,
+        /// The session of that Claude. Another one can get the name meanwhile.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        claude: String,
     },
 }
 
@@ -369,11 +372,13 @@ impl<A, M> Change<A, M> {
                 who,
                 name,
                 wish,
+                claude,
             } => Change::ForGuest {
                 agent: agent(one)?,
                 who,
                 name,
                 wish,
+                claude,
             },
             Self::Typed {
                 machine: one,

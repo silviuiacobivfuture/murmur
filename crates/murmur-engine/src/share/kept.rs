@@ -18,7 +18,7 @@ pub(crate) struct Shares {
     /// What guests wrote, and who of them.
     pub(super) written: BTreeMap<EntryId, Human>,
     /// What they had done, oldest first.
-    pub(super) done: BTreeMap<Timestamp, (MachineId, Human, Packed<GuestAct>)>,
+    pub(super) done: BTreeMap<(Timestamp, EntryId), (MachineId, Human, Packed<GuestAct>)>,
 }
 
 /// So many are kept for the list. The log has its own limits.
@@ -33,15 +33,19 @@ impl Shares {
         }
     }
 
-    /// A machine can say this only of what it wrote itself.
+    /// A machine can say this only of what it wrote itself. `is_own` is whether it belongs
+    /// to this Human. Otherwise a guest could fill the list, so that their acts leave it.
     pub(crate) fn did(
         &mut self,
-        (said, at): (EntryId, Timestamp),
+        (said, at, is_own): (EntryId, Timestamp, bool),
         who: Human,
         act: &Packed<GuestAct>,
         entry: Option<EntryId>,
     ) {
-        self.done.insert(at, (said.author, who, act.clone()));
+        if is_own {
+            self.done
+                .insert((at, said), (said.author, who, act.clone()));
+        }
         if self.done.len() > MAX_DONE {
             self.done.pop_first();
         }

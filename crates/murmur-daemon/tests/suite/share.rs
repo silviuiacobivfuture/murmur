@@ -236,6 +236,7 @@ async fn only_a_guest_asks_for_a_guest() {
         who: None,
         name: "bo".into(),
         wish: GuestWish::Remove,
+        claude: "sa".into(),
     };
     a.code(super::changes::ask(super::changes::one(), change))
         .await;
@@ -274,5 +275,33 @@ async fn a_guest_sees_the_agents_without_asking_until_it_ends() {
         after
             .iter()
             .all(|view| !matches!(view.state, SharedState::Open(_)))
+    );
+}
+
+/// The agents and programs on the guest's machine do not read along.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_others_show_has_no_texts_before_the_guest_logs_in() {
+    let (a, _b, c) = office().await;
+    a.enable("sa", "one").await;
+    let sent = super::humans::send(Sender::User, "one@alpha", "the secret plan");
+    a.ask(sent).await.unwrap();
+    a.ask(give(ShareLevel::View, None)).await.unwrap();
+    let show = Request::Share(ShareAsk::Show);
+    let mut is_open = false;
+    for _ in 0..150 {
+        let said = format!("{:?}", c.ask_once(&[&show]).await.unwrap());
+        if said.contains("secret plan") {
+            is_open = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(is_open, "the guest is logged in and never saw it");
+    let out = Request::Login(LoginAsk::Out { everywhere: true });
+    c.ask_once(&[&out]).await.unwrap();
+    let said = format!("{:?}", c.ask_once(&[&show]).await.unwrap());
+    assert!(
+        said.contains("alpha") && !said.contains("secret plan"),
+        "{said}"
     );
 }

@@ -111,8 +111,14 @@ impl Engine {
             // It speaks for the owner, so it is one of theirs.
             Change::Lead { agent }
             | Change::MoveAgent { agent, .. }
-            | Change::ForGuest { agent, .. }
             | Change::Include { agent, .. } => self.require_own(agent),
+            Change::ForGuest { agent, claude, .. } => {
+                self.require_own(agent)?;
+                // Only its machine knows which Claude has the name now.
+                let is_it = agent.machine != self.id()
+                    || self.session_named(&agent.agent).as_ref() == Some(claude);
+                is_it.then_some(()).ok_or(EngineError::RequestEnded)
+            }
             Change::StartLead { machine, .. } | Change::Leave { machine } => {
                 self.require_own_machine(*machine)
             }
