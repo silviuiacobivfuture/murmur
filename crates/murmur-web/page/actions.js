@@ -36,6 +36,7 @@ const ACTIONS = [
   ['Pause sounds', 'mute quiet silence notification hour', 'CLOCK', '', () => withScript(soundScript, ({ pauseSounds }) => pauseSounds()), () => !blocked()],
   ['Text for all agents', 'context rules instructions', 'FILE', '', () => openText('global'), mayWork],
   ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
+  ['Password and machines', 'log in out login logout', 'LOCK', '', () => openPassword(), mayWork],
   ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
   ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],
   ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), () => !isOnline()],

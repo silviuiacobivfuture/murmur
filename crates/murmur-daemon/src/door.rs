@@ -2,17 +2,20 @@
 //! user's own machines, so that a stranger cannot get in their way.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     net::{IpAddr, SocketAddr},
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
+use murmur_engine::Engine;
 use murmur_pair::{Attempts, PairError};
+use murmur_proto::{decode, encode};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    Network,
-    hub::lock,
+    DaemonError, Network,
+    hub::{Hub, now},
     slots::{Slot, Slots},
 };
 
@@ -23,13 +26,17 @@ const OWN: usize = 64;
 /// Addresses of strangers with a limiter of their own. The rest share one, so
 /// guessing from many addresses gains little.
 const OWN_LIMITER: usize = 8;
+/// So many wrong ones within a day are no mistake, and the Human hears of them.
+const MANY: usize = 10;
+const DAY_SECS: u64 = 24 * 60 * 60;
+const TRIED: &str = "door_tried";
 /// How long the answer about who is who is reused. Asking starts a program.
 const REMEMBER: Duration = Duration::from_secs(3);
 /// The least time between two such questions.
 const PAUSE: Duration = Duration::from_millis(300);
 
 /// Whose connection it is, as far as its address tells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Guest {
     ip: IpAddr,
     /// One of this user's machines.
@@ -39,8 +46,6 @@ pub(crate) struct Guest {
 pub(crate) struct Door {
     strangers: Arc<Slots<IpAddr>>,
     own: Arc<Slots<IpAddr>>,
-    /// `None` is the limiter that further strangers share.
-    attempts: Mutex<HashMap<Option<Guest>, Attempts>>,
     machines: tokio::sync::Mutex<Option<(Instant, HashSet<SocketAddr>)>>,
 }
 
@@ -49,7 +54,6 @@ impl Default for Door {
         Self {
             strangers: Slots::new(PER_ADDRESS, STRANGERS),
             own: Slots::new(PER_ADDRESS, OWN),
-            attempts: Mutex::default(),
             machines: tokio::sync::Mutex::default(),
         }
     }
@@ -98,32 +102,111 @@ impl Door {
         *known = Some((asked, own));
         included
     }
+}
 
+/// What was tried at the door of a room. It is stored before anything is answered, so that
+/// neither a crash nor a restart gives new attempts.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct Tried {
+    /// Without a guest, it is the limiter that further strangers share.
+    limits: Vec<(Option<Guest>, (u32, u64))>,
+    /// The last wrong ones, by the second, oldest first.
+    wrong: Vec<(IpAddr, u64)>,
+}
+
+impl Tried {
     /// Which limiter counts the attempts of a guest.
-    fn limiter(attempts: &HashMap<Option<Guest>, Attempts>, guest: Guest) -> Option<Guest> {
-        let strangers = attempts.keys().flatten().filter(|guest| !guest.own);
-        let has_own =
-            guest.own || attempts.contains_key(&Some(guest)) || strangers.count() < OWN_LIMITER;
+    fn limiter(&self, guest: Guest) -> Option<Guest> {
+        let known = || self.limits.iter().filter_map(|(guest, _)| *guest);
+        let has_own = guest.own
+            || known().any(|one| one == guest)
+            || known().filter(|one| !one.own).count() < OWN_LIMITER;
         has_own.then_some(guest)
     }
 
-    /// Counts an attempt to give the password.
-    pub(crate) fn attempt(&self, guest: Guest, now_secs: u64) -> Result<(), PairError> {
-        let mut attempts = lock(&self.attempts);
-        attempts.retain(|_, attempts| !attempts.is_stale(now_secs));
-        let key = Self::limiter(&attempts, guest);
-        attempts.entry(key).or_default().begin(now_secs)
+    /// Counts it as wrong until `succeeded`.
+    fn attempt(&mut self, guest: Guest, now_secs: u64) -> Result<(), PairError> {
+        self.limits
+            .retain(|(_, state)| !Attempts::restore(*state).is_stale(now_secs));
+        self.wrong
+            .retain(|(_, at)| (at..=&at.saturating_add(DAY_SECS)).contains(&&now_secs));
+        let key = self.limiter(guest);
+        let place = self.limits.iter().position(|(one, _)| *one == key);
+        let state = place.map(|place| self.limits.swap_remove(place).1);
+        let mut attempts = Attempts::restore(state.unwrap_or_default());
+        let begun = attempts.begin(now_secs);
+        self.limits.push((key, attempts.state()));
+        if begun.is_ok() {
+            self.wrong.push((guest.ip, now_secs));
+            let extra = self.wrong.len().saturating_sub(MANY);
+            self.wrong.drain(..extra);
+        }
+        begun
     }
 
-    pub(crate) fn succeeded(&self, guest: Guest) {
-        let mut attempts = lock(&self.attempts);
-        let key = Self::limiter(&attempts, guest);
-        attempts.remove(&key);
+    fn succeeded(&mut self, guest: Guest) {
+        let key = self.limiter(guest);
+        self.limits.retain(|(one, _)| *one != key);
+        if let Some(place) = self.wrong.iter().rposition(|(ip, _)| *ip == guest.ip) {
+            self.wrong.remove(place);
+        }
     }
+
+    /// Who tried last, if there were so many in a day that it is no mistake.
+    fn guesser(&self, now_secs: u64) -> Option<(IpAddr, u64)> {
+        let (_, first) = self.wrong.first().filter(|_| self.wrong.len() == MANY)?;
+        let (from, at) = self.wrong.last()?;
+        let is_now = (*first..=first.saturating_add(DAY_SECS)).contains(&now_secs);
+        is_now.then_some((*from, at * 1000))
+    }
+}
+
+fn load(engine: &Engine) -> Result<Tried, DaemonError> {
+    let stored = engine.setting(TRIED)?;
+    let tried = stored.map(|bytes| decode(&bytes)).transpose();
+    Ok(tried.map_err(|_| PairError::Internal)?.unwrap_or_default())
+}
+
+fn save(engine: &Engine, tried: &Tried) -> Result<(), DaemonError> {
+    let bytes = encode(tried).map_err(|_| PairError::Internal)?;
+    Ok(engine.set_setting(TRIED, &bytes)?)
+}
+
+/// Counts an attempt to give the password, or fails if there were too many.
+pub(crate) fn attempt(hub: &Hub, guest: Guest) -> Result<(), DaemonError> {
+    let secs = now() / 1000;
+    let is_new = hub.with(|active| {
+        let mut tried = load(&active.engine)?;
+        let before = tried.guesser(secs).is_some();
+        // Not written if it is refused, or strangers could keep the disk busy.
+        tried.attempt(guest, secs)?;
+        save(&active.engine, &tried)?;
+        Ok::<_, DaemonError>(!before && tried.guesser(secs).is_some())
+    })?;
+    if is_new {
+        hub.changed();
+    }
+    Ok(())
+}
+
+pub(crate) fn succeeded(hub: &Hub, guest: Guest) -> Result<(), DaemonError> {
+    hub.with(|active| {
+        let mut tried = load(&active.engine)?;
+        tried.succeeded(guest);
+        save(&active.engine, &tried)
+    })
+}
+
+/// From where, and when, in Unix milliseconds.
+pub(crate) fn guesser(engine: &Engine) -> Result<Option<(IpAddr, u64)>, DaemonError> {
+    Ok(load(engine)?.guesser(now() / 1000))
 }
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
+
     use super::*;
 
     fn guest(last: u8, own: bool) -> Guest {
@@ -149,16 +232,40 @@ mod tests {
 
     #[test]
     fn guessing_strangers_block_neither_own_machines_nor_each_other() {
-        let door = Door::default();
-        let guesses = |guest| (0..20).filter(|_| door.attempt(guest, 9).is_ok()).count();
+        let mut tried = Tried::default();
+        let mut guesses = |guest| (0..20).filter(|_| tried.attempt(guest, 9).is_ok()).count();
         assert_eq!(guesses(guest(1, false)), 4);
         assert_eq!(guesses(guest(2, false)), 4);
         // Many addresses together get no more than the limiters allow.
         let total: usize = (3..250).map(|last| guesses(guest(last, false))).sum();
         assert_eq!(total, 4 * (OWN_LIMITER - 2 + 1));
-        assert!(door.attempt(guest(1, true), 9).is_ok());
-        assert!(door.attempt(guest(1, false), 9).is_err());
-        door.succeeded(guest(1, false));
-        assert!(door.attempt(guest(1, false), 9).is_ok());
+        assert!(tried.attempt(guest(1, true), 9).is_ok());
+        assert!(tried.attempt(guest(1, false), 9).is_err());
+        // As after a restart.
+        let mut tried: Tried = decode(&encode(&tried).unwrap()).unwrap();
+        assert!(tried.attempt(guest(1, false), 9).is_err());
+        assert!(tried.attempt(guest(200, false), 9).is_err());
+        tried.succeeded(guest(1, false));
+        assert!(tried.attempt(guest(1, false), 9).is_ok());
+    }
+
+    #[test]
+    fn many_wrong_ones_in_a_day_are_told_and_typos_are_not() {
+        let mut tried = Tried::default();
+        let hour = 60 * 60;
+        for at in 1..MANY as u64 {
+            tried.attempt(guest(1, true), at * hour).unwrap();
+        }
+        tried.succeeded(guest(1, true));
+        assert_eq!(tried.guesser(9 * hour), None);
+        for at in [10, 11] {
+            tried.attempt(guest(2, false), at * hour).unwrap();
+        }
+        let ip = guest(2, false).ip;
+        let at = 11 * hour * 1000;
+        assert_eq!(tried.guesser(11 * hour), Some((ip, at)));
+        // The oldest one is a day old.
+        assert_eq!(tried.guesser(25 * hour + 1), None);
+        assert!(tried.wrong.len() <= MANY);
     }
 }

@@ -80,6 +80,15 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "password.guessed",
+        "A machine of yours got 10 wrong passwords or invitations within a day. Each further one has to wait longer, up to 15 minutes, also after a restart.",
+        &[
+            "If the address is a machine of yours, somebody typed the wrong password there. Then there is nothing to do.",
+            "If you do not know the address, take that computer off your network.",
+            "If your password is short or used elsewhere, run `murmur password` to change it.",
+        ],
+    ),
+    entry(
         "password.common",
         "Many people use this password, or it is made of the name of a room, a machine or yours. Somebody would try it first.",
         &["Use several unrelated words."],

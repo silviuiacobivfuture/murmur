@@ -23,6 +23,8 @@ mod machine_page;
 pub mod machines;
 #[path = "../../../murmur-web/tests/common/managed.rs"]
 pub mod managed;
+#[path = "../../../murmur-web/tests/common/own.rs"]
+pub mod own;
 pub mod past;
 pub mod people;
 #[path = "../../../murmur-web/tests/common/permits.rs"]
@@ -341,6 +343,9 @@ impl State {
             | Request::Sounds(_)
             | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
+            }
+            Request::Login(ask) => {
+                return own::answer(ask, &mut self.status, data::PASSWORD);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),

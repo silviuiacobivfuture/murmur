@@ -80,3 +80,12 @@ function wrongName(what, text, known) {
   const { code, says, free } = checkName(what, text, known);
   return code && code !== 'name.same' ? { what: says, instead: free } : null;
 }
+
+// An address with or without its port, or null.
+function throughOf(text) {
+  const [, four, six, port] = /^(?:(\d+\.\d+\.\d+\.\d+)|\[?([0-9a-f:]*:[0-9a-f:]*)\]?)(?::(\d+))?$/i.exec(text.trim().replace(/^([0-9a-f:]*:[0-9a-f:]*)$/i, '[$1]')) || [];
+  return four || six ? `${four || `[${six}]`}:${port || 47800}` : null;
+}
+
+// The daemon asks for as many characters of a password.
+const SHORTEST = 10;

@@ -229,6 +229,13 @@ pub const ACTIONS: [Deed; 25] = [
         |app, _| app.go(View::Plane),
     ),
     deed(
+        ("Password and machines", "log in out login logout"),
+        icons::LOCK,
+        "",
+        may_work,
+        |app, ctx| app.open_password(ctx),
+    ),
+    deed(
         ("Lock or unlock", "pin"),
         icons::LOCK,
         "l",

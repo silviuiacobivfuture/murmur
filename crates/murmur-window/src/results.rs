@@ -225,6 +225,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Own(own) => {
+                let Some(rest) = self.own_refused(own, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Move(moved) => {
                 let Some(rest) = self.move_refused(moved, failure) else {
                     return;
@@ -342,6 +348,11 @@ impl App {
                     return;
                 }
             }
+            Action::Own(own) => {
+                if !self.own_done(&own, reply) {
+                    return;
+                }
+            }
             Action::Move(moved) => {
                 if !self.moved(moved, &reply) {
                     return;
@@ -382,16 +393,5 @@ impl App {
             _ => {}
         }
         self.notices.done(done, path);
-    }
-
-    /// Asks for the PIN, or forgets that it was given.
-    pub(crate) fn toggle_lock(&mut self) {
-        if self.model.is_locked() {
-            self.overlay = Some(Overlay::Pin(pin::PinPrompt::unlock()));
-        } else if self.model.unlocked {
-            // Shown at once. The connection closes as soon as it is free.
-            self.link.lock();
-            self.model.unlocked = false;
-        }
     }
 }

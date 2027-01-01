@@ -124,9 +124,10 @@ function afarPart(machine) {
     choose('web', 'Web page', now.page ? 'Served there' : 'Not served', ON_OFF, Boolean(now.page), (enabled) => set({ request: 'set_web', enabled }, 'Web page changed')),
     settingLine('History', `Keeps ${of(limits.messages, 'messages')} for each agent, and ${of(limits.clips, 'clips')}`, press('limits', 'History', 'Change', () => edit('history', { old: limits }))),
     settingLine('Files of other machines', `${size(received)} of ${size(files.space)} used for files`, press('files', 'Files of other machines', 'Change', () => edit('files', { old: files }))),
-    [['password', now.default_password], ['pin', now.default_pin]].map(([kept, isSet]) => {
+    // The default password is from before 0.7. It counts for nothing now, and can only go.
+    [now.default_password && ['password', true], ['pin', now.default_pin]].filter(Boolean).map(([kept, isSet]) => {
       const name = `Default ${SHOWN_PIN[kept]} for new rooms`;
-      return settingLine(name, isSet ? 'Set' : 'Not set', h('div', { class: 'line' }, isSet && press(`remove-${kept}`, name, 'Remove', () => edit('remove', { kept })), press(kept, name, isSet ? 'Change' : 'Set', () => edit('default', { kept, isSet }))));
+      return settingLine(name, isSet ? 'Set' : 'Not set', h('div', { class: 'line' }, isSet && press(`remove-${kept}`, name, 'Remove', () => edit('remove', { kept })), kept === 'pin' && press(kept, name, isSet ? 'Change' : 'Set', () => edit('default', { kept, isSet }))));
     }),
     now.local && desktopLines(now.local, set, edit, press, choose),
     now.local_problem && failureLines(now.local_problem),

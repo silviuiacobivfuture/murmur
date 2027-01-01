@@ -31,7 +31,6 @@ fn sees(count: usize) -> impl Fn(&Status) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_machine_that_the_human_used_last_plays_and_no_other() {
     let (_wire, fleet, ears) = fleet(3).await;
-    // Both within seconds.
     touch(&fleet[1], 4).await;
     touch(&fleet[2], 1).await;
     needs(&fleet[0], "first").await;

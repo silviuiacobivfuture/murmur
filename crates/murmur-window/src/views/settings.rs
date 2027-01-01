@@ -29,7 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn parts() -> [Part<'static>; 10] {
+fn parts() -> [Part<'static>; 11] {
     let part = |id, glyph, title, folded: Option<&str>| Part {
         id,
         glyph,
@@ -39,6 +39,7 @@ fn parts() -> [Part<'static>; 10] {
     let rare = Some("Faster sending, keys of one letter");
     [
         part("guide", icons::CHECKS, GUIDE, None),
+        part("password", icons::LOCK, "Password and machines", None),
         part("window", icons::SUN, "This window", None),
         part("popups", icons::BELL_RINGING, "Notifications", None),
         part("web", icons::DEVICE_MOBILE, "Web page", None),
@@ -61,6 +62,9 @@ fn about(app: &App, id: &str) -> Option<String> {
     let own = app.this_machine_name();
     let about = match id {
         "guide" => "What is done, and what is left until your room works.".into(),
+        "password" => {
+            "One password for all your rooms and machines. A room can have a PIN besides.".into()
+        }
         "window" => format!("For this window on {own} only."),
         "popups" => "How murmur tells you that an agent needs you.".into(),
         "web" => {
@@ -80,6 +84,7 @@ fn about(app: &App, id: &str) -> Option<String> {
 fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
     match id {
         "guide" => super::guide::setting(app, ui),
+        "password" => super::own::show(app, ui, status),
         "window" => window(app, ui),
         "popups" => {
             super::popups::show(app, ui, status.popups);

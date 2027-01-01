@@ -49,9 +49,9 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
             if password.0 != nets::PASSWORD {
                 return refused("pair.rejected", "that is not the password");
             }
-            world.asked.push(request.clone());
-            Reply::Done
+            answer(request, world)
         }
+        Request::Login(LoginAsk::Find | LoginAsk::Rooms | LoginAsk::Stop) => answer(request, world),
         // It counts for the next request, and there the PIN is no question any more.
         Request::RemoveMachine { .. } | Request::RemoveHuman { .. } => match world.asked.last() {
             Some(Request::Login(LoginAsk::In { .. })) => answer(request, world),

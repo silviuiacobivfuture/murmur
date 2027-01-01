@@ -16,6 +16,7 @@ pub mod machines;
 pub mod managed;
 pub mod map;
 pub mod nets;
+pub mod own;
 pub mod people;
 pub mod permits;
 mod phones;
@@ -116,10 +117,7 @@ async fn client(
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
             while let Ok((room, update)) = updates.recv().await {
-                if room != place {
-                    continue;
-                }
-                if lines.write(&Reply::Activity(update)).await.is_err() {
+                if room == place && lines.write(&Reply::Activity(update)).await.is_err() {
                     return;
                 }
             }
@@ -176,6 +174,10 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             return Reply::Items {
                 items: older.take((*limit).into()).cloned().collect(),
             };
+        }
+        Request::Login(ask) => {
+            world.asked.push(request.clone());
+            return own::answer(ask, &mut world.status, nets::PASSWORD);
         }
         Request::Defaults(ask) => {
             if *ask != DefaultsAsk::Show {

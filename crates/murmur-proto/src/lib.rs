@@ -134,8 +134,8 @@ pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use own::{
-    FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, LoginAsk, LoginInfo, LoginReply,
-    MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
+    FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, Guessed, LoginAsk, LoginInfo,
+    LoginReply, MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
     PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
 };
 pub use packed::{NotUnderstood, Packed};
