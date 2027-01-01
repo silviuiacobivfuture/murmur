@@ -111,6 +111,7 @@ fn transfer(what: Moving, done: u64) -> Transfer {
     Transfer {
         picture: None,
         cancelled: false,
+        why: None,
         id: 1,
         direction: Direction::Receiving,
         what,

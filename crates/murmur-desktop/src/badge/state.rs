@@ -189,6 +189,7 @@ mod tests {
         Transfer {
             picture: None,
             cancelled: false,
+            why: None,
             id,
             direction: Direction::Sending,
             what,

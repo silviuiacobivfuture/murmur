@@ -5,6 +5,8 @@ use std::net::IpAddr;
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
+use crate::Failure;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Direction {
@@ -40,6 +42,9 @@ pub struct Transfer {
     /// The Human stopped it here. `failed` is set too, for older programs.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cancelled: bool,
+    /// Why it failed. Older programs do not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<Box<Failure>>,
 }
 
 /// `Request::Transfers`: about a file, by the ID of its transfer.

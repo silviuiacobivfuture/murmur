@@ -343,10 +343,14 @@ async fn fetch_from(
         () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
     };
     if let Err(error) = result {
-        progress.stopped(file, error == DaemonError::Cancelled);
+        progress.stopped(file, &error);
         return Err(error);
     }
-    block_in_place(|| blobs.finish(&file.hash, partial))?;
+    if let Err(error) = block_in_place(|| blobs.finish(&file.hash, partial)) {
+        let error = DaemonError::from(error);
+        progress.stopped(file, &error);
+        return Err(error);
+    }
     progress.finish();
     Ok(())
 }

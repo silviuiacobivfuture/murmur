@@ -126,7 +126,7 @@ async fn answer_file(
         () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
     };
     if let Err(error) = result {
-        progress.stopped(&file, error == DaemonError::Cancelled);
+        progress.stopped(&file, &error);
         return Err(error);
     }
     let _ = send.finish();

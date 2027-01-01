@@ -11,6 +11,7 @@ use crate::{
     model::is_over,
     text,
     theme::{self, Tone},
+    views::plane::sentence,
 };
 
 pub fn show(app: &mut App, ui: &mut Ui) {
@@ -80,6 +81,8 @@ fn is_fetched_again(app: &App, transfer: &Transfer) -> bool {
             && one.direction == transfer.direction
     })
 }
+
+const KEPT: &str = "What arrived is kept. \"Try again\" goes on from there.";
 
 fn why_stopped(transfer: &Transfer, may_retry: bool) -> &'static str {
     match (transfer.cancelled, transfer.direction, may_retry) {
@@ -171,7 +174,20 @@ fn line(app: &App, ui: &mut Ui, transfer: &Transfer) -> Option<bool> {
         });
     });
     if transfer.failed {
-        kit::note(ui, why_stopped(transfer, may_retry));
+        match &transfer.why {
+            Some(why) => {
+                let percent = (share * 100.0).floor();
+                let title = format!("Stopped at {percent:.0}%: {}", why.message);
+                kit::text(ui, title, theme::medium(theme::BODY), None);
+                let (reason, fix) = (sentence(&why.why), sentence(&why.fix));
+                kit::note(ui, format!("{reason} {fix}"));
+                if may_retry && transfer.done > 0 {
+                    kit::note(ui, KEPT);
+                }
+            }
+            // An older murmur does not say it.
+            None => _ = kit::note(ui, why_stopped(transfer, may_retry)),
+        }
         if may_retry {
             let name = format!("Try again: {}", title(transfer));
             let again = Button::new("Try again").named(&name);

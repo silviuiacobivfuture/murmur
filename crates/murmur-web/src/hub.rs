@@ -224,6 +224,7 @@ mod tests {
             let transfer = Transfer {
                 picture: None,
                 cancelled: false,
+                why: None,
                 id: 1,
                 direction: Direction::Sending,
                 what: Moving::File,

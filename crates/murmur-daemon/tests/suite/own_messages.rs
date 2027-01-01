@@ -1,7 +1,7 @@
 //! The Human takes back what they wrote, writes it again, and stops files on their way.
 
 use murmur_proto::{
-    Attachment, Delivery, EntryId, Event, Item, MessageAsk, Reply, Request, Sender, Sent,
+    Activity, Attachment, Delivery, EntryId, Event, Item, MessageAsk, Reply, Request, Sender, Sent,
     TransferAsk,
 };
 
@@ -132,6 +132,8 @@ async fn a_file_that_hangs_is_stopped_and_can_be_fetched_again() {
         .until("the transfer", |status| !status.transfers.is_empty())
         .await;
     let id = status.transfers[0].id;
+    let mut news = b.client().await;
+    news.request(&Request::Subscribe).await.unwrap();
     let stop = Request::Transfers(TransferAsk::Cancel { id });
     assert_eq!(b.ask(stop.clone()).await.unwrap(), Reply::Done);
     b.until("the end", |status| status.transfers.is_empty())
@@ -140,7 +142,7 @@ async fn a_file_that_hangs_is_stopped_and_can_be_fetched_again() {
 
     let again = Request::Transfers(TransferAsk::Again { id });
     assert_eq!(b.ask(again).await.unwrap(), Reply::Done);
-    let _more = thief.hangs_with_file().await;
+    let more = thief.hangs_with_file().await;
     b.until("a new transfer", |status| {
         status
             .transfers
@@ -148,4 +150,18 @@ async fn a_file_that_hangs_is_stopped_and_can_be_fetched_again() {
             .any(|one| one.id != id && !one.failed)
     })
     .await;
+
+    // The Human stopped the first one. The second one is cut, and says why.
+    drop(more);
+    let mut ends = Vec::new();
+    while ends.len() < 2 {
+        if let Reply::Activity(Activity::Moved(one)) = news.next().await.unwrap()
+            && one.failed
+        {
+            ends.push(one);
+        }
+    }
+    assert!(ends[0].cancelled && ends[0].why.is_none());
+    assert!(!ends[1].cancelled && ends[1].done > 0);
+    assert_eq!(ends[1].why.as_ref().unwrap().code, "net.lost");
 }

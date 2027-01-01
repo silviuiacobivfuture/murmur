@@ -8,6 +8,7 @@ pub fn transfers() -> Vec<Transfer> {
     let transfer = |id, direction, machine: &str, name: &str, done, total, failed| Transfer {
         picture: None,
         cancelled: false,
+        why: None,
         id,
         direction,
         what: Moving::File,

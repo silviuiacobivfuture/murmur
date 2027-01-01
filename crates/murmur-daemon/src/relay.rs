@@ -293,6 +293,7 @@ pub(crate) fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direct
             failed: false,
             picture: None,
             cancelled: false,
+            why: None,
         });
     }
 }

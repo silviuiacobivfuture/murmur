@@ -26,6 +26,7 @@ mod inbox;
 mod invitation;
 mod level;
 mod local;
+mod log;
 mod machine;
 mod messages;
 mod net;
@@ -127,6 +128,7 @@ pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, Projec
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
 };
+pub use log::{LogLevel, LogPart, LogRecord};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
     LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
