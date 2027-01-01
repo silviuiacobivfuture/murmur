@@ -38,7 +38,7 @@ function trendBars(done) {
 function overviewPart(before) {
   const { found, failure } = flowsNow();
   if (isLocked()) return null;
-  if (!found) return failure ? null : before();
+  if (!found) return failure || !isOnline() ? null : before();
   const projects = found.projects || [];
   if (!projects.length) return null;
   return section('projects', 'Projects', null, block({ class: 'rows' }, projects.map(overviewLine)));

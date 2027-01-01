@@ -75,16 +75,17 @@ function terminalPart(machine) {
       draw();
     }, { id: 'ssh-again' })));
   }
-  if (!ssh) return ghost('terminal', ASKING, stateLineOf('Terminals', badge('LOCK', 'Not allowed yet', 'warn'), 'Nobody can open a terminal on this machine through murmur. You allow it once.'), line(button('Allow', () => {})));
+  if (!ssh || !ssh.allowed || ssh.is_paused) {
+    const isPaused = ssh && ssh.is_paused;
+    const lines = [
+      stateLineOf('Terminals', badge('LOCK', isPaused ? 'Paused' : 'Not allowed yet', 'warn'), isPaused
+        ? 'The PIN of the room changed. Allow it again to go on.' : `Nobody can open a terminal on ${machine.name} through murmur. You allow it once.`),
+      line(button(isPaused ? 'Allow again' : 'Allow', () => permitSheet(machine.name, ['ssh'], () => permitsChanged(hex(machine.id))), { id: 'ssh-allow', 'aria-label': 'Allow terminals', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
+    ];
+    return ssh ? lines : ghost('terminal', ASKING, lines);
+  }
   const isOpen = terminalScript.made && terminalScript.made.hasTerminal(id);
   const isWindows = ssh.system === 'windows';
-  if (!ssh.allowed || ssh.is_paused) {
-    return [
-      stateLineOf('Terminals', badge('LOCK', ssh.is_paused ? 'Paused' : 'Not allowed yet', 'warn'), ssh.is_paused
-        ? 'The PIN of the room changed. Allow it again to go on.' : `Nobody can open a terminal on ${machine.name} through murmur. You allow it once.`),
-      line(button(ssh.is_paused ? 'Allow again' : 'Allow', () => permitSheet(machine.name, ['ssh'], () => permitsChanged(hex(machine.id))), { id: 'ssh-allow', 'aria-label': 'Allow terminals', look: 'primary', blocked: blocked() || (guest() && 'Only possible in a room of yours') })),
-    ];
-  }
   return [
     stateLineOf('Terminals', badge('CHECK_CIRCLE', isOpen ? 'Connected' : 'Allowed', 'good'), `As ${oneLine(ssh.user, 60)}. Each new terminal needs your PIN.`),
     isWindows && note('Windows cannot show a terminal in this page. Open a window instead.'),

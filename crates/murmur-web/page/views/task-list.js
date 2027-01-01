@@ -39,7 +39,7 @@ const overviewGhost = () => ghost('projects', 'Reading the projects', section('p
     h('span', { class: 'line wraps' }, word(oneLine(name, 60), 'medium'), faint(`${key} · Checks: ${levelName(project)}`), yours > 0 && badge('HAND_PALM', `Your turn: ${yours}`, 'warn'), stuck > 0 && badge('WARNING', `Stuck: ${stuck}`, 'bad')),
     states.length > 0 && h('span', { class: 'stage-bar' }), h('span', { class: 'line wraps small soft' }, states.map((how) => h('span', { key: how, class: 'line stage-key' }, `1 ${taskState(how)[1]}`)), '\u00a0')));
 }))));
-const overviewNow = () => latePart(flowScript, 'overview', overviewGhost) || (!flowScript.made && !flowScript.failure && !isLocked() && overviewGhost());
+const overviewNow = () => latePart(flowScript, 'overview', overviewGhost) || (!flowScript.made && !flowScript.failure && !isLocked() && isOnline() && overviewGhost());
 
 function listPart(project) {
   const { group, closed } = board;
