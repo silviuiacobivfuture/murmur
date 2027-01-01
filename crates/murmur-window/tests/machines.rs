@@ -256,7 +256,8 @@ fn a_limit_is_checked_before_it_is_sent() {
     stage.machine("desk");
     stage.wait_for("Change: History");
     stage.reach("Change: History");
-    assert!(stage.shows("What desk keeps") && !enabled(&stage, "Change"));
+    stage.wait_for("What desk keeps");
+    assert!(!enabled(&stage, "Change"));
     stage.reach("Newest clips");
     stage.ctrl(Key::A);
     stage.write("50");
