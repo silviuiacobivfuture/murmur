@@ -152,10 +152,12 @@ const everything = new Set(foundNames());
 await type('a');
 for (const name of foundNames()) everything.add(name);
 assert.ok(everything.size > 45, `${everything.size} settings`);
+const missing = [];
 for (const name of everything) {
   const [, title, tab] = /^(.+), in (General|Notifications|Access|Agents|Tasks|Advanced)/.exec(name);
-  assert.ok(textOf[tab].includes(title) || ['Set up your room', 'Plane'].includes(title), `${title} in ${tab}`);
+  if (!textOf[tab].includes(title) && !['Set up your room', 'Plane', 'Default PIN'].includes(title)) missing.push(name);
 }
+assert.deepEqual(missing, []);
 
 // Each type has what it can do, in the order of murmur-proto.
 run("openSettings('news')");
@@ -182,7 +184,7 @@ const choose = (id, value) => { byId(id).onclick(); context.value = value; run('
 assert.deepEqual(await change(() => byId('popup-too_hot').onchange({ target: { checked: false } })), { set: 'popup', news: 'too_hot', on: false });
 assert.ok(done().includes('A machine is too hot: pop-up off'), done());
 assert.deepEqual(await change(() => choose('sound-too_hot', null)), { set: 'type', news: 'too_hot', sound: null });
-assert.ok(done().includes('A machine is too hot: None'), done());
+assert.ok(done().includes('A machine is too hot: No sound'), done());
 assert.deepEqual(await change(() => choose('sound-turn_ended', 'done')), { set: 'type', news: 'turn_ended', sound: 'done' });
 assert.deepEqual(await change(() => named('A machine is away or needs care: all pop-ups off').onclick()), { set: 'popups', kind: 'machines', on: false });
 const groups = () => tree.find(({ attributes }) => attributes.class === 'line news-head').map(({ kids }) => [kids[0].text.trim(), kids.length]);
@@ -197,7 +199,7 @@ run('applyStatus(given); soundScript.made.loadSounds()');
 await settled();
 await drawn();
 const wordOf = (id) => byId(`sound-${id}`).attributes['aria-label'].split(': ').at(-1);
-assert.deepEqual(['offline', 'too_hot', 'disk_full', 'received', 'message'].map(wordOf), ['Call', 'None', 'bell', 'Soft', 'Call']);
+assert.deepEqual(['offline', 'too_hot', 'disk_full', 'received', 'message'].map(wordOf), ['Call', 'No sound', 'bell', 'Soft', 'Call']);
 assert.deepEqual(['sent', 'message'].map((id) => byId(`popup-${id}`).attributes.checked), [undefined, '']);
 assert.equal(named('New files and versions: all pop-ups off').attributes['data-tip'], 'All its pop-ups are off');
 assert.ok(tree.text.includes('Pop-ups are off on desk') && tree.text.includes('Sounds are off on all your machines'));

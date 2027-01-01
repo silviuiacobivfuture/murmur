@@ -10,7 +10,7 @@ const SOUND_KINDS = [
   ['done', null, 'Work is done'],
   ['files', null, 'New files and versions'],
 ];
-const SOUND_NAMES = [[null, 'None'], ['call', 'Call'], ['message', 'Message'], ['done', 'Done'], ['problem', 'Problem'], ['soft', 'Soft']];
+const SOUND_NAMES = [[null, 'No sound'], ['call', 'Call'], ['message', 'Message'], ['done', 'Done'], ['problem', 'Problem'], ['soft', 'Soft']];
 
 // As `NewsKind` in murmur-proto, with the same order and words: its name, its group, its
 // title, what it is about, and what it has: `popup`, `sound` or `both`. One is one line, so

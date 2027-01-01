@@ -97,7 +97,7 @@ const settings = async () => { run('soundScript.made.soundSettings()'); await se
 const shown = await settings();
 for (const one of [
   'The next sound plays on the page on my-phone: you used it last.', 'Machine that plays: laptop', 'Volume on desk: 45 %', 'It did not answer. Its murmur can be too old', 'Offline', 'This page', 'Can play while you look at it',
-  'A task needs you: None', 'Another person needs you: Call', 'A task is finished: None', 'Quiet from: 22:00', 'Quiet to: 07:00',
+  'A task needs you: No sound', 'Another person needs you: Call', 'A task is finished: No sound', 'Quiet from: 22:00', 'Quiet to: 07:00',
 ]) assert.ok(shown.includes(one), `${one} in ${shown}`);
 assert.ok(!shown.includes('Play a sound on laptop'));
 run('soundScript.made.pauseSounds()');

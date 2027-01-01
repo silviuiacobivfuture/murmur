@@ -22,10 +22,10 @@ const tabsOfSettings = () => {
       ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
     ]],
     ['notifications', 'BELL_RINGING', 'Notifications', [
-      ['popups', 'Pop-ups', 'How murmur tells you that an agent needs you.', () => popupSettings(status.popups), [[`Show them on ${own}`, 'notifications simple buttons allow deny off']]],
+      ['popups', 'Pop-ups', 'How murmur tells you that an agent needs you.', () => popupSettings(status.popups), [['Pop-ups', 'notifications simple buttons allow deny off']]],
       ['news', 'What murmur tells you', 'On all your machines. What you turn off here stays in murmur.', () => lateView(soundScript, 'newsSettings'), NEWS.map(([, , title, about]) => [title, `${about} notification alert`])],
       ['sounds', 'Sounds', 'They count on all your machines. Each machine has its own volume.', () => lateView(soundScript, 'soundSettings'), [
-        ['On all your machines', 'sounds on off mute pause volume play'], ['Machine that plays', 'speaker'],
+        ['Pause sounds', 'mute silence'], ['Machine that plays', 'speaker'], ['Volume', 'loud quiet speaker'],
       ]],
       ['quiet', 'When it is quiet', 'When murmur plays no sound.', () => lateView(soundScript, 'quietSettings'), [['Quiet hours', 'night silence sleep'], ['No sound while I look at murmur', 'front silence']]],
     ]],
@@ -33,12 +33,12 @@ const tabsOfSettings = () => {
       ['password', 'Password and machines', 'One password for all your rooms and machines. A room can have a PIN besides.', () => lateView(ownScript, 'settings'), [
         ['Password', 'change forgot log in login security'], ['Your machines', 'remove rooms find add computer'],
       ]],
-      ['web', 'Web page', `For ${own}. Check on your agents from a phone in the same tailnet.`, () => lateView(sheets, 'mobileSettings', status), [['Paired devices', 'phone pair code remove']]],
+      ['web', 'Web page', `For ${own}. Check on your agents from a phone in the same tailnet.`, () => lateView(sheets, 'mobileSettings', status), [['Pair a phone', 'mobile code device'], ['Paired devices', 'phone remove']]],
     ]],
     ['agents', 'ROBOT', 'Agents', [
       ['texts', 'Text for all agents', 'What each of your agents has to know.', textForAll, [['How your agents work', 'instructions prompt rules']]],
       ['router', 'Messages without an address', `For ${own}: murmur finds the room and agent for your words.`, () => lateView(lazy, 'routeSettings'), [['Always show me who gets a message first', 'route send ask']]],
-      ['defaults', 'Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings, [['PIN', 'default new room']]],
+      ['defaults', 'Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings, [['Default PIN', 'security room']]],
     ]],
     ['tasks', 'CHECK_SQUARE', 'Tasks', [
       ['plane', 'Tasks and Plane', 'For all of your rooms: what your agents work on, in a list that you see too.', planeSettings, [['Plane', 'connect project checks']]],
