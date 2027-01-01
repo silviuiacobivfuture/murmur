@@ -137,7 +137,7 @@ function showEntered() {
   switchRoom(here.entered);
   here.entered = null;
   notices.done = done;
-  // What the room still needs is on Home.
+  // What the room still needs is in the Inbox.
   openView('Home');
   if (!here.isNew) return;
   here.isNew = false;

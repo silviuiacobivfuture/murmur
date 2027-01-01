@@ -113,9 +113,9 @@ fn state(status: &Status, step: Step, is_done: bool) -> String {
         },
         Step::Talk if is_done => "Your agents get messages and answer.".into(),
         Step::Talk => match &status.lead {
-            Some(lead) => format!("Write to {lead}. The answer then appears on Home."),
+            Some(lead) => format!("Write to {lead}. The answer then appears in the Inbox."),
             None if agents(status) > 0 => {
-                "Write to an agent. The answer then appears on Home.".into()
+                "Write to an agent. The answer then appears in the Inbox.".into()
             }
             None => "Add an agent first.".into(),
         },

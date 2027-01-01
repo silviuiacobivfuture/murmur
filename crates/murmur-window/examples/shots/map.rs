@@ -1,4 +1,4 @@
-//! The map on Home and moving an agent, named and sized as the pictures of the page.
+//! The map in Rooms and moving an agent, named and sized as the pictures of the page.
 
 use eframe::egui::{self, Event, Key, PointerButton, Pos2, TouchId, TouchPhase, vec2};
 use egui_kittest::kittest::Queryable;
@@ -134,11 +134,7 @@ pub fn all(shots: &Shots) {
             for count in [1, 3, 7] {
                 let mut state = plain(5);
                 crowd::ask(&mut state.status, count);
-                let mut one = stage(state, height);
-                save(&mut one, &format!("asks-{count}"));
-                one.click_on("Go to the map");
-                one.settle();
-                save(&mut one, &format!("asks-{count}-map"));
+                save(&mut stage(state, height), &format!("asks-{count}"));
             }
             save(&mut stage(data::busy(), height), "one-room");
             let mut one = stage(people::shared(), 1500.0);
@@ -146,7 +142,7 @@ pub fn all(shots: &Shots) {
             one.write("reviewer@desk");
             one.key(Key::Enter);
             one.write("Half a thought");
-            one.view("Home");
+            one.view("Inbox");
             save(&mut one, "again");
             save(&mut stage(many(1), height), "one-agent");
             save(&mut stage(many(50), 2600.0), "many");

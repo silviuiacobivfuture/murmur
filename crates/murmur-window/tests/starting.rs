@@ -226,7 +226,7 @@ fn a_wish_of_somebody_waits_and_is_answered() {
     let mut state = data::busy();
     starts::wish(&mut state.status, "desk");
     let mut stage = Stage::new(Some(unlocked(state)), (1280.0, 2_000.0));
-    stage.view("Home");
+    stage.view("Inbox");
     assert!(stage.shows("asks for an agent"));
     stage.view("Agents");
     // It is shown as text.

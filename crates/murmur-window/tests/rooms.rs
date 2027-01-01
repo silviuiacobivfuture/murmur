@@ -39,7 +39,7 @@ fn what_is_done_after_switching_happens_in_the_other_room() {
     to_office(&mut stage);
     stage.ctrl(Key::Num4);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
-    stage.view("Home");
+    stage.view("Inbox");
     // Those of the other room are before it.
     for is_click in [false, true] {
         let all = stage.window.get_all_by_label("Allow");

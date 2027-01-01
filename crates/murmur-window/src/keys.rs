@@ -6,7 +6,7 @@ mod acts;
 mod answer;
 mod list;
 
-pub use answer::{card_id, open as open_waiting};
+pub use answer::{card_id, open_card};
 pub use list::all;
 
 use std::time::Instant;
@@ -85,6 +85,11 @@ impl Asked {
         button.map(|(_, allow)| allow)
     }
 
+    /// No key answers for a moment, because another card came.
+    pub fn rest(&mut self) {
+        self.marked = Some(Instant::now());
+    }
+
     /// Tells of the field that searches in the view.
     pub fn searches(&mut self, ui: &Ui, field: &Response, length: usize) {
         self.has_search = true;
@@ -106,7 +111,7 @@ impl Binding {
     /// The keys that work with or without those of one letter.
     pub fn shown(&self, letters: bool) -> impl Iterator<Item = &'static str> {
         let all = self.presses.split(' ');
-        all.filter(move |press| letters || !is_letter(press) && *press != "1–8")
+        all.filter(move |press| letters || !is_letter(press) && !matches!(*press, "1–8" | "1–9"))
     }
 }
 
@@ -231,6 +236,11 @@ fn press(app: &mut App, ctx: &Context, name: &str, held: bool) -> bool {
     if matches!(name, "pageup" | "pagedown") {
         let by = if name == "pageup" { -1.0 } else { 1.0 };
         marks::scroll(ctx, Scroll::Pages(by));
+        return true;
+    }
+    if let Ok(number) = name.parse()
+        && answer::choose(app, ctx, number)
+    {
         return true;
     }
     if let Some(view) = view_of(name) {

@@ -81,7 +81,7 @@ fn a_ready_room_says_so_and_offers_nothing_to_solve() {
     let mut stage = room(state);
     shows(&stage, &["Ready"]);
     hides(&stage, &["Not ready", "Choose a worker"]);
-    stage.view("Home");
+    stage.view("Inbox");
     hides(&stage, &["is not ready"]);
 }
 

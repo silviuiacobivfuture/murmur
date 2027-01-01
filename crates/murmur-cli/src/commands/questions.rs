@@ -26,7 +26,7 @@ const LIST: &str = "murmur questions";
 pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    let Some(Questions::Answer { id, answers }) = command else {
+    let Some(Questions::Answer { id, answers, notes }) = command else {
         return list(env, &status);
     };
     // An agent must not answer in the Human's name.
@@ -36,7 +36,13 @@ pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
     let open = open(&status);
     let item = pick(&id, &open, LIST)?;
     let (agent, request) = match &item.event {
-        Event::Dialog(dialog) => (dialog.from.clone(), picked(env, item, &answers)?),
+        Event::Dialog(dialog) => {
+            // Before the terminal asks, so that nothing is chosen in vain.
+            let notes = noted(choices(item).unwrap_or_default().len(), &notes)?;
+            let request = with_notes(picked(env, item, &answers)?, notes);
+            (dialog.from.clone(), request)
+        }
+        Event::Question(_) if !notes.is_empty() => return Err(no_note()),
         Event::Question(question) => {
             let to = Address {
                 agent: question.from.clone(),
@@ -106,6 +112,63 @@ fn picked(env: &mut Env, item: &Item, answers: &[String]) -> Result<Request, Cli
         dialog: item.id,
         reply: DialogReply::Picks(picks.collect::<Result<_, _>>()?),
     })
+}
+
+/// To which question each note belongs.
+fn noted(asked: usize, notes: &[String]) -> Result<Vec<(usize, String)>, CliError> {
+    let wrong = |message: String| CliError::Usage {
+        message,
+        fix: format!(
+            "Begin the note with the number of its question, from 1 to {asked}, such as \
+             `--note \"1=only on weekdays\"`"
+        ),
+    };
+    let mut all: Vec<(usize, String)> = Vec::new();
+    for note in notes {
+        let numbered = note.split_once('=');
+        let numbered =
+            numbered.and_then(|(at, text)| Some((at.trim().parse::<usize>().ok()?, text)));
+        let (at, text) = match numbered {
+            Some((at, text)) if (1..=asked).contains(&at) => (at - 1, text),
+            // The only question needs no number, and can have such a text.
+            _ if asked == 1 => (0, note.as_str()),
+            _ => {
+                return Err(wrong(format!(
+                    "\"{note}\" does not say which question it is for"
+                )));
+            }
+        };
+        if text.trim().is_empty() {
+            return Err(CliError::NothingToSend);
+        }
+        if all.iter().any(|(other, _)| *other == at) {
+            return Err(wrong(format!("question {} has two notes", at + 1)));
+        }
+        all.push((at, text.trim().to_owned()));
+    }
+    Ok(all)
+}
+
+fn with_notes(mut request: Request, notes: Vec<(usize, String)>) -> Request {
+    if let Request::AnswerDialog {
+        reply: DialogReply::Picks(picks),
+        ..
+    } = &mut request
+    {
+        for (at, text) in notes {
+            if let Some(pick) = picks.get_mut(at) {
+                pick.notes = text;
+            }
+        }
+    }
+    request
+}
+
+fn no_note() -> CliError {
+    CliError::Usage {
+        message: "only an answer to a question that Claude asks itself takes a note".into(),
+        fix: "Write all of it in the answer".into(),
+    }
 }
 
 /// Numbers choose what is offered. Everything else is an answer in own words.

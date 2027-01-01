@@ -9,7 +9,9 @@ use murmur_proto::{ContextOf, Request, UpdateAsk};
 use crate::{
     action::Action,
     app::{App, View},
-    icons, keys,
+    icons,
+    inbox::key_of,
+    keys,
     model::Connection,
     overlays::{
         Overlay, accept::Accept, files::FilePicker, finder::Finder, pair::Pair, pin, room::What,
@@ -17,6 +19,7 @@ use crate::{
     },
     prefs::Look,
     seek::Part,
+    views::home,
 };
 
 pub struct Deed {
@@ -116,9 +119,10 @@ pub const ACTIONS: [Deed; 26] = [
         ("Go to what waits for you", "answer allow deny"),
         icons::BELL_RINGING,
         "o",
-        |app| !app.inbox.open().is_empty(),
-        |app, ctx| {
-            keys::open_waiting(app, ctx);
+        |app| !home::all(app).is_empty(),
+        |app, _| {
+            let first = home::all(app).first().map(key_of);
+            keys::open_card(app, first);
         },
     ),
     deed(

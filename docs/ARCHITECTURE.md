@@ -985,11 +985,14 @@ names its room, so it can be answered without changing to that one.
 
 **On the screens** the Inbox is the first view. Its inner name is still `Home`, so saved places and
 links stay valid, and the search finds it under both names. On the page it is a script of its own
-(`/inbox.js`, from `page/inbox`), which loads right after the start.
+(`/inbox.js`, from `page/inbox`), which loads right after the start. In the window it is
+`views/home`, with the questions of Claude in `views/choices`, and what was answered in
+`inbox/answered.rs`.
 
-- `SECTIONS` in `groups.js` is the order: Claude asks you, Permissions, Between agents, Changes and
-  tasks, From murmur. `murmur status` has the same (`Waits::group`). `blocking()` keeps the order by
-  urgency for the line above the other views, and for the badge.
+- `SECTIONS` in `groups.js` (`Section` in `home/sections.rs`) is the order: Claude asks you,
+  Permissions, Between agents, Changes and tasks, From murmur. `murmur status` has the same
+  (`Waits::group`). `blocking()` keeps the order by urgency for the line above the other views, and
+  for the badge.
 - The choices by group, room and machine work together. One that has nothing left ends by itself.
 - A wide screen shows 8 cards and a button for more. A phone shows one. After an answer the next
   card comes to the same place. A new card never takes the place of the one that is read.
@@ -999,8 +1002,8 @@ links stay valid, and the search finds it under both names. On the page it is a 
   answer (see Dialogs). `murmur questions` lists them with those of `ask_human`, and `murmur
   questions answer` takes one answer for each. An agent that used `ask_human` goes on working, so
   only the questions of Claude Code say that an agent stands still.
-- "Answered" is in the memory of the page alone, for 10 minutes. Who answered and where comes from
-  the history of the shown room. For other rooms it says only that it was settled.
+- "Answered" is in the memory of the page or the window alone, for 10 minutes. Who answered and
+  where comes from the history of the shown room. For other rooms it says only that it was settled.
 
 `Request::History` with an agent reads only the entries about that one. Agents on
 this machine are found under their former names too.
@@ -1725,7 +1728,7 @@ entries of one task in the order of their time, so every machine comes to the sa
   is left. A refused act never happened. Whoever did it learns that: `Engine::unmet` finds
   in the log what was refused and neither tried again nor put away (`PutAway`, which names
   the acts). So all machines know it, also after a start or with another main machine. The
-  Human sees it on the task and on Home, and an agent hears it once from murmur. The reason
+  Human sees it on the task and in the Inbox, and an agent hears it once from murmur. The reason
   is Plane's word, so agents get it only as a quote.
 - `SharedTasks::lacks` tells which states a project has no place for. An act that would
   need one is refused before it is written.
@@ -2073,8 +2076,8 @@ The screen on the page is `page/viewer`, which the page loads with the first fil
 
 ## Window
 
-- Eight views: Home, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
-  Settings. Below 900 points the list at the left becomes a bar at the bottom with Home, Chats,
+- Eight views: Inbox, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
+  Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
   Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
   that is wrong or waits, and says how many there are. Nothing else may add a banner.
@@ -2083,11 +2086,12 @@ The screen on the page is `page/viewer`, which the page loads with the first fil
 - `kit` holds the shared parts, in both programs under the same names. Space and type keep things
   apart, not frames. A surface of its own have only what floats, a field and quoted text, and none
   lies in another. The first thing that waits has the strong names and the one filled button.
-- The map is `views/map` and `moving` in the window, and `page/map` on the page, which loads
-  it with Rooms. In the window it is still on Home. `layout` places the cells so that lines run only between them, and both programs have
-  the same numbers. The status has all of the shown room. For the others, `RoomInfo.members` says
-  only name, state and number of subagents of each agent, never what it does. The map draws nothing
-  by itself: a dot moves for about a second after a message that is new.
+- The map is `views/map` and `moving` in the window, and `page/map` on the page, which loads it with
+  Rooms. It is below the list of rooms. `layout` places the cells so that lines run only between
+  them, and both programs have the same numbers. The status has all of the shown room. For the
+  others, `RoomInfo.members` says only name, state and number of subagents of each agent, never what
+  it does. The map draws nothing by itself: a dot moves for about a second after a message that is
+  new.
 - A view that shows an agent says so with `moving::agent_shown` (`data-drop`). It can then be dragged,
   held and moved with `m`. The sheet `overlays/moving` (`map/move.js`) is the only way to a move.
 - The way of work is `views/way` in the window, and `page/flow` on the page. Both draw what

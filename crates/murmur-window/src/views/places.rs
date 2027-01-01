@@ -68,7 +68,7 @@ fn open_page(name: &str) -> String {
     format!("{name}. Open its page")
 }
 
-/// The title of Home on a narrow window: the room itself, with the menu of rooms
+/// The title of the Inbox on a narrow window: the room itself, with the menu of rooms
 /// if there are several.
 pub fn choice(app: &mut App, ui: &mut Ui) {
     let name = app.room_called(&app.here());

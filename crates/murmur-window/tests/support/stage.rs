@@ -243,7 +243,7 @@ impl Stage {
     /// Opens a view by its name, as the navigation leads there.
     pub fn view(&mut self, name: &str) {
         let (key, is_part) = match name {
-            "Home" => (Key::Num1, false),
+            "Inbox" => (Key::Num1, false),
             "Agents" => (Key::Num4, false),
             "Tasks" => (Key::Num3, false),
             "Chats" => (Key::Num2, false),

@@ -69,7 +69,7 @@ fn a_text_is_written_and_saved_over_the_one_that_was_seen() {
     assert!(stage.shows("Not saved"));
     assert!(stage.shows("agents hear it on the next turn."));
     // It is still there after another view.
-    stage.view("Home");
+    stage.view("Inbox");
     global(&mut stage);
     assert!(stage.shows("Not saved"));
     stage.click("Save");

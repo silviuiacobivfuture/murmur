@@ -15,7 +15,7 @@ use support::{State, data, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
 const VIEWS: [&str; 6] = [
-    "Home",
+    "Inbox",
     "Agents",
     "Chats",
     "Clipboard",
@@ -58,7 +58,7 @@ fn help_opens_and_escape_closes_it_before_the_window() {
     assert!(stage.shows("Read how it works"));
     // The hotkeys for other programs are apart from the window's own keys.
     assert!(stage.shows("Anywhere on this machine") && stage.shows("Super"));
-    assert!(stage.shows("Here, in Home"));
+    assert!(stage.shows("Here, in Inbox"));
     stage.window.key_press(Key::Escape);
     stage.window.step();
     assert!(!asked_to_close(&stage));
@@ -89,7 +89,7 @@ fn the_key_that_opens_a_dialog_does_nothing_in_it() {
     button.focus();
     stage.settle();
     stage.key(Key::Enter);
-    assert!(stage.shows("Waiting for you"));
+    assert!(stage.shows("Between agents"));
     stage.write("frontend@laptop");
     stage.key(Key::Enter);
     assert!(stage.shows("Write to Frontend: settings page"));
@@ -101,7 +101,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
     assert!(stage.shows("daemon.not_running"));
     assert!(stage.shows("murmur service start"));
     stage.daemon = Some(support::Fake::start(stage.socket(), data::busy()));
-    stage.wait_for("Waiting for you");
+    stage.wait_for("Between agents");
     assert!(!stage.shows("daemon.not_running"));
 }
 

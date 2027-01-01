@@ -1,8 +1,8 @@
-//! Messages that wait for the Human's answer, as Home shows them.
+//! Messages that wait for the Human's answer, as the Inbox shows them.
 
 use eframe::egui::{Align, Color32, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_core::Address;
-use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
+use murmur_proto::{Item, MAX_HOPS, Message};
 
 use super::{
     home,
@@ -24,16 +24,6 @@ const CUT: usize = 6;
 const LINE: usize = 45;
 /// Between the parts of a line that names a sender or receiver.
 const GAPS: f32 = 26.0;
-
-/// The first message that waits for an answer, in any room.
-pub fn next(app: &App) -> Option<InboxItem> {
-    let open = app.inbox.open();
-    let mut open = open.iter().filter(|entry| match &entry.what {
-        Waiting::Approval { item } => !is_answering(app, &entry.room, item),
-        _ => false,
-    });
-    open.next().cloned()
-}
 
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item, first: bool) {
     let Some(message) = threads::message(item) else {

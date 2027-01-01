@@ -69,8 +69,8 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
-- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what is next, and
-  one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
+- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what
+  is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
 - **One line for what waits.** In all other views, one line at the top shows what is most urgent and
   how many things there are. Press it to go to them.
 - **No connection.** The same line shows this, and how old the shown values are. Press it to see
@@ -110,13 +110,13 @@ The terminal of that Claude asks the same. The first answer counts.
 - "Previous" and "Next" go from card to card, and so do the keys `k` and `j`.
 - A phone shows one card at a time. Press "Next", or move the card to the side with a finger.
 - "Answered" shows for 10 minutes what was answered, by whom and on which machine. It starts empty
-  when you load the page again.
+  when you load the page or open the window again.
 
 ## The map in Rooms
 
 The map shows the machines of the open room and the agents on each. The mark and the words of an
-agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the lead. A small
-tree with a number shows how many subagents work now.
+agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the
+lead. A small tree with a number shows how many subagents work now.
 
 - **Who talks to whom.** A line goes from one agent to another after a message. When a message
   arrives, a dot moves along the line. The line goes away after 5 minutes. A dashed line is a
@@ -124,8 +124,8 @@ tree with a number shows how many subagents work now.
 - **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
   are behind one line for each machine. Press it to see them.
 - **On a phone,** the map is a list.
-- **Other rooms** are below the map. Each shows how many of its agents work, wait or are offline. Press one
-  to open it.
+- **Other rooms** are below the map. Each shows how many of its agents work, wait or are offline.
+  Press one to open it.
 
 Press an agent to open it. With the keyboard, Tab goes to the map, the arrows go from one agent to
 another, and Enter opens the marked one.

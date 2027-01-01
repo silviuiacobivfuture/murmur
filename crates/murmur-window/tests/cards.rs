@@ -11,7 +11,7 @@ use egui_kittest::kittest::Queryable;
 use murmur_proto::{Closed, DialogReply, Pick, Request, Role};
 use support::{
     State, cards,
-    look::{enabled, hides, last, listed, nth, shows, stage, wait_until_steady},
+    look::{enabled, hides, last, listed, shows, stage, wait_until_steady},
 };
 
 #[test]
@@ -22,34 +22,45 @@ fn every_question_needs_an_answer_and_what_was_picked_stays() {
         &[
             "Frontend: settings page on laptop asks you 4 questions",
             "Question 1 of 4 · Database · choose one",
-            "Question 2 of 4 · Sign-in · choose one or more",
             "Still without an answer: questions 1, 2, 3, 4.",
         ],
     );
-    assert!(!enabled(&stage, "Send answers"));
+    hides(&stage, &["Send answers"]);
+    // One question after the other.
+    hides(&stage, &["Question 2 of 4", "Back"]);
     stage.click("SQLite");
     stage.click("PostgreSQL");
+    stage.click("Add a note");
+    stage.write("Only with a backup");
+    stage.click("Next question");
+    shows(&stage, &["Question 2 of 4 · Sign-in · choose one or more"]);
     stage.click("With a password");
     stage.click("With a link by e-mail");
-    nth(&mut stage, "Another answer", 1);
+    stage.click("Another answer");
     stage.write(" A passkey ");
-    nth(&mut stage, "Another answer", 2);
+    stage.click("Next question");
+    stage.click("Another answer");
     stage.write("Ask \"Ann\", then");
     shows(&stage, &["Still without an answer: question 4."]);
+    stage.click("Next question");
+    hides(&stage, &["Next question"]);
+    assert!(!enabled(&stage, "Send answers"));
     stage
         .window
         .get_by_label_contains("Your answer: What should")
         .click();
     stage.settle();
     stage.write("Finch");
-    nth(&mut stage, "Add a note", 0);
-    stage.write("Only with a backup");
     // Something else changes meanwhile.
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| state.status.phones.clear());
     stage.settle();
-    assert!(stage.holds("Finch") && stage.holds("Only with a backup"));
+    assert!(stage.holds("Finch"));
+    stage.click("Question 1: Database, has an answer");
+    assert!(stage.holds("Only with a backup"));
+    // All have an answer now, so it can be sent from here as well.
     assert!(enabled(&stage, "Send answers"));
+    wait_until_steady(&mut stage);
     stage.click("Send answers");
     let pick = |options: &[u8], other: &str, notes: &str| Pick {
         options: options.into(),
@@ -68,7 +79,8 @@ fn every_question_needs_an_answer_and_what_was_picked_stays() {
     assert_eq!(last(&stage), Some(expected));
     shows(&stage, &["Answered Frontend: settings page"]);
     // The Human's own answer does not come back as news.
-    hides(&stage, &["Settled", "asks you 4 questions"]);
+    hides(&stage, &["Settled", "Question 1 of 4"]);
+    stage.wait_for("You answered here: ");
 }
 
 #[test]
@@ -179,7 +191,7 @@ fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     shows(
         &stage,
         &[
-            "A machine takes over",
+            "Changes and tasks",
             "laptop serves it, and desk does not",
             "open for about 8 more min",
             "This is the answer of desk only. Nothing moves until you accept it in murmur on laptop too.",
@@ -213,7 +225,7 @@ fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| state.status.role_requests.clear());
     stage.settle();
-    hides(&stage, &["A machine takes over", "Make laptop"]);
+    hides(&stage, &["Accept for", "waiting"]);
 }
 
 #[test]
@@ -222,18 +234,15 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     request.receiver_accepted = true;
     let id = request.id;
     let mut stage = listed(cards::moving(vec![request.clone()]));
-    // Home does not list it either, it only has the bar.
-    hides(&stage, &["Refuse", "1 waiting"]);
-    stage.click("Look at it");
+    hides(&stage, &["Look at it"]);
     shows(
         &stage,
         &[
+            "1 waiting",
             "Start new leads of the room",
             "laptop accepted already, so it moves at once.",
         ],
     );
-    // It is not one of the messages and questions that are counted.
-    hides(&stage, &["waiting for you", "1 question"]);
     stage.click("Refuse");
     let allow = false;
     assert_eq!(last(&stage), Some(Request::AnswerRole { id, allow }));
@@ -243,7 +252,6 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     request.receiver_accepted = false;
     request.holder = "build-box".parse().unwrap();
     let mut stage = listed(cards::moving(vec![request.clone()]));
-    stage.click("Look at it");
     shows(
         &stage,
         &["Accept it in murmur on build-box and on laptop. You cannot accept it here."],
@@ -254,8 +262,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
 
     // The main machine is gone, and this window is on its stand-in.
     request.holder_away = true;
-    let mut stage = listed(cards::moving(vec![request]));
-    stage.click("Look at it");
+    let stage = listed(cards::moving(vec![request]));
     let about = "build-box cannot be reached and stays out of it. If it comes back, it finds \
                  laptop in its place. Only you can accept this, on the page of laptop.";
     shows(&stage, &[about, "Withdraw"]);

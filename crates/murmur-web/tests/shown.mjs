@@ -43,7 +43,8 @@ const status = {
     agents: names.map((_, index) => ({ agent: at(index), roles: [index === 1 ? 'reviewer' : 'worker'], project: index < 3 ? 'SHOP' : 'WEB', counts: index !== 1 })),
   },
 };
-const items = [{ kind: 'change', change }, { kind: 'task', task: tasks[0], wish: 'finish' }].map((what) => ({ room: ROOM, room_name: 'home', what }));
+const message = { id: { author: [1], sequence: 11 }, machine: 'desk', timestamp: { millis: 5, counter: 0 }, state: 'awaiting_approval', event: { message: { from: { agent: 'api' }, to: { agent: 'web', machine: 'desk' }, machine: [1], group: null, text: 'Ready', attachments: [], reply_to: null, hops: 0 } } };
+const items = [{ kind: 'approval', item: message }, { kind: 'change', change }, { kind: 'task', task: tasks[0], wish: 'finish' }].map((what) => ({ room: ROOM, room_name: 'home', what }));
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items, more: false }),
   'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
@@ -132,9 +133,7 @@ const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';
 if (fs.existsSync(LIST)) {
   const lines = fs.readFileSync(LIST, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')).map((line) => line.split(' | '));
   assert.ok(lines.length > 40, `${lines.length} lines`);
-  // Until the window has the Inbox too, its list still has these of the former Home.
-  const former = ['Go to the map: ', 'Waiting for you', 'Agents in home', 'Open the room'];
-  assert.deepEqual(lines.filter(([screen, one]) => !(screen === 'home' && former.includes(one))).filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
+  assert.deepEqual(lines.filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
   console.log(`${lines.length} texts of the shared list are shown`);
 } else console.log('The shared list is not there yet, so only the texts of the page were looked for');
 process.exit(0);

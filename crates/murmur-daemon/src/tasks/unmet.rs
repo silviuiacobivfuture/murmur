@@ -1,5 +1,5 @@
 //! What Plane did not take, for the agent that did it. What murmur did by itself is
-//! for the lead. The Human finds theirs on Home and on the task.
+//! for the lead. The Human finds theirs in the Inbox and on the task.
 
 use murmur_core::Address;
 use murmur_engine::{Engine, Unmet};

@@ -179,7 +179,7 @@ fn a_foreign_task_waits_on_home_for_a_yes() {
     stage.settle();
     stage.click("Allow");
     stage.wait_for("Your agents may begin SHOP-21");
-    hides(&stage, &["May your agents do"]);
+    hides(&stage, &["Somebody else wrote this task"]);
     let task = "SHOP-21".to_owned();
     let text = Some(String::new());
     assert_eq!(acts(&stage), [TaskAct::Allow { task, text }]);
@@ -343,7 +343,7 @@ fn all_machines_are_updated_at_once_and_the_progress_stays_on_top() {
             .rect()
             .top()
     };
-    assert!(top("loads and checks 0.4.1") < top("Waiting for you"));
+    assert!(top("loads and checks 0.4.1") < top("From murmur"));
 }
 
 #[test]
@@ -389,7 +389,7 @@ fn everything_fits_on_a_phone() {
             );
         }
     };
-    fits(&stage, "Home");
+    fits(&stage, "Inbox");
     stage.view("Tasks");
     fits(&stage, "Tasks");
     stage.click_on("SHOP-9, ");

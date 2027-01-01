@@ -40,7 +40,7 @@ fn texts(screen: &str) -> Vec<&'static str> {
 
 fn open(stage: &mut Stage, screen: &str) {
     match screen {
-        "home" => stage.view("Home"),
+        "home" => stage.view("Inbox"),
         "room" => {
             stage.room("home");
             stage.click("What is this?");

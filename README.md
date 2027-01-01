@@ -149,7 +149,7 @@ After the computer starts, murmur asks for the password once in each terminal an
 something. See [Your password](docs/guide/login.md).
 
 A list, "Set up your room", then leads you to a room that works: your other machines, agents, a lead and
-a worker, and your first message. It is on Home in the window and on the page. In a terminal, run
+a worker, and your first message. It is in the Inbox in the window and on the page. In a terminal, run
 `murmur setup` again to continue.
 
 ## The first five minutes

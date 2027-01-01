@@ -35,6 +35,10 @@ const BESIDE: f32 = 16.0;
 pub struct Cards {
     /// What was picked and written for each question of a dialog.
     pub drafts: HashMap<EntryId, Vec<Draft>>,
+    /// Which question of a dialog is on screen.
+    pub steps: HashMap<EntryId, usize>,
+    /// When another question came, after which a second press does not send yet.
+    turned: Option<Instant>,
     /// Those that were answered here.
     answered: HashSet<EntryId>,
     /// All that were open before.
@@ -59,11 +63,22 @@ impl Cards {
     pub fn answered(&mut self, dialog: EntryId) {
         self.answered.insert(dialog);
         self.drafts.remove(&dialog);
+        self.steps.remove(&dialog);
     }
 
     /// Something vanished, so what is below is in another place now.
     pub fn moved(&mut self) {
         self.moved = Some(Instant::now());
+    }
+
+    /// Shows another question of a dialog.
+    pub fn turn(&mut self, dialog: EntryId, step: usize) {
+        self.steps.insert(dialog, step);
+        self.turned = Some(Instant::now());
+    }
+
+    pub fn has_turned(&self) -> bool {
+        self.turned.is_some_and(|turned| turned.elapsed() < SETTLE)
     }
 
     fn is_steady(&self) -> bool {
@@ -102,6 +117,7 @@ pub fn settle_elsewhere(app: &mut App, open: &HashSet<Key>) {
     for (room, talk) in &mut app.elsewhere {
         let is_open = |id: &EntryId| open.contains(&(room.clone(), Some(*id)));
         talk.cards.drafts.retain(|id, _| is_open(id));
+        talk.cards.steps.retain(|id, _| is_open(id));
         talk.cards.answered.retain(is_open);
     }
 }
@@ -144,6 +160,7 @@ pub fn settle(app: &mut App) {
     let surplus = cards.ended.len().saturating_sub(MAX_ENDED);
     cards.ended.drain(..surplus);
     cards.drafts.retain(|id, _| is_open(*id));
+    cards.steps.retain(|id, _| is_open(*id));
     cards.answered.retain(|id| is_open(*id));
     // Another one at the end moves nothing.
     if !places.starts_with(&cards.places) {
@@ -243,9 +260,19 @@ pub fn between(ui: &Ui) -> f32 {
 
 /// The same with an ordinary button. Returns whether it was pressed.
 pub fn press(ui: &mut Ui, button: Button<'_>, about: &str) -> bool {
-    pressing(ui, button, about).clicked()
+    outcome(ui, about, |ui| ui.add(button.wide())).clicked()
 }
 
+/// The same with what follows from it always below.
 pub fn pressing(ui: &mut Ui, button: Button<'_>, about: &str) -> Response {
-    outcome(ui, about, |ui| ui.add(button.wide()))
+    if theme::is_small(ui) || look::is_on(ui) {
+        return outcome(ui, about, |ui| ui.add(button.wide()));
+    }
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let response = ui.add(button);
+        following(ui, about);
+        response
+    })
+    .inner
 }

@@ -103,7 +103,7 @@ impl GuideMark {
 pub struct GuideFacts {
     /// An agent answered the Human, or wrote to another agent.
     pub talked: bool,
-    /// The Human does not want to see the list on Home.
+    /// The Human does not want to see the list in the Inbox.
     pub hidden: bool,
     #[serde(deserialize_with = "crate::facts::readable")]
     pub skipped: Vec<Step>,
@@ -161,7 +161,7 @@ pub struct Guide {
     /// All that a room needs is done.
     pub is_ready: bool,
     pub hidden: bool,
-    /// For Home, once the room works and something is left that was not skipped.
+    /// For the Inbox, once the room works and something is left that was not skipped.
     pub quiet: Option<String>,
 }
 
@@ -200,7 +200,7 @@ impl Guide {
         })
     }
 
-    /// Whether Home shows the list.
+    /// Whether the Inbox shows the list.
     pub fn is_on_home(&self) -> bool {
         !self.is_ready && !self.hidden
     }

@@ -18,7 +18,7 @@ The page of a room starts with an overview. It shows how the room is, and each l
 or leads to it:
 
 - **State.** It says if the room has a lead and a worker, and what to do if not.
-  After you create or join a room, Home shows the list "Set up your room" with all steps.
+  After you create or join a room, the Inbox shows the list "Set up your room" with all steps.
 - **Lead, Agents, Machines.** Here you choose the lead and add agents.
 - **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
   the PIN", and type your murmur password. The password itself is in Settings, "Password and
@@ -137,7 +137,7 @@ In Claude Code, type one of these:
 it into another one. Its open messages in the old room end.
 
 In the window and on the page, drag the agent to the room, or press `m`. You see first what changes.
-See [the map on Home](screens.md).
+See [the map in Rooms](screens.md).
 
 ## Invite a colleague
 

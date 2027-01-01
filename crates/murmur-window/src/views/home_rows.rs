@@ -1,6 +1,6 @@
 //! The rows of the first screen, each of which leads to a place in a room.
 
-use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
+use eframe::egui::{Align, Color32, FontId, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_core::Recipient;
 use murmur_proto::{Event, InboxItem, Waiting};
 
@@ -20,9 +20,9 @@ const LEAST: f32 = 48.0;
 /// The same for a finger.
 const LEAST_SMALL: f32 = 52.0;
 /// Above and below the contents of a row.
-const PADDING: f32 = 6.0;
-const SMALL_LINE: f32 = 16.0;
-const LINE: f32 = 18.0;
+pub const PADDING: f32 = 6.0;
+pub const SMALL_LINE: f32 = 16.0;
+pub const LINE: f32 = 18.0;
 
 /// Rows one below the other, without anything between them.
 pub fn list(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
@@ -35,7 +35,13 @@ pub fn list(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
 
 /// Returns whether it was chosen. It says why if its room cannot be shown
 /// now.
-fn row(app: &App, ui: &mut Ui, room: &str, line: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> bool {
+pub fn row(
+    app: &App,
+    ui: &mut Ui,
+    room: &str,
+    line: &Row<'_>,
+    contents: impl FnOnce(&mut Ui),
+) -> bool {
     let reason = app.cannot_go(room);
     let line = Row {
         height: line.height.max(match theme::is_small(ui) {
@@ -61,16 +67,21 @@ fn row(app: &App, ui: &mut Ui, room: &str, line: &Row<'_>, contents: impl FnOnce
 }
 
 /// Text of a few lines, and how high it is.
-fn few_lines(ui: &Ui, text: String, color: eframe::egui::Color32, width: f32) -> (LayoutJob, f32) {
-    let mut job = LayoutJob::simple(text, theme::regular(theme::SMALL), color, width);
+pub fn few_lines(
+    ui: &Ui,
+    text: String,
+    font: FontId,
+    color: Color32,
+    width: f32,
+) -> (LayoutJob, f32) {
+    let mut job = LayoutJob::simple(text, font, color, width);
     job.wrap.max_rows = 2;
     let height = ui.painter().layout_job(job.clone()).size().y;
     (job, height)
 }
 
-/// Where the Human was last. On a small window one line has to do while something
-/// waits.
-pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
+/// The last places that are still there.
+fn known(app: &App) -> Vec<Spot> {
     let is_known = |spot: &&Spot| match (&spot.who, app.is_here(&spot.room)) {
         (Some(who), true) => {
             let has_messages = app.model.sorted.thread(who).is_some();
@@ -79,7 +90,17 @@ pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
         }
         _ => app.rooms().iter().any(|room| room.id == spot.room),
     };
-    let known: Vec<_> = app.recent.iter().filter(is_known).cloned().collect();
+    app.recent.iter().filter(is_known).cloned().collect()
+}
+
+pub fn has_places(app: &App) -> bool {
+    !known(app).is_empty()
+}
+
+/// Where the Human was last. On a small window one line has to do while something
+/// waits.
+pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
+    let known = known(app);
     if known.is_empty() {
         return;
     }
@@ -164,14 +185,12 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     let named = app.named_in(&entry.room, &who);
     let title = format!("{} answered you", named.words());
     let (said, name) = (plain_line(&answer.text, 240), &entry.room_name);
-    let several = app.rooms().len() > 1;
     let p = Palette::of(ui);
     let width = ui.available_width() - theme::ICON_LIST - 10.0;
-    let (said, tall) = few_lines(ui, said, p.soft, width);
-    let below = if several { SMALL_LINE + 2.0 } else { 0.0 };
+    let (said, tall) = few_lines(ui, said, theme::regular(theme::SMALL), p.soft, width);
     let line = Row {
         id: Id::unique(("answer", key_of(entry))),
-        height: LINE + 2.0 + tall + below + 2.0 * PADDING,
+        height: LINE + tall + SMALL_LINE + 4.0 + 2.0 * PADDING,
         selected: false,
         bleed: kit::PADDING,
         name: &format!("{title}, {name}: {}", plain_line(&answer.text, 200)),
@@ -182,19 +201,17 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space(PADDING);
             kit::line(ui, LINE, |ui| {
-                kit::right(ui, |ui| {
-                    let time = item.timestamp.millis;
-                    kit::faint(ui, text::when(time, text::now()));
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let font = theme::medium(theme::BODY);
-                        kit::agent_name(ui, &named, font, "answered you");
-                    });
-                });
+                let font = theme::medium(theme::BODY);
+                kit::agent_name(ui, &named, font, "answered you");
             });
             ui.add(Label::new(said).wrap());
-            if several {
-                kit::line(ui, SMALL_LINE, |ui| home::whose(app, ui, entry));
-            }
+            kit::line(ui, SMALL_LINE, |ui| {
+                home::whose(app, ui, entry);
+                // Here it takes nothing from the name, which has little space.
+                kit::right(ui, |ui| {
+                    kit::faint(ui, text::when(item.timestamp.millis, text::now()));
+                });
+            });
         });
     })
 }

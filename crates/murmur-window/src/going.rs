@@ -25,7 +25,7 @@ impl App {
     }
 
     /// Follows the navigation. Where only one conversation fits, this leads to
-    /// the list of them; Home has the last ones.
+    /// the list of them; the Inbox has the last ones.
     pub(crate) fn go_to_tab(&mut self, view: View) {
         if view == View::Messages && !self.is_split() {
             self.talk.selected = None;

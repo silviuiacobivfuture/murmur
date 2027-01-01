@@ -1,75 +1,72 @@
-//! The questions of a dialog, with the answers that can be picked or written.
+//! The questions of a dialog, one after the other, each with its choices, a note and an
+//! answer of one's own.
 
-use eframe::egui::{Id, Label, RichText, Ui};
-use murmur_proto::{Choice, DialogReply, EntryId, Pick};
-use serde::{Deserialize, Serialize};
+mod draft;
+mod question;
+mod steps;
 
-use super::cards;
+use eframe::egui::{Context, Ui};
+use murmur_proto::{Ask, Choice, Dialog, DialogReply, EntryId, Event, Item};
+
+use self::question::{Asked, own_field, question};
+use super::{cards, dialogs};
 use crate::{
-    app::App,
-    herdr::look,
+    app::{App, View},
     icons,
-    kit::{self, Area, Button, Offer},
-    text,
-    theme::{self, Palette},
+    kit::{self, Area, Button},
+    theme,
 };
 
-/// As in murmur-proto, in letters that can take four bytes each.
-const MAX_PICK: usize = murmur_proto::MAX_PICK / 4 - 96;
+pub use self::draft::Draft;
 
-/// An answer to one question that is not sent yet.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Draft {
-    options: Vec<u8>,
-    /// Answered in one's own words, alone or besides the choices.
-    own: bool,
-    other: String,
-    noted: bool,
-    notes: String,
+/// The dialog of an item with its questions.
+fn asked(item: &Item) -> Option<(&Dialog, &[Choice])> {
+    match &item.event {
+        Event::Dialog(dialog) => match &dialog.ask {
+            Ask::Questions(questions) if !questions.is_empty() => Some((dialog, questions)),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
-impl Draft {
-    pub fn is_touched(&self) -> bool {
-        let is_written = |text: &str| !text.trim().is_empty();
-        !self.options.is_empty() || is_written(&self.other) || is_written(&self.notes)
-    }
+/// What was picked and written so far. It has to be put back.
+fn take(app: &mut App, room: &str, dialog: EntryId, count: usize) -> Vec<Draft> {
+    let cards = cards::of(app, room);
+    let mut drafts = cards.drafts.remove(&dialog).unwrap_or_default();
+    drafts.resize(count, Draft::default());
+    drafts
+}
 
-    fn is_answer(&self) -> bool {
-        match self.own {
-            true => !self.other.trim().is_empty(),
-            false => !self.options.is_empty(),
-        }
+fn put(app: &mut App, room: &str, dialog: EntryId, drafts: Vec<Draft>) {
+    if drafts.iter().any(|draft| *draft != Draft::default()) {
+        cards::of(app, room).drafts.insert(dialog, drafts);
     }
+}
 
-    fn pick(&self) -> Pick {
-        let mut options = self.options.clone();
-        options.sort_unstable();
-        let said = |given: bool, text: &str| match given {
-            true => text.trim().to_owned(),
-            false => String::new(),
-        };
-        Pick {
-            options,
-            other: said(self.own, &self.other),
-            notes: said(self.noted, &self.notes),
-        }
-    }
+/// Which question is on screen.
+fn step_of(app: &mut App, room: &str, dialog: EntryId, count: usize) -> usize {
+    let step = cards::of(app, room).steps.get(&dialog).copied();
+    step.unwrap_or(0).min(count.saturating_sub(1))
+}
 
-    fn toggle(&mut self, option: u8, several: bool) {
-        if !several {
-            (self.options, self.own) = (vec![option], false);
-        } else if self.options.contains(&option) {
-            self.options.retain(|other| *other != option);
-        } else {
-            self.options.push(option);
-        }
-    }
+/// The places of those without an answer.
+fn missing(drafts: &[Draft]) -> Vec<usize> {
+    let all = drafts.iter().enumerate();
+    let missing = all.filter(|(_, draft)| !draft.is_answer());
+    missing.map(|(index, _)| index).collect()
+}
 
-    fn toggle_own(&mut self, several: bool) {
-        self.own = !several || !self.own;
-        if !several {
-            self.options.clear();
-        }
+fn reply(drafts: &[Draft]) -> DialogReply {
+    DialogReply::Picks(drafts.iter().map(Draft::pick).collect())
+}
+
+/// Where it goes on from a question that has an answer: to the next one, or to one that
+/// was left out. Nothing if all can be sent.
+fn next(step: usize, drafts: &[Draft]) -> Option<usize> {
+    match step + 1 < drafts.len() {
+        true => Some(step + 1),
+        false => missing(drafts).first().copied(),
     }
 }
 
@@ -82,171 +79,158 @@ pub fn show(
     questions: &[Choice],
     busy: Option<&str>,
 ) -> Option<DialogReply> {
-    let mut drafts = cards::of(app, room)
-        .drafts
-        .remove(&dialog)
-        .unwrap_or_default();
-    let mut wanted = app.asked.takes_field(&(room.to_owned(), Some(dialog)));
-    drafts.resize(questions.len(), Draft::default());
     let count = questions.len();
-    for (index, (choice, draft)) in questions.iter().zip(&mut drafts).enumerate() {
-        if index > 0 {
-            ui.add_space(12.0);
-        }
-        let place = (count > 1).then(|| format!("Question {} of {count}", index + 1));
-        ui.push_id(index, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
-            question(
-                ui,
-                (room, dialog, index),
-                choice,
-                draft,
-                place,
-                busy.is_none(),
-                std::mem::take(&mut wanted),
-            );
-        });
+    let step = step_of(app, room, dialog, count);
+    let choice = questions.get(step)?;
+    let wanted = app.asked.takes_field(&(room.to_owned(), Some(dialog)));
+    let has_keys = app.view == View::Home
+        && !app.herdr.is_open
+        && app.prefs.has_letters()
+        && !theme::is_small(ui);
+    let mut drafts = take(app, room, dialog, count);
+    let mut to = None;
+    if count > 1 {
+        to = steps::steps(ui, questions, &drafts, step);
     }
-    let missing: Vec<_> = drafts
-        .iter()
-        .enumerate()
-        .filter(|(_, draft)| !draft.is_answer())
-        .map(|(index, _)| (index + 1).to_string())
-        .collect();
-    let left = match missing.len() {
-        0 => None,
-        _ if count == 1 => Some("Choose or write an answer first".to_owned()),
-        1 => Some(format!("Still without an answer: question {}", missing[0])),
-        _ => Some(format!(
-            "Still without an answer: questions {}",
-            missing.join(", ")
-        )),
+    let asked = Asked {
+        id: (room, dialog, step),
+        place: (count > 1).then(|| format!("Question {} of {count}", step + 1)),
+        enabled: busy.is_none(),
+        wanted,
+        has_keys,
     };
-    let pin = cards::needs_pin(app, room);
-    let about = left.as_ref().map_or_else(
-        || {
-            format!(
-                "The agent goes on with it at once, and the same question in its terminal \
-                 closes.{pin}"
-            )
-        },
-        |left| format!("{left}.{pin}"),
-    );
-    let send = Button::new(if count == 1 {
-        "Send answer"
-    } else {
-        "Send answers"
-    })
-    .icon(icons::PAPER_PLANE_RIGHT)
-    .primary()
-    .blocked(busy.or(left.as_deref()));
-    let sent = cards::press(ui, send, &about);
-    let reply = sent.then(|| DialogReply::Picks(drafts.iter().map(Draft::pick).collect()));
-    if drafts.iter().any(|draft| *draft != Draft::default()) {
-        cards::of(app, room).drafts.insert(dialog, drafts);
+    let is_entered = ui
+        .push_id(step, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            question(ui, asked, choice, &mut drafts[step])
+        })
+        .inner;
+    let (by, mut is_sent) = foot(app, ui, room, step, &drafts, busy);
+    to = to.or(by);
+    if is_entered && drafts[step].is_answer() {
+        to = next(step, &drafts);
+        is_sent = to.is_none();
+    }
+    let is_ready = busy.is_none() && missing(&drafts).is_empty();
+    let reply = (is_sent && is_ready && !cards::of(app, room).has_turned()).then(|| reply(&drafts));
+    put(app, room, dialog, drafts);
+    if let Some(to) = to {
+        cards::of(app, room).turn(dialog, to);
+        if is_entered {
+            // The keys go on there.
+            let card = crate::keys::card_id(&(room.to_owned(), Some(dialog)));
+            kit::marks::mark(ui.ctx(), card);
+        }
+        ui.ctx().request_repaint();
     }
     reply
 }
 
-/// `place` counts the question, if there are several. `wanted` gives its first
-/// part the focus.
-#[allow(clippy::too_many_arguments)]
-fn question(
+/// The way to the other questions, and to the end. Returns where it leads, and whether
+/// the answers are to be sent.
+fn foot(
+    app: &App,
     ui: &mut Ui,
-    id: (&str, EntryId, usize),
-    choice: &Choice,
-    draft: &mut Draft,
-    place: Option<String>,
-    enabled: bool,
-    mut wanted: bool,
-) {
-    let p = Palette::of(ui);
-    let has_options = !choice.options.is_empty();
-    let how = match choice.several {
-        true => "choose one or more",
-        false => "choose one",
+    room: &str,
+    step: usize,
+    drafts: &[Draft],
+    busy: Option<&str>,
+) -> (Option<usize>, bool) {
+    let (mut to, mut is_sent) = (None, false);
+    let count = drafts.len();
+    let missing = missing(drafts);
+    let numbers: Vec<_> = missing.iter().map(|one| (one + 1).to_string()).collect();
+    let left = match numbers.as_slice() {
+        [] => None,
+        _ if count == 1 => Some("Choose or write an answer first".to_owned()),
+        [one] => Some(format!("Still without an answer: question {one}")),
+        all => Some(format!(
+            "Still without an answer: questions {}",
+            all.join(", ")
+        )),
     };
-    let topic = Some(text::one_line(&choice.header, 60)).filter(|topic| !topic.is_empty());
-    let facts = [place, topic, has_options.then(|| how.into())];
-    kit::details(
-        ui,
-        facts.into_iter().flatten().collect::<Vec<_>>().join(" · "),
-    );
-    let asked = RichText::new(text::clean(&choice.text)).font(theme::medium(theme::BODY));
-    ui.add(
-        Label::new(look::lined(asked.color(p.text)))
-            .wrap()
-            .selectable(true),
-    );
-    let mut offer = |ui: &mut Ui, chosen, label: &str, about: &str| {
-        let several = choice.several;
-        let offer = Offer {
-            several,
-            chosen,
-            enabled,
-            label,
-            about,
+    let is_last = step + 1 == count;
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        kit::controls(ui, |ui| {
+            if step > 0 && ui.add(Button::new("Back").blocked(busy)).clicked() {
+                to = Some(step - 1);
+            }
+            if !is_last {
+                let next = Button::new("Next question").blocked(busy);
+                let next = if left.is_some() { next.primary() } else { next };
+                if ui.add(next).clicked() {
+                    to = Some(step + 1);
+                }
+            }
+            if is_last || left.is_none() {
+                let word = if count == 1 {
+                    "Send answer"
+                } else {
+                    "Send answers"
+                };
+                let send = Button::new(word).icon(icons::PAPER_PLANE_RIGHT).primary();
+                is_sent = ui.add(send.blocked(busy.or(left.as_deref()))).clicked();
+            }
+        });
+        let pin = cards::needs_pin(app, room);
+        let about = match &left {
+            Some(left) => format!("{left}."),
+            None => "Claude goes on with it at once, and the same question in its terminal closes."
+                .into(),
         };
-        let response = offer.show(ui);
-        if std::mem::take(&mut wanted) {
-            response.request_focus();
-        }
-        response.clicked()
-    };
-    for (option, index) in choice.options.iter().zip(0u8..) {
-        let [label, about] = [&option.label, &option.description].map(|text| flat(text));
-        if offer(ui, draft.options.contains(&index), &label, &about) {
-            draft.toggle(index, choice.several);
-        }
-    }
-    let own = Id::unique(("own answer", id));
-    if has_options && offer(ui, draft.own, "Another answer", "In your own words.") {
-        draft.toggle_own(choice.several);
-        if draft.own {
-            Area::focus(ui, own);
-        }
-    }
-    let about = text::one_line(&choice.text, 80);
-    let area = |ui: &mut Ui, id, hint: &str, written: &mut String| {
-        let name = format!("{hint}: {about}");
-        let (name, limit) = (name.as_str(), MAX_PICK);
-        Area {
-            id,
-            hint,
-            name,
-            enabled,
-            limit,
-        }
-        .show(ui, written);
-    };
-    if !has_options && wanted {
-        Area::focus(ui, own);
-    }
-    if draft.own || !has_options {
-        area(ui, own, "Your answer", &mut draft.other);
-        draft.own = has_options || !draft.other.is_empty();
-    }
-    let note = Id::unique(("note", id));
-    if !draft.noted {
-        let add = Button::new("Add a note").icon(icons::PLUS);
-        let blocked = (!enabled).then_some("It cannot be changed now");
-        if !ui.add(add.small().blocked(blocked)).clicked() {
-            return;
-        }
-        draft.noted = true;
-        Area::focus(ui, note);
-    }
-    kit::faint(ui, "Your note about this question");
-    area(
-        ui,
-        note,
-        "A note for the agent (optional)",
-        &mut draft.notes,
-    );
+        kit::details(ui, format!("{about}{pin}"));
+    });
+    (to, is_sent)
 }
 
-/// Safe to show, on as many lines as it needs and no more.
-fn flat(text: &str) -> String {
-    let words = text::clean(text);
-    words.split_whitespace().collect::<Vec<_>>().join(" ")
+/// A number chooses in the question on screen.
+pub fn choose(app: &mut App, ctx: &Context, room: &str, item: &Item, number: usize) {
+    let Some((_, questions)) = asked(item) else {
+        return;
+    };
+    if dialogs::busy(app, room, item.id).is_some() {
+        return;
+    }
+    let step = step_of(app, room, item.id, questions.len());
+    let Choice {
+        options, several, ..
+    } = &questions[step];
+    let mut drafts = take(app, room, item.id, questions.len());
+    let draft = &mut drafts[step];
+    if let Some(index) = number.checked_sub(1).filter(|index| *index < options.len()) {
+        draft.toggle(u8::try_from(index).unwrap_or(u8::MAX), *several);
+    } else if number == options.len() + 1 && !options.is_empty() {
+        draft.own = true;
+        if !several {
+            draft.options.clear();
+        }
+        Area::focus_in(ctx, own_field((room, item.id, step)));
+    }
+    put(app, room, item.id, drafts);
+}
+
+/// Enter goes on once the question on screen has an answer. Returns whether it has one.
+pub fn go_on(app: &mut App, room: &str, item: &Item) -> bool {
+    let Some((dialog, questions)) = asked(item) else {
+        return false;
+    };
+    let step = step_of(app, room, item.id, questions.len());
+    let drafts = take(app, room, item.id, questions.len());
+    let has_answer = drafts[step].is_answer();
+    let (to, all) = (next(step, &drafts), reply(&drafts));
+    put(app, room, item.id, drafts);
+    if !has_answer {
+        return false;
+    }
+    match to {
+        Some(to) => cards::of(app, room).turn(item.id, to),
+        None => {
+            let is_busy = dialogs::busy(app, room, item.id).is_some();
+            if !is_busy && !cards::of(app, room).has_turned() {
+                dialogs::send(app, room, item, dialog, all);
+            }
+        }
+    }
+    true
 }

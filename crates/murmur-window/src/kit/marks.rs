@@ -1,7 +1,7 @@
 //! What the keys go through: the rows, cards and messages of a list, as they
 //! were drawn. The one with the focus is marked.
 
-use eframe::egui::{Context, FocusDirection, Id, Rect, Ui};
+use eframe::egui::{Context, FocusDirection, Id, Rect, Ui, vec2};
 
 /// Where something is. The arrows stay in one of them.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -23,6 +23,15 @@ pub struct Mark {
     /// What of it can be seen.
     pub seen: Rect,
     selected: bool,
+}
+
+impl Mark {
+    /// Whether something is inside. A button of words alone hangs out at the left and at the
+    /// right, so that its words stand below the others.
+    fn holds(&self, inside: Rect) -> bool {
+        let hangs = vec2(super::button::HANGS, 0.0);
+        self.rect.expand2(hangs).contains_rect(inside)
+    }
 }
 
 #[derive(Clone, Default)]
@@ -115,7 +124,7 @@ pub fn is_drawn(ctx: &Context, id: Id) -> bool {
 pub fn around(ctx: &Context, inside: Rect) -> Option<Mark> {
     with(ctx, |marks| {
         let mut all = marks.all.iter();
-        all.find(|mark| mark.rect.contains_rect(inside)).copied()
+        all.find(|mark| mark.holds(inside)).copied()
     })
 }
 
@@ -146,9 +155,8 @@ pub fn step(ctx: &Context, by: isize) -> bool {
     let next = with(ctx, |marks| {
         let all: Vec<_> = marks.all.iter().filter(|m| m.place == place).collect();
         let last = all.len().checked_sub(1)?;
-        let is_here = |mark: &&Mark| {
-            here.is_some_and(|(id, rect)| mark.id == id || mark.rect.contains_rect(rect))
-        };
+        let is_here =
+            |mark: &&Mark| here.is_some_and(|(id, rect)| mark.id == id || mark.holds(rect));
         let next = match (all.iter().position(is_here), marks.last) {
             (Some(now), _) => now.saturating_add_signed(by),
             // It is read from the end.

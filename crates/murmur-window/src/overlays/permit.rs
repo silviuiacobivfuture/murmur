@@ -279,6 +279,7 @@ impl Permit {
                     enabled: self.left.is_empty(),
                     label: label(part),
                     about: &about,
+                    key: None,
                 };
                 if offer.show(ui).clicked() {
                     match self.parts.contains(&part) {

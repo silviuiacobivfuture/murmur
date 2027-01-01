@@ -3,7 +3,7 @@
 use super::{
     Binding, Does,
     Group::{self, Everywhere, Here, Writing},
-    Run, acts, answer, marks,
+    Run, acts, answer,
 };
 use crate::{
     actions::ACTIONS,
@@ -104,11 +104,11 @@ pub fn all() -> impl Iterator<Item = Binding> {
 }
 
 const FIRST: &[Binding] = &[
-    key(Here, "j down", "Next in the list", always, |_, ctx| {
-        marks::step(ctx, 1)
+    key(Here, "j down", "Next in the list", always, |app, ctx| {
+        answer::step(app, ctx, 1)
     }),
-    key(Here, "k up", "The one before", always, |_, ctx| {
-        marks::step(ctx, -1)
+    key(Here, "k up", "The one before", always, |app, ctx| {
+        answer::step(app, ctx, -1)
     }),
     told(Here, "enter", "Open what is marked", |app| {
         app.view != View::Home || app.inbox.open().is_empty()
@@ -137,6 +137,9 @@ const FIRST: &[Binding] = &[
         asks_permission,
         |app, ctx| answer::marked(app, ctx, false),
     ),
+    told(Here, "1–9", "At a question of Claude: choose", |app| {
+        blocks(app, &[Kind::Choice])
+    }),
     key(
         Here,
         "enter",

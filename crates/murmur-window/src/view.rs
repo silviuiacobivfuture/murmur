@@ -8,6 +8,7 @@ use crate::icons;
 /// still have.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum View {
+    /// What waits for the Human, which is called the Inbox.
     #[default]
     #[serde(alias = "Approvals")]
     Home,
@@ -32,7 +33,7 @@ pub enum View {
     Task,
     /// Where they are kept, reached through the settings.
     Plane,
-    /// What is left to do until the room works, reached through Home and the settings.
+    /// What is left to do until the room works, reached through the Inbox and the settings.
     Guide,
     /// Search over everything, and what was decided. Reached through the actions.
     Search,
@@ -81,7 +82,7 @@ impl View {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Home => "Home",
+            Self::Home => "Inbox",
             Self::Agents => "Agents",
             Self::Messages => "Chats",
             Self::Clipboard => "Clipboard",
@@ -104,7 +105,7 @@ impl View {
     /// What it was called before. Whoever types that still finds it.
     fn former(self) -> &'static str {
         match self {
-            Self::Home => "approvals",
+            Self::Home => "home approvals",
             Self::Agents => "overview",
             Self::Messages => "messages conversations",
             _ => "",
@@ -140,7 +141,7 @@ impl View {
 
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Home => icons::HOUSE,
+            Self::Home => icons::TRAY,
             Self::Agents => icons::ROBOT,
             Self::Messages => icons::CHAT_TEXT,
             Self::Clipboard => icons::CLIPBOARD_TEXT,

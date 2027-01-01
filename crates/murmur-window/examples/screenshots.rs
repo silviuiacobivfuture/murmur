@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | given | guide | herdr | home | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | given | guide | herdr | home | inbox | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -21,6 +21,8 @@ mod guide;
 mod herdr;
 #[path = "shots/home.rs"]
 mod home;
+#[path = "shots/inbox.rs"]
+mod inbox;
 #[path = "shots/machines.rs"]
 mod machines;
 #[path = "shots/managing.rs"]
@@ -69,7 +71,7 @@ const VIEWS: [(&str, &str); 6] = [
     ("conversations", "Chats"),
     ("clipboard", "Clipboard"),
     ("transfers", "Transfers"),
-    ("approvals", "Home"),
+    ("approvals", "Inbox"),
     ("settings", "Settings"),
 ];
 
@@ -106,6 +108,7 @@ fn main() {
         Some("guide") => return guide::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("inbox") => return inbox::all(&shots),
         Some("machines") => return machines::all(&shots),
         Some("managing") => return managing::all(&shots),
         Some("map") => return map::all(&shots),
@@ -309,7 +312,7 @@ fn states(shots: &Shots) {
         ("Chats", "33-empty-conversations"),
         ("Clipboard", "34-empty-clipboard"),
         ("Transfers", "35-empty-transfers"),
-        ("Home", "37-empty-approvals"),
+        ("Inbox", "37-empty-approvals"),
     ] {
         stage.view(key);
         shots.save(&mut stage, name);
@@ -373,7 +376,7 @@ fn light(shots: &Shots) {
     for (key, name) in [
         ("Agents", "60-light-overview"),
         ("Chats", "61-light-conversations"),
-        ("Home", "62-light-approvals"),
+        ("Inbox", "62-light-approvals"),
         ("Settings", "63-light-settings"),
     ] {
         stage.view(key);

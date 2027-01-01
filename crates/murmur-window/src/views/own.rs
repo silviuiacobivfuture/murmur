@@ -114,7 +114,7 @@ fn changes(app: &mut App, ui: &mut Ui, info: &LoginInfo, blocked: Option<&str>) 
     }
 }
 
-/// What the Human should know without asking, as a title and what to do. Home leads here
+/// What the Human should know without asking, as a title and what to do. the Inbox leads here
 /// for each.
 pub fn problems(status: &Status) -> Vec<(String, String)> {
     let Some(info) = own::login(Some(status)) else {

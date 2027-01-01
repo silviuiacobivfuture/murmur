@@ -9,9 +9,9 @@ use murmur_proto::{InboxItem, Waiting};
 use crate::{
     app::{App, View},
     inbox::{self, Kind, key_of},
-    kit::marks,
-    threads,
-    views::{cards, waiting},
+    kit::{self, marks},
+    theme, threads,
+    views::{cards, choices, home, waiting},
 };
 
 /// For this long after a card was marked for the Human no key answers.
@@ -26,9 +26,15 @@ pub fn card_id(key: &inbox::Key) -> Id {
 /// What the marked card is about, and how much of it can be seen.
 pub fn marked_entry(app: &App, ctx: &Context) -> Option<(InboxItem, f32)> {
     let mark = marks::marked(ctx)?;
-    let open = app.inbox.open();
-    let entry = open.iter().find(|one| card_id(&key_of(one)) == mark.id)?;
-    Some((entry.clone(), mark.seen.height()))
+    let mut all = home::all(app).into_iter();
+    let entry = all.find(|one| card_id(&key_of(one)) == mark.id)?;
+    Some((entry, mark.seen.height()))
+}
+
+/// Whether nothing has just moved, and enough of the card can be seen.
+fn is_quiet(app: &App, seen: f32) -> bool {
+    let rests = |marked: Instant| marked.elapsed() < SETTLE;
+    cards::is_steady(app) && !app.asked.marked.is_some_and(rests) && seen >= SEEN
 }
 
 /// Answers a message. For a command it goes to the button instead, so that one
@@ -37,8 +43,7 @@ pub fn marked(app: &mut App, ctx: &Context, allow: bool) -> bool {
     let Some((entry, seen)) = marked_entry(app, ctx) else {
         return mark_first(app, ctx, Kind::Approval) || mark_first(app, ctx, Kind::Permission);
     };
-    let rests = |marked: Instant| marked.elapsed() < SETTLE;
-    if !cards::is_steady(app) || app.asked.marked.is_some_and(rests) || seen < SEEN {
+    if !is_quiet(app, seen) {
         return true;
     }
     let key = key_of(&entry);
@@ -59,31 +64,70 @@ pub fn marked(app: &mut App, ctx: &Context, allow: bool) -> bool {
 
 /// Marks the first card of a kind, without answering anything.
 fn mark_first(app: &mut App, ctx: &Context, kind: Kind) -> bool {
-    let open = app.inbox.open();
-    let first = open.iter().find(|entry| inbox::kind(entry) == kind);
+    let all = home::all(app);
+    let first = all.iter().find(|entry| inbox::kind(entry) == kind);
     let id = first.map(|entry| card_id(&key_of(entry)));
     let Some(id) = id.filter(|id| marks::is_drawn(ctx, *id)) else {
         return false;
     };
-    app.asked.marked = Some(Instant::now());
+    app.asked.rest();
     marks::mark(ctx, id);
     true
 }
 
-/// Goes to the first of what waits.
-pub fn open(app: &mut App, ctx: &Context) -> bool {
+/// Goes to one of those that wait, and marks it.
+pub fn open_card(app: &mut App, card: Option<inbox::Key>) {
     app.go(View::Home);
-    app.asked.marked = Some(Instant::now());
-    if let Some(first) = app.inbox.open().first() {
-        marks::mark(ctx, card_id(&key_of(first)));
+    app.asked.rest();
+    app.home.show(card);
+}
+
+/// Goes to the next one. Where one card fills the window, it turns that.
+pub fn step(app: &mut App, ctx: &Context, by: isize) -> bool {
+    let is_one = app.view == View::Home && !app.herdr.is_open && theme::small(ctx);
+    is_one && home::step(app, ctx, by) || marks::step(ctx, by)
+}
+
+/// The marked card, if it has questions of Claude, and whether a key may act on it now.
+fn marked_questions(app: &App, ctx: &Context) -> Option<(InboxItem, bool)> {
+    if app.view != View::Home || app.herdr.is_open {
+        return None;
+    }
+    let (entry, seen) = marked_entry(app, ctx)?;
+    let is_quiet = is_quiet(app, seen);
+    (inbox::kind(&entry) == Kind::Choice).then_some((entry, is_quiet))
+}
+
+/// A number chooses in the marked card. Returns whether there is one.
+pub fn choose(app: &mut App, ctx: &Context, number: usize) -> bool {
+    let Some((entry, is_quiet)) = marked_questions(app, ctx) else {
+        return false;
+    };
+    if is_quiet && let Waiting::Dialog { item } = &entry.what {
+        choices::choose(app, ctx, &entry.room, item, number);
     }
     true
 }
 
-/// Goes to what can be written or chosen in the marked card.
+/// Goes on with the questions of Claude, or goes to what can be written or chosen in the
+/// marked card.
 pub fn write(app: &mut App, ctx: &Context) -> bool {
-    let key = marked_entry(app, ctx).map(|(entry, _)| key_of(&entry));
+    let Some((entry, _)) = marked_entry(app, ctx) else {
+        return false;
+    };
+    let key = key_of(&entry);
+    let id = card_id(&key);
     // On a button inside, Enter presses that.
-    app.asked.field = key.filter(|key| marks::is_itself(ctx, card_id(key)));
-    app.asked.field.is_some()
+    let is_itself = marks::is_itself(ctx, id);
+    if (is_itself || kit::is_on_offer(ctx))
+        && let Some((_, is_quiet)) = marked_questions(app, ctx)
+        && let Waiting::Dialog { item } = &entry.what
+        && (!is_quiet || choices::go_on(app, &entry.room, item))
+    {
+        // What had the focus is gone with its question.
+        marks::mark(ctx, id);
+        return true;
+    }
+    app.asked.field = is_itself.then_some(key);
+    is_itself
 }

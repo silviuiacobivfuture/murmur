@@ -1,4 +1,4 @@
-/* The live map on Home, the list of what a move changes, and the places while an agent is
+/* The live map in Rooms, the list of what a move changes, and the places while an agent is
    dragged. Every state has its own mark, so that it can be read without colour. */
 
 .home-read { max-width: 860px; }

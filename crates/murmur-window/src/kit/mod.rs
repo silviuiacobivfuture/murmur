@@ -53,7 +53,7 @@ pub use field::{Field, lines_field};
 pub use foot::{above_foot, foot};
 pub use holds::{held, several};
 pub use menu::{Select, choice, menu};
-pub use offer::{Area, Offer, check, check_named};
+pub use offer::{Area, Offer, check, check_named, is_entered, is_on_offer};
 pub use refused::Refused;
 pub use row::{PADDING, Row, leads, row, row_of_many};
 pub use sections::{Part, go_to, sections};

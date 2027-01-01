@@ -125,6 +125,7 @@ fn ask(app: &mut App, ui: &mut Ui, is_first: bool) {
         },
         name: label,
         enabled: true,
+        goes_on: false,
         limit: MAX_HELP_WISH,
     }
     .show(ui, &mut help.wish);

@@ -98,6 +98,11 @@ pub enum Questions {
         /// one choice. Leave it out to read standard input, or to choose on the
         /// terminal what Claude asks itself
         answers: Vec<String>,
+        /// Adds a note for the agent to an answer to Claude. If Claude asks
+        /// several questions, begin with the number of one, such as
+        /// "2=only on weekdays". Can be given once for each question
+        #[arg(long = "note", value_name = "TEXT")]
+        notes: Vec<String>,
     },
 }
 

@@ -84,7 +84,7 @@ fn main() {
         stage.settle();
     }
     let views = [
-        "Home",
+        "Inbox",
         "Agents",
         "Conversation",
         "Work",
@@ -96,14 +96,18 @@ fn main() {
     ];
     for view in views.into_iter().filter(|view| view.contains(&wanted)) {
         let first = (0..9).map(|_| {
-            stage.ctrl(if view == "Home" { Key::Num2 } else { Key::Num1 });
+            stage.ctrl(if view == "Inbox" {
+                Key::Num2
+            } else {
+                Key::Num1
+            });
             let app = stage.window.state_mut().as_mut().unwrap();
             match view {
                 "Work" => app.open_work(TALK.parse().unwrap()),
                 "Conversation" => stage
                     .window
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num4),
-                "Home" => stage
+                "Inbox" => stage
                     .window
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num1),
                 "Agents" => stage

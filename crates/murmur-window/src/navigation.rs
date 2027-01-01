@@ -139,7 +139,7 @@ pub struct Count {
 impl Count {
     pub fn of(app: &App, view: View) -> Self {
         let (number, what, urgent) = match view {
-            View::Home => match app.inbox.open().len() {
+            View::Home => match app.inbox.open().len() + views::takeovers::entries(app).len() {
                 0 => (app.inbox.new_answers().len(), "new", false),
                 waiting => (waiting, "waiting", true),
             },

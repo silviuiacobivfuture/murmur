@@ -1,6 +1,6 @@
 use eframe::egui::{
-    self, Color32, CornerRadius, Frame, Id, Margin, Rect, Response, RichText, Role, Sense, Stroke,
-    StrokeKind, TextEdit, Ui, Vec2, WidgetInfo,
+    self, Color32, CornerRadius, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, Rect,
+    Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo,
 };
 
 use crate::{
@@ -10,6 +10,8 @@ use crate::{
 
 /// How wide a mark is.
 const MARK: f32 = 16.0;
+/// How far its surface goes beyond the text above and below it.
+const BLEED: f32 = 8.0;
 
 /// One answer to pick, with what it means below. All of it can be pressed.
 pub struct Offer<'a> {
@@ -19,16 +21,29 @@ pub struct Offer<'a> {
     pub enabled: bool,
     pub label: &'a str,
     pub about: &'a str,
+    /// The key that chooses it, as a reminder at the right.
+    pub key: Option<&'a str>,
+}
+
+fn focused() -> Id {
+    Id::unique("offer with the focus")
+}
+
+/// Whether an answer to pick has the focus.
+pub fn is_on_offer(ctx: &egui::Context) -> bool {
+    let offer = ctx.data(|data| data.get_temp::<Id>(focused()));
+    offer.is_some() && offer == ctx.memory(|memory| memory.focused())
 }
 
 impl Offer<'_> {
     pub fn show(self, ui: &mut Ui) -> Response {
         let p = Palette::of(ui);
         let width = ui.available_width();
-        let (left, padding) = (12.0 + MARK + 10.0, 10.0);
+        let (left, padding) = (MARK + 10.0, 10.0);
         let color = if self.enabled { p.text } else { p.faint };
         let painter = ui.painter();
-        let space = width - left - 12.0;
+        let end = if self.key.is_some() { 30.0 } else { 0.0 };
+        let space = width - left - end;
         let label = painter.layout(self.label.into(), theme::medium(theme::BODY), color, space);
         let soft = if self.enabled { p.soft } else { p.faint };
         let about = (!self.about.is_empty())
@@ -61,18 +76,24 @@ impl Offer<'_> {
             }),
         };
         let painter = ui.painter();
-        painter.rect_filled(rect, CornerRadius::same(RADIUS), fill);
+        let surface = rect.expand2(Vec2::new(BLEED, 0.0));
+        painter.rect_filled(surface, CornerRadius::same(RADIUS), fill);
         let top = rect.top() + (height - text.max(MARK)) / 2.0;
-        self.mark(
-            ui,
-            rect.left_top() + Vec2::new(12.0, top - rect.top() + 1.0),
-        );
-        let below = top + label.size().y;
+        self.mark(ui, egui::pos2(rect.left(), top + 1.0));
+        let label_height = label.size().y;
+        let below = top + label_height;
         painter.galley(egui::pos2(rect.left() + left, top), label, color);
         if let Some(about) = about {
             painter.galley(egui::pos2(rect.left() + left, below), about, soft);
         }
-        super::focus_ring(ui, &response, RADIUS);
+        if let Some(key) = self.key {
+            let at = egui::pos2(rect.right() - 20.0, top + label_height / 2.0);
+            super::key_word(ui, at, key, p.faint);
+        }
+        if response.has_focus() {
+            ui.data_mut(|data| data.insert_temp(focused(), response.id));
+        }
+        super::focus_ring(ui, &response.clone().with_new_rect(surface), RADIUS);
         response
     }
 
@@ -124,18 +145,37 @@ pub struct Area<'a> {
     pub enabled: bool,
     /// The longest text, in characters.
     pub limit: usize,
+    /// Whether Enter goes on, and only Shift+Enter makes a new line.
+    pub goes_on: bool,
+}
+
+/// Whether Enter was pressed in a field that `goes_on`.
+pub fn is_entered(ui: &Ui, response: &Response) -> bool {
+    let is_it = |input: &egui::InputState| {
+        input.key_pressed(Key::Enter) && !input.modifiers.shift && !input.modifiers.command
+    };
+    response.has_focus() && ui.input(is_it)
 }
 
 impl Area<'_> {
     /// Gives it the focus when it is shown next. A click on something else, such
     /// as the button that opens it, would take the focus away again.
     pub fn focus(ui: &Ui, id: Id) {
-        ui.data_mut(|data| data.insert_temp(Id::unique("focus area"), id));
+        Self::focus_in(ui.ctx(), id);
+    }
+
+    /// The same where nothing is drawn.
+    pub fn focus_in(ctx: &egui::Context, id: Id) {
+        ctx.data_mut(|data| data.insert_temp(Id::unique("focus area"), id));
     }
 
     pub fn show(self, ui: &mut Ui, text: &mut String) -> Response {
         let focused = ui.memory(|memory| memory.has_focus(self.id));
         let faint = Palette::of(ui).faint;
+        let line = match self.goes_on {
+            true => Modifiers::SHIFT,
+            false => Modifiers::NONE,
+        };
         super::entry(ui, focused)
             .inner_margin(Margin::symmetric(12, 8))
             .show(ui, |ui| {
@@ -147,6 +187,7 @@ impl Area<'_> {
                     .font(theme::regular(theme::written(ui)))
                     .desired_width(f32::INFINITY)
                     .desired_rows(2)
+                    .return_key(KeyboardShortcut::new(line, Key::Enter))
                     .char_limit(self.limit)
                     .interactive(self.enabled);
                 let response = ui.add(edit);

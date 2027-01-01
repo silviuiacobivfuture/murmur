@@ -121,7 +121,7 @@ fn versions(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
     shots.save(&mut stage, &format!("versions-{end}"));
     stage.view("Agents");
     shots.save(&mut stage, &format!("versionsbar-{end}"));
-    stage.view("Home");
+    stage.view("Inbox");
     stage.click("Update all to 0.4.1");
     shots.save(&mut stage, &format!("versionsrun-{end}"));
     let mut stage = start(&["versions", "versions-failed"]);

@@ -13,7 +13,7 @@ pub(crate) const INK_HOVERED: f32 = 0.88;
 pub(crate) const INK_PRESSED: f32 = 0.76;
 /// Beside a word. It hangs over the edge by that, so that the word begins where
 /// the text above it does.
-const HANGS: f32 = 8.0;
+pub(super) const HANGS: f32 = 8.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Look {

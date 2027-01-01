@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_proto::{RoomBrief, RoomInfo, Status};
 
-use super::{home, room_page};
+use super::{home, map, room_page};
 use crate::{
     app::App,
     icons,
@@ -25,35 +25,46 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let small = theme::is_narrow(ui.ctx());
     super::header(app, ui, "Rooms", "", |app, ui| edit_buttons(app, ui, small));
     let mut opened = None;
-    kit::column(ui, "rooms", theme::WIDEST, |ui| {
-        ui.spacing_mut().item_spacing.y = 12.0;
-        // The status names no room if there is only one.
-        let mut rooms = status.rooms.clone();
-        if rooms.is_empty() {
-            rooms.extend(room_of(&status));
-        }
-        for room in &rooms {
-            if card(app, ui, room, rooms.len() > 1) {
-                opened = Some(room.id.clone());
-            }
-        }
-        kit::note(
-            ui,
-            "Most people need one room. Make another one to keep work apart, or to work with a \
-             colleague.",
-        );
-        if rooms.len() > 1 {
-            let words = match small {
-                true => "To move an agent, hold it for a moment and drag it to another room.",
-                false => "To move an agent, drag it to another room, or press M.",
-            };
-            kit::note(ui, words);
-        }
-        ui.add_space(home::AFTER);
+    kit::column(ui, "rooms", f32::INFINITY, |ui| {
+        let width = ui.available_width().min(theme::WIDEST);
+        home::column(ui, width, |ui| {
+            list(app, ui, &status, &mut opened);
+        });
+        // It has the whole width.
+        ui.spacing_mut().item_spacing.y = 8.0;
+        map::show(app, ui);
     });
     if let Some(room) = opened {
         app.open_room(ui.ctx(), &room);
     }
+}
+
+fn list(app: &mut App, ui: &mut Ui, status: &Status, opened: &mut Option<String>) {
+    let small = theme::is_narrow(ui.ctx());
+    ui.spacing_mut().item_spacing.y = 12.0;
+    // The status names no room if there is only one.
+    let mut rooms = status.rooms.clone();
+    if rooms.is_empty() {
+        rooms.extend(room_of(status));
+    }
+    for room in &rooms {
+        if card(app, ui, room, rooms.len() > 1) {
+            *opened = Some(room.id.clone());
+        }
+    }
+    kit::note(
+        ui,
+        "Most people need one room. Make another one to keep work apart, or to work with a \
+             colleague.",
+    );
+    if rooms.len() > 1 {
+        let words = match small {
+            true => "To move an agent, hold it for a moment and drag it to another room.",
+            false => "To move an agent, drag it to another room, or press M.",
+        };
+        kit::note(ui, words);
+    }
+    ui.add_space(6.0 * home::AFTER);
 }
 
 /// From the right end.
@@ -257,7 +268,7 @@ fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
                     ui.add(Label::new(line));
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.set_min_height(badges);
+                    ui.set_min_height(badges.min(24.0));
                     for (glyph, word, tone) in &states {
                         kit::badge(ui, glyph, word, *tone);
                     }

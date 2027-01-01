@@ -2,11 +2,13 @@
 //! and how much there is in all. Everything about it is where the line leads.
 
 use eframe::egui::{Align, Id, Layout, Ui};
-use murmur_proto::{Ask, EntryId, Event, InboxItem, Waiting};
+use murmur_proto::{Ask, Event, InboxItem, Waiting};
 
 use crate::{
     app::{App, View},
-    icons, keys,
+    icons,
+    inbox::{self, key_of},
+    keys,
     kit::{self, Row},
     model::Connection,
     overlays::{Overlay, problem::Problem},
@@ -21,8 +23,7 @@ use crate::{
 enum Leads {
     Offline,
     Problem,
-    Takeover(EntryId),
-    Waiting,
+    Waiting(inbox::Key),
     Machines,
 }
 
@@ -54,19 +55,26 @@ fn things(app: &App) -> Vec<Thing> {
         let title = problem.title.clone();
         add(icons::WARNING_CIRCLE, Tone::Bad, title, Leads::Problem);
     }
-    for (id, title) in takeovers::open(app) {
-        let glyph = icons::ARROWS_LEFT_RIGHT;
-        add(glyph, Tone::Warn, title, Leads::Takeover(id));
-    }
-    // Home lists it, and the panes of herdr show it.
-    if app.view != View::Home && !app.herdr.is_open {
+    // The Inbox has the cards. The panes of herdr show what its agents wait for.
+    if app.view != View::Home || app.herdr.is_open {
+        let takeovers = takeovers::entries(app);
         let open = app.inbox.open();
-        for entry in open.iter().filter(|entry| is_open(app, entry)) {
+        let open = open.iter().filter(|_| !app.herdr.is_open);
+        for entry in takeovers
+            .iter()
+            .chain(open)
+            .filter(|entry| is_open(app, entry))
+        {
             let mut text = title(app, entry);
             if app.rooms().len() > 1 {
                 text = format!("{text} · {}", entry.room_name);
             }
-            add(glyph(entry), Tone::Warn, text, Leads::Waiting);
+            add(
+                glyph(entry),
+                Tone::Warn,
+                text,
+                Leads::Waiting(key_of(entry)),
+            );
         }
     }
     if let Some(text) = app.model.status.as_deref().and_then(roles::stand_in) {
@@ -116,13 +124,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if !kit::tip(response, &first.text).clicked() {
         return;
     }
-    match first.leads {
+    match &first.leads {
         Leads::Offline => app.overlay = Some(Overlay::Problem(Problem::Offline)),
         Leads::Problem => app.overlay = Some(Overlay::Problem(Problem::Shown)),
-        Leads::Takeover(id) => app.overlay = Some(Overlay::Takeover(id)),
-        Leads::Waiting => {
-            keys::open_waiting(app, ui.ctx());
+        // There is no Inbox there.
+        Leads::Waiting((_, Some(id))) if app.herdr.is_open => {
+            app.overlay = Some(Overlay::Takeover(*id));
         }
+        Leads::Waiting(key) => keys::open_card(app, Some(key.clone())),
         Leads::Machines => app.open_section(ui.ctx(), "people"),
     }
 }
@@ -137,6 +146,7 @@ fn is_open(app: &App, entry: &InboxItem) -> bool {
 fn glyph(entry: &InboxItem) -> &'static str {
     match &entry.what {
         Waiting::Versions { .. } => icons::ARROWS_CLOCKWISE,
+        Waiting::Role { .. } => icons::ARROWS_LEFT_RIGHT,
         Waiting::Dialog { item } => match &item.event {
             Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_)) => {
                 icons::SHIELD_CHECK
@@ -182,6 +192,7 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
         },
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
-        Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),
+        Waiting::Role { request } => takeovers::title(request, &entry.room_name),
+        Waiting::Answer { .. } => String::new(),
     }
 }

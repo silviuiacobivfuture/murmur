@@ -197,7 +197,7 @@ fn letters_can_be_turned_off() {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
-    shows(&stage, &["Waiting for you"]);
+    shows(&stage, &["Between agents"]);
     stage.key(Key::F1);
     shows(&stage, &["Keys of one letter are off", "New message"]);
     hides(&stage, &["Allow the marked message"]);
@@ -210,7 +210,7 @@ fn letters_can_be_turned_off() {
 fn the_list_of_keys_is_about_the_place() {
     let mut stage = listed(data::busy());
     stage.key(Key::F1);
-    shows(&stage, &["Here, in Home", "Allow the marked message"]);
+    shows(&stage, &["Here, in Inbox", "Allow the marked message"]);
     hides(&stage, &["Next chat"]);
     stage.key(Key::Escape);
     stage.key(Key::Num2);

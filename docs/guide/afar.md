@@ -53,8 +53,8 @@ machine, run the command once for each room, with `--room` and its name.
 In the window or on the page, open Machines, then a machine. In its menu at the top, choose **Allow
 other machines here**. There you can leave out a part, or say yes for all of your machines at once.
 
-When it is time to decide for a machine, Home and Machines ask you there once. "Not now" ends the
-question.
+When it is time to decide for a machine, the Inbox and Machines ask you there once. "Not now" ends
+the question.
 
 You can also set each part alone. On the screens, open the machine and go to "Settings". In the
 terminal:
@@ -158,7 +158,8 @@ murmur machines waiting --take-back 3f9c2a7b
 ```
 
 The first command shows what waits. The second one forgets a change. The settings of the machine
-and Home show what waits too, with "Take back". The PIN is never on the disk.
+show what waits too, and Rooms shows the agents that wait to move. Both have "Take back". The PIN is
+never on the disk.
 If murmur starts again before the machine is back, run the command for the change once more.
 
 ## What works for all machines without this

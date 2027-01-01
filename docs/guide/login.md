@@ -62,7 +62,7 @@ Open Settings, "Password and machines". You find it with Ctrl+K too. There you c
 - find your other machines, and choose the rooms of this machine
 
 The page has the same as the window. Only "Log out" is missing: a phone stays paired until you remove
-it. If something is wrong with the password, Home shows it below "Needs a look".
+it. If something is wrong with the password, the Inbox shows it below "Needs a look".
 
 ## Add a machine
 

@@ -1,5 +1,5 @@
 // Tasks, which are kept in Plane: a line for each of them, and the cards about them
-// on Home. The list, the page of one task and that of Plane are in task-list.js,
+// in the Inbox. The list, the page of one task and that of Plane are in task-list.js,
 // task.js and plane.js, which are loaded once somebody opens them.
 
 const TASK_STATES = {
