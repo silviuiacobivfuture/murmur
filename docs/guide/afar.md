@@ -150,7 +150,8 @@ murmur update --rollback --on desk
 ## If the machine is off
 
 murmur keeps small changes until the machine is back, for up to 7 days: `config set`, `router` and
-`agents move`. The setting `terminal` does not wait. All other changes are refused, because they could surprise you later.
+`agents move`. The setting `terminal` does not wait. All other changes are refused, because they could
+surprise you later.
 
 ```
 murmur machines waiting
@@ -159,7 +160,8 @@ murmur machines waiting --take-back 3f9c2a7b
 
 The first command shows what waits. The second one forgets a change. The settings of the machine
 and Home show what waits too, with "Take back". The PIN is never on the disk.
-If murmur starts again before the machine is back, run the command for the change once more.
+murmur forgets it after 24 hours, and when it starts again. If the machine is not back before that, run
+the command for the change once more.
 
 ## What works for all machines without this
 

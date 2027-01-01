@@ -12,7 +12,7 @@ straight from one machine to the other.
 ```
 $ murmur main
 Main machine  desk  this one
-Page          https://desk.example.ts.net:47801/
+Page          http://desk.example.ts.net:47801/
 
 If desk is away for 2 minutes, the first of these that is on takes over: laptop.
 ```

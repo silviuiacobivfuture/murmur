@@ -9,7 +9,7 @@ impl AfarEdit {
         match &self.what {
             What::NewRoom(_) => (
                 format!("New room on {name}"),
-                "Your other machines and agents can join it with the password.".into(),
+                "Your other machines and agents can join it with your murmur password.".into(),
             ),
             What::RenameRoom(_, old) => (
                 format!("Rename the room {old}"),
@@ -59,22 +59,16 @@ impl AfarEdit {
         let secret = |name: &str| (name.to_owned(), true);
         let shown = |kept: &Kept| match self.is_this {
             true => format!("Default {} until now", kept.word()),
-            false => "Password of the shown room".into(),
+            false => "Murmur password".into(),
         };
         match &self.what {
-            What::NewRoom(has_default) => vec![
+            What::NewRoom(_) => vec![
                 plain("Name of the room"),
-                secret(match has_default {
-                    true => "Password. Empty: the default one",
-                    false => "Password",
-                }),
+                secret("Murmur password"),
                 secret("PIN. Empty: none"),
             ],
             What::RenameRoom(..) => vec![plain("Name of the room")],
-            What::Bring(_, room) => vec![
-                plain("Its name in that room"),
-                (format!("Password of {room}"), true),
-            ],
+            What::Bring(..) => vec![plain("Its name in that room"), secret("Murmur password")],
             What::Default(kept, is_set) => {
                 let word = kept.word();
                 let mut all = vec![

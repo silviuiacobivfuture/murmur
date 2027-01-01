@@ -394,10 +394,12 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur room` | Shows all about the room: what is missing, its purpose, roles and projects |
 | `murmur room list` | Shows your rooms. `murmur room new` makes one more |
 | `murmur defaults` | Keeps the PIN that new rooms can take |
+| `murmur context` | Writes what your agents must know: all of them, those of a room, or one |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
 | `murmur router` | Chooses if `murmur tell` shows you first who gets the message |
 | `murmur plane` | Connects Plane, and shows the connection |
 | `murmur machines` | Shows your machines and their versions. It also renames or removes one |
+| `murmur ssh` | Opens a terminal on another machine, or runs one command there |
 | `murmur main` | Shows which machine serves the page, and asks to move that |
 | `murmur net` | Shows the networks that you trust, and the one that the room is on |
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
@@ -420,6 +422,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur config` | Shows or changes the settings of this machine, such as notifications |
 | `murmur hotkeys` | Shows the hotkeys, tests them, or sets them up |
 | `murmur notifications` | Shows every type of notification. Turns the pop-up of each one on or off |
+| `murmur sounds` | Shows which machine plays the sounds. Changes, tests or pauses them |
 | `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
 | `murmur service` | Runs murmur in the background, and starts it at login |
 | `murmur update` | Installs the newest version |
@@ -444,11 +447,15 @@ Run `murmur docs`, or read the same pages here:
 | [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
 | [Approvals](docs/guide/approvals.md) | What agents may do on their own |
 | [How a room works](docs/guide/work.md) | The lead, roles, projects, purpose and rules |
+| [Context texts](docs/guide/context.md) | Tell your agents what they must know |
 | [Tasks](docs/guide/tasks.md) | How agents get work, do it and have it checked |
 | [Plane](docs/guide/plane.md) | Connect it, and what murmur does there |
 | [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite another person |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | Keys, pairing and notifications |
+| [Sounds](docs/guide/sounds.md) | What makes a sound, and on which machine |
+| [Other machines by SSH](docs/guide/ssh.md) | Open a terminal, and let an agent run a command |
+| [Set one machine from another](docs/guide/afar.md) | Settings, rooms and repairs with `--on` |
 | [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Your password](docs/guide/login.md) | One password, logging in, a forgotten password, a lost machine |
@@ -486,7 +493,7 @@ The guide and the texts of murmur use Simplified Technical English. If you chang
 2. **Push notifications** on computers and phones.
 3. **Rooms shared by several Humans.** You can use them today. We must still test them with real people
    and finish them.
-4. **Start a lead on macOS and Windows.** On Linux, murmur does this already.
+4. **Start a lead without a window on macOS and Windows.** With a window, this works on all systems.
 
 ## Licence
 

@@ -28,7 +28,7 @@ const ACTIONS = [
   ['Move an agent to a room', 'drag another', 'ARROWS_LEFT_RIGHT', 'm', () => moveAgent(), () => mayWork() && rooms().length > 1],
   ['New room', 'create', 'STACK', '', () => inTheRoom(({ roomEdit }) => roomEdit('create')), () => !whyNotManage()],
   ['Join a room', 'password', 'SIGN_IN', '', () => inTheRoom(({ roomEdit }) => roomEdit('join')), () => !whyNotManage()],
-  ['Accept an invitation', 'code join', 'SIGN_IN', '', () => withScript(sheets, ({ acceptEdit }) => openWithPin(acceptEdit())), mayWork],
+  ['Accept an invitation', 'code join', 'SIGN_IN', '', () => withScript(sheets, ({ acceptEdit }) => openWithPin(acceptEdit())), () => !blocked()],
   ['Pair a phone', 'device browser code', 'QR_CODE', '', () => withScript(sheets, ({ pairPhone }) => pairPhone()), () => mayWork() && Boolean(state.status.web)],
   ['Share files', 'clipboard upload', 'PAPERCLIP', '', () => pickFiles(shareFiles), mayWork],
   ['Update every machine', 'version install', 'DOWNLOAD_SIMPLE', '', () => askUpdate([]), mayWork],

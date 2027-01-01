@@ -211,7 +211,7 @@ impl AfarEdit {
             }
             What::Net(net) => {
                 if self.is_this && first.is_empty() {
-                    return Err("Enter the room password first".into());
+                    return Err("Enter your murmur password first".into());
                 }
                 let request = Request::ChangeNets {
                     change: NetChange::Use { net: net.clone() },

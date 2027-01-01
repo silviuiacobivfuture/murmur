@@ -73,7 +73,7 @@ function pinLines(isSet) {
   const isTheirs = guest();
   const change = (purpose, name, about, why = null) => [purpose, name, about, 'LOCK', blocked() || why];
   const changes = [change('change', 'Change the PIN', 'You type the PIN of now first.'), change('remove', 'Remove the PIN', 'You type it once more.'),
-    change('forgot', 'Forgot the PIN', 'Your murmur password sets a new one.', isTheirs && 'Only the owner of a room knows its password')];
+    change('forgot', 'Forgot the PIN', 'Your murmur password sets a new one.', isTheirs && 'Only the owner of a room can set a new PIN')];
   return [
     stateLine('PIN', mark, isSet
       ? menuButton('pin-change', 'Change or remove the PIN', 'Change', changes, null, (purpose) => edit(purpose)(), null, true)

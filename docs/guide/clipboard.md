@@ -83,7 +83,8 @@ murmur hotkeys remove
 
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.
-- `test` shows which keys reach murmur. It copies and pastes nothing.
+- `test` shows which keys reach murmur. It copies and pastes nothing. It waits 30 seconds, or as long
+  as you say: `--seconds 60`.
 - `remove` takes out all that murmur set up.
 
 | System | Where the keys are kept |

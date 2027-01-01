@@ -96,7 +96,7 @@ pub fn all(shots: &Shots) {
             save(&mut one, "propose");
             one.key(Key::Escape);
             one.open_work("reviewer@desk");
-            one.click("About");
+            one.click("Its settings");
             one.wait_for("Who reaches it");
             save(&mut one, "agent-about");
             one.setting("Agents");

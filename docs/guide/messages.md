@@ -43,8 +43,8 @@ The states are a little different here:
 - `delivered`: the subagent has it.
 - `ended before it arrived`: the subagent ended first, and did not see the message.
 
-If the subagent ended, add `--through-agent`, or press "Send through its agent" at the message. Then murmur sends your words to the agent, and
-asks it to give them to the subagent. Claude Code lets the agent wake a subagent that ended.
+If the subagent ended, add `--through-agent`, or press "Send through its agent" at the message. Then
+murmur sends your words to the agent, and asks it to give them to the subagent. Claude Code lets the agent wake a subagent that ended.
 
 The message is part of the chat with the agent. `murmur history` names the subagent.
 

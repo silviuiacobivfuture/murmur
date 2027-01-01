@@ -105,7 +105,7 @@ $ murmur
 Room          home  yours
 This machine  laptop
 Main machine  desk
-Page          https://desk.example.ts.net/
+Page          http://desk.example.ts.net:47801/
 Lead          api@desk  coordinates the other agents
 
 Waits for you  1  ──────────────────────────────────────────

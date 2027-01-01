@@ -15,8 +15,8 @@ const afarEdit = (machine, what, more = {}) => {
 const nameOr = (text) => (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(text.trim()) ? null : 'Enter a name of small letters, digits and “-”');
 const AFAR_FORMS = {
   create: ({ name }, { hasDefault }) => ({
-    title: `New room on ${name}`, about: 'Your other machines and agents can join it with the password.', yes: 'Create',
-    fields: [['Name of the room'], [hasDefault ? 'Password. Empty: the default one' : 'Password', true], ['PIN. Empty: none', true]],
+    title: `New room on ${name}`, about: 'Your other machines and agents can join it with your murmur password.', yes: 'Create',
+    fields: [['Name of the room'], ['Murmur password', true], ['PIN. Empty: none', true]],
     make: ([room, password, pin]) => nameOr(room) || (password.length < SHORTEST_THERE && !(hasDefault && !password) && `The password needs at least ${SHORTEST_THERE} characters`)
       || { change: { request: 'create_room', session: room.trim(), machine: name, password: password || null, another: true, ...(pin && { pin: { new: pin } }) }, done: 'Room created' },
   }),
@@ -25,7 +25,7 @@ const AFAR_FORMS = {
     make: ([to]) => nameOr(to) || (to.trim() === room.name && 'Nothing was changed') || { change: { request: 'arrange', ask: 'rename_room', name: to.trim() }, room: room.id, done: 'Room renamed' },
   }),
   bring: ({ name }, { room }) => ({
-    title: `Add ${name} to ${room.name}`, about: `${name} is then in ${room.name} as well. Its other rooms stay.`, yes: 'Add', fields: [['Its name in that room'], [`Password of ${room.name}`, true]],
+    title: `Add ${name} to ${room.name}`, about: `${name} is then in ${room.name} as well. Its other rooms stay.`, yes: 'Add', fields: [['Its name in that room'], ['Murmur password', true]],
     make: ([as, password]) => nameOr(as) || (!password && 'Enter the password first') || { bring: { into: room.id, name: as.trim(), password }, done: 'Added to the room' },
   }),
   default: (machine, { kept, isSet }) => ({
@@ -62,11 +62,11 @@ const AFAR_FORMS = {
   }),
   net: ({ name, is_this: isThis }, { net }) => ({
     title: `Move ${name} to ${net}?`, about: `All connections of ${name} end for a moment. If it cannot be reached there in 2 minutes, it goes back by itself.`, yes: 'Move', fields: isThis ? [['Murmur password', true]] : [],
-    make: ([password]) => (isThis && !password && 'Enter the room password first') || { change: { request: 'change_nets', change: { change: 'use', net }, password }, sure: true, done: 'Network changed' },
+    make: ([password]) => (isThis && !password && 'Enter your murmur password first') || { change: { request: 'change_nets', change: { change: 'use', net }, password }, sure: true, done: 'Network changed' },
   }),
 };
-const proofName = (machine, kept) => (machine.is_this ? `Default ${SHOWN_PIN[kept]} until now` : 'Password of the shown room');
-// A machine that is asked from afar wants the password of the room, and not its own.
+const proofName = (machine, kept) => (machine.is_this ? `Default ${SHOWN_PIN[kept]} until now` : 'Murmur password');
+// A machine that is asked from afar wants the murmur password, and not its own default.
 const keptChange = (machine, kept, fresh, proof) => ({
   change: { request: 'defaults', ask: kept, new: fresh, current: machine.is_this ? proof || null : null }, password: machine.is_this ? null : proof || null, done: 'Defaults changed',
 });

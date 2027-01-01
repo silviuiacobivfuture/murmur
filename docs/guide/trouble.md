@@ -197,9 +197,9 @@ Home shows it at "Needs a look", and the chat shows the reason. It does not say 
 
 ## I forgot the PIN
 
-Wherever murmur asks for the PIN, press "Forgot the PIN?". Type the password of the room and a new
+Wherever murmur asks for the PIN, press "Forgot the PIN?". Type your murmur password and a new
 PIN. murmur then continues with what you wanted to do. Without the password, no machine of the room
-can set a new PIN.
+can set a new PIN. In the room of another person, only that person can do this.
 
 ## I see no notifications
 

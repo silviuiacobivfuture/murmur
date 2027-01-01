@@ -188,7 +188,7 @@ fn pages(shots: &Shots, new: impl Fn(State) -> Stage, name: impl Fn(&str) -> Str
     stage.click(&format!("More for {AGENT}"));
     shots.save(&mut stage, &name("menu"));
     stage.key(Key::Escape);
-    stage.click("About");
+    stage.click("Its settings");
     shots.save(&mut stage, &name("about"));
     stage.click("Subagents 2");
     shots.save(&mut stage, &name("subagents"));

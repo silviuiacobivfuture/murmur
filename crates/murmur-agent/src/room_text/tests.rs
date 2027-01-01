@@ -210,7 +210,7 @@ fn each_role_is_told_its_own_steps() {
     let (mut status, me) = usual(&[WorkRole::Reviewer], false);
     let reviewer = text_of(&status, &me, "steps").unwrap();
     assert!(reviewer.contains(ACCEPT), "{reviewer}");
-    // The engine would refuse it.
+    // It accepts with a proof, and the Human finishes the task.
     status.settings.finisher = Finisher::Human;
     let reviewer = text_of(&status, &me, "steps").unwrap();
     assert!(!reviewer.contains(ACCEPT) && reviewer.contains(LEAVE));

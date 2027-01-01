@@ -265,22 +265,29 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | Enter | open what is marked. On a card that waits: go to its field |
 | `a` `d` | allow or deny the marked message |
 | `1` to `9` | on a marked question of Claude: choose that answer. Enter goes on, and sends at the end |
-| `1` to `8`, or Ctrl+1 to 8 | open a view, in the order of the list at the left |
+| `1` to `8` | open a view, in the order of the list at the left. In the window, also Ctrl+1 to 8 |
+| Alt+Page Down, Alt+Page Up | open the next view, or the one before |
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
 | `r` | reply to the marked message, or to the last one |
 | `y` | copy the marked message |
-| `e` | change the marked message, if no agent has it yet |
+| `e` | change the marked message, while it waits or after it failed |
 | `m` | everything that you can do with the marked message |
 | `f` | search in the open chat |
 | `g` | go to the newest message |
+| Alt+Down, Alt+Up | open the next chat, or the one before |
+| Alt+O | attach files to the open chat |
 | `v` | change between an agent's work and its messages |
-| `/` | search here. Ctrl+K finds places and actions from anywhere |
+| `/` | search in Chats, Clipboard or Settings. In the other views, find anything |
+| Ctrl+K | find places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
 | `m` | move the marked or open agent to another room |
 | `m`, Alt+Right, Alt+Left | on a task in the way of work: open its menu, move it on, move it back |
 | Alt+F | search messages, tasks and files |
 | `s` | choose a room, or open "Rooms" if there is only one |
+| `l` | lock or unlock, if the room has a PIN |
+| `x` | close the shown problem |
+| Alt+R | connect again immediately, while murmur does not answer |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
 `a` and `d` answer only the message that has the frame around it and that you can see. If no message
@@ -299,8 +306,8 @@ In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not
 ## Tasks
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
-"Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane". Five steps lead you through it, with buttons
-that open the correct page of your Plane:
+"Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane".
+Five steps lead you through it, with buttons that open the correct page of your Plane:
 
 1. Choose between an account for murmur and your own account. An account for murmur is better. You
    see in Plane what your agents did, and its key opens only the projects that you choose.
@@ -447,7 +454,7 @@ murmur config set notifications off
   button by mistake.
 - `off`: no notifications. Requests wait in murmur.
 
-**Each type has its own switch.** There are 24 types, such as "An agent asks you" or "A machine is too
+**Each type has its own switch.** There are 28 types, such as "An agent asks you" or "A machine is too
 hot". Turn off the pop-up of one type, or of a whole group:
 
 ```
@@ -477,3 +484,13 @@ murmur config set cursor off
 ```
 
 `all` is the default. `files` shows only files, `clips` shows only clips, and `off` shows no badge.
+
+### One line for a status bar
+
+`murmur bar` prints one line for the status bar of your desktop, such as i3blocks or py3status. Let the
+bar run the command again every few seconds. With `--json`, the line also has its colour.
+
+```
+murmur bar
+murmur bar --json
+```

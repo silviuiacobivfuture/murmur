@@ -114,7 +114,7 @@ function pinView(overlay) {
     asksNew && secret('pin-repeated', 'New PIN again', 'repeated'),
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
     differ && overlay.repeated && h('p', { key: 'differ', class: 'small warn' }, 'The two new PINs differ'),
-    asksCurrent && h('div', { key: 'forgot', class: 'line' }, button('Forgot the PIN?', () => forgetPin(overlay), { small: true, blocked: pinIsTheirs(overlay) ? 'Only the owner of a room knows its password, which this needs' : overlay.waiting && 'Checking the PIN' })),
+    asksCurrent && h('div', { key: 'forgot', class: 'line' }, button('Forgot the PIN?', () => forgetPin(overlay), { small: true, blocked: pinIsTheirs(overlay) ? 'Only the owner of a room can set a new PIN' : overlay.waiting && 'Checking the PIN' })),
     overlayButtons(button(label, overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }
