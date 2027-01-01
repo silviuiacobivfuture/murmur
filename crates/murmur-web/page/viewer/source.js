@@ -1,6 +1,7 @@
 // What is in a file: the page asks the computer, which reads it. Only pictures that are not
 // sent yet are read here. A file is an attachment with its `hash`, or one that is given to
-// a message, with its `file` and, once it is uploaded, its `id`.
+// a message, with its `file` and, once it is uploaded, its `id`. One of a room that is not
+// shown has that as its `room`.
 
 const MAX_VIEW = 32 * 1024 * 1024;
 const MAX_LOCAL = 40e6;
@@ -35,7 +36,7 @@ const pictureOf = async (path, signal) => createImageBitmap(await (await ask(pat
 // A picture as the page may show it. Without one it can still be a file of another kind.
 async function askPicture(file, signal) {
   try {
-    return await pictureOf(apiPath(`picture/${hex(file.hash)}/${LONGEST}`), signal);
+    return await pictureOf(apiPath(`picture/${hex(file.hash)}/${LONGEST}`, file.room), signal);
   } catch (failure) {
     throw failure.code === 'web.not_offered' ? UNREADABLE : asFailure(failure);
   }
@@ -52,12 +53,12 @@ async function readFile(file, signal) {
   // Nothing is asked for a file that is refused, since the computer would copy it first.
   if (file.size > MAX_VIEW) throw TOO_LARGE;
   if (!isGiven(file) && /^image\/(?!svg)/.test(typeOf(file))) return { kind: 'picture', picture: await askPicture(file, signal) };
-  const seen = await (await ask(apiPath(`view/${placeOf(file)}`), signal)).json();
+  const seen = await (await ask(apiPath(`view/${placeOf(file)}`, file.room), signal)).json();
   if (seen.kind === 'picture' && isGiven(file)) return { kind: 'picture', picture: await createImageBitmap(file.file) };
   return seen.kind === 'picture' ? { kind: 'picture', picture: await askPicture(file, signal) } : seen;
 }
 
-const askPage = (file, number, width, signal) => pictureOf(`${apiPath(`view/${placeOf(file)}/page/${number}`)}?width=${width}`, signal);
+const askPage = (file, number, width, signal) => pictureOf(`${apiPath(`view/${placeOf(file)}/page/${number}`, file.room)}?width=${width}`, signal);
 
 const OFFICE = { docx: 'Text of a Word file', xlsx: 'Text of an Excel file', pptx: 'Text of a PowerPoint file', odt: 'Text of a document', ods: 'Text of a spreadsheet', odp: 'Text of a presentation' };
 const KINDS = { picture: 'Picture', pdf: 'PDF', markdown: 'Markdown', text: 'Text', table: 'Table', sound: 'Sound', video: 'Video' };

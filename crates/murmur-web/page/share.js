@@ -9,6 +9,8 @@ const newShares = () => ({
   known: new Map(),
   // What a guest wrote and did not send: { text, label }.
   drafts: new Map(),
+  // By room and person: what this Human's machines did for them, { list, at, failure }.
+  done: new Map(),
   // What waits for the yes of an owner.
   waits: [],
   // The one that is on screen: { key, agent, machine }.

@@ -16,6 +16,7 @@
 .waits > .in-room { margin-bottom: 6px; }
 .its-work { align-self: flex-start; margin-top: -4px; }
 .beside { gap: 48px; }
+.calm { margin-bottom: var(--s5); }
 .choice-line { row-gap: 0; }
 .sieve { flex: 1 1 auto; row-gap: 0; column-gap: var(--s5); }
 .sieve > .menu-button { flex: 0 1 auto; max-width: 100%; }

@@ -64,7 +64,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
                 world.asked.last(),
                 Some(Request::Login(LoginAsk::In { once: true, .. }))
             );
-            if *ask != ShareAsk::Show {
+            if !matches!(ask, ShareAsk::Show | ShareAsk::Done { .. }) {
                 world.asked.push(request.clone());
             }
             match ask {
@@ -127,7 +127,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Select { .. }
             | Request::Work(_)
             | Request::Block(_)
-            | Request::Share(ShareAsk::Show)
+            | Request::Share(ShareAsk::Show | ShareAsk::Done { .. })
             | Request::Machine(_)
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)

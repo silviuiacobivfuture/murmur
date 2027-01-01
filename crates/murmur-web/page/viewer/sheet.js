@@ -3,7 +3,8 @@
 // fills the sheet, and says what it can do.
 
 // `files` are the attachments of a message, or what was given to one. `more.attach` takes
-// the changed file, `more.word` names that, and `more.whyNot` says why it cannot.
+// the changed file, `more.word` names that, and `more.whyNot` says why it cannot. With
+// `more.isFixed` it can only be read.
 function open(files, at = 0, more = {}) {
   OVERLAY_FOCUS.viewer ||= () => 'viewer-close';
   const overlay = {
@@ -171,7 +172,7 @@ const zoomButtons = ({ zoom }) => zoom && h('div', { key: 'zoom', class: 'line v
   h('button', { key: 'larger', type: 'button', class: 'button viewer-sign', 'aria-label': 'Larger', 'data-tip': 'Larger (+)', onclick: zoom.larger }, '+'));
 
 function viewFoot(overlay, file) {
-  const { files, at, content, isBusy } = overlay;
+  const { files, at, more, content, isBusy } = overlay;
   return h('div', { key: 'foot', class: 'viewer-foot' },
     files.length > 1 && h('div', { key: 'files', class: 'line' },
       iconButton('CARET_RIGHT', 'The file before', () => stepFile(overlay, -1), { class: 'button bare only viewer-back', tip: 'The file before (left arrow)' }),
@@ -181,7 +182,7 @@ function viewFoot(overlay, file) {
     content && zoomButtons(content),
     h('div', { key: 'acts', class: 'line viewer-acts' },
       content && content.turn && button(...content.turn),
-      content && content.edit && button(isBusy ? 'Opening' : 'Edit', () => startEdit(overlay), { id: 'viewer-edit', icon: 'PENCIL_SIMPLE', blocked: isBusy && 'It is opening' }),
+      content && content.edit && !more.isFixed && button(isBusy ? 'Opening' : 'Edit', () => startEdit(overlay), { id: 'viewer-edit', icon: 'PENCIL_SIMPLE', blocked: isBusy && 'It is opening' }),
       !isGiven(file) && button('Save', () => saveFile(file), { icon: 'DOWNLOAD_SIMPLE', blocked: blocked() })));
 }
 

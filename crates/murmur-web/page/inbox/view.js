@@ -95,7 +95,7 @@ function waitingPart(open) {
 
 function nothingWaits() {
   if (!inbox.items && !inbox.failure) return block({ key: 'none', class: 'awaited' }, faint('Looking in all rooms'));
-  return block({ key: 'none' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
+  return block({ key: 'none', class: 'calm' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
     note('All that needs an answer from you comes here, from every room: questions of Claude, permissions, messages between agents, changes and tasks.'));
 }
 

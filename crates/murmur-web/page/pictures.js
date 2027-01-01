@@ -14,16 +14,16 @@ const loadedPictures = new Map();
 
 // Nothing if the file cannot be shown. The address is set once it is on the
 // page: elements are made for every update, and each would load it again.
-function pictureView(hash, name, look) {
+function pictureView(hash, name, look, room) {
   const address = `${hex(hash)}/${look === 'tiny' ? TINY : LARGE_SIDE}`;
   if (Date.now() - (noPicture.get(address) || 0) < PICTURE_RETRY) return null;
   return h('img', {
-    key: `picture ${address}`, class: `picture ${look}`, 'data-picture': address,
+    key: `picture ${address}`, class: `picture ${look}`, 'data-picture': address, 'data-room': room,
     alt: `Picture ${oneLine(name, 80)}`, decoding: 'async',
   });
 }
 
-const filePicture = (file, look) => (isPicture(file) ? pictureView(file.hash, file.name, look) : null);
+const filePicture = (file, look) => (isPicture(file) ? pictureView(file.hash, file.name, look, file.room) : null);
 
 function loadPictures() {
   for (const image of document.querySelectorAll('img[data-picture]:not([src])')) {
@@ -44,7 +44,7 @@ function loadPictures() {
     }, { once: true });
     loadedPictures.set(address, image);
     image.addEventListener('load', stayAtEnd, { once: true });
-    image.src = apiPath(`picture/${address}`);
+    image.src = apiPath(`picture/${address}`, image.getAttribute('data-room') || undefined);
     if (loadedPictures.size > MAX_PICTURES) loadedPictures.delete(loadedPictures.keys().next().value);
   }
 }

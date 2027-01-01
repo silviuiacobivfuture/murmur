@@ -142,6 +142,11 @@ function levelStep(edit) {
   ];
 }
 
+const ASKED = {
+  start_unasked: 'It starts the way it ran before, also without questions if it ran so.',
+  looser_policy: 'So that messages reach an agent with fewer questions.',
+  remove_agent: 'It leaves the room.',
+};
 function timeStep(edit) {
   const keep = (danger) => (isOn) => (isOn ? edit.trusted.delete(danger) : edit.trusted.add(danger));
   const times = [...(edit.from ? [['kept', null, edit.from.until ? `As it is now, until ${endOfAccess(edit.from.until)}` : 'As it is now, until I end it']] : []), ...TIMES.filter(([id]) => !(edit.from && !edit.from.until && id === 'open'))];
@@ -149,9 +154,8 @@ function timeStep(edit) {
     choiceOf('For how long?', 'radiogroup', times.map(([id, millis, label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, millis ? `${label}, until ${endOfAccess(now() + millis)}` : label))),
     note('You can end it at any time.'),
     edit.level === 'full' && choiceOf('These still ask you', 'group',
-      offerOf('checkbox', 'asks', 'start_unasked', true, () => {}, ASKS.start_unasked, 'This always asks you.', { disabled: true }),
-      ['looser_policy', 'remove_agent'].map((danger) => offerOf('checkbox', 'asks', danger, !edit.trusted.has(danger), keep(danger), ASKS[danger],
-        edit.trusted.has(danger) ? `${edit.name} does this without you.` : { looser_policy: 'So that messages reach an agent with fewer questions.', remove_agent: 'It leaves the room.' }[danger]))),
+      Object.entries(ASKED).map(([danger, about]) => offerOf('checkbox', 'asks', danger, !edit.trusted.has(danger), keep(danger), ASKS[danger],
+        edit.trusted.has(danger) ? `${edit.name} does this without you.${danger === 'start_unasked' ? ` ${about}` : ''}` : about))),
   ];
 }
 

@@ -44,17 +44,56 @@ function humanLine(human, isOwner, index) {
       })));
 }
 
-// What others wrote as guests, as far as the history that is loaded goes. The daemon marks
-// only messages and answers, so this does not claim to be all that they did.
-const MAX_DID = 5;
+// What each guest had done here, as the computer knows it, also after the end of their
+// access. It is asked for while this is looked at, and not more often than this.
+const DONE_REST = 5000;
+const FIRST_DONE = 5;
+const doneKey = (name) => `${here.id || ''} ${name}`;
+
+async function loadDone(name) {
+  const key = doneKey(name);
+  const known = shares.done.get(key) || { list: [], at: 0, count: FIRST_DONE, failure: null };
+  if (Date.now() - known.at < DONE_REST) return;
+  shares.done.set(key, Object.assign(known, { at: Date.now() }));
+  const before = JSON.stringify([known.list, known.failure]);
+  try {
+    const { done } = await call('asks/share', { ask: 'done', by: name }, 25000, here.id || '');
+    Object.assign(known, { list: done || [], failure: null });
+  } catch (failure) {
+    // What was known stays.
+    known.failure = failure;
+  }
+  if (JSON.stringify([known.list, known.failure]) !== before) draw();
+}
+
 function didPart() {
-  const all = log.sorted.filter((item) => typeof item.by_guest === 'string' && messageOf(item)).slice(-MAX_DID).reverse();
-  return all.length > 0 && section('did', 'What others wrote for you', null, h('div', { class: 'block rows' }, all.map((item) => {
-    const message = messageOf(item);
-    const to = receiverOf(message);
-    return row({ key: idOf(item.id), height: null, bleed: true, leads: true }, () => openConversation(to), sign(18),
-      h('span', { class: 'lines grow' }, h('span', { class: 'medium wrapped' }, `${oneLine(item.by_guest, 64)} ${message.reply_to ? 'answered' : 'wrote to'} ${nameIn(to)}`), h('span', { class: 'small soft two-lines' }, `${when(item.timestamp.millis)} · ${oneLine(message.text, 160)}`)));
-  })));
+  return others().map(({ name }) => {
+    loadDone(name);
+    const known = shares.done.get(doneKey(name));
+    const { list, count } = known;
+    // Somebody who never had access has no list, so that is no news.
+    const failure = (list.length || givenTo(name)) && known.failure;
+    if (!list.length && !failure) return null;
+    return section(`did ${name}`, `What ${name} did`, null,
+      failure && h('p', { class: 'small bad wrapped', role: 'alert' }, `The newest may be missing: ${clean(failure.message)}`),
+      h('div', { class: 'block rows' }, list.slice(0, count).map((one) => doneRow(name, one))),
+      list.length > count && line(button(`Show ${Math.min(list.length - count, 20)} more`, () => {
+        known.count += 20;
+        draw();
+      }, { 'aria-label': `Show more of what ${name} did` })));
+  });
+}
+
+// An agent that is still there can be opened.
+function doneRow(name, { at: { millis, counter }, machine, act }) {
+  const [glyph, text, agent] = doneWords(act);
+  const who = agent && `${agent}@${machine}`;
+  const key = `${millis} ${counter} ${machine}`;
+  const kids = [icon(glyph, 18, 'shared'), h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, text),
+    h('span', { class: 'small soft', 'data-tip': exact(millis) }, `${when(millis)} · ${machine}`))];
+  return recipients().includes(who)
+    ? row({ key, height: null, bleed: true, leads: true, name: `${text}, ${when(millis)}. Open ${who}` }, () => openConversation(who), ...kids)
+    : h('div', { key, class: 'line done-line' }, kids);
 }
 
 function invitationLine({ human, expires }, index) {

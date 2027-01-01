@@ -3,14 +3,16 @@
 
 use murmur_proto::{
     Ask, Choice, Danger, Dialog, Event, Failure, GuestAct, GuestAgent, GuestAnswer, GuestAsk,
-    GuestView, HumanInfo, Item, Offer, Question, Reply, ShareAsk, ShareInfo, ShareLevel,
+    GuestDone, GuestView, HumanInfo, Item, Offer, Question, Reply, ShareAsk, ShareInfo, ShareLevel,
     ShareRefusal, ShareReply, SharedState, SharedView,
 };
+
+use serde_json::json;
 
 use super::{
     World, cards,
     data::{self, MINUTE, label},
-    own,
+    files, own,
 };
 
 /// How many messages a machine shows at once.
@@ -23,6 +25,8 @@ pub struct Shares {
     pub views: Vec<SharedView>,
     /// What comes before the history of the view.
     older: Vec<Item>,
+    /// What bo did, newest first.
+    done: Vec<GuestDone>,
     /// The answer to everything that a guest asks, in place of doing it.
     pub answer: Option<GuestAnswer>,
     /// Giving access fails with this.
@@ -71,6 +75,13 @@ pub fn answer(ask: &ShareAsk, world: &mut World) -> Reply {
             };
             shares.given.push(info);
         }
+        ShareAsk::Done { by } => {
+            let done = match by.as_str() {
+                "bo" => shares.done.clone(),
+                _ => Vec::new(),
+            };
+            return Reply::Share(ShareReply::Done(done));
+        }
         ShareAsk::End { with } => shares.given.retain(|one| one.human.as_ref() != Some(with)),
         ShareAsk::Guest { guest, .. } => {
             return Reply::Share(ShareReply::Answer(as_guest(shares, guest)));
@@ -112,8 +123,11 @@ fn as_guest(shares: &mut Shares, ask: &GuestAsk) -> GuestAnswer {
             (item.by_guest, item.state) = (Some("bo".into()), None);
             view.history.insert(0, item);
         }
-        GuestAct::Start { .. } => return GuestAnswer::AsksOwner(Danger::StartUnasked),
+        GuestAct::Start { unasked: true, .. } => {
+            return GuestAnswer::AsksOwner(Danger::StartUnasked);
+        }
         GuestAct::Policy { .. } => return GuestAnswer::AsksOwner(Danger::LooserPolicy),
+        GuestAct::Start { .. } => unreachable!("the page says how it starts"),
         GuestAct::Remove { .. } => return GuestAnswer::AsksOwner(Danger::RemoveAgent),
         GuestAct::Stop { agent } => {
             for one in view.agents.iter_mut().filter(|one| one.name == *agent) {
@@ -220,12 +234,37 @@ fn said(from: usize, count: usize) -> Vec<Item> {
         };
         let mut item = data::message(number, (1, "desk", sender), (1, to), minutes, text);
         item.state = None;
+        if let (0, Event::Message(message)) = (place, &mut item.event) {
+            message.attachments = vec![files::attached(0xa4), files::attached(0xa2)];
+        }
         if place % 4 == 3 {
             item.by_guest = Some("bo".into());
         }
         item
     });
     all.collect()
+}
+
+fn done() -> Vec<GuestDone> {
+    let id = json!({"author": data::id(1), "sequence": 810});
+    let acts = json!([
+        {"write": {"agent": "release-notes", "text": "Use the list for Switzerland."}},
+        {"decide": {"message": id, "allow": true}},
+        {"reply": {"question": id, "text": "Yes, publish it today."}},
+        {"dialog": {"dialog": id, "reply": {"allow": false}}},
+        null,
+        {"start": {"agent": "api-review", "unasked": true}},
+        {"stop": {"agent": "api-review"}},
+        {"remove": {"agent": "old-prices"}},
+    ]);
+    let acts: Vec<Option<GuestAct>> = serde_json::from_value(acts).unwrap();
+    let done = acts.into_iter().zip(1..).map(|(act, place)| {
+        let millis = data::now() - place * 9 * MINUTE;
+        let at = murmur_core::Timestamp { millis, counter: 0 };
+        let machine = label("desk");
+        GuestDone { at, machine, act }
+    });
+    done.collect()
 }
 
 fn dialogs() -> Vec<Item> {
@@ -322,6 +361,7 @@ pub fn play(command: &str, world: &mut World) -> bool {
         ["owner", name] => {
             room(world, "ann");
             world.shares.given = vec![info("bo", level(name).unwrap(), 478)];
+            world.shares.done = done();
             let mut by_guest = said(0, 8);
             by_guest.retain(|item| item.by_guest.is_some());
             world.history.splice(0..0, by_guest);

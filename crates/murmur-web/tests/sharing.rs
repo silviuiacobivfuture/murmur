@@ -62,6 +62,30 @@ async fn access_is_given_only_with_the_password_and_each_time() {
 }
 
 #[tokio::test]
+async fn what_a_guest_did_is_shown_also_after_the_end() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    share::play("share owner full", &mut setup.daemon.world.lock().unwrap());
+    for ask in [
+        r#"{"ask":"end","with":"bo"}"#,
+        r#"{"ask":"done","by":"bo"}"#,
+    ] {
+        let answer = setup.post(PATH, &cookie, ask).await;
+        if answer.status == 204 {
+            continue;
+        }
+        let shown: Value = serde_json::from_str(&answer.text()).unwrap();
+        let text = &shown["done"][0]["act"]["write"]["text"];
+        assert_eq!(text, "Use the list for Switzerland.");
+        assert!(shown["done"][4]["act"].is_null());
+    }
+    let none = setup
+        .post(PATH, &cookie, r#"{"ask":"done","by":"ann"}"#)
+        .await;
+    assert!(none.text().contains(r#""done":[]"#), "{}", none.text());
+}
+
+#[tokio::test]
 async fn a_guest_asks_through_the_page_and_gets_every_answer() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;

@@ -8,7 +8,7 @@ async function saveFile(file) {
   const name = oneLine(file.name, 80);
   const link = document.createElement('a');
   link.download = clean(file.name);
-  link.href = apiPath(`file/${hex(file.hash)}`);
+  link.href = apiPath(`file/${hex(file.hash)}`, file.room);
   if (file.size > SMALL) {
     link.click();
     addDone(`Saving ${name} with the browser`);

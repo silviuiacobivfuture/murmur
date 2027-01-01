@@ -123,7 +123,7 @@ function pagesContent({ pages: sizes }, file) {
 
 // Sound and video play in parts, so a long one starts at once.
 function playContent({ kind }, file, lost) {
-  const player = h(kind === 'video' ? 'video' : 'audio', { src: apiPath(`media/${placeOf(file)}`), controls: true, preload: 'metadata', playsinline: true, 'aria-label': oneLine(file.name, 80) });
+  const player = h(kind === 'video' ? 'video' : 'audio', { src: apiPath(`media/${placeOf(file)}`, file.room), controls: true, preload: 'metadata', playsinline: true, 'aria-label': oneLine(file.name, 80) });
   let isOver = false;
   // The page can take the sheet away without a word.
   player.addEventListener('timeupdate', () => { if (!player.isConnected) player.pause(); });

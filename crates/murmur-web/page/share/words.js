@@ -67,3 +67,26 @@ function giveRefusal(failure, name) {
   if (code === 'machine.unknown') return say('one of these machines left the room', 'murmur does not know it any more', 'go back and choose the machines again');
   return failure;
 }
+
+// What a guest had done: an icon, the words, and the agent if it names one. The terminal
+// says the same in `murmur room people NAME`.
+function doneWords(act) {
+  const [[kind, about] = []] = Object.entries(act || {});
+  const name = (label) => oneLine(label || '', 64);
+  const agent = about && name(about.agent);
+  const said = about && oneLine(about.text || '', 300);
+  const isYes = about && (about.allow ?? (about.reply && about.reply.allow));
+  const found = {
+    decide: () => [isYes ? 'CHECK' : 'X', `${isYes ? 'Allowed' : 'Denied'} a message`],
+    reply: () => ['CHAT_TEXT', `Answered a question: ${said}`],
+    dialog: () => (typeof isYes === 'boolean' ? [isYes ? 'CHECK' : 'X', `${isYes ? 'Allowed' : 'Denied'} what Claude asked`] : ['CHAT_TEXT', 'Answered what Claude asked']),
+    write: () => ['PAPER_PLANE_RIGHT', `Wrote to ${agent}: ${said}`, agent],
+    start: () => ['ROBOT', `Started ${agent}`, agent],
+    stop: () => ['X', `Stopped ${agent}`, agent],
+    // It has the new name since then.
+    rename: () => ['PENCIL_SIMPLE', `Renamed ${agent} to ${name(about.name)}`, name(about.name)],
+    policy: () => ['HAND_PALM', `Set the policy of ${agent} to ${look('policy', about.policy).word}`, agent],
+    remove: () => ['TRASH', `Removed ${agent}`, agent],
+  }[kind];
+  return found ? found() : [SIGN, 'Something that only a newer murmur knows'];
+}

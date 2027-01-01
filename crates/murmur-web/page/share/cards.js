@@ -43,8 +43,12 @@ function approvalShared(one, entry) {
   ];
 }
 
-const filesShared = (one, message) => message.attachments.length > 0 && h('p', { key: 'files', class: 'line faint' }, icon('PAPERCLIP', 14),
-  h('span', { class: 'wrapped' }, `${message.attachments.map(attachmentLine).join(' · ')}. Only ${personOf(one.human)} can open files`));
+// They come through this computer, which fetches them from the owner's. They can only be
+// read: there is no way for a guest to send one back.
+function filesShared(one, message) {
+  const files = message.attachments.map((file) => ({ ...file, room: one.room || undefined }));
+  return files.length > 0 && h('div', { key: 'files', class: 'block shared-files' }, files.map((file, at) => latePart(chat, 'fileView', file, () => openFiles(files, at, { isFixed: true }))));
+}
 
 function questionShared(one, entry) {
   const { item } = entry;

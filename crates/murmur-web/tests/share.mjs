@@ -43,7 +43,8 @@ const APPROVAL = entry(90, message('docs', 'api', `Put it on the server ${EVIL}`
 const QUESTION = entry(91, { question: { from: 'docs', text: 'Publish today?', why: 'It opens soon', options: ['Yes', 'No'] } });
 const PERMISSION = entry(92, { dialog: { from: 'api', ask: { permission: { tool: 'Bash', detail: 'npm run release', is_cut: false } } } });
 const CLAUDE = entry(93, { dialog: { from: 'docs', ask: { questions: [{ text: 'Which list?', header: 'Prices', several: false, options: [{ label: 'North', description: 'In francs' }, { label: 'South', description: 'In euros' }] }] } } });
-const OWN = entry(50, message(null, 'docs', 'Use the new list'), { by_guest: 'bo' });
+const FILE = { hash: Array(32).fill(0xa2), name: 'README.md', size: 300, media_type: 'text/markdown' };
+const OWN = entry(50, message(null, 'docs', 'Use the new list', { attachments: [FILE] }), { by_guest: 'bo' });
 const view = (level, more = {}) => ({
   machine: 'desk', level, until: Date.now() + 2 * 3600000, now: Date.now(), agents: [{ name: 'api', title: '', status: 'working', activity: 'Tests', since: 1 }, { name: 'docs', title: '', status: 'idle', activity: '', since: 1 }],
   approvals: [APPROVAL], questions: [QUESTION], dialogs: [PERMISSION, CLAUDE], history: [OWN, entry(49, message(null, 'docs', 'From the owner'))], ...more,
@@ -54,12 +55,14 @@ const borrowed = (level, how = { open: view(level) }, more = {}) => ({ given: []
 let told = { given: [], got: [] };
 let guestSays = () => [200, { reply: 'share', answer: 'done' }];
 let giveSays = () => [204];
+let doneSays = () => [200, { reply: 'share', done: [] }];
 const asked = [];
 const answers = {
   status: () => [200, { now: Date.now(), phone: null, unlocked: true, here: false, problems: [], status: context.now_status }],
   history: () => [200, []], inbox: () => [200, { items: [], more: false }],
   'asks/share': (sent) => {
     if (sent.ask === 'show') return [200, { reply: 'share', state: structuredClone(told) }];
+    if (sent.ask === 'done') return doneSays(sent.by);
     asked.push(sent);
     return sent.ask === 'guest' ? guestSays(sent.guest) : sent.ask === 'give' ? giveSays(sent) : [204];
   },
@@ -140,9 +143,10 @@ assert.ok(isOff(overlay(), 'Next'), 'no machine is ticked');
 tick('give-machine-desk');
 tick('give-level-full');
 press(overlay(), 'Next');
-has(overlay(), '1 hour', '8 hours', '7 days', 'Until I end it', 'These still ask you', 'Start an agent', 'This always asks you', 'Make a policy less strict', 'Remove an agent');
+has(overlay(), '1 hour', '8 hours', '7 days', 'Until I end it', 'These still ask you', 'Start an agent', 'It starts the way it ran before, also without questions if it ran so', 'Make a policy less strict', 'Remove an agent');
 assert.equal(run('state.overlay.time'), 'hours');
-tick('give-asks-remove_agent', false);
+for (const danger of ['start_unasked', 'remove_agent']) tick(`give-asks-${danger}`, false);
+has(overlay(), 'bo does this without you. It starts the way it ran before');
 press(overlay(), 'Next');
 
 // Full access is serious: the name has to be typed, and then the password.
@@ -177,7 +181,7 @@ asked.length = 0;
 press(overlay(), GIVE);
 await settled();
 assert.equal(run('state.overlay'), null);
-assert.deepEqual(asked, [{ ask: 'give', with: 'bo', level: 'full', machines: ['desk'], millis: 8 * 3600000, trusted: ['remove_agent'], password: 'p' }]);
+assert.deepEqual(asked, [{ ask: 'give', with: 'bo', level: 'full', machines: ['desk'], millis: 8 * 3600000, trusted: ['start_unasked', 'remove_agent'], password: 'p' }]);
 
 // The warning fits the level, and only full access asks for the name.
 for (const [level, serious, words, label] of [['answer', true, 'If bo allows a command, it runs there', 'Let bo view and answer for 8 hours'], ['view', false, 'bo can read all messages of these agents', 'Let bo view for 8 hours']]) {
@@ -217,10 +221,41 @@ assert.deepEqual(asked, [{ ask: 'end', with: 'bo' }]);
 await look({ given: [{ human: 'bo', level: 'view', machines: ['desk'], until: Date.now() - 1, trusted: [] }], got: [] });
 assert.equal(run('sharedPart("ownerLine")'), null);
 
+// What bo did comes from the computer, newest first, and stays after the end of the access.
+const ACTS = [
+  [{ write: { agent: 'api', text: `Ship it ${EVIL}` } }, `Wrote to api: Ship it ${EVIL}`], [null, 'Something that only a newer murmur knows'],
+  [{ decide: { message: id(1), allow: false } }, 'Denied a message'], [{ reply: { question: id(1), text: 'Yes' } }, 'Answered a question: Yes'],
+  [{ dialog: { dialog: id(1), reply: { allow: true } } }, 'Allowed what Claude asked'], [{ dialog: { dialog: id(1), reply: { picks: [] } } }, 'Answered what Claude asked'],
+  [{ start: { agent: 'api', unasked: true } }, 'Started api'], [{ stop: { agent: 'api' } }, 'Stopped api'], [{ rename: { agent: 'web', name: 'docs' } }, 'Renamed web to docs'],
+  [{ policy: { agent: 'api', policy: 'auto' } }, `Set the policy of api to ${run("look('policy', 'auto').word")}`], [{ remove: { agent: 'old' } }, 'Removed old'], [{ sing: { agent: 'api' } }, 'Something that only a newer murmur knows'],
+];
+const people = async () => {
+  run("shares.done.forEach((one) => { one.at = 0; }); openRoom(); openedParts.add('room people')");
+  page();
+  await settled();
+  return page();
+};
+hasNot(await people(), 'What bo did');
+doneSays = (by) => [200, { reply: 'share', done: by === 'bo' ? ACTS.map(([act], index) => ({ at: { millis: Date.now() - index * 60000, counter: 0 }, machine: 'desk', act })) : [] }];
+has(await people(), 'What bo did', ACTS[0][1], ACTS[4][1]);
+hasNot(page(), ACTS[5][1]);
+press(page(), 'Show more of what bo did');
+const told_ = page().text;
+ACTS.reduce((from, [, words]) => {
+  const at = told_.indexOf(words, from);
+  assert.ok(at >= 0, `${words} in its place in ${told_}`);
+  return at + 1;
+}, told_.indexOf('What bo did'));
+assert.ok(!buttons(page()).some((one) => one.text.includes('Removed old')), 'an agent that is gone is not opened');
+buttons(page()).find((one) => one.text.includes('Renamed web')).onclick();
+assert.equal(run('talk.selected'), 'docs@desk');
+doneSays = () => failure('share.no_such_guest');
+has(await people(), 'The newest may be missing: it says share.no_such_guest', ACTS[0][1]);
+
 // A guest who can only view has nothing to press or to fill in, but to look at more.
 await be('bo');
 await look(borrowed('view'));
-const LOOKS = /^(Back|Open .*|Show .*)$/;
+const LOOKS = /^(Back|Open .*|Save .*|Show .*)$/;
 const offersNothing = (node, where) => {
   const all = buttons(node).map((one) => one.attributes['aria-label'] || one.text.trim()).filter((label) => !LOOKS.test(label));
   assert.deepEqual(all, [], where);
@@ -238,6 +273,14 @@ has(inbox(), 'In shared rooms', 'For ann, room shop', 'ann decides');
 offersNothing(inbox(), 'the Inbox');
 assert.equal(run('shareScript.made.sharedCount()'), 0, 'nothing waits for who cannot answer');
 has(draw('sharedPart("sharedRows", true)'), 'In shared rooms', 'Room of ann', 'You can only view', '4 waiting');
+
+// Files are opened at each level, from the room that they belong to, and only to read.
+run('globalThis.opened = null; viewerScript.made = { open: (...given) => { opened = given; } }');
+open('docs@desk');
+press(page(), 'Open README.md');
+await settled();
+assert.deepEqual(plain(run('opened')), [[{ ...FILE, room: HOME }], 0, { isFixed: true }]);
+button(page(), 'Save README.md');
 
 // View and answer: each kind is answered at the machine of the owner, and nobody writes.
 await look(borrowed('answer'));
@@ -324,6 +367,19 @@ inMenu('Stop');
 assert.deepEqual(await sent(() => press(overlay(), 'Stop')), { stop: { agent: 'docs' } });
 inMenu('Change the policy');
 assert.deepEqual(await sent(() => buttons(overlay()).find((one) => one.text.includes(run("look('policy', 'auto').word"))).onclick()), { policy: { agent: 'docs', policy: 'auto' } });
+
+// A start goes as the agent ran before. Who asks for it is told if the owner has to say yes.
+const startOf = async (trusted) => {
+  await look(borrowed('full', { open: view('full', { agents: [{ ...view('full').agents[1], status: 'offline' }] }) }, { trusted }));
+  press(page(), 'More for docs@desk');
+  const [, , about] = plain(run("state.menu.options.find(([, label]) => label === 'Start')"));
+  run('closeMenu()');
+  return about;
+};
+assert.match(await startOf([]), /ann must say yes first/);
+assert.match(await startOf(['start_unasked']), /^The way it ran before, with its old conversation\.$/);
+assert.deepEqual(await sent(() => inMenu('Start')), { start: { agent: 'docs', unasked: true } });
+await look(borrowed('full'));
 
 // What needs the owner is not done, and the page says for whom it waits.
 guestSays = () => [200, { reply: 'share', answer: { asks_owner: 'remove_agent' } }];

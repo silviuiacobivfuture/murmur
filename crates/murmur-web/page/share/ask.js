@@ -104,7 +104,7 @@ function agentActs(one, { agent, machine, who }) {
   const isOff = agent.status === 'offline';
   const remove = ask({ remove: { agent: agent.name } }, `Remove ${who}`, `Removed ${who} from the room`);
   return [
-    isOff ? { name: 'Start', about: `In its folder, with its old conversation. ${first}`, icon: 'ROBOT', blocked: why, run: () => act(ask({ start: { agent: agent.name, unasked: false } }, `Start ${who}`, `${who} starts`)) }
+    isOff ? { name: 'Start', about: `The way it ran before, with its old conversation.${asksFor('start_unasked') ? ` ${first}` : ''}`, icon: 'ROBOT', blocked: why, run: () => act(ask({ start: { agent: agent.name, unasked: true } }, `Start ${who}`, `${who} starts`)) }
       : { name: 'Stop', about: 'Its conversation stays.', icon: 'X', blocked: why, run: () => openOverlay(askFirst(`Stop ${who}?`, `It stops at once, also in the middle of its work. ${owner} sees that you did it.`, 'Stop', ask({ stop: { agent: agent.name } }, `Stop ${who}`, `Stopped ${who}`))) },
     { name: 'Rename', about: 'Its chat and settings stay.', icon: 'PENCIL_SIMPLE', blocked: why, run: () => openOverlay(nameEdit({
       title: `Rename ${who}`, what: 'agent', now: agent.name, taken: viewsOf(one).filter((view) => view.machine === machine).flatMap(({ agents }) => agents.map(({ name }) => name)),

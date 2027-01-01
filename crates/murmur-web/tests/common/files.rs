@@ -56,6 +56,24 @@ fn silence() -> Vec<u8> {
     wave
 }
 
+/// A file of this world, as a message has it.
+pub fn attached(hash: u8) -> Attachment {
+    let (name, content) = file(&[hash; 32]);
+    let media_type = match name.rsplit('.').next() {
+        Some("pdf") => "application/pdf",
+        Some("md") => "text/markdown",
+        Some("csv") => "text/csv",
+        Some("wav") => "audio/wav",
+        _ => "application/octet-stream",
+    };
+    Attachment {
+        hash: [hash; 32],
+        size: content.len() as u64,
+        name: name.into(),
+        media_type: media_type.into(),
+    }
+}
+
 /// A message with one file of each kind, as an agent sends it.
 pub fn show(world: &mut World) {
     let mut item = message(
@@ -66,22 +84,6 @@ pub fn show(world: &mut World) {
         "These are all files of the shop.",
     );
     if let Event::Message(message) = &mut item.event {
-        let attached = |hash: u8| {
-            let (name, content) = file(&[hash; 32]);
-            let media_type = match name.rsplit('.').next() {
-                Some("pdf") => "application/pdf",
-                Some("md") => "text/markdown",
-                Some("csv") => "text/csv",
-                Some("wav") => "audio/wav",
-                _ => "application/octet-stream",
-            };
-            Attachment {
-                hash: [hash; 32],
-                size: content.len() as u64,
-                name: name.into(),
-                media_type: media_type.into(),
-            }
-        };
         message.attachments = (0xa2..=0xa8).map(attached).collect();
         message.attachments.push(Attachment {
             hash: [0xee; 32],
