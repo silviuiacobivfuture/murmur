@@ -11,7 +11,6 @@ use crate::{
     overlays,
     text::{self, one_line, unmarked},
     theme::{self, Actor, Palette, Tone},
-    views::locked,
 };
 
 const fn about(kind: PastKind) -> &'static str {
@@ -24,12 +23,6 @@ const fn about(kind: PastKind) -> &'static str {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    if locked::show(app, ui) {
-        return;
-    }
-    if app.is_open_again(app.seek.problem.as_ref()) {
-        app.load_past(None);
-    }
     if app.seek.lines.is_none() && app.seek.problem.is_none() {
         app.load_past(None);
     }

@@ -11,7 +11,7 @@ use murmur_core::Recipient;
 use murmur_proto::{Attachment, Event, Item};
 
 use self::words::{around, has_all};
-use super::{locked, messages, tasks};
+use super::{messages, tasks};
 use crate::{
     app::{App, View},
     icons,
@@ -63,14 +63,8 @@ fn find(app: &mut App, ui: &mut Ui) {
     if field.changed() {
         app.seek.typed();
     }
-    if locked::show(app, ui) {
-        return;
-    }
     let is_entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
     if is_entered && !app.seek.is_short() && app.model.is_online() {
-        app.look_for(None);
-    }
-    if app.is_open_again(app.seek.failure.as_ref()) {
         app.look_for(None);
     }
     app.look_when_typed(ui.ctx());

@@ -12,7 +12,7 @@ use eframe::egui::{Id, Ui, vec2};
 use murmur_proto::{Preset, ProjectFlow, TaskFlows, Wanted};
 
 pub use self::{checks::show as checks, goals::plan, moves::Lifted, trend::overview};
-use super::{locked, tasks};
+use super::tasks;
 use crate::{
     app::{App, View},
     board::Part,
@@ -28,13 +28,6 @@ const MOST_YOURS: usize = 3;
 const APART: f32 = 20.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
-    if app.is_open_again(app.board.flows.failure.as_ref()) {
-        app.board.flows.failure = None;
-        app.board.flows.read_again();
-    }
-    if locked::show(app, ui) {
-        return;
-    }
     app.read_flows();
     let Some(flows) = app.board.flows.known.clone() else {
         match app.board.flows.failure.clone() {

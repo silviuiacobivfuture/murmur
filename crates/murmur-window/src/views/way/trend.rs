@@ -202,9 +202,6 @@ fn color_of(p: &Palette, stage: Stage) -> Color32 {
 
 /// One line for each project, on the page with all tasks.
 pub fn overview(app: &mut App, ui: &mut Ui) {
-    if app.model.is_locked() {
-        return;
-    }
     app.read_flows();
     let Some(flows) = app.board.flows.known.as_ref().map(Arc::clone) else {
         return;

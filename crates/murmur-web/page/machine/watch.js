@@ -15,7 +15,7 @@ const newGauges = () => ({
   specs: null, live: null, samples: [], points: null, limits: null, warnings: null, warned: 0, failure: null, sign: '', until: 0,
   // What the scan of the disk says, and where the Human is in it.
   disk: null, under: [], diskFailure: null, diskBusy: false,
-  ssh: null, sshFailure: null, sshBusy: false, busiest: null,
+  ssh: null, sshFailure: null, sshBusy: false,
 });
 const gauges = { turn: 0, known: new Map(), polls: new Map(), metric: 'cpu', range: 'day', chosen: null, order: null };
 

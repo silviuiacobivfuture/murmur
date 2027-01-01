@@ -264,9 +264,6 @@ impl App {
         let Some(asked) = self.board.asked.remove(&id) else {
             return Some(result);
         };
-        if matches!(asked, Asked::Flows) {
-            self.note_lock(&result);
-        }
         let board = &mut self.board;
         match (asked, result) {
             (Asked::Task(key), result) if board.key.as_ref() == Some(&key) => match result {

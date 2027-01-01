@@ -166,9 +166,6 @@ impl App {
         id: u64,
         result: Result<Reply, Failure>,
     ) -> Option<Result<Reply, Failure>> {
-        if self.seek.asked.contains_key(&id) {
-            self.note_lock(&result);
-        }
         let seek = &mut self.seek;
         match (seek.asked.remove(&id), result) {
             (None, result) => return Some(result),
