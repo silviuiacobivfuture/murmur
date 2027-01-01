@@ -79,7 +79,10 @@ async fn a_phone_gets_into_the_stand_in_and_back_without_a_new_code() {
     assert!(!there[0].code.0.is_empty());
     arrived().await;
     b.stop().await;
-    page_of(&a).await;
+    // In tests another program can take the port while the page comes back to it.
+    let now = page_of(&a).await;
+    let (post, url) = (post.at(&now), format!("http://{now}/"));
+    let back = Pass { url, ..back };
     // It was paired there and keeps that cookie, whatever becomes of the pass.
     assert!(Browser::enter_with(&back, &post).await.unwrap().is_none());
     assert_eq!(post.status().await, 200);

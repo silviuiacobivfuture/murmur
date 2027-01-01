@@ -367,15 +367,15 @@ impl Stage {
 
     /// Chooses in the first menu whose name begins like this.
     pub fn pick(&mut self, menu: &str, option: &str) {
-        self.from_menu(menu, Role::MenuItemRadio, option);
+        self.pick_in_menu(menu, Role::MenuItemRadio, option);
     }
 
     /// Opens a menu of actions and does one of them.
     pub fn act(&mut self, menu: &str, action: &str) {
-        self.from_menu(menu, Role::MenuItem, action);
+        self.pick_in_menu(menu, Role::MenuItem, action);
     }
 
-    fn from_menu(&mut self, menu: &str, role: Role, name: &str) {
+    fn pick_in_menu(&mut self, menu: &str, role: Role, name: &str) {
         self.reach(menu);
         self.window.get_by_role_and_label(role, name).click();
         self.settle();
