@@ -72,7 +72,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 25] = [
+pub const ACTIONS: [Deed; 26] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
