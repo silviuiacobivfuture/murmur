@@ -64,7 +64,7 @@ fn contents(
     let body = RichText::new(text::clean(&question.text)).color(color);
     ui.add(Label::new(look::lined(body)).wrap().selectable(true));
     waiting::reason(ui, "Why", &question.why);
-    let is_sent = |action: &Action| matches!(action, Action::Answer(id, _) if *id == item.id);
+    let is_sent = |action: &Action| matches!(action, Action::Answer(id, ..) if *id == item.id);
     let sending = app
         .is_pending_in(room, is_sent)
         .then_some("It is being sent");
@@ -109,9 +109,10 @@ fn contents(
 
 fn send(app: &mut App, room: &str, item: &Item, question: &Question, text: String) {
     let to = app.names_in(room).asker(item, &question.from);
+    let action = Action::Answer(item.id, to.clone(), text.clone());
     let request = Request::Send {
         from: Sender::User,
-        to: Recipient::Agent(to.clone()),
+        to: Recipient::Agent(to),
         text,
         files: Vec::new(),
         reply_to: Some(item.id),
@@ -119,5 +120,5 @@ fn send(app: &mut App, room: &str, item: &Item, question: &Question, text: Strin
         next: String::new(),
         together: false,
     };
-    app.act_in(room, Action::Answer(item.id, to), request);
+    app.act_in(room, action, request);
 }

@@ -224,7 +224,8 @@ fn without_a_pin_a_yes_offers_to_set_one_and_a_no_needs_none() {
         asked[..],
         [ChangeAsk::Answer { allow: false, .. }]
     ));
-    hides(&stage, &["asks for a change"]);
+    hides(&stage, &["See what it does"]);
+    stage.wait_for("You said no here");
 }
 
 #[test]
@@ -234,6 +235,7 @@ fn what_was_typed_in_a_claude_is_all_on_its_card_and_one_click_allows_it() {
     support::settings::own_only(&mut state.status);
     // Messages wait as well, and have the same button above it.
     state.status.approvals.clear();
+    state.elsewhere[0].1.status.approvals.clear();
     let change = &mut state.status.changes[0];
     change.why.clear();
     let long = format!("send api@desk \"{}the end\"", "word ".repeat(300));
@@ -344,18 +346,22 @@ fn with_tasks() -> State {
     state
 }
 
-/// They hold up the rest, which is in the order in which it came.
+/// They hold up the rest, so the line above the other views names them first. In the Inbox
+/// they are in the last group.
 #[test]
-fn different_versions_are_above_all_that_waits() {
+fn different_versions_are_the_most_urgent_of_all_that_waits() {
     let mut state = with_tasks();
     assert!(board::play("versions", &mut state.status));
-    let stage = Stage::new(Some(state), (1280.0, 4_800.0));
+    let mut stage = Stage::new(Some(state), (1280.0, 4_800.0));
     let top = |text: &str| {
         let mut all = stage.window.get_all_by_label_contains(text);
         all.next().unwrap().rect().top()
     };
     let versions = top("Different versions");
     for other in ["asks for a change", "Is “Customers get"] {
-        assert!(versions < top(other), "{other}");
+        assert!(versions > top(other), "{other}");
     }
+    stage.view("Agents");
+    shows(&stage, &["Different versions: "]);
+    hides(&stage, &["asks for a change"]);
 }

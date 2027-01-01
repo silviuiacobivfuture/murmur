@@ -8,6 +8,7 @@ mod card_row;
 mod diff;
 mod edits;
 mod empty;
+mod facts;
 mod field;
 mod foot;
 mod holds;
@@ -38,7 +39,7 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-pub use area::{column, rows, space_beside, to_edge};
+pub use area::{column, rows, space_beside, to_edge, uneven};
 pub use ask::{Answer, Ask, Asking, Change, command};
 pub use badge::{badge, badge_width, count, guest_badge, key_size, key_word, keys};
 pub(crate) use button::warmth;
@@ -49,11 +50,12 @@ pub use card_row::CardRow;
 pub use diff::diff;
 pub use edits::{Checked, Edited, ValueRow};
 pub use empty::empty;
+pub use facts::{Fact, facts, facts_width};
 pub use field::{Field, lines_field};
 pub use foot::{above_foot, foot};
 pub use holds::{held, several};
 pub use menu::{Select, choice, menu};
-pub use offer::{Area, Offer, check, check_named};
+pub use offer::{Area, Offer, check, check_named, is_entered, is_on_offer};
 pub use refused::Refused;
 pub use row::{PADDING, Row, leads, row, row_of_many};
 pub use sections::{Part, go_to, sections};

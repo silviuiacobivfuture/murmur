@@ -1,9 +1,14 @@
 //! What the window tells about results and errors.
 
+mod warned;
+
 use std::{cell::Cell, path::PathBuf, time::Duration};
 
 use eframe::egui::Context;
-use murmur_proto::Failure;
+use murmur_proto::{Failure, ProblemKind, Status};
+
+use self::warned::Warned;
+use crate::text;
 
 /// How long a result is shown, in seconds. A saved file stays longer, to copy its path.
 const SHOWN: f64 = 4.0;
@@ -13,6 +18,15 @@ const SHOWN: f64 = 4.0;
 pub struct Problem {
     pub title: String,
     pub failure: Failure,
+    /// The title is the message of the failure, which then need not be said again.
+    pub says_message: bool,
+}
+
+impl Problem {
+    /// Whether there is more to know than its line says.
+    pub fn has_details(&self) -> bool {
+        !self.says_message || !self.failure.why.is_empty()
+    }
 }
 
 /// The last result, and every error until it is dismissed.
@@ -20,10 +34,16 @@ pub struct Problem {
 pub struct Notices {
     pub done: Option<Done>,
     pub problems: Vec<Problem>,
+    /// Newest first. Those never hide a problem.
+    pub warnings: Vec<Warned>,
+    /// Each of them is shown, and not only how many there are.
+    pub shows_warnings: bool,
 }
 
 pub struct Done {
     pub text: String,
+    /// It says why nothing was done.
+    pub is_refusal: bool,
     /// Whether a frame had it, which only found out how large it is.
     is_measured: Cell<bool>,
     /// When a frame showed it first, in the time of the frames. So a window that is
@@ -37,8 +57,18 @@ const MAX_PROBLEMS: usize = 20;
 
 impl Notices {
     pub fn done(&mut self, text: String, path: Option<PathBuf>) {
+        self.say(text, path, false);
+    }
+
+    /// Why what was pressed does nothing.
+    pub fn refused(&mut self, text: String) {
+        self.say(text, None, true);
+    }
+
+    fn say(&mut self, text: String, path: Option<PathBuf>, is_refusal: bool) {
         self.done = Some(Done {
             text,
+            is_refusal,
             is_measured: Cell::new(false),
             since: Cell::new(None),
             path,
@@ -67,11 +97,47 @@ impl Notices {
         Some(done)
     }
 
+    /// Something that nobody asked about just now. What it is about is its title.
+    pub fn reported(&mut self, failure: Failure, status: Option<&Status>) {
+        let machines = status.iter().flat_map(|status| &status.machines);
+        let names: Vec<_> = machines.map(|machine| machine.name.as_str()).collect();
+        let title = match text::one_line(&failure.message, 300) {
+            // Every one has a message. A later daemon may not.
+            words if words.is_empty() => format!("murmur has a problem: {}", failure.code),
+            words => text::sentence(words, &names),
+        };
+        if ProblemKind::of(&failure.code) == ProblemKind::Fault {
+            return self.add(title, failure, true);
+        }
+        let new = Warned::new(title, failure, status, text::now());
+        self.warnings.retain(|known| !known.is_same(&new));
+        self.warnings.insert(0, new);
+        self.warnings.truncate(MAX_PROBLEMS);
+    }
+
+    /// What is over on its machine goes away.
+    pub fn settle(&mut self, status: &Status) {
+        let now = text::now();
+        self.warnings.retain_mut(|one| one.lasts(status, now));
+        self.shows_warnings &= self.warnings.len() > 1;
+    }
+
     pub fn problem(&mut self, title: String, failure: Failure) {
+        self.add(title, failure, false);
+    }
+
+    fn add(&mut self, title: String, failure: Failure, says_message: bool) {
         // The same problem again says nothing new.
         self.problems
             .retain(|known| known.failure != failure || known.title != title);
-        self.problems.insert(0, Problem { title, failure });
+        self.problems.insert(
+            0,
+            Problem {
+                title,
+                failure,
+                says_message,
+            },
+        );
         self.problems.truncate(MAX_PROBLEMS);
     }
 }

@@ -34,14 +34,15 @@ pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> 
 
 /// The menu of actions that a button opens. Returns the place of the one to do.
 pub fn actions(open: &Response, entries: &[Entry<'_>]) -> Option<usize> {
-    list(Popup::menu(open), entries)
+    list(Popup::menu(open), false, entries)
 }
 
-/// The same at the pointer.
+/// The same at a place. `takes_focus` marks the first one that can be done, for the keys.
 pub fn actions_at(
     ctx: &Context,
     at: Pos2,
     is_open: &mut bool,
+    takes_focus: bool,
     entries: &[Entry<'_>],
 ) -> Option<usize> {
     let popup = Popup::new(
@@ -54,10 +55,10 @@ pub fn actions_at(
     .layout(Layout::top_down_justified(Align::Min))
     .style(menu_style)
     .open_bool(is_open);
-    list(popup, entries)
+    list(popup, takes_focus, entries)
 }
 
-fn list(popup: Popup<'_>, entries: &[Entry<'_>]) -> Option<usize> {
+fn list(popup: Popup<'_>, mut takes_focus: bool, entries: &[Entry<'_>]) -> Option<usize> {
     let mut chosen = None;
     popup.show(|ui| {
         menu(ui);
@@ -65,8 +66,12 @@ fn list(popup: Popup<'_>, entries: &[Entry<'_>]) -> Option<usize> {
             let words = [entry.name, entry.blocked.unwrap_or(entry.about)];
             let enabled = entry.blocked.is_none();
             let role = Role::MenuItem;
+            let id = ui.next_auto_id();
             if super::menu::entry(ui, role, false, enabled, Some(entry.glyph), words) {
                 chosen = Some(index);
+            }
+            if enabled && std::mem::take(&mut takes_focus) {
+                ui.memory_mut(|memory| memory.request_focus(id));
             }
         }
     });

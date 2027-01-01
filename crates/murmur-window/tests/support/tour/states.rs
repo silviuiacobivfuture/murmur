@@ -122,3 +122,11 @@ pub fn unanswered() -> State {
     state.routing.found = routing::helpless();
     state
 }
+
+/// Claude asks several questions, and waits for a yes.
+pub fn asked() -> State {
+    let mut state = full();
+    let asked = vec![cards::questions(), cards::permission(9, "ls", false)];
+    state.status.dialogs = asked;
+    state
+}

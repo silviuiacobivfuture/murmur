@@ -30,7 +30,7 @@ fn the_first_values_of_a_machine_move_nothing() {
             machine.online = true;
         }
         let mut stage = Stage::new(Some(state), (width, HIGH));
-        stage.view("Home");
+        stage.view("Rooms");
         stage.wait_for("Machine desk");
         let state = stage.daemon.as_ref().unwrap().state.clone();
         let held = state.lock().unwrap();
@@ -75,7 +75,7 @@ fn a_dialog_gives_the_focus_back() {
         ("Access", "Pair a phone"),
         ("Agents", "Set the default PIN"),
         ("Rooms", "New room"),
-        ("Home", "New message"),
+        ("Inbox", "New message"),
     ];
     for (view, name) in all {
         let mut stage = Stage::new(Some(tour::full()), (1280.0, 800.0));

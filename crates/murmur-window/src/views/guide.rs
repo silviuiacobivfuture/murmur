@@ -1,5 +1,5 @@
 //! What is left to do until the room works: the list of `murmur_proto::Guide`, which the
-//! page and the terminal show with the same words. Home has it until the room works.
+//! page and the terminal show with the same words. The Inbox has it until the room works.
 
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ pub fn of(app: &App) -> Option<(Arc<Status>, Guide)> {
     Some((status, guide))
 }
 
-/// Whether Home shows the list, which then says what else would be said there.
+/// Whether the Inbox shows the list, which then says what else would be said there.
 pub fn is_on_home(app: &App) -> bool {
     of(app).is_some_and(|(_, guide)| guide.is_on_home())
 }
@@ -70,7 +70,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         kit::section_title(ui, "If you want", |_| {});
         kit::block(ui, |ui| list(app, ui, &status, &extra, true));
         if guide.hidden && !guide.is_ready {
-            let show = Button::new("Show this list on Home");
+            let show = Button::new("Show this list in the Inbox");
             if ui.add(show.blocked(app.model.blocked())).clicked() {
                 set(app, false, skipped(&guide));
             }
@@ -78,7 +78,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// The same on Home, with the controls of the step that is next.
+/// The same in the Inbox, with the controls of the step that is next.
 pub fn part(app: &mut App, ui: &mut Ui) {
     let Some((status, guide)) = of(app).filter(|(_, guide)| guide.is_on_home()) else {
         return;

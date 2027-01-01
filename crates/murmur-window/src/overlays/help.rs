@@ -248,6 +248,7 @@ fn named(key: &str) -> String {
         "shift" => "Shift".into(),
         "enter" => "Enter".into(),
         "escape" => "Esc".into(),
+        "menu" => "Menu".into(),
         "pagedown" => "Page\u{a0}Down".into(),
         "pageup" => "Page\u{a0}Up".into(),
         other => other.to_uppercase(),

@@ -6,7 +6,7 @@ mod acts;
 mod answer;
 mod list;
 
-pub use answer::{card_id, open as open_waiting};
+pub use answer::{card_id, open_card};
 pub use list::all;
 
 use std::time::Instant;
@@ -85,6 +85,11 @@ impl Asked {
         button.map(|(_, allow)| allow)
     }
 
+    /// No key answers for a moment, because another card came.
+    pub fn rest(&mut self) {
+        self.marked = Some(Instant::now());
+    }
+
     /// Tells of the field that searches in the view.
     pub fn searches(&mut self, ui: &Ui, field: &Response, length: usize) {
         self.has_search = true;
@@ -106,7 +111,7 @@ impl Binding {
     /// The keys that work with or without those of one letter.
     pub fn shown(&self, letters: bool) -> impl Iterator<Item = &'static str> {
         let all = self.presses.split(' ');
-        all.filter(move |press| letters || !is_letter(press) && *press != "1–8")
+        all.filter(move |press| letters || !is_letter(press) && !matches!(*press, "1–8" | "1–9"))
     }
 }
 
@@ -138,6 +143,8 @@ fn name(key: Key, modifiers: Modifiers) -> Option<String> {
         (true, false, true) => Some(format!("ctrl+shift+{name}")),
         (false, true, false) if !ctrl => Some(format!("alt+{name}")),
         (false, false, false) if !ctrl => Some(name),
+        // Where a keyboard has no key for menus.
+        (false, false, true) if !ctrl && key == Key::F10 => Some("shift+f10".into()),
         // Some keyboards have `/` and `?` on it.
         (false, false, true) if !ctrl && !is_word && name.len() == 1 => Some(name),
         _ => None,
@@ -154,7 +161,8 @@ pub fn act(app: &mut App, ctx: &Context) {
 }
 
 fn act_on(app: &mut App, ctx: &Context) {
-    if app.overlay.is_some() || Popup::is_any_open(ctx) {
+    // The menu at the pointer is none of those that egui counts.
+    if app.overlay.is_some() || Popup::is_any_open(ctx) || app.moving.menu.is_some() {
         return;
     }
     let events = ctx.input(|input| input.events.clone());
@@ -231,6 +239,11 @@ fn press(app: &mut App, ctx: &Context, name: &str, held: bool) -> bool {
     if matches!(name, "pageup" | "pagedown") {
         let by = if name == "pageup" { -1.0 } else { 1.0 };
         marks::scroll(ctx, Scroll::Pages(by));
+        return true;
+    }
+    if let Ok(number) = name.parse()
+        && answer::choose(app, ctx, number)
+    {
         return true;
     }
     if let Some(view) = view_of(name) {

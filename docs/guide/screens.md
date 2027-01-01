@@ -69,10 +69,16 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
-- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what is next, and
-  one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
+- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what
+  is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
 - **One line for what waits.** In all other views, one line at the top shows what is most urgent and
   how many things there are. Press it to go to them.
+- **If something fails by itself,** a red line tells what failed and how to correct it. Press "Show
+  details" for the cause, or the cross to close it.
+- **If a machine warns you,** a line in amber tells what is wrong, for example that a disk is almost
+  full. Nothing failed. Press "Show the machine" to see that machine. Two or more warnings are in one
+  line, such as "3 warnings": press "Show them" to see each. A warning goes away by itself when its
+  machine is better. See `murmur docs upkeep` for the limits.
 - **No connection.** The same line shows this, and how old the shown values are. Press it to see
   the cause and to try again.
 - To see the Reply button of a message on a computer, put the pointer over the message. On a phone,
@@ -110,13 +116,40 @@ The terminal of that Claude asks the same. The first answer counts.
 - "Previous" and "Next" go from card to card, and so do the keys `k` and `j`.
 - A phone shows one card at a time. Press "Next", or move the card to the side with a finger.
 - "Answered" shows for 10 minutes what was answered, by whom and on which machine. It starts empty
-  when you load the page again.
+  when you load the page or open the window again.
+
+## The list of Chats
+
+Each agent in the list has three lines:
+
+1. its name, and when the last message came
+2. its machine and the room, then its roles and its project if it has them
+3. what it does now, and the last message.
+
+| State | What it means |
+|---|---|
+| **Working** | It does something now |
+| **Waiting for you** | It cannot continue until you answer. The Inbox shows what it asks |
+| **Ready** | It does nothing and can get a message |
+| **Offline**, with the time if murmur knows it | Its Claude is closed, or its machine is off. You can write to it, and the message waits |
+
+A group shows the room and its number of agents. In a narrow list, the project goes first and then
+the roles. Put the pointer on an entry to see all of it.
+
+**The menu of an agent or a chat.** Press the right mouse button on it. With the keyboard, mark it
+and press the Menu key or Shift+F10. Escape closes the menu. It opens the chat and copies the address
+(`name@machine`). It also has all that the three dots in the chat have, for example "Rename" and
+"Move to a room". Agents have the same menu in Agents, in Rooms and on the map. There you can also
+hold an agent with a finger and let go.
+
+**Removed agents** are at the end, behind the line "Removed agents". Press the line to open or close
+it. See `murmur docs agents`.
 
 ## The map in Rooms
 
 The map shows the machines of the open room and the agents on each. The mark and the words of an
-agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the lead. A small
-tree with a number shows how many subagents work now.
+agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the
+lead. A small tree with a number shows how many subagents work now.
 
 - **Who talks to whom.** A line goes from one agent to another after a message. When a message
   arrives, a dot moves along the line. The line goes away after 5 minutes. A dashed line is a
@@ -124,8 +157,8 @@ tree with a number shows how many subagents work now.
 - **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
   are behind one line for each machine. Press it to see them.
 - **On a phone,** the map is a list.
-- **Other rooms** are below the map. Each shows how many of its agents work, wait or are offline. Press one
-  to open it.
+- **Other rooms** are below the map. Each shows how many of its agents work, wait or are offline.
+  Press one to open it.
 
 Press an agent to open it. With the keyboard, Tab goes to the map, the arrows go from one agent to
 another, and Enter opens the marked one.
@@ -137,8 +170,7 @@ another, and Enter opens the marked one.
 3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
 4. Press "Move". Nothing happens before that.
 
-You can also press `m`, or choose "Move to a room" in the menu of an agent. The menu opens with the
-right mouse button, or if you hold the agent and let go.
+You can also press `m`, or choose "Move to a room" in the menu of an agent, see above.
 
 After the move, "Undo" brings the agent back for some seconds. Its roles and its project do not come
 back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" in Rooms
@@ -280,6 +312,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `v` | change between an agent's work and its messages |
 | `/` | search in Chats, Clipboard or Settings. In the other views, find anything |
 | Ctrl+K | find places and actions from anywhere |
+| Menu, or Shift+F10 | the menu of the marked agent or chat |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
 | `m` | move the marked or open agent to another room |
 | `m`, Alt+Right, Alt+Left | on a task in the way of work: open its menu, move it on, move it back |

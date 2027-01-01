@@ -26,7 +26,7 @@ pub fn is_first(what: &Waiting) -> bool {
     matches!(what, Waiting::Versions { versions } if is_open(versions))
 }
 
-/// What is told on Home, but waits for nobody.
+/// What is told in the Inbox, but waits for nobody.
 pub fn is_quiet(what: &Waiting) -> bool {
     match what {
         Waiting::Versions { versions } => !is_open(versions),
@@ -164,7 +164,7 @@ fn ask_owner(app: &mut App, ui: &Ui, machine: &MachineVersion, target: &str) {
     app.board.asked_owners.insert(key);
 }
 
-/// On Home, where the card was from which the updates were started.
+/// In the Inbox, where the card was from which the updates were started.
 pub fn running(app: &mut App, ui: &mut Ui) {
     for entry in app.inbox.quiet().iter() {
         if let Waiting::Versions { versions: one } = &entry.what
@@ -184,7 +184,7 @@ pub fn has_part(app: &App) -> bool {
     })
 }
 
-/// On Home, what waits for nobody: versions that were put off, and a new version
+/// In the Inbox, what waits for nobody: versions that were put off, and a new version
 /// that can be installed.
 pub fn part(app: &mut App, ui: &mut Ui) {
     for entry in app.inbox.quiet().iter() {
@@ -324,7 +324,7 @@ pub fn answered(version: &str, answer: UpdateAnswer, is_new: bool) -> String {
     match answer {
         UpdateAnswer::Skip => format!("Skipped {version}"),
         UpdateAnswer::Later if is_new => "murmur asks again tomorrow".into(),
-        UpdateAnswer::Later => "Not now. It stays on Home".into(),
+        UpdateAnswer::Later => "Not now. It stays in the Inbox".into(),
     }
 }
 
@@ -333,7 +333,7 @@ pub fn checked(reply: &Reply) -> String {
     match reply {
         Reply::Release { release: Some(new) } => {
             let version = one_line(&new.version, 40);
-            format!("murmur {version} is there. See Home")
+            format!("murmur {version} is there. See the Inbox")
         }
         _ => "There is nothing newer".into(),
     }

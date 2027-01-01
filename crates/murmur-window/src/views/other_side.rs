@@ -1,17 +1,16 @@
-//! Whom a conversation is with: how that agent is, where it works, and what can
-//! be done with it besides writing.
+//! Whom a conversation is with: how that agent is, and where it works.
 
 use eframe::egui::Ui;
 use murmur_core::Recipient;
+use murmur_proto::{AgentInfo, AgentStatus, MachineInfo};
 
-use super::{fleet, machines, starts};
+use super::map::WaitingAgents;
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Entry},
-    look, moving,
-    overlays::{Overlay, moving::MoveSheet, rename::Rename},
-    people, text,
+    kit::{self, Button, Fact},
+    look::{self, Look},
+    names, people, text,
     theme::{self, Tone},
     whose::Named,
 };
@@ -47,9 +46,13 @@ pub fn title(app: &mut App, ui: &mut Ui, with: &Recipient, named: &Named) {
         kit::text(ui, &named.title, font, None).on_hover_text(&named.title);
         kit::line(ui, 18.0, |ui| {
             about(app, ui, with);
-            let is_room = ui.available_width() > 64.0;
-            if let Some(place) = named.place.as_ref().filter(|_| is_room) {
-                kit::place_mark(ui, place);
+            if ui.available_width() > 64.0 {
+                let machine = named.place.as_ref();
+                let machine =
+                    machine.map(|place| Fact::new(kit::machine_icon(place.is_this), place.words()));
+                let all: Vec<_> = machine.into_iter().chain([room(app)]).collect();
+                let words: Vec<_> = all.iter().map(|fact| fact.word.clone()).collect();
+                kit::facts(ui, &all, all.len()).on_hover_text(words.join(" · "));
             }
         });
     });
@@ -60,9 +63,11 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     match with {
         Recipient::Agent(address) => {
             if let Some((machine, agent)) = app.model.agent(address) {
-                let look = look::agent_of(machine, agent);
+                let look = state(app, &WaitingAgents::of(app), machine, agent);
                 kit::badge(ui, look.icon, &look.word, look.tone);
                 people::badge(ui, machine);
+            } else if app.model.is_gone(with) {
+                kit::badge(ui, icons::PROHIBIT, "Removed", Tone::Plain);
             } else {
                 kit::badge(ui, icons::WARNING, "Not enabled now", Tone::Warn);
             }
@@ -77,87 +82,31 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     }
 }
 
-/// What an entry of the menu does.
-enum Does {
-    Open(Box<Overlay>),
-    Remove,
-    Run(starts::Does),
+/// How an agent is now, in the words of the chats.
+pub fn state(app: &App, waiting: &WaitingAgents, machine: &MachineInfo, agent: &AgentInfo) -> Look {
+    let who = names::address(machine, agent);
+    let mut look = look::agent_of(machine, agent);
+    if waiting.has(&app.here(), &who) {
+        return Look {
+            icon: icons::HAND_PALM,
+            word: "Waiting for you".into(),
+            tone: Tone::Warn,
+        };
+    }
+    match agent.status {
+        AgentStatus::Offline if agent.since > 0 => {
+            let since = text::since(agent.since, text::now());
+            look.word = format!("Offline since {since}").into();
+        }
+        _ if !machine.online => look.word = "Offline".into(),
+        // One that stopped says so.
+        AgentStatus::Idle if look.tone == Tone::Good => look.word = "Ready".into(),
+        _ => {}
+    }
+    look
 }
 
-/// What can be done besides writing.
-pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
-    let blocked = app.model.blocked();
-    let found = match with {
-        Recipient::Agent(who) => app.model.agent(who).map(|found| (who, found)),
-        Recipient::Group(_) => None,
-    };
-    let theirs = found.and_then(|(_, (machine, _))| people::theirs(machine));
-    let own = blocked.or(theirs.as_deref());
-    let mut entries = Vec::new();
-    let mut does = Vec::new();
-    let starts = found.map_or_else(Vec::new, |(_, (machine, agent))| {
-        starts::Does::all(starts::runs(machine, agent))
-    });
-    let mut add = |[glyph, name, about]: [&'static str; 3], blocked, what| {
-        entries.push(Entry {
-            glyph,
-            name,
-            about,
-            blocked,
-        });
-        does.push(what);
-    };
-    if let Some((who, (machine, agent))) = found {
-        let about = "Its chat, roles and settings stay.";
-        let rename = Overlay::Rename(Rename::agent(machine, agent));
-        add(
-            [icons::PENCIL_SIMPLE, "Rename", about],
-            own,
-            Does::Open(Box::new(rename)),
-        );
-        let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
-        add(
-            [icons::STACK, moving::MOVE, moving::MOVE_ABOUT],
-            own.or(app.has_one_room()),
-            Does::Open(Box::new(moves)),
-        );
-        if fleet::can_restart(machine, agent) {
-            let about = "Its Claude continues the conversation.";
-            let restart = Overlay::Confirm(fleet::restart(who));
-            add(
-                [icons::ARROWS_CLOCKWISE, "Restart", about],
-                blocked,
-                Does::Open(Box::new(restart)),
-            );
-        }
-    }
-    for (what, words) in starts {
-        add(words, blocked, Does::Run(what));
-    }
-    if app.model.sorted.thread(with).is_some() {
-        let about = "It comes back with a new message.";
-        add([icons::TRASH, "Remove chat", about], blocked, Does::Remove);
-    }
-    if let Some((_, (machine, agent))) = found {
-        let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
-        let leaving = is_leaving.then_some("murmur removes it when its machine is back");
-        let about = "Its Claude keeps running and can join again.";
-        let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
-        let words = [icons::TRASH, "Remove from the room", about];
-        add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
-    }
-    if entries.is_empty() {
-        return;
-    }
-    let chosen = kit::action_menu(ui, "talk menu", &format!("More for {with}"), &entries);
-    match chosen.map(|chosen| does.swap_remove(chosen)) {
-        Some(Does::Open(overlay)) => app.overlay = Some(*overlay),
-        Some(Does::Remove) => app.remove_talk(with.clone(), false),
-        Some(Does::Run(what)) => {
-            if let Recipient::Agent(who) = with {
-                what.carry_out(app, who.clone());
-            }
-        }
-        None => {}
-    }
+/// The shown room, as it stands beside a machine.
+pub fn room(app: &App) -> Fact {
+    Fact::new(icons::STACK, app.room_called(&app.here()))
 }

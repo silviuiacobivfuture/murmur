@@ -173,7 +173,7 @@ murmur tasks plan SHOP-12 --risk money
 
 A lead can ask you up to 3 questions with a task. Each one has an answer that it proposes, so one
 click is often enough. Only this task waits for your answer, and the others go on. The questions
-are in `murmur requests` and on Home. `murmur tasks show SHOP-12` shows them with your answers.
+are in `murmur requests` and in the Inbox. `murmur tasks show SHOP-12` shows them with your answers.
 
 ### Risky work
 

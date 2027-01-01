@@ -152,7 +152,7 @@ pub struct TaskList {
     pub problem: Option<Failure>,
 }
 
-/// What the Human is asked about a task on Home.
+/// What the Human is asked about a task in the Inbox.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskWish {

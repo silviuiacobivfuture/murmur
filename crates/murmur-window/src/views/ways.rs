@@ -44,11 +44,27 @@ pub fn waiting(entry: &Entry) -> Vec<EntryId> {
     copies(entry, waits)
 }
 
-pub fn failed(entry: &Entry) -> Vec<EntryId> {
+/// Those that can be sent again. A removed agent would not get them.
+pub fn failed(app: &App, entry: &Entry) -> Vec<EntryId> {
     copies(entry, |copy| {
         let has_failed = matches!(copy.state, Some(Delivery::Expired | Delivery::Rejected));
-        copy.taken || has_failed
+        (copy.taken || has_failed) && is_there(app, copy)
     })
+}
+
+fn is_there(app: &App, copy: &Copy) -> bool {
+    !app.model.is_gone(&Recipient::Agent(copy.to.clone()))
+}
+
+/// Those that can get other words.
+fn open_to_change(app: &App, entry: &Entry) -> Vec<EntryId> {
+    let waits = waiting(entry);
+    if waits.is_empty() {
+        return failed(app, entry);
+    }
+    let gone = entry.copies.iter().filter(|copy| !is_there(app, copy));
+    let gone: Vec<_> = gone.map(|copy| copy.id).collect();
+    waits.into_iter().filter(|id| !gone.contains(id)).collect()
 }
 
 /// Whether a text for a subagent that ended can go through its agent.
@@ -72,6 +88,9 @@ pub fn mark(app: &App, entry: &Entry, copy: &Copy) -> Option<(Look, &'static str
     if state == Delivery::Delivered && app.model.sorted.answered.contains(&copy.id) {
         return Some((look::answered(), "The agent answered it"));
     }
+    if state == Delivery::Rejected && app.model.was_removed_before(copy.id, &copy.to) {
+        return Some((look::delivery(state), look::ABOUT_REMOVED));
+    }
     Some(app.model.delivery(state, &copy.to))
 }
 
@@ -81,8 +100,9 @@ pub fn open(app: &App, entry: &Entry) -> Vec<Way> {
         return vec![Way::Through];
     }
     let is_aside = entry.subagent.is_some();
-    match (waiting(entry).is_empty(), failed(entry).is_empty()) {
-        (false, _) if is_aside => vec![Way::TakeBack],
+    let is_fixed = open_to_change(app, entry).is_empty();
+    match (waiting(entry).is_empty(), failed(app, entry).is_empty()) {
+        (false, _) if is_aside || is_fixed => vec![Way::TakeBack],
         (false, _) => vec![Way::Edit, Way::TakeBack],
         (true, false) if !is_aside => vec![Way::Edit, Way::Again],
         _ => Vec::new(),
@@ -90,13 +110,12 @@ pub fn open(app: &App, entry: &Entry) -> Vec<Way> {
 }
 
 /// Whether the keyboard can do this with a message.
-pub fn fits(entry: &Entry, way: Way) -> bool {
-    let has_open = !waiting(entry).is_empty() || !failed(entry).is_empty();
+pub fn fits(app: &App, entry: &Entry, way: Way) -> bool {
     match way {
         Way::Copy => entry
             .message()
             .is_some_and(|message| !message.text.trim().is_empty()),
-        Way::Edit => entry.subagent.is_none() && has_open,
+        Way::Edit => entry.subagent.is_none() && !open_to_change(app, entry).is_empty(),
         _ => true,
     }
 }
@@ -125,11 +144,7 @@ impl App {
                 self.notices.done("Copied the message".into(), None);
             }
             Way::Edit => {
-                let waits = waiting(entry);
-                let messages = match waits.is_empty() {
-                    true => failed(entry),
-                    false => waits,
-                };
+                let messages = open_to_change(self, entry);
                 let edit = Edit {
                     messages,
                     before: String::new(),
@@ -144,7 +159,7 @@ impl App {
             }
             Way::Again => {
                 let ask = MessageAsk::Again {
-                    messages: failed(entry),
+                    messages: failed(self, entry),
                     text: None,
                 };
                 self.act(Action::Again(id), Request::Messages(ask));

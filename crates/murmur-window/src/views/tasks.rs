@@ -1,5 +1,5 @@
 //! Tasks, which are kept in Plane: the list, a line for each of them, and the
-//! cards about them on Home. One task is in `task`.
+//! cards about them in the Inbox. One task is in `task`.
 
 use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_core::Address;
@@ -21,7 +21,7 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-/// On Home.
+/// In the Inbox.
 const MAX_HOME: usize = 5;
 pub fn state(state: TaskState) -> Look {
     let (icon, tone) = match state {
@@ -318,7 +318,7 @@ pub fn line(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo) {
     }
 }
 
-/// On Home, without those that do not go on, which are shown further up.
+/// In the Inbox, without those that do not go on, which are shown further up.
 pub fn part(app: &mut App, ui: &mut Ui) {
     let groups = by_group(app.tasks());
     let groups = groups

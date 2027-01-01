@@ -190,7 +190,7 @@ Each error has a code that starts with `ssh.`. `murmur explain` tells you more a
 
 ## An agent stopped
 
-Home shows it at "Needs a look", and the chat shows the reason. It does not say "Idle".
+The Inbox shows it at "Needs a look", and the chat shows the reason. It does not say "Idle".
 
 - **The limit of the plan is reached:** wait until the limit ends, then write "Go on" to the agent.
 - **Another error of Claude Code:** look at the terminal of the agent, or write to it again.

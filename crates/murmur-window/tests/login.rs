@@ -28,7 +28,7 @@ fn decided(stage: &Stage) -> usize {
 fn what_waits_for_the_login_happens_after_it() {
     let mut stage = with_password();
     // The state is there before.
-    shows(&stage, &["Waiting for you"]);
+    shows(&stage, &["Between agents"]);
     stage
         .window
         .get_all_by_label("Allow")
@@ -59,7 +59,7 @@ fn without_the_password_nothing_happens() {
         .click();
     stage.settle();
     stage.click("Cancel");
-    shows(&stage, &["was not answered", "Waiting for you"]);
+    shows(&stage, &["was not answered", "Between agents"]);
     assert_eq!(decided(&stage), 1);
 }
 

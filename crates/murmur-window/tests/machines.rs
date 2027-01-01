@@ -276,7 +276,7 @@ fn the_offer_is_made_once() {
     let mut state = state();
     state.status.offers_permits = true;
     let mut stage = Stage::new(Some(state), TALL);
-    stage.view("Home");
+    stage.view("Inbox");
     assert!(stage.shows("Work here from your other machines?"));
     stage.reach("Not now");
     stage.wait_for("Not asked again");
@@ -297,7 +297,7 @@ fn a_command_of_an_agent_is_shown_in_full() {
     });
     state.status.changes = vec![info];
     let mut stage = Stage::new(Some(state), TALL);
-    stage.view("Home");
+    stage.view("Inbox");
     for one in [
         "wants to run a command",
         "One command on build-box",

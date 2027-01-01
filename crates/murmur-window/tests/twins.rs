@@ -30,11 +30,14 @@ fn places(stage: &Stage, label: &str) -> Vec<eframe::egui::Rect> {
 fn every_view_says_on_which_machine_an_agent_is() {
     for size in [PHONE, WIDE] {
         let mut stage = Stage::new(Some(twins()), size);
-        // Home: a question, a request, an answer and who is at work.
-        shows(
-            &stage,
-            &["reviewer@laptop", "nightly@build-box", "nightly@laptop"],
-        );
+        // The Inbox: a question, a request, an answer and who is at work. A small window
+        // shows one card at a time.
+        for who in ["reviewer@laptop", "nightly@build-box", "nightly@laptop"] {
+            while size == PHONE && !stage.shows(who) {
+                stage.click("Next");
+            }
+            shows(&stage, &[who]);
+        }
         stage.open_work("nightly@laptop");
         shows(&stage, &["Write to nightly@laptop"]);
         stage.open_work("shop@laptop");

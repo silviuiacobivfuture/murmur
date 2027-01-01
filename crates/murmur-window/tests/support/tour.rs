@@ -93,10 +93,14 @@ fn password(stage: &mut Stage) {
 
 /// The screens.
 pub const VIEWS: &[Stop] = &[
-    stop("home", full, |stage| stage.view("Home")),
-    stop("home-empty", empty, |stage| stage.view("Home")),
-    stop("home-failing", failing, |stage| stage.view("Home")),
-    stop("home-locked", locked, |stage| stage.view("Home")),
+    stop("home", full, |stage| stage.view("Inbox")),
+    stop("home-claude", asked, |stage| {
+        stage.view("Inbox");
+        stage.reach("Another answer");
+    }),
+    stop("home-empty", empty, |stage| stage.view("Inbox")),
+    stop("home-failing", failing, |stage| stage.view("Inbox")),
+    stop("home-locked", locked, |stage| stage.view("Inbox")),
     stop("home-no-room", no_room, |_| {}),
     stop("agents", full, |stage| stage.view("Agents")),
     stop("agents-empty", empty, |stage| stage.view("Agents")),
@@ -157,7 +161,7 @@ pub const VIEWS: &[Stop] = &[
     stop("plane", full, |stage| stage.open_plane()),
     stop("plane-new", empty, |stage| stage.open_plane()),
     stop("plane-failing", failing, |stage| stage.open_plane()),
-    stop("guide", new_room, |stage| stage.view("Home")),
+    stop("guide", new_room, |stage| stage.view("Inbox")),
     stop("search", full, |stage| {
         deed(stage, "Search messages");
         stage.write("page");
@@ -266,7 +270,11 @@ pub const OVERLAYS: &[Stop] = &[
     stop("invite", full, |stage| room(stage, "Invite somebody")),
     stop("net", full, |stage| room(stage, "Switch this machine to ")),
     stop("change", changing, |stage| {
-        stage.view("Home");
+        stage.view("Inbox");
+        // A small window shows one card at a time.
+        while !stage.shows("See what it does") {
+            stage.click("Next");
+        }
         stage.reach("See what it does");
     }),
     stop("default", full, |stage| {

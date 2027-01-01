@@ -78,7 +78,10 @@ pub fn hint(app: &App, ctx: &egui::Context) {
     if !app.drag.active {
         return;
     }
-    let hint = match app.drop_goes_to() {
+    let to = app.drop_goes_to();
+    let closed = to.as_ref().and_then(|to| app.closed_chat(to));
+    let hint = match to {
+        Some(_) if closed.is_some() => "Files cannot be sent here. The agent was removed".into(),
         Some(to) => format!(
             "Drop to attach to a message for {}",
             app.model.words_of(&to)

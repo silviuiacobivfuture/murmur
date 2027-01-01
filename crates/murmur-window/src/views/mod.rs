@@ -1,6 +1,7 @@
 //! One module for each view.
 
 pub mod agent_about;
+pub mod agent_acts;
 pub mod all_rooms;
 pub mod approvals;
 pub mod begin;
@@ -9,6 +10,7 @@ pub mod changes;
 pub mod choices;
 pub mod clipboard;
 pub mod composer;
+mod composer_closed;
 mod composer_phone;
 pub mod conversations;
 pub mod defaults;

@@ -269,6 +269,7 @@ impl App {
         let place = self.place_of(room.as_deref());
         let mut done = format!("{}{place}", action.succeeded(&self.model, &reply));
         let is_here = room.is_none();
+        self.note_answered(room.as_deref(), &action);
         let key = |id| (room.clone().unwrap_or_else(|| self.here()), Some(id));
         let path = match &reply {
             Reply::Saved { path } => Some(path.clone()),
@@ -277,7 +278,7 @@ impl App {
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
             Action::Reword(to) => self.talk.stop_edit(&to),
-            Action::Answer(question, _) => {
+            Action::Answer(question, ..) => {
                 let key = key(question);
                 self.inbox.notes.remove(&key);
                 self.inbox.note_given(key, true);

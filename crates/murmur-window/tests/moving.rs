@@ -1,4 +1,4 @@
-//! The map on Home: who is there, and taking an agent to another room.
+//! The map in Rooms: who is there, and taking an agent to another room.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -27,9 +27,10 @@ fn plain() -> State {
     state
 }
 
-/// Until what waits is known, which is above the map and would move it.
+/// The map is below the list of rooms.
 fn steady(mut stage: Stage) -> Stage {
     stage.wait_for("Nothing waits for you");
+    stage.view("Rooms");
     stage.settle();
     stage
 }
@@ -278,7 +279,7 @@ fn a_move_that_failed_says_why_and_can_be_tried_again() {
         "it left the room",
         "choose another room",
     ));
-    let mut stage = listed(state);
+    let mut stage = steady(listed(state));
     open_sheet(&mut stage, REVIEWER);
     stage.click("Move");
     stage.wait_for("it left the room");
@@ -314,7 +315,7 @@ fn another_machine_can_want_the_password_once_more() {
         "only you know it",
         "enter it",
     ));
-    let mut stage = listed(state);
+    let mut stage = steady(listed(state));
     open_sheet(&mut stage, "frontend@laptop");
     shows(&stage, &["This is done on laptop."]);
     stage.click("Move");
@@ -336,7 +337,7 @@ fn a_machine_that_is_off_moves_its_agent_later_unless_it_is_taken_back() {
     let laptop = &mut state.status.machines[1];
     assert_eq!(laptop.name.as_str(), "laptop");
     laptop.online = false;
-    let mut stage = listed(state);
+    let mut stage = steady(listed(state));
     open_sheet(&mut stage, "frontend@laptop");
     shows(&stage, &["laptop is offline", "for up to 7 days"]);
     stage.click("Move");
@@ -353,6 +354,7 @@ fn a_machine_that_is_off_moves_its_agent_later_unless_it_is_taken_back() {
 #[test]
 fn an_agent_of_another_human_stays() {
     let mut stage = listed(shared());
+    stage.view("Rooms");
     let at = on_map(&stage, "Frontend: settings page");
     lift(&mut stage, at);
     shows(&stage, &["Only bob can move it"]);
@@ -366,7 +368,7 @@ fn an_agent_of_another_human_stays() {
 fn many_agents_that_do_nothing_are_behind_one_line() {
     let mut state = plain();
     crowd::fill(&mut state.status, 50);
-    let mut stage = listed(state);
+    let mut stage = steady(listed(state));
     shows(&stage, &["offline on desk"]);
     let folded = stage.window.query_all_by_role(Role::Button).count();
     stage.click_on("offline on desk");

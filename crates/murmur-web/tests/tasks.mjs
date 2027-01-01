@@ -156,7 +156,7 @@ assert.match(review.text, /Only you can finish it now.*ResultIt works.*many ask.
 assert.match(review.text, /can give it back or say what it waits for/, 'the reviewer cannot finish it in this room');
 assert.match(review.text, /Only you finish the tasks of this room/);
 assert.match(review.text, /SHOP.*Round 2.*Worker.*web.*Reviewer.*api/);
-// What Plane refused hides no text that waits for a yes, neither here nor on Home.
+// What Plane refused hides no text that waits for a yes, neither here nor in the Inbox.
 const both = task('S-7', 'to_do', ['foreign', 'rewritten', { mark: 'refused', what: 'It could not be cancelled in Plane.', by: null, yours: true, unmade: false }]);
 show({ tasks: [...all, both] });
 assert.match((await page('S-7')).text, /Refused by Plane.*Changed after your yes.*Put it away.*Allow/);
@@ -219,7 +219,7 @@ await settled();
 assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.project, body.sure]), [['Customers can pay by card', 'p1', false], ['Customers can pay by card', 'p1', true]]);
 assert.equal(run('state.overlay'), null);
 
-// Cards on Home, two tasks of one room apart.
+// Cards in the Inbox, two tasks of one room apart.
 const HERE = 'a'.repeat(32);
 context.items = [{ room: HERE, room_name: 'home', what: { kind: 'task', task: all[2], wish: 'finish' } }, { room: HERE, room_name: 'home', what: { kind: 'task', task: all[3], wish: 'allow' } }, { room: HERE, room_name: 'home', what: { kind: 'later-kind' } }];
 run(`here.id = '${HERE}'; tasksHere(); inbox.items = items`);

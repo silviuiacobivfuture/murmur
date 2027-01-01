@@ -6,7 +6,7 @@ const MAX_LINES = 8;
 // From this number of agents on, those that do nothing are together behind one line.
 const MANY = () => (isPhone() ? 12 : 30);
 
-// By room and agent: what waits for the Human. The cards on Home say what it is.
+// By room and agent: what waits for the Human. The cards in the Inbox say what it is.
 function waitingAgents() {
   const all = new Set();
   for (const { room, what } of blocking()) {

@@ -2,15 +2,19 @@
 # screen and a text on it. The state: a managed room with tasks, as the test sets it
 # up: nobody leads, one agent does not count yet, and the task was given back once.
 # `murmur-window/tests/shown.rs` reads this, and the test of the page as well.
-home | Go to the map: 
-home | Waiting for you
+home | Inbox
+home | Between agents
+home | They go on only if you allow them.
+home | Changes and tasks
+home | tasks that need you.
+home | From murmur
 home | asks for a change
 home | Needs a look
 home | is offline
 home | is not ready
 home | Waits: the texts for the price list
-home | Agents in home
-home | Open the room
+rooms | Agents in home
+rooms | Open the room
 room | Not ready
 room | It needs a lead, which splits up the work and gives it out.
 room | Until then the lead gives out no tasks. You still can.

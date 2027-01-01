@@ -188,7 +188,7 @@ pub use share::{
 };
 pub use sounds::{
     ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, NewsKind, PeerSounds,
-    PeerSoundsReply, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,
+    PeerSoundsReply, ProblemKind, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,
     SoundMachine, SoundPlace, SoundRank, SoundReply, SoundSettings, SoundState, SoundWhy,
     USUAL_VOLUME, tomorrow,
 };

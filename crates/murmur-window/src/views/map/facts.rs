@@ -100,7 +100,7 @@ pub fn told(counts: &[(Is, usize)]) -> Vec<String> {
         .collect()
 }
 
-/// By room and address: the agents that wait for the Human. The cards on Home say
+/// By room and address: the agents that wait for the Human. The cards in the Inbox say
 /// for what.
 pub struct WaitingAgents(HashSet<(String, Address)>);
 
@@ -113,7 +113,7 @@ impl WaitingAgents {
         Self(all.collect())
     }
 
-    fn has(&self, room: &str, who: &Address) -> bool {
+    pub fn has(&self, room: &str, who: &Address) -> bool {
         self.0
             .iter()
             .any(|(there, agent)| there == room && agent == who)

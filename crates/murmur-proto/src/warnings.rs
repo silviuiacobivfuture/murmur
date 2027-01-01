@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Failure;
+
 /// When a machine warns. Each kind can be turned off.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -115,6 +117,31 @@ impl Warning {
         }
     }
 
+    /// With its machine, as its problem says it: "the processor of laptop is too hot: 101 °C
+    /// (limit 100 °C)".
+    pub fn on(&self, machine: &str) -> String {
+        let about = &self.about;
+        match self.kind {
+            WarningKind::DiskFull => format!("the disk {about} on {machine} is almost full"),
+            WarningKind::TooHot => {
+                format!("{} of {machine} is too hot{}", self.part(), self.reached())
+            }
+            WarningKind::MemoryShort | WarningKind::Other => {
+                format!("{machine} has almost no memory left")
+            }
+        }
+    }
+
+    /// Whether a problem is this warning. How hot it was can differ.
+    pub fn is_told_by(&self, machine: &str, failure: &Failure) -> bool {
+        let cool = Self {
+            heat: None,
+            limit: None,
+            ..self.clone()
+        };
+        failure.message.starts_with(&cool.on(machine))
+    }
+
     /// ": 101 °C (limit 100 °C)", as far as it is known.
     pub fn reached(&self) -> String {
         let limit = self
@@ -159,6 +186,39 @@ mod tests {
             assert_eq!(hot_part(sensor), part, "{sensor}");
             assert_eq!(hot_part(part), part);
         }
+    }
+
+    #[test]
+    fn a_problem_is_known_as_its_warning_whatever_the_heat_was() {
+        let of = |kind, about: &str, heat| Warning {
+            kind,
+            about: about.into(),
+            since: 1,
+            heat,
+            limit: heat,
+        };
+        let problem = |warning: &Warning| Failure {
+            code: String::new(),
+            message: warning.on("alpha"),
+            why: String::new(),
+            fix: String::new(),
+        };
+        let all = [
+            of(WarningKind::DiskFull, "/", None),
+            of(WarningKind::DiskFull, "/home", None),
+            of(WarningKind::TooHot, "Processor", Some(900)),
+            of(WarningKind::MemoryShort, "", None),
+        ];
+        for (place, one) in all.iter().enumerate() {
+            let problem = problem(one);
+            let known = all.iter().map(|other| other.is_told_by("alpha", &problem));
+            let known: Vec<_> = known.collect();
+            assert_eq!(known.iter().position(|known| *known), Some(place));
+            assert_eq!(known.iter().filter(|known| **known).count(), 1);
+            assert!(!one.is_told_by("beta", &problem));
+        }
+        let hotter = of(WarningKind::TooHot, "Processor", Some(1010));
+        assert!(all[2].is_told_by("alpha", &problem(&hotter)));
     }
 
     #[test]

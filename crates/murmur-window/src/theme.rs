@@ -190,7 +190,8 @@ pub fn is_small(ui: &egui::Ui) -> bool {
     small(ui.ctx())
 }
 
-fn small(ctx: &egui::Context) -> bool {
+/// The same where nothing is drawn.
+pub(crate) fn small(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() < SMALL_WINDOW
 }
 

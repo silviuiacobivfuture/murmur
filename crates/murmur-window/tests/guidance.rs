@@ -26,7 +26,7 @@ fn a_question_is_shown_on_every_view_once_no_message_waits() {
     stage.ctrl(Key::Num4);
     assert!(stage.shows("Design tokens on laptop asks you"));
     stage.click_on("Look at it");
-    assert!(stage.shows("Waiting for you"));
+    assert!(stage.shows("Claude asks you"));
     assert!(!stage.shows("Look at it") && stage.shows("Which blue is the brand colour?"));
 }
 

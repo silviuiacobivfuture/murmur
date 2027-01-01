@@ -10,7 +10,7 @@ use murmur_core::{Policy, Recipient};
 use murmur_proto::{Request, Sender};
 
 pub use super::given_cards::files;
-use super::{composer_phone, names_offered, pasted};
+use super::{composer_closed, composer_phone, names_offered, pasted};
 use crate::{
     action::Action,
     app::App,
@@ -25,6 +25,9 @@ const ROWS: usize = 2;
 pub(super) const TALLEST: f32 = 180.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
+    if let Some(closed) = app.closed_chat(with) {
+        return composer_closed::show(app, ui, with, &closed);
+    }
     let id = Id::unique("composer");
     let mut draft = app.talk.drafts.remove(with).unwrap_or_default();
     let focused = ui.memory(|memory| memory.has_focus(id));
@@ -356,14 +359,11 @@ pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'stati
 /// Why a message would reach nobody.
 pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
     match with {
-        Recipient::Agent(_) => {
-            let is_removed = app.model.is_removed(with);
-            is_removed.then_some("This agent is not in the room any more")
-        }
-        Recipient::Group(name) => {
-            let is_empty = app.model.status.is_some() && app.model.count_in(name) == 0;
-            is_empty.then_some("No agent is in this group now")
-        }
+        Recipient::Agent(_) if !app.model.is_gone(with) => None,
+        Recipient::Agent(_) => Some("This agent was removed from this room"),
+        Recipient::Group(_) if app.model.status.is_none() => None,
+        Recipient::Group(name) if app.model.count_in(name) > 0 => None,
+        Recipient::Group(_) => Some("No agent is in this group now"),
     }
 }
 

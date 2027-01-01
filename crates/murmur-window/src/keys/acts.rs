@@ -74,6 +74,7 @@ pub fn next_talk(app: &mut App, by: isize) -> bool {
 
 pub fn attach(app: &mut App, ctx: &Context) -> bool {
     let with = app.talk.selected.clone();
+    let with = with.filter(|with| !app.tell_closed(with));
     app.overlay = with.map(|with| Overlay::Files(FilePicker::attach(with, ctx)));
     true
 }
@@ -82,7 +83,7 @@ pub fn attach(app: &mut App, ctx: &Context) -> bool {
 fn marked_message(app: &App, ctx: &Context, way: Option<Way>) -> Option<Entry> {
     let with = app.talk.selected.as_ref()?;
     let entries = &app.model.sorted.thread(with)?.entries;
-    let fits = |entry: &&Entry| way.is_none_or(|way| ways::fits(entry, way));
+    let fits = |entry: &&Entry| way.is_none_or(|way| ways::fits(app, entry, way));
     let marked = marks::marked(ctx).map(|mark| mark.id);
     let is_marked = |entry: &&Entry| Some(message::mark(entry.id())) == marked;
     let found = match entries.iter().rev().find(is_marked) {
@@ -94,6 +95,13 @@ fn marked_message(app: &App, ctx: &Context, way: Option<Way>) -> Option<Entry> {
 
 /// Does something with a message.
 pub fn on_message(app: &mut App, ctx: &Context, way: Way) -> bool {
+    // It writes something, and there is no place for that.
+    if matches!(way, Way::Reply | Way::Edit)
+        && let Some(with) = app.talk.selected.clone()
+        && app.tell_closed(&with)
+    {
+        return true;
+    }
     let entry = marked_message(app, ctx, Some(way));
     let (Some(entry), Some(with)) = (entry, app.talk.selected.clone()) else {
         return false;

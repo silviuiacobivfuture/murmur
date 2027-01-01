@@ -38,7 +38,8 @@ pub enum Action {
         name: String,
         again: bool,
     },
-    Answer(EntryId, Address),
+    /// With what the Human said.
+    Answer(EntryId, Address, String),
     /// Of this machine, or of all.
     Update(Option<Label>),
     Restart(Address),
@@ -173,7 +174,9 @@ impl Action {
             Self::Through(_, agent) => format!("{agent} did not get your message"),
             Self::Transfer { name, again: true } => format!("{name} is not fetched again"),
             Self::Transfer { name, .. } => format!("{name} was not stopped"),
-            Self::Answer(_, agent) => format!("{agent} did not get your answer. Your text is kept"),
+            Self::Answer(_, agent, _) => {
+                format!("{agent} did not get your answer. Your text is kept")
+            }
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
             Self::Restart(agent) => format!("{agent} was not restarted"),
@@ -250,7 +253,7 @@ impl Action {
             Self::Through(_, agent) => format!("Sent to {agent}, which passes it on"),
             Self::Transfer { name, again: true } => format!("Fetching the rest of {name}"),
             Self::Transfer { name, .. } => format!("Stopped {name}"),
-            Self::Answer(_, agent) => format!("Answered {agent}"),
+            Self::Answer(_, agent, _) => format!("Answered {agent}"),
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
             Self::Restart(agent) => format!("Restarting {agent}"),

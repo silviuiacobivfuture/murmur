@@ -333,6 +333,40 @@ async fn questions_of_claude_itself_are_listed_and_answered() {
 }
 
 #[tokio::test]
+async fn a_note_goes_with_an_answer_to_claude() {
+    let mut world = World::new();
+    let answers = ["questions", "answer", "bbbbbb-10", "1", "2"];
+    let line = [&answers[..], &["--note", " 2 = a=b is fine "]].concat();
+    let code = world.run(&line, daemon(two_questions(), vec![])).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    let changes = world.changes();
+    let [Request::AnswerDialog { reply, .. }] = &changes[..] else {
+        panic!("{changes:?}");
+    };
+    let DialogReply::Picks(picks) = reply else {
+        panic!("{reply:?}");
+    };
+    let notes: Vec<_> = picks.iter().map(|pick| pick.notes.as_str()).collect();
+    assert_eq!(notes, ["", "a=b is fine"]);
+    for (id, notes, says) in [
+        ("bbbbbb-10", &["no number"][..], "which question it is for"),
+        ("bbbbbb-10", &["3=x"], "which question it is for"),
+        ("bbbbbb-10", &["1=x", "1=y"], "question 1 has two notes"),
+        ("bbbbbb-10", &["1= "], "nothing to send"),
+        ("bbbbbb-8", &["x"], "Claude asks itself takes a note"),
+    ] {
+        let mut line = vec!["questions", "answer", id, "1"];
+        line.extend((id == "bbbbbb-10").then_some("2"));
+        line.extend(notes.iter().flat_map(|note| ["--note", note]));
+        let mut world = World::new();
+        let code = world.run(&line, daemon(two_questions(), vec![])).await;
+        assert_eq!(code, 2, "{notes:?}");
+        assert!(world.err.text().contains(says), "{}", world.err.text());
+        assert!(world.changes().is_empty());
+    }
+}
+
+#[tokio::test]
 async fn wrong_answers_to_claude_send_nothing() {
     for (answers, says) in [
         (&["1"][..], "there is 1 answer for 2 questions"),

@@ -63,7 +63,7 @@ Both machines show each other in `murmur status`. In a script, setup needs no qu
 
 I want to know what is left to do, so that my agents can work together.
 
-1. Open Home. The list "Set up your room" shows each step as done, now or later.
+1. Open the Inbox. The list "Set up your room" shows each step as done, now or later.
 2. Press the button of the step that is next.
 3. Press "Skip" if you do not need a step.
 
@@ -74,13 +74,13 @@ murmur setup
 - Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
 - Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
-The list leaves Home when an agent has answered. Details: `murmur docs start`.
+The list leaves the Inbox when an agent has answered. Details: `murmur docs start`.
 
 ### See how things are
 
 I want to see my machines and agents, so that I know what happens now.
 
-- Screen: open Home.
+- Screen: open the Inbox.
 
 ```
 murmur status
@@ -391,7 +391,7 @@ Details: `murmur docs approvals`.
 
 I want to decide if one agent may write to another, so that I stay in control.
 
-- Screen: Home shows the message. Press Allow or Deny.
+- Screen: the Inbox shows the message. Press Allow or Deny.
 
 ```
 murmur approvals
@@ -435,18 +435,28 @@ murmur send api@desk "Prepare the release" --ask-each
 
 I want to answer from any machine, so that the agent can go on.
 
-- Screen: Home shows the question with its answers.
+- Screen: the Inbox shows the question with its answers. Choose one, or write your own.
 
 ```
 murmur questions
 murmur questions answer 3f9c2a-9 2
 ```
 
+If Claude asks several questions at once, give one answer for each. Put several choices of one
+question together with a comma. Put your own words in quotation marks:
+
+```
+murmur questions answer 3f9c2a-9 1 2,3 "call it Finch"
+murmur questions answer 3f9c2a-9 1 2,3 "call it Finch" --note "1=only with a backup"
+```
+
+`--note` adds a note to one question. Without answers, the command asks you for each one.
+
 ### Decide about a change
 
 I want to see the effect of a change first, so that no agent gets more freedom by surprise.
 
-- Screen: Home shows "asks for a change". Press "See what it does".
+- Screen: the Inbox shows "asks for a change". Press "See what it does".
 
 ```
 murmur requests
@@ -461,7 +471,7 @@ murmur requests withdraw 3f9c2a-7
 
 I want to see the command first, so that a Claude in the background does nothing dangerous.
 
-- Screen: Home shows the whole command. Allow or deny it.
+- Screen: the Inbox shows the whole command. Allow or deny it.
 
 Your yes counts for this one time, and needs the PIN. After 10 minutes, murmur denies it.
 
@@ -493,7 +503,7 @@ murmur lead api@desk
 
 I want a new lead when the old one is away, so that the work continues.
 
-- Screen: Home asks you after 2 minutes.
+- Screen: the Inbox asks you after 2 minutes.
 
 ```
 murmur lead review@desk
@@ -688,7 +698,7 @@ The agent runs the command itself. `show` says when it passed.
 
 I want to read a task from others first, so that nobody else controls my agents.
 
-- Screen: Home shows the task.
+- Screen: the Inbox shows the task.
 
 ```
 murmur tasks show SHOP-14
@@ -727,7 +737,7 @@ murmur tasks cancel SHOP-12 "Nobody needs it any more"
 
 I want to clear up what stops a task, so that the work continues.
 
-- Screen: Home shows it under "Needs a look".
+- Screen: the Inbox shows it under "Needs a look".
 
 ```
 murmur tasks unclear SHOP-12 "What is a slot?"
@@ -942,8 +952,8 @@ murmur room new studio --default-pin
 
 I want an agent in another room, so that it helps there.
 
-- On Home: drag the agent to the room. On a phone, hold it for a moment first. Or press `m`.
-  Read what changes, and press "Move".
+- In Rooms: drag the agent on the map to the room. On a phone, hold it for a moment first. Or press
+  `m`. Read what changes, and press "Move".
 - In Claude Code: type `/murmur move client-work`.
 - From any machine: run `murmur agents move api@desk client-work`.
 
@@ -1160,7 +1170,7 @@ Details: `murmur docs upkeep`.
 
 I want one command for all machines, so that they keep working together.
 
-- Screen: Home shows a new version. Press install.
+- Screen: the Inbox shows a new version. Press install.
 
 ```
 murmur update --everywhere

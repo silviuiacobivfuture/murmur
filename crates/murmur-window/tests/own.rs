@@ -151,7 +151,7 @@ fn this_machine_joins_the_others_and_chooses_its_rooms() {
 #[test]
 fn what_is_wrong_with_the_password_is_on_home() {
     let mut stage = settings(worried);
-    stage.view("Home");
+    stage.view("Inbox");
     shows(
         &stage,
         &[

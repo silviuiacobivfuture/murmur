@@ -118,6 +118,25 @@ pub fn when(millis: u64, now: u64) -> String {
     }
 }
 
+/// The words of an error as a title. They begin with a small letter, which a name keeps.
+pub fn sentence(words: String, names: &[&str]) -> String {
+    let first = words.split(' ').next().unwrap_or_default();
+    let is_word = first.chars().all(|letter| letter.is_ascii_lowercase());
+    if !is_word || first == "murmur" || names.contains(&first) {
+        return words;
+    }
+    let (first, rest) = words.split_at(first.len().min(1));
+    format!("{}{rest}", first.to_uppercase())
+}
+
+/// Since when something is so: the time for today, and else the day.
+pub fn since(millis: u64, now: u64) -> String {
+    match day(millis) == day(now) {
+        true => clock(millis),
+        false => local(millis, "%-d %b"),
+    }
+}
+
 /// The time of the day.
 pub fn clock(millis: u64) -> String {
     local(millis, "%H:%M")

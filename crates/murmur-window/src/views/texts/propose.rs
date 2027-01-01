@@ -92,6 +92,7 @@ fn write(app: &mut App, ui: &mut Ui, who: &Address, owner: &str, now: &str) {
         name: "Why?",
         enabled: true,
         limit: MAX_CONTEXT_NOTE,
+        goes_on: false,
     }
     .show(ui, &mut wish.why);
     let (body, why) = (wish.text.trim().to_owned(), wish.why.trim().to_owned());

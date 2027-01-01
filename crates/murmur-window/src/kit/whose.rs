@@ -37,7 +37,7 @@ pub fn machine_icon(is_this: bool) -> &'static str {
     }
 }
 
-fn cut(ui: &Ui, text: &str, font: &FontId, color: Color32, width: f32) -> Arc<Galley> {
+pub(super) fn cut(ui: &Ui, text: &str, font: &FontId, color: Color32, width: f32) -> Arc<Galley> {
     let mut job = LayoutJob {
         wrap: TextWrapping::truncate_at_width(width.max(0.0)),
         ..LayoutJob::default()

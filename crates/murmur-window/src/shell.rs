@@ -157,7 +157,11 @@ fn result(app: &mut App, ctx: &egui::Context) {
                 let copy = if done.path.is_some() { 110.0 } else { 0.0 };
                 let widest = 528.0_f32.min(screen.width() - 64.0) - copy;
                 ui.horizontal(|ui| {
-                    kit::icon(ui, icons::CHECK, theme::ICON_LIST, Tone::Good);
+                    let (glyph, tone) = match done.is_refusal {
+                        true => (icons::PROHIBIT, Tone::Plain),
+                        false => (icons::CHECK, Tone::Good),
+                    };
+                    kit::icon(ui, glyph, theme::ICON_LIST, tone);
                     ui.scope(|ui| {
                         ui.set_max_width(widest - 28.0);
                         let words = egui::RichText::new(&done.text);

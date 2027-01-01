@@ -72,7 +72,7 @@ pub fn all(shots: &Shots) {
             visit(&mut one);
             save(&mut one, "conversation");
             for (name, view) in [
-                ("home-again", "Home"),
+                ("home-again", "Inbox"),
                 ("agents", "Agents"),
                 ("clipboard", "Clipboard"),
                 ("settings", "Settings"),
@@ -86,7 +86,7 @@ pub fn all(shots: &Shots) {
             save(&mut one, "work");
             let mut one = stage(full(), 3_000.0);
             visit(&mut one);
-            one.view("Home");
+            one.view("Inbox");
             save(&mut one, "home-long");
             save(&mut stage(nothing(), height), "none");
             let mut state = nothing();

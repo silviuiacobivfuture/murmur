@@ -92,7 +92,7 @@ more freedom waits for you:
 - a move to another room
 - another Plane
 
-You find it on Home as "asks for a change". Press "See what it does". It shows who could then
+You find it in the Inbox as "asks for a change". Press "See what it does". It shows who could then
 write to whom without asking you, what still asks you, and what stays as it is. If many agents
 may write to each other, it says their names once. "Show each" then shows the list for each
 agent.

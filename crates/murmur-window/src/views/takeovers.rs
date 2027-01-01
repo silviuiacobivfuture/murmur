@@ -4,7 +4,7 @@
 
 use eframe::egui::{Align, Label, Layout, RichText, ScrollArea, Ui, Vec2};
 use murmur_core::Label as Name;
-use murmur_proto::{EntryId, ROLE_REQUEST_MILLIS, Request, Role, RoleRequest, Waiting};
+use murmur_proto::{EntryId, InboxItem, ROLE_REQUEST_MILLIS, Request, Role, RoleRequest, Waiting};
 
 use super::{cards, roles::role_name};
 use crate::{
@@ -25,7 +25,7 @@ const NAME: f32 = 58.0;
 #[derive(Clone)]
 pub struct Takeover {
     room: String,
-    room_name: String,
+    room_name: Name,
     request: RoleRequest,
 }
 
@@ -33,11 +33,13 @@ pub struct Takeover {
 fn all(app: &App) -> Vec<Takeover> {
     let status = app.model.status.iter();
     let own = status.flat_map(|status| {
-        let name = status.room.as_ref().map(ToString::to_string);
-        status.role_requests.iter().map(move |request| Takeover {
-            room: app.here(),
-            room_name: name.clone().unwrap_or_default(),
-            request: request.clone(),
+        let requests = status.role_requests.iter();
+        requests.filter_map(move |request| {
+            Some(Takeover {
+                room: app.here(),
+                room_name: status.room.clone()?,
+                request: request.clone(),
+            })
         })
     });
     let mut all: Vec<_> = own.collect();
@@ -48,7 +50,7 @@ fn all(app: &App) -> Vec<Takeover> {
         {
             all.push(Takeover {
                 room: entry.room.clone(),
-                room_name: entry.room_name.to_string(),
+                room_name: entry.room_name.clone(),
                 request: request.clone(),
             });
         }
@@ -56,10 +58,7 @@ fn all(app: &App) -> Vec<Takeover> {
     all
 }
 
-fn title(takeover: &Takeover) -> String {
-    let Takeover {
-        request, room_name, ..
-    } = takeover;
+pub fn title(request: &RoleRequest, room_name: &Name) -> String {
     let to = &request.to;
     match request.role {
         Role::Main => format!("Make {to} the main machine?"),
@@ -104,7 +103,7 @@ fn card(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
             };
             let asked = text::when(request.at, now);
             let about = format!("Asked for on {}, {asked} · {left}", request.from);
-            let name = title(takeover);
+            let name = title(request, &takeover.room_name);
             cards::title(ui, icons::ARROWS_LEFT_RIGHT, p.warn, &name, &about);
             sides(ui, request);
             ui.scope(|ui| {
@@ -282,7 +281,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
         let action = Action::AnswerRole {
             id,
             to: to.clone(),
-            role: role_name(request.role, &takeover.room_name),
+            role: role_name(request.role, takeover.room_name.as_str()),
             allow,
         };
         app.act_in(room, action, Request::AnswerRole { id, allow });
@@ -313,10 +312,24 @@ fn elsewhere(request: &RoleRequest, own: Option<&Name>) -> String {
     }
 }
 
-/// Those that are open, with their titles, for the line above every view.
-pub fn open(app: &App) -> Vec<(EntryId, String)> {
-    let all = all(app);
-    all.iter().map(|one| (one.request.id, title(one))).collect()
+/// As what waits in the Inbox.
+pub fn entries(app: &App) -> Vec<InboxItem> {
+    let entry = |one: Takeover| InboxItem {
+        room: one.room,
+        room_name: one.room_name,
+        what: Waiting::Role {
+            request: one.request,
+        },
+    };
+    all(app).into_iter().map(entry).collect()
+}
+
+/// The card of one of them in the Inbox.
+pub fn show(app: &mut App, ui: &mut Ui, id: EntryId) {
+    let found = all(app).into_iter().find(|one| one.request.id == id);
+    if let Some(takeover) = found {
+        card(app, ui, &takeover);
+    }
 }
 
 /// Closes by itself once the request has ended.

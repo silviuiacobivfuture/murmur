@@ -2,6 +2,7 @@
 //! is on the sheet, and "Not now" ends the question for good.
 
 use eframe::egui::{Label, RichText, Ui};
+use murmur_core::Label as Name;
 use murmur_proto::{Area, ControlAsk, Request};
 
 use super::home;
@@ -14,10 +15,19 @@ use crate::{
     theme::{self, Tone},
 };
 
-pub fn show(app: &mut App, ui: &mut Ui) {
+/// This machine, if it is time to ask.
+fn this(app: &App) -> Option<Name> {
     let status = app.model.status.as_ref().filter(|one| one.offers_permits);
     let mut machines = status.iter().flat_map(|status| &status.machines);
-    let Some(this) = machines.find(|one| one.is_this).map(|one| one.name.clone()) else {
+    machines.find(|one| one.is_this).map(|one| one.name.clone())
+}
+
+pub fn is_made(app: &App) -> bool {
+    this(app).is_some()
+}
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    let Some(this) = this(app) else {
         return;
     };
     let blocked = app.model.blocked();

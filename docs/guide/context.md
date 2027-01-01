@@ -130,8 +130,8 @@ later text counts. The other one stays in the list, and murmur tells you.
 ## What agents can change
 
 An agent cannot change these texts. It can propose a text with a reason, and you decide. The
-proposal waits on Home. Press "Look at it" to see the reason and what would change. Then accept it,
-change it first, or say no. In a terminal:
+proposal waits in the Inbox. Press "Look at it" to see the reason and what would change. Then accept
+it, change it first, or say no. In a terminal:
 
 ```
 murmur requests

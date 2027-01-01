@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{CornerRadius, Frame, Label, Margin, RichText, Ui};
 use murmur_proto::{Ask, Closed, Dialog, DialogReply, EntryId, Event, Item, Permission, Request};
 
 use super::{
@@ -25,12 +25,16 @@ const FAREWELL: Duration = Duration::from_secs(60);
 /// From here on the number of lines is worth telling.
 const MANY_LINES: usize = 12;
 
-/// Those that were settled elsewhere a moment ago.
+/// Those that were settled elsewhere while the Human was at them. The Inbox has the others
+/// in the list of what was answered, and the panes of herdr show them for a moment.
 pub fn ended(app: &mut App, ui: &mut Ui) {
     let count = app.talk.cards.ended.len();
     let ended = std::mem::take(&mut app.talk.cards.ended).into_iter();
     let left: Vec<_> = ended
-        .filter(|ended| ended.touched || ended.at.elapsed() < FAREWELL)
+        .filter(|ended| {
+            let is_new = app.herdr.is_open && ended.at.elapsed() < FAREWELL;
+            ended.touched || is_new
+        })
         .filter(|ended| {
             let id = ended.item.id;
             let stays = ui.push_id(id, |ui| kit::block(ui, |ui| farewell(app, ui, ended)));
@@ -75,12 +79,15 @@ fn asker(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
 
 fn origin(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
     let from = app.names_in(room).asker(item, &dialog.from);
-    let when = text::when(item.timestamp.millis, text::now());
-    format!("{from} · {when}")
+    let (since, now) = (item.timestamp.millis, text::now());
+    match &dialog.ask {
+        Ask::Questions(_) => format!("{from} · stands still for {}", text::span(since, now)),
+        Ask::Permission(_) => format!("{from} · {}", text::when(since, now)),
+    }
 }
 
 /// Why it cannot be answered now, if that is so.
-fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
+pub fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
     if cards::is_answered(app, room, dialog) {
         return Some("Your answer is on its way");
     }
@@ -91,21 +98,40 @@ fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
 /// A dialog of any room. The answer goes there.
 pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     if let Event::Dialog(dialog) = &item.event {
-        ui.push_id(item.id, |ui| {
-            kit::block(ui, |ui| contents(app, ui, room, item, dialog));
+        ui.push_id(item.id, |ui| match &dialog.ask {
+            Ask::Questions(_) if !app.herdr.is_open => {
+                of_claude(ui, |ui| contents(app, ui, room, item, dialog));
+            }
+            _ => kit::block(ui, |ui| contents(app, ui, room, item, dialog)),
         });
     }
 }
 
+/// Claude itself asks here, which nothing else looks like.
+fn of_claude(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+    /// How much of the colour of agents its surface has.
+    const SHARE: f32 = 0.09;
+    let p = Palette::of(ui);
+    Frame::new()
+        .fill(p.page.lerp_to_gamma(p.agent, SHARE))
+        .corner_radius(CornerRadius::same(theme::ROUND))
+        .inner_margin(Margin::same(16))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            contents(ui);
+        });
+}
+
 fn contents(app: &mut App, ui: &mut Ui, room: &str, item: &Item, dialog: &Dialog) {
     ui.spacing_mut().item_spacing.y = 12.0;
-    let glyph = match dialog.ask {
-        Ask::Permission(_) => icons::SHIELD_CHECK,
-        Ask::Questions(_) => icons::BELL_RINGING,
+    let p = Palette::of(ui);
+    let (glyph, color) = match dialog.ask {
+        Ask::Permission(_) => (icons::SHIELD_CHECK, p.warn),
+        Ask::Questions(_) => (icons::ROBOT, p.agent),
     };
     let name = title(app, room, item, dialog);
     let from = origin(app, room, item, dialog);
-    cards::title(ui, glyph, Palette::of(ui).warn, &name, &from);
+    cards::title(ui, glyph, color, &name, &from);
     let busy = busy(app, room, item.id);
     let reply = match &dialog.ask {
         Ask::Permission(permission) => allow(app, ui, room, item, permission, busy),
@@ -116,9 +142,16 @@ fn contents(app: &mut App, ui: &mut Ui, room: &str, item: &Item, dialog: &Dialog
             reply
         }
     };
-    let Some(reply) = reply.filter(|_| cards::is_steady(app)) else {
+    if let Some(reply) = reply {
+        send(app, room, item, dialog, reply);
+    }
+}
+
+/// Sends an answer, unless a card has just moved.
+pub fn send(app: &mut App, room: &str, item: &Item, dialog: &Dialog, reply: DialogReply) {
+    if !cards::is_steady(app) {
         return;
-    };
+    }
     let agent = asker(app, room, item, dialog);
     let request = Request::AnswerDialog {
         dialog: item.id,
@@ -216,31 +249,22 @@ fn allow(
             if wanted { allow } else { deny }.request_focus();
         }
     });
-    let end = "If nobody answers within 10 minutes, murmur denies it.";
+    let end = ends(item);
     let who = home::who_asks(app, room, item);
-    if theme::is_small(ui) || app.herdr.is_open {
-        kit::details(ui, end);
-        home::its_work_below(app, ui, room, who);
-    } else {
-        kit::small_controls(ui, |ui| {
-            kit::right(ui, |ui| {
-                home::its_work(app, ui, room, who);
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    kit::faint(ui, end)
-                });
-            });
-        });
-    }
+    kit::details(ui, &end);
+    home::its_work_below(app, ui, room, who);
     answer
 }
 
-/// How it ended, from the history.
-fn end(app: &App, id: EntryId) -> Option<Closed> {
-    let mut newest = app.model.history.oldest_first().rev();
-    newest.find_map(|item| match item.event {
-        Event::DialogClosed { dialog, how } if dialog == id => Some(how),
-        _ => None,
-    })
+/// What happens without an answer, and when.
+fn ends(item: &Item) -> String {
+    const MINUTE: u64 = 60_000;
+    let end = item.timestamp.millis.saturating_add(10 * MINUTE);
+    let left = match end.saturating_sub(text::now()).div_ceil(MINUTE) {
+        0 => "It is about to end.".into(),
+        minutes => format!("About {minutes} min are left."),
+    };
+    format!("If nobody answers within 10 minutes, murmur denies it. {left}")
 }
 
 /// Returns whether it stays.
@@ -254,7 +278,7 @@ fn farewell(app: &App, ui: &mut Ui, ended: &Ended) -> bool {
     let color = Palette::of(ui).tone(Tone::Plain);
     let from = origin(app, &app.here(), item, dialog);
     cards::title(ui, icons::CHECK_CIRCLE, color, &name, &from);
-    let how = match end(app, item.id) {
+    let how = match app.closed(item.id) {
         Some(Closed::Terminal) => "It was answered in the terminal.",
         Some(Closed::Cancelled) => {
             "It needs no answer any more: the agent was stopped, or it went on without one."

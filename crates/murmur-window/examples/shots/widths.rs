@@ -50,7 +50,7 @@ pub fn all(shots: &Shots) {
         ("Chats", "messages"),
         ("Clipboard", "clipboard"),
         ("Transfers", "transfers"),
-        ("Home", "home"),
+        ("Inbox", "home"),
         ("Tasks", "tasks"),
         ("Rooms", "rooms"),
         ("Machines", "machines"),

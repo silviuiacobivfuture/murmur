@@ -171,7 +171,7 @@ fn an_agent_that_stopped_says_why_at_every_place() {
     let mut stage = talk(chat::stopped(), SIZE);
     assert!(stage.shows("limit reached"));
     assert!(stage.shows("write to it to go on"));
-    stage.view("Home");
+    stage.view("Inbox");
     assert!(stage.shows("limit reached"));
     // Beside the lead of the room, and not only in the list of its agents.
     let times = |state| {

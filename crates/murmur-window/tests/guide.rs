@@ -95,11 +95,11 @@ fn it_can_be_hidden_and_is_found_again() {
     shows(&stage, &["is not ready"]);
     stage.view("Settings");
     stage.click("Open the list");
-    stage.click("Show this list on Home");
+    stage.click("Show this list in the Inbox");
     wait_until_steady(&mut stage);
     assert_eq!(last(&stage), (false, vec![]));
     stage.key(Key::Escape);
-    stage.view("Home");
+    stage.view("Inbox");
     shows(&stage, &["Set up your room"]);
 }
 

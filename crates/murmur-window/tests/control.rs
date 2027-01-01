@@ -130,7 +130,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
         stage.view(page);
         assert!(stage.shows("to message"), "{page:?}");
         stage.click_on("Look at it");
-        assert!(stage.shows("Waiting for you"), "{page:?}");
+        assert!(stage.shows("Between agents"), "{page:?}");
     }
     look::wait_until_steady(&mut stage);
     stage.click("Allow");

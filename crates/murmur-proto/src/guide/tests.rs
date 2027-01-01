@@ -69,7 +69,7 @@ fn a_new_room_goes_from_step_to_step() {
     let talk = step(&now, Step::Talk);
     assert_eq!(
         talk.state,
-        "Write to api@desk. The answer then appears on Home."
+        "Write to api@desk. The answer then appears in the Inbox."
     );
 
     now.guide.as_mut().unwrap().talked = true;

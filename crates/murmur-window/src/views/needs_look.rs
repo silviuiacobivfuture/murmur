@@ -1,9 +1,9 @@
-//! On Home, below what waits for the Human: what does not go on by itself. Each
+//! In the Inbox, among what murmur needs: what does not go on by itself. Each
 //! line leads to where it is solved.
 
 use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Label, Recipient};
-use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status};
+use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status, TaskInfo};
 
 use super::{guide, home, home_rows, own, starts, tasks};
 use crate::{
@@ -38,7 +38,9 @@ struct Line {
     to: To,
 }
 
-fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
+/// The most urgent first.
+fn lines(app: &App, status: &Status) -> Vec<Line> {
+    let has_guide = guide::is_on_home(app);
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
     lines.extend(
@@ -51,15 +53,7 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
                 to: To::Password,
             }),
     );
-    // The answer is given there.
-    for (by, machine) in starts::wishes(&status.machines) {
-        lines.push(Line {
-            glyph: icons::HAND_PALM,
-            title: format!("{by} asks for an agent"),
-            about: format!("On {machine}"),
-            to: To::Agents,
-        });
-    }
+    lines.extend(stopped(app, status));
     for machine in status.machines.iter().filter(|machine| !machine.online) {
         let known = versions.and_then(|versions| {
             let mut all = versions.machines.iter();
@@ -94,7 +88,7 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
             });
         }
     }
-    // Until then the list on Home says it.
+    // Until then the list in the Inbox says it.
     let lacks = people::lacks(status).filter(|_| !has_guide);
     if let Some((lacks, room)) = lacks.zip(status.room.as_ref()) {
         lines.push(Line {
@@ -104,6 +98,7 @@ fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
             to: To::Room,
         });
     }
+    lines.extend(ended(app));
     lines
 }
 
@@ -152,18 +147,49 @@ fn ended(app: &App) -> Vec<Line> {
     app.ended_requests().into_iter().map(line).collect()
 }
 
+/// Somebody else asks for an agent on a machine of this Human. The answer is in Agents.
+fn wished(status: &Status) -> Vec<Line> {
+    let all = starts::wishes(&status.machines).into_iter();
+    let line = |(by, machine)| Line {
+        glyph: icons::HAND_PALM,
+        title: format!("{by} asks for an agent"),
+        about: format!("On {machine}"),
+        to: To::Agents,
+    };
+    all.map(line).collect()
+}
+
+/// Tasks that do not go on.
+fn stuck(app: &App) -> Vec<TaskInfo> {
+    let tasks = app.tasks().iter();
+    let stuck = tasks.filter(|task| Group::of(task) == Group::Stuck);
+    stuck.cloned().collect()
+}
+
+pub fn has_wishes(app: &App) -> bool {
+    let status = app.model.status.as_deref();
+    status.is_some_and(|status| !wished(status).is_empty())
+}
+
+pub fn has_any(app: &App) -> bool {
+    let status = app.model.status.as_deref();
+    let is_stuck = |task: &TaskInfo| Group::of(task) == Group::Stuck;
+    status.is_some_and(|status| !lines(app, status).is_empty()) || app.tasks().iter().any(is_stuck)
+}
+
+pub fn wishes(app: &mut App, ui: &mut Ui) {
+    let wished = app.model.status.as_deref().map(wished).unwrap_or_default();
+    if !wished.is_empty() {
+        home_rows::list(ui, |ui| draw(app, ui, &wished));
+        ui.add_space(home::AFTER);
+    }
+}
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    let stuck = app.tasks().iter();
-    let stuck: Vec<_> = stuck
-        .filter(|task| Group::of(task) == Group::Stuck)
-        .cloned()
-        .collect();
-    let mut lines = lines(&status, guide::is_on_home(app));
-    lines.splice(0..0, stopped(app, &status));
-    lines.extend(ended(app));
+    let (stuck, lines) = (stuck(app), lines(app, &status));
     if stuck.is_empty() && lines.is_empty() {
         return;
     }
@@ -183,21 +209,25 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         for task in stuck.iter().take(MAX_TASKS) {
             tasks::line(app, ui, &app.here(), task);
         }
-        for one in &lines {
-            if !line(ui, one) {
-                continue;
-            }
-            match &one.to {
-                To::Machine(name) => app.open_machine(name),
-                To::Agent(who) => app.open(Recipient::Agent(who.clone())),
-                To::Seen(id) => app.see_ended(*id),
-                To::Agents => app.go(View::Agents),
-                To::Password => app.open_password(ui.ctx()),
-                To::Room => app.open_section(ui.ctx(), "state"),
-            }
-        }
+        draw(app, ui, &lines);
     });
     ui.add_space(home::AFTER);
+}
+
+fn draw(app: &mut App, ui: &mut Ui, lines: &[Line]) {
+    for one in lines {
+        if !line(ui, one) {
+            continue;
+        }
+        match &one.to {
+            To::Machine(name) => app.open_machine(name),
+            To::Agent(who) => app.open(Recipient::Agent(who.clone())),
+            To::Seen(id) => app.see_ended(*id),
+            To::Agents => app.go(View::Agents),
+            To::Password => app.open_password(ui.ctx()),
+            To::Room => app.open_section(ui.ctx(), "state"),
+        }
+    }
 }
 
 fn line(ui: &mut Ui, line: &Line) -> bool {

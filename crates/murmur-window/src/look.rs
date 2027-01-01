@@ -38,6 +38,9 @@ pub fn delivery(state: Delivery) -> Look {
 
 pub const ABOUT_TAKEN: &str = "The agent did not get it";
 
+/// A message that nobody denied: its agent was gone first.
+pub const ABOUT_REMOVED: &str = "The agent was removed before it got this.";
+
 /// A message that the Human took back.
 pub fn taken() -> Look {
     look(icons::ARROW_BEND_UP_LEFT, "Taken back", Tone::Plain)

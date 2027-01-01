@@ -41,7 +41,7 @@ fn a_message_of_another_room_is_allowed_in_place_with_the_pin_of_that_one() {
     other.pin = Some("4711".into());
     other.status.pin_set = true;
     let mut stage = listed(state);
-    shows(&stage, &["Waiting for you", "of ann, not yours"]);
+    shows(&stage, &["Between agents", "of ann, not yours"]);
     let decided = |stage: &Stage, id| {
         let seen = seen_in(stage, id).into_iter();
         let decide = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
@@ -116,11 +116,11 @@ fn another_room_without_an_lead_can_wait_or_be_opened() {
     let mut stage = listed(leaderless(true));
     stage.click("Choose another");
     stage.wait_for("Choose a room, 2 waiting in others");
-    shows(&stage, &["Waiting for you", "The lead is away"]);
+    shows(&stage, &["From murmur", "The lead is away"]);
 }
 
 #[test]
-fn a_takeover_of_another_room_is_only_in_the_bar() {
+fn a_takeover_of_another_room_is_a_card_of_the_inbox() {
     let request = cards::takeover(Role::Lead);
     let id = request.id;
     let mut stage = listed(office(|other| other.status.role_requests = vec![request]));
@@ -128,11 +128,11 @@ fn a_takeover_of_another_room_is_only_in_the_bar() {
         &stage,
         &[
             "Start new leads of the room office on laptop?",
-            "Nothing waits for you",
+            "Changes and tasks",
+            "1 waiting",
         ],
     );
-    hides(&stage, &["Accept for desk"]);
-    stage.click("Look at it");
+    hides(&stage, &["Nothing waits for you", "Look at it"]);
     stage.click("Accept for desk");
     let allow = true;
     assert_eq!(seen_in(&stage, OFFICE), [Request::AnswerRole { id, allow }]);
@@ -203,7 +203,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     let place = std::fs::read_to_string(place).unwrap();
     assert!(place.contains(r#""view":"Work""#), "{place}");
     stage.reopen();
-    hides(&stage, &["Waiting for you"]);
+    hides(&stage, &["Between agents"]);
     shows(&stage, &["With others", "Write to docs"]);
     stage.click("Back");
     shows(&stage, &[" agents, "]);
@@ -217,7 +217,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("See the work of Code reviewer on desk");
     shows(&stage, &["With others", "Write to Code reviewer"]);
     stage.click("Back");
-    shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
+    shows(&stage, &["Between agents", "Continue with Code reviewer"]);
     // From the row of an agent, and from its conversation.
     stage.ctrl(Key::Num4);
     stage.click_on("API refactor, api-refactor@desk");
@@ -262,14 +262,14 @@ fn a_place_of_the_version_before_opens_too() {
 #[test]
 fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
     let mut stage = Stage::new(Some(shared()), PHONE);
-    for tab in ["Home, 3 waiting", "Agents", "Chats", "Tasks", "More"] {
+    for tab in ["Inbox, 3 waiting", "Agents", "Chats", "Tasks", "More"] {
         let mut all = stage.window.get_all_by_label_contains(tab);
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
     hides(&stage, &["Look at it"]);
     stage.ctrl(Key::Num4);
     stage.click_on("Look at it");
-    shows(&stage, &["Waiting for you"]);
+    shows(&stage, &["Between agents"]);
 }
 
 #[test]
@@ -315,7 +315,7 @@ fn views_are_found_by_their_former_names() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     for (name, shown) in [
         ("overview", " agents, "),
-        ("approvals", "Waiting for you"),
+        ("approvals", "Between agents"),
         ("conversations", "Find by name"),
     ] {
         stage.ctrl(Key::K);
@@ -358,26 +358,14 @@ fn nothing_needs_a_look_where_all_is_well() {
 }
 
 #[test]
-fn the_way_to_the_map_is_above_what_waits() {
-    for count in [0, 1, 7] {
+fn the_map_is_in_rooms_and_not_in_the_inbox() {
+    for size in [PHONE, SIZE] {
         let mut state = data::busy();
-        crowd::ask(&mut state.status, count);
-        let mut stage = Stage::new(Some(state), PHONE);
-        if count == 0 {
-            stage.wait_for("Nothing waits for you");
-            hides(&stage, &["Go to the map"]);
-            continue;
-        }
-        stage.wait_for("Go to the map");
-        let top = |stage: &Stage, name: &str| stage.window.get_by_label_contains(name).rect().top();
-        assert!(top(&stage, "Machine desk") > PHONE.1);
-        stage.click_on("Go to the map");
-        stage.settle();
-        // Its title and the counts are above it.
-        let machine = top(&stage, "Machine desk");
-        assert!((0.0..260.0).contains(&machine), "{count}: {machine}");
-        // The arrow keys go on from there.
-        let agent = stage.window.get_by_label_contains("api-refactor@desk, ");
-        assert!(agent.is_focused(), "{count}");
+        crowd::ask(&mut state.status, 7);
+        let mut stage = Stage::new(Some(state), size);
+        stage.wait_for("waiting");
+        hides(&stage, &["Go to the map", "Machine desk"]);
+        stage.view("Rooms");
+        shows(&stage, &["Machine desk", "Open the room"]);
     }
 }

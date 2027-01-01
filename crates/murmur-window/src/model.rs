@@ -206,12 +206,6 @@ impl Model {
         }
     }
 
-    /// Whether there are only messages left of somebody.
-    pub fn is_removed(&self, with: &Recipient) -> bool {
-        let status = self.status.as_ref();
-        status.is_some_and(|status| status.is_gone(with)) && self.sorted.thread(with).is_some()
-    }
-
     /// Whether the Human removed this conversation, and nothing was written in it
     /// since.
     pub fn is_taken_away(&self, with: &Recipient) -> bool {

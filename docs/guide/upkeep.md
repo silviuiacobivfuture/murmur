@@ -144,6 +144,9 @@ The notice says which part is hot, how hot it was, and what its limit is. For ex
 laptop is too hot: 101 °C (limit 100 °C)". Close programs that work hard, and keep the air openings
 of the machine free.
 
+In the window, the notice is a line in amber above every view, with "Show the machine". It goes away
+by itself when the machine is better.
+
 You get one notice for each case. The next one comes only after it was better in between. Each
 machine has its own limits.
 

@@ -1,4 +1,4 @@
-//! A task that only the Human can let go on, on Home, and what starts when its
+//! A task that only the Human can let go on, in the Inbox, and what starts when its
 //! buttons are pressed.
 
 use eframe::egui::{Label, RichText, Ui};
