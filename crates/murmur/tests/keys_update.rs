@@ -170,6 +170,34 @@ fn what_fails_is_told_by_doctor() {
     assert!(!home.murmur(&["doctor"]).1.contains("its hotkeys are not"));
 }
 
+/// The computer at the other end of a stream gets only the keys that Moonlight leaves, and
+/// nothing there tells of Moonlight.
+#[test]
+fn without_a_trace_of_moonlight_both_sets_work_too() {
+    let config = CONFIG.replace("bindsym Mod4+s exec moonlight\n", "");
+    let home = updated(
+        &SETTINGS.replace("Alt+Shift+Super", "Ctrl+Alt+Shift"),
+        &config,
+    );
+    home.ok(&["hotkeys", "refresh"]);
+    for key in ["Mod1+Shift+Mod4+v ", "Ctrl+Mod1+Shift+v "] {
+        assert!(keys(&home).contains(key), "{key} in {}", keys(&home));
+    }
+    assert!(
+        home.ok(&["hotkeys"])
+            .contains("Capture system keyboard shortcuts")
+    );
+    // A key that the Human uses stays theirs.
+    let config = format!("{config}bindsym Mod1+Shift+Mod4+m exec mine\n");
+    fs::write(home.path(".config/i3/config"), config).unwrap();
+    home.ok(&["hotkeys", "refresh"]);
+    assert!(
+        !keys(&home).contains("Mod1+Shift+Mod4+m "),
+        "{}",
+        keys(&home)
+    );
+}
+
 /// An update that another machine asked for has no terminal and no display.
 #[test]
 fn i3_uses_the_new_keys_after_an_update_without_a_display() {

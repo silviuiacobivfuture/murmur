@@ -237,7 +237,7 @@ pub struct Hotkeys {
     pub add_files: Combo,
     pub history: Combo,
     pub window: Combo,
-    /// More combinations beside these, see `with_usual`. Versions that do not
+    /// More combinations beside these, see `with_second`. Versions that do not
     /// know them leave them out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<(Action, Combo)>,

@@ -49,21 +49,22 @@ impl Health {
     /// What to know about two sets of keys, or why there is only one.
     pub(super) fn second_set(&self) -> Option<String> {
         let hotkeys = &self.settings.hotkeys;
-        if !self.installed || hotkeys.own() != Hotkeys::beside_moonlight() {
-            return None;
-        }
+        let second = hotkeys.second().filter(|_| self.installed)?;
         if self.place == Place::Portal {
             return Some("Your desktop holds only one set of keys for murmur.".into());
         }
-        let usual = Hotkeys::default();
+        if cfg!(target_os = "macos") && hotkeys.also.is_empty() {
+            return None;
+        }
         let works =
             |action: &Action| hotkeys.of(*action).count() > 1 && !self.missing.contains(action);
         let left_out = Action::ALL.into_iter().filter(|action| !works(action));
-        let left_out: Vec<_> = left_out.map(|it| usual.get(it).to_string()).collect();
+        let left_out: Vec<_> = left_out.map(|it| second.get(it).to_string()).collect();
         let mut about = String::new();
         if left_out.len() < Action::ALL.len() {
             about += "Both sets of keys work. During a stream, Moonlight takes those with \
-                      Ctrl+Alt+Shift, so use the others then.";
+                      Ctrl+Alt+Shift, so use the others then. They reach the other computer \
+                      if \"Capture system keyboard shortcuts\" is on in Moonlight.";
         }
         if !left_out.is_empty() {
             about += &format!(

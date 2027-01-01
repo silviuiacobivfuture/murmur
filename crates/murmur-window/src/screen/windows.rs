@@ -41,3 +41,11 @@ pub fn prepare(_window: &Window, _shade: f32) {}
 
 /// Windows gives the focus back when the window is gone.
 pub fn leave() {}
+
+/// The window itself knows it.
+pub fn is_in_front(_window: &Window) -> Option<bool> {
+    None
+}
+
+/// The command for the focus is enough.
+pub fn raise(_window: &Window) {}

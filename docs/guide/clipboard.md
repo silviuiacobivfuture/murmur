@@ -99,16 +99,29 @@ Some desktops have none of these ways. There, open the settings of the desktop a
 each of these commands: `murmur copy --notify`, `murmur copy --add --notify`,
 `murmur paste --notify` and `murmur ui --toggle --notify`.
 
-### Two sets of keys, for Moonlight
+### Two sets of keys, for Moonlight and Sunshine
 
-During a stream, Moonlight takes the keys with Ctrl+Alt+Shift. If murmur finds Moonlight, it
-suggests the keys with Super+Alt+Shift, and sets up the usual ones too. Both sets work. During a
-stream, use those with Super.
+murmur sets up two sets of keys:
 
-- If you have exactly the Super+Alt+Shift keys from an older version, an update adds the usual ones.
+| Keys | When to use them |
+|---|---|
+| Ctrl+Alt+Shift with C, V, M, + | Always, but not during a stream: Moonlight takes them |
+| Super+Alt+Shift with C, V, M, + | During a stream, and at any other time |
+
+To use the keys on the computer that you stream:
+
+1. Open the settings of Moonlight, on the computer in front of you.
+2. Set "Capture system keyboard shortcuts" to on. If it is off, the keys with Super stay on the
+   computer in front of you.
+3. Run `murmur hotkeys` on both computers. Each one must show the keys with Super.
+4. In the stream, press Super+Alt+Shift+V. Then paste as usual.
+
+- An update adds the second set, if you have exactly one of the two sets.
 - murmur never adds keys to another set that you chose.
-- If another program uses one of the usual keys, murmur leaves it out. `murmur hotkeys` tells you.
+- If another program uses one of the keys, murmur leaves it out. `murmur hotkeys` tells you.
 - On KDE and Hyprland with Wayland, the desktop holds only one set.
+- On macOS, murmur does not set up the keys with Super (Command), because most programs use
+  Command+Option+Shift+V. Choose other keys there if you stream that Mac.
 
 After each key, a notification says what happened. It shows how much you shared, such as "Shared:
 text, 24 characters", and never the content. If a key fails, the notification says why and what to

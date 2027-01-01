@@ -186,8 +186,14 @@ impl eframe::App for Shown {
             self.app.keep_drafts();
         }
         self.was_in_front = in_front;
-        let is_raised = self.wishes.grant(ctx, !is_wayland());
-        if let (Kind::Floating(chrome), Some(window)) = (self.kind, frame.winit_window()) {
+        let window = frame.winit_window();
+        let is_raised = self.wishes.grant(ctx, !is_wayland(), || {
+            window.and_then(|window| screen::system::is_in_front(window))
+        });
+        if let Some(window) = window.filter(|_| is_raised && self.kind != Kind::InI3) {
+            screen::system::raise(window);
+        }
+        if let (Kind::Floating(chrome), Some(window)) = (self.kind, window) {
             if is_raised {
                 // To the screen where the Human is now.
                 screen::place(window, chrome.shade, true);

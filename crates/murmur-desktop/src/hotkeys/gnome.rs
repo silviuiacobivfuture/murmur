@@ -268,7 +268,7 @@ mod tests {
         let run = |arguments: &[&str]| fake.run(arguments);
         let program = Path::new("/bin/murmur");
         let own = Hotkeys::beside_moonlight();
-        let both = own.with_usual(|_| false);
+        let both = own.with_second(|_, _| false);
         for _ in 0..2 {
             install(&run, &both, program).unwrap();
         }
