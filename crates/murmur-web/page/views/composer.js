@@ -107,7 +107,7 @@ function composer(to, id = 'composer') {
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
   // A phone shows less than the whole line, and the machine is at its end.
-  const hint = `Write to ${nameIn(to, here.id, isPhone() || layout.isOpen ? 12 : 24)}`;
+  const hint = `Write to ${isGroup(to) ? plural(inGroup(to).length, 'agent', 'agents') : nameIn(to, here.id, isPhone() || layout.isOpen ? 12 : 24)}`;
   return h('div', { key: 'composer', class: `well composer who-edge ${look.paint} ${resting ? 'resting' : ''}` },
     reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14),
       grow(faint('Reply to'), reply.whose && h('span', { class: `who-mark ${reply.whose.paint}` }, whoIcon(reply.whose, 14), h('span', { class: 'cut who-name' }, reply.name)), faint(reply.start)),

@@ -236,16 +236,16 @@ context.told = [say(1, 'docs', desk), say(2, 'old', desk), say(3, 'build', studi
 run("state.status.room = 'home'; Object.assign(log, { sorted: told }); sortThreads(true); Object.assign(talk, newTalk())");
 const rows = () => textOf('conversationLines().map((who) => conversationRow(who))');
 const lines = () => JSON.parse(run('JSON.stringify(conversationLines())'));
-assert.deepEqual(lines(), ['later@laptop', 'docs@desk', '@all', 2]);
+assert.deepEqual(lines(), ['#several', '@all', '#agents', 'later@laptop', 'docs@desk', 2]);
 assert.ok(rows().includes('Removed agents (2)'));
 assert.ok(!rows().includes('To old'));
 run('talk.withRemoved = true');
-assert.deepEqual(lines(), ['later@laptop', 'docs@desk', '@all', 2, 'build@studio', 'old@desk']);
+assert.deepEqual(lines(), ['#several', '@all', '#agents', 'later@laptop', 'docs@desk', 2, 'build@studio', 'old@desk']);
 // They have one line, and look like a part of the line above them.
 assert.ok(!rows().includes('To old'));
 assert.match(rows(), /old@desk, removed.*old.*desk/);
 assert.ok(!/Close the list/.test(rows()));
-assert.deepEqual(JSON.parse(run('JSON.stringify(conversationLines().map(heightOfTalk))')), [80, 80, 80, 48, 48, 48]);
+assert.deepEqual(JSON.parse(run('JSON.stringify(conversationLines().map(heightOfTalk))')), [36, 80, 36, 80, 80, 48, 48, 48]);
 assert.equal(whyNot('old@desk'), 'old was removed from this room. You can read the chat, but you cannot write to it.');
 assert.deepEqual(offered('write', 'old@desk'), []);
 run("talk.withRemoved = false; talk.filter = 'build'");
@@ -254,4 +254,4 @@ assert.ok(!textOf('conversationList()').includes('No agent or group has this nam
 // It joined again.
 desk.agents.push(machine('desk', ['old']).agents[0]);
 run("talk.filter = ''");
-assert.deepEqual(lines(), ['later@laptop', 'old@desk', 'docs@desk', '@all', 1]);
+assert.deepEqual(lines(), ['#several', '@all', '#agents', 'later@laptop', 'old@desk', 'docs@desk', 1]);

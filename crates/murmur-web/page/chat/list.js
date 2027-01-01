@@ -66,7 +66,7 @@ function noMessages(who) {
     loadOlder();
     return waitFor('Looking for earlier messages');
   }
-  return empty('CHAT_TEXT', `No messages with ${nameIn(who)} yet`, whyNobody(who)
+  return empty('CHAT_TEXT', `No messages with ${isGroup(who) ? plural(inGroup(who).length, 'agent', 'agents') : nameIn(who)} yet`, whyNobody(who)
     ? 'You can write to it once an agent is in it.'
     : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
 }

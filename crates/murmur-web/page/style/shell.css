@@ -61,10 +61,13 @@ body:has(.composer:not(.routing), .format-bar):not(.telling) #status { display: 
 
 /* The one line for what waits or is wrong, above every view but Home. */
 .topline {
-  display: flex; align-items: center; gap: var(--s2); width: calc(100% + 16px - var(--pad)); min-height: 40px; margin-left: -8px; padding: 0 var(--s2);
+  display: flex; align-items: center; gap: var(--s2); width: calc(100% + 16px - var(--pad)); min-height: 40px; margin-left: -8px;
+}
+.top-first {
+  display: flex; flex: 1; align-items: center; gap: var(--s2); min-width: 0; min-height: inherit; padding: 0 var(--s2);
   border-radius: var(--r1); text-align: left;
 }
-.topline:active { background: var(--raised); }
+.top-first:active { background: var(--raised); }
 .topline > .button { flex: none; }
 /* About a machine that still works. Nothing of it is cut. */
 .warnings { flex: none; width: calc(100% - var(--pad)); min-height: 44px; overflow-wrap: anywhere; }
@@ -73,8 +76,8 @@ body:has(.composer:not(.routing), .format-bar):not(.telling) #status { display: 
 .warnings .opens { min-height: 44px; text-align: left; }
 .warnings .rows { max-height: 45vh; overflow-y: auto; padding-left: 18px; }
 .warnings .row .lines > * { white-space: normal; }
-.topline.whole { padding-top: 6px; padding-bottom: 6px; align-items: flex-start; }
-.topline.whole .lines > * { white-space: normal; overflow-wrap: anywhere; }
+.top-first.whole { padding-top: 6px; padding-bottom: 6px; align-items: flex-start; }
+.top-first.whole .lines > * { white-space: normal; overflow-wrap: anywhere; }
 /* What is wrong within a view: a sign, and what it is. */
 .notice { flex: none; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .notice.bad > :is(h2, h3) { color: var(--bad); }
@@ -122,3 +125,4 @@ dialog::backdrop { background: var(--dim); }
 
 .welcome { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
 .welcome > .block { width: min(440px, 100%); }
+.talks-head { position: absolute; left: 0; height: 2.25rem; display: flex; align-items: flex-end; padding: 0 var(--s2) 6px; }

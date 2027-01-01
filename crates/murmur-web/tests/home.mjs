@@ -267,8 +267,9 @@ context.innerWidth = 390;
 // One line for all of it, the most urgent first.
 const lines = JSON.parse(run('JSON.stringify(topThings().map(([, , text]) => text))'));
 assert.deepEqual([lines.length, lines[1]], [5, 'docs on lap wants to run a command · office']);
-assert.ok(viewOf('topLine()').text.includes('5 in all'), viewOf('topLine()').text);
+assert.ok(!viewOf('topLine()').text.includes('Inbox'), viewOf('topLine()').text);
 context.innerWidth = 1280;
+assert.ok(viewOf('topLine()').text.includes('4 more in the Inbox'), viewOf('topLine()').text);
 // Each answer goes to its own room, though another one is shown.
 answers.answer = () => [204];
 answers.dialog = (id, body) => {
@@ -276,7 +277,7 @@ answers.dialog = (id, body) => {
   return [204];
 };
 asked.length = 0;
-press(viewOf('topLine()'), 'Look at it');
+press(viewOf('topLine()'), 'Answer');
 press(viewOf('takeoverView(state.overlay)'), 'Accept for both machines');
 run('cardsMoved = 0; closeOverlay()');
 press(viewOf('homeView()'), 'Allow once');

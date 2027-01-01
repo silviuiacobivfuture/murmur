@@ -1,5 +1,5 @@
 // The one line above every view: what is wrong or waits, the most urgent first, and
-// how much there is in all. Everything about it is where the line leads.
+// how much more waits for an answer. Everything about it is where the line leads.
 
 // Each has an icon, a tone, what it is, what a press does, and the word for that.
 function topThings() {
@@ -9,12 +9,12 @@ function topThings() {
   }
   for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it', problem.isPlain && problem.fix]);
   const isElsewhere = state.view !== 'Home' && !layout.isOpen;
-  if (isElsewhere || layout.isOpen) for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
+  if (isElsewhere || layout.isOpen) for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Answer']);
   // The other layout has a line of its own for each that belongs to no agent.
   if (isElsewhere) {
     for (const entry of blocking().filter(({ what }) => !(what.item && isAnswering(what.item)))) {
       const place = rooms().length > 1 ? ` · ${entry.room_name}` : '';
-      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Look at it']);
+      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Answer']);
     }
   }
   const stand = standInText();
@@ -31,11 +31,15 @@ function topLine() {
   const [first, ...more] = topThings();
   if (!first) return null;
   const [glyph, tone, text, open, label, fix = null] = first;
-  const count = more.length + 1 + (inbox.more ? '+' : '');
-  return h('button', {
-    key: 'top line', type: 'button', class: `topline ${fix ? 'whole' : ''}`, 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${fix ? `${sentence(unmarked(fix))}. ` : ''}${label}${more.length ? `. ${count} in all` : ''}`, onclick: open,
-  }, icon(glyph, 18, tone), fix ? h('span', { class: 'lines grow' }, h('span', { class: 'medium' }, text), h('span', { class: 'small soft' }, withCode(sentence(fix)))) : word(text, 'medium grow'),
-  more.length > 0 && h('span', { class: `count ${tone === 'bad' ? 'bad' : 'urgent'}` }, count), h('span', { class: 'accent medium' }, label));
+  const waits = more.filter(([, , , , does]) => does === 'Answer').length;
+  // On a phone the question needs the room, and the bar below has the number.
+  const rest = waits > 0 && !isPhone() && `${waits}${inbox.more ? '+' : ''} ${label === 'Answer' ? 'more ' : ''}in the Inbox`;
+  return h('div', { key: 'top line', class: 'topline' },
+    h('button', {
+      type: 'button', class: `top-first ${fix ? 'whole' : ''}`, 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${fix ? `${sentence(unmarked(fix))}. ` : ''}${label}`, onclick: open,
+    }, icon(glyph, 18, tone), fix ? h('span', { class: 'lines grow' }, h('span', { class: 'medium' }, text), h('span', { class: 'small soft' }, withCode(sentence(fix)))) : word(text, 'medium grow'),
+    h('span', { class: 'accent medium' }, label)),
+    rest && button(rest, () => openView('Home'), { look: 'bare', small: true }));
 }
 
 // Everything about one problem: what, why and what to do. `about` is the problem, or

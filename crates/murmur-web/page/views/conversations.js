@@ -3,7 +3,7 @@
 // Below this width the list and the messages are shown one at a time.
 const SPLIT = 620;
 // Three lines. What belongs to the removed agents has one.
-const heightOfTalk = (who) => (typeof who === 'number' || isRemoved(who) ? 48 : 80);
+const heightOfTalk = (who) => (HEADS[who] ? 36 : typeof who === 'number' || isRemoved(who) ? 48 : 80);
 
 // Of all rooms, since Home shows what waits in each of them.
 const notes = new Map();
@@ -90,22 +90,27 @@ function conversationsView() {
   return h('div', { key: 'split', class: 'split' },
     h('div', { class: 'fills conversations' }, conversationList()),
     selected ? conversation(selected, false) : h('div', { class: 'fills' }, empty('CHAT_TEXT', 'No messages yet', allAgents().length
-      ? 'To write the first one, choose an agent or group. Messages between agents appear here too.'
+      ? 'To write the first one, choose an agent. Messages between agents appear here too.'
       : 'You can write the first one as soon as an agent has joined.')));
 }
 
-// Conversations with messages first, then everybody else. At the end those whose
-// agent or group does not exist any more, behind a line that is their number.
+// What a part of the list is called, by the line that stands for it.
+const HEADS = { '#several': 'To several agents', '#agents': 'Agents' };
+
+// First the chats that reach several agents at once, then each agent: those with messages
+// before the others. At the end who does not exist any more, behind a line that is their number.
 function conversationLines() {
   let all = sorted.threads.map((thread) => thread.who);
   all.push(...recipients().filter((who) => !sorted.byName.has(who)));
   all = all.filter((who) => !isTakenAway(who));
   if (talk.filter.trim()) all = all.filter((who) => contains(talk.filter, who, titleOf(who)));
   const removed = all.filter(isRemoved);
-  if (!removed.length) return all;
-  return [...all.filter((who) => !removed.includes(who)), removed.length, ...(talk.withRemoved ? removed : [])];
+  const here = all.filter((who) => !removed.includes(who));
+  const [several, single] = [here.filter(isGroup), here.filter((who) => !isGroup(who))];
+  return [...(several.length ? ['#several', ...several] : []), ...(several.length && single.length ? ['#agents'] : []), ...single,
+    ...(removed.length ? [removed.length] : []), ...(removed.length && talk.withRemoved ? removed : [])];
 }
-const listedConversations = () => conversationLines().filter(isNaN);
+const listedConversations = () => conversationLines().filter((who) => isNaN(who) && !HEADS[who]);
 
 // Alt with the arrow keys moves through the conversations.
 function stepConversation(by) {
@@ -156,6 +161,7 @@ function removedRow(who, css) {
 }
 
 function conversationRow(who, css) {
+  if (HEADS[who]) return h('h2', { key: who, class: 'talks-head small medium soft', css }, HEADS[who]);
   if (typeof who === 'number') return removedLine(who, css);
   if (isRemoved(who)) return removedRow(who, css);
   const last = lastOf(who);
@@ -163,7 +169,7 @@ function conversationRow(who, css) {
   const found = !isGroup(who) && agentAt(who);
   const now = found && stateOf(who, found);
   const look = lookOf(who);
-  const title = titleOf(who);
+  const title = talkTitle(who);
   const { roles = [], project = null } = (found && workOf(who)) || {};
   const does = [isLead(who) && 'lead', ...roles].filter(Boolean).join(', ');
   const said = conversationPreview(who, last);
@@ -184,7 +190,8 @@ const fact = (glyph, text, about = text) => h('span', { class: 'at fact', 'data-
 // Where an agent is: its machine and the room. Of a group, how many are in it.
 const whereFacts = (who, isCounted = true) => [
   !isGroup(who) && fact(machineIcon(address(who).machine), address(who).machine, `Machine ${address(who).machine}`),
-  state.status && state.status.room && fact('STACK', state.status.room, `Room ${state.status.room}`),
+  isGroup(who) && h('span', { class: 'small soft', 'data-tip': 'Type this in a message or a command' }, who),
+  who !== EVERYBODY && state.status && state.status.room && fact('STACK', state.status.room, `Room ${state.status.room}`),
   isGroup(who) && isCounted && h('span', { class: 'small soft' }, plural(inGroup(who).length, 'agent', 'agents')),
 ];
 
@@ -215,7 +222,7 @@ function conversationPreview(who, last) {
 }
 
 function conversation(who, alone) {
-  const title = titleOf(who);
+  const title = talkTitle(who);
   const look = lookOf(who);
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },

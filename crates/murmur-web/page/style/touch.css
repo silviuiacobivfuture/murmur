@@ -73,8 +73,8 @@
   .segments { gap: 0 clamp(12px, 5vw - 4px, 20px); }
   /* What is said stays whole: it takes a second line. Lists keep one. */
   .part :is(.line, .line > .grow):not(.row *, .head) > .cut:not(.heading, .button *) { white-space: normal; overflow-wrap: anywhere; }
-  .topline > .medium, .head .title:not(.line) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-  .topline > .medium { line-height: 1.25; }
+  .top-first > .medium:not(.accent), .head .title:not(.line) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .top-first > .medium:not(.accent) { line-height: 1.25; }
   .head .lines > p.cut, .transfer .lines > .cut, .loads .lines > .soft { white-space: normal; }
   .transfer .lines > .cut { overflow-wrap: anywhere; }
   /* Both lines are there before the load is. */

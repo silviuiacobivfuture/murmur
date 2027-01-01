@@ -249,6 +249,42 @@ Asked on 2026-12-26.
 | 213 | "Chats" instead of "Messages", and a logical order of the menu | Done | Asked for on 2027-01-01. In 0.7.1. Home, Chats, Tasks, Agents; then Rooms, Machines; then Clipboard, Settings. Ctrl+1 to Ctrl+8 follow |
 | 214 | Full access to a room for another person | Agreed | Asked for on 2027-01-01. For 0.8.0, with the work on other people. One person in one room acts on all its agents as if they were their own: write, allow, answer, start, stop, rename, move in the room, roles, texts, tasks. Not: other rooms, password, PIN, clipboard, settings of machines, SSH, terminals, new invitations. Off at first, needs the password, can end by itself, can be taken back at once. The history names who did it |
 | 215 | Inbox: one place for all that the Human must answer, in clear groups | Agreed | Asked for on 2027-01-01. After 0.7.1. It replaces Home, and the map moves to Rooms. Claude's own questions first, with their real choices, then permissions, messages between agents, changes and tasks, and what murmur itself needs. Filters, next and previous, the same in window, page, phone and terminal |
+| 216 | An agent and its Claude conversation have one name | Agreed | Asked for on 2027-01-01. For 0.8.0. A name given in murmur becomes the title in Claude, and `/rename` in Claude names the agent. Tried with a real Claude |
+| 217 | See and change the net, and come back | Agreed | Asked for on 2027-01-01. For 0.8.0: murmur changes the net by itself for a room, asks before it does, and goes back. For 1.0: a list of all nets for each machine, add a net, and move a whole room to another net |
+| 218 | Machines are not in rooms, only agents | Agreed | Asked for on 2027-01-01. For 0.8.0. Every move offers all rooms. If the machine is not in the room yet, murmur asks for the password and adds it |
+| 219 | Say that both sets of shortcuts work, and that the second is for a stream | Agreed | Asked for on 2027-01-01. For 1.0 |
+| 220 | Removed agents in Chats: clear, small, and nothing to write | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 221 | Chats shows machine, room and state of each agent, with a menu on a right click | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 222 | A problem has its own name, not "A background task failed" | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 223 | The lead, own agents and agents of others each have their look | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 224 | Progress of every copy, download and paste on the screen | Agreed | Asked for on 2027-01-01. For 1.0 |
+| 225 | Choose where progress and pop-ups are on the screen | Agreed | Asked for on 2027-01-01. For 1.0 |
+| 226 | Notifications of murmur or of the system, as the Human likes | Agreed | Asked for on 2027-01-01. For 1.0 |
+| 227 | Say why a file stopped | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 228 | One log of all own machines, that agents can read too | Agreed | Asked for on 2027-01-01. For 0.9 |
+| 229 | Signs and critical records of each machine are on all others, also when it died | Agreed | Asked for on 2027-01-01. For 0.9 |
+| 230 | Plane from every own machine | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 231 | The page from any own machine, with the password only | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 232 | Agents know the address of the page, the logs and what happened | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 233 | The lead does no tasks, and agents get goals | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 234 | No main machine any more | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 235 | Backup, a lost machine, and recovery, each proven by a test | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 236 | Limits that the Human can set, off by default | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 237 | Several accounts of Plane, and one for each room | Agreed | Asked for on 2027-01-02. For 0.9. A room has no project or several, all of one account |
+| 238 | Where time and cost go | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 239 | Rules with an end date, and templates for rooms | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 240 | Change, take back and send again in the terminal too | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 241 | A setup in three steps | Agreed | Asked for on 2027-01-02. For 1.0 |
+| 242 | Fewer choices: no "Use the Claude's name" | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 243 | A room always has a lead, and another machine takes over by itself | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 244 | Only the lead adds tasks. Others change states, comment, and propose | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 245 | Setup says what a PIN gives beside the password | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 246 | The steps of setup are easy to tell apart | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 247 | Say why an agent does not answer | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 248 | A screen for the log, the signs and the connections | Agreed | Asked for on 2027-01-02. For 0.9 |
+| 249 | A click on an agent opens its settings | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 250 | Chats says who gets a message to several agents | Agreed | Asked for on 2027-01-02. For 0.8.0. "Whole room" and "Project" under their own heading. A project is always one of Plane |
+| 251 | The line above every view says "Answer", and how many more wait | Agreed | Asked for on 2027-01-02. For 0.8.0. A number alone did not say what it counts |
 
 ## Waiting for a look on real machines
 

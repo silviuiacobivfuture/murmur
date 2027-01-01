@@ -83,7 +83,7 @@ for (const word of ['api', 'desk', 'home', 'worker, reviewer', 'SHOP', 'Working'
 assert.match(row('docs@desk').text, /Ready.*You: Look at it/);
 assert.match(row('web@desk').text, /Offline since \d+ \w+$/);
 assert.match(row('texts@laptop').text, /laptophomeOffline$/);
-assert.match(row('@all').text, /home4 agents/);
+assert.match(row('@all').text, /Whole room: home.*@all.*4 agents/);
 assert.doesNotMatch(['api@desk', 'web@desk', 'texts@laptop', '@all'].map((who) => row(who).text).join(), /No messages yet/);
 // What can be cut has its whole text in a tip.
 for (const one of row('api@desk').find(({ attributes }) => /at fact|cut role|cut project/.test(attributes.class))) assert.ok(one.attributes['data-tip'].includes(one.text), one.text);

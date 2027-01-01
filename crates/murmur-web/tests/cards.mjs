@@ -204,7 +204,7 @@ for (const view of ['Agents', 'Settings']) {
   // One line everywhere. What it means is behind that.
   for (const width of [390, 1280]) {
     context.innerWidth = width;
-    has(draw('topLine()'), 'Make laptop the main machine?', 'Look at it');
+    has(draw('topLine()'), 'Make laptop the main machine?', 'Answer');
   }
 }
 context.innerWidth = 390;

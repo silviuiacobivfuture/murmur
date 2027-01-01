@@ -179,7 +179,13 @@ const inGroup = (group) => (group === EVERYBODY ? allAgents()
 function aboutGroup(group) {
   if (group === EVERYBODY) return 'Every agent of the room';
   const project = projectOfGroup(group);
-  return project ? `Agents of ${project.key}` : 'Not there any more';
+  return project ? `Agents that work on the Plane project ${project.key}` : 'Not there any more';
+}
+// What a chat is called where there is room for it. `@all` is for typing.
+function talkTitle(who) {
+  if (who === EVERYBODY) return `Whole room${state.status && state.status.room ? `: ${state.status.room}` : ''}`;
+  const project = isGroup(who) && projectOfGroup(who);
+  return project ? `Project: ${project.key}` : titleOf(who);
 }
 const recipients = () => [...groups(), ...allAgents()];
 
