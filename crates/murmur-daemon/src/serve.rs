@@ -1,13 +1,13 @@
 //! Starts everything and keeps it running.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use murmur_client::{Listener, Stream};
-use murmur_net::{Accepted, Handshake};
+use murmur_net::{Accepted, Handshake, NetError, Port};
 use murmur_proto::{Failure, Reply, Request};
 use tokio::{
     sync::Semaphore,
-    time::{sleep, timeout},
+    time::{Instant, sleep, timeout},
 };
 
 use crate::{
@@ -35,6 +35,9 @@ const MAX_REFUSALS: usize = 16;
 const ACCEPT_RETRIES: u32 = 100;
 const ACCEPT_PAUSE: Duration = Duration::from_millis(200);
 const REOPEN: Duration = Duration::from_secs(1);
+/// How long the port may take to be free once this daemon closed it.
+const PORT_FREE: Duration = Duration::from_secs(20);
+const PORT_PAUSE: Duration = Duration::from_millis(50);
 /// Handshakes with other machines at once, for one address and for all.
 const HANDSHAKES_EACH: usize = 16;
 const HANDSHAKES: usize = 128;
@@ -84,8 +87,11 @@ pub(crate) async fn run_shown(
 ) -> Result<(), DaemonError> {
     let mut listener = Listener::bind(&config.socket).await?;
     tokio::pin!(shutdown);
+    let mut patience = Duration::ZERO;
     loop {
-        let house = House::open(&config).await?;
+        let port = listen(config.network.listen_address(), patience).await?;
+        patience = PORT_FREE;
+        let house = House::open(&config, port).await?;
         show(&house);
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
@@ -104,6 +110,18 @@ pub(crate) async fn run_shown(
         house.close().await;
         if socket_failed {
             sleep(REOPEN).await;
+        }
+    }
+}
+
+/// Connections that just ended can hold the port for a moment. Without `patience`, opening
+/// it again after a change of the net would end the daemon.
+async fn listen(address: SocketAddr, patience: Duration) -> Result<Arc<Port>, DaemonError> {
+    let started = Instant::now();
+    loop {
+        match Port::bind(address) {
+            Err(NetError::Bind(_)) if started.elapsed() < patience => sleep(PORT_PAUSE).await,
+            port => return Ok(port?),
         }
     }
 }
@@ -185,5 +203,26 @@ async fn receive<S>(house: Arc<House>, handshake: Handshake, slot: S) {
             let _ = timeout(GUEST_TIME, host::serve(&house, &room.hub, peer)).await;
             connection.close(0_u32.into(), b"");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::{Ipv4Addr, UdpSocket};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_port_that_is_still_held_is_waited_for() {
+        let held = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let address = held.local_addr().unwrap();
+        let refused = listen(address, Duration::ZERO).await;
+        assert!(matches!(refused, Err(DaemonError::Net(NetError::Bind(_)))));
+        tokio::spawn(async move {
+            sleep(Duration::from_millis(300)).await;
+            drop(held);
+        });
+        let port = listen(address, Duration::from_secs(20)).await.unwrap();
+        assert_eq!(port.local_address().unwrap(), address);
     }
 }

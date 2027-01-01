@@ -102,8 +102,7 @@ impl Members for Membership {
 }
 
 impl House {
-    pub(crate) async fn open(config: &Config) -> Result<Arc<Self>, DaemonError> {
-        let port = Port::bind(config.network.listen_address())?;
+    pub(crate) async fn open(config: &Config, port: Arc<Port>) -> Result<Arc<Self>, DaemonError> {
         config.network.bound(port.local_address()?);
         let house = Arc::new(Self {
             folder: config.folder.clone(),
