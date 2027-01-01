@@ -67,8 +67,9 @@ fn a_guest_cannot_push_their_acts_out_of_the_list() {
         let did = engine.done_by_guest(Some(bo())).into_iter();
         did.map(|(_, _, act)| act.unwrap()).collect()
     };
-    assert_eq!(acts(&a.engine), [write.clone()]);
-    assert_eq!(acts(&a.restart().engine), [write]);
+    let real = [write];
+    assert_eq!(acts(&a.engine), real);
+    assert_eq!(acts(&a.restart().engine), real);
 }
 
 #[test]
