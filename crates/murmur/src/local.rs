@@ -11,7 +11,7 @@ use murmur_cli::{
     exit,
 };
 use murmur_desktop::{DesktopError, hotkeys::Place};
-use murmur_proto::{Failure, LocalAsk, LocalReply};
+use murmur_proto::{Failure, LocalAsk, LocalPlace, LocalReply};
 use tokio::io::AsyncWriteExt;
 
 use crate::{Outcome, equip, failure, hotkeys, settings, spread, start_again, update};
@@ -103,7 +103,10 @@ async fn carry_out(ask: LocalAsk) -> Answer {
     match ask {
         LocalAsk::Look => {
             let settings = settings::Settings::read()?;
-            reply.place = Some(hotkeys::for_afar(settings));
+            reply.place = Some(LocalPlace {
+                at_login: Some(afar::at_login(&mut Env::real())),
+                ..hotkeys::for_afar(settings)
+            });
         }
         LocalAsk::Cursor { shows } => settings::set_cursor(&shows)?,
         LocalAsk::Terminal { program } => {
@@ -125,6 +128,7 @@ async fn carry_out(ask: LocalAsk) -> Answer {
             hotkeys::apply(&keys)
         })?,
         LocalAsk::RemoveKeys => tokio::task::block_in_place(hotkeys::take_out)?,
+        LocalAsk::AtLogin { enabled } => afar::set_at_login(&mut Env::real(), enabled)?,
         LocalAsk::TestKeys { seconds } => {
             if hotkeys::place() == Place::Nowhere {
                 let why = "keys belong to a desktop, and nobody is logged in to one there";

@@ -31,7 +31,7 @@ async function act(action, again) {
     pending.delete(id);
     isDone = false;
     // A secret is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password', 'default', 'remove', 'exclude'].includes(action.kind);
+    const repeat = !again && !action.isSecret && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password', 'default', 'remove', 'exclude'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       if (!isAway(action)) state.unlocked = false;
       holdForPin(action);

@@ -5,10 +5,10 @@
 mod apart;
 mod sealed;
 
-use std::{fs, path::Path};
+use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{LocalAsk, LocalReply, LoginAsk, Reply, Request, Secret};
+use murmur_proto::{AtLogin, LocalAsk, LocalReply, LoginAsk, Reply, Request, Secret};
 use sealed::Home;
 
 /// As the daemon gets it from another machine once that one showed the PIN.
@@ -29,6 +29,25 @@ fn ask(socket: &Path, ask: LocalAsk) -> Result<LocalReply, String> {
     })
 }
 
+/// Stands in for the real one: it notes each call, and keeps what starts at login.
+fn systemctl(home: &Home) {
+    let script = r#"#!/bin/sh
+echo "$@" >> "$HOME/systemctl"
+case "$2" in
+  show) echo ActiveState=inactive; echo "UnitFileState=$(cat "$HOME/at-login" 2>/dev/null)" ;;
+  enable | disable) echo "$2d" > "$HOME/at-login" ;;
+esac
+"#;
+    let file = home.path("bin/systemctl");
+    fs::write(&file, script).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn at_login(enabled: bool) -> Option<AtLogin> {
+    let problem = None;
+    Some(AtLogin { enabled, problem })
+}
+
 #[test]
 fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     if !apart::is_outside() {
@@ -36,6 +55,7 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     }
     let home = Home::new();
     fs::write(home.path(".config/i3/config"), "").unwrap();
+    systemctl(&home);
     let _daemon = home.daemon();
     let socket = home.path("run/daemon.sock");
     let ask = |what| ask(&socket, what);
@@ -77,6 +97,31 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     };
     assert_eq!(level("Daemon").as_deref(), Some("ok"), "{checks:?}");
     assert_eq!(level("Room").as_deref(), Some("ok"), "{checks:?}");
+
+    // It starts at login from now on or not, and nothing starts or ends at once.
+    assert_eq!(place.at_login, at_login(false));
+    for enabled in [true, false] {
+        ask(LocalAsk::AtLogin { enabled }).unwrap();
+        let place = ask(LocalAsk::Look).unwrap().place.unwrap();
+        assert_eq!(place.at_login, at_login(enabled));
+    }
+    let calls = fs::read_to_string(home.path("systemctl")).unwrap();
+    assert!(calls.contains("--user enable murmur.service"), "{calls}");
+    assert!(calls.contains("--user disable murmur.service"), "{calls}");
+    assert!(
+        !calls.contains("--now") && !calls.contains("stop"),
+        "{calls}"
+    );
+    // Where it is missing, the reason comes instead.
+    fs::write(
+        home.path("bin/systemctl"),
+        "#!/bin/sh\necho 'no bus' >&2\nexit 1\n",
+    )
+    .unwrap();
+    let place = ask(LocalAsk::Look).unwrap().place.unwrap();
+    let problem = place.at_login.unwrap().problem.unwrap();
+    assert_eq!(problem.code, "service.unsupported");
+    assert!(problem.why.contains("no bus"), "{problem:?}");
 
     ask(LocalAsk::RemoveKeys).unwrap();
     let keys = ask(LocalAsk::Look).unwrap().place.unwrap().keys.unwrap();

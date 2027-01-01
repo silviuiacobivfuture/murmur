@@ -4,7 +4,11 @@
 mod common;
 
 use common::{World, healthy, ran};
-use murmur_cli::{Manager, launch_agent, logon_task, systemd_unit};
+use murmur_cli::{
+    Manager,
+    afar::{at_login, set_at_login},
+    launch_agent, logon_task, systemd_unit,
+};
 
 #[test]
 fn systemd_units_restart_with_backoff_and_escape_the_path() {
@@ -63,6 +67,47 @@ async fn systemd_commands_are_for_the_user_only() {
             "systemctl --user restart murmur.service",
         ]
     );
+}
+
+/// The daemon asks for it from a screen, so it must not be ended or started twice.
+#[test]
+fn at_login_from_a_screen_starts_and_ends_nothing() {
+    for (manager, missing) in [
+        (Manager::Systemd, "systemctl"),
+        (Manager::Launchd, "launchctl"),
+        (Manager::TaskScheduler, "schtasks"),
+    ] {
+        let mut world = World::new();
+        world.env.service.manager = manager;
+        world.system(|line| match line {
+            "id -u" => ran(true, "501\n"),
+            other => healthy(other),
+        });
+        set_at_login(&mut world.env, true).unwrap();
+        set_at_login(&mut world.env, false).unwrap();
+        for line in world.commands.lock().unwrap().iter() {
+            let ends = [
+                "--now",
+                "start",
+                "stop",
+                "bootout",
+                "bootstrap",
+                "kick",
+                "/Run",
+                "/End",
+            ];
+            assert!(!ends.iter().any(|word| line.contains(word)), "{line}");
+        }
+        world.system(move |line| match line {
+            "id -u" => ran(true, "501\n"),
+            _ => Err(std::io::ErrorKind::NotFound.into()),
+        });
+        let now = at_login(&mut world.env);
+        let problem = now.problem.unwrap();
+        assert!(!now.enabled);
+        assert_eq!(problem.code, "service.unsupported");
+        assert!(problem.why.contains(missing), "{problem:?}");
+    }
 }
 
 #[tokio::test]

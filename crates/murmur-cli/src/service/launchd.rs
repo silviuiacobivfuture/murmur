@@ -120,6 +120,12 @@ pub(super) fn apply(
     };
     match action {
         Action::Enable => load(&paths.login, false),
+        Action::EnableLater => {
+            // The log goes here, and launchd does not create folders.
+            fs::create_dir_all(&service.data)
+                .map_err(|error| CliError::ServiceFailed(error.to_string()))?;
+            write(&paths.login, contents(service)?.as_bytes())
+        }
         // A loaded service keeps running until logout.
         Action::Disable => remove(&paths.login),
         Action::Start => load(current, false),

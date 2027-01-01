@@ -145,3 +145,11 @@ settings | Remove laptop everywhere
 settings | Choose the rooms of 
 settings | Find my other machines
 settings | To add a machine, install murmur there and run murmur setup. It asks for your password.
+machine | Move an agent
+machine | Add Claude sessions
+room | Templates as files
+room | No agent, machine, project or key is in the file. Read the texts before you share it.
+room | Save a template as a file
+room | Add from a file
+settings | Start murmur at login
+settings | You set it on the page of this machine, with the rest of its settings.

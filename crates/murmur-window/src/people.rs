@@ -109,10 +109,13 @@ pub fn called(human: &HumanInfo) -> String {
 }
 
 /// Before a machine becomes one of whoever made the invitation.
-pub const OWN_MACHINE: &str = "This invitation makes this machine one of the person who made it. \
-                               They can then read its messages in that room, and approve for \
-                               its agents. If you did not make it yourself on another machine of \
-                               yours, stop.";
+pub fn own_machine(machine: &str) -> String {
+    format!(
+        "This invitation makes {machine} one of the person who made it. They can then read its \
+         messages in that room, and approve for its agents. If you did not make it yourself on \
+         another machine of yours, stop."
+    )
+}
 
 /// What the Human should know before sharing a room.
 pub fn trust(ui: &mut Ui) {

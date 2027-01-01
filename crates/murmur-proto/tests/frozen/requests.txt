@@ -238,6 +238,7 @@
 {"request":"control","ask":"permit","machine":"laptop","allowed":true,"parts":["control","starts"],"folders":{"list":["/a"],"any":false},"password":"p"}
 {"request":"control","ask":"not_now"}
 {"request":"local","ask":"rollback"}
+{"request":"local","ask":"at_login","enabled":true}
 {"request":"login","ask":"in","password":"p"}
 {"request":"login","ask":"out"}
 {"request":"login","ask":"out","everywhere":true}

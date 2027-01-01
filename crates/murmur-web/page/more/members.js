@@ -7,7 +7,8 @@ const aboutClaude = ({ agent, folder, is_open: isOpen }) => [
   oneLine(folder, 120), agent && `leaves ${agent.room}${agent.leads ? ', which is then without a lead' : ''}`, !isOpen && 'not open now',
 ].filter(Boolean).join(' · ');
 
-const membersEdit = () => ({ kind: 'members', groups: null, taken: new Set(), lead: null, view: membersView, isSheet: true });
+// `only`: the name of the one machine whose sessions are shown.
+const membersEdit = (only = null) => ({ kind: 'members', only, groups: null, taken: new Set(), lead: null, view: membersView, isSheet: true });
 
 // Another machine did not get the yes for this, or the PIN changed since.
 const needsYes = (failure) => failure && ['control.not_allowed', 'proof.paused'].includes(failure.code);
@@ -29,7 +30,7 @@ async function findClaudes(group) {
 
 // Each own machine that is there, this one first.
 function lookForClaudes(edit) {
-  const own = ownMachines().filter(({ online }) => online);
+  const own = ownMachines().filter(({ name, online }) => online && (!edit.only || name === edit.only));
   own.sort((a, b) => b.is_this - a.is_this);
   edit.groups = own.map(({ name, is_this: isThis }) => ({ machine: name, isThis, found: null, failure: null }));
   edit.groups.forEach(findClaudes);
@@ -64,7 +65,7 @@ function membersView(edit) {
   edit.submit = (command) => { if (command) submit(); };
   return [
     overlayTitle('Add agents to the room'),
-    note('A room needs a lead, which gives out the work, and at least one worker. These are the Claude sessions of your machines.'),
+    note(`A room needs a lead, which gives out the work, and at least one worker. These are the Claude sessions of ${edit.only || 'your machines'}.`),
     h('div', { key: 'claudes', class: 'scroll lines', role: 'group', 'aria-label': 'Claude sessions' }, groups.map((group) => claudeGroup(edit, group, hasLead))),
     note('A session that is open already gets messages from its next prompt on. You can also type /murmur in it.'),
     overlayButtons(button(taken.size ? `Add ${plural(taken.size, 'agent', 'agents')}` : 'Add', submit, { look: 'primary', blocked: reason })),

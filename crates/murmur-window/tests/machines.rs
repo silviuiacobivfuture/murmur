@@ -8,7 +8,11 @@ use egui_kittest::kittest::Queryable;
 use murmur_proto::{
     Area, Change, ChangeInfo, ControlAsk, DiskAsk, LocalAsk, MachineTopic, Request, SshAsk,
 };
-use support::{State, data, look::enabled, stage::Stage};
+use support::{
+    State, data,
+    look::{enabled, nth},
+    stage::Stage,
+};
 
 const TALL: (f32, f32) = (1280.0, 4_000.0);
 
@@ -215,6 +219,29 @@ fn what_ends_something_is_asked_twice() {
     assert_eq!(changes(&stage), [(restart.clone(), false), (restart, true)]);
     stage.reach("Look for problems");
     stage.wait_for("it is 40 seconds behind. Fix: turn on the time service");
+}
+
+#[test]
+fn murmur_starts_at_login_or_not() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.view("Settings");
+    stage.reach("Open: Start murmur at login");
+    stage.wait_for("If this is off, the machine is away after a restart");
+    let row = stage.window.get_by_label("Start murmur at login").rect();
+    let is_beside = |off: f32| (off - row.center().y).abs() < 30.0;
+    let place =
+        { stage.window.get_all_by_label("Off") }.position(|off| is_beside(off.rect().center().y));
+    nth(&mut stage, "Off", place.unwrap());
+    stage.wait_for("Do not start murmur at login on desk?");
+    stage.click("Turn off");
+    stage.wait_for("murmur does not start at login any more on desk");
+    let off = Request::Local(LocalAsk::AtLogin { enabled: false });
+    assert_eq!(changes(&stage), [(off.clone(), false), (off, true)]);
+
+    // What cannot do it says why.
+    stage.machine("build-box");
+    stage.wait_for("This machine cannot do it");
+    assert!(stage.shows("murmur cannot run as a service here"));
 }
 
 #[test]

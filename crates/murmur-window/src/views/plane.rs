@@ -30,19 +30,19 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ask(app, wish);
     }
     let plane = app.model.status.as_ref().and_then(|s| s.plane.clone());
-    let plane = plane.filter(|_| !app.board.setup.again);
+    let plane = plane.filter(|_| !app.board.setup.again && app.board.setup.on.is_none());
     let height = if theme::is_small(ui) { 44.0 } else { 36.0 };
     kit::line(ui, height, |ui| {
         if icon_button(ui, icons::ARROW_LEFT, "Back (Esc)").clicked() {
-            match app.board.setup.again {
+            match app.board.setup.again && app.board.setup.on.is_none() {
                 true => app.board.setup.leave(),
                 false => app.go_back(),
             }
         }
-        let title = if plane.is_some() {
-            "Plane"
-        } else {
-            "Connect Plane"
+        let title = match &app.board.setup.on {
+            Some(on) => format!("Key of Plane on {on}"),
+            None if plane.is_some() => "Plane".into(),
+            None => "Connect Plane".into(),
         };
         kit::text(ui, title, theme::bold(theme::PAGE), None);
     });
@@ -79,6 +79,15 @@ fn guide(app: &mut App, ui: &mut Ui) {
          agents get their tasks from it, and you see them here and in Plane. The setup \
          takes about ten minutes.",
     );
+    if let Some(on) = &app.board.setup.on {
+        kit::note(
+            ui,
+            format!(
+                "The key goes to {on} through the encrypted connection between your machines. \
+                 This machine does not keep it."
+            ),
+        );
+    }
     let setup = &app.board.setup;
     let now = setup.step;
     let place = setup::read(&setup.typed).ok();
@@ -194,6 +203,9 @@ pub fn key_machines(app: &App) -> Vec<String> {
     let Some(status) = &app.model.status else {
         return Vec::new();
     };
+    if let Some(on) = &app.board.setup.on {
+        return vec![on.to_string()];
+    }
     let own = status.machines.iter().find(|machine| machine.is_this);
     let main = status
         .roles

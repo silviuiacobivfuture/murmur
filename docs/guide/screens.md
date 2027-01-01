@@ -209,11 +209,13 @@ the one of the window.
 - **Disk:** press "Scan the disk with your files" to see what fills a disk. The largest folders have
   the largest areas. Press one to go into it. murmur shows also what it could not read. It never
   deletes a file.
-- **Agents and programs:** what each agent uses, and the largest programs.
+- **Agents and programs:** what each agent uses, and the largest programs. "Move an agent" brings one
+  into another room. "Add Claude sessions" shows those that are open there and not in murmur yet.
 - **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
 - **What it is:** its system, processor, memory, graphics card and disks.
 - **Settings:** its policy and version, when it warns, and all that you can set from another machine.
-  See `murmur docs afar`.
+  Here you also accept an invitation, set or replace the key of Plane, and choose if murmur starts at
+  login. See `murmur docs afar`.
 
 If a system does not give a value, murmur says so. It never shows a zero in place of it.
 

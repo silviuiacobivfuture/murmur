@@ -191,6 +191,12 @@ Plane goes to laptop too".
 - If you type the key on a machine that is not the main one, that machine asks you in the same
   way. After your yes it gives the key to the main machine and deletes its own copy.
 
+### Give the key to a machine yourself
+
+Open "Machines", then the machine. In its settings, "Key of Plane" shows if the key is there. "Set" or
+"Replace" asks for a key, and gives it to that machine alone. In a terminal, use
+`murmur plane connect --on desk`.
+
 ### When a machine must not have the key any more
 
 - If you take a machine out of the order, it deletes the key.

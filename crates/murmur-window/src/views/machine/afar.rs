@@ -9,7 +9,7 @@ use murmur_proto::{
 };
 
 use super::{
-    afar_more::{desktop, nets, rooms},
+    afar_more::{desktop, nets, rooms, tasks},
     settings::{buttons, choice, row},
     title,
 };
@@ -22,13 +22,14 @@ use crate::{
     manage::Kept,
     overlays::{
         Overlay,
+        accept::Accept,
         afar::{AfarEdit, What},
         ask_first::AskFirst,
-        failure_lines, permit,
+        failure_lines, permit, pin,
     },
     text,
     theme::Tone,
-    views::machines::NARROW,
+    views::{humans, machines::NARROW},
 };
 
 /// What the Human pressed.
@@ -37,6 +38,12 @@ pub(super) enum Wish {
     /// The same in one room of that machine.
     In(String, Request, &'static str),
     Edit(What),
+    /// The machine enters the room of an invitation.
+    Accept,
+    /// Somebody else comes into the room that is shown.
+    Invite,
+    /// The machine gets a key of Plane.
+    Key,
 }
 
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
@@ -72,6 +79,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         failure_lines(ui, failure);
     }
     set(rooms(app, ui, &settings));
+    set(tasks(app, ui, machine));
     set(nets(ui, &settings));
     ui.add_space(8.0);
     title(ui, "Check and repair");
@@ -97,13 +105,20 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     match wish.filter(|_| !blocked) {
         Some(Wish::Set(request, done)) => set_there(app, machine, None, request, done),
         Some(Wish::In(room, request, done)) => set_there(app, machine, Some(room), request, done),
+        Some(Wish::Invite) => humans::invite_somebody(app),
+        Some(_) if !app.may_set(machine.id) => permit::open(app, &machine.name, Area::Control),
         Some(Wish::Edit(what)) => {
             let edit = AfarEdit::new(machine.name.clone(), machine.is_this, what);
-            match app.may_set(machine.id) {
-                true => app.overlay = Some(Overlay::Afar(Box::new(edit))),
-                false => permit::open(app, &machine.name, Area::Control),
-            }
+            app.overlay = Some(Overlay::Afar(Box::new(edit)));
         }
+        Some(Wish::Accept) => {
+            let accept = match machine.is_this {
+                true => Accept::new(app.model.status.as_deref()),
+                false => Accept::on(machine.name.clone()),
+            };
+            pin::before(app, Overlay::Accept(accept));
+        }
+        Some(Wish::Key) => app.give_plane_key(machine),
         None => {}
     }
 }
@@ -183,7 +198,7 @@ pub(super) fn forbid(machine: &MachineInfo, part: Area, name: &str) -> Overlay {
     }))
 }
 
-const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
+pub(super) const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
 
 /// Settings with few choices.
 fn usual(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {

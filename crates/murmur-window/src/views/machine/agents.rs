@@ -9,7 +9,7 @@ use murmur_proto::{AgentInfo, AgentLoad, Known, MachineInfo, Process};
 use crate::{
     app::App,
     icons,
-    kit::{self, Row},
+    kit::{self, Button, Row},
     look,
     machines::words::{missing_words, percent},
     model, names, text,
@@ -53,6 +53,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if let Some(why) = why {
         kit::note(ui, why);
     }
+    more(app, ui, machine);
     if let Some(programs) = programs {
         ui.add_space(8.0);
         super::title(ui, "Largest programs");
@@ -63,6 +64,35 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             }
         }
     }
+}
+
+/// Moves one to another room, and brings those in that murmur does not know yet. Both are
+/// done in the sheets that are there for it.
+fn more(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    let blocked = app.model.blocked();
+    let away = (!machine.online).then(|| format!("{} is offline", machine.name));
+    let names = machine.agents.iter();
+    let names: Vec<_> = names
+        .map(|agent| (model::title(agent).to_owned(), agent.name.to_string()))
+        .collect();
+    kit::controls(ui, |ui| {
+        if !names.is_empty() {
+            let moves = kit::Select {
+                id: "move from machine",
+                name: "Move an agent of this machine to another room",
+                word: "Move an agent",
+                blocked,
+            };
+            if let Some(index) = moves.show(ui, &names, None) {
+                let who = names::address(machine, &machine.agents[index]);
+                app.open_move(Some(who), None);
+            }
+        }
+        let add = Button::new("Add Claude sessions").icon(icons::ROBOT);
+        if ui.add(add.blocked(blocked.or(away.as_deref()))).clicked() {
+            app.choose_members_of(machine.name.clone());
+        }
+    });
 }
 
 fn program(ui: &mut Ui, program: &Process) {

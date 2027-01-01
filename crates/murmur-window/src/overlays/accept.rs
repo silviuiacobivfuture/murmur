@@ -9,6 +9,7 @@ use crate::{
     action::Action,
     app::App,
     kit::{self, Field},
+    machines::afar::Change,
     people,
     theme::{self, Tone},
 };
@@ -16,6 +17,8 @@ use crate::{
 pub struct Accept {
     code: String,
     machine: String,
+    /// The machine that enters the room, if it is not this one.
+    on: Option<Label>,
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
@@ -29,10 +32,24 @@ impl Accept {
         Self {
             code: String::new(),
             machine: this.map_or_else(String::new, |machine| machine.name.to_string()),
+            on: None,
             failure: None,
             waiting: false,
             focused: false,
         }
+    }
+
+    /// Another machine of the Human enters the room.
+    pub fn on(machine: Label) -> Self {
+        Self {
+            machine: machine.to_string(),
+            on: Some(machine),
+            ..Self::new(None)
+        }
+    }
+
+    pub fn is_afar(&self) -> bool {
+        self.on.is_some()
     }
 
     pub fn refused(&mut self, failure: Failure) {
@@ -63,13 +80,24 @@ impl Accept {
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
-        if super::title(ui, "Accept an invitation") {
+        let title = match &self.on {
+            Some(on) => format!("Accept an invitation on {on}"),
+            None => "Accept an invitation".into(),
+        };
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let enter = ui.input(|input| input.key_pressed(Key::Enter));
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
         let own = self.is_own();
+        let (this, named) = match &self.on {
+            Some(on) => (on.to_string(), format!("Name of {on} in that room")),
+            None => (
+                "this machine".into(),
+                "Name of this machine in that room".into(),
+            ),
+        };
         let space = (ui.available_height() - 250.0).max(110.0);
         ScrollArea::vertical()
             .max_height(space)
@@ -77,7 +105,7 @@ impl Accept {
                 true => {
                     kit::text(
                         ui,
-                        people::OWN_MACHINE,
+                        people::own_machine(&this),
                         theme::regular(theme::BODY),
                         Some(Tone::Warn),
                     );
@@ -88,8 +116,7 @@ impl Accept {
         let field = Field::new(("pin", "code"), "The invitation you received");
         let field = field.show(ui, &mut self.code);
         focus_once(&mut self.focused, &field);
-        Field::new("accept machine", "Name of this machine in that room")
-            .show(ui, &mut self.machine);
+        Field::new("accept machine", &named).show(ui, &mut self.machine);
         if let Some(failure) = &self.failure {
             super::failure_lines(ui, failure);
         }
@@ -121,7 +148,18 @@ impl Accept {
                 another: true,
                 own,
             };
-            self.waiting = app.act(Action::Accept, request);
+            self.waiting = match self.on.clone() {
+                Some(machine) => {
+                    let change = Change {
+                        machine,
+                        room: None,
+                        request,
+                        done: "Joined the room",
+                    };
+                    app.set_with(change, false, None)
+                }
+                None => app.act(Action::Accept, request),
+            };
         }
         next
     }

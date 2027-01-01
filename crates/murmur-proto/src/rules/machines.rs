@@ -47,6 +47,7 @@ impl LocalAsk {
             | Self::Terminal { .. }
             | Self::InstallKeys { .. }
             | Self::RemoveKeys
+            | Self::AtLogin { .. }
             | Self::TestKeys { .. }
             | Self::Repair
             | Self::Restart

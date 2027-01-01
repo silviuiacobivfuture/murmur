@@ -1,7 +1,7 @@
 //! Asks the daemon, and does what follows from its answers.
 
 use eframe::egui::Context;
-use murmur_core::{Address, Recipient};
+use murmur_core::{Address, Label, Recipient};
 use murmur_proto::{
     AgentRoles, ArrangeAsk, Change, ChangeAsk, ChangeInfo, ControlReply, EntryId, Failure,
     NamedChange, Reply, Request, RoomAsk, RoomPatch, Sender, Waiting, WorkRole,
@@ -353,6 +353,11 @@ impl App {
     /// Opens the dialog that adds Claudes of any own machine to the shown room.
     pub(crate) fn choose_members(&mut self) {
         pin::before(self, Overlay::Members(Members::default()));
+    }
+
+    /// The same for one machine.
+    pub(crate) fn choose_members_of(&mut self, machine: Label) {
+        pin::before(self, Overlay::Members(Members::on(machine)));
     }
 
     /// Opens the dialog for creating or joining a room, or for the password.

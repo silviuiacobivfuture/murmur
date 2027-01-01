@@ -1120,7 +1120,9 @@ restart the change waits until the Human asks again.
 
 **The program.** Hotkeys, the cursor badge, the terminal, `doctor` and a restart belong to the program
 and not to the daemon. The daemon starts `murmur local`, which reads one `LocalAsk` and answers with one
-line. A restart runs outside the service, 2 seconds after the answer.
+line. A restart runs outside the service, 2 seconds after the answer. `AtLogin` only changes what the
+next login does: it starts and ends nothing, and `LocalPlace::at_login` has the state or the reason why
+that system cannot do it.
 
 | Threat | What happens |
 |---|---|

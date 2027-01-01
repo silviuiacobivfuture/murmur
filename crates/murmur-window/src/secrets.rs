@@ -4,6 +4,13 @@ use murmur_proto::{ControlAsk, DefaultsAsk, PlaneAsk, Request};
 
 /// It is never kept to be sent again, and whoever typed it types it once more.
 pub(crate) fn has_secret(request: &Request) -> bool {
+    // What another machine is to do can hold one as well.
+    if let Request::Control(ControlAsk::Do {
+        change, password, ..
+    }) = request
+    {
+        return password.is_some() || has_secret(change);
+    }
     matches!(
         request,
         Request::Unlock { .. }
@@ -21,10 +28,6 @@ pub(crate) fn has_secret(request: &Request) -> bool {
             | Request::ChangePassword { .. }
             | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
             | Request::Control(ControlAsk::Permit {
-                password: Some(_),
-                ..
-            })
-            | Request::Control(ControlAsk::Do {
                 password: Some(_),
                 ..
             })

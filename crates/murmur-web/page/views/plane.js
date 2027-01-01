@@ -3,12 +3,22 @@
 
 const PLANE_STEPS = ['Give murmur an account of its own', 'Where is your Plane?', 'Make the account', 'Make a key', 'Look at what was found'];
 // The key is only here, and only until it was used or this page is left.
-const newSetup = () => ({ step: 0, typed: '', key: '', found: null, failure: null, busy: '', you: null, isSure: false, again: false, wants: null, projects: null });
+// `on` is the machine that gets the key, if it is not the one of this page.
+const newSetup = () => ({ on: null, step: 0, typed: '', key: '', found: null, failure: null, busy: '', you: null, isSure: false, again: false, wants: null, projects: null });
 const setup = { ...newSetup(), turn: 0 };
 
 function leavePlane() {
   // Where the Human was stays, without what is secret or was found with it.
-  Object.assign(setup, { key: '', found: null, failure: null, isSure: false, again: false, wants: null, projects: null, step: Math.min(setup.step, 3) });
+  Object.assign(setup, { key: '', found: null, failure: null, on: null, isSure: false, again: false, wants: null, projects: null, step: Math.min(setup.step, 3) });
+}
+
+// A key for a machine. With a Plane that is connected already, only the key is left to do.
+function giveKey(machine) {
+  const now = plane();
+  openView('Plane');
+  Object.assign(setup, newSetup(), { turn: here.turn, on: machine.is_this ? null : machine.name, again: Boolean(now), typed: now ? planePage(now.address, now.workspace) : '', step: now ? 3 : 0 });
+  wantFocus(now ? 'plane-key' : 'plane-step-0');
+  draw();
 }
 
 // The first words of a path that are no workspace.
@@ -38,6 +48,7 @@ const KEY_PAGE = 'settings/profile/api-tokens';
 
 // Which machines get the key.
 function keyMachines() {
+  if (setup.on) return [setup.on];
   const { main, order } = rolesNow();
   return [...new Set([main ? main.machine : thisMachine(), ...order])];
 }
@@ -63,7 +74,7 @@ async function askPlane(what, body) {
   const { turn } = here;
   let reply = null;
   try {
-    reply = await call('asks/plane', body, 60000) || {};
+    reply = (setup.on ? (await call('asks/control', { ask: 'do', machine: setup.on, change: { request: 'plane', ...body } }, 80000)).answer : await call('asks/plane', body, 60000)) || {};
   } catch (failure) {
     if (failure.code === LOCKED) state.unlocked = false;
     if (turn === here.turn) Object.assign(setup, { failure });
@@ -85,11 +96,12 @@ const DOES = {
   },
   async connect() {
     const { address: to, workspace } = readPlane(setup.typed);
-    const { key, you, isSure } = setup;
+    const { key, you, isSure, on } = setup;
     const done = await askPlane('connect', { ask: 'connect', address: to, workspace, key, you, own_account: isSure });
     if (!done) return;
     Object.assign(setup, newSetup());
-    addDone('Plane is connected');
+    addDone(on ? `${on} has the key of Plane` : 'Plane is connected');
+    if (on && state.view === 'Plane') goBack();
     await load();
   },
   async projects() {
@@ -107,10 +119,10 @@ function planeView() {
     setup.wants = null;
     if (!isLocked()) DOES[wants]();
   }
-  const isGuide = !plane() || setup.again;
+  const isGuide = !plane() || setup.again || Boolean(setup.on);
   return [
-    h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', () => (setup.again ? leavePlane() || draw() : goBack()), { tip: 'Back (Esc)' }),
-      grow(h('h1', { class: 'cut title' }, isGuide ? 'Connect Plane' : 'Plane'))),
+    h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', () => (setup.again && !setup.on ? leavePlane() || draw() : goBack()), { tip: 'Back (Esc)' }),
+      grow(h('h1', { class: 'cut title' }, setup.on ? `Key of Plane on ${setup.on}` : isGuide ? 'Connect Plane' : 'Plane'))),
     column('plane', WIDEST, isGuide ? guidePart() : connectedPart()),
   ];
 }
@@ -126,6 +138,7 @@ function guidePart() {
   const said = [null, to && `${to}/${workspace}`, null, null];
   return [
     note('Plane is a program for projects that you or your company runs, or its paid cloud. Your agents get their tasks from it, and you see them here and in Plane. The setup takes about ten minutes.'),
+    setup.on && note(`The key goes to ${setup.on} through the encrypted connection between your machines. This machine does not keep it.`),
     steps('Connect Plane', PLANE_STEPS.map((title, index) => {
       const isNow = index === step;
       const body = isNow && [made[index](), failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' }, failureLines(failure)), stepButtons(index, busy)];
@@ -276,4 +289,4 @@ function disconnectSheet() {
   });
 }
 
-planeScript.made = { view: planeView, leave: leavePlane };
+planeScript.made = { view: planeView, leave: leavePlane, giveKey };

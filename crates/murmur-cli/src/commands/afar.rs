@@ -1,6 +1,6 @@
 //! The checks and repairs of `murmur doctor`, for another machine of the Human that asks.
 
-use murmur_proto::{Failure, LocalCheck};
+use murmur_proto::{AtLogin, Failure, LocalCheck};
 
 use super::doctor;
 use crate::{
@@ -80,6 +80,30 @@ pub async fn repair(env: &mut Env) -> (Vec<LocalCheck>, Vec<Failure>, Option<The
 pub fn can_restart(env: &mut Env) -> bool {
     let state = env.service.state(env.system.as_mut());
     matches!(state, Ok(ServiceState { running: true, .. }))
+}
+
+/// Whether murmur starts at login there, or why that system cannot do it.
+pub fn at_login(env: &mut Env) -> AtLogin {
+    match env.service.state(env.system.as_mut()) {
+        Ok(state) => AtLogin {
+            enabled: state.enabled,
+            problem: None,
+        },
+        Err(error) => AtLogin {
+            enabled: false,
+            problem: Some(error.failure()),
+        },
+    }
+}
+
+/// From the next login on. murmur runs, since it asks, and it goes on.
+pub fn set_at_login(env: &mut Env, enabled: bool) -> Result<(), Failure> {
+    let action = match enabled {
+        true => Action::EnableLater,
+        false => Action::Disable,
+    };
+    let done = env.service.apply(action, env.system.as_mut());
+    done.map_err(|error| error.failure())
 }
 
 pub fn carry_out(env: &mut Env, then: Then) -> Result<(), Failure> {

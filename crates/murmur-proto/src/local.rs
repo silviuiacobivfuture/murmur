@@ -34,6 +34,11 @@ pub enum LocalAsk {
         window: Option<String>,
     },
     RemoveKeys,
+    /// Whether murmur starts when the Human logs in there. Neither ends it now.
+    /// `LocalPlace::at_login` has the state.
+    AtLogin {
+        enabled: bool,
+    },
     /// Says which keys reach murmur, while somebody presses them there.
     TestKeys {
         seconds: u16,
@@ -70,6 +75,17 @@ pub struct LocalPlace {
     pub terminal: Option<String>,
     /// `None` where there is no desktop, as on a server.
     pub keys: Option<LocalKeys>,
+    /// `None` from a program that does not know it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_login: Option<AtLogin>,
+}
+
+/// Whether murmur starts when the Human logs in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AtLogin {
+    pub enabled: bool,
+    /// Why that system cannot do it or say it.
+    pub problem: Option<Failure>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

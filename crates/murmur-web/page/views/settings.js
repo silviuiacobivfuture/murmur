@@ -17,7 +17,7 @@ function settingsView() {
       ['router', 'TREE_STRUCTURE', 'Messages without an address', () => lateView(lazy, 'routeSettings'), undefined, `For ${own}: murmur finds the room and agent for your words.`],
       ['defaults', 'STACK', 'Defaults for new rooms', defaultsSettings, undefined, 'Changing them changes no room that is there.'],
       ['rare', 'GEAR', 'Rarely needed', () => [lateView(lazy, 'sendingSettings', status.fast_sending), letterSettings()], 'Faster sending, keys of one letter'],
-      ['version', 'DOWNLOAD_SIMPLE', 'Version', () => line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines'))), undefined],
+      ['version', 'DOWNLOAD_SIMPLE', 'Version', () => [setting('Start murmur at login', 'You set it on the page of this machine, with the rest of its settings.', button('Open', () => openMachine(own), { id: 'at-login', 'aria-label': 'Open: Start murmur at login' })), line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines')))], undefined],
     ]),
   ];
 }

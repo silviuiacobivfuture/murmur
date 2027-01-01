@@ -229,6 +229,7 @@ impl Request {
             // The windows of new agents run it.
             | Self::Local(
                 LocalAsk::Terminal { .. }
+                | LocalAsk::AtLogin { enabled: true }
                 | LocalAsk::InstallKeys { .. }
                 | LocalAsk::RemoveKeys
                 | LocalAsk::TestKeys { .. },
@@ -237,9 +238,13 @@ impl Request {
             Self::SetWeb { enabled: true } => ControlKind::Now,
             Self::SetWeb { enabled: false } => ControlKind::Cuts,
             Self::Leave
-            | Self::Local(LocalAsk::Restart | LocalAsk::Repair | LocalAsk::Rollback) => {
-                ControlKind::Cuts
-            }
+            | Self::Local(
+                LocalAsk::Restart
+                | LocalAsk::Repair
+                | LocalAsk::Rollback
+                // The machine is away after its next start.
+                | LocalAsk::AtLogin { enabled: false },
+            ) => ControlKind::Cuts,
             Self::ChangeNets {
                 change: NetChange::Use { .. },
                 ..

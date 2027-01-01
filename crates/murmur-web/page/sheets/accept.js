@@ -3,8 +3,10 @@
 // Suggests the name that this machine has already.
 const acceptEdit = () => {
   const own = machines().find((machine) => machine.is_this);
-  return { kind: 'accept', code: '', machine: own ? own.name : '', failure: null, waiting: false };
+  return { kind: 'accept', code: '', machine: own ? own.name : '', on: null, failure: null, waiting: false };
 };
+// Another machine enters the room. `send` has it carry out the request.
+const acceptOn = (machine, send) => ({ ...acceptEdit(), machine, on: machine, send });
 
 // As in murmur-proto: Crockford's alphabet, with a checksum at the end.
 const CODE_DIGITS = '0123456789abcdefghjkmnpqrstvwxyz';
@@ -47,17 +49,17 @@ function whyNotAccept({ code, machine }) {
 }
 
 function acceptView(overlay) {
-  const { waiting, failure, code } = overlay;
+  const { waiting, failure, code, on } = overlay;
   const missing = whyNotAccept(overlay);
   const isOwn = invitationFor(code) === 'own';
   const reason = blocked() || (waiting ? 'Joining' : missing);
   overlay.submit = () => { if (!reason) submitAccept(overlay); };
   const typed = (id, hint, name) => field(id, hint, overlay[name], (value) => { overlay[name] = value; });
   return [
-    overlayTitle('Accept an invitation'),
-    isOwn ? h('p', { key: 'own', class: 'warn', role: 'alert' }, OWN_MACHINE) : trustText(),
+    overlayTitle(on ? `Accept an invitation on ${on}` : 'Accept an invitation'),
+    isOwn ? h('p', { key: 'own', class: 'warn', role: 'alert' }, ownMachineText(on || 'this machine')) : trustText(),
     typed('invitation', 'The invitation you received', 'code'),
-    typed('accept-machine', `Name of ${thisMachine()} in that room`, 'machine'),
+    typed('accept-machine', `Name of ${on || thisMachine()} in that room`, 'machine'),
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
     waiting && faint('Joining. This can take half a minute'),
     !waiting && missing && code.trim() && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
@@ -66,12 +68,10 @@ function acceptView(overlay) {
 }
 
 function submitAccept(overlay) {
+  const body = { code: overlay.code.trim(), machine: overlay.machine.trim(), own: invitationFor(overlay.code) === 'own' };
   Object.assign(overlay, { failure: null, waiting: true });
-  act({
-    kind: 'accept', path: 'accept', patience: 90000, body: {
-      code: overlay.code.trim(), machine: overlay.machine.trim(), own: invitationFor(overlay.code) === 'own',
-    },
-  });
+  if (overlay.on) overlay.send({ request: 'accept_invitation', ...body, another: true }, overlay);
+  else act({ kind: 'accept', path: 'accept', patience: 90000, body });
 }
 
 function refuseAccept(overlay, failure) {

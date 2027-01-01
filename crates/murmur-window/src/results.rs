@@ -196,10 +196,10 @@ impl App {
                 }
             }
             Action::Afar { .. } => {
-                if let Some(Overlay::Afar(sheet)) = &mut self.overlay {
-                    sheet.refused(failure);
+                let Some(rest) = self.afar_refused(failure) else {
                     return;
-                }
+                };
+                failure = rest;
             }
             // Without it the sheet only does not say what is open already.
             Action::Permits => return,

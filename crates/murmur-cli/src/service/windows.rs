@@ -87,6 +87,7 @@ pub(super) fn apply(
         register(service, action == Action::Enable, system)?;
     }
     match action {
+        Action::EnableLater => register(service, true, system),
         Action::Disable if registered => register(service, false, system),
         Action::Stop if before.running => must(system, "schtasks", &["/End", "/TN", &name]),
         Action::Remove if registered => {

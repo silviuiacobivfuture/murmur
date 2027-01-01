@@ -32,6 +32,8 @@ pub struct Members {
     /// By Claude session.
     taken: BTreeSet<String>,
     lead: Option<String>,
+    /// Only the sessions of this machine.
+    only: Option<Label>,
 }
 
 fn called(claude: &FoundClaude) -> String {
@@ -57,6 +59,13 @@ fn about(claude: &FoundClaude) -> String {
 }
 
 impl Members {
+    pub fn on(machine: Label) -> Self {
+        Self {
+            only: Some(machine),
+            ..Self::default()
+        }
+    }
+
     pub fn found(&mut self, machine: &Label, claudes: Vec<FoundClaude>, failure: Option<Failure>) {
         if let Some(group) = self.groups.iter_mut().find(|one| one.machine == *machine) {
             (group.found, group.failure) = (Some(claudes), failure);
@@ -72,6 +81,8 @@ impl Members {
         let status = app.model.status.clone();
         let all = status.iter().flat_map(|status| &status.machines);
         let own = all.filter(|machine| machine.online && !machine.is_foreign);
+        let only = self.only.as_ref();
+        let own = own.filter(|machine| only.is_none_or(|only| machine.name == *only));
         let mut groups: Vec<_> = own
             .map(|machine| Group {
                 machine: machine.name.clone(),
@@ -116,10 +127,14 @@ impl Members {
         }
         let status = app.model.status.clone();
         let has_lead = status.as_ref().is_some_and(|status| status.lead.is_some());
+        let only = self.only.as_ref().map(Label::as_str);
         kit::note(
             ui,
-            "A room needs a lead, which gives out the work, and at least one worker. These are \
-             the Claude sessions of your machines.",
+            format!(
+                "A room needs a lead, which gives out the work, and at least one worker. These \
+                 are the Claude sessions of {}.",
+                only.unwrap_or("your machines")
+            ),
         );
         let below = theme::control(ui) + 72.0;
         let opens = ScrollArea::vertical()

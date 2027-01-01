@@ -3,11 +3,11 @@
 
 use eframe::egui::Ui;
 use murmur_proto::{
-    ControlAsk, LocalAsk, LocalPlace, MachineInfo, MachineSettings, Request, WaitingChange,
+    AtLogin, ControlAsk, LocalAsk, LocalPlace, MachineInfo, MachineSettings, Request, WaitingChange,
 };
 
 use super::{
-    afar::Wish,
+    afar::{ON_OFF, Wish},
     settings::{buttons, choice, row},
     title,
 };
@@ -20,9 +20,28 @@ use crate::{
     text,
 };
 
+/// Whether murmur is there after the machine was off. What does that on a system can be
+/// missing, and then the reason is shown.
+fn at_login(ui: &mut Ui, now: &AtLogin) -> Option<Wish> {
+    let name = "Start murmur at login";
+    if let Some(problem) = &now.problem {
+        row(ui, name, "This machine cannot do it", |_| {});
+        failure_lines(ui, problem);
+        return None;
+    }
+    let about = "If this is off, the machine is away after a restart until you start murmur there.";
+    let enabled = choice(ui, name, about, &ON_OFF, now.enabled)?;
+    let done = match enabled {
+        true => "murmur now starts at login",
+        false => "murmur does not start at login any more",
+    };
+    let ask = LocalAsk::AtLogin { enabled };
+    Some(Wish::Set(Request::Local(ask), done))
+}
+
 /// What the program there keeps: the keys, the badge and the window for new agents.
 pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
-    let mut wish = None;
+    let mut wish = now.at_login.as_ref().and_then(|now| at_login(ui, now));
     let local = |ask, done| Some(Wish::Set(Request::Local(ask), done));
     let shows = ["off", "files", "clips", "all"].map(str::to_owned);
     let words = ["Off", "Files", "Clips", "All"];
@@ -89,6 +108,7 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
     let mut wish = None;
     ui.add_space(8.0);
     title(ui, "Rooms");
+    let guest = app.model.guest();
     for room in &now.rooms {
         let count = text::plural(room.machines as u64, "machine", "machines");
         let about = match room.is_shared {
@@ -101,10 +121,22 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
             about,
             blocked: None,
         };
-        let entries = [
+        let invite = Entry {
+            blocked: guest.as_deref(),
+            ..entry(
+                icons::USER_PLUS,
+                "Invite somebody",
+                "With their own machines and agents.",
+            )
+        };
+        let mut entries = vec![
             entry(icons::PENCIL_SIMPLE, "Rename", "On all of its machines."),
             entry(icons::X, "Leave", "You see first what is lost."),
         ];
+        // An invitation is made by a machine in the room, and this one is in the shared one.
+        if room.is_shared {
+            entries.push(invite);
+        }
         let chosen = row(ui, room.name.as_str(), &about, |ui| {
             kit::action_menu(
                 ui,
@@ -118,6 +150,7 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
                 let what = What::RenameRoom(room.id.clone(), room.name.clone());
                 wish = Some(Wish::Edit(what));
             }
+            Some(2) => wish = Some(Wish::Invite),
             Some(_) => wish = Some(Wish::In(room.id.clone(), Request::Leave, "Left the room")),
             None => {}
         }
@@ -147,8 +180,38 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
                 wish = Some(Wish::Edit(What::Bring(room.id.clone(), room.name.clone())));
             }
         }
+        let accept = Button::new("Accept an invitation").icon(icons::SIGN_IN);
+        if ui.add(accept).clicked() {
+            wish = Some(Wish::Accept);
+        }
     });
     wish
+}
+
+/// The key of Plane, once the room has tasks or a Plane.
+pub(super) fn tasks(app: &App, ui: &mut Ui, machine: &MachineInfo) -> Option<Wish> {
+    let status = app.model.status.as_ref()?;
+    if status.plane.is_none() && !status.settings.tasks || app.model.guest().is_some() {
+        return None;
+    }
+    let keepers = status.plane.iter().flat_map(|plane| &plane.keepers);
+    let has_key = keepers.into_iter().any(|one| *one == machine.name.as_str());
+    let main = status.roles.main.as_ref().map(|main| &main.machine);
+    let about = match main {
+        _ if has_key => "It is on this machine".into(),
+        Some(main) if *main != machine.name => {
+            format!("Not on this machine. Your main machine {main} asks Plane, so it needs the key")
+        }
+        _ => "Not on this machine".to_owned(),
+    };
+    ui.add_space(8.0);
+    title(ui, "Tasks");
+    let word = if has_key { "Replace" } else { "Set" };
+    let named = format!("{word}: Key of Plane");
+    let is_pressed = row(ui, "Key of Plane", &about, |ui| {
+        ui.add(Button::new(word).named(&named)).clicked()
+    });
+    is_pressed.then_some(Wish::Key)
 }
 
 pub(super) fn nets(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {

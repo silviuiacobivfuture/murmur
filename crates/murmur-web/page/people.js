@@ -57,7 +57,7 @@ function called(human) {
 const invited = (human) => human || 'your other machine';
 
 // What the Human should know before sharing a room.
-const OWN_MACHINE = 'This invitation makes this machine one of the person who made it. They can then read its messages in that room, and approve for its agents. If you did not make it yourself on another machine of yours, stop.';
+const ownMachineText = (machine) => `This invitation makes ${machine} one of the person who made it. They can then read its messages in that room, and approve for its agents. If you did not make it yourself on another machine of yours, stop.`;
 
 const trustText = () => h('div', { key: 'trust', class: 'scroll trust', tabindex: 0 }, note(TRUST),
   [['What each of you sees of the other', SEEN_BY_OTHERS], ['What stays with each of you', PRIVATE]].map(([title, lines]) =>

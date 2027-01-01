@@ -56,6 +56,10 @@ pub(super) fn apply(
             install(&mut systemctl)?;
             systemctl(&["enable", "--now", UNIT])
         }
+        Action::EnableLater => {
+            install(&mut systemctl)?;
+            systemctl(&["enable", UNIT])
+        }
         // The unit stays, so that `murmur service start` still works.
         Action::Disable if path(service).exists() => systemctl(&["disable", UNIT]),
         Action::Disable => Ok(()),

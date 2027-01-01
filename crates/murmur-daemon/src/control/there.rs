@@ -256,6 +256,15 @@ pub(super) fn warnings(
                  from here, run `murmur update --machine {this}`."
             ));
         }
+        Request::Local(LocalAsk::AtLogin { enabled: false }) => {
+            lines.push(format!(
+                "murmur goes on now on {this}. This does not stop it."
+            ));
+            lines.push(format!(
+                "After the next login there, murmur does not start by itself. {this} is away \
+                 until somebody runs `murmur service start` on it."
+            ));
+        }
         Request::Local(LocalAsk::Repair) => lines.push(format!(
             "murmur repairs on {this} what needs no answer from you. It can set up the \
              shortcuts, start with the computer, and start again."

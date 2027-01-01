@@ -81,6 +81,7 @@ join: proof passes manages
 launch: nothing passes
 launched: nothing passes
 leave: login passes manages
+local at_login: login passes manages
 local check: nothing passes
 local cursor: login passes manages
 local install_keys: login passes manages

@@ -82,6 +82,16 @@ impl App {
         self.act(action, Request::Control(ask))
     }
 
+    /// The sheet that asked shows why. Returns the failure if there is none.
+    pub(crate) fn afar_refused(&mut self, failure: Failure) -> Option<Failure> {
+        match &mut self.overlay {
+            Some(Overlay::Afar(sheet)) => sheet.refused(failure),
+            Some(Overlay::Accept(sheet)) if sheet.is_afar() => sheet.refused(failure),
+            _ => return Some(failure),
+        }
+        None
+    }
+
     /// Returns whether that is all, so that it is told as done.
     pub(crate) fn set_done(
         &mut self,
@@ -92,8 +102,11 @@ impl App {
         let Some(id) = self.machine_called(machine) else {
             return true;
         };
-        self.overlay
-            .take_if(|open| matches!(open, Overlay::Afar(_)));
+        self.overlay.take_if(|open| match open {
+            Overlay::Afar(_) => true,
+            Overlay::Accept(sheet) => sheet.is_afar(),
+            _ => false,
+        });
         let reply = match reply {
             Reply::Control(reply) => reply,
             _ => {
@@ -147,6 +160,10 @@ impl App {
             Request::Local(LocalAsk::Restart) => {
                 (format!("Restart murmur on {machine}?"), "Restart")
             }
+            Request::Local(LocalAsk::AtLogin { .. }) => (
+                format!("Do not start murmur at login on {machine}?"),
+                "Turn off",
+            ),
             Request::Local(LocalAsk::Repair) => (format!("Repair murmur on {machine}?"), "Repair"),
             Request::Local(LocalAsk::Rollback) => (
                 format!("Go back to the version before on {machine}?"),

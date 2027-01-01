@@ -93,6 +93,8 @@ pub struct ServiceState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Enable,
+    /// From the next login on. Nothing starts or ends now.
+    EnableLater,
     Disable,
     Start,
     Stop,

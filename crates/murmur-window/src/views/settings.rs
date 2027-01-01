@@ -109,6 +109,14 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
 }
 
 fn version(app: &mut App, ui: &mut Ui, status: &Status) {
+    let about = "You set it on the page of this machine, with the rest of its settings.";
+    let open = super::fields::setting(ui, "Start murmur at login", about, |ui| {
+        let open = Button::new("Open").named("Open: Start murmur at login");
+        ui.add(open).clicked()
+    });
+    if open {
+        app.open_this_machine();
+    }
     let version = text::one_line(&status.version, 40);
     let words = format!("murmur {version} on {}", app.this_machine_name());
     kit::controls(ui, |ui| {

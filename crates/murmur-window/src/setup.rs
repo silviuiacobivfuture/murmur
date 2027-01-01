@@ -1,7 +1,10 @@
 //! Connecting Plane step by step. The key is only here, and only until it was
 //! used or the view is left.
 
-use murmur_proto::{Failure, PlaneAsk, PlaneCheck, PlanePerson, PlaneProject, Reply, Secret};
+use murmur_core::Label;
+use murmur_proto::{
+    Failure, PlaneAsk, PlaneCheck, PlaneInfo, PlanePerson, PlaneProject, Reply, Secret,
+};
 
 use crate::kit::Refused;
 
@@ -29,6 +32,8 @@ pub struct Setup {
     pub is_sure: bool,
     /// Another key for what is connected.
     pub again: bool,
+    /// The machine that gets the key, if it is not this one.
+    pub on: Option<Label>,
     /// What to do once the PIN was given.
     pub wants: Option<Wish>,
     pub projects: Option<Vec<PlaneProject>>,
@@ -41,6 +46,19 @@ impl Setup {
         (self.step, self.failure, self.is_new) = (step, None, true);
         if step <= KEY_STEP {
             (self.found, self.is_sure) = (None, false);
+        }
+    }
+
+    /// A key for another machine. With a Plane that is connected already, only the key is
+    /// left to do.
+    pub fn for_machine(on: Option<Label>, plane: Option<&PlaneInfo>) -> Self {
+        Self {
+            step: if plane.is_some() { KEY_STEP } else { 0 },
+            typed: plane.map_or_else(String::new, |now| page(&now.address, &now.workspace)),
+            again: plane.is_some(),
+            is_new: true,
+            on,
+            ..Self::default()
         }
     }
 

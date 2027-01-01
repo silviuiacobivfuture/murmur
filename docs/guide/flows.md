@@ -572,6 +572,8 @@ My colleague decides. I see the answer in `murmur requests`.
 
 I want a room that is set up well, so that I do not begin with empty texts.
 
+- Screen: open "Rooms", then the room, then "What it is for".
+
 ```
 murmur room template
 murmur room template use build
@@ -1174,6 +1176,9 @@ murmur service restart
 
 murmur starts at login. `murmur service disable` changes that, and `murmur service enable` turns it on
 again.
+
+- Screen: open "Machines", then the machine, then "Start murmur at login". Stop and start stay in the
+  terminal.
 
 ### Name a machine
 

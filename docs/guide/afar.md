@@ -80,13 +80,14 @@ In the window or on the page, open the machine and go to "Settings".
 
 ## Change a machine
 
-On the screens, "Settings" of a machine has almost all of these. To move an agent to another room, drag
-it on Home. For the rest, use the terminal:
+On the screens, the page of a machine has all of these. Two are not below "Settings":
 
-- to add Claude sessions that are there
-- to take an invitation there
-- to give the key of Plane to that machine.
+- **Agents and programs** has "Move an agent" and "Add Claude sessions".
+- **Rooms**, in the settings, has "Accept an invitation". At the room that you look at, the menu has
+  "Invite somebody".
 
+Rooms that this machine is not in have two limits. To move an agent into one, use `murmur agents move`.
+To invite somebody into one, go to a machine that is in it.
 
 | Command | What it does on `desk` |
 |---|---|
@@ -105,6 +106,11 @@ it on Home. For the rest, use the terminal:
 | `murmur accept --on desk` | Takes an invitation of another Human there |
 | `murmur plane connect --on desk` | Gives the key of Plane to that machine |
 | `murmur doctor --on desk` | Looks for problems |
+
+"Start murmur at login" is there on the screens too. If you turn it off, murmur goes on for now. After
+the next start of that machine, it is away until you run `murmur service start` on it. If the system
+cannot start murmur at login, you see the reason there. murmur does not stop from a screen, because no
+screen could start it again.
 
 Nobody can see a default PIN again, also not from afar. If one is set already, murmur asks for your
 murmur password before it replaces it.

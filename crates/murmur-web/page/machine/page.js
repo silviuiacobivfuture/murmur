@@ -99,6 +99,13 @@ function detailsOf(known) {
   }
 }
 
+// Moves one to another room, and brings those in that murmur does not know yet. Both are
+// done in the sheets that are there for it.
+const moreAgents = (machine) => h('div', { key: 'more', class: 'line wraps' },
+  machine.agents.length > 0 && menuButton('move-from', 'Move an agent of this machine to another room', 'Move an agent', machine.agents.map((agent) => [`${agent.name}@${machine.name}`, titleOfAgent(agent), agent.name]), null,
+    (who) => withScript(mapScript, ({ openMove }) => openMove(who))),
+  button('Add Claude sessions', () => withScript(lazy, ({ membersEdit }) => openWithPin(membersEdit(machine.name))), { id: 'add-claudes', icon: 'ROBOT', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }));
+
 // Agents with what they and their programs use, and the largest programs.
 function agentsOn(machine, known) {
   const { live, specs } = known;
@@ -108,6 +115,7 @@ function agentsOn(machine, known) {
     machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => ((loads.get(b.name) || {}).cpu || 0) - ((loads.get(a.name) || {}).cpu || 0)).map((agent) => agentSettings(machine, agent, loads.get(agent.name))))
       : note('No agent of this room is on this machine.'),
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
+    moreAgents(machine),
     live && h('div', { key: 'programs', class: 'lines facets' }, h('h3', { class: 'medium' }, 'Largest programs'), programs
       ? programs.slice(0, 10).map((program) => h('div', { key: program.id, class: 'line facet' }, h('span', { class: 'grow breaks' }, oneLine(program.name, 60), program.agent && h('span', { class: 'small agent' }, ` ${program.agent}`)),
         h('span', { class: 'medium amount' }, percent(program.cpu)), h('span', { class: 'soft amount' }, size(program.memory))))

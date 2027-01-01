@@ -98,5 +98,6 @@ pub(crate) fn for_afar(settings: Settings) -> LocalPlace {
         cursor,
         terminal,
         keys: (health.place != Place::Nowhere).then_some(keys),
+        at_login: None,
     }
 }

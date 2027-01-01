@@ -188,3 +188,25 @@ async fn the_version_before_comes_back_after_a_warning() {
     done(&mut human, back(true)).await;
     assert!(asked.lock().unwrap().contains(&LocalAsk::Rollback));
 }
+
+/// Off, the machine is away after its next start, so the Human hears that first.
+#[tokio::test(flavor = "multi_thread")]
+async fn it_starts_at_login_or_not_as_another_machine_says() {
+    let (a, mut b, _) = open().await;
+    let (stand_in, asked) = program();
+    b.stop().await;
+    b.program = Some(stand_in);
+    b.resume().await;
+    a.until("beta is back", all_online(2)).await;
+    let mut human = a.unlocked(PIN).await;
+    let at_login = |enabled| LocalAsk::AtLogin { enabled };
+    let ask = |enabled, sure| wanted(Request::Local(at_login(enabled)), None, sure, None);
+    done(&mut human, ask(true, false)).await;
+    let ControlReply::Warns { lines } = control(&mut human, ask(false, false)).await else {
+        panic!("it is off at once");
+    };
+    assert!(lines[0].contains("does not stop it"), "{lines:?}");
+    assert!(!asked.lock().unwrap().contains(&at_login(false)));
+    done(&mut human, ask(false, true)).await;
+    assert!(asked.lock().unwrap().contains(&at_login(false)));
+}

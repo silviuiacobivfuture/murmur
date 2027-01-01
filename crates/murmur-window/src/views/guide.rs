@@ -10,20 +10,14 @@ use murmur_proto::{
     Step,
 };
 
-use super::{home, joining, room_ready};
+use super::{home, humans, joining, room_ready};
 use crate::{
     action::{Action, PinChange},
     app::{App, View},
     icons,
     kit::{self, Button, Went, icon_button},
     manage::Manage,
-    overlays::{
-        Overlay,
-        finder::Finder,
-        invite::Invite,
-        pair::Pair,
-        pin::{self, PinPrompt},
-    },
+    overlays::{Overlay, finder::Finder, pair::Pair, pin::PinPrompt},
     theme,
 };
 
@@ -317,11 +311,7 @@ fn press(app: &mut App, status: &Status, step: Step, word: &str) {
             app.act(Action::Pair, Request::PairPhone);
         }
         Step::Tasks => app.go(View::Plane),
-        Step::Colleague => {
-            let own = status.humans.iter().find(|human| human.is_you);
-            let name = own.and_then(|own| own.name.clone());
-            pin::before(app, Overlay::Invite(Invite::human(name)));
-        }
+        Step::Colleague => humans::invite_somebody(app),
         Step::Room | Step::Machines | Step::Keys | Step::Pin => {}
     }
 }

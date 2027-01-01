@@ -2,5 +2,5 @@
 
 sheets.made = {
   mobileSettings, reachLines, reachView, pairPhone, pairView, pairBody,
-  inviteHuman, inviteMachine, inviteView, refuseInvite, showInvitation, acceptEdit, acceptView, refuseAccept,
+  inviteHuman, inviteMachine, inviteView, refuseInvite, showInvitation, acceptEdit, acceptOn, acceptView, refuseAccept,
 };

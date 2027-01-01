@@ -39,10 +39,13 @@ function setThere(machine, change, done, more = {}) {
   actThere(machine, { ask: 'do', machine: machine.name, ...(room && { room }), change, sure, ...(password && { password }) }, done, sheet, change);
 }
 
+// What was typed in secret is never kept to be sent again, not even until the PIN is given.
+const holdsSecret = (password, { code, pin, new: typed, password: inside } = {}) => Boolean(password || code || pin || typed || inside);
+
 async function actThere(machine, body, done, sheet, change) {
   const id = hex(machine.id);
   const known = gaugesOf(id);
-  const action = { kind: sheet ? 'afar-typed' : 'afar', machine: machine.name, done, path: 'asks/control', body, patience: 80000, sheet, after: (reply) => answeredThere(machine, reply, body, done, change) };
+  const action = { kind: sheet ? 'afar-typed' : 'afar', machine: machine.name, done, path: 'asks/control', body, patience: 80000, sheet, isSecret: holdsSecret(body.password, change), after: (reply) => answeredThere(machine, reply, body, done, change) };
   if (sheet) Object.assign(sheet, { sent: action, waiting: true, failure: null });
   known.said = '';
   await act(action);
@@ -68,7 +71,7 @@ function answeredThere(machine, reply, body, done, change) {
 }
 const WARNED = {
   leave: { title: 'Leave the room', yes: 'Leave' }, set_web: { title: 'Turn the web page off', yes: 'Turn off' }, restart: { title: 'Restart murmur', yes: 'Restart' },
-  repair: { title: 'Repair murmur', yes: 'Repair' }, rollback: { title: 'Go back to the version before', yes: 'Go back' },
+  at_login: { title: 'Do not start murmur at login', yes: 'Turn off' }, repair: { title: 'Repair murmur', yes: 'Repair' }, rollback: { title: 'Go back to the version before', yes: 'Go back' },
 };
 const afarDone = ({ machine, done }, reply) => {
   const { result, text } = reply || {};
@@ -132,6 +135,7 @@ function afarPart(machine) {
     now.local && desktopLines(now.local, set, edit, press, choose),
     now.local_problem && failureLines(now.local_problem),
     roomLines(machine, now, edit),
+    tasksLines(machine, press),
     netLines(now, edit, press),
     h('h3', { key: 'repair', class: 'medium' }, 'Check and repair'),
     h('div', { key: 'repairs', class: 'line wraps' }, [['Look for problems', 'check', 'Checked'], ['Repair', 'repair', 'Repaired what needs no answer'], ['Restart murmur', 'restart', 'murmur starts again'], ['Version before', 'rollback', 'Going back']]
@@ -148,10 +152,20 @@ const POPUP_WORDS = {
   off: 'No notifications. Agents wait until you open murmur or look at its status bar.',
 };
 
+// Whether murmur is there after the machine was off. What does that on a system can be
+// missing, and then the reason is shown. An older murmur does not say it.
+function atLoginLines(now, set, choose) {
+  if (!now) return null;
+  const name = 'Start murmur at login';
+  if (now.problem) return [settingLine(name, 'This machine cannot do it'), failureLines(now.problem)];
+  return choose('at-login', name, 'If this is off, the machine is away after a restart until you start murmur there.', ON_OFF, now.enabled, (enabled) => set(localAsk('at_login', { enabled }), enabled ? 'murmur now starts at login' : 'murmur does not start at login any more'));
+}
+
 function desktopLines(local, set, edit, press, choose) {
   const { keys } = local;
   const about = keys && (!keys.installed ? 'Not set up' : keys.loaded === false ? 'Set up, but the desktop does not use them' : keys.keys.map((one) => `${one.action} ${one.keys}`).join(', '));
   return [
+    atLoginLines(local.at_login, set, choose),
     choose('badge', 'Badge beside the pointer', 'Shows what you copied on another machine.', [['off', null, 'Off'], ['files', null, 'Files'], ['clips', null, 'Clips'], ['all', null, 'All']], local.cursor, (shows) => set(localAsk('cursor', { shows }), 'Badge changed')),
     settingLine('Program for new agents', local.terminal || 'murmur finds one', press('terminal', 'Program for new agents', 'Change', () => edit('terminal'))),
     settingLine('Hotkeys', keys ? about : 'There is no desktop on this machine', keys && h('div', { class: 'line' },
@@ -168,9 +182,30 @@ function roomLines(machine, now, edit) {
     now.rooms.map((room) => settingLine(room.name, `${plural(room.machines, 'machine', 'machines')}${room.is_shared ? '. This room' : ''}`, actionMenu(`there-${room.id}`, `More for the room ${room.name}`, [
       { name: 'Rename', about: 'On all of its machines.', icon: 'PENCIL_SIMPLE', blocked: blocked(), run: () => edit('rename', { room }) },
       { name: 'Leave', about: 'You see first what is lost.', icon: 'X', blocked: blocked(), run: () => setThere(machine, { request: 'leave' }, 'Left the room', { room: room.id }) },
-    ]))),
+      // An invitation is made by a machine in the room, and this one is in the shared one.
+      room.is_shared && { name: 'Invite somebody', about: 'With their own machines and agents.', icon: 'USER_PLUS', blocked: blocked() || guest(), run: inviteHere },
+    ].filter(Boolean)))),
     h('div', { key: 'new room', class: 'line wraps' }, button('New room', () => edit('create', { hasDefault: now.default_password }), { id: 'there-new', icon: 'PLUS', blocked: blocked() }),
-      others.length > 0 && menuButton('there-bring', 'Add this machine to another room', 'Add to a room', others.map(({ id, name }) => [id, name, '', 'STACK']), null, (id) => edit('bring', { room: others.find((room) => room.id === id) }), blocked()))];
+      others.length > 0 && menuButton('there-bring', 'Add this machine to another room', 'Add to a room', others.map(({ id, name }) => [id, name, '', 'STACK']), null, (id) => edit('bring', { room: others.find((room) => room.id === id) }), blocked()),
+      button('Accept an invitation', () => acceptThere(machine), { id: 'there-accept', icon: 'SIGN_IN', blocked: blocked() }))];
+}
+
+const inviteHere = () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman((state.status.humans.find((human) => human.is_you) || {}).name)));
+
+// What a machine does only once its Human allowed that.
+const onceAllowed = (machine, then) => (maySet(machine) ? then() : permitSheet(machine.name, ['control'], () => readSettings(hex(machine.id))));
+const acceptThere = (machine) => onceAllowed(machine, () => withScript(sheets, ({ acceptEdit, acceptOn }) => openWithPin(machine.is_this ? acceptEdit()
+  : acceptOn(machine.name, (change, sheet) => setThere(machine, change, 'Joined the room', { sheet })))));
+
+// The key of Plane, once the room has tasks or a Plane.
+function tasksLines(machine, press) {
+  const { plane: now, settings, roles } = state.status;
+  if ((!now && !(settings && settings.tasks)) || guest()) return null;
+  const hasKey = Boolean(now) && (now.keepers || []).includes(machine.name);
+  const main = roles && roles.main && roles.main.machine;
+  const about = hasKey ? 'It is on this machine' : main && main !== machine.name ? `Not on this machine. Your main machine ${main} asks Plane, so it needs the key` : 'Not on this machine';
+  return [h('h3', { key: 'tasks', class: 'medium' }, 'Tasks'),
+    settingLine('Key of Plane', about, press('plane-key', 'Key of Plane', hasKey ? 'Replace' : 'Set', () => onceAllowed(machine, () => withScript(planeScript, ({ giveKey }) => giveKey(machine)))))];
 }
 
 function netLines({ nets }, edit, press) {

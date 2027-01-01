@@ -104,6 +104,7 @@ pub fn program() -> (murmur_daemon::Program, Arc<Mutex<Vec<LocalAsk>>>) {
                     cursor: "files".into(),
                     terminal: None,
                     keys: None,
+                    at_login: None,
                 });
             }
             LocalAsk::TestKeys { seconds } => reply.text = format!("{seconds} seconds"),

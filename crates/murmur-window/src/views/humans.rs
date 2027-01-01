@@ -27,8 +27,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if is_owner {
         let invite = Button::new("Invite somebody").icon(icons::USER_PLUS);
         if ui.add(invite.blocked(offline)).clicked() {
-            let name = own.and_then(|own| own.name.clone());
-            pin::before(app, Overlay::Invite(Invite::human(name)));
+            invite_somebody(app);
         }
         kit::note(
             ui,
@@ -48,6 +47,14 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         "Your machines in this room follow you alone. Inviting one needs your PIN, so that no \
          agent can do it in your name.",
     );
+}
+
+/// Another Human, into the shown room.
+pub fn invite_somebody(app: &mut App) {
+    let status = app.model.status.as_ref();
+    let own = status.and_then(|status| status.humans.iter().find(|human| human.is_you));
+    let name = own.and_then(|own| own.name.clone());
+    pin::before(app, Overlay::Invite(Invite::human(name)));
 }
 
 fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {

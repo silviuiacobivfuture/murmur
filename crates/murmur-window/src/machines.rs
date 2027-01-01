@@ -93,6 +93,15 @@ pub enum Silent {
 
 impl App {
     /// The page of one machine, by its name.
+    /// Its page has the settings that are for this machine alone.
+    pub(crate) fn open_this_machine(&mut self) {
+        let machines = self.model.status.iter().flat_map(|status| &status.machines);
+        let this = machines.into_iter().find(|machine| machine.is_this);
+        if let Some(name) = this.map(|machine| machine.name.clone()) {
+            self.open_machine(&name);
+        }
+    }
+
     pub fn open_machine(&mut self, name: &murmur_core::Label) {
         let mut all = self.model.status.iter().flat_map(|status| &status.machines);
         let Some(id) = all.find(|one| one.name == *name).map(|one| one.id) else {

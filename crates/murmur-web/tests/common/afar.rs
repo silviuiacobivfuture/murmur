@@ -10,6 +10,16 @@ use murmur_proto::*;
 #[derive(Default)]
 pub struct Settings(HashMap<Label, MachineSettings>);
 
+/// As a system without systemd answers.
+fn no_service() -> Failure {
+    Failure {
+        code: "service.unsupported".into(),
+        message: "murmur cannot run as a service here".into(),
+        why: "the `systemctl` command was not found".into(),
+        fix: "start `murmur daemon` from your own startup script".into(),
+    }
+}
+
 fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
     let is_server = name.as_str() == "build-box";
     let key = |action: &str, keys: &str| LocalKey {
@@ -67,6 +77,10 @@ fn fresh(name: &Label, open: impl Fn(Area) -> Allowed) -> MachineSettings {
                 keys: vec![key("copy", "Super+C"), key("paste", "Super+V")],
                 problem: None,
             }),
+            at_login: Some(AtLogin {
+                enabled: !is_server,
+                problem: is_server.then(no_service),
+            }),
         }),
         local_problem: None,
     }
@@ -104,6 +118,17 @@ pub fn answer(
             room,
             ..
         } => {
+            let at_login = Request::Local(LocalAsk::AtLogin { enabled: false });
+            if **change == at_login && !sure {
+                let lines = vec![
+                    format!("murmur goes on now on {machine}. This does not stop it."),
+                    format!(
+                        "After the next login there, murmur does not start by itself. {machine} is \
+                         away until somebody runs `murmur service start` on it."
+                    ),
+                ];
+                return ControlReply::Warns { lines };
+            }
             if change.control() == Some(ControlKind::Cuts) && !sure {
                 let lines = vec![
                     format!("Terminals and copies that {machine} has open now end."),
@@ -123,6 +148,12 @@ pub fn answer(
                     now.default_password = new.is_some();
                 }
                 Request::Defaults(DefaultsAsk::Pin { new, .. }) => now.default_pin = new.is_some(),
+                Request::AcceptInvitation { .. } => now.rooms.push(ControlRoom {
+                    id: "c3".into(),
+                    name: "office".parse().unwrap(),
+                    machines: 2,
+                    is_shared: false,
+                }),
                 Request::Leave => now.rooms.retain(|one| Some(&one.id) != room.as_ref()),
                 Request::Local(ask) => {
                     let mut reply = LocalReply::default();
@@ -130,6 +161,11 @@ pub fn answer(
                         (LocalAsk::Cursor { shows }, Some(local)) => local.cursor.clone_from(shows),
                         (LocalAsk::Terminal { program }, Some(local)) => {
                             local.terminal.clone_from(program);
+                        }
+                        (LocalAsk::AtLogin { enabled }, Some(local)) => {
+                            let problem = None;
+                            let enabled = *enabled;
+                            local.at_login = Some(AtLogin { enabled, problem });
                         }
                         (LocalAsk::Check, _) => {
                             reply.checks = vec![
