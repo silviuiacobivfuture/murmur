@@ -23,6 +23,11 @@ fn waiting(count: usize) -> impl Fn(&Status) -> bool {
     move |status| status.approvals.len() == count
 }
 
+/// So many machines are online.
+fn sees(count: usize) -> impl Fn(&Status) -> bool {
+    move |status| status.machines.iter().filter(|m| m.online).count() == count
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_machine_that_the_human_used_last_plays_and_no_other() {
     let (_wire, fleet, ears) = fleet(3).await;
@@ -108,8 +113,6 @@ async fn the_human_can_choose_a_machine_and_it_counts_everywhere() {
 async fn two_machines_without_a_way_to_each_other_play_once() {
     let (wire, fleet, ears) = fleet(3).await;
     wire.cut(&fleet[0], &fleet[1]);
-    let sees =
-        |count| move |status: &Status| status.machines.iter().filter(|m| m.online).count() == count;
     fleet[0].until("m1 is away", sees(2)).await;
     fleet[1].until("m0 is away", sees(2)).await;
     touch(&fleet[2], 0).await;
@@ -126,8 +129,6 @@ async fn what_the_room_brings_later_does_not_sound_again() {
     let (wire, fleet, ears) = fleet(2).await;
     touch(&fleet[1], 0).await;
     wire.cut(&fleet[0], &fleet[1]);
-    let sees =
-        |count| move |status: &Status| status.machines.iter().filter(|m| m.online).count() == count;
     fleet[0].until("m1 is away", sees(1)).await;
     fleet[1].until("m0 is away", sees(1)).await;
     // A message would wait for `m1`, where its reader is.
@@ -155,7 +156,7 @@ async fn a_machine_that_was_off_is_silent_about_the_time_before() {
     touch(&fleet[1], 0).await;
     fleet[1].until("all messages", waiting(50)).await;
     sleep(QUIET).await;
-    // One for all that it was not told in time, and never a series.
+    // At most one for all of them.
     let heard = ears.all().len();
     assert!(heard <= 1, "{:?}", ears.all());
     sleep(APART).await;
@@ -216,15 +217,13 @@ async fn off_paused_and_quiet_hold_on_all_machines() {
     ears.silence(0).await;
 
     set(&fleet[0], SoundChange::On { on: true }).await;
-    let until = u64::MAX;
-    set(&fleet[0], SoundChange::Pause { until }).await;
+    set(&fleet[0], SoundChange::Pause { until: u64::MAX }).await;
     until_state(&fleet[1], "paused", |state| state.silence.is_some()).await;
     needs(&fleet[0], "paused").await;
     ears.silence(0).await;
 
     set(&fleet[1], SoundChange::Pause { until: 0 }).await;
-    let sound = None;
-    let kind = SoundKind::Needs;
+    let (kind, sound) = (SoundKind::Needs, None);
     set(&fleet[1], SoundChange::Kind { kind, sound }).await;
     until_state(&fleet[0], "no sound for it", |state| {
         state.silence.is_none() && state.settings.of(kind).is_none()
@@ -393,8 +392,7 @@ async fn a_machine_that_went_away_is_heard_once() {
     fleet[0].timing.missing = Duration::from_secs(2);
     fleet[0].stop().await;
     fleet[0].resume().await;
-    let sees_both = |status: &Status| status.machines.iter().all(|machine| machine.online);
-    fleet[0].until("m1", sees_both).await;
+    fleet[0].until("m1", sees(2)).await;
     let answers = |state: &murmur_proto::SoundState| state.machines[1].volume.is_some();
     until_state(&fleet[0], "m1 answers", answers).await;
     fleet[1].stop().await;
