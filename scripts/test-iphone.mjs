@@ -59,6 +59,25 @@ async function look(name) {
   if (seen.small > 0) faults.push(`${name}: ${seen.small} places are too small for a finger`);
 }
 
+// Writes and sends a message, and looks if the daemon got it. The driver of the
+// simulator cannot type, not even in an empty page, so Safari puts the text in itself.
+async function message(server, lines) {
+  const text = 'Hello from an iPhone';
+  await run('openConversation("nightly@build-box")');
+  await until('the field for a message is there', 'return !!document.getElementById("composer")');
+  await run('document.getElementById("composer").focus()');
+  await wait(700);
+  await run('document.execCommand("insertText", false, arguments[0])', text);
+  await until('the text is in the field', 'return document.getElementById("composer").value === arguments[0]', text);
+  await look('message-written');
+  await run('[...document.querySelectorAll(".composer button")].find((one) => one.innerText.trim() === "Send").click()');
+  await until('the field is empty after sending', 'return document.getElementById("composer").value === ""');
+  await look('message-sent');
+  server.stdin.write('asked\n');
+  const asked = (await lines.next()).value;
+  if (!asked.includes(text)) faults.push('the message did not reach the daemon');
+}
+
 // The pairing sheet says whether the phone of the Human is in the tailnet, and the
 // line follows the phone without a reload.
 async function phones(server) {
@@ -126,10 +145,13 @@ try {
   // Safari can be slow when it opens for the first time.
   let started;
   for (let left = 5; !started; left -= 1) {
-    started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } }).catch((error) => {
+    started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } }).catch(async (error) => {
       console.log(error.message);
       spawnSync('xcrun', ['simctl', 'io', 'booted', 'screenshot', `${folder}/start-${left}.png`]);
       if (left === 1) throw error;
+      // The driver sometimes cannot open Safari by itself.
+      spawnSync('xcrun', ['simctl', 'launch', 'booted', 'com.apple.mobilesafari'], { timeout: 60000 });
+      await wait(10000);
     });
   }
   session = started.sessionId;
@@ -150,6 +172,7 @@ try {
       return name;`, index);
     if (name) await look(name.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 24));
   }
+  await message(server, lines);
   await phones(server);
   await blank(link);
   console.log(`${views} views, ${number} pictures`);

@@ -137,12 +137,18 @@ async fn whoever_does_not_go_on_is_let_go() {
         let ended = timeout(Duration::from_secs(limit), stream.read(&mut [0; 64])).await;
         assert!(ended.is_ok(), "{bytes:?}");
     }
+    // The clock only goes on by itself while no such task runs. Otherwise it could jump to
+    // the end of the first ones before all are open.
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let clock = tokio::task::spawn_blocking(move || held.recv());
     let mut open = Vec::new();
     for _ in 0..24 {
         open.push(begin(b"\x16").await);
     }
     // One more from the same device is closed at once, whatever it speaks.
     let mut refused = begin(b"").await;
+    drop(release);
+    assert!(clock.await.unwrap().is_err());
     let ended = timeout(Duration::from_secs(1), refused.read(&mut [0; 64])).await;
     assert!(matches!(ended, Ok(Ok(0) | Err(_))), "{ended:?}");
 }

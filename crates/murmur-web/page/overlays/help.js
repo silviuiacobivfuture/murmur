@@ -13,11 +13,11 @@ function helpView() {
   const groups = [[HERE, `Here, in ${state.view}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
   return [
     overlayTitle('Help'),
-    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, latePart(seekScript, 'guide'), groups.map(([group, title]) => h('section', { key: group },
+    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, h('div', null, latePart(seekScript, 'guide'), groups.map(([group, title]) => h('section', { key: group },
       h('h3', { class: 'heading' }, title),
       h('dl', null, KEYS.filter((one) => one[0] === group && worksNow(one)).map(([, pressed, what]) => h('div', null,
         h('dt', { class: 'line' }, pressed.split(' ').filter((press) => prefs.letters || press.length > 1 || press === '?').map((press) => keys(...partsOfPress(press)))),
-        h('dd', null, what))))))),
+        h('dd', null, what)))))))),
     !prefs.letters && note('Single letters are off. Turn them on under Settings, Rarely needed.'),
   ];
 }

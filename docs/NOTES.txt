@@ -1,19 +1,24 @@
-murmur 0.6.0
+murmur 0.7.0
 
 New
 
-- Write without an address. murmur finds the room and the agent for your message and sends your own words. If it is not sure, it asks you who gets it.
-- In the window and on the page it is under New message: "Let murmur choose". In a terminal: murmur tell "The search page is slow"
-- It chooses among your agents in all rooms of the machine where you write. A small Claude there does it, with your Claude Code login, in a few seconds. It uses a little of your plan.
-- To see who gets a message before every one, use the settings or: murmur router always
-- The guide is new, in simple English, and has every command. Start with all flows as short stories: murmur docs flows
+- One password for you, on all your machines and in all your rooms. Log in once after each start of the computer: murmur login
+- Tasks with Plane on the screens: what needs you, what waits and why, goals, checks and the proof for each point. You choose how strict each project is, or turn all of it off: murmur tasks
+- Everything about each of your machines, from any other one and from the phone: load, heat, what fills the disk, settings, agents and a terminal: murmur ssh
+- Sounds for messages and requests. Only one machine plays each of them: murmur sounds
+- A live map of rooms, machines and agents. Drag an agent into another room.
+- Almost everything that the terminal can do is in the window and on the page too.
 
-If you come from 0.4 or older
+Better
 
-- Teams are gone. Each room has one lead, workers and reviewers, and each agent works in one project at a time. What a team had goes to its room by itself. Use murmur room to see all of it.
-- A default password and PIN for new rooms: murmur defaults
+- One press of the shortcut opens the window on GNOME and older Pop!_OS, also from another workspace.
+- Copy and paste during a Moonlight stream: use Super+Alt+Shift with C and V, and turn on "Capture system keyboard shortcuts" in Moonlight.
+- The page on the phone says what is missing before it fails.
 
 Update
 
 Run on one machine: murmur update --everywhere
+The password of your room is now your murmur password. What changes for you: murmur docs login
+A script that changes something in murmur needs --password-stdin now.
 Machines with different versions do not work together. Messages wait, and arrive after the update.
+To let your other machines change settings, run once: murmur machines allow on --on-all

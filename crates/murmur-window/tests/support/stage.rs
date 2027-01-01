@@ -335,9 +335,11 @@ impl Stage {
         self.settle();
     }
 
-    /// Brings the first widget whose name begins like this into view, and clicks it.
+    /// Brings the first widget whose name begins like this into view, and clicks it once it
+    /// stands still: answers that arrive can move what is below them.
     pub fn reach(&mut self, name: &str) {
-        for is_click in [false, true] {
+        let mut before = None;
+        for _ in 0..40 {
             let widget = By::new().predicate(|node| {
                 let is_named = node.label().is_some_and(|label| label.starts_with(name));
                 is_named && node.role() != Role::Label
@@ -347,28 +349,35 @@ impl Stage {
                 drop(found);
                 panic!("{name:?} is not there, only {:?}", self.names(""));
             };
-            match is_click {
+            let place = Some(first.rect());
+            let is_still = place == before;
+            match is_still {
                 true => first.click(),
                 false => first.scroll_to_me(),
             }
             drop(found);
             self.settle();
+            if is_still {
+                return;
+            }
+            before = place;
         }
+        panic!("{name:?} never stood still");
     }
 
     /// Chooses in the first menu whose name begins like this.
     pub fn pick(&mut self, menu: &str, option: &str) {
-        self.reach(menu);
-        let role = Role::MenuItemRadio;
-        self.window.get_by_role_and_label(role, option).click();
-        self.settle();
+        self.pick_in_menu(menu, Role::MenuItemRadio, option);
     }
 
     /// Opens a menu of actions and does one of them.
     pub fn act(&mut self, menu: &str, action: &str) {
+        self.pick_in_menu(menu, Role::MenuItem, action);
+    }
+
+    fn pick_in_menu(&mut self, menu: &str, role: Role, name: &str) {
         self.reach(menu);
-        let role = Role::MenuItem;
-        self.window.get_by_role_and_label(role, action).click();
+        self.window.get_by_role_and_label(role, name).click();
         self.settle();
     }
 

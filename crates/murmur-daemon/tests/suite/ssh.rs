@@ -97,7 +97,15 @@ async fn a_key_is_good_for_one_connection_and_leaves_nothing() {
     assert_eq!(code(&mut human, connect(&key)).await, "ssh.not_allowed");
     assert_eq!(a.code(allow(Some(server.port))).await, "control.locked");
     human.request(&allow(Some(server.port))).await.unwrap();
-    let info = look(&a).await;
+    let mut info = look(&a).await;
+    // On a busy computer the server can need longer than murmur waits for its greeting.
+    for _ in 0..10 {
+        if info.problem.is_none() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        info = look(&a).await;
+    }
     assert!(
         info.allowed && !info.is_paused && info.problem.is_none(),
         "{info:?}"

@@ -20,6 +20,11 @@ function openSeek(text = null, part = 'find') {
 }
 
 async function askWords(before = null) {
+  seek.timer = null;
+  if (isLocked()) {
+    draw();
+    return;
+  }
   const { turn } = here;
   const words = seek.text.trim();
   Object.assign(seek, { busy: true, asked: words, ...(!before && { items: [], tasks: [], next: null }), failure: null });
@@ -31,7 +36,8 @@ async function askWords(before = null) {
     Object.assign(seek, { items: [...seek.items, ...reply.items], tasks: before ? seek.tasks : reply.tasks, next: reply.next });
   } catch (failure) {
     if (turn !== here.turn || seek.asked !== words) return;
-    seek.failure = failure;
+    if (isPinMissing(failure)) seek.asked = '';
+    else seek.failure = failure;
   }
   seek.busy = false;
   draw();
@@ -59,23 +65,23 @@ function findPart() {
   const { text, asked, items, tasks, next, busy, failure } = seek;
   const words = text.trim();
   const isShort = words.length < 2;
-  if (!isShort && !busy && asked !== words && !seek.timer) askWords();
+  if (!isShort && !isLocked() && !busy && asked !== words && !seek.timer) askWords();
   const names = isShort ? [] : find({ purpose: 'go', query: text }).filter((one) => !one.action && !one.router && !one.all).slice(0, MOST_NAMES);
   const files = items.flatMap((item) => filesOf(item).filter(({ name }) => contains(words, name)).map((file) => ({ file, item })));
   const talks = items.filter((item) => saidIn(item));
   const isNothing = !isShort && !busy && !failure && asked === words && !names.length && !tasks.length && !items.length;
   return [
     h('div', { key: 'field', class: 'line' }, field('seek', 'Words in messages, tasks and files', text, typed, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'search', type: 'search', onkeydown: (event) => { if (event.key === 'Enter' && !isShort) askWords(); } })),
-    h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in the room ${state.status.room}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of the room was looked at'),
-    failure && h('div', { key: 'failure', class: 'notice bad' }, h('h2', { class: 'strong' }, 'The search did not work'), failureLines(failure), line(button('Try again', () => askWords()))),
-    isNothing ? empty('MAGNIFYING_GLASS', 'Nothing was found', next ? 'It may be further back.' : 'Try other words. All of your words have to be in it.', next && button('Look further back', () => askWords(next), { look: 'primary' }))
+    isLocked() ? lockedPart() : h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in the room ${state.status.room}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of the room was looked at'),
+    !isLocked() && failure && h('div', { key: 'failure', class: 'notice bad' }, h('h2', { class: 'strong' }, 'The search did not work'), failureLines(failure), line(button('Try again', () => askWords()))),
+    isNothing && !isLocked() ? empty('MAGNIFYING_GLASS', 'Nothing was found', next ? 'It may be further back.' : 'Try other words. All of your words have to be in it.', next && button('Look further back', () => askWords(next), { look: 'primary' }))
       : column('seek', WIDEST,
         names.length > 0 && section('names', 'Agents, rooms and pages', null, block({ class: 'rows' }, names.map((target) => foundLine(target)))),
-        tasks.length > 0 && section('tasks', `Tasks (${tasks.length})`, null, block({ class: 'rows' }, tasks.map((task) => taskLine(task)))),
+        !isLocked() && [tasks.length > 0 && section('tasks', `Tasks (${tasks.length})`, null, block({ class: 'rows' }, tasks.map((task) => taskLine(task)))),
         files.length > 0 && section('files', `Files (${files.length})`, null, block({ class: 'rows' }, files.map(({ file, item }, index) => fileLine(file, item, index)))),
         talks.length > 0 && section('messages', `Messages and texts (${talks.length}${next ? ' so far' : ''})`, null, block({ class: 'rows' }, talks.map((item) => talkLine(item, words)))),
         busy && !items.length && waitFor('Looking'),
-        next && !isShort && h('div', { key: 'more', class: 'line' }, button(busy ? 'Looking further back' : 'Look further back', () => askWords(next), { blocked: blocked() || (busy ? 'It is looking' : null) }))),
+        next && !isShort && h('div', { key: 'more', class: 'line' }, button(busy ? 'Looking further back' : 'Look further back', () => askWords(next), { blocked: blocked() || (busy ? 'It is looking' : null) }))]),
   ];
 }
 

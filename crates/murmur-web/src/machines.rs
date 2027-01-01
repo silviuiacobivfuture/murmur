@@ -9,6 +9,7 @@ use crate::short::{short_style, without_comments};
 /// the page has. Only `page.js`, which tells the page what there is, must be last.
 pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/machine/watch.js"),
+    include_str!("../page/machine/wait.js"),
     include_str!("../page/machine/values.js"),
     include_str!("../page/machine/graph.js"),
     include_str!("../page/machine/disk.js"),

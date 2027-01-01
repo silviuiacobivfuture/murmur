@@ -14,13 +14,14 @@ async function loadPast(before = null) {
     Object.assign(seek, { lines: [...((before && seek.lines) || []), ...lines], more: next });
   } catch (failure) {
     if (turn !== here.turn || seek.kind !== kind) return;
-    seek.problem = failure;
+    if (!isPinMissing(failure)) seek.problem = failure;
   }
   seek.isLoading = false;
   draw();
 }
 
 function pastPart() {
+  if (isLocked()) return [lockedPart()];
   const { kind, lines, more, isLoading, problem } = seek;
   if (!lines && !isLoading && !problem) loadPast();
   return [

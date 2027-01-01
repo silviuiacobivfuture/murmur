@@ -138,7 +138,10 @@ fn i3_says_if_it_uses_the_keys() {
     let shown = home.ok(&["hotkeys"]);
     assert!(!shown.contains("not loaded"), "{shown}");
     let (_, said) = home.murmur(&["doctor"]);
-    assert!(said.contains("Ctrl+Alt+Shift+C copies"), "{said}");
+    assert!(
+        said.contains("Ctrl+Alt+Shift+C or Alt+Shift+Super+C copies"),
+        "{said}"
+    );
 
     // A real key goes the whole way.
     let test = home.test("10");

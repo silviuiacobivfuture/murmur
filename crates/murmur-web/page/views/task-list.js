@@ -29,6 +29,18 @@ function projectView({ key, name, ...project }) {
 
 const planeProblem = () => plane() && plane().problem && h('div', { key: 'problem', class: 'notice bad' }, h('h2', { class: 'strong' }, `Plane does not answer. This is ${plane().at ? `from ${when(plane().at)}` : 'the last that is known'}, and changes wait`), failureLines(plane().problem));
 
+// Keeps the room of the line for each project, which are read a moment later. What this
+// page knows itself makes them as high as they will be.
+const overviewGhost = () => ghost('projects', 'Reading the projects', section('projects', 'Projects', null, block({ class: 'rows' }, taskProjects().map(({ key, name, ...project }) => {
+  const mine = openTasks().filter((task) => task.project === key);
+  const [yours, stuck] = ['yours', 'stuck'].map((group) => mine.filter((task) => groupOf(task) === group).length);
+  const states = [...new Set(mine.map(({ state: how }) => how))].filter((how) => how !== 'later');
+  return row({ key, height: null, bleed: true, leads: true }, () => {}, h('span', { class: 'lines grow overview' },
+    h('span', { class: 'line wraps' }, word(oneLine(name, 60), 'medium'), faint(`${key} · Checks: ${levelName(project)}`), yours > 0 && badge('HAND_PALM', `Your turn: ${yours}`, 'warn'), stuck > 0 && badge('WARNING', `Stuck: ${stuck}`, 'bad')),
+    states.length > 0 && h('span', { class: 'stage-bar' }), h('span', { class: 'line wraps small soft' }, states.map((how) => h('span', { key: how, class: 'line stage-key' }, `1 ${taskState(how)[1]}`)), '\u00a0')));
+}))));
+const overviewNow = () => latePart(flowScript, 'overview', overviewGhost) || (!flowScript.made && !flowScript.failure && !isLocked() && isOnline() && overviewGhost());
+
 function listPart(project) {
   const { group, closed } = board;
   const all = openTasks().filter((task) => !project || task.project === project);
@@ -36,8 +48,8 @@ function listPart(project) {
   return [
     (all.length > 0 || group !== '') && taskFilters(all),
     group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),
-    listed.length ? column('tasks', WIDEST, !project && !group && latePart(flowScript, 'overview'), byGroup(listed).map(taskGroup))
-      : !project && !group && taskProjects().length ? column('tasks', WIDEST, latePart(flowScript, 'overview'), noTasks(true, group)) : noTasks(true, group),
+    listed.length ? column('tasks', WIDEST, !project && !group && overviewNow(), byGroup(listed).map(taskGroup))
+      : !project && !group && taskProjects().length ? column('tasks', WIDEST, overviewNow(), noTasks(true, group)) : noTasks(true, group),
   ];
 }
 

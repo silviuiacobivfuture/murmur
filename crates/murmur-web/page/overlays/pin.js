@@ -6,6 +6,16 @@ const pinPrompt = (purpose, held = [], room = undefined) => ({
   kind: 'pin', purpose, held, room, under: null, then: null, current: '', fresh: '', repeated: '', password: '', failure: null, waiting: false,
 });
 
+// In place of what nobody sees without the PIN. It comes by itself after that.
+const lockedPart = () => h('div', { key: 'locked', class: 'block' }, badge('LOCK', 'Locked', 'plain'), note('This needs the PIN of the room.'),
+  line(button('Unlock', () => openOverlay(pinPrompt('unlock')), { id: 'unlock-part', icon: 'LOCK_OPEN', look: 'primary', blocked: blocked() })));
+// Whether something failed only because the page was locked meanwhile.
+function isPinMissing({ code }) {
+  if (code !== LOCKED) return false;
+  state.unlocked = false;
+  return true;
+}
+
 // Opens a dialog for something that needs the PIN, after asking for it.
 function openWithPin(dialog) {
   if (!isLocked()) openOverlay(dialog);

@@ -31,7 +31,11 @@ function menuButton(id, label, text, options, current, choose, why = null, isAct
 function closeMenu() {
   const { menu } = state;
   state.menu = null;
-  if (menu) wantFocus(menu.id);
+  if (!menu) return;
+  // At once, so that a dialog that opens now gives it back there.
+  const from = document.getElementById(menu.id);
+  if (from) from.focus({ preventScroll: true });
+  wantFocus(menu.id);
 }
 
 function drawMenu() {

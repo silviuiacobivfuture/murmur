@@ -140,6 +140,7 @@ impl Browser {
 
     async fn come(&self, path: &str, with: &str) -> Result<Option<Self>, String> {
         let (code, answer) = self.post(path, with).await;
+        assert_ne!(code, 0, "nobody answers at {} for {path}", self.host);
         let said = body(&answer);
         if code != 200 {
             assert!(!answer.contains("set-cookie: murmur"), "{answer}");

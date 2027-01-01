@@ -35,11 +35,15 @@ const troubleWords = ({ kind }, live) => {
   return { disk_full: 'Disk almost full', too_hot: hot ? `Hot, ${degrees(hot.now)}` : 'Too hot', memory_short: 'Little memory left' }[kind] || 'Needs a look';
 };
 
-// What needs a look comes first, then the main machine, and the others by name.
+// What needs a look comes first, then the main machine, and the others by name. The order
+// stays while the list is open: a row that moves under a finger opens the wrong machine.
 function inOrder(list) {
+  if (gauges.order && list.every((machine) => gauges.order.includes(hex(machine.id)))) return [...list].sort((a, b) => gauges.order.indexOf(hex(a.id)) - gauges.order.indexOf(hex(b.id)));
   const { main } = rolesNow();
   const rank = (machine) => (troubleOf(machine) ? 0 : main && main.machine === machine.name ? 1 : machine.online ? 2 : 3);
-  return [...list].sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : 1));
+  const sorted = [...list].sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : 1));
+  gauges.order = sorted.map((machine) => hex(machine.id));
+  return sorted;
 }
 
 const LISTED_METRICS = ['cpu', 'memory', 'full'];
@@ -51,9 +55,10 @@ function machineRow(machine) {
   const { name, agents } = machine;
   const about = [machine.online ? 'Online' : 'Offline', isMain && 'main machine', machine.is_this && 'serves this page', agents.length ? plural(agents.length, 'agent', 'agents') : 'no agents'].filter(Boolean).join(' · ');
   const isShown = isMine(machine) && machine.online && !isLocked() && state.status.pin_set;
-  const values = isShown && known.live ? METRICS.filter(({ id }) => LISTED_METRICS.includes(id)).map((metric) => [{ cpu: 'CPU', memory: 'Memory', full: 'Disk' }[metric.id], metric.now(known)]) : [];
+  const isComing = isShown && !known.live && !known.failure;
+  const values = isShown && (known.live || isComing) ? METRICS.filter(({ id }) => LISTED_METRICS.includes(id)).map((metric) => [{ cpu: 'CPU', memory: 'Memory', full: 'Disk' }[metric.id], isComing ? { text: '–' } : metric.now(known)]) : [];
   const old = isShown && !known.live && known.failure && (known.failure.code === 'machine.outdated' ? 'Needs a newer murmur' : `No values: ${known.failure.message}`);
-  const says = [name, about, otherOf(machine) && `of ${otherOf(machine)}`, trouble, ...values.map(([what, value]) => `${what} ${value.missing || value.text}`), old].filter(Boolean).join(', ');
+  const says = [name, about, otherOf(machine) && `of ${otherOf(machine)}`, trouble, ...(isComing ? [] : values).map(([what, value]) => `${what} ${value.missing || value.text}`), old].filter(Boolean).join(', ');
   return row({ key: hex(machine.id), height: null, bleed: true, leads: true, class: 'row bleed machine-row', name: `Open ${says}`, 'data-item': '', 'data-machine': name }, () => openMachine(name),
     icon(machine.online ? (machine.is_this ? 'DESKTOP' : 'LAPTOP') : 'WIFI_SLASH', 20),
     h('span', { class: 'lines grow' },
@@ -90,13 +95,13 @@ const theirAgents = (machine) => [
 ];
 
 // One agent: the way to its page, where everything is done to it.
-function agentSettings(machine, agent, load) {
+function agentSettings(machine, agent, load, isComing = false) {
   const to = `${agent.name}@${machine.name}`;
   const leaving = isLeaving(hex(machine.id), agent.name);
   const seen = agentLook(machine, agent);
-  return row({ key: agent.name, height: null, bleed: true, leads: true, class: 'row bleed member', name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
+  return row({ key: agent.name, height: null, bleed: true, leads: true, class: `row bleed member ${load || isComing ? 'loads' : ''}`, name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
       h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), word([titleOfAgent(agent) !== agent.name && agent.name, seen.word, load && `${percent(load.cpu)} of the processor, ${size(load.memory)}, ${plural(load.processes, 'program', 'programs')}`].filter(Boolean).join(' · '), 'small soft'),
-        load && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${(load.cpu / 10).toFixed(1)}%` } }))),
+        (load || isComing) && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${load ? (load.cpu / 10).toFixed(1) : 0}%` } }))),
       isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
 }
 

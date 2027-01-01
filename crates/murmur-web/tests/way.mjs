@@ -194,3 +194,40 @@ await settled();
 for (const said of ['Today', 'You', 'allowed a task', '“It is fine”', 'on desk', 'Without the PIN, so perhaps by a program', 'This is the beginning of what is kept.']) assert.ok(search().text.includes(said) || (said === 'Today' && search().text.includes('Yesterday')), said);
 context.document.querySelector = (what) => (what === 'meta[name="guide"]' ? Object.assign(new Node('META'), { attributes: { content: 'https://example.com/guide' } }) : null);
 assert.ok(drawn('seekScript.made.guide()').text.includes('Security and the PIN'));
+
+// Locked: the way of work, the search and the history say so in the same words, ask
+// nothing, and come by themselves after the unlock.
+show({ pin_set: true });
+Object.assign(answers, { 'asks/find': ({ ask }) => (run('state.unlocked') ? [200, ask === 'past' ? { lines: [], next: null } : { items: [], tasks: [], next: null }] : [409, { code: 'control.locked', message: 'this needs the PIN', why: 'the room has a PIN', fix: 'enter it' }]) });
+const places = {
+  way: [() => run("showProject('SHOP', 'way')"), view, 'asks/task'],
+  find: [() => { run("openView('Search')"); press(search(), 'Search'); write(search(), 'seek', 'money back'); }, search, 'asks/find'],
+  past: [() => press(search(), 'What was decided'), search, 'asks/find'],
+};
+for (const [name, [open, tree, path]] of Object.entries(places)) {
+  // As in a room that was just opened: nothing is known of it.
+  run('state.unlocked = false; here.turn += 1');
+  sent();
+  open();
+  tree();
+  // Longer than the search waits for the next letter.
+  await new Promise((ok) => { setTimeout(ok, 300); });
+  assert.ok(tree().text.includes('LockedThis needs the PIN of the room.Unlock'), `${name}: ${tree().text}`);
+  assert.ok(!/control\.locked|Try again|not loaded|did not work/.test(tree().text), name);
+  assert.deepEqual(sent().filter(([to]) => to === path), [], `${name} asks nothing while it is locked`);
+  press(tree(), 'Unlock');
+  assert.equal(run('state.overlay.purpose'), 'unlock');
+  run('state.overlay = null; state.unlocked = true');
+  tree();
+  await settled();
+  assert.ok(!tree().text.includes('This needs the PIN'), name);
+  assert.ok(sent().some(([to]) => to === path), `${name} comes by itself`);
+}
+// The page can think that it is open, and the daemon says no.
+const refused = [409, { code: 'control.locked', message: 'this needs the PIN', why: 'the room has a PIN', fix: 'enter it' }];
+const allowed = answers['asks/find'];
+answers['asks/find'] = () => refused;
+press(search(), 'Read it again');
+await settled();
+assert.ok(search().text.includes('This needs the PIN of the room.') && !search().text.includes('control.locked'));
+answers['asks/find'] = allowed;
