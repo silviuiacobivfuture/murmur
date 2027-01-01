@@ -3,6 +3,8 @@
 
 mod support;
 
+use std::time::{Duration, Instant};
+
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
@@ -141,9 +143,13 @@ fn a_disk_is_scanned_and_opened_level_by_level() {
     let mut stage = Stage::new(Some(state()), TALL);
     stage.machine("desk");
     stage.wait_for("Scan the disk with your files");
-    stage.reach("Scan the disk with your files");
     let is_start = |one: &MachineTopic| matches!(one, MachineTopic::Disk(DiskAsk::Scan { .. }));
-    assert!(topics(&stage).iter().any(is_start));
+    // It waits for the answer to the question before, and takes no click until then.
+    let start = Instant::now();
+    while !topics(&stage).iter().any(is_start) {
+        assert!(start.elapsed() < Duration::from_secs(30), "no scan");
+        stage.reach("Scan the disk with your files");
+    }
     stage.wait_for("Scanning /");
     assert!(stage.shows("Stop"));
     stage.wait_for("By kind");
