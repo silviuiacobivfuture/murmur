@@ -7,7 +7,7 @@ const aboutClaude = ({ agent, folder, is_open: isOpen }) => [
   oneLine(folder, 120), agent && `leaves ${agent.room}${agent.leads ? ', which is then without a lead' : ''}`, !isOpen && 'not open now',
 ].filter(Boolean).join(' · ');
 
-// `only`: the name of the one machine whose sessions are shown.
+// `only`: the name of the one machine whose Claude sessions are shown.
 const membersEdit = (only = null) => ({ kind: 'members', only, groups: null, taken: new Set(), lead: null, view: membersView, isSheet: true });
 
 // Another machine did not get the yes for this, or the PIN changed since.

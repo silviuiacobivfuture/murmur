@@ -167,14 +167,19 @@ fn files(app: &mut App, ui: &mut Ui, all: &[TemplateInfo]) {
                  share it.";
     let (chosen, adds) = setting(ui, "Templates as files", about, |ui| {
         let adds = Button::new("Add from a file").blocked(app.model.blocked());
-        let adds = ui.add(adds).clicked();
         let select = Select {
             id: "template file",
             name: "Save a template as a file",
             word: "Save as a file",
             blocked: all.is_empty().then_some("There are no templates"),
         };
-        (select.show(ui, &options, None), adds)
+        // Beside the text it goes from the right, below it from the left.
+        if ui.layout().prefer_right_to_left() {
+            let adds = ui.add(adds).clicked();
+            return (select.show(ui, &options, None), adds);
+        }
+        let chosen = select.show(ui, &options, None);
+        (chosen, ui.add(adds).clicked())
     });
     if let Some(one) = chosen.and_then(|chosen| all.get(chosen)) {
         template_file::save(app, &one.template);

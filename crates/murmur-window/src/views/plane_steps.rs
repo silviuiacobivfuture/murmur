@@ -175,7 +175,8 @@ pub fn key(app: &mut App, ui: &mut Ui) {
         "Use a private window, because you are signed in as yourself here. Then open this page \
          there.",
         |ui| {
-            kit::controls(ui, |ui| {
+            // Beside each other they are wider than a phone.
+            ui.horizontal_wrapped(|ui| {
                 if ui.add(Button::new("Open the keys").tip(&page)).clicked() {
                     ui.ctx().open_url(OpenUrl::new_tab(&page));
                 }
