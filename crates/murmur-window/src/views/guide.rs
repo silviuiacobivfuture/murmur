@@ -100,11 +100,18 @@ pub fn part(app: &mut App, ui: &mut Ui) {
             &needed.cloned().collect::<Vec<_>>(),
             false,
         );
-        ui.horizontal_wrapped(|ui| {
+        let more = "Your phone, a PIN, tasks and more.";
+        let is_small = theme::is_small(ui);
+        if is_small {
+            kit::note(ui, more);
+        }
+        kit::controls(ui, |ui| {
             if ui.add(Button::new("Show all steps")).clicked() {
                 app.go(View::Guide);
             }
-            kit::note(ui, "Your phone, a PIN, tasks and more.");
+            if !is_small {
+                kit::note(ui, more);
+            }
         });
     });
     ui.add_space(home::AFTER);

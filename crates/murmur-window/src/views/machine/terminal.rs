@@ -55,7 +55,11 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
     let is_busy = known.is_some_and(|known| known.is_busy);
     let Some(info) = known.and_then(|known| known.info.clone()) else {
-        kit::note(ui, "Asking the machine");
+        // As high as the question whether they are allowed.
+        let height = 54.0 + 2.0 * ui.spacing().item_spacing.y + theme::control(ui);
+        kit::held(ui, height, |ui| {
+            kit::note(ui, "Asking the machine");
+        });
         return;
     };
     if !info.allowed || info.is_paused {
@@ -94,12 +98,7 @@ fn not_allowed(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo
     let blocked = app.model.blocked();
     let blocked = blocked.or(guest.as_ref().map(|_| "Only possible in a room of yours"));
     if ui
-        .add(
-            Button::new(yes)
-                .named("Allow terminals")
-                .primary()
-                .blocked(blocked),
-        )
+        .add(Button::new(yes).named("Allow terminals").blocked(blocked))
         .clicked()
     {
         permit::open(app, &machine.name, Area::Ssh);
@@ -123,7 +122,7 @@ fn open(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo) {
     let row = |ui: &mut Ui| {
         if !machine.is_this {
             let open = Button::new("Open a terminal").icon(icons::KEYBOARD);
-            if ui.add(open.primary().blocked(blocked)).clicked() {
+            if ui.add(open.blocked(blocked)).clicked() {
                 on = Some(None);
             }
         }

@@ -25,7 +25,7 @@ use crate::{
 /// are while they are closed.
 fn parts(app: &App, status: &Status) -> [Part<'static>; 9] {
     let now = &status.settings;
-    let purpose = match text::one_line(&now.purpose.text, 80) {
+    let purpose = match text::plain_line(&now.purpose.text, 80) {
         empty if empty.is_empty() => "Nothing written yet".into(),
         purpose => purpose,
     };

@@ -113,7 +113,7 @@ impl MoveSheet {
     }
 
     fn choose_agent(&mut self, app: &App, ui: &mut Ui) -> Next {
-        if super::whole_title(ui, "Which agent moves?") {
+        if super::title(ui, "Which agent moves?") {
             return Next::Close;
         }
         let machines = app.model.status.iter().flat_map(|status| &status.machines);
@@ -156,7 +156,7 @@ impl MoveSheet {
         machine: &MachineInfo,
     ) -> Next {
         let title = format!("Move {} to which room?", app.model.title(who));
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let others = app.rooms().iter().filter(|room| !room.is_shown);
@@ -201,7 +201,7 @@ impl MoveSheet {
         room: &RoomInfo,
     ) -> Next {
         let title = format!("Move {} to {}?", app.model.title(who), room.name);
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let failed = self.failure.as_ref();
@@ -298,7 +298,7 @@ impl MoveSheet {
 
 /// Its Human decides. When murmur can ask them, this is the place for it.
 fn not_yours(ui: &mut Ui, title: &str, owner: &str) -> Next {
-    if super::whole_title(ui, &format!("{title} belongs to {owner}")) {
+    if super::title(ui, &format!("{title} belongs to {owner}")) {
         return Next::Close;
     }
     let words = format!(

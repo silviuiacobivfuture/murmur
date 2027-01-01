@@ -69,7 +69,7 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address, id: &str) {
             if let Some(One::Runs(one)) = &one
                 && !one.doing.is_empty()
             {
-                let last = format!("Last: {}", text::one_line(&one.doing, 200));
+                let last = format!("Last: {}", text::plain_line(&one.doing, 200));
                 small(ui, &last, Tone::Plain);
             }
         });

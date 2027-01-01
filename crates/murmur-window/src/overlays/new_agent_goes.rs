@@ -74,7 +74,7 @@ impl NewAgent {
         } else {
             format!("Starting {who}")
         };
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let below = theme::control(ui) + 24.0;

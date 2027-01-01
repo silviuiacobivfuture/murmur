@@ -77,7 +77,7 @@ pub enum Answer {
 impl Ask<'_> {
     /// The contents of a dialog, see `overlays::sheet`.
     pub fn show(&self, ui: &mut Ui, asking: &mut Asking) -> Option<Answer> {
-        if overlays::whole_title(ui, self.title) {
+        if overlays::title(ui, self.title) {
             return Some(Answer::Later);
         }
         let on = if self.on.is_some() { 32.0 } else { 0.0 };
@@ -118,8 +118,7 @@ impl Ask<'_> {
         }
         if let Some(why) = self.why {
             labelled(ui, "Why", |ui| {
-                let words = RichText::new(why).font(theme::regular(theme::BODY));
-                ui.add(Label::new(look::lined(words)).wrap());
+                super::sentence(ui, why);
             });
         }
         let has_exact = !self.each.is_empty();
@@ -268,7 +267,6 @@ fn effect(ui: &mut Ui, words: &str) {
             ui.add_space(2.0);
             text(ui, "·", theme::regular(theme::BODY), Some(Tone::Plain));
         });
-        let words = RichText::new(words).font(theme::regular(theme::BODY));
-        ui.add(Label::new(look::lined(words)).wrap());
+        super::sentence(ui, words);
     });
 }

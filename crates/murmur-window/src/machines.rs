@@ -65,6 +65,13 @@ pub struct Gauges {
     pub afar: afar::Afar,
 }
 
+impl Gauges {
+    /// Whether the first values and warnings are still awaited.
+    pub fn is_new(&self) -> bool {
+        self.failure.is_none() && (self.live.is_none() || self.warned.is_none())
+    }
+}
+
 /// What the scan of a disk says, and where the Human is in it.
 #[derive(Default)]
 pub struct Scanned {

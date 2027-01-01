@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Color32, Stroke, Ui, Vec2};
 
-use super::{note, text};
+use super::note;
 use crate::{
     herdr::look,
     theme::{self, Palette},
@@ -17,7 +17,8 @@ pub fn empty(ui: &mut Ui, glyph: &str, title: &str, help: &str) {
             drawing(ui, glyph);
             ui.add_space(8.0);
         }
-        text(ui, title, theme::bold(20.0), None);
+        let words = egui::RichText::new(title).font(theme::bold(20.0));
+        ui.add(egui::Label::new(words.color(Palette::of(ui).text)).wrap());
         let width = 440.0_f32.min(ui.available_width());
         ui.allocate_ui(Vec2::new(width, 0.0), |ui| note(ui, help));
     });

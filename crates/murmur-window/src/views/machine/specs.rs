@@ -14,11 +14,18 @@ use crate::{
 /// Room for the names.
 const NAMES: f32 = 150.0;
 
+/// How many there are with one disk.
+const FACTS: f32 = 8.0;
+
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let known = app.gauges(machine.id);
     let Some(specs) = known.and_then(|known| known.specs.clone()) else {
         if !super::silent(app, ui, machine) {
-            kit::note(ui, "Asking the machine");
+            // The names, and one line for each value.
+            let each = if theme::is_small(ui) { 54.0 } else { 32.0 };
+            kit::held(ui, FACTS * each, |ui| {
+                kit::note(ui, "Asking the machine");
+            });
         }
         return;
     };

@@ -5,7 +5,6 @@ use eframe::egui::{Align, Id, Key, Layout, Modifiers, Response, RichText, Ui, ac
 
 use super::{Button, Field, Refused, details, faint, icon, line, right, text};
 use crate::{
-    herdr::look,
     icons,
     theme::{self, Palette, Tone},
 };
@@ -250,8 +249,7 @@ impl<'a> ValueRow<'a> {
         if self.value.is_empty() {
             details(ui, self.none.unwrap_or("Not set"));
         } else {
-            let words = RichText::new(self.value).font(theme::regular(theme::BODY));
-            ui.add(eframe::egui::Label::new(look::lined(words)).wrap());
+            super::sentence(ui, self.value);
         }
         let mut done = None;
         if self.about.is_some() || self.back.is_some() {
@@ -259,8 +257,13 @@ impl<'a> ValueRow<'a> {
                 Some(_) => theme::pressable(ui, 28.0),
                 None => 18.0,
             };
+            // On a phone the button has a line of its own.
+            let is_apart = theme::is_small(ui) && self.back.is_some();
+            if let Some(about) = self.about.filter(|_| is_apart) {
+                faint(ui, about);
+            }
             line(ui, height, |ui| {
-                if let Some(about) = self.about {
+                if let Some(about) = self.about.filter(|_| !is_apart) {
                     faint(ui, about);
                 }
                 if let Some(back) = self.back {

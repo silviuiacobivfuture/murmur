@@ -86,11 +86,11 @@ pub fn all(shots: &Shots) {
             one.reach("Leave this room");
             save(&mut one, "leave");
             one.key(Key::Escape);
-            one.reach("Change the password");
+            one.act("Change the password, or log out", "Change the password");
             save(&mut one, "password");
             one.key(Key::Escape);
             one.reach("What it is for");
-            one.reach("Edit Rules");
+            one.reach("Edit Purpose");
             save(&mut one, "room-edit");
             one.key(Key::Escape);
             one.reach("Approvals between the agents");

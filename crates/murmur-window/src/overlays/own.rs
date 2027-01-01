@@ -164,7 +164,7 @@ impl OwnSheet {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, label) = self.title();
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         if let (What::Remove(machine), Some(missed)) = (&self.what, &self.missed) {

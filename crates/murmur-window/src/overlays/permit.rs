@@ -164,7 +164,7 @@ impl Permit {
             true => "Allow your machines to work on each other?".to_owned(),
             false => format!("Allow your other machines to work on {}?", self.machine),
         };
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let below = 32.0 + theme::control(ui) + 24.0;

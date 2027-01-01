@@ -11,7 +11,7 @@ use super::messages;
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Field, Row, row},
+    kit::{self, Button, Field, Row},
     look,
     overlays::{Overlay, files::FilePicker},
     text,
@@ -177,6 +177,15 @@ fn list(app: &mut App, ui: &mut Ui) {
     let found = &app.clips.found;
     let wanted = app.clips.selected.filter(|_| app.clips.reveal);
     let reveal = wanted.and_then(|id| found.iter().position(|item| item.id == id));
+    // If the chosen one is out of sight, Tab stops at the first that is not.
+    let drawn = Id::unique("drawn clips");
+    let seen: std::ops::Range<usize> = ui.data(|data| data.get_temp(drawn)).unwrap_or(0..count);
+    let chosen_at = found
+        .iter()
+        .position(|one| Some(one.id) == app.clips.selected);
+    let stop = chosen_at
+        .filter(|at| seen.contains(at))
+        .unwrap_or(seen.start);
     let range = kit::rows(ui, "clips", (LINE, count), reveal, |ui, index| {
         let item = &found[index];
         let name = summary(item);
@@ -187,11 +196,13 @@ fn list(app: &mut App, ui: &mut Ui) {
             bleed: 0.0,
             name: &name,
         };
-        let response = row(ui, &line, |ui| one(app, ui, item, &name, now));
+        let contents = |ui: &mut Ui| one(app, ui, item, &name, now);
+        let response = kit::row_of_many(ui, &line, index == stop, contents);
         if response.clicked() || response.gained_focus() {
             chosen = Some(item.id);
         }
     });
+    ui.data_mut(|data| data.insert_temp(drawn, range.clone()));
     app.clips.reveal = false;
     if let Some(id) = chosen {
         app.clips.selected = Some(id);

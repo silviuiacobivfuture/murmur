@@ -221,7 +221,7 @@ fn task(app: &mut App, ui: &mut Ui, who: &Address) {
 }
 
 fn now(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo, who: &Address) {
-    let activity = one_line(&agent.activity, 200);
+    let activity = text::plain_line(&agent.activity, 200);
     let doing = match activity.is_empty() {
         true => "Nothing to report",
         false => &activity,

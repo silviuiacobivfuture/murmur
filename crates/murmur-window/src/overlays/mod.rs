@@ -5,6 +5,7 @@ mod address;
 pub mod afar;
 mod afar_words;
 pub mod ask_first;
+mod back;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
@@ -60,6 +61,8 @@ use crate::{
     theme::{self, Palette},
     views::{plane_now, takeovers},
 };
+
+pub use self::back::{opens, show};
 
 pub enum Overlay {
     Help,
@@ -163,7 +166,7 @@ impl Overlay {
 /// Around the contents of a dialog.
 const PAD: f32 = 20.0;
 
-pub fn show(app: &mut App, ctx: &egui::Context) {
+fn draw(app: &mut App, ctx: &egui::Context) {
     let Some(mut overlay) = app.overlay.take() else {
         return;
     };
@@ -336,19 +339,6 @@ pub fn is_entered(input: &egui::InputState) -> bool {
 
 /// The title of a dialog. Returns true if its close button was pressed.
 pub fn title(ui: &mut Ui, title: &str) -> bool {
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            let close = icon_button(ui, icons::X, "Close (Escape)").clicked();
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                kit::text(ui, title, theme::bold(theme::PAGE), None);
-            });
-            close
-        })
-    })
-}
-
-/// The same with all of its words, for what must be read before it is allowed.
-pub fn whole_title(ui: &mut Ui, title: &str) -> bool {
     let size = theme::control(ui);
     ui.horizontal_top(|ui| {
         let width = ui.available_width() - size - 8.0;

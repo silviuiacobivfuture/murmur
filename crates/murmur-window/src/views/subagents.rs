@@ -9,7 +9,7 @@ use crate::{
     icons,
     kit::{self, Row, row},
     look, model, people,
-    text::{self, one_line},
+    text::{self, one_line, plain_line},
     theme::{self, Palette, Tone},
 };
 
@@ -51,15 +51,15 @@ impl One {
 
     fn task(&self) -> String {
         match self {
-            Self::Runs(one) => one_line(&one.task, 160),
-            Self::Ended(one) => one_line(&one.task, 160),
+            Self::Runs(one) => plain_line(&one.task, 160),
+            Self::Ended(one) => plain_line(&one.task, 160),
         }
     }
 
     /// Its last tool, or its last words.
     fn last(&self) -> String {
         match self {
-            Self::Runs(one) => one_line(&one.doing, 160),
+            Self::Runs(one) => plain_line(&one.doing, 160),
             Self::Ended(one) if one.said.is_empty() => String::new(),
             Self::Ended(one) => format!("“{}”", one_line(&crate::format::plain(&one.said), 160)),
         }

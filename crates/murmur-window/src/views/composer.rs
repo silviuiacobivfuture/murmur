@@ -52,7 +52,21 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
 
     let p = Palette::of(ui);
     let hint = format!("Write to {}", app.model.words_of(with));
-    let resting = is_resting(ui, &draft, focused || app.talk.focus);
+    let place = Id::unique("composer place");
+    // What is above the text is gone as soon as the keys are nowhere in it.
+    let is_inside = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
+        let (last, now): (Option<egui::Rect>, _) = (
+            ui.data(|data| data.get_temp(place)),
+            ui.ctx().read_response(focus),
+        );
+        let both = last.zip(now);
+        both.is_some_and(|(last, now)| {
+            // A message that is hidden behind the field is not in it.
+            let seen = now.interact_rect;
+            seen.is_positive() && last.contains_rect(seen) && now.layer_id == ui.layer_id()
+        })
+    });
+    let resting = is_resting(ui, &draft, focused || is_inside || app.talk.focus);
     if theme::is_small(ui) {
         let field = composer_phone::Field {
             id,
@@ -61,7 +75,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             resting,
             cursor,
         };
-        let done = composer_phone::show(app, ui, with, &mut draft, field);
+        let drawn = ui.scope(|ui| composer_phone::show(app, ui, with, &mut draft, field));
+        let (done, inside) = (drawn.inner, drawn.response.rect.expand(9.0));
+        ui.data_mut(|data| data.insert_temp(place, inside));
         deliver(app, with, draft, send | done.send);
         if done.stops_edit {
             app.talk.stop_edit(with);
@@ -85,7 +101,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     // The ring is outside of what the panel shows.
     ui.set_clip_rect(ui.clip_rect().expand(2.0));
     let mut stops_edit = false;
-    entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
+    let drawn = entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 6.0;
         if resting {
@@ -131,6 +147,8 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             });
         });
     });
+    let inside = drawn.response.rect.expand(9.0);
+    ui.data_mut(|data| data.insert_temp(place, inside));
 
     deliver(app, with, draft, send);
     if stops_edit {
@@ -208,7 +226,10 @@ pub(super) fn attach(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft
         (_, true) => Some("It is being sent"),
         _ => None,
     };
-    if ui.add(attach.blocked(blocked)).clicked() {
+    // The same one while the field is a line and while it is open, or it loses the keys.
+    let own = egui::UiBuilder::new().scope_id(Id::unique("attach files"));
+    let attach = ui.scope_builder(own, |ui| ui.add(attach.blocked(blocked)));
+    if attach.inner.clicked() {
         app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
     }
 }
@@ -219,6 +240,8 @@ pub(super) fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draf
     let button = Button::new(label).icon(icons::PAPER_PLANE_RIGHT).primary();
     let button = match theme::is_small(ui) {
         true => button.round(),
+        // Two columns leave no room for the word.
+        false if theme::is_narrow(ui.ctx()) => button.small().icon_only(),
         false => button.small(),
     };
     ui.add(button.tip("Enter").blocked(blocked)).clicked()

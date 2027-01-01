@@ -36,7 +36,7 @@ impl Problem {
         let Some((title, failure)) = known else {
             return Next::Close;
         };
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         let tallest = (ui.available_height() - 120.0).max(80.0);

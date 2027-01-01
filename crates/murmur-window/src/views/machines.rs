@@ -2,7 +2,7 @@
 //! needs a look. Each opens its page, where all that can be done with it is.
 
 use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
-use murmur_core::Label as Name;
+use murmur_core::{Label as Name, MachineId};
 use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
 use super::{fleet, home, offer, overview::ALONE, updates};
@@ -50,7 +50,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         offer::show(app, ui);
         let (own, others): (Vec<_>, Vec<_>) = status.machines.iter().partition(|m| !m.is_foreign);
-        for machine in in_order(app, &status, own) {
+        for machine in in_order(app, ui, &status, own) {
             line(app, ui, &status, machine);
         }
         if status.machines.len() == 1 {
@@ -77,8 +77,21 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// What needs a look comes first, then the main machine, and the others by name.
-fn in_order<'a>(app: &App, status: &Status, mut all: Vec<&'a MachineInfo>) -> Vec<&'a MachineInfo> {
+/// What needs a look comes first, then the main machine, and the others by name. While
+/// the view is open the order stays, so that no row moves under the pointer.
+fn in_order<'a>(
+    app: &App,
+    ui: &Ui,
+    status: &Status,
+    mut all: Vec<&'a MachineInfo>,
+) -> Vec<&'a MachineInfo> {
+    let key = Id::unique("order of the machines");
+    let now = ui.ctx().cumulative_pass_nr();
+    let before: Option<(u64, Vec<MachineId>)> = ui.data(|data| data.get_temp(key));
+    // Another view was shown since, or other machines are there.
+    let kept = before.filter(|(at, order)| {
+        now <= at + 1 && order.len() == all.len() && all.iter().all(|one| order.contains(&one.id))
+    });
     let rank = |machine: &MachineInfo| {
         if trouble(app, machine).is_some() {
             0
@@ -90,7 +103,14 @@ fn in_order<'a>(app: &App, status: &Status, mut all: Vec<&'a MachineInfo>) -> Ve
             3
         }
     };
-    all.sort_by(|a, b| (rank(a), &a.name).cmp(&(rank(b), &b.name)));
+    match kept {
+        Some((_, order)) => {
+            all.sort_by_key(|one| order.iter().position(|id| *id == one.id));
+        }
+        None => all.sort_by(|a, b| (rank(a), &a.name).cmp(&(rank(b), &b.name))),
+    }
+    let order: Vec<_> = all.iter().map(|one| one.id).collect();
+    ui.data_mut(|data| data.insert_temp(key, (now, order)));
     all
 }
 
@@ -163,10 +183,12 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
     let words = [Some(name.to_owned()), Some(about.clone()), whose];
     let words = words.into_iter().chain([trouble.clone(), failure.clone()]);
     let words: Vec<_> = words.flatten().chain(said).collect();
-    let height = match (values.is_empty(), &failure) {
-        (false, _) => 88.0,
-        (true, Some(_)) => 76.0,
-        (true, None) => 56.0,
+    // The room for its values is there before they are, so that no row moves.
+    let has_bars = failure.is_none() && app.silent(machine).is_none();
+    let height = match (has_bars, &failure) {
+        (true, _) => 88.0,
+        (_, Some(_)) => 76.0,
+        _ => 56.0,
     };
     let row = Row {
         id: Id::unique(("machine", machine.id)),
@@ -185,12 +207,14 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
             kit::leads(ui);
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let rest = height - 40.0 - if values.is_empty() { 0.0 } else { 32.0 };
+                let rest = height - 40.0 - if has_bars { 32.0 } else { 0.0 };
                 ui.add_space((rest - if failure.is_some() { 18.0 } else { 0.0 }) / 2.0);
                 kit::line(ui, 22.0, |ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    kit::text(ui, name, theme::medium(theme::BODY), None);
-                    people::badge(ui, machine);
+                    let rest = trouble.as_ref();
+                    let rest =
+                        rest.map_or(0.0, |one| 8.0 + kit::badge_width(ui, icons::WARNING, one));
+                    people::named(ui, machine, theme::medium(theme::BODY), rest);
                     if let Some(trouble) = &trouble {
                         kit::badge(ui, icons::WARNING, trouble, Tone::Warn);
                     }

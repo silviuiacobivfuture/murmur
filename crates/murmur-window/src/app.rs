@@ -272,6 +272,7 @@ impl App {
         let already_open = self.overlay.is_some();
         let before = self.view;
         marks::turn(ui.ctx());
+        theme::fit(ui.ctx());
         if !self.begin_herdr(ui) {
             keys::act(self, ui.ctx());
         }
@@ -286,9 +287,10 @@ impl App {
         self.show_moving(ui.ctx());
         self.show_lifted(ui.ctx());
         // The key that opened a dialog must not also act in it.
-        if already_open {
+        if already_open || self.overlay.is_none() {
             crate::overlays::show(self, ui.ctx());
-        } else if self.overlay.is_some() {
+        } else {
+            crate::overlays::opens(self, ui.ctx());
             ui.ctx().request_repaint();
         }
         self.finish_drop(ui.ctx());
