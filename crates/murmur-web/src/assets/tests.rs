@@ -98,6 +98,7 @@ fn every_page_file_is_served() {
         inbox::SCRIPT,
         plane::SCRIPT,
         seek::SCRIPT,
+        share::SCRIPT,
         own::SCRIPT,
         settings::SCRIPT,
         crate::early::FIRST,
@@ -107,7 +108,7 @@ fn every_page_file_is_served() {
         let is_served = match path.extension().and_then(|kind| kind.to_str()) {
             Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
             Some("css") => {
-                let own = [machines::STYLE, map::STYLE, flow::STYLE];
+                let own = [machines::STYLE, map::STYLE, flow::STYLE, share::STYLE];
                 STYLE.contains(&text) || own.contains(&text.as_str())
             }
             _ => continue,

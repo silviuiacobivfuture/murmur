@@ -12,8 +12,9 @@ const MORE = 10;
 function inboxView() {
   const open = inSections(inboxEntries());
   const answers = newAnswers();
-  const about = [open.length && `${atLeast(open.length)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
-  const side = [answersPart(answers), answeredPart(), continuePart(open.length)];
+  const waits = open.length + (sharedPart('sharedCount') || 0);
+  const about = [waits && `${atLeast(waits)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
+  const side = [answersPart(answers), answeredPart(), continuePart(waits)];
   const isWide = viewWidth() >= BESIDE && side.some(Boolean);
   const all = [isGuided() && lateView(lazy, 'guidePart'), runningPart(), waitingPart(open), tasksPart(), state.guide && state.guide.quiet && lateView(lazy, 'guideLine')];
   return [
@@ -82,12 +83,13 @@ function waitingPart(open) {
   return [
     inbox.failure && isOnline() && h('div', { key: 'failure', class: 'line wraps' }, icon('WARNING', 16, 'warn'),
       grow(h('p', { class: 'note' }, `Other rooms may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
-    !open.length && !isGuided() && nothingWaits(),
+    !open.length && !sharedPart('sharedCount') && !isGuided() && nothingWaits(),
     endedCards(), groups,
     !isPhone() && moreButton(left.length - shown.length, () => {
       unfolded.cards += MORE;
       draw();
     }),
+    sharedPart('inboxPart'),
   ];
 }
 

@@ -39,7 +39,7 @@ function drawPage() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [topLine(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
+    ? [topLine(), sharedPart('ownerLine'), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
   show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
   show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);
@@ -108,6 +108,7 @@ function currentView() {
     Terminal: () => lateView(terminalScript, 'terminalView'),
     More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
+    Shared: () => lateView(shareScript, 'sharedView'),
   }[state.view]();
 }
 
@@ -147,7 +148,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved() || state.overlay?.isChanged?.())) event.preventDefault();
+  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved() || state.overlay?.isChanged?.() || shareScript.made?.hasTyped())) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {

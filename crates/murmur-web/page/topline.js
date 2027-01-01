@@ -18,7 +18,7 @@ function topThings() {
     }
   }
   const stand = standInText();
-  if (stand) things.push(['DESKTOP', 'warn', stand, () => openPart('people'), 'Look at it']);
+  if (stand) things.push(['DESKTOP', 'warn', stand, () => openPart('machines'), 'Look at it']);
   return things;
 }
 

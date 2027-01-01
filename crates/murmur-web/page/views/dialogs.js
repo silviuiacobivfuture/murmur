@@ -66,6 +66,10 @@ function dialogAsks({ questions, permission }) {
 
 function answerDialog(item, reply, room) {
   if (!isSteady()) return;
+  if (shares.known.has(room)) {
+    shareScript.made.answerShared(item, reply, room);
+    return;
+  }
   act({ kind: 'dialog', path: 'dialog', room, key: idOf(item.id), item, reply, agent: nameIn(dialogFrom(item), room), body: { dialog: item.id, reply } });
 }
 

@@ -82,6 +82,7 @@ function unpair() {
   forgetPlace();
   forgetPlaces();
   forgetInbox();
+  Object.assign(shares, newShares());
   forgetRoom();
   draw();
 }
@@ -106,6 +107,7 @@ async function load() {
     applyStatus(status);
     openWaited();
     loadInbox();
+    loadShares();
     state.phase = 'ready';
     state.connection = 'online';
     state.offline = null;

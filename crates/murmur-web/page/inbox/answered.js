@@ -4,7 +4,7 @@
 const KEPT_ANSWERED = 10 * MINUTE;
 const MAX_ANSWERED = 20;
 
-const byHuman = ({ other_human: human, machine }) => `${human ? clean(human) : 'you'} on ${machine}`;
+const byHuman = ({ other_human: human, by_guest: guest, machine }) => `${human || guest ? clean(human || guest) : 'you'} on ${machine}`;
 const CLOSED = {
   terminal: 'Answered in its terminal',
   cancelled: 'Not needed any more: the agent was stopped, or it went on without an answer',

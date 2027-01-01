@@ -79,7 +79,7 @@ run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // Modules: their names are their own.
-for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'agents', 'share']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run("state.phase = 'ready'; state.connection = 'online'");
 const show = (more = {}) => {
   context.more_status = { ...status, ...more };
@@ -314,7 +314,7 @@ press(overlay(), 'Set new PIN');
 assert.deepEqual(last('pin'), { current: null, new: '1234', password: 'the password', forgot: true });
 await settled();
 show();
-run("closeOverlay(); for (const id of ['people', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
+run("closeOverlay(); for (const id of ['people', 'machines', 'about', 'leads', 'nets', 'storage', 'name']) openedParts.add(`room ${id}`)");
 view = draw('currentView()');
 has(view, 'What it is for', 'Tasks and projects', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
 run("startEdit('room-name', 'barn')");

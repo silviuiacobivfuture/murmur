@@ -207,6 +207,9 @@ async fn serve() {
             map if common::map::play(map, &mut world.lock().unwrap()) => {
                 activity = Activity::HistoryChanged;
             }
+            share if common::share::play(share, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }

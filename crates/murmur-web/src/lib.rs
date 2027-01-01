@@ -65,6 +65,7 @@ mod routes;
 mod seek;
 mod server;
 mod settings;
+mod share;
 mod sheets;
 mod short;
 mod signature;

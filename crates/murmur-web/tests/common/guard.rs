@@ -1,11 +1,12 @@
 //! Asks for the PIN as the real daemon does.
 
 use murmur_proto::{
-    DefaultsAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, SshAsk, StartAsk, TaskAsk,
+    DefaultsAsk, Failure, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk, StartAsk,
+    TaskAsk,
 };
 
 use super::{
-    World, answer, nets,
+    World, answer, nets, share,
     starts::{self, sounds},
 };
 
@@ -57,6 +58,25 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
             Some(Request::Login(LoginAsk::In { .. })) => answer(request, world),
             _ => refused("login.password", "this needs the password each time"),
         },
+        // Giving access needs the password each time. Looking and ending need nothing.
+        Request::Share(ask) => {
+            let is_typed = matches!(
+                world.asked.last(),
+                Some(Request::Login(LoginAsk::In { once: true, .. }))
+            );
+            if *ask != ShareAsk::Show {
+                world.asked.push(request.clone());
+            }
+            match ask {
+                ShareAsk::Give { .. } if !is_typed => {
+                    refused("login.password", "this needs the password each time")
+                }
+                ShareAsk::Guest { .. } if world.pin.is_some() && !*unlocked => {
+                    refused("control.locked", "this needs the PIN")
+                }
+                _ => share::answer(ask, world),
+            }
+        }
         Request::Status
         | Request::History { .. }
         | Request::Storage
@@ -107,6 +127,7 @@ pub fn changes(request: &Request) -> bool {
             | Request::Select { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Share(ShareAsk::Show)
             | Request::Machine(_)
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)

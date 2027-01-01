@@ -36,7 +36,7 @@ const replies = {
 };
 const fetch = async (path, { body }) => {
   const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '').split('?')[0];
-  if (body && name !== 'passes' && name !== 'read') asked.push([name, JSON.parse(body)]);
+  if (body && name !== 'passes' && name !== 'asks/share' && name !== 'read') asked.push([name, JSON.parse(body)]);
   const [code, reply] = (replies[name] || (() => [200, null]))();
   return { status: code, ok: code < 300, headers: { get: () => null }, text: async () => JSON.stringify(reply) };
 };

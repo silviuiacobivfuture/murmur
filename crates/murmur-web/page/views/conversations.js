@@ -127,6 +127,7 @@ function conversationList() {
     header('Chats', '', newMessage(isSplit() || isNarrow())),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
+    sharedPart('sharedRows'),
     missing && !isAmongRemoved && explainMissing(missing),
     all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
   ];

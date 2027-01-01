@@ -1,4 +1,4 @@
-// The page of the shown room: an overview, its agents, tasks, people, what it is
+// The page of the shown room: an overview, its agents, tasks, people, machines, what it is
 // for, where new leads start, networks, storage, its name, and leaving it.
 
 // Opens a dialog of /more.js.
@@ -18,7 +18,8 @@ function roomPage() {
       ['state', 'CROWN', 'Overview', statePart],
       ['agents', 'ROBOT', 'Agents', agentsPart],
       ['tasks', 'CHECKS', 'Tasks and projects', projectsPart],
-      ['people', 'USERS_THREE', 'People and machines', peoplePart, peopleWords()],
+      ['people', 'USERS_THREE', 'People', () => lateView(shareScript, 'peoplePart'), peopleWords()],
+      ['machines', 'LAPTOP', 'Machines and phones', machinesPart, machineWords()],
       ['about', 'FILE', 'What it is for', textsPart, oneLine((roomNow().purpose || {}).text || '', 80) || 'Nothing written yet'],
       ['leads', 'DESKTOP', 'New leads', leadSettings, rolesNow().home ? `Start on ${rolesNow().home.machine}` : 'Not known yet'],
       ['nets', 'PLUGS', 'Networks', netSettings, netWords()],
@@ -34,8 +35,8 @@ const LACKS = {
 };
 const addAgents = () => button('Add agents', () => openRooms('membersEdit'), { icon: 'ROBOT', blocked: blocked() });
 
-const peopleWords = () => [state.status.humans.length > 1 && plural(state.status.humans.length, 'person', 'people'),
-  onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length }),
+const peopleWords = () => [state.status.humans.length > 1 ? plural(state.status.humans.length, 'person', 'people') : 'Only you', sharedPart('sharedWords')].filter(Boolean).join(' · ');
+const machineWords = () => [onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length }),
   state.status.phones.length > 0 && plural(state.status.phones.length, 'phone', 'phones')].filter(Boolean).join(' · ');
 const netWords = () => (state.status.net ? `Only on ${state.status.net}` : 'On any network');
 const storageWords = () => (state.storage ? `${size(state.storage.bytes + state.storage.received)} used on ${thisMachine()}` : 'Asking');
@@ -56,7 +57,7 @@ function statePart() {
     stateLine('Lead', [lead ? agentName(at(lead), { kind: 'strong', full: true }) : faint('Nobody'), seen && badge(seen.icon, seen.word, seen.tone), mark && humanBadge(mark.machine)],
       lead ? chooseLead('Change', 'Change the lead') : chooseLead('Choose the lead', 'Choose the lead')),
     stateLine('Agents', word(count ? plural(count, 'agent', 'agents') : 'None yet'), addAgents()),
-    stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('people', 'Show the people and machines')),
+    stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('machines', 'Show the machines and phones')),
     pinLines(state.status.pin_set),
     approvalLines(),
     stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
@@ -134,10 +135,9 @@ function agentLine(who) {
       h('span', { class: 'small two-lines' }, about), h('span', { class: 'small soft two-lines' }, where)));
 }
 
-function peoplePart() {
+function machinesPart() {
   const { phones } = state.status;
   return [
-    humanSettings(state.status),
     block({ key: 'machines' }, machines().map((machine) => [
       h('div', { key: machine.name, class: 'line wraps' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 18),
         grow(word(machine.name, 'medium'), humanBadge(machine), faint(plural(machine.agents.length, 'agent', 'agents')), machine.facts && faint(`murmur ${oneLine(machine.facts.version, 40)}`)),

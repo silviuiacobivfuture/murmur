@@ -38,7 +38,7 @@ function messageTitle(who, entry, author, actor) {
   const route = messageRoute(who, item, message, author);
   if (message.subagent) return h('div', { class: 'line message-title' }, icon('TREE_STRUCTURE', 16, 'agent'), word(`To its subagent ${subagentName(message.subagent)}`, 'small soft'));
   if (actor === 'human' ? !route && !item.by_guest : author === who && !route && !human) return null;
-  return h('div', { class: 'line message-title' }, icon(ACTORS[actor], 16, actor),
+  return h('div', { class: 'line message-title' }, item.by_guest && ICONS.USER_CHECK ? icon('USER_CHECK', 16, 'shared') : icon(ACTORS[actor], 16, actor),
     h('h2', { class: 'cut medium small', 'data-tip': author }, nameOfWriter(item, author)), authorPlace(author, who),
     author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route));
 }

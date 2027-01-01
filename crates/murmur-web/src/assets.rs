@@ -11,7 +11,7 @@ use hyper::{
 use crate::{
     agents, chat, context, extra, flow, herdr, inbox, inside, machines, map, more, own, plane,
     respond::{Response, bytes, cached},
-    seek, settings, sheets,
+    seek, settings, share, sheets,
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
@@ -36,6 +36,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
     include_str!("../page/inbox.js"),
+    include_str!("../page/share.js"),
     include_str!("../page/history.js"),
     include_str!("../page/names.js"),
     include_str!("../page/who.js"),
@@ -151,6 +152,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &settings::SERVED,
         &viewer::SERVED,
         &viewer::SERVED_STYLE,
+        &share::SERVED,
+        &share::SERVED_STYLE,
     ] {
         all.update(part.as_bytes());
     }
@@ -187,7 +190,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 34] = [
+static LASTING: [(&str, Part); 36] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -203,6 +206,8 @@ static LASTING: [(&str, Part); 34] = [
     ("/settings.js", text!(settings::SERVED)),
     ("/viewer.js", text!(viewer::SERVED)),
     ("/viewer.css", text!(viewer::SERVED_STYLE)),
+    ("/share.js", text!(share::SERVED)),
+    ("/share.css", text!(share::SERVED_STYLE)),
     ("/agents.js", text!(agents::SERVED)),
     ("/context.js", text!(context::SERVED)),
     ("/context.css", text!(context::SERVED_STYLE)),
@@ -278,6 +283,8 @@ fn whole(path: &str) -> Option<Response> {
         "/settings.js" => script(&settings::SERVED),
         "/viewer.js" => script(&viewer::SERVED),
         "/viewer.css" => style(&viewer::SERVED_STYLE),
+        "/share.js" => script(&share::SERVED),
+        "/share.css" => style(&share::SERVED_STYLE),
         "/agents.js" => script(&agents::SERVED),
         "/context.js" => script(&context::SERVED),
         "/context.css" => style(&context::SERVED_STYLE),

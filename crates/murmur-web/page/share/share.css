@@ -1,0 +1,47 @@
+/* Rooms that two people control. Violet is only for this, and never stands alone. */
+
+.shared-line {
+  flex: none; display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; margin-right: var(--pad); padding: 8px 12px;
+  border-radius: var(--r1); background: color-mix(in srgb, var(--shared) 14%, var(--page)); color: var(--shared); font-weight: 580; line-height: 1.35;
+}
+.shared-line > .icon { margin-top: 1px; }
+.shared-line .lines > .line { min-height: 22px; }
+.shared-line .button { min-height: 32px; margin: -5px -4px; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+.shared-tag { display: flex; align-items: center; gap: 5px; align-self: flex-start; margin-bottom: 8px; color: var(--shared); font-size: .8125rem; font-weight: 580; line-height: 1.35; overflow-wrap: anywhere; }
+.shared-card { padding-left: 14px; box-shadow: inset 3px 0 0 var(--shared); border-radius: 0 var(--r1) var(--r1) 0; }
+.shared-decides { margin-top: 10px; color: var(--shared); font-size: .8125rem; font-weight: 580; }
+.shared-options { padding-left: 18px; color: var(--soft); }
+.shared-kept { padding: 12px 14px; border-radius: var(--r1); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+.shared-places { display: flex; flex-direction: column; flex: none; margin-right: var(--pad); }
+.conversations > .shared-places { margin-right: 0; }
+
+.shared-said { display: flex; flex-direction: column; gap: var(--s4); }
+.shared-one { display: flex; flex-direction: column; flex: none; gap: 4px; min-width: 0; max-width: 760px; }
+.shared-one > .said { padding: 10px 14px; }
+.shared-one.by-me > .said { background: color-mix(in srgb, var(--shared) 12%, var(--page)); }
+.messages[data-shared] { display: flex; flex-direction: column; flex: 1; gap: var(--s4); padding-top: 8px; padding-bottom: 16px; }
+.messages[data-shared] > * { flex: none; }
+.fills > .shared-line { margin-bottom: 0; }
+.shared-foot { flex: none; margin: 0 var(--pad) 16px 0; padding: 14px 16px; color: var(--soft); }
+
+.person { padding: 6px 0; }
+.person > .lines { flex: 1 1 220px; }
+.person-acts { column-gap: var(--s5); }
+
+/* Inside the sheet its ring would be cut off. */
+.ask-about > .ask > .offer:focus-within { outline-offset: -2px; }
+/* What can do harm. */
+.grave-about, .calm-about { display: flex; flex-direction: column; gap: 6px; }
+dialog .grave-about { padding: 14px 16px; border-radius: var(--r1); background: color-mix(in srgb, var(--bad) 12%, var(--card)); color: var(--bad); }
+.button.primary.grave:not([aria-disabled]), .button.primary.grave:not([aria-disabled], :active):hover { background: var(--bad); color: var(--page); white-space: normal; text-align: center; }
+.button.primary.grave > .cut { white-space: normal; }
+
+@media (max-width: 599.98px) {
+  .person > .lines { flex-basis: calc(100% - 32px); }
+  .person-acts { padding-left: 28px; }
+  .shared-line .button { min-height: 44px; margin: -11px -4px; }
+  .shared-foot { margin-bottom: 8px; }
+  .fills > .shared-composer { grid-template-columns: minmax(0, 1fr) 44px; }
+  .fills > .shared-composer textarea { grid-column: 1; }
+}

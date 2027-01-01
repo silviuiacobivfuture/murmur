@@ -22,6 +22,7 @@ pub mod people;
 pub mod permits;
 mod phones;
 pub mod router;
+pub mod share;
 pub mod starts;
 pub mod steering;
 pub mod twins;
@@ -58,6 +59,7 @@ pub struct World {
     pub defaults: (Option<Secret>, Option<Secret>),
     pub router: router::Router,
     pub starting: starts::Starting,
+    pub shares: share::Shares,
 }
 
 pub struct Daemon {

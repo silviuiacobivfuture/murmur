@@ -122,7 +122,8 @@ function succeeded(action, reply) {
   noteMine(action);
   if (action.kind === 'page') state.turnedOff = !action.on;
   if (action.sheet && state.overlay === action.sheet) state.overlay = null;
-  let done = `${doneText(action, reply)}${whereDone(action)}`;
+  let done = doneText(action, reply);
+  if (done) done += whereDone(action);
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);
   if (action.kind === 'dialog') dialogAnswered(action);

@@ -27,7 +27,7 @@ const settled = async () => { for (let i = 0; i < 8; i += 1) await later(); };
 const fetch = async (path, { body }) => {
   const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
   const read = body && JSON.parse(body);
-  if (!['status', 'inbox', 'history'].includes(name)) asked.push([name, read]);
+  if (!['status', 'inbox', 'history', 'asks/share'].includes(name)) asked.push([name, read]);
   await later();
   const [status, reply] = (answers[name] || (() => [204]))(read);
   return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };

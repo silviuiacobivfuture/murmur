@@ -13,7 +13,7 @@ function placeOfView(view) {
 
 function waitingIn(name) {
   const view = viewCalled(name);
-  if (view === 'Home') return inboxEntries().length;
+  if (view === 'Home') return inboxEntries().length + (sharedPart('sharedCount') || 0);
   return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length + (uploadingNow() ? 1 : 0) : 0;
 }
 

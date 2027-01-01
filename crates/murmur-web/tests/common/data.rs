@@ -373,6 +373,7 @@ pub fn world() -> World {
         defaults: (None, None),
         router: Default::default(),
         starting: super::starts::Starting::on("station"),
+        shares: Default::default(),
     }
 }
 

@@ -46,6 +46,11 @@ fn the_inbox_groups_chooses_and_keeps_what_was_answered() {
 }
 
 #[test]
+fn a_shared_room_offers_what_its_owner_allows_and_loses_no_text() {
+    run("tests/share.mjs");
+}
+
+#[test]
 fn what_is_pasted_is_shown_and_checked() {
     run("tests/pasted.mjs");
 }

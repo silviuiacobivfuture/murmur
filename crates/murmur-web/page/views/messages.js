@@ -6,7 +6,7 @@ const STEP = 60;
 // Loads more when the start comes near.
 function moreMessages() {
   const list = document.getElementById('messages');
-  if (!list || list.scrollTop > 240) return;
+  if (!list || list.scrollTop > 240 || list.hasAttribute('data-shared')) return;
   if (list.hasAttribute('data-work')) {
     moreWork(list.getAttribute('data-work'));
     return;

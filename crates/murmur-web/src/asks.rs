@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk,
-    SubagentAsk, TaskAsk, UpdateAsk,
+    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk,
+    StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, de::DeserializeOwned};
 
 use crate::{
     WebError,
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 16] = [
+pub(crate) const GROUPS: [&str; 17] = [
     "room",
     "change",
     "task",
@@ -47,7 +47,23 @@ pub(crate) const GROUPS: [&str; 16] = [
     "sounds",
     "find",
     "login",
+    "share",
 ];
+
+/// Access for another person, with the murmur password that was typed for it.
+#[derive(Deserialize)]
+struct Given {
+    #[serde(flatten)]
+    ask: ShareAsk,
+    #[serde(default)]
+    password: Option<Secret>,
+}
+
+impl From<Given> for (Request, Option<Secret>) {
+    fn from(Given { ask, password }: Given) -> Self {
+        (Request::Share(ask), password)
+    }
+}
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
     let mut request = group(parse(body)?);
@@ -128,6 +144,9 @@ pub(crate) async fn handle(
         let checked = owners.check_managing(daemon, &status, paired, is_here);
         checked.await?;
     }
+    if matches!(request, Request::Share(ShareAsk::Give { .. })) {
+        return owners.with_password::<Given>(daemon, body).await;
+    }
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
@@ -143,7 +162,11 @@ pub(crate) async fn handle(
         }
         Request::Login(_) => owners.ask_within(daemon, &request, AFAR).await?,
         // The other machine may need time, for example to test its hotkeys.
-        Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
+        Request::Control(_)
+        | Request::Start(_)
+        | Request::Ssh(_)
+        | Request::Subagents(_)
+        | Request::Share(ShareAsk::Guest { .. }) => {
             owners.ask_within(daemon, &request, AFAR).await?
         }
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
