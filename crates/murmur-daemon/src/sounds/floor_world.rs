@@ -32,6 +32,7 @@ impl Dice {
     }
 }
 
+#[allow(clippy::large_enum_variant)]
 pub(super) enum What {
     Learns(SoundCall),
     Looks,

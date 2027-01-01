@@ -109,7 +109,6 @@ impl State {
 
     /// Everything that screens are told comes by here.
     pub(crate) fn note(&self, activity: &Activity) {
-        if let Activity::Problem(f) = activity {}
         if let Some(call) = calls::of_activity(activity) {
             lock(&self.told).push(call);
             self.wake.notify_one();

@@ -140,8 +140,8 @@ pub(super) async fn check(state: &State) -> Result<String, Failure> {
 pub(super) fn volume(house: &House) -> u8 {
     let kept = house
         .profile()
-        .and_then(|profile| profile.load(super::FILE));
-    kept.ok().flatten().unwrap_or_else(Kept::default).volume
+        .and_then(|profile| profile.load::<Kept>(super::FILE));
+    kept.ok().flatten().unwrap_or_default().volume
 }
 
 pub(super) fn set_volume(house: &House, volume: u8) -> Result<(), DaemonError> {
