@@ -276,7 +276,8 @@ async fn compare_where_kept(
         let used = keeper.as_deref().unwrap_or(hub);
         let result = compare_in(hub, used, password.clone(), must_be_proven).await;
         match result {
-            Err(DaemonError::NoRoom) if own::is_replaced(hub, used) => {}
+            // What was noted in the group of before would end with it.
+            Ok(_) | Err(DaemonError::NoRoom) if own::is_replaced(hub, used) => {}
             result => {
                 let is_humans = own::is_group(used);
                 return result.map(|typed| Typed { is_humans, ..typed });

@@ -112,6 +112,8 @@ async fn an_agent_hears_once_what_plane_refused() {
     b.until("it is loaded", is_refused).await;
     let again = b.turn("s-api").await;
     assert!(!again.contains(NO), "{again}");
+    b.until("Plane is there again", |status| status.plane.is_some())
+        .await;
     // It tries again, and this time it works.
     b.act(agent("api"), finish(&key)).await.unwrap();
     a.until("review", |status| {

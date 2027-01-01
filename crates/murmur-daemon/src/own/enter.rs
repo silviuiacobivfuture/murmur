@@ -124,7 +124,7 @@ pub(super) async fn join(
         let to = (through, (group, name));
         join::log_in(&place.hub, &place.net, to, machine, password).await
     };
-    adopt::change_place(house, enter).await?;
+    adopt::change_place(house, false, enter).await?;
     if let Some(old) = old {
         compared.note(&old);
     }

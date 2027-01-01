@@ -24,8 +24,12 @@ pub fn data(machine: &Machine) -> PathBuf {
     if !machine.as_own {
         return data;
     }
-    let mut places = fs::read_dir(data.join("own")).unwrap();
-    places.next().unwrap().unwrap().path()
+    // It can have stopped on the way to another group. Then there are two places, and
+    // murmur goes on with the newest one that is ready.
+    let places = fs::read_dir(data.join("own")).unwrap();
+    let places = places.map(|place| place.unwrap().path());
+    let ready = places.filter(|place| place.join("session.json").exists());
+    ready.max().unwrap()
 }
 
 pub(super) fn key(machine: &Machine) -> MachineKey {

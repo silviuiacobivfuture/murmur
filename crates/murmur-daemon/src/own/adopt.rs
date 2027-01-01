@@ -258,7 +258,7 @@ async fn go(house: &Arc<House>, hub: &Hub, machine: MachineId) -> Result<(), Dae
         let invited = (invitation, Some(brought));
         join::accept(&place.hub, &place.net, invited, name, Vec::new()).await
     };
-    change_place(house, come).await
+    change_place(house, true, come).await
 }
 
 /// What only this machine knew about the password. It is the same one there.
@@ -296,10 +296,27 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     Ok(())
 }
 
+/// The Human can type the password while this machine is between both groups, and that is
+/// noted in the one of before.
+fn carry_late(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+    let (known, key) = before.with(|active| {
+        let engine = &active.engine;
+        Ok::<_, DaemonError>((proven(engine)?, password::key(engine)?))
+    })?;
+    let Some(known) = known else {
+        return Ok(());
+    };
+    after.with(|active| match proven(&active.engine)? {
+        Some(_) => Ok(()),
+        None => password::keep(&active.engine, &known, key),
+    })
+}
+
 /// Enters another group in a new place, and then leaves the one of before. If it fails,
-/// everything stays.
+/// everything stays. `is_same` is whether both have the same password.
 pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
     house: &Arc<House>,
+    is_same: bool,
     enter: impl FnOnce(Arc<Room>) -> F,
 ) -> Result<(), DaemonError> {
     house.login.load(house)?;
@@ -314,11 +331,40 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
         old
     };
     if let Some(old) = old {
+        if is_same && entered.is_ok() {
+            carry_late(&old.hub, &place.hub)?;
+        }
         // First, because murmur can end while the old one closes.
         house.login.save(house)?;
         house.close_own(&old).await?;
     }
     entered
+}
+
+/// Goes to a new group with the same password, and does something while this machine is
+/// between both.
+#[cfg(test)]
+pub(crate) async fn move_during(
+    house: &Arc<House>,
+    action: impl Future<Output = Result<(), DaemonError>>,
+) -> Result<(), DaemonError> {
+    let before = house.own.group().ok_or(DaemonError::NoRoom)?;
+    let enter = async |place: Arc<Room>| {
+        let enrolment = Enrolment {
+            room: random()?,
+            name: NAME.parse().map_err(|_| EngineError::Internal)?,
+            founder: place.hub.key.id(),
+            introducer: None,
+            storage_key: random()?,
+        };
+        let machine = own_name(house).ok_or(DaemonError::NoRoom)?;
+        join::enter(&place.hub, &place.net, &enrolment, || {
+            place.hub.update(|engine| engine.found(machine, now()))?;
+            carry_over(&before, &place.hub)
+        })?;
+        action.await
+    };
+    change_place(house, true, enter).await
 }
 
 /// Another machine in a room of this Human asks for a place in the group. Whoever took a

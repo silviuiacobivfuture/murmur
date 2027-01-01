@@ -35,6 +35,8 @@ use murmur_proto::{Activity, LoginAsk, LoginReply, PeerOwn, PeerOwnAnswer, Reply
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
 
+#[cfg(test)]
+pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::found_here,
