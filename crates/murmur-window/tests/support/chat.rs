@@ -83,7 +83,7 @@ pub fn chat() -> State {
     waits.state = Some(Delivery::Received);
     let mut late = said(613, None, 3, "Run the full matrix.");
     late.state = Some(Delivery::Expired);
-    let mut taken = said(614, None, 2, "Forget the last one.");
+    let mut taken = said(614, None, 0, "Forget the last one.");
     (taken.state, taken.taken_back) = (Some(Delivery::Expired), true);
     let done = "All 31 codes are in the table now. I added the missing one to the guide too.";
     state.history = vec![

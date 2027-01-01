@@ -144,4 +144,4 @@ settings | This machine
 settings | Remove laptop everywhere
 settings | Choose the rooms of 
 settings | Find my other machines
-settings | To add a machine, install murmur there and run `murmur setup`. It asks for your password.
+settings | To add a machine, install murmur there and run murmur setup. It asks for your password.

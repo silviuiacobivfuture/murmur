@@ -10,6 +10,7 @@ mod edits;
 mod empty;
 mod field;
 mod foot;
+mod marked;
 pub mod marks;
 mod menu;
 mod offer;
@@ -86,9 +87,8 @@ pub fn faint(ui: &mut Ui, text: impl Into<String>) -> Response {
 
 /// Secondary text that may take several lines.
 pub fn details(ui: &mut Ui, text: impl Into<String>) -> Response {
-    let color = Palette::of(ui).faint;
-    let text = RichText::new(text).font(theme::regular(theme::SMALL));
-    ui.add(Label::new(text.color(color)).wrap())
+    let text = marked::marked(ui, &text.into(), theme::SMALL, None);
+    ui.add(Label::new(text).wrap())
 }
 
 /// A short word in a column of its own, before what it is about.
@@ -120,9 +120,8 @@ pub fn labelled_in(ui: &mut Ui, width: f32, name: &str, about: impl FnOnce(&mut 
 
 /// An explanation that may take several lines.
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
-    let color = Palette::of(ui).soft;
-    let text = RichText::new(text).font(theme::regular(theme::BODY));
-    ui.add(Label::new(look::lined(text.color(color))).wrap())
+    let text = marked::marked(ui, &text.into(), theme::BODY, Some(look::LINE));
+    ui.add(Label::new(text).wrap())
 }
 
 pub fn heading(ui: &mut Ui, title: &str) -> Response {

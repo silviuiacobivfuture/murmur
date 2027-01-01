@@ -14,7 +14,9 @@ class Node {
   querySelectorAll() { return []; }
   cloneNode() { return this; }
   remove() {}
-  get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join('\n'); }
+  // A command in a sentence is part of it.
+  get words() { return this.data ?? this.kids.map((kid) => kid.words).join(''); }
+  get text() { return this.data ?? (this.attributes.class === 'note' ? this.words : [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join('\n')); }
 }
 const SHOP = { id: 'p1', key: 'SHOP', name: 'Shop', review: 'r', open: 2 };
 const WEB = { id: 'p2', key: 'WEB', name: 'Website', review: null, open: 1 };

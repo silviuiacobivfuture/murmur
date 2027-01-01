@@ -168,6 +168,22 @@ fn what_is_wrong_with_the_password_is_on_home() {
 }
 
 #[test]
+fn a_machine_that_was_off_asks_for_the_password_from_before() {
+    let mut stage = settings(worried);
+    stage.click("Enter it");
+    stage.settle();
+    shows(
+        &stage,
+        &[
+            "Enter the password from before",
+            "Enter the one from before the change",
+            "Murmur password from before",
+        ],
+    );
+    hides(&stage, &["The window then stays logged in"]);
+}
+
+#[test]
 fn the_human_logs_out_here_or_everywhere() {
     let mut stage = settings(own::calm);
     stage.act("Change the password, or log out", "Log out");

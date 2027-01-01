@@ -89,7 +89,15 @@ impl LogIn {
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
+        let login = app.model.status.as_ref();
+        let login = login.and_then(|status| status.login.as_ref());
+        let is_behind = login.is_some_and(|login| login.is_behind);
         let (title, about) = match self.is_again {
+            _ if is_behind => (
+                "Enter the password from before",
+                "Your password changed on another machine. Enter the one from before the change, \
+                 and this machine takes the new one.",
+            ),
             true => (
                 "Enter your murmur password",
                 "This needs it each time, also when you are logged in.",
@@ -117,7 +125,11 @@ impl LogIn {
         }
         let enter = ui.input(|input| input.key_pressed(Key::Enter));
         self.focused &= !enter;
-        let field = Field::new(("pin", "login"), "Murmur password").secret();
+        let name = match is_behind {
+            true => "Murmur password from before",
+            false => "Murmur password",
+        };
+        let field = Field::new(("pin", "login"), name).secret();
         let field = field.show(ui, &mut self.password);
         focus_once(&mut self.focused, &field);
         if let Some(failure) = &self.failure {

@@ -21,7 +21,12 @@ function icon(name, pixels = 16, tone = 'plain', tip = null) {
 const word = (text, kind = '', tip = null) => h('span', { class: `cut ${kind}`, 'data-tip': tip }, text);
 const faint = (text, tip = null) => word(text, 'faint', tip);
 // An explanation that may take several lines.
-const note = (text) => h('p', { class: 'note' }, text);
+// A command is between two marks. A mark without a partner is a sign like any other.
+const withCode = (text) => {
+  const parts = typeof text === 'string' ? text.split('\x60') : [];
+  return parts.length % 2 ? parts.map((part, place) => (place % 2 ? h('code', null, part) : part)) : text;
+};
+const note = (text) => h('p', { class: 'note' }, withCode(text));
 const heading = (text, tip = null) => h('h2', { class: 'cut heading', 'data-tip': tip }, text);
 
 const line = (...kids) => h('div', { class: 'line' }, ...kids);

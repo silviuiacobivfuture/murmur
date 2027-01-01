@@ -18,7 +18,9 @@ class Node {
   getBoundingClientRect() { return { top: 0 }; }
   querySelectorAll() { return []; }
   cloneNode() { return this; }
-  get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
+  // A command in a sentence is part of it.
+  get words() { return this.data ?? this.kids.map((kid) => kid.words).join(''); }
+  get text() { return this.data ?? (this.attributes.class === 'note' ? this.words : [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' ')); }
 }
 
 const context = vm.createContext({
@@ -113,8 +115,8 @@ const offered = (purpose, query) => {
   return JSON.parse(run(`JSON.stringify(find({ ...finder('${purpose}'), query }))`)).filter(({ router }) => !router).map(({ to }) => to);
 };
 const explains = (text) => {
-  for (const part of ['1. Open a terminal and run `claude`.', '2. Type /murmur in it.', 'It then appears here.',
-    'run `murmur plugin install` on that machine. Then start claude again', 'Copy /murmur']) assert.ok(text.includes(part), `${part} in ${text}`);
+  for (const part of ['1. Open a terminal and run claude.', '2. Type /murmur in it.', 'It then appears here.',
+    'run murmur plugin install on that machine. Then start claude again', 'Copy /murmur']) assert.ok(text.includes(part), `${part} in ${text}`);
 };
 
 // Without agents, both lists say how one joins.

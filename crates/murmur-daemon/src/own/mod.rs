@@ -119,6 +119,27 @@ pub(crate) fn keeper(hub: &Hub) -> Option<Arc<Hub>> {
     (!std::ptr::eq(Arc::as_ptr(&group), hub)).then_some(group)
 }
 
+/// Does something where the password is kept. Two groups can become one meanwhile, and
+/// then it is the other one.
+pub(crate) fn where_kept<T>(
+    hub: &Hub,
+    action: impl Fn(&Hub) -> Result<T, DaemonError>,
+) -> Result<T, DaemonError> {
+    loop {
+        let keeper = keeper(hub);
+        let used = keeper.as_deref().unwrap_or(hub);
+        match action(used) {
+            Err(DaemonError::NoRoom) if is_replaced(hub, used) => {}
+            result => return result,
+        }
+    }
+}
+
+/// Whether the password of a room is kept somewhere else than it was.
+pub(crate) fn is_replaced(hub: &Hub, used: &Hub) -> bool {
+    keeper(hub).is_some_and(|now| !std::ptr::eq(Arc::as_ptr(&now), used))
+}
+
 /// Whether this hub is the group of the Human's machines.
 pub(crate) fn is_group(hub: &Hub) -> bool {
     let house = hub.fleet.house();

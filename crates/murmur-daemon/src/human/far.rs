@@ -284,9 +284,11 @@ async fn prove(
     // Before the answer, since that already tells whoever asks if they were right.
     let counter = password::counter(*knows, area);
     // There is one password for all rooms, and so one counter for it.
-    let keeper = own::keeper(hub).filter(|_| *knows == Knows::Password);
-    let counts = keeper.as_deref().unwrap_or(hub);
-    guard::attempt(counts, counter).map_err(|error| match error {
+    let count = |action: &dyn Fn(&Hub) -> Result<(), DaemonError>| match knows {
+        Knows::Password => own::where_kept(hub, action),
+        Knows::Pin | Knows::PinBefore => action(hub),
+    };
+    count(&|kept| guard::attempt(kept, counter)).map_err(|error| match error {
         DaemonError::Pair(PairError::Throttled { retry_after_secs }) => {
             ProofProblem::Wait(retry_after_secs).into()
         }
@@ -306,7 +308,7 @@ async fn prove(
     if pending.finish(&last).is_err() {
         return Err(wrong(*knows, own_name(hub)).into());
     }
-    guard::keep(counts, counter, &murmur_pair::Attempts::default())?;
+    count(&|kept| guard::keep(kept, counter, &murmur_pair::Attempts::default()))?;
     Ok(Proven(Some(*knows)))
 }
 

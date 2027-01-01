@@ -19,9 +19,7 @@ pub(crate) fn proven(engine: &Engine) -> Result<Option<Vec<u8>>, DaemonError> {
 
 /// The one that counts in a room of this machine.
 pub(crate) fn proven_for(hub: &Hub) -> Result<Option<Vec<u8>>, DaemonError> {
-    let keeper = own::keeper(hub);
-    let hub = keeper.as_deref().unwrap_or(hub);
-    hub.with(|active| proven(&active.engine))
+    own::where_kept(hub, |kept| kept.with(|active| proven(&active.engine)))
 }
 
 /// Only for a password that somebody showed on this machine, or for `None`.
