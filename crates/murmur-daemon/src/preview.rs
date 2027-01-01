@@ -16,8 +16,9 @@ use tokio::{
 
 use crate::{DaemonError, files, hub::Hub, upkeep};
 
-/// The longer side of the copy, in pixels.
-const MAX_COPY: u16 = 960;
+/// The longer side of the copy, in pixels. The viewer shows it large, and even the worst
+/// picture of this size is far below the longest answer on the socket.
+const MAX_COPY: u16 = 2048;
 const QUALITY: u8 = 82;
 /// Bytes of a file that is opened.
 const MAX_FILE: u64 = 32 * 1024 * 1024;
@@ -131,10 +132,10 @@ mod tests {
         let photo = RgbImage::from_pixel(3000, 1500, Rgb([200, 30, 30]));
         for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
             let small = shrink(&stored(&photo.clone().into(), format), 5000).unwrap();
-            assert_eq!((small.width, small.height), (960, 480));
+            assert_eq!((small.width, small.height), (2048, 1024));
             let seen = opened(&small).to_rgb8();
-            assert_eq!(seen.dimensions(), (960, 480));
-            assert!(seen.get_pixel(480, 240).0[0] > 180);
+            assert_eq!(seen.dimensions(), (2048, 1024));
+            assert!(seen.get_pixel(1024, 512).0[0] > 180);
             let tiny = shrink(&stored(&photo.clone().into(), format), 144).unwrap();
             assert_eq!((tiny.width, tiny.height), (144, 72));
         }
