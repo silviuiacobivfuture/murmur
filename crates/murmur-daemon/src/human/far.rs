@@ -19,6 +19,7 @@ use murmur_proto::{
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
 
+pub(crate) use super::unheard::Unheard;
 use super::{Proven, Shown, mark, own_name, password, proven_for, yes};
 use crate::{
     DaemonError, StartError, clients,
@@ -40,12 +41,6 @@ const TOLD: Duration = Duration::from_secs(2);
 
 /// A secret, and which one it is.
 pub(crate) type Typed = (Knows, Secret);
-
-/// Why there is no answer.
-pub(crate) enum Unheard {
-    Away,
-    Other(DaemonError),
-}
 
 impl<E: Into<DaemonError>> From<E> for Unheard {
     fn from(error: E) -> Self {
@@ -382,16 +377,6 @@ async fn carry_out(
         }
     }
     Ok(PeerAnswer::Done)
-}
-
-/// For callers with a name for a machine that is away.
-impl Unheard {
-    pub(crate) fn or_away(self, away: impl Into<DaemonError>) -> DaemonError {
-        match self {
-            Self::Away => away.into(),
-            Self::Other(error) => error,
-        }
-    }
 }
 
 /// Wakes one that ended here.

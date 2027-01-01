@@ -101,6 +101,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
         other_human: None,
         by_murmur: false,
         taken_back: false,
+        by_guest: None,
     }
 }
 

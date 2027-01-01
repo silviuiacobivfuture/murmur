@@ -125,6 +125,7 @@ fn approval(sequence: u64) -> (EntryId, Activity) {
         other_human: None,
         by_murmur: false,
         taken_back: false,
+        by_guest: None,
     };
     (id, Activity::ApprovalNeeded(item))
 }

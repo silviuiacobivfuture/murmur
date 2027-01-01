@@ -109,3 +109,11 @@
 {"reply":"activity","activity":"sound","place":"p","id":4,"sound":"call","quiet":false}
 {"reply":"sounds","sounds":"state","settings":{"on":true,"chosen":{"done":"done","files":null},"quiet":{"from":1320,"to":420},"not_in_front":false,"paused_until":0,"machine":null},"chosen":null,"silence":"quiet_hours","plays":{"machine":"desk","page":"phone","why":"used"},"machines":[{"name":"desk","is_this":true,"online":true,"volume":60,"used":5,"player":"pw-play"}],"last":{"at":5,"kind":"needs","machine":"desk"}}
 {"reply":"machine","warnings":{"limits":{"disk":100,"disk_bytes":50000000000,"heat":true,"memory":50},"now":[{"kind":"too_hot","about":"Processor","since":5,"heat":1010,"limit":1000}]}}
+{"reply":"share","state":{"given":[{"human":"ann","level":"full","machines":["desk"],"until":5,"trusted":["remove_agent"]}],"got":[]}}
+{"reply":"share","answer":"done"}
+{"reply":"share","answer":{"view":{"machine":"desk","level":"view","until":null,"now":5,"agents":[{"name":"api","title":"t","status":"idle","activity":"a","since":5}],"approvals":[],"questions":[],"dialogs":[],"history":[]}}}
+{"reply":"share","answer":{"asks_owner":"remove_agent"}}
+{"reply":"share","answer":{"refused":"no_access"}}
+{"reply":"share","answer":{"refused":"expired"}}
+{"reply":"share","answer":{"refused":"other_machine"}}
+{"reply":"share","answer":{"refused":{"level":"full"}}}

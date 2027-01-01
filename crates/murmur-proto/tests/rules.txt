@@ -149,6 +149,10 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: login passes
 set_web: login passes
+share end: nothing passes
+share give: password passes
+share guest: login refused
+share show: nothing passes
 sounds desk: nothing passes
 sounds here: nothing passes
 sounds played: nothing passes

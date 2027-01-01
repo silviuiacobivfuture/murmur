@@ -19,6 +19,9 @@ const PRIVATE = [
 const otherOf = (machine) => (machine.is_foreign ? machine.human || UNNAMED : null);
 // The same for the author of a message.
 const otherAuthor = (item) => (typeof item.other_human === 'string' ? oneLine(item.other_human, 64) || UNNAMED : null);
+
+// Who wrote what counts as the Human's own: a person with access, or they themselves.
+const ownAuthor = (item) => (typeof item.by_guest === 'string' ? `${oneLine(item.by_guest, 64)}, for you` : 'You');
 // Goes after the name of something that belongs to another Human.
 const ofHuman = (name) => (name ? ` of ${name}` : '');
 // Why nothing on a machine can be changed from here.

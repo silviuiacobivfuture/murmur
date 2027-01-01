@@ -23,15 +23,30 @@ type Human = Option<HumanId>;
 type Between = (Human, Human);
 
 #[derive(Debug, Default)]
-pub(crate) struct Shares(BTreeMap<Between, (Moment, Option<Share>)>);
+pub(crate) struct Shares {
+    given: BTreeMap<Between, (Moment, Option<Share>)>,
+    /// What guests wrote, and who of them.
+    written: BTreeMap<EntryId, Human>,
+}
 
 impl Shares {
     pub(crate) fn learn(&mut self, at: Moment, between: Between, share: Option<&Packed<Share>>) {
-        if self.0.get(&between).is_none_or(|(held, _)| *held < at) {
+        if self.given.get(&between).is_none_or(|(held, _)| *held < at) {
             // Nobody gets more than what this version understands.
             let share = share.and_then(|share| share.read().ok());
-            self.0.insert(between, (at, share));
+            self.given.insert(between, (at, share));
         }
+    }
+
+    /// A machine can say this only of what it wrote itself.
+    pub(crate) fn did(&mut self, said: EntryId, who: Human, entry: Option<EntryId>) {
+        if let Some(entry) = entry.filter(|entry| entry.author == said.author) {
+            self.written.insert(entry, who);
+        }
+    }
+
+    pub(crate) fn forget(&mut self, id: EntryId) {
+        self.written.remove(&id);
     }
 }
 
@@ -45,7 +60,7 @@ impl Engine {
         now: u64,
     ) -> Result<(), EngineError> {
         let own = self.human_of(self.id());
-        let held = self.shares.0.get(&(own, with));
+        let held = self.shares.given.get(&(own, with));
         if share.is_none() && held.is_none_or(|(_, held)| held.is_none()) {
             return Ok(());
         }
@@ -68,10 +83,17 @@ impl Engine {
         Ok(())
     }
 
+    /// The name of the guest who wrote this, if it was one.
+    pub(crate) fn guest_author(&self, id: EntryId) -> Option<String> {
+        let who = self.shares.written.get(&id)?;
+        let name = self.human_name(*who);
+        Some(name.map_or_else(|| "Another person".into(), Into::into))
+    }
+
     /// What this Human gave and did not end. Some may have expired.
     pub fn shares_given(&self) -> Vec<(Human, Share)> {
         let own = self.human_of(self.id());
-        let given = self.shares.0.iter().filter(|((by, _), _)| *by == own);
+        let given = self.shares.given.iter().filter(|((by, _), _)| *by == own);
         given
             .filter_map(|((_, with), (_, share))| Some((*with, share.clone()?)))
             .collect()
@@ -80,7 +102,11 @@ impl Engine {
     /// What this Human got, and from whom.
     pub fn shares_got(&self) -> Vec<(Human, Share)> {
         let own = self.human_of(self.id());
-        let got = self.shares.0.iter().filter(|((_, with), _)| *with == own);
+        let got = self
+            .shares
+            .given
+            .iter()
+            .filter(|((_, with), _)| *with == own);
         got.filter_map(|((by, _), (_, share))| Some((*by, share.clone()?)))
             .collect()
     }
@@ -93,7 +119,7 @@ impl Engine {
             Some(guest) if guest != own && self.members.contains(asker) => guest,
             _ => return Err(ShareRefusal::NoAccess),
         };
-        let held = self.shares.0.get(&(own, guest));
+        let held = self.shares.given.get(&(own, guest));
         let share = held.and_then(|(_, share)| share.as_ref());
         let share = share.ok_or(ShareRefusal::NoAccess)?;
         share.may_look(self.id(), now)?;
@@ -304,21 +330,20 @@ impl Engine {
         self.ask_change(Author::Somebody, change, "", now).map(drop)
     }
 
-    /// After the Human's yes. Nothing happens if the access ended meanwhile. Returns
-    /// whether the daemon has to start the agent.
+    /// After the Human's yes. Refused if the access ended meanwhile. Returns whether the daemon has to start the agent.
     pub fn grant_guest(
         &mut self,
         (agent, who): (&Label, Human),
         wish: GuestWish,
         now: u64,
     ) -> Result<bool, EngineError> {
-        let held = self.shares.0.get(&(self.human_of(self.id()), who));
+        let held = self.shares.given.get(&(self.human_of(self.id()), who));
         let share = held.and_then(|(_, share)| share.as_ref());
         let is_full = |share: &Share| {
             share.level == ShareLevel::Full && share.may_look(self.id(), now).is_ok()
         };
         if !share.is_some_and(is_full) {
-            return Ok(false);
+            return Err(EngineError::NoSuchGuest);
         }
         let agent = agent.clone();
         let act = match wish {

@@ -38,7 +38,10 @@ pub fn sender(message: &Message, item: &Item) -> String {
     match (&message.from, other) {
         (Sender::Agent(name), None) => format!("{name}@{machine}"),
         (Sender::Agent(name), Some(other)) => format!("{name}@{machine} (of {other})"),
-        (Sender::User, None) => format!("Human on {machine}"),
+        (Sender::User, None) => match item.by_guest.as_deref().map(clean) {
+            Some(guest) => format!("{guest}, for you, on {machine}"),
+            None => format!("Human on {machine}"),
+        },
         (Sender::User, Some(other)) => format!("{other} on {machine}"),
     }
 }

@@ -3,8 +3,10 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
+mod delivery;
 mod order;
 
+pub use delivery::Delivery;
 pub use order::Order;
 
 use crate::{
@@ -114,28 +116,6 @@ pub struct Question {
     pub why: String,
     /// Answers to choose from. The Human may always write another one.
     pub options: Vec<String>,
-}
-
-/// Where a message is on its way to the agent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Delivery {
-    /// Waiting on the sender for the other machine.
-    Queued,
-    /// On the other machine, held for the agent's next turn.
-    Received,
-    /// Cleared to wake the agent now.
-    Ready,
-    AwaitingApproval,
-    Delivered,
-    Rejected,
-    Expired,
-}
-
-impl Delivery {
-    pub fn is_final(self) -> bool {
-        matches!(self, Self::Delivered | Self::Rejected | Self::Expired)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

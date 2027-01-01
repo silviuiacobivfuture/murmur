@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use murmur_proto::{
     AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
     DefaultsAsk, Event, Facts, FindAsk, Invitation, LocalAsk, LoginAsk, MessageAsk, OldChange,
-    Packed, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, SoundAsk, SshAsk, StartAsk,
-    SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
+    Packed, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, ShareAsk, SoundAsk, SshAsk,
+    StartAsk, SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -121,6 +121,8 @@ fn what_is_packed_into_entries_keeps_its_json() {
             Event::Context(ContextEvent::Set(entry)) => check(entry),
             Event::Context(ContextEvent::Wished { wish, .. }) => check(wish),
             Event::Context(ContextEvent::Answered { answer, .. }) => check(answer),
+            Event::Shared { share, .. } => share.iter().for_each(check),
+            Event::GuestDid { act, .. } => check(act),
             Event::Task(act) => {
                 check(act);
                 let act: Value = serde_json::from_str(act.as_str()).unwrap();
@@ -156,6 +158,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
     assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
+    assert_eq!(kinds::<ShareAsk>(unknown), asks("share"));
     assert_eq!(kinds::<SoundAsk>(unknown), asks("sounds"));
     assert_eq!(kinds::<ContextAsk>(unknown), asks("context"));
     assert_eq!(kinds::<AppAsk>(unknown), asks("app"));

@@ -66,7 +66,6 @@ pub enum Request {
         /// Only the owner has it, and so only they can invite another Human.
         password: Option<Secret>,
     },
-    /// Makes the open invitation for a Human useless.
     CancelInvitation {
         human: Option<Label>,
     },
@@ -86,7 +85,6 @@ pub enum Request {
     RemoveHuman {
         human: Label,
     },
-    /// Changes the password for future joins.
     ChangePassword {
         password: Secret,
         /// Without it, or a PIN, nothing shows that the Human asks.
@@ -101,7 +99,6 @@ pub enum Request {
         #[serde(default)]
         password: Option<Secret>,
     },
-    /// Replaces or removes a forgotten PIN.
     ResetPin {
         password: Secret,
         new: Option<Secret>,

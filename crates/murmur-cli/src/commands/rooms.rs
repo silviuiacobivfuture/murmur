@@ -1,6 +1,7 @@
 //! `murmur room`: all about a room, and what changes it.
 
 mod level;
+mod share;
 mod show;
 mod work;
 
@@ -97,6 +98,9 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
             none,
         } => level::program(env, &project, command, none).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
+        Room::Share(args) => share::share(env, args).await,
+        Room::People => share::people(env).await,
+        Room::Unshare { person } => share::unshare(env, &person).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename {
             room,

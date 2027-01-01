@@ -268,6 +268,7 @@ impl Engine {
                     self.shares.learn(moment, (giver, *with), share.as_ref());
                 }
             }
+            Event::GuestDid { who, entry, .. } => self.shares.did(id, *who, *entry),
             Event::Altered(altered) => {
                 self.note_altered(id.author, at.millis.min(received), altered);
             }
@@ -279,7 +280,6 @@ impl Engine {
             | Event::MachineOf { .. }
             | Event::PolicySet { .. }
             | Event::AgentNamed { .. }
-            | Event::GuestDid { .. }
             | Event::Order { .. } => {}
         }
     }

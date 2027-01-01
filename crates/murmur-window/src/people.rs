@@ -45,6 +45,14 @@ pub fn author(item: &Item) -> Option<String> {
     })
 }
 
+/// Who wrote what counts as the Human's own: a person with access, or they themselves.
+pub fn own_author(item: &Item) -> String {
+    match item.by_guest.as_deref() {
+        Some(guest) => format!("{}, for you", one_line(guest, 64)),
+        None => "You".into(),
+    }
+}
+
 /// Goes after the name of something that belongs to another Human.
 pub fn of(human: Option<&str>) -> String {
     human.map_or_else(String::new, |name| format!(" of {name}"))

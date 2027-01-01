@@ -1,8 +1,8 @@
 //! A command that somebody typed in a Claude, on its card.
 
 use eframe::egui::Ui;
-use murmur_core::Label;
-use murmur_proto::{Change, ChangeInfo};
+use murmur_core::{Address, Label};
+use murmur_proto::{Change, ChangeInfo, GuestWish};
 
 use super::Facts;
 use crate::{kit, text};
@@ -17,6 +17,13 @@ pub(super) fn facts(machine: &Label, command: &str) -> Facts {
         command: Some(text::clean(command)),
         ..Facts::new("Runs once on", None, machine.to_string())
     }
+}
+
+/// What a guest may not do alone.
+pub(super) fn for_guest(agent: &Address, name: &str, wish: GuestWish) -> Facts {
+    let (after, means) = wish.words();
+    Facts::new(agent.to_string(), None, after)
+        .means(format!("{} asks for it. {means}", text::clean(name)))
 }
 
 /// What the Human must know before that click.

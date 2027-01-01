@@ -59,6 +59,7 @@ impl Engine {
                 let gone = gone.into_iter().map(|id| (id.author, id.sequence));
                 engine.pending.shorten.extend(gone);
                 engine.messages.forget(*id);
+                engine.shares.forget(*id);
                 engine.dialogs.forget(*id);
                 engine.board.forget(*id);
             }

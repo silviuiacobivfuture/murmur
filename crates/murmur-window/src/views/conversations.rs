@@ -224,7 +224,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
             let who = match app.model.names.author(&entry.item, message) {
                 None => format!(
                     "{}: ",
-                    people::author(&entry.item).unwrap_or_else(|| "You".into())
+                    people::author(&entry.item).unwrap_or_else(|| people::own_author(&entry.item))
                 ),
                 Some(author) if matches!(with, Recipient::Agent(here) if *here == author) => {
                     String::new()

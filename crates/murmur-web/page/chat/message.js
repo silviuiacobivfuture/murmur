@@ -29,7 +29,7 @@ function messageView(who, entry) {
     messageQuestion(entry));
 }
 
-const nameOfWriter = (item, author) => (author ? titleOf(author) : otherAuthor(item) || 'You');
+const nameOfWriter = (item, author) => (author ? titleOf(author) : otherAuthor(item) || ownAuthor(item));
 
 // Only where it is not plain already who wrote it, and to whom.
 function messageTitle(who, entry, author, actor) {
@@ -37,7 +37,7 @@ function messageTitle(who, entry, author, actor) {
   const human = otherAuthor(item);
   const route = messageRoute(who, item, message, author);
   if (message.subagent) return h('div', { class: 'line message-title' }, icon('TREE_STRUCTURE', 16, 'agent'), word(`To its subagent ${subagentName(message.subagent)}`, 'small soft'));
-  if (actor === 'human' ? !route : author === who && !route && !human) return null;
+  if (actor === 'human' ? !route && !item.by_guest : author === who && !route && !human) return null;
   return h('div', { class: 'line message-title' }, icon(ACTORS[actor], 16, actor),
     h('h2', { class: 'cut medium small', 'data-tip': author }, nameOfWriter(item, author)), authorPlace(author, who),
     author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route));

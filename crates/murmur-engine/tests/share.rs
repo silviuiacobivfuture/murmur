@@ -188,6 +188,17 @@ fn a_guest_writes_to_an_agent_of_the_owner_through_the_owners_machine() {
         Ok(ShareVerdict::Allowed)
     );
     assert_eq!(done(&a.engine), 1);
+    // Both the owner and the agent see whose words these are, also after a restart.
+    let written = |engine: &Engine| {
+        let all = pages(engine, 100).into_iter();
+        let mut all = all.filter(|item| matches!(item.event, Event::Message(_)));
+        all.next().unwrap()
+    };
+    let item = written(&a.engine);
+    assert!(
+        item.by_guest.is_some() && item.other_human.is_none(),
+        "{item:?}"
+    );
     // Only what is on this machine has a name here.
     assert!(try_it(&mut a.engine, &write("three")).is_err());
     assert_eq!(done(&a.engine), 1);

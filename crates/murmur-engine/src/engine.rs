@@ -335,6 +335,7 @@ impl Engine {
             }),
             by_murmur: false,
             taken_back: self.messages.is_taken_back(id),
+            by_guest: self.guest_author(id),
         })
     }
 

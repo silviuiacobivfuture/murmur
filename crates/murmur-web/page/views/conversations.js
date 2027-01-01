@@ -172,7 +172,7 @@ function conversationPreview(who, last) {
   const author = authorOf(last.item, last.message);
   const { text, attachments, subagent } = last.message;
   const body = (subagent ? 'To a subagent: ' : '') + (oneLine(text, 80) || plural(attachments.length, 'file', 'files'));
-  if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
+  if (!author) return `${otherAuthor(last.item) || ownAuthor(last.item)}: ${body}`;
   return author === who ? body : `${nameIn(author)}: ${body}`;
 }
 

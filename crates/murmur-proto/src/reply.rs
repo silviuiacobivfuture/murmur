@@ -380,6 +380,10 @@ pub struct Item {
     /// The Human took this message back before its agent had it. Its state is `Expired`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub taken_back: bool,
+    /// A person with access to this Human's agents wrote it, by their name. It counts as
+    /// the Human's, who gave them the access.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_guest: Option<String>,
 }
 
 #[cfg(test)]

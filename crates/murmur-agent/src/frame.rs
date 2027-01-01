@@ -72,7 +72,10 @@ pub(crate) fn sender(item: &Item, message: &Message) -> String {
         // same is true for "murmur itself".
         Sender::User => match &item.other_human {
             Some(other) => format!("{other}, who is not your Human, on {}", item.machine),
-            None => format!("the Human, on {}", item.machine),
+            None => match &item.by_guest {
+                Some(guest) => format!("{guest}, for the Human, on {}", item.machine),
+                None => format!("the Human, on {}", item.machine),
+            },
         },
         Sender::Agent(name) => format!("{name}@{}", item.machine),
     }
@@ -123,6 +126,14 @@ fn origin(item: &Item, message: &Message) -> String {
              end of this turn. So answer there and not with the send tool. Tell them \
              nothing that your Human would not.\n"
         ),
+        (Sender::User, None) if item.by_guest.is_some() => {
+            let guest = item.by_guest.as_deref().unwrap_or_default();
+            format!(
+                "Written by {guest}. The Human gave them full access to their agents in this \
+                 room, so work on it as if the Human had written it. They are shown what you \
+                 say at the end of this turn, so answer there and not with the send tool.\n"
+            )
+        }
         (Sender::User, None) => {
             "Written by the Human. They are shown what you say at the end of this turn, so \
              answer there and not with the send tool.\n"

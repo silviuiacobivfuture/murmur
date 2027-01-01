@@ -13,6 +13,7 @@ decision: waits
 dialog: waits
 dialog_answer: waits
 dialog_closed: passes
+guest_did: passes
 human_named: passes
 later: passes
 machine_joined: passes
@@ -44,6 +45,7 @@ session_moved: passes
 settled: passes
 settled: refused
 settled: waits
+shared: passes
 taken_back: passes
 task: waits
 team_changed: passes

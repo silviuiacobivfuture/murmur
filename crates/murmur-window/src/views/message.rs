@@ -205,8 +205,14 @@ fn title(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, message: &Mess
         _ => None,
     };
     if actor == Actor::Human {
-        if let Some(route) = route {
-            ui.with_layout(Layout::top_down(Align::Max), |ui| kit::faint(ui, route));
+        // Own words need no name, but those of a person with access do.
+        let guest = entry.item.by_guest.is_some();
+        let guest = guest.then(|| people::own_author(&entry.item));
+        let words: Vec<_> = guest.into_iter().chain(route).collect();
+        if !words.is_empty() {
+            ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                kit::faint(ui, words.join(", "));
+            });
         }
         return;
     }
@@ -255,7 +261,7 @@ fn quote(app: &App, ui: &mut Ui, answered: EntryId, wish: &mut Option<Wish>) {
         let message = threads::message(item)?;
         let who = match app.model.names.author(item, message) {
             Some(author) => app.model.title(&author),
-            None => people::author(item).unwrap_or_else(|| "You".into()),
+            None => people::author(item).unwrap_or_else(|| people::own_author(item)),
         };
         let words = match text::plain_line(&message.text, 120) {
             words if words.is_empty() => {

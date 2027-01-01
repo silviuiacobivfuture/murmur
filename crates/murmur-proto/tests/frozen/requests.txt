@@ -279,3 +279,9 @@
 {"request":"sounds","ask":"set","change":{"set":"type","news":"stopped","sound":null}}
 {"request":"sounds","ask":"set","change":{"set":"popup","news":"too_hot","on":false}}
 {"request":"sounds","ask":"set","change":{"set":"popups","kind":"machines","on":true}}
+{"request":"share","ask":"show"}
+{"request":"share","ask":"give","with":"ann","level":"view","machines":["desk"],"millis":5,"trusted":["remove_agent"]}
+{"request":"share","ask":"give","with":"ann","level":"answer","machines":[],"millis":null}
+{"request":"share","ask":"end","with":"ann"}
+{"request":"share","ask":"guest","machine":"desk","guest":{"look":{"before":{"millis":5,"counter":1}}}}
+{"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}

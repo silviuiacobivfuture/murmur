@@ -6,7 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
-use super::{CheckWord, Entry, LevelWord, On, Switch, Templates, levels};
+use super::{CheckWord, Entry, LevelWord, On, Share, Switch, Templates, levels, share};
 use crate::CliError;
 
 pub const ROOM: &str = "\
@@ -267,6 +267,13 @@ pub enum Room {
         #[command(flatten)]
         on: On,
     },
+    /// Give another person access to your agents in this room
+    #[command(after_help = share::SHARE)]
+    Share(Share),
+    /// Show who has access to your agents in this room, and whose you have
+    People,
+    /// End the access of a person at once
+    Unshare { person: String },
     /// Until 0.6 each room had one. `murmur password` changes the one for all
     #[command(hide = true)]
     Password {
