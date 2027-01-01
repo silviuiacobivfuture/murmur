@@ -6,7 +6,8 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Danger, HumanInfo, Reply, Request, ShareAsk, ShareInfo, ShareLevel, ShareReply, Status,
+    Danger, GuestAct, GuestDone, HumanInfo, Reply, Request, ShareAsk, ShareInfo, ShareLevel,
+    ShareReply, Status,
 };
 
 const HOUR: u64 = 3_600_000;
@@ -35,6 +36,17 @@ fn sharing(given: Vec<ShareInfo>) -> impl FnMut(&Request) -> Reply + Send + 'sta
             got: Vec::new(),
             views: Vec::new(),
         }),
+        Request::Share(ShareAsk::Done { .. }) => Reply::Share(ShareReply::Done(vec![GuestDone {
+            at: murmur_core::Timestamp {
+                millis: NOW,
+                counter: 0,
+            },
+            machine: label("desk"),
+            act: Some(GuestAct::Write {
+                agent: label("api"),
+                text: "use\nthis".into(),
+            }),
+        }])),
         Request::Share(_) => Reply::Done,
         other => usual(other),
     }
@@ -150,4 +162,13 @@ async fn the_list_says_who_and_until_when_and_ending_it_asks_nothing() {
     );
     let end = Request::Share(ShareAsk::End { with: label("ann") });
     assert_eq!(world.changes(), [end]);
+}
+
+#[tokio::test]
+async fn what_a_person_did_is_listed() {
+    let mut world = World::new();
+    let line = ["room", "people", "ann"];
+    assert_eq!(world.run(&line, sharing(vec![])).await, 0);
+    let shown = world.out.text();
+    assert!(shown.contains("wrote to api: use this"), "{shown}");
 }

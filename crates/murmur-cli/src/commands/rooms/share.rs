@@ -1,16 +1,20 @@
 //! `murmur room share`, `unshare` and `people`: access for another person.
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{Danger, Reply, Request, ShareAsk, ShareInfo, ShareLevel, ShareReply, Status};
+use murmur_proto::{
+    Danger, GuestAct, GuestDone, Reply, Request, ShareAsk, ShareInfo, ShareLevel, ShareReply,
+    Status,
+};
 
 use crate::{
     CliError, Env,
     args::Share,
-    commands::{NO_ROOM, Outcome, finish},
+    commands::{NO_ROOM, Outcome, agents::policy_name, finish},
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
     table::{cell, column, table},
+    text::clean,
 };
 
 const NOBODY: &str = "You gave nobody access to your agents in this room, and nobody gave you any. \
@@ -78,6 +82,57 @@ pub async fn people(env: &mut Env) -> Outcome {
     let text = view(&env.look(), given, got);
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+/// What a guest had done, newest first.
+pub async fn done(env: &mut Env, person: &str) -> Outcome {
+    let by = check_name(Named::Human, person)?;
+    let mut daemon = Daemon::connect(env).await?;
+    let request = Request::Share(ShareAsk::Done { by: by.clone() });
+    let reply = daemon.request(env, &request).await?;
+    let Reply::Share(ShareReply::Done(all)) = &reply else {
+        return Err(CliError::UnexpectedReply);
+    };
+    if env.json {
+        env.print_json(&reply)?;
+        return Ok(exit::OK);
+    }
+    if all.is_empty() {
+        env.print(&format!("{by} did nothing with your agents in this room."))?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let row = |one: &GuestDone| {
+        vec![
+            cell(Tone::Quiet, look.time(one.at.millis)),
+            one.machine.as_str().into(),
+            act_words(one.act.as_ref()).into(),
+        ]
+    };
+    let rows: Vec<_> = all.iter().map(row).collect();
+    let columns = [column("TIME"), column("MACHINE"), column("WHAT").flexible()];
+    env.print(&table(&look, &columns, &rows))?;
+    Ok(exit::OK)
+}
+
+fn act_words(act: Option<&GuestAct>) -> String {
+    let Some(act) = act else {
+        return "something that only a newer murmur knows".into();
+    };
+    match act {
+        GuestAct::Decide { allow: true, .. } => "allowed a message".into(),
+        GuestAct::Decide { allow: false, .. } => "denied a message".into(),
+        GuestAct::Reply { text, .. } => format!("answered a question: {}", clean(text)),
+        GuestAct::Dialog { .. } => "answered what Claude asked".into(),
+        GuestAct::Write { agent, text } => format!("wrote to {agent}: {}", clean(text)),
+        GuestAct::Start { agent, .. } => format!("started {agent}"),
+        GuestAct::Stop { agent } => format!("stopped {agent}"),
+        GuestAct::Rename { agent, name } => format!("renamed {agent} to {name}"),
+        GuestAct::Policy { agent, policy } => {
+            format!("set the policy of {agent} to {}", policy_name(*policy))
+        }
+        GuestAct::Remove { agent } => format!("removed {agent}"),
+    }
 }
 
 /// The named ones, or all of this Human's in the room.
@@ -179,7 +234,7 @@ fn view(look: &Look, given: &[ShareInfo], got: &[ShareInfo]) -> String {
         text.push('\n');
     }
     if !given.is_empty() {
-        text += &look.hint("End it with `murmur room unshare <name>`.");
+        text += &look.hint("`murmur room people <name>` shows what they did. `murmur room unshare <name>` ends it.");
     }
     text
 }

@@ -4,7 +4,10 @@
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_net::NetError;
-use murmur_proto::{HumanId, PeerAnswer, PeerAsked, Reply, Share, ShareAsk, ShareInfo, ShareReply};
+use murmur_proto::{
+    GuestAnswer, GuestDone, HumanId, PeerAnswer, PeerAsked, Reply, Share, ShareAsk, ShareInfo,
+    ShareReply,
+};
 
 use super::far;
 use crate::{
@@ -20,7 +23,7 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             Ok::<_, DaemonError>(Reply::Share(ShareReply::State {
                 given: engine.shares_given().into_iter().map(info).collect(),
                 got: engine.shares_got().into_iter().map(info).collect(),
-                views: lock(&hub.borrowed).values().cloned().collect(),
+                views: lock(&hub.borrowed).views.values().cloned().collect(),
             }))
         })?,
         ShareAsk::Give {
@@ -50,6 +53,23 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             })?;
             Reply::Done
         }
+        ShareAsk::Done { by } => hub.with(|active| {
+            let engine = &active.engine;
+            let human = person(engine, &by)?;
+            let names = engine.machines();
+            let name = |id| {
+                names
+                    .iter()
+                    .find(|(one, _)| *one == id)
+                    .map(|(_, name)| name.clone())
+            };
+            let all = engine.done_by_guest(human).into_iter();
+            let all = all.filter_map(|(at, machine, act)| {
+                let machine = name(machine)?;
+                Some(GuestDone { at, machine, act })
+            });
+            Ok::<_, DaemonError>(Reply::Share(ShareReply::Done(all.collect())))
+        })?,
         ShareAsk::Guest {
             machine,
             guest: ask,
@@ -62,7 +82,12 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             })?;
             let answer = far::ask(hub, there, &PeerAsked::Guest(ask), None).await;
             match answer.map_err(|error| error.or_away(NetError::Unreachable))? {
-                PeerAnswer::Guest(answer) => Reply::Share(ShareReply::Answer(answer)),
+                PeerAnswer::Guest(answer) => {
+                    if let GuestAnswer::View(view) = &answer {
+                        lock(&hub.borrowed).note_files(view);
+                    }
+                    Reply::Share(ShareReply::Answer(answer))
+                }
                 _ => return Err(NetError::Incompatible.into()),
             }
         }

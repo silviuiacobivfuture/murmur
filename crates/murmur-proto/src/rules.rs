@@ -321,8 +321,8 @@ impl ContextAsk {
 impl ShareAsk {
     fn rule(&self) -> Rule {
         match self {
-            // It says no more than who works here, which agents know too.
-            Self::Show => OPEN,
+            // Reading, as in `Request::History`: also what others share with this Human.
+            Self::Show | Self::Done { .. } => OPEN,
             Self::Give { .. } => rule(Needs::Password),
             // Like a no, which is always possible.
             Self::End { .. } => OPEN,

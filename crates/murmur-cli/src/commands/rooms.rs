@@ -99,7 +99,10 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         } => level::program(env, &project, command, none).await,
         Room::Others { what, asker } => work::others(env, what, &asker).await,
         Room::Share(args) => share::share(env, args).await,
-        Room::People => share::people(env).await,
+        Room::People { person: None } => share::people(env).await,
+        Room::People {
+            person: Some(person),
+        } => share::done(env, &person).await,
         Room::Unshare { person } => share::unshare(env, &person).await,
         Room::Template { command } => templates::run(env, command).await,
         Room::Rename {

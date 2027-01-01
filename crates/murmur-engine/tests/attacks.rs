@@ -94,8 +94,18 @@ fn a_guest_cannot_hand_the_owners_task_to_themselves() {
     a.engine.receive_from(Some(beta), entries, 1_000).unwrap();
     assert_eq!(a.engine.state(to_one), Some(Delivery::AwaitingApproval));
     // Naming a file does not show whether this machine has it, nor get it.
-    assert!(!a.engine.may_fetch(&[7; 32], beta));
-    assert!(a.engine.may_fetch(&[7; 32], key(3).id()));
+    assert!(!a.engine.may_fetch(&[7; 32], beta, 0));
+    assert!(a.engine.may_fetch(&[7; 32], key(3).id(), 0));
+    // Nor with full access to the agents here: only files of the owner's messages count.
+    let full = murmur_proto::Share {
+        level: murmur_proto::ShareLevel::Full,
+        machines: [alpha].into(),
+        until: None,
+        trusted: [].into(),
+    };
+    a.engine.share(Some(bo()), Some(full), 1_000).unwrap();
+    assert!(a.engine.guest_share(beta, 1_000).is_ok());
+    assert!(!a.engine.may_fetch(&[7; 32], beta, 1_000));
 }
 
 #[test]

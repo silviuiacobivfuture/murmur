@@ -401,6 +401,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur main` | Shows which machine serves the page, and asks to move that |
 | `murmur net` | Shows the networks that you trust, and the one that the room is on |
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
+| `murmur room share` | Gives a person access to your agents in a room. `murmur room unshare` ends it |
 | `murmur humans` | Shows the people in the room. It also changes your name or removes a person |
 | `murmur web` | Pairs a phone, and shows why it cannot connect |
 | `murmur login` | Logs you in, in this terminal. `murmur logout` ends it |

@@ -149,6 +149,7 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: login passes
 set_web: login passes
+share done: nothing passes
 share end: nothing passes
 share give: password passes
 share guest: login refused

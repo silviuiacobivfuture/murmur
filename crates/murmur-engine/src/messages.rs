@@ -231,6 +231,10 @@ impl Messages {
             .retain(|id| tracked.contains_key(id) || !is_gone(*id));
     }
 
+    pub(crate) fn is_from_agent(&self, id: EntryId) -> bool {
+        self.tracked.get(&id).is_some_and(|one| !one.from_user)
+    }
+
     pub(crate) fn is_known(&self, id: EntryId) -> bool {
         self.tracked.contains_key(&id)
     }

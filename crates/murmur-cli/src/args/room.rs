@@ -271,7 +271,10 @@ pub enum Room {
     #[command(after_help = share::SHARE)]
     Share(Share),
     /// Show who has access to your agents in this room, and whose you have
-    People,
+    People {
+        /// Show what this person had your agents do
+        person: Option<String>,
+    },
     /// End the access of a person at once
     Unshare { person: String },
     /// Until 0.6 each room had one. `murmur password` changes the one for all

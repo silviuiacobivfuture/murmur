@@ -143,6 +143,8 @@ pub enum ShareAsk {
     },
     /// Ends it at once. That is always possible.
     End { with: Label },
+    /// What a guest had done, newest first. `ShareReply::Done`.
+    Done { by: Label },
     /// As a guest, on a machine of somebody else. `ShareReply::Answer`.
     Guest { machine: Label, guest: GuestAsk },
 }
@@ -158,6 +160,16 @@ pub enum ShareReply {
         views: Vec<SharedView>,
     },
     Answer(GuestAnswer),
+    Done(Vec<GuestDone>),
+}
+
+/// Something that a machine of this Human did for a guest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestDone {
+    pub at: Timestamp,
+    pub machine: Label,
+    /// `None` if only a later version knows it.
+    pub act: Option<GuestAct>,
 }
 
 /// A machine of another person, as a guest sees it.
