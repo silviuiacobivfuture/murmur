@@ -1,24 +1,19 @@
-murmur 0.7.0
+murmur 0.7.1
 
 New
 
-- One password for you, on all your machines and in all your rooms. Log in once after each start of the computer: murmur login
-- Tasks with Plane on the screens: what needs you, what waits and why, goals, checks and the proof for each point. You choose how strict each project is, or turn all of it off: murmur tasks
-- Everything about each of your machines, from any other one and from the phone: load, heat, what fills the disk, settings, agents and a terminal: murmur ssh
-- Sounds for messages and requests. Only one machine plays each of them: murmur sounds
-- A live map of rooms, machines and agents. Drag an agent into another room.
-- Almost everything that the terminal can do is in the window and on the page too.
+- Paste a picture into a message, such as a copied part of the screen, in the window and on the page. A very long text becomes a file, and one press puts it back in the message.
+- Each file of a message that you write has a card with its picture, name, kind and size. Press it to see it large. If it cannot be sent, the card says why.
+- Each type of notification has its own switch for the pop-up and its own sound. See them all: murmur notifications
 
 Better
 
-- One press of the shortcut opens the window on GNOME and older Pop!_OS, also from another workspace.
-- Copy and paste during a Moonlight stream: use Super+Alt+Shift with C and V, and turn on "Capture system keyboard shortcuts" in Moonlight.
-- The page on the phone says what is missing before it fails.
+- The settings have six tabs, and a field that finds a setting by a word.
+- Messages about a hot machine are clear now: which part, how hot, its limit, and what to do. One hot processor gives one message.
+- If you press the shortcut twice because the window opens slowly, the window stays open.
 
 Update
 
 Run on one machine: murmur update --everywhere
-The password of your room is now your murmur password. What changes for you: murmur docs login
-A script that changes something in murmur needs --password-stdin now.
 Machines with different versions do not work together. Messages wait, and arrive after the update.
-To let your other machines change settings, run once: murmur machines allow on --on-all
+If you come from a version before 0.7.0: the password of your room is now your murmur password. Read: murmur docs login

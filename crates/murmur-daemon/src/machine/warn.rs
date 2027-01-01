@@ -2,14 +2,14 @@
 //! memory is short. It says so again only after it was better in between.
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
     sync::{Mutex, OnceLock},
 };
 
 use murmur_core::{Label, MachineId};
 use murmur_machine::Reading;
-use murmur_proto::{Disk, Heat, MachineReply, Warning, WarningKind, WarningLimits};
+use murmur_proto::{Disk, Heat, MachineReply, Warning, WarningKind, WarningLimits, hot_part};
 use serde::{Deserialize, Serialize};
 use tokio::task::block_in_place;
 
@@ -91,8 +91,13 @@ impl State {
         let before = kept.now.clone();
         let mut bad = lock(&self.bad);
         let mut seen = Vec::new();
-        for (kind, about, state) in states(reading, &kept.limits) {
-            let key = (kind, about);
+        let mut heats = HashMap::new();
+        for found in states(reading, &kept.limits) {
+            let (kind, state) = (found.kind, found.level);
+            let key = (kind, found.about);
+            if let Some(heat) = found.heat {
+                heats.insert(key.clone(), heat);
+            }
             let is_known = before
                 .iter()
                 .any(|one| (one.kind, &one.about) == (kind, &key.1));
@@ -122,10 +127,16 @@ impl State {
         let new: Vec<_> = seen
             .into_iter()
             .filter(is_new)
-            .map(|(kind, about)| Warning {
-                kind,
-                about,
-                since: at,
+            .map(|key| {
+                let heat = heats.get(&key).copied();
+                let (kind, about) = key;
+                Warning {
+                    kind,
+                    about,
+                    since: at,
+                    heat: heat.map(|(now, _)| now),
+                    limit: heat.map(|(_, limit)| limit),
+                }
             })
             .collect();
         kept.now.extend(new.iter().cloned());
@@ -166,7 +177,28 @@ fn share(part: u64, all: u64) -> u16 {
     u16::try_from(part.saturating_mul(1000) / all.max(1)).unwrap_or(1000)
 }
 
-fn states(reading: &Seen<'_>, limits: &WarningLimits) -> Vec<(WarningKind, String, Level)> {
+/// How one thing is now.
+struct Found {
+    kind: WarningKind,
+    about: String,
+    level: Level,
+    /// Now, and the limit.
+    heat: Option<(i32, i32)>,
+}
+
+impl Found {
+    fn new(kind: WarningKind, about: String, level: Level) -> Self {
+        let heat = None;
+        Self {
+            kind,
+            about,
+            level,
+            heat,
+        }
+    }
+}
+
+fn states(reading: &Seen<'_>, limits: &WarningLimits) -> Vec<Found> {
     let mut found = Vec::new();
     let is_large = |disk: &&Disk| !disk.removable && disk.total >= SMALLEST_DISK;
     for disk in reading
@@ -180,27 +212,33 @@ fn states(reading: &Seen<'_>, limits: &WarningLimits) -> Vec<(WarningKind, Strin
         let is_good = free >= limits.disk.saturating_add(BETTER_DISK)
             || disk.available >= limits.disk_bytes.saturating_add(limits.disk_bytes / 5);
         let state = level(is_bad, is_good);
-        found.push((WarningKind::DiskFull, disk.place.clone(), state));
+        found.push(Found::new(WarningKind::DiskFull, disk.place.clone(), state));
     }
-    // Several sensors can have one name, and the worst of them counts.
-    let mut hot: HashMap<&str, Level> = HashMap::new();
+    // A part can have many sensors, such as one for each core. The worst of them counts.
+    let mut hot: BTreeMap<&str, (Level, i32, i32)> = BTreeMap::new();
     for heat in reading.heat.iter().filter(|_| limits.heat) {
         let limit = heat.high.into_iter().chain(heat.critical).min();
         let Some(limit) = limit else { continue };
         let state = level(heat.now >= limit, heat.now < limit - BETTER_HEAT);
-        let worst = hot.entry(&heat.name).or_insert(state);
-        if state == Level::Bad || *worst == Level::Good {
-            *worst = state;
+        let worst = hot
+            .entry(hot_part(&heat.name))
+            .or_insert((state, heat.now, limit));
+        if heat.now - limit > worst.1 - worst.2 {
+            *worst = (state, heat.now, limit);
         }
     }
-    let hot = hot.into_iter();
-    found.extend(hot.map(|(name, state)| (WarningKind::TooHot, name.to_owned(), state)));
+    found.extend(hot.into_iter().map(|(part, (level, heat, limit))| Found {
+        kind: WarningKind::TooHot,
+        about: part.to_owned(),
+        level,
+        heat: Some((heat, limit)),
+    }));
     let (available, total) = reading.memory;
     if limits.memory > 0 && total > 0 {
         let free = share(available, total);
         let is_good = free >= limits.memory.saturating_add(BETTER_MEMORY);
         let state = level(free < limits.memory, is_good);
-        found.push((WarningKind::MemoryShort, String::new(), state));
+        found.push(Found::new(WarningKind::MemoryShort, String::new(), state));
     }
     found
 }
@@ -259,85 +297,4 @@ fn new_of(hub: &Hub, warnings: &[Warning], name: Option<&Label>) -> Vec<Warning>
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod tests {
-    use murmur_proto::{DiskKind, Known, Missing};
-
-    use super::*;
-
-    const GB: u64 = 1_000_000_000;
-
-    fn kinds(state: &State, (free, heat, memory): (u64, i32, u64)) -> Vec<WarningKind> {
-        let disk = Disk {
-            place: "/".into(),
-            device: String::new(),
-            file_system: "ext4".into(),
-            kind: DiskKind::Unknown,
-            removable: false,
-            total: 1000 * GB,
-            used: (1000 - free) * GB,
-            available: free * GB,
-            purgeable: Known::Missing(Missing::NotOnThisSystem),
-        };
-        let heat = Heat {
-            name: "CPU".into(),
-            now: heat,
-            high: Some(900),
-            critical: Some(1000),
-        };
-        let seen = Seen {
-            disks: &[disk],
-            heat: &[heat],
-            memory: (memory * GB, 100 * GB),
-        };
-        let (new, _) = state.look(&seen, 1);
-        new.into_iter().map(|warning| warning.kind).collect()
-    }
-
-    #[test]
-    fn a_full_disk_is_told_once_until_it_was_better() {
-        let state = State::default();
-        // Less than a tenth, but still much.
-        assert!(kinds(&state, (80, 400, 50)).is_empty());
-        assert_eq!(kinds(&state, (40, 400, 50)), [WarningKind::DiskFull]);
-        assert!(kinds(&state, (40, 400, 50)).is_empty());
-        // A little better, and worse again.
-        assert!(kinds(&state, (55, 400, 50)).is_empty());
-        assert_eq!(state.now().len(), 1);
-        assert!(kinds(&state, (40, 400, 50)).is_empty());
-        assert!(kinds(&state, (70, 400, 50)).is_empty());
-        assert!(state.now().is_empty());
-        assert_eq!(kinds(&state, (40, 400, 50)), [WarningKind::DiskFull]);
-    }
-
-    #[test]
-    fn heat_and_memory_count_only_if_they_stay() {
-        let state = State::default();
-        let bad = (500, 950, 2);
-        assert!(kinds(&state, bad).is_empty());
-        assert!(kinds(&state, bad).is_empty());
-        assert!(kinds(&state, (500, 400, 50)).is_empty());
-        assert!(kinds(&state, bad).is_empty());
-        assert!(kinds(&state, bad).is_empty());
-        let both = [WarningKind::TooHot, WarningKind::MemoryShort];
-        assert_eq!(kinds(&state, bad), both);
-        assert!(kinds(&state, bad).is_empty());
-    }
-
-    #[test]
-    fn what_is_off_does_not_warn_and_a_restart_does_not_warn_again() {
-        let folder = tempfile::tempdir().unwrap();
-        let state = State::default();
-        state.load(folder.path());
-        assert_eq!(kinds(&state, (40, 400, 50)), [WarningKind::DiskFull]);
-        let again = State::default();
-        again.load(folder.path());
-        assert!(kinds(&again, (40, 400, 50)).is_empty());
-        let limits = WarningLimits {
-            disk: 0,
-            ..WarningLimits::default()
-        };
-        again.set(limits).unwrap();
-        assert!(again.now().is_empty());
-        assert!(kinds(&again, (1, 400, 50)).is_empty());
-    }
-}
+mod tests;

@@ -3,7 +3,7 @@
 use murmur_core::MachineId;
 use serde::{Deserialize, Serialize};
 
-use super::{LastSound, SoundKind, SoundMachine, SoundWhy};
+use super::{LastSound, NewsKind, SoundKind, SoundMachine, SoundWhy};
 
 /// How good a place is for the next sound. The lowest is the best. Two machines compare
 /// the same two values, so they always agree.
@@ -22,6 +22,9 @@ pub struct SoundCall {
     /// The same on every machine that hears of it.
     pub key: u64,
     pub kind: SoundKind,
+    /// Its exact type. Without it, its group counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub news: Option<NewsKind>,
     /// It is from a time when this machine was off or asleep.
     #[serde(default)]
     pub late: bool,

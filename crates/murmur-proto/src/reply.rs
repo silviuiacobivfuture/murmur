@@ -8,11 +8,12 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
     Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, Past, PasteInfo, Pasted,
-    Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, Reason, Release,
-    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SoundReply, SshAccess,
-    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
-    Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
+    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
+    PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
+    Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
+    SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList,
+    TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage,
+    room::is_false,
 };
 
 mod activity;
@@ -209,6 +210,9 @@ pub struct Status {
     /// How this machine's desktop notifies the Human.
     #[serde(default)]
     pub popups: Popups,
+    /// Types that show no pop-up, on all machines of the Human.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<NewsKind>,
     /// Experimental: see `Request::SetFastSending`.
     #[serde(default)]
     pub fast_sending: bool,

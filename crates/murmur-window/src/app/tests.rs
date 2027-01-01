@@ -6,6 +6,7 @@ fn options(folder: &std::path::Path) -> Options {
         preferences: None,
         downloads: folder.into(),
         hotkeys: Vec::new(),
+        copied: || crate::Copied::Nothing,
         key: Default::default(),
     }
 }

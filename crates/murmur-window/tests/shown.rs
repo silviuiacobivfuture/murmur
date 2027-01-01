@@ -84,8 +84,18 @@ fn the_window_shows_all_of_the_list() {
             _ => stage(),
         };
         open(&mut stage, screen);
-        let absent = texts.into_iter().filter(|text| !stage.shows(text));
-        missing.extend(absent.map(|text| format!("{screen} | {text}")));
+        let mut absent: Vec<_> = texts
+            .into_iter()
+            .filter(|text| !stage.shows(text))
+            .collect();
+        // The settings show one tab at a time.
+        if screen == "settings" {
+            for tab in ["Notifications", "Access", "Agents", "Tasks", "Advanced"] {
+                stage.setting(tab);
+                absent.retain(|text| !stage.shows(text));
+            }
+        }
+        missing.extend(absent.iter().map(|text| format!("{screen} | {text}")));
     }
     assert!(missing.is_empty(), "{missing:#?}");
 }

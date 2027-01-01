@@ -1,0 +1,62 @@
+// What is in the settings. A tab is an id, an icon, a title and its parts. A part is an
+// id, a title, one line that says what it is for, what makes its contents, and what the
+// search finds in it: titles as they are on the screen, each with more words for it.
+//
+// Links lead to a part by its id (`openSettings`), so an id stays as it is.
+
+const tabsOfSettings = () => {
+  const { status } = state;
+  const own = thisMachine();
+  const { NEWS = [] } = soundScript.made || {};
+  const version = () => [
+    setting('Start murmur at login', 'You set it on the page of this machine, with the rest of its settings.', button('Open', () => openMachine(own), { id: 'at-login', 'aria-label': 'Open: Start murmur at login' })),
+    line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines'))),
+  ];
+  const textForAll = () => setting('How your agents work', 'All of your agents read it, in all of your rooms.', button('Open the text', () => openText('global')));
+  return [
+    ['general', 'GEAR', 'General', [
+      ['guide', 'First steps', 'What is done, and what is left until your room works.', () => lateView(lazy, 'guideSettings'), [[GUIDE, 'guide list begin help']]],
+      ['page', 'This page', 'For this browser only.', () => [pageSettings(), letterSettings()], [
+        ['Theme', 'dark light system colours'], ['Layout', 'herdr side by side'], ['Save files to', 'download folder'], ['Keys of one letter', 'keyboard shortcuts speak'],
+      ]],
+      ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
+    ]],
+    ['notifications', 'BELL_RINGING', 'Notifications', [
+      ['popups', 'Pop-ups', 'How murmur tells you that an agent needs you.', () => popupSettings(status.popups), [['Pop-ups', 'notifications simple buttons allow deny off']]],
+      ['news', 'What murmur tells you', 'On all your machines. What you turn off here stays in murmur.', () => lateView(soundScript, 'newsSettings'), NEWS.map(([, , title, about]) => [title, `${about} notification alert`])],
+      ['sounds', 'Sounds', 'They count on all your machines. Each machine has its own volume.', () => lateView(soundScript, 'soundSettings'), [
+        ['Pause sounds', 'mute silence'], ['Machine that plays', 'speaker'], ['Volume', 'loud quiet speaker'],
+      ]],
+      ['quiet', 'When it is quiet', 'When murmur plays no sound.', () => lateView(soundScript, 'quietSettings'), [['Quiet hours', 'night silence sleep'], ['No sound while I look at murmur', 'front silence']]],
+    ]],
+    ['access', 'LOCK', 'Access', [
+      ['password', 'Password and machines', 'One password for all your rooms and machines. A room can have a PIN besides.', () => lateView(ownScript, 'settings'), [
+        ['Password', 'change forgot log in login security'], ['Your machines', 'remove rooms find add computer'],
+      ]],
+      ['web', 'Web page', `For ${own}. Check on your agents from a phone in the same tailnet.`, () => lateView(sheets, 'mobileSettings', status), [['Pair a phone', 'mobile code device'], ['Paired devices', 'phone remove']]],
+    ]],
+    ['agents', 'ROBOT', 'Agents', [
+      ['texts', 'Text for all agents', 'What each of your agents has to know.', textForAll, [['How your agents work', 'instructions prompt rules']]],
+      ['router', 'Messages without an address', `For ${own}: murmur finds the room and agent for your words.`, () => lateView(lazy, 'routeSettings'), [['Always show me who gets a message first', 'route send ask']]],
+      ['defaults', 'Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings, [['Default PIN', 'security room']]],
+    ]],
+    ['tasks', 'CHECK_SQUARE', 'Tasks', [
+      ['plane', 'Tasks and Plane', 'For all of your rooms: what your agents work on, in a list that you see too.', planeSettings, [['Plane', 'connect project checks']]],
+    ]],
+    ['advanced', 'TREE_STRUCTURE', 'Advanced', [
+      ['sending', 'Faster sending', `For ${own}, if it has a poor connection.`, () => sendingSettings(status.fast_sending), [['Faster sending on poor connections', 'speed slow network standard']]],
+    ]],
+  ];
+};
+
+// What has every typed word, and first what begins with them or has them in its title.
+function findSettings(tabs, query) {
+  const typed = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (...texts) => typed.every((one) => texts.join(' ').toLowerCase().includes(one));
+  const all = tabs.flatMap(([, glyph, tab, parts]) => parts.flatMap(([part, title, about, , inside]) => [
+    { part, glyph, tab, title, where: tab, words: about },
+    ...inside.filter(([name]) => name !== title).map(([name, words]) => ({ part, glyph, tab, title: name, setting: name, where: `${tab}, ${title}`, words: `${words} ${title}` })),
+  ]));
+  const rank = ({ title }) => (title.toLowerCase().startsWith(typed.join(' ')) ? 0 : has(title) ? 1 : 2);
+  return all.filter((one) => has(one.title, one.words, one.where)).sort((a, b) => rank(a) - rank(b));
+}

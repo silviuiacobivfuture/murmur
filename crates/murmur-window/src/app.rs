@@ -13,6 +13,7 @@ use crate::{
     chrome::Chrome,
     control, drafts,
     dropping::{self, Drag, Pointer},
+    given::Given,
     herdr::Herdr,
     inbox::Inbox,
     keys,
@@ -86,6 +87,7 @@ pub struct App {
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
+    pub(crate) given: Given,
     pub(crate) moving: Moving,
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
@@ -111,6 +113,11 @@ impl App {
         let router = kept.map(Router::load).unwrap_or_default();
         let texts = kept.map(Texts::take).unwrap_or_default();
         let room = place.room.clone();
+        let given = Given::new(kept);
+        let drafts = elsewhere.values().chain([&talk]);
+        let drafts = drafts.flat_map(|talk| talk.drafts.values());
+        let drafts = drafts.chain([&router.draft]);
+        given.clean(drafts.flat_map(|draft| draft.files.clone()).collect());
         Ok(Self {
             link: Link::start(&options, room.clone(), ctx.clone())?,
             room,
@@ -150,6 +157,7 @@ impl App {
             texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
+            given,
             moving: Moving::default(),
             typing: false,
             asked: keys::Asked::default(),

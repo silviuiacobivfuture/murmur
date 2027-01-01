@@ -13,6 +13,7 @@ use crate::short::without_comments;
 const SCRIPT: &str = concat!(
     include_str!("../page/sounds/presence.js"),
     include_str!("../page/sounds/player.js"),
+    include_str!("../page/sounds/news.js"),
     include_str!("../page/sounds/settings.js"),
     include_str!("../page/sounds/start.js"),
 );
@@ -37,7 +38,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 16_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 20_000, "{} bytes", SERVED.len());
         let sounds: usize = ALL.iter().map(|(_, wav)| wav.len()).sum();
         assert!(sounds < 150_000, "{sounds} bytes");
     }

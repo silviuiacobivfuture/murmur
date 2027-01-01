@@ -144,3 +144,17 @@ a.button { text-decoration: none; }
 .tree .row { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; min-height: 56px; }
 .tree .row > .icon { margin-top: 2px; }
 code { font: .875rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+/* The settings: what a type of notification has is in two columns. */
+.head > .setting-search { flex: 0 1 320px; }
+.setting-search > .field { flex: 1; }
+.setting-found { min-height: 52px; }
+.news-group { display: flex; flex-direction: column; gap: var(--s3); padding-bottom: var(--s4); }
+.news-head { min-height: 36px; column-gap: var(--s5); }
+.news-head h3 { font-size: 1rem; font-weight: 630; }
+.news-ends { flex: none; display: grid; grid-template-columns: 96px 104px; align-items: center; }
+.news-ends > .menu-button { grid-column: 2; justify-self: end; }
+@media (max-width: 599.98px) {
+  .news-ends { display: flex; flex: 1 0 100%; justify-content: space-between; margin-top: -10px; }
+  .news-ends > .menu-button { margin-left: auto; }
+}

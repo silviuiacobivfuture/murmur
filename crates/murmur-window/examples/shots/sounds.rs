@@ -33,7 +33,7 @@ pub fn all(shots: &Shots) {
             }
             let mut stage = open(Some(state), (width, 1_500.0));
             stage.window.ctx.set_theme(theme);
-            stage.view("Settings");
+            stage.setting("Notifications");
             stage.wait_for("On all your machines");
             stage.window.get_by_label("Sounds").scroll_to_me();
             stage.settle();

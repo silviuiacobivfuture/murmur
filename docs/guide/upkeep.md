@@ -140,6 +140,10 @@ A machine warns you when:
 - a part is as hot as its maker allows, for 3 minutes
 - less than 5% of the memory is free, for 3 minutes
 
+The notice says which part is hot, how hot it was, and what its limit is. For example: "the processor of
+laptop is too hot: 101 °C (limit 100 °C)". Close programs that work hard, and keep the air openings
+of the machine free.
+
 You get one notice for each case. The next one comes only after it was better in between. Each
 machine has its own limits.
 

@@ -355,6 +355,8 @@ fn warnings(gauges: &Gauges, name: &str) -> MachineReply {
         kind,
         about: about.into(),
         since,
+        heat: (kind == WarningKind::TooHot).then_some(1010),
+        limit: (kind == WarningKind::TooHot).then_some(1000),
     };
     MachineReply::Warnings {
         limits: gauges.limits.clone(),

@@ -67,7 +67,7 @@ the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other
 | **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
 | **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
-| **Settings** | What counts for this window, page or computer |
+| **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
 - **Set up your room** is on Home until your room works. It shows what is done, what is next, and
   one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
@@ -260,8 +260,8 @@ to the button, and Enter presses it.
 Tab goes to each control, and the control in use has a frame around it. If a control needs an
 explanation, you see it when the control has the frame, and also under the pointer.
 
-You can turn single letters off, for example if you use speech input. Open Settings, "Rarely
-needed". The keys with Ctrl and Alt still work.
+You can turn single letters off, for example if you use speech input. Open Settings,
+"General". The keys with Ctrl and Alt still work.
 
 In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not use them.
 
@@ -380,10 +380,29 @@ murmur web enable
 and approve messages. The settings show through which machine a phone was let in. If you remove that
 machine, you must pair the phone again. If the page does not open, see `murmur docs trouble`.
 
+## Settings
+
+The settings have six tabs:
+
+| Tab | What is in it |
+|---|---|
+| **General** | The list of the first steps, this window, and the version |
+| **Notifications** | Pop-ups, what murmur tells you, sounds and quiet hours |
+| **Access** | Your password, your machines, and the web page for a phone |
+| **Agents** | The text for all agents, messages without an address, and defaults for new rooms |
+| **Tasks** | How much murmur checks, and Plane |
+| **Advanced** | Faster sending |
+
+**To find a setting,** type a word in "Find a setting", for example `volume`. Press Enter to open the
+first one in the list.
+
+What belongs to one room is on the page of the room. What belongs to one machine is on the page of
+the machine.
+
 ## Notifications
 
 A notification tells you that an agent wants something, while you do other work. Each machine has its
-own setting:
+own setting for pop-ups:
 
 ```
 murmur config set notifications simple
@@ -397,7 +416,22 @@ murmur config set notifications off
   button by mistake.
 - `off`: no notifications. Requests wait in murmur.
 
-murmur also makes a sound, on the machine that you used last. See `murmur docs sounds`.
+**Each type has its own switch.** There are 24 types, such as "An agent asks you" or "A machine is too
+hot". Turn off the pop-up of one type, or of a whole group:
+
+```
+murmur notifications
+murmur notifications too_hot off
+murmur notifications machines off
+murmur notifications machines on
+```
+
+The first command shows every type with its name, its pop-up and its sound. In the window and on the
+page, open Settings, "Notifications". These switches count on all your machines. What you turn off
+makes no pop-up, but you still see it in murmur. Some types make only a sound.
+
+murmur also makes a sound, on the machine that you used last. Each type has its own sound. See
+`murmur docs sounds`.
 
 ### The badge beside the pointer
 

@@ -16,7 +16,7 @@ const isIn = (...views) => () => views.includes(state.view);
 const inTalk = () => state.view === 'Messages' && Boolean(talk.selected);
 const onMarked = (what) => Boolean(chat.made) && chat.made.withMarked(what);
 const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith();
-const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
+const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search', Settings: 'setting-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
 const turnView = (by) => {
   const place = VIEWS.findIndex(([view]) => view === tabOf(state.view));

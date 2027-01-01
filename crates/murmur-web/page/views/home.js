@@ -174,10 +174,7 @@ function passwordProblems() {
     ...(guessed ? [[`Somebody tries passwords on ${guessed.machine}`, `The last wrong one came from ${guessed.from} at ${exact(guessed.at)}.`]] : []),
   ].map((texts) => ['LOCK', ...texts, openPassword]);
 }
-function openPassword() {
-  openView('Settings');
-  jumpLater('settings', 'password');
-}
+const openPassword = () => openSettings('password');
 
 // Agents that do not work any more, and why.
 const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))

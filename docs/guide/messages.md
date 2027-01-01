@@ -147,7 +147,13 @@ Open an agent in Messages, or press "Message" at the agent.
 - **Links** show where they lead. The name of an agent or the number of a task opens it.
 - **Long messages** show their beginning. Press "Show the whole message" for the rest.
 - **Files.** Press the paper clip, drop a file on the conversation, or paste it. Press a picture
-  to see it large. In the window you can paste files, but not a picture that is not a file.
+  to see it large.
+- **Pasted pictures and texts.** A picture that you copied, such as a part of the screen, becomes
+  a file. A text of more than 20,000 letters also becomes a file. Press "Put it in the message" to
+  have it as text again.
+- **Before you send.** Each file has a card with its picture or icon, its name, kind and size.
+  Press it to see the picture or read the text. If a file cannot be sent, its card tells you why,
+  and the message waits until you remove it.
 - **Reply.** Your message then shows what it answers. Press the quote to go to that message.
 - **Names.** Type `@` to see the agents, `@all` and the projects. Choose one with the arrows and
   Enter.

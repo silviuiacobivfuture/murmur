@@ -228,6 +228,14 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Sounds>,
     },
+    /// See every type of notification, and turn the pop-up of each one on or off
+    #[command(after_help = NOTIFICATIONS)]
+    Notifications {
+        #[arg(value_name = "TYPE", value_parser = whats(), requires = "popup")]
+        what: Option<What>,
+        #[arg(value_enum, value_name = "on|off")]
+        popup: Option<Switch>,
+    },
     /// Run murmur in the background and start it at login
     Service {
         #[command(subcommand)]

@@ -9,7 +9,7 @@ use eframe::egui::{
 use murmur_core::{Policy, Recipient};
 use murmur_proto::{Request, Sender};
 
-pub use super::pasted::chips as files;
+pub use super::given_cards::files;
 use super::{composer_phone, names_offered, pasted};
 use crate::{
     action::Action,
@@ -29,7 +29,6 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let mut draft = app.talk.drafts.remove(with).unwrap_or_default();
     let focused = ui.memory(|memory| memory.has_focus(id));
     let open = app.overlay.is_none();
-    // `consume_key` alone would also take Shift+Enter.
     // The names take their keys first.
     let mut cursor = match focused && open {
         true => names_offered::keys(ui, &mut app.talk.names, &mut draft.text),
@@ -44,7 +43,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         draft = app.talk.drafts.remove(with).unwrap_or_default();
     }
     if focused && open {
-        pasted::files(ui, &mut draft);
+        pasted::take(app, ui, &mut draft);
     }
     let mut send = focused
         && open
@@ -129,7 +128,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         egui::ScrollArea::vertical()
             .max_height(TALLEST)
             .show(ui, |ui| write(app, ui, (id, &hint, ROWS), &mut draft));
-        files(ui, &mut draft.files);
+        files(app, ui, &mut draft);
         // On a small window it needs a line of its own.
         let apart = theme::is_small(ui);
         if apart && draft.edit.is_none() {
@@ -161,7 +160,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
 /// away under the pointer.
 fn is_resting(ui: &Ui, draft: &Draft, focused: bool) -> bool {
     const LEAVES: f64 = 0.25;
-    let is_begun = !draft.is_empty() || draft.reply.is_some() || draft.edit.is_some();
+    let is_begun = !draft.is_unused();
     if !theme::is_narrow(ui.ctx()) || is_begun {
         return false;
     }
@@ -203,6 +202,7 @@ pub(super) fn write(
     let shown = edit.show(ui);
     let response = shown.response.response;
     if response.changed() {
+        draft.note = None;
         let cursor = shown.cursor_range.map(|range| range.primary.index.0);
         app.talk.names = cursor.and_then(|cursor| names_offered::offer(app, &draft.text, cursor));
     } else if !response.has_focus() && !response.lost_focus() {
@@ -302,11 +302,11 @@ pub(super) fn place_cursor(ui: &Ui, id: Id, cursor: usize) {
 /// Sends a message if it can be sent, and keeps what is written until it was.
 pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
     let ready =
-        !draft.is_empty() && !draft.sending && app.model.is_online() && nobody(app, with).is_none();
+        draft.edit.is_none() && app.model.is_online() && cannot_send(app, with, &draft).is_none();
     let is_ready_edit = draft.edit.is_some() && cannot_send(app, with, &draft).is_none();
     if send && is_ready_edit {
         app.send_changed(with, &mut draft);
-    } else if send && ready && draft.edit.is_none() {
+    } else if send && ready {
         let request = Request::Send {
             from: Sender::User,
             to: with.clone(),
@@ -349,7 +349,7 @@ pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'stati
     } else if draft.is_empty() {
         Some("Write something or attach a file first")
     } else {
-        app.model.blocked()
+        app.given.blocked(&draft.files).or(app.model.blocked())
     }
 }
 

@@ -24,16 +24,14 @@ function listNote() {
 // What is wrong with a machine now, in short, or null.
 function troubleOf(machine) {
   const update = updateOf(machine);
-  const { warnings, live } = gaugesOf(hex(machine.id));
+  const { warnings } = gaugesOf(hex(machine.id));
   const [first, ...more] = (machine.online && warnings) || [];
-  if (first) return `${troubleWords(first, live)}${more.length ? ` and ${more.length} more` : ''}`;
+  if (first) return `${troubleWords(first)}${more.length ? ` and ${more.length} more` : ''}`;
   return update && update.failed ? 'The update failed' : null;
 }
 
-const troubleWords = ({ kind }, live) => {
-  const hot = live && hottest(live);
-  return { disk_full: 'Disk almost full', too_hot: hot ? `Hot, ${degrees(hot.now)}` : 'Too hot', memory_short: 'Little memory left' }[kind] || 'Needs a look';
-};
+const troubleWords = ({ kind, about }) => (
+  { disk_full: 'Disk almost full', too_hot: about ? `${oneLine(about, 30)} too hot` : 'Too hot', memory_short: 'Little memory left' }[kind] || 'Needs a look');
 
 // What needs a look comes first, then the main machine, and the others by name. The order
 // stays while the list is open: a row that moves under a finger opens the wrong machine.

@@ -166,6 +166,11 @@ impl Area<'_> {
 
 /// One thing that is on or off, with what it means at its right.
 pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    check_named(ui, on, label, label)
+}
+
+/// The same, where `name` says to screen readers what the short label is about.
+pub fn check_named(ui: &mut Ui, on: &mut bool, label: &str, name: &str) -> Response {
     const BOX: f32 = 15.0;
     let p = Palette::of(ui);
     let color = Color32::PLACEHOLDER;
@@ -183,7 +188,7 @@ pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         response.mark_changed();
     }
     let is_on = *on;
-    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, is_on, label));
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, is_on, name));
     let middle = rect.left_center() + Vec2::new(BOX / 2.0, 0.0);
     let place = Rect::from_center_size(middle, Vec2::splat(BOX));
     let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));

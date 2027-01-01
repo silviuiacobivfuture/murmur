@@ -64,7 +64,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
         return Next::Close;
     }
     if !letters {
-        let off = "Keys of one letter are off. Turn them on under Settings, Rarely needed.";
+        let off = "Keys of one letter are off. Turn them on under Settings, General.";
         kit::note(ui, off);
     }
     let again = ui.input(|input| {

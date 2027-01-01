@@ -4,7 +4,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::mpsc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use eframe::egui::{self, ViewportCommand};
@@ -18,6 +18,9 @@ use tokio::{
 /// How long the window may take to answer. It draws no frames while it is
 /// covered on some desktops.
 const PATIENCE: Duration = Duration::from_secs(1);
+/// A press so soon after the window opened was made before the Human saw it. They pressed
+/// again because nothing seemed to happen, and want to see it.
+const UNSEEN: Duration = Duration::from_millis(800);
 /// Between two attempts to listen, at first and at most.
 const RETRY: (Duration, Duration) = (Duration::from_millis(50), Duration::from_secs(5));
 
@@ -73,7 +76,11 @@ fn ask_here(socket: &Path, wish: Wish) -> Option<Reply> {
 }
 
 /// The window's side: wishes and where to answer them.
-pub struct Wishes(mpsc::Receiver<(Wish, oneshot::Sender<Reply>)>);
+pub struct Wishes {
+    asked: mpsc::Receiver<(Wish, oneshot::Sender<Reply>)>,
+    /// When the window drew its first frame.
+    opened: std::cell::OnceCell<Instant>,
+}
 
 impl Wishes {
     /// Without this, a second launch says that the window is already open.
@@ -84,7 +91,10 @@ impl Wishes {
             let Ok(runtime) = runtime() else { return };
             runtime.block_on(serve(&address, &send, &ctx));
         });
-        Self(receive)
+        Self {
+            asked: receive,
+            opened: std::cell::OnceCell::new(),
+        }
     }
 
     /// Call it in each frame. Returns whether the window comes from behind.
@@ -95,10 +105,14 @@ impl Wishes {
         can_raise: bool,
         in_front: impl Fn() -> Option<bool>,
     ) -> bool {
+        let age = self.opened.get_or_init(Instant::now).elapsed();
         let mut is_raised = false;
-        while let Ok((wish, answer)) = self.0.try_recv() {
+        while let Ok((wish, answer)) = self.asked.try_recv() {
+            let wish = meant(wish, age);
             let in_front = in_front()
                 .unwrap_or_else(|| ctx.input(|input| input.viewport().focused == Some(true)));
+            // One that opens comes to the front by itself.
+            let in_front = in_front || age < UNSEEN;
             let reply = decide(wish, in_front, can_raise);
             if reply == Reply::Shown {
                 is_raised |= !in_front;
@@ -110,6 +124,14 @@ impl Wishes {
             let _ = answer.send(reply);
         }
         is_raised
+    }
+}
+
+/// What a wish means to a window that opened so long ago.
+fn meant(wish: Wish, age: Duration) -> Wish {
+    match wish {
+        Wish::Toggle if age < UNSEEN => Wish::Show,
+        wish => wish,
     }
 }
 
@@ -180,6 +202,14 @@ mod tests {
         // A click on a notification never hides it.
         assert_eq!(decide(Wish::Show, true, false), Reply::Shown);
         assert_eq!(decide(Wish::Anew, true, true), Reply::OpenAnother);
+    }
+
+    #[test]
+    fn a_second_press_while_the_window_opens_does_not_hide_it() {
+        let soon = Duration::from_millis(100);
+        assert_eq!(meant(Wish::Toggle, soon), Wish::Show);
+        assert_eq!(meant(Wish::Toggle, UNSEEN), Wish::Toggle);
+        assert_eq!(meant(Wish::Anew, soon), Wish::Anew);
     }
 
     fn socket(of: &str, folder: &Path) -> PathBuf {

@@ -12,6 +12,7 @@ pub mod defaults;
 pub mod files;
 pub mod finder;
 pub mod found;
+pub mod given;
 pub mod help;
 pub mod invite;
 mod keys;
@@ -87,6 +88,8 @@ pub enum Overlay {
     Permit(Box<permit::Permit>),
     /// A picture of a message, large.
     Picture(Attachment),
+    /// A file of a message that is not sent yet.
+    Given(given::Look),
     Pin(pin::PinPrompt),
     LogIn(login::LogIn),
     Own(Box<own::OwnSheet>),
@@ -147,7 +150,7 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 820.0,
-            Self::Picture(_) => 1000.0,
+            Self::Picture(_) | Self::Given(_) => 1000.0,
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
@@ -207,6 +210,7 @@ fn draw(app: &mut App, ctx: &egui::Context) {
             app.back_to_message()
         }
         Overlay::Files(picker) if close && picker.is_part_of_message() => app.back_to_message(),
+        Overlay::Given(look) if close && look.is_part_of_message => app.back_to_message(),
         // A dialog may have opened another one.
         _ if close || app.overlay.is_some() => {}
         overlay => app.overlay = Some(overlay),
@@ -307,6 +311,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
         Overlay::Picture(file) => picture::show(app, ui, file),
+        Overlay::Given(look) => look.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Own(sheet) => sheet.show(app, ui),

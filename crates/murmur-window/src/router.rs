@@ -130,11 +130,7 @@ impl App {
     pub(crate) fn write_unaddressed(&mut self, files: Vec<PathBuf>, words: &str) {
         let router = &mut self.router;
         if !router.is_busy() {
-            for file in files {
-                if !router.draft.files.contains(&file) {
-                    router.draft.files.push(file);
-                }
-            }
+            router.draft.add(files);
             if router.draft.text.trim().is_empty() {
                 router.draft.text = words.to_owned();
             }

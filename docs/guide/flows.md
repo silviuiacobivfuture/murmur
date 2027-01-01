@@ -873,6 +873,26 @@ One machine plays, never two. Your phone plays too, while you look at the page.
 
 - Screen: Settings, "Notifications", "Sounds".
 
+### Turn off one type of notification
+
+I want no pop-up if a machine is hot, but I want all others, so that I see only what helps me.
+
+```
+murmur notifications
+murmur notifications too_hot off
+murmur sounds set too_hot off
+```
+
+The first command shows all types and their names.
+
+- Screen: Settings, "Notifications", "What murmur tells you". "All off" turns off a whole group.
+
+### Find a setting
+
+I want to change something, but I do not know where it is.
+
+- Screen: Settings, "Find a setting". Type a word, then press the line that you want.
+
 ### Have no sounds for some time
 
 I want silence in a meeting and at night, so that nothing disturbs me.

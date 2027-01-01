@@ -12,7 +12,7 @@ use crate::{
     hub::{Active, Hub, is_removed, lock, now},
     invite, main_role, nets, news, own, phones, plane, reach,
     shared::{self, MAX_AHEAD, POPUPS},
-    start, takeover, tasks, upkeep, versions, web,
+    sounds, start, takeover, tasks, upkeep, versions, web,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
@@ -35,6 +35,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),
+        hidden: sounds::settings(house).hidden.into_iter().collect(),
         fast_sending: upkeep::is_fast(house),
         net: None,
         visits: web.visits(),

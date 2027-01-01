@@ -7,14 +7,17 @@ use eframe::egui::{
 };
 use murmur_proto::RoutePlace;
 
-use super::{Next, Overlay, arrows, failure_lines, files::FilePicker, finder::Finder, focus_once};
+use super::{
+    Next, Overlay, arrows, failure_lines, files::FilePicker, finder::Finder, focus_once,
+    given::Look,
+};
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Row, row},
     text,
     theme::{self, Palette, Tone},
-    views::composer,
+    views::{composer, given_cards, pasted},
 };
 
 const HINT: &str = "What should be done?";
@@ -58,6 +61,12 @@ impl Unaddressed {
         let busy = app.router.is_busy();
         // It cannot be written in now, and has the focus again if this fails.
         self.focused &= !busy;
+        if focused && !busy {
+            let mut draft = std::mem::take(&mut app.router.draft);
+            pasted::take(app, ui, &mut draft);
+            app.router.draft = draft;
+        }
+        let mut look = None;
         let draft = &mut app.router.draft;
         let entry = kit::entry(ui, focused).inner_margin(Margin::symmetric(12, 10));
         entry.show(ui, |ui| {
@@ -76,19 +85,25 @@ impl Unaddressed {
                 let response = ui.add(edit);
                 let name = || WidgetInfo::labeled(Role::MultilineTextInput, !busy, HINT);
                 response.widget_info(name);
+                if response.changed() {
+                    draft.note = None;
+                }
                 if !busy {
                     focus_once(&mut self.focused, &response);
                 }
             });
         });
         ui.add_enabled_ui(!busy, |ui| {
-            composer::files(ui, &mut draft.files);
+            look = given_cards::show(&app.given, ui, draft);
             composer::permission(ui, &mut draft.ask_each);
         });
+        if let Some(file) = look {
+            app.overlay = Some(Overlay::Given(Look::new(file, true)));
+        }
         let blocked = match () {
             () if busy => Some("It is on its way"),
             () if draft.is_empty() => Some("Write something or attach a file first"),
-            () => app.model.blocked(),
+            () => app.given.blocked(&draft.files).or(app.model.blocked()),
         };
         kit::controls(ui, |ui| {
             let attach = Button::new("Attach files").icon(icons::PAPERCLIP);

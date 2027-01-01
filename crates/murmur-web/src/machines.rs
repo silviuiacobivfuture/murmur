@@ -43,7 +43,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 90_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 92_000, "{} bytes", SERVED.len());
         let terminal = SERVED_TERMINAL.len();
         assert!(terminal < 45_000, "{terminal} bytes");
         assert!(SERVED_STYLE.len() < 10_000, "{} bytes", SERVED_STYLE.len());

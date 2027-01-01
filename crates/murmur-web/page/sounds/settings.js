@@ -32,17 +32,6 @@ function untilTomorrow() {
   return Math.floor(now() / MINUTE) * MINUTE + away * MINUTE;
 }
 
-// As in murmur-proto.
-const SOUND_KINDS = [
-  ['needs', 'call', 'An agent needs you', 'Messages that need your yes, questions, permissions, changes and tasks.'],
-  ['people', 'call', 'Another person needs you', 'Messages, wishes and questions of other people in your rooms.'],
-  ['trouble', 'problem', 'Something went wrong', 'An agent or a task stopped, the lead is away, or a file failed.'],
-  ['answers', 'message', 'An agent answered you', 'The answer to a message that you wrote.'],
-  ['machines', 'soft', 'A machine is away or needs care', 'One of your machines went offline, or its disk is almost full.'],
-  ['done', null, 'Work is done', 'An agent ended its turn, or a task is finished.'],
-  ['files', null, 'New files and versions', 'Files and pastes for this machine, and new versions of murmur.'],
-];
-const SOUND_NAMES = [[null, 'No sound'], ['call', 'Call'], ['message', 'Message'], ['done', 'Done'], ['problem', 'Problem'], ['soft', 'Soft']];
 const VOLUMES = [[0, 'None'], [30, 'Low'], [60, 'Medium'], [100, 'High']];
 const WHY_THERE = {
   chosen: 'you chose it',
@@ -110,19 +99,16 @@ function machineChoice({ chosen, machines: all }) {
     menuButton('sound-machine', `Machine that plays: ${word}`, word, options, chosen || null, choose));
 }
 
-function kindRow({ settings }, [kind, usual, title, about]) {
-  const current = Object.hasOwn(settings.chosen, kind) ? settings.chosen[kind] : usual;
-  const nameOf = (sound) => SOUND_NAMES.find(([value]) => value === sound)[1];
-  const options = SOUND_NAMES.map(([value, name]) => [value, name, value === usual ? 'As murmur comes.' : '']);
-  return setting(title, about, menuButton(`sound-${kind}`, `${title}: ${nameOf(current)}`, nameOf(current), options, current,
-    (sound) => setSounds({ set: 'kind', kind, sound }, `${title}: ${nameOf(sound).toLowerCase()}`)));
-}
-
-function quietRows({ settings: { quiet } }) {
+function quietLines({ settings: { quiet, not_in_front: isQuietInFront } }) {
   const change = (hours) => setSounds({ set: 'quiet', hours }, hours ? `No sound from ${atTime(hours.from)} to ${atTime(hours.to)}` : 'There are no quiet hours');
   const pick = (id, name, current, other, choose) => {
     const free = Array.from({ length: 24 }, (_, hour) => hour * 60).filter((at) => at !== other);
     return menuButton(id, `${name}: ${atTime(current)}`, atTime(current), free.map((at) => [at, atTime(at), '']), current, choose);
+  };
+  const look = (event) => {
+    const on = event.target.checked;
+    setSounds({ set: 'not_in_front', on }, on ? 'No sound while you look at murmur' : 'Sounds also while you look at murmur');
+    draw();
   };
   return [
     setting('Quiet hours', 'By the clock of the machine that plays.', segmented('Quiet hours', [[true, 'MOON', 'On'], [false, 'PROHIBIT', 'Off']], Boolean(quiet), (on) => {
@@ -131,16 +117,21 @@ function quietRows({ settings: { quiet } }) {
     quiet && h('div', { key: 'quiet times', class: 'line' }, word('From'),
       pick('quiet-from', 'Quiet from', quiet.from, quiet.to, (from) => change({ ...quiet, from })), word('to'),
       pick('quiet-to', 'Quiet to', quiet.to, quiet.from, (to) => change({ ...quiet, to }))),
+    h('label', { key: 'look', class: 'line permission' }, h('input', { type: 'checkbox', id: 'sound-look', checked: isQuietInFront, disabled: Boolean(blocked()), onchange: look }),
+      word('No sound while I look at murmur', 'medium')),
   ];
 }
 
-function soundSettings() {
+// One part of the settings that needs what the computer knows about sounds.
+function soundPart(key, lines) {
   if (!sounds.loading && Date.now() - sounds.at > 30000) loadSounds();
   const { state: known, failure } = sounds;
-  const title = h('h3', { class: 'heading' }, 'Sounds');
-  if (!known && failure) return block({ key: 'sounds' }, title, failureLines(failure), line(button('Try again', loadSounds)));
-  return block({ key: 'sounds' }, title, known ? soundLines(known) : ghost('sounds', 'Asking', soundLines(soundsBefore())));
+  if (!known && failure) return block({ key }, failureLines(failure), line(button('Try again', loadSounds)));
+  return known ? block({ key }, lines(known)) : ghost(key, 'Asking', lines(soundsBefore()));
 }
+const newsSettings = () => soundPart('news', newsLines);
+const soundSettings = () => soundPart('sounds', soundLines);
+const quietSettings = () => soundPart('quiet', quietLines);
 
 // How it usually is, to keep its room until the answer is there.
 const soundsBefore = () => ({
@@ -154,11 +145,6 @@ function soundLines(known) {
   const pause = menuButton('sound-pause', 'Pause sounds', 'Pause',
     [['hour', 'For 1 hour', 'On all your machines.'], ['tomorrow', 'Until tomorrow', 'Until 8:00, on all your machines.']], null,
     (how) => (how === 'hour' ? pauseSounds() : pauseUntil(untilTomorrow())));
-  const look = (event) => {
-    const on = event.target.checked;
-    setSounds({ set: 'not_in_front', on }, on ? 'No sound while you look at murmur' : 'Sounds also while you look at murmur');
-    draw();
-  };
   return [
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');
@@ -169,12 +155,6 @@ function soundLines(known) {
       machineChoice(known),
       known.machines.map(machineSound),
       thisPage(),
-      h('h4', { key: 'hear', class: 'medium', css: { 'margin-top': '16px' } }, 'What you hear'),
-      SOUND_KINDS.map((kind) => kindRow(known, kind)),
-      h('h4', { key: 'quiet', class: 'medium', css: { 'margin-top': '16px' } }, 'When it is quiet'),
-      quietRows(known),
-      h('label', { key: 'look', class: 'line permission' }, h('input', { type: 'checkbox', id: 'sound-look', checked: settings.not_in_front, disabled: Boolean(blocked()), onchange: look }),
-        word('No sound while I look at murmur', 'medium')),
     ],
   ];
 }

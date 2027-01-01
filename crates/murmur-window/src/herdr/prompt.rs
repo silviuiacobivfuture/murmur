@@ -78,7 +78,7 @@ pub fn show(
     inner.set_clip_rect(area.shrink(1.0).intersect(ui.clip_rect()));
     let ui = &mut inner;
     ui.spacing_mut().item_spacing = vec2(ch, 4.0);
-    let is_begun = !draft.is_empty() || draft.reply.is_some() || draft.edit.is_some();
+    let is_begun = !draft.is_unused();
     ui.scope(|ui| composer::replying(ui, &mut draft));
     let stops_edit = ui.scope(|ui| composer::editing(ui, &draft)).inner;
     let tallest = (tall / 3.0).max(LINE);
@@ -93,7 +93,7 @@ pub fn show(
         });
     });
     if is_begun {
-        composer::files(ui, &mut draft.files);
+        composer::files(app, ui, &mut draft);
         ui.spacing_mut().icon_spacing = ch;
         if draft.edit.is_none() {
             composer::permission(ui, &mut draft.ask_each);

@@ -16,6 +16,7 @@ pub(super) fn call(key: u64, kind: SoundKind) -> SoundCall {
     SoundCall {
         key,
         kind,
+        news: None,
         late: false,
         again: false,
     }

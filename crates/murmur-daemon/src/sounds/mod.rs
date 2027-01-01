@@ -174,7 +174,7 @@ pub(crate) async fn run(house: Arc<House>) {
         // The same everywhere, so nobody else plays them either.
         found
             .calls
-            .retain(|call| settings.on && settings.of(call.kind).is_some());
+            .retain(|call| settings.on && settings.of_call(call).is_some());
         let next = {
             let mut floor = lock(&state.floor);
             floor.withdraw(|key| found.over.contains(&key));
@@ -246,12 +246,15 @@ async fn play(house: &Arc<House>, places: &[Place], calls: Vec<SoundCall>) {
         calls: calls.clone(),
         last,
     };
-    let kinds = calls.iter().map(|call| call.kind);
-    let kind = kinds.filter(|kind| settings.of(*kind).is_some()).min();
+    // The most urgent that is not off.
+    let heard = calls
+        .iter()
+        .filter_map(|call| Some((call.kind, settings.of_call(call)?)));
+    let first = heard.min_by_key(|(kind, _)| *kind);
     let is_mute = |place: &&Place| place.rank.why == SoundWhy::Mute;
     let places: Vec<_> = places.iter().filter(|place| !is_mute(place)).collect();
-    let (Some(kind), Some(best), None) = (
-        kind,
+    let (Some((kind, usual)), Some(best), None) = (
+        first,
         places.first(),
         silence(&settings, places.first().copied()),
     ) else {
@@ -259,7 +262,6 @@ async fn play(house: &Arc<House>, places: &[Place], calls: Vec<SoundCall>) {
         return;
     };
     let is_late = calls.iter().all(|call| call.late);
-    let usual = settings.of(kind).unwrap_or(Sound::Soft);
     let (sound, share) = match is_late {
         true => (Sound::Soft, LOUD / 2),
         false => (usual, LOUD),

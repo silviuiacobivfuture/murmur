@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | own | readme | router | sounds | tasks | texts | tour | twins | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | given | guide | herdr | home | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -13,6 +13,8 @@ mod cards;
 mod chat;
 #[path = "shots/gallery.rs"]
 mod gallery;
+#[path = "shots/given.rs"]
+mod given;
 #[path = "shots/guide.rs"]
 mod guide;
 #[path = "shots/herdr.rs"]
@@ -33,6 +35,8 @@ mod pictures;
 mod readme;
 #[path = "shots/router.rs"]
 mod router;
+#[path = "shots/settings.rs"]
+mod settings;
 #[path = "shots/sounds.rs"]
 mod sounds;
 #[path = "../tests/support/mod.rs"]
@@ -98,6 +102,7 @@ fn main() {
         Some("chat") => return chat::all(&shots),
         Some("dialogs") => return boxes::all(&shots),
         Some("gallery") => return gallery::all(&shots),
+        Some("given") => return given::all(&shots),
         Some("guide") => return guide::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
@@ -107,6 +112,7 @@ fn main() {
         Some("own") => return own::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
+        Some("settings") => return settings::all(&shots),
         Some("sounds") => return sounds::all(&shots),
         Some("tasks") => return tasks::all(&shots),
         Some("way") => return tasks::way::all(&shots),

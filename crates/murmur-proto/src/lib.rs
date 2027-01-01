@@ -178,7 +178,7 @@ pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
 pub use sounds::{
-    ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, PeerSounds,
+    ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, NewsKind, PeerSounds,
     PeerSoundsReply, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,
     SoundMachine, SoundPlace, SoundRank, SoundReply, SoundSettings, SoundState, SoundWhy,
     USUAL_VOLUME, tomorrow,
@@ -221,7 +221,7 @@ pub use updates::{
 };
 pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};
-pub use warnings::{Warning, WarningKind, WarningLimits};
+pub use warnings::{Warning, WarningKind, WarningLimits, degrees, hot_part};
 pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, GUESTS_PROTOCOL, Greeting, HostMessage, JoinerMessage,
     OLDEST_PROTOCOL, Outdated, PROTOCOL, PeerAsk, PeerMessage, TASKS_PROTOCOL, WORK_PROTOCOL,

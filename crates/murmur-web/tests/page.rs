@@ -36,6 +36,11 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 }
 
 #[test]
+fn the_settings_have_tabs_and_a_search() {
+    run("tests/settings.mjs");
+}
+
+#[test]
 fn what_is_pasted_is_shown_and_checked() {
     run("tests/pasted.mjs");
 }

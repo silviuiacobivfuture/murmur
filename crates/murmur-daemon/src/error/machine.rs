@@ -97,9 +97,10 @@ impl MachineError {
                     ),
                     WarningKind::TooHot => (
                         "machine.too_hot",
-                        format!("{name} is too hot at {about}"),
-                        "it becomes slow, or switches itself off",
-                        "make sure that air gets through, and look at what is busy",
+                        hot(name, warning),
+                        "it was so for 3 minutes. The machine can become slow or switch itself off",
+                        "close programs that work hard, and keep its air openings free. \
+                         `murmur machines show` names the busy programs",
                     ),
                     WarningKind::MemoryShort | WarningKind::Other => (
                         "machine.memory_short",
@@ -111,6 +112,15 @@ impl MachineError {
             }
         }
     }
+}
+
+/// "the processor of laptop is too hot: 101 °C (limit 100 °C)".
+fn hot(name: &Label, warning: &Warning) -> String {
+    format!(
+        "{} of {name} is too hot{}",
+        warning.part(),
+        warning.reached()
+    )
 }
 
 impl fmt::Display for MachineError {

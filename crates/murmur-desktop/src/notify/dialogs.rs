@@ -10,7 +10,7 @@ use std::{
 };
 
 use murmur_core::{Address, Popups};
-use murmur_proto::{Ask, DIALOG_MILLIS, EntryId, Event, Item, Status};
+use murmur_proto::{Ask, DIALOG_MILLIS, EntryId, Event, Item, NewsKind, Status};
 
 use super::{Notice, Notifier, Subject, Titles, notice::MAX_PREVIEW};
 use crate::text::one_line;
@@ -95,6 +95,7 @@ fn notice(item: &Item, titles: &Titles) -> Option<Notice> {
         }
     };
     Some(Notice {
+        news: Some(super::notice::of(item, NewsKind::Permission)),
         title: format!("{} {asks}", titles.of(&from)),
         body,
         approval: Some(Subject::Dialog(item.id)),
@@ -111,6 +112,9 @@ impl Notifier {
     }
 
     pub(super) fn set_dialogs_at(&mut self, room: &str, status: Option<&Status>, now: Instant) {
+        if let Some(status) = status {
+            self.hidden.clone_from(&status.hidden);
+        }
         for id in self.dialogs.note(room, status, now) {
             self.answered(Subject::Dialog(id));
         }
@@ -126,7 +130,7 @@ impl Notifier {
         for (notice, popups) in self.dialogs.take_due(now) {
             self.popups = popups;
             // It falls back by itself; what is left is for `murmur doctor`.
-            if !self.pop_up(&notice) {
+            if !self.is_hidden(&notice) && !self.pop_up(&notice) {
                 let _ = self.leave(&notice);
             }
         }

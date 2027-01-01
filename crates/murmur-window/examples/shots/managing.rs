@@ -99,7 +99,7 @@ pub fn all(shots: &Shots) {
             one.click("About");
             one.wait_for("Who reaches it");
             save(&mut one, "agent-about");
-            one.view("Settings");
+            one.setting("Agents");
             one.reach("Set the default PIN");
             save(&mut one, "default");
             one.key(Key::Escape);

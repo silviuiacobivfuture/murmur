@@ -56,7 +56,7 @@ fn tasks_are_off_until_plane_is_connected() {
     // Who never used them finds the way there.
     stage.view("Tasks");
     shows(&stage, &["Tasks are off", "Connect Plane"]);
-    stage.view("Settings");
+    stage.setting("Tasks");
     shows(&stage, &["Tasks and Plane", "Off until you connect it"]);
     stage.open_plane();
     shows(

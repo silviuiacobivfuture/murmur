@@ -33,18 +33,18 @@ fn opened(name: &str, part: &str) -> Id {
 }
 
 /// How wide the buttons are beside the page.
-const BESIDE: f32 = 248.0;
+pub(super) const BESIDE: f32 = 248.0;
 /// How far below the upper edge a part may begin to be the one that is read.
 const NEAR: f32 = 24.0;
 
 #[derive(Clone, Copy, Default)]
-struct Read {
-    now: usize,
+pub(super) struct Read {
+    pub(super) now: usize,
     /// Where to go in this frame.
-    jump: Option<usize>,
+    pub(super) jump: Option<usize>,
     /// A short part near the end cannot reach the top, so its place alone would
     /// not tell that it was chosen. This holds until the Human scrolls.
-    is_held: bool,
+    pub(super) is_held: bool,
 }
 
 /// Goes to a part of the page with this name as soon as it is shown.
@@ -52,7 +52,7 @@ pub fn go_to(ctx: &Context, name: &str, part: &'static str) {
     ctx.data_mut(|data| data.insert_temp(wanted(name), part));
 }
 
-fn wanted(name: &str) -> Id {
+pub(super) fn wanted(name: &str) -> Id {
     Id::unique(("wanted part", name))
 }
 
@@ -111,7 +111,7 @@ pub fn sections(
     ui.data_mut(|data| data.insert_temp(id, read));
 }
 
-fn within(ui: &mut Ui, place: Rect, contents: impl FnOnce(&mut Ui)) {
+pub(super) fn within(ui: &mut Ui, place: Rect, contents: impl FnOnce(&mut Ui)) {
     let down = Layout::top_down(Align::Min);
     let builder = eframe::egui::UiBuilder::new().max_rect(place).layout(down);
     contents(&mut ui.new_child(builder));
@@ -119,7 +119,7 @@ fn within(ui: &mut Ui, place: Rect, contents: impl FnOnce(&mut Ui)) {
 
 /// One word that leads to its part, in a list beside the page or on a line above
 /// it. They are one stop of the Tab key, and the arrows go from one to the next.
-fn jump(
+pub(super) fn jump(
     ui: &mut Ui,
     name: &str,
     parts: &[Part<'_>],

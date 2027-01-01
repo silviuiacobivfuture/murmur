@@ -27,7 +27,7 @@ version makes no sounds.
 
 ## What makes a sound
 
-| Kind | When | At first |
+| Group | When | At first |
 |---|---|---|
 | `needs` | A message needs your yes, or an agent has a question, a permission, a change or a task for you | `call` |
 | `people` | The same from another person in your rooms | `call` |
@@ -45,13 +45,17 @@ It does not matter which room you see. An agent in another room makes the same s
 If many things happen together, you hear one sound. A dialog of Claude Code makes a sound after 10
 seconds, because you can be in front of it.
 
-Choose another sound for a kind, or none:
+Each group has several types, and each type has its own sound. `murmur notifications` shows all types
+with their names. Choose another sound for a type or for a whole group, or none:
 
 ```
 murmur sounds set done done
 murmur sounds set answers soft
 murmur sounds set machines off
+murmur sounds set too_hot problem
 ```
+
+If you set a group, all of its types get the same sound.
 
 The sounds are `call`, `message`, `done`, `problem` and `soft`.
 
@@ -99,7 +103,7 @@ same on all your machines. murmur uses the speakers that your system uses.
 
 ## In the window and on the page
 
-Open "Settings", then "Notifications". You see the same settings there. "Play" plays one sound on
+Open "Settings", then the tab "Notifications". You see the same settings there. "Play" plays one sound on
 the machine beside it. The palette has "Pause sounds", for one hour.
 
 The page has its own volume. **A browser plays nothing before you touch the page once.** The page

@@ -33,16 +33,59 @@ pub struct Draft {
     /// Whether the Human wants to approve each message this one leads to.
     pub ask_each: bool,
     pub edit: Option<Edit>,
+    /// What became of the last paste.
+    pub note: Option<Note>,
 }
 
+/// One line about what was attached, until the message changes.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Note {
+    /// So many files were there before.
+    Already(usize),
+    /// So many did not fit.
+    LeftOut(usize),
+    /// Nothing on the clipboard can be attached.
+    Nothing,
+    /// The text is a file now, which can still go into the field.
+    Long(Option<PathBuf>),
+    /// The files of a message that is on its way, or that is changed.
+    Fixed,
+}
+
+/// As the daemon takes them.
+const MOST_FILES: usize = 256;
+
 impl Draft {
+    /// Attaches files, each once, and notes what was left out.
+    pub fn add(&mut self, files: impl IntoIterator<Item = PathBuf>) {
+        let (mut already, mut left_out) = (0, 0);
+        for file in files {
+            if self.files.contains(&file) {
+                already += 1;
+            } else if self.files.len() >= MOST_FILES {
+                left_out += 1;
+            } else {
+                self.files.push(file);
+            }
+        }
+        self.note = match (left_out, already) {
+            (0, 0) => None,
+            (0, already) => Some(Note::Already(already)),
+            (left_out, _) => Some(Note::LeftOut(left_out)),
+        };
+    }
+
     pub fn is_empty(&self) -> bool {
         self.text.trim().is_empty() && self.files.is_empty()
     }
 
     /// Whether there is anything to keep.
     pub fn is_unused(&self) -> bool {
-        self.is_empty() && self.reply.is_none() && !self.ask_each && self.edit.is_none()
+        self.is_empty()
+            && self.reply.is_none()
+            && !self.ask_each
+            && self.edit.is_none()
+            && self.note.is_none()
     }
 }
 
@@ -96,11 +139,7 @@ impl Talk {
 
     pub fn attach(&mut self, to: &Recipient, files: Vec<PathBuf>) {
         let draft = self.drafts.entry(to.clone()).or_default();
-        for file in files {
-            if !draft.files.contains(&file) {
-                draft.files.push(file);
-            }
-        }
+        draft.add(files);
     }
 
     /// Adds what was written to what is there for somebody.
@@ -110,7 +149,7 @@ impl Talk {
             *draft = more;
         } else {
             draft.text = format!("{}\n{}", draft.text, more.text);
-            draft.files.extend(more.files);
+            draft.add(more.files);
         }
     }
 
