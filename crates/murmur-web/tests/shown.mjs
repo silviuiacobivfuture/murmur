@@ -72,7 +72,7 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // The map waits for its style, which nobody loads here.
 const WAITS = /^await [^]*?^\}\);$/m;
-for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds', 'settings', 'viewer']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds', 'settings', 'viewer']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });
@@ -128,14 +128,16 @@ shown.stopped = talk();
 
 // Those of the page alone.
 for (const [screen, ...texts] of [
-  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+  ['room', 'Overview', 'What it is for', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'Inbox', 'From murmur', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
 ]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
 
 const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';
 if (fs.existsSync(LIST)) {
   const lines = fs.readFileSync(LIST, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')).map((line) => line.split(' | '));
   assert.ok(lines.length > 40, `${lines.length} lines`);
-  assert.deepEqual(lines.filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
+  // Until the window has the Inbox too, its list still has these of the former Home.
+  const former = ['Go to the map: ', 'Waiting for you', 'Agents in home', 'Open the room'];
+  assert.deepEqual(lines.filter(([screen, one]) => !(screen === 'home' && former.includes(one))).filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
   console.log(`${lines.length} texts of the shared list are shown`);
 } else console.log('The shared list is not there yet, so only the texts of the page were looked for');
 process.exit(0);

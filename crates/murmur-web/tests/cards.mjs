@@ -34,9 +34,10 @@ const context = vm.createContext({
   innerWidth: 390,
 });
 context.window = context;
-const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const filesOf = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const listed = filesOf('src/assets.rs');
 assert.equal(listed.pop(), 'page/start.js');
-vm.runInContext([...listed, 'page/room/leading.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
+vm.runInContext([...listed, ...filesOf('src/inbox.rs'), 'page/room/leading.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -94,26 +95,43 @@ const areas = () => cards().all((node) => node.tag === 'textarea');
 const pick = (place, checked = true) => inputs()[place].onchange({ target: { checked } });
 const write = (place, value) => areas()[place].oninput({ target: { value } });
 const isOpen = () => !buttonOf(cards(), 'Send answers').attributes['aria-disabled'];
-has(cards(), 'api@laptop asks you 3 questions', 'Question 1 of 3 · One · choose one', 'choose one or more', 'About Blue', 'Still without an answer: questions 1, 2, 3.');
-assert.ok(!isOpen());
+const turn = (label) => press(cards(), label);
+const ready = () => run('turnedAt = 0');
+has(cards(), 'api@laptop asks you 3 questions', 'stands still for', 'Question 1 of 3 · One · choose one', 'About Blue', 'Still without an answer: questions 1, 2, 3.');
+hasNot(cards(), 'choose one or more', 'Send answers');
 pick(0);
 pick(1);
-pick(5);
-pick(3);
+turn('Next question');
+has(cards(), 'Question 2 of 3 · Many · choose one or more');
+pick(2);
+pick(0);
+turn('Next question');
+assert.ok(!isOpen());
 write(0, ' Finch ');
 has(cards(), 'goes on with it at once');
 assert.ok(isOpen());
 show({ dialogs: [structuredClone(questions)] });
 assert.ok(isOpen());
-// An answer in one's own words replaces a single choice, and adds to several.
+// An answer in one's own words replaces a single choice, and adds to several. The names
+// of the questions lead back to them.
+turn('One');
+has(cards(), 'Question 1 of 3');
 pick(2);
-assert.ok(!isOpen());
+hasNot(cards(), 'Send answers');
 has(cards(), 'Still without an answer: question 1.');
 write(0, 'Green, "dark"');
-pick(6);
-write(1, 'West');
 press(cards(), 'Add a note');
 write(1, 'Not too bright');
+// All have an answer, so they can go from any question.
+assert.ok(isOpen());
+turn('Next question');
+pick(3);
+write(0, 'West');
+// A second press on the same place sends nothing.
+const before = context.acted.length;
+press(cards(), 'Send answers');
+assert.equal(context.acted.length, before);
+ready();
 press(cards(), 'Send answers');
 assert.deepEqual(last().body, {
   dialog: questions.id,
@@ -163,7 +181,7 @@ const { text } = cards();
 assert.ok(text.indexOf('You do not see everything') < text.indexOf('Allow anyway'), text);
 has(cards(), 'wants to use constructor', 'Only a part of', 'invisible characters', 'Needs your PIN');
 
-// A takeover is never among approvals, but above every page.
+// A takeover is in the Inbox, and above every other page.
 const request = (more) => ({
   id: { author: [7], sequence: 3 }, role: 'main', from: 'laptop', holder: 'desk', to: 'laptop', at: Date.now() - 60000,
   holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true, ...more,
@@ -178,9 +196,10 @@ press(moving, 'Accept for both machines');
 assert.deepEqual([last().path, last().body], ['answer', { id: request().id, allow: true }]);
 press(moving, 'Refuse');
 assert.equal(last().body.allow, false);
-hasNot(draw('homeView()'), 'laptop the main machine');
-assert.equal(run("waitingIn('Home')"), 0);
-for (const view of ['Home', 'Settings']) {
+has(draw('homeView()'), 'Changes and tasks', 'Make laptop the main machine?', 'Accept for both machines');
+assert.equal(run("waitingIn('Home')"), 1);
+assert.equal(run('topLine()'), null);
+for (const view of ['Agents', 'Settings']) {
   run(`state.view = '${view}'`);
   // One line everywhere. What it means is behind that.
   for (const width of [390, 1280]) {

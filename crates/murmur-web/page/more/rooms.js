@@ -9,11 +9,11 @@ function roomsView() {
     header('Rooms', isNarrow() ? '' : 'A room connects your machines and their agents',
       button('Join a room', () => openWithPin(roomEdit('join')), { icon: 'SIGN_IN', blocked: reason, bareIcon: isPhone() }),
       button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', blocked: reason, bareIcon: isPhone() })),
-    column('rooms', WIDEST, block({ class: 'rows' }, rooms().map(roomCard)),
+    column('rooms', null, h('div', { key: 'read', class: 'read' }, block({ class: 'rows' }, rooms().map(roomCard)),
       !rooms().length && roomCard({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
       reason && note(`${reason}: making, joining or leaving a room, its name and its password.`),
       note('Most people need one room. Make another one to keep work apart, or to work with a colleague.'),
-      rooms().length > 1 && note(isPhone() ? 'To move an agent, hold it for a moment and drag it to another room.' : 'To move an agent, drag it to another room, or press M.')),
+      rooms().length > 1 && note(isPhone() ? 'To move an agent, hold it for a moment and drag it to another room.' : 'To move an agent, drag it to another room, or press M.')), latePart(mapScript, 'mapPart', viewWidth())),
   ];
 }
 

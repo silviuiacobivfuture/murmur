@@ -17,8 +17,13 @@ const newInbox = () => ({
   tried: new Set(),
   // When something last left the list.
   moved: 0,
+  // What was answered: { entry, at, said }, newest first. `mine` has what was said here.
+  answered: [],
+  mine: new Map(),
 });
-const inbox = { ...newInbox(), loading: false, again: false };
+// `group`, `from` and `machine` are what the Human chose to see, and `at` is the card
+// that is on screen where there is only one.
+const inbox = { ...newInbox(), loading: false, again: false, group: '', from: '', machine: '', at: null, place: 0 };
 
 function forgetInbox() {
   Object.assign(inbox, newInbox());
@@ -51,8 +56,10 @@ async function loadInbox() {
 }
 
 function fillInbox(items, more) {
+  items = items.map(ofThisRoom);
   const keys = new Set(items.map(keyOf));
   const isGone = (entry) => !keys.has(keyOf(entry));
+  noteAnswered(isGone);
   if (blocking().some(isGone)) {
     inbox.moved = Date.now();
     setTimeout(draw, REST + 20);
@@ -62,6 +69,30 @@ function fillInbox(items, more) {
     for (const key of known.keys()) if (!keys.has(key)) known.delete(key);
   }
 }
+
+// Keeps what left the list. What murmur needed itself is no answer of anybody.
+function noteAnswered(isGone) {
+  const gone = waitingItems().filter((entry) => !['answer', 'update', 'versions', 'leaderless'].includes(entry.what.kind) && isGone(entry))
+    .map((entry) => ({ entry, at: Date.now(), said: inbox.mine.get(keyOf(entry)) || null }));
+  for (const { entry } of gone) inbox.mine.delete(keyOf(entry));
+  if (inbox.items && gone.length) inbox.answered = [...gone.reverse(), ...inbox.answered].slice(0, 20);
+}
+
+// What the Human answered on this page, in words.
+function noteMine({ kind, key, room, change, info, allow, reply, body, item, said }) {
+  const yes = (word, no) => (allow ? word : no);
+  const [of, text] = {
+    decide: () => [change.message, change.allow ? 'Allowed here' : 'Denied here'],
+    change: () => [info && idOf(info.id), yes('Allowed here', 'You said no here')],
+    'role-answer': () => [key, yes('Accepted here', 'Refused here')],
+    answer: () => [key, `You answered here: ${oneLine(body.text, 200)}`],
+    task: () => [`task ${room || here.id} ${key}`, `${said} here`],
+    dialog: () => [key, reply.picks ? `You answered here: ${picksText(askOf(item).questions, reply.picks)}` : reply.allow ? 'Allowed once here' : 'Denied here'],
+  }[kind]?.() || [];
+  if (of) inbox.mine.set(of, text);
+}
+const picksText = (questions, picks) => oneLine(picks.map(({ options, other }, index) =>
+  [...options.map((place) => questions[index].options[place].label), other].filter(Boolean).join(', ')).join(' · '), 200);
 
 // The next card comes under the finger that answered the last one. So for this
 // long after that, a second tap does nothing.
@@ -93,8 +124,8 @@ const isKnown = ({ what: { kind, item } }) => ({
 
 // With a single room the status names none, so the page does not know its ID.
 const isOnlyOne = () => Boolean(state.status) && !rooms().length;
-const waitingItems = () => (inbox.items || ownItems()).filter(isKnown)
-  .map((entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry));
+const ofThisRoom = (entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry);
+const waitingItems = () => (inbox.items || ownItems()).filter(isKnown).map(ofThisRoom);
 
 // The status of the shown room can be newer than the list.
 function isPast({ room, what: { kind, item, change, task } }) {
@@ -118,6 +149,8 @@ function blocking() {
   const others = open.filter(({ what }) => what.kind !== 'versions');
   return [...versions, ...others.filter(isPermission), ...others.filter((entry) => !isPermission(entry))];
 }
+// All that the Inbox has: these, and machines that take over.
+const inboxEntries = () => [...blocking(), ...takeovers().map(({ request, room = here.id }) => ({ room, room_name: roomCalled(room), what: { kind: 'role', request } }))];
 const newAnswers = () => waitingItems().filter((entry) => entry.what.kind === 'answer' && !inbox.read.has(keyOf(entry)));
 
 // The Human's answer to a message, while it is on its way to the other machine.

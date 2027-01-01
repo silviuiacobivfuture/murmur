@@ -99,7 +99,7 @@ async fn every_view_has_the_same_table() {
 }
 
 #[tokio::test]
-async fn the_overview_begins_with_it_and_stays_in_its_width() {
+async fn the_overview_has_it_in_the_last_group_and_stays_in_its_width() {
     for width in [44, 80, 120] {
         let mut world = World::new();
         world.env.width = Some(width);
@@ -109,8 +109,9 @@ async fn the_overview_begins_with_it_and_stays_in_its_width() {
         for line in text.lines() {
             assert!(line.chars().count() <= width, "{width}: {line}");
         }
-        let (differ, approval) = (text.find("Different versions"), text.find("writes to"));
-        assert!(differ.unwrap() < approval.unwrap(), "{text}");
+        let parts = ["writes to", "From murmur", "Different versions"];
+        let places = parts.map(|part| text.find(part).unwrap());
+        assert!(places.is_sorted(), "{text}");
     }
     let later = Versions {
         later: true,

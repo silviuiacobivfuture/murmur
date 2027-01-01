@@ -57,7 +57,10 @@ const context = vm.createContext({
   innerWidth: 1280,
 });
 context.window = context;
-const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const filesOf = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const listed = filesOf('src/assets.rs');
+// The Inbox comes in a script of its own, before the page starts here.
+listed.splice(-1, 0, ...filesOf('src/inbox.rs'));
 const start = () => vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 const viewOf = (code) => run(`h('div', null, ${code})`);
@@ -228,8 +231,8 @@ assert.ok(alone.includes('Other rooms may have more: not built yet') && alone.in
 assert.ok(alone.includes('Show the whole message'));
 answers.inbox = inbox;
 
-// The cards of both rooms: a permission comes first, since it ends by itself,
-// and a takeover is a bar on every view instead of one more approval.
+// The cards of both rooms, in groups: Claude's questions, permissions, messages between
+// agents, changes with takeovers, and what murmur needs. Other views have a bar.
 run('forgetInbox()');
 const dialog = (author, sequence, ask) => entry(author, sequence, { dialog: { from: 'docs', ask } });
 const colour = { questions: [{ text: 'Which red?', header: 'Red', several: false, options: [{ label: 'Dark', description: '' }] }], permission: null };
@@ -251,9 +254,11 @@ assert.equal(run('here.id'), HOME);
 assert.deepEqual(JSON.parse(run('JSON.stringify(blocking().map(({ what }) => what.kind))')), ['dialog', 'approval', 'dialog', 'leaderless']);
 context.innerWidth = 1280;
 const cards = viewOf('homeView()').text;
-assert.ok(cards.indexOf('wants to run a command') < cards.indexOf('Which red?') && cards.includes('belongs to ann, who alone'), cards);
-assert.ok(!cards.includes('Start new leads'), cards);
-for (const [view, width] of [['Home', 390], ['Agents', 390], ['Agents', 1280]]) {
+const order = ['Which red?', 'The whole command', 'docs at home', 'Start new leads of the room office on desk?', 'belongs to ann, who alone'].map((text) => cards.indexOf(text));
+assert.deepEqual(order, order.toSorted((a, b) => a - b), cards);
+assert.ok(order[0] > 0 && cards.includes('All 5') && cards.includes('Rooms: all 5'), cards);
+assert.equal(run('waitingIn("Home")'), 5);
+for (const [view, width] of [['Agents', 390], ['Agents', 1280]]) {
   context.innerWidth = width;
   run(`state.view = '${view}'`);
   assert.ok(viewOf('topLine()').text.includes('Start new leads of the room office on desk?'), view);
@@ -280,7 +285,8 @@ const sent = asked.filter(([, name]) => ['answer', 'dialog'].includes(name));
 assert.deepEqual(JSON.parse(JSON.stringify(sent)), [
   [OFFICE, 'answer', { id: request.id, allow: true }], [OFFICE, 'dialog', { dialog: { author: [2], sequence: 31 }, reply: { allow: true } }],
 ]);
-assert.ok(!viewOf('homeView()').text.includes('wants to run a command'));
+const after = viewOf('homeView()').text;
+assert.ok(!after.includes('The whole command') && after.includes('Allowed once here'), after);
 answers.inbox = inbox;
 world[OFFICE].waiting = [];
 

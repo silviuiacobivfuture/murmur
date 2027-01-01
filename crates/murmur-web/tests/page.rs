@@ -41,6 +41,11 @@ fn the_settings_have_tabs_and_a_search() {
 }
 
 #[test]
+fn the_inbox_groups_chooses_and_keeps_what_was_answered() {
+    run("tests/inbox.mjs");
+}
+
+#[test]
 fn what_is_pasted_is_shown_and_checked() {
     run("tests/pasted.mjs");
 }

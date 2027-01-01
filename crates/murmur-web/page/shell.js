@@ -57,11 +57,11 @@ function loadFor(view) {
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
 // `inside.rs`, the machines and a terminal of one, see `machines.rs`, a conversation, see
 // `chat.rs`, tasks, see `extra.rs`, Plane, see `plane.rs`, starting agents and their
-// subagents, see `agents.rs`, the texts for agents, see `context.rs`, and the map on Home
+// subagents, see `agents.rs`, the texts for agents, see `context.rs`, and the map of a room
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
 // `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
-// `style` is there before the parts are shown.
+// The Inbox is in `inbox.rs`. `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const sheets = laterScript('/sheets.js');
@@ -73,6 +73,7 @@ const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
 const flowScript = laterScript('/flow.js', '/flow.css');
 const planeScript = laterScript('/plane.js');
+const inboxScript = laterScript('/inbox.js');
 const seekScript = laterScript('/seek.js', '/flow.css');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
@@ -158,7 +159,7 @@ function latePart(script, name, ...more) {
 }
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
-// list of them; Home has the last ones.
+// list of them; the Inbox has the last ones.
 function openTab(view) {
   if (view === 'Messages' && !isSplit()) talk.selected = null;
   openView(view);

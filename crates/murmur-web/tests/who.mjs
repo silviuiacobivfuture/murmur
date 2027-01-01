@@ -32,7 +32,9 @@ const context = vm.createContext({
   history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
 });
 context.window = context;
-const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const filesOf = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const listed = filesOf('src/assets.rs');
+listed.splice(-1, 0, ...filesOf('src/inbox.rs'));
 vm.runInContext(listed.slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.

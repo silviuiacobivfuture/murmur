@@ -95,6 +95,7 @@ fn every_page_file_is_served() {
         agents::SCRIPT,
         map::SCRIPT,
         flow::SCRIPT,
+        inbox::SCRIPT,
         plane::SCRIPT,
         seek::SCRIPT,
         own::SCRIPT,

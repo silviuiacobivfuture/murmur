@@ -183,6 +183,8 @@ watchDrag();
 takeCode();
 takePass();
 startLayout();
+// It comes beside the first answer of the computer.
+if (state.view === 'Home') loadScript(inboxScript);
 draw();
 if (!welcome.code) {
   reconnect();

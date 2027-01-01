@@ -88,14 +88,16 @@ pub enum Approvals {
 
 #[derive(Debug, Subcommand)]
 pub enum Questions {
-    /// Show questions waiting for your answer
+    /// Show questions waiting for your answer, with those that Claude asks itself
     List,
     /// Answer a question
     Answer {
         id: String,
-        /// Your answer, or the number of one that is offered; leave it out to
-        /// read standard input
-        text: Option<String>,
+        /// Your answer, or the number of one that is offered. If Claude asks
+        /// several questions, give one answer for each, and "1,3" for more than
+        /// one choice. Leave it out to read standard input, or to choose on the
+        /// terminal what Claude asks itself
+        answers: Vec<String>,
     },
 }
 

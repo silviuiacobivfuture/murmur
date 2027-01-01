@@ -161,7 +161,7 @@ fn a_role_is_answered_only_where_that_counts() {
         let request = &mut model.status.role_requests[0];
         request.is_side = is_side;
         (request.holder_accepted, request.receiver_accepted) = (has_both, has_both);
-        let mut view = opened(&mut model, 0);
+        let mut view = opened(&mut model, 2);
         draw(&mut view, &model, (100, 40));
         for (key, works) in [('a', accepts), ('d', refuses)] {
             let next = view.press(Press::Char(key), &mut model);
@@ -174,7 +174,7 @@ fn a_role_is_answered_only_where_that_counts() {
         }
     }
     let mut model = model("short");
-    let mut view = opened(&mut model, 0);
+    let mut view = opened(&mut model, 2);
     // Too small to show all of it.
     draw(&mut view, &model, (60, 6));
     let next = view.press(Press::Char('a'), &mut model);
@@ -202,7 +202,7 @@ fn the_view_fits_and_keeps_what_is_chosen_visible() {
 #[test]
 fn what_was_answered_elsewhere_closes() {
     let mut model = model("short");
-    let mut view = opened(&mut model, 2);
+    let mut view = opened(&mut model, 1);
     model.status.approvals.clear();
     draw(&mut view, &model, SIZE);
     assert!(view.open.is_none());

@@ -62,7 +62,7 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 40); });
 const drawn = async () => {
   run("h('div', null, currentView())");
@@ -88,7 +88,7 @@ const press = async (node, name) => {
 };
 const guided = () => asked.filter(([name]) => name === 'asks/arrange').map(([, sent]) => sent);
 
-// Home has the list, and only what is next has its controls.
+// The Inbox has the list, and only what is next has its controls.
 let node = await at('empty');
 assert.ok(node.text.includes('Set up your room') && node.text.includes('1 of 6 done'), node.text);
 for (const gone of ['Nothing waits for you', 'is not ready', 'No agent has joined yet']) assert.ok(!node.text.includes(gone), gone);
@@ -131,7 +131,7 @@ assert.ok(node.text.includes('Nothing waits for you') && !node.text.includes('Se
 node = await at({ ...GUIDES.empty, hidden: true, on_home: false }, 'Settings');
 await press(node, 'Open the list');
 assert.equal(run('state.view'), 'Guide');
-await press(await drawn(), 'Show this list on Home');
+await press(await drawn(), 'Show this list in the Inbox');
 assert.equal(guided().pop().hidden, false);
 console.log('the list of what a room needs is shown, skipped, hidden and found again');
 process.exit(0);

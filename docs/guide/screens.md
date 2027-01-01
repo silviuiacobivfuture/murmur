@@ -56,20 +56,20 @@ The first time, the browser asks if it may control murmur.
 ## How the window and the page are arranged
 
 On a wide screen, the views are at the left. On a phone and in a narrow window, four of them are at
-the bottom: Home, Chats, Tasks and Agents. "More" beside them opens the other four.
+the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other four.
 
 | View | What you find there |
 |---|---|
-| **Home** | What waits for you, new answers, and the map: your machines, their agents and your other rooms |
+| **Inbox** | All that you must answer, in groups, and new answers of your agents. See below |
 | **Chats** | Your chats with agents and groups |
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
 | **Agents** | All agents of the room, and what they do |
-| **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
+| **Rooms** | Your rooms, and the map: your machines and their agents. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
 | **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
-- **Set up your room** is on Home until your room works. It shows what is done, what is next, and
+- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what is next, and
   one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
 - **One line for what waits.** In all other views, one line at the top shows what is most urgent and
   how many things there are. Press it to go to them.
@@ -78,10 +78,41 @@ the bottom: Home, Chats, Tasks and Agents. "More" beside them opens the other fo
 - To see the Reply button of a message on a computer, put the pointer over the message. On a phone,
   press the three dots below it.
 
-Home also shows "Needs a look". There you find what does not go on: tasks that cannot continue,
-machines that are off or have an old murmur, and a room without a lead or a worker.
+## The Inbox
 
-## The map on Home
+The Inbox is the first view. It has all that you must answer, from all of your rooms:
+
+| Group | What is in it |
+|---|---|
+| **Claude asks you** | The questions of your agents. Claude can ask them itself, or through murmur |
+| **Permissions** | An agent wants to use a tool once. Without an answer, murmur denies it after 10 minutes |
+| **Between agents** | Messages from one agent to another that wait for your yes |
+| **Changes and tasks** | What somebody wants to change, roles that are to move, and tasks that need you |
+| **From murmur** | New versions, and "Needs a look": tasks that cannot continue, machines that are off or have an old murmur, and a room without a lead or a worker |
+
+### Answer a question of Claude
+
+Its card has a colour of its own. It tells how long the agent stands still, because that agent does
+nothing until you answer.
+
+1. Choose an answer. A round mark takes one choice, and a square mark takes several. You can also
+   write an answer in your own words, or add a note.
+2. If there are more questions, press "Next question". Their names are at the top of the card. Press
+   one to go back to it.
+3. Press "Send answers". Nothing goes to the agent before that.
+
+The terminal of that Claude asks the same. The first answer counts.
+
+### Find one of many
+
+- Press a group at the top to see only that one. Each has a number. You can also choose one room or
+  one machine.
+- "Previous" and "Next" go from card to card, and so do the keys `k` and `j`.
+- A phone shows one card at a time. Press "Next", or move the card to the side with a finger.
+- "Answered" shows for 10 minutes what was answered, by whom and on which machine. It starts empty
+  when you load the page again.
+
+## The map in Rooms
 
 The map shows the machines of the open room and the agents on each. The mark and the words of an
 agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the lead. A small
@@ -93,9 +124,7 @@ tree with a number shows how many subagents work now.
 - **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
   are behind one line for each machine. Press it to see them.
 - **On a phone,** the map is a list.
-- **When something waits for you,** it is above the map. "Go to the map" at the top of Home then
-  brings you to it.
-- **Other rooms** are below. Each shows how many of its agents work, wait or are offline. Press one
+- **Other rooms** are below the map. Each shows how many of its agents work, wait or are offline. Press one
   to open it.
 
 Press an agent to open it. With the keyboard, Tab goes to the map, the arrows go from one agent to
@@ -112,7 +141,7 @@ You can also press `m`, or choose "Move to a room" in the menu of an agent. The 
 right mouse button, or if you hold the agent and let go.
 
 After the move, "Undo" brings the agent back for some seconds. Its roles and its project do not come
-back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" on Home
+back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" in Rooms
 shows it, with "Take back".
 
 If the room has projects, you can also drop the agent on a project. An agent of another Human stays:
@@ -169,7 +198,7 @@ murmur then shows each step until the agent is in the room. If it stops, you see
 do. You can close this, and find the start again in "Agents".
 
 On a machine of another Human, you write what the agent is for, and they decide. Their question is on
-their Home and in their "Agents". It goes away after 24 hours. murmur does not tell you if they said
+their Inbox and in their "Agents". It goes away after 24 hours. murmur does not tell you if they said
 no.
 
 ## One agent
@@ -234,6 +263,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `j` `k`, or the arrows | next and previous in a list, card or message |
 | Enter | open what is marked. On a card that waits: go to its field |
 | `a` `d` | allow or deny the marked message |
+| `1` to `9` | on a marked question of Claude: choose that answer. Enter goes on, and sends at the end |
 | `1` to `8`, or Ctrl+1 to 8 | open a view, in the order of the list at the left |
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
@@ -287,7 +317,7 @@ murmur sends nothing before the fourth step. After you connect:
 2. Open each agent, and choose its project under "About".
 
 "Tasks" shows first what needs you, then what does not go on. Open a task to
-see its text, who works on it and on which machine, what happened, and what you can do now. Home also
+see its text, who works on it and on which machine, what happened, and what you can do now. The Inbox also
 shows the tasks that wait only for you. These are tasks that somebody else wrote in Plane, and tasks
 that you want to finish yourself.
 
@@ -296,19 +326,19 @@ stay in Plane as they are. `murmur docs tasks` tells you more.
 
 ## Different versions, and new ones
 
-If your machines have different versions of murmur, Home shows all of them, first and in a colour of
-its own.
+If your machines have different versions of murmur, the Inbox shows all of them under "From
+murmur".
 
 - "Update all" updates your machines to the newest version. A machine that is off updates when it is
   back.
 - If a machine could not update, it shows why and what to do. Press "Try again" beside it.
 - Only its owner can update a machine of another Human. "Ask Ann to update" copies a message for
   them.
-- "Not now" leaves a line on Home.
+- "Not now" leaves a line in the Inbox.
 
 Messages that wait because of this show until when they wait.
 
-When there is a new version, Home shows what is new. You can install it everywhere, press "Later" to
+When there is a new version, the Inbox shows what is new. You can install it everywhere, press "Later" to
 see the question again tomorrow, or skip this version. In "Machines", under "New versions", you can
 turn this off or look immediately.
 

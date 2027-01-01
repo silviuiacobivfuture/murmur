@@ -1,4 +1,4 @@
-// The live map on Home: the machines of the shown room, their agents and who talks to
+// The live map on the page of the rooms: the machines of the shown room, their agents and who talks to
 // whom, and below it the other rooms. Nothing moves until something happens.
 
 const openedGroups = new Set();

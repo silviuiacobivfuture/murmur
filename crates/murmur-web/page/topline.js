@@ -8,13 +8,13 @@ function topThings() {
     things.push(awayLine() || ['PLUGS', 'bad', `Not connected. You see how it was ${when(state.seen)}`, () => openOverlay(problemSheet('offline')), 'Why']);
   }
   for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it']);
-  for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
-  // The other layout has a line of its own for each that belongs to no agent.
   const isElsewhere = state.view !== 'Home' && !layout.isOpen;
+  if (isElsewhere || layout.isOpen) for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
+  // The other layout has a line of its own for each that belongs to no agent.
   if (isElsewhere) {
     for (const entry of blocking().filter(({ what }) => !(what.item && isAnswering(what.item)))) {
       const place = rooms().length > 1 ? ` · ${entry.room_name}` : '';
-      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, openWaitingCard, 'Look at it']);
+      things.push([iconOfWaiting(entry), 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Look at it']);
     }
   }
   const stand = standInText();
