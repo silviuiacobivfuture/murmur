@@ -82,7 +82,7 @@ const PLACES: [(&str, &str, &str); 30] = [
         "Always show me who gets a message first",
         "route send ask",
     ),
-    ("defaults", "Defaults for new rooms", "receive policy"),
+    ("defaults", "Defaults for new rooms", "default PIN security"),
     ("defaults", "Default PIN", "security room"),
     ("plane", "Tasks and Plane", "checks gates asdlc"),
     ("plane", "Plane", "connect project address key account"),

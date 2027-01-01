@@ -290,8 +290,7 @@ impl PinPrompt {
             kit::text(ui, differ, theme::regular(theme::SMALL), Some(Tone::Warn));
         }
         if asks_current {
-            let guest = is_theirs
-                .then_some("Only the owner of a room knows its password, which this needs");
+            let guest = is_theirs.then_some("Only the owner of a room can set a new PIN");
             let forgot = Button::new("Forgot the PIN?").small();
             let blocked = guest.or(self.waiting.then_some("Checking the PIN"));
             if ui.add(forgot.blocked(blocked)).clicked() {

@@ -49,7 +49,7 @@ fn changes(app: &App, ui: &mut Ui) -> Option<PinChange> {
     let blocked = app.model.blocked();
     // In a room of somebody else there is no password that shows who asks.
     let guest = app.model.guest();
-    let guest = guest.map(|_| "Only the owner of a room knows its password");
+    let guest = guest.map(|_| "Only the owner of a room can set a new PIN");
     let entry = |name, about, blocked| Entry {
         glyph: icons::LOCK,
         name,

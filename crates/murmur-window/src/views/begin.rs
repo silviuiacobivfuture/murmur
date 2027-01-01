@@ -44,9 +44,7 @@ fn cannot_start(machine: &MachineInfo) -> Option<String> {
     }
     let place = match machine.is_this {
         true => "the room, under “New leads”".into(),
-        false => {
-            format!("murmur on {name}, on the page of this room, under “New leads”")
-        }
+        false => format!("Machines, on the page of {name}, under “Start agents”"),
     };
     let refused = format!("{name} does not allow it yet. Allow it once in {place}.");
     (!may_start(machine)).then_some(refused)
@@ -246,8 +244,8 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
         let name = &machine.name;
         let line = cannot_start(machine).unwrap_or_else(|| {
             format!(
-                "{name} allows it. Only there can you change it: open the page of this room in \
-                 murmur on {name}, “New leads”."
+                "{name} allows it. To change that, open Machines, then {name}, and find \
+                 “Start agents”."
             )
         });
         ui.horizontal_top(|ui| {
