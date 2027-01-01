@@ -120,7 +120,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
     for page in [
         "Agents",
         "Tasks",
-        "Messages",
+        "Chats",
         "Rooms",
         "Machines",
         "Clipboard",
@@ -254,7 +254,7 @@ fn a_decision_can_carry_a_note() {
         next: "Two more messages follow".into(),
         ..murmur_proto::Reason::default()
     });
-    let mut stage = look::stage(state, Key::Num2);
+    let mut stage = look::stage(state, Key::Num4);
     stage.click_on("Look at it");
     assert!(stage.shows("The tests are red") && stage.shows("Two more messages follow"));
     stage.click("Add a note (optional): why not, or what to do instead");
@@ -276,7 +276,7 @@ fn the_lead_is_shown_and_can_be_changed() {
     let mut state = data::busy();
     state.status.lead = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     assert!(stage.shows("Lead"));
     stage.room("home");
     stage.pick("Change the lead", "Code reviewer");
@@ -309,7 +309,7 @@ fn with_facts() -> State {
 #[test]
 fn versions_subagents_updates_and_restarts_are_within_reach() {
     let mut stage = Stage::new(Some(with_facts()), SIZE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     assert!(stage.shows("Subagents: 2 Explore"));
     stage.view("Machines");
     stage.reach("Update every machine");

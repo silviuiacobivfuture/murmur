@@ -37,7 +37,7 @@ fn to_office(stage: &mut Stage) {
 fn what_is_done_after_switching_happens_in_the_other_room() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
     stage.view("Home");
     // Those of the other room are before it.
@@ -59,7 +59,7 @@ fn what_is_done_after_switching_happens_in_the_other_room() {
 #[test]
 fn drafts_stay_with_their_room_and_are_not_lost_when_closing() {
     let mut stage = Stage::new(Some(shared()), LARGE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num2);
     stage.write("Half a thought for home");
     to_office(&mut stage);
     assert!(!stage.holds("Half a thought"));
@@ -105,7 +105,7 @@ fn a_small_window_says_whose_room_it_is() {
         is_named && stage.shows("of ann, not yours")
     };
     assert!(named(&stage));
-    for key in [Key::Num4, Key::Num1, Key::Num8] {
+    for key in [Key::Num2, Key::Num1, Key::Num8] {
         stage.ctrl(key);
         assert!(named(&stage));
     }
@@ -114,9 +114,9 @@ fn a_small_window_says_whose_room_it_is() {
 #[test]
 fn others_are_named_and_only_their_own_human_controls_their_machines() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    stage.ctrl(Key::Num2);
-    assert!(stage.shows("frontend@laptop of bob"));
     stage.ctrl(Key::Num4);
+    assert!(stage.shows("frontend@laptop of bob"));
+    stage.ctrl(Key::Num2);
     stage.click("Code reviewer, reviewer@desk");
     assert!(stage.shows("Hello, bob here") && stage.shows("bob"));
     stage.view("Machines");

@@ -17,7 +17,7 @@ use crate::{
     app::{App, View},
     inbox,
     kit::marks::{self, Place, Scroll},
-    views::find_here,
+    views::{find_here, settings},
 };
 
 /// Where a key is told.
@@ -271,6 +271,10 @@ fn leave_field(app: &mut App, ctx: &Context) -> bool {
         Some((id, _)) if id == find_here::field() => {
             find_here::close(app);
             marks::ask(ctx, Place::Messages);
+        }
+        // The first Escape only clears it.
+        Some((id, _)) if id == settings::field() && settings::clear(ctx) => {
+            ctx.memory_mut(|memory| memory.request_focus(id));
         }
         Some((_, rect)) => {
             if let Some(card) = marks::around(ctx, rect) {

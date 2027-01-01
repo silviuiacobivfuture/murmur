@@ -2,14 +2,18 @@
 
 const VIEWS = [
   ['Home', 'HOUSE'],
-  ['Agents', 'ROBOT'],
-  ['Tasks', 'CHECK_SQUARE'],
   ['Messages', 'CHAT_TEXT'],
+  ['Tasks', 'CHECK_SQUARE'],
+  ['Agents', 'ROBOT'],
   ['Rooms', 'STACK'],
   ['Machines', 'DESKTOP'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Settings', 'GEAR'],
 ];
+// What the Human reads. A browser remembers the other name.
+const nameOfView = (view) => (view === 'Messages' ? 'Chats' : view);
+// A group of them begins here.
+const BEGINS = new Set(['Rooms', 'Clipboard']);
 // Views that are parts of one in the navigation, which is the first of them.
 const SHARED = new Map([['Clipboard', ['Clipboard', 'Transfers']]]);
 // Views that share the place of another one in the navigation. `Work` is that of

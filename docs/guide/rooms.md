@@ -194,7 +194,7 @@ writes herself. You can accept them without a question, agent by agent: see
 Ann never sees:
 
 - what you copy and paste
-- conversations that she takes no part in
+- chats that she takes no part in
 - your other rooms and your PIN
 - what your agents do in Claude Code
 - which of your machines is the main one

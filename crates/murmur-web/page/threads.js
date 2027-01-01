@@ -56,7 +56,7 @@ function entriesWith(who) {
 
 // What an agent tells or asks the Human is shown like any message of that agent.
 function asMessage(item) {
-  // A message to a subagent belongs to the conversation with its agent.
+  // A message to a subagent belongs to the chat with its agent.
   const aside = item.event.to_subagent;
   if (aside) return { ...item, event: { message: { ...aside.message, subagent: whichSubagent(aside.subagent) } } };
   const { question } = item.event;

@@ -81,7 +81,7 @@ fn is_talking(app: &App) -> bool {
 }
 
 fn searches(app: &App) -> bool {
-    matches!(app.view, View::Messages | View::Clipboard)
+    matches!(app.view, View::Messages | View::Clipboard | View::Settings)
 }
 
 fn open_finder(app: &mut App, finder: Finder) -> bool {
@@ -193,13 +193,9 @@ const FIRST: &[Binding] = &[
         moves::is_marked,
         |app, ctx| moves::press(app, ctx, Press::Back),
     ),
-    key(
-        Here,
-        "f",
-        "Search in this conversation",
-        is_talking,
-        |app, _| find_here::open(app),
-    ),
+    key(Here, "f", "Search in this chat", is_talking, |app, _| {
+        find_here::open(app)
+    }),
     key(Here, "g", "To the newest message", is_talking, |app, _| {
         messages::to_newest(app)
     }),
@@ -221,7 +217,7 @@ const FIRST: &[Binding] = &[
     key(
         Here,
         "alt+down",
-        "Next conversation",
+        "Next chat",
         |app| app.view == View::Messages,
         |app, _| acts::next_talk(app, 1),
     ),

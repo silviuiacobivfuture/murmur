@@ -107,7 +107,7 @@ impl Manage {
                 format!("The template {name} is unchanged")
             }
             Self::Conversation { with, .. } => {
-                format!("The conversation with {with} is unchanged")
+                format!("The chat with {with} is unchanged")
             }
             Self::Guide => "The list is unchanged".into(),
         }
@@ -160,7 +160,7 @@ impl Manage {
             Self::Guide => "Changed the list".into(),
             Self::Conversation { with, undo } => {
                 let done = if *undo { "Put back" } else { "Removed" };
-                format!("{done} the conversation with {with}")
+                format!("{done} the chat with {with}")
             }
         }
     }
@@ -198,7 +198,7 @@ impl From<Manage> for Action {
 
 /// What can be taken back.
 pub enum Taken {
-    /// The conversation with somebody.
+    /// The chat with somebody.
     Talk(Recipient),
     /// An agent, which is in another room now.
     Agent(Back),

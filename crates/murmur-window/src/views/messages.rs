@@ -207,9 +207,9 @@ fn seek(app: &mut App, with: &Recipient, layout: &mut Heights, view: f32) {
         "This message was not found".into(),
         Failure {
             code: "window.message".into(),
-            message: "it is not in this conversation".into(),
+            message: "it is not in this chat".into(),
             why: "its time to be kept is over, or it was to somebody else".into(),
-            fix: "look for it in the other conversations".into(),
+            fix: "look for it in the other chats".into(),
         },
     );
 }

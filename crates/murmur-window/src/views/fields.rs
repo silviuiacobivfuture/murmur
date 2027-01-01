@@ -62,7 +62,9 @@ pub fn written(
 pub fn setting<R>(ui: &mut Ui, name: &str, about: &str, control: impl FnOnce(&mut Ui) -> R) -> R {
     let words = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        kit::text(ui, name, theme::medium(theme::BODY), None);
+        let title = eframe::egui::RichText::new(name).font(theme::medium(theme::BODY));
+        let title = title.color(Palette::of(ui).text);
+        ui.add(eframe::egui::Label::new(title).wrap());
         if !about.is_empty() {
             let font = theme::regular(theme::SMALL);
             let color = Palette::of(ui).soft;
@@ -87,8 +89,15 @@ pub fn setting<R>(ui: &mut Ui, name: &str, about: &str, control: impl FnOnce(&mu
     let font = theme::regular(theme::SMALL);
     let width = (all - taken - 24.0).max(80.0);
     let color = Palette::of(ui).soft;
-    let lines = ui.painter().layout(about.to_owned(), font, color, width);
-    let height = (24.0 + lines.size().y).max(theme::control(ui));
+    let high = |text: &str, font| {
+        if text.is_empty() {
+            return 0.0;
+        }
+        let lines = ui.painter().layout(text.to_owned(), font, color, width);
+        lines.size().y
+    };
+    let title = high(name, theme::medium(theme::BODY));
+    let height = (title + 4.0 + high(about, font)).max(theme::control(ui));
     kit::line(ui, height, |ui| {
         kit::right(ui, |ui| {
             let made = control(ui);

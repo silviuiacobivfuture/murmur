@@ -66,7 +66,7 @@ const SMALL: (f32, f32) = (460.0, 620.0);
 /// The names of the pictures, and what is in them.
 const VIEWS: [(&str, &str); 6] = [
     ("overview", "Agents"),
-    ("conversations", "Messages"),
+    ("conversations", "Chats"),
     ("clipboard", "Clipboard"),
     ("transfers", "Transfers"),
     ("approvals", "Home"),
@@ -306,7 +306,7 @@ fn states(shots: &Shots) {
     let mut stage = open(Some(data::empty()), LARGE);
     for (key, name) in [
         ("Agents", "32-empty-overview"),
-        ("Messages", "33-empty-conversations"),
+        ("Chats", "33-empty-conversations"),
         ("Clipboard", "34-empty-clipboard"),
         ("Transfers", "35-empty-transfers"),
         ("Home", "37-empty-approvals"),
@@ -372,7 +372,7 @@ fn light(shots: &Shots) {
     stage.window.ctx.set_theme(egui::Theme::Light);
     for (key, name) in [
         ("Agents", "60-light-overview"),
-        ("Messages", "61-light-conversations"),
+        ("Chats", "61-light-conversations"),
         ("Home", "62-light-approvals"),
         ("Settings", "63-light-settings"),
     ] {

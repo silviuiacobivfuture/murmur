@@ -96,7 +96,7 @@ impl Gallery {
                     },
                     Entry {
                         glyph: icons::TRASH,
-                        name: "Remove conversation",
+                        name: "Remove chat",
                         about: "Messages stay until their time to be kept is over",
                         blocked: None,
                     },
@@ -111,7 +111,7 @@ impl Gallery {
                     Some(0) => self.say("rename"),
                     Some(1) => {
                         self.say("removed");
-                        self.undo = Some(Undo::new("Conversation with @shop removed"));
+                        self.undo = Some(Undo::new("Chat with @shop removed"));
                     }
                     Some(_) => self.say("never"),
                     None => {}

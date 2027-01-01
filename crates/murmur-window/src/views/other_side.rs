@@ -108,7 +108,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
         does.push(what);
     };
     if let Some((who, (machine, agent))) = found {
-        let about = "Its conversation, roles and settings stay.";
+        let about = "Its chat, roles and settings stay.";
         let rename = Overlay::Rename(Rename::agent(machine, agent));
         add(
             [icons::PENCIL_SIMPLE, "Rename", about],
@@ -136,11 +136,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     }
     if app.model.sorted.thread(with).is_some() {
         let about = "It comes back with a new message.";
-        add(
-            [icons::TRASH, "Remove conversation", about],
-            blocked,
-            Does::Remove,
-        );
+        add([icons::TRASH, "Remove chat", about], blocked, Does::Remove);
     }
     if let Some((_, (machine, agent))) = found {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);

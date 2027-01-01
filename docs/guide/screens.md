@@ -2,7 +2,7 @@
 
 You can use murmur without commands. The **window** is a program on your computer. The **page** is
 the same in a browser, also on your phone. Both show the same things and can do the same: machines,
-agents, conversations, clips, files, tasks, rooms, approvals and settings.
+agents, chats, clips, files, tasks, rooms, approvals and settings.
 
 Use the window on the computer at which you sit. Use the page on your phone, to answer your agents
 when you are away.
@@ -21,7 +21,7 @@ Escape also closes the window, and you are back in the program that you used bef
 field, the first Escape leaves the field, and the second one closes the window. The window stays
 open while you work in another program, so that you can copy between them.
 
-When you open murmur again, it shows what you left: the same room, view and conversation, with the
+When you open murmur again, it shows what you left: the same room, view and chat, with the
 text that you did not send. The page in the browser remembers this too, but not the text.
 
 ### Where the window opens
@@ -56,14 +56,14 @@ The first time, the browser asks if it may control murmur.
 ## How the window and the page are arranged
 
 On a wide screen, the views are at the left. On a phone and in a narrow window, four of them are at
-the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other four.
+the bottom: Home, Chats, Tasks and Agents. "More" beside them opens the other four.
 
 | View | What you find there |
 |---|---|
 | **Home** | What waits for you, new answers, and the map: your machines, their agents and your other rooms |
-| **Agents** | All agents of the room, and what they do |
+| **Chats** | Your chats with agents and groups |
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
-| **Messages** | Your conversations with agents and groups |
+| **Agents** | All agents of the room, and what they do |
 | **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
 | **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
@@ -137,7 +137,7 @@ Press Alt+F, or choose "Search messages, tasks and files" with Ctrl+K. Type two 
 murmur looks in the room that you see: in agents, tasks, messages, texts of the clipboard and names of
 files. All of your words must be in the text, in any order.
 
-- Press a message to open its conversation at that place.
+- Press a message to open its chat at that place.
 - Press the arrow beside a file to save it.
 - "Look further back" goes on with older messages.
 
@@ -184,7 +184,7 @@ Open an agent to see four parts:
   text and that setting here.
 
 The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
-conversation with it, or remove it from the room. For an agent that murmur started, they also have
+chat with it, or remove it from the room. For an agent that murmur started, they also have
 "Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
 
 ### Its subagents
@@ -241,7 +241,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `y` | copy the marked message |
 | `e` | change the marked message, if no agent has it yet |
 | `m` | everything that you can do with the marked message |
-| `f` | search in the open conversation |
+| `f` | search in the open chat |
 | `g` | go to the newest message |
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds places and actions from anywhere |

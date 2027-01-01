@@ -502,7 +502,7 @@ await settled();
 await run("removeTalk('docs@desk')");
 assert.deepEqual(last('asks/arrange'), { ask: 'remove_conversation', with: 'docs@desk', undo: false });
 view = draw('undoLine()');
-has(view, 'Removed the conversation with docs on desk');
+has(view, 'Removed the chat with docs on desk');
 press(view, 'Undo');
 assert.equal(last('asks/arrange').undo, true);
 await settled();

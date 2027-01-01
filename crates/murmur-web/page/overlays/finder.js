@@ -69,7 +69,7 @@ function find({ purpose, query, given }) {
   const places = [...VIEWS, ...[...SHARED].flatMap(([tab, views]) => views.filter((view) => view !== tab).map((view) => [view, 'ARROWS_DOWN_UP']))];
   const [other] = LAYOUTS.find(([name]) => (name === 'herdr') !== layout.isOpen);
   const all = [
-    ...places.filter(([view]) => contains(query, view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph, rank: rank(view, ...formerly(view)) })),
+    ...places.filter(([view]) => contains(query, nameOfView(view), view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph, rank: rank(nameOfView(view), view, ...formerly(view)) })),
     ...agents,
     ...rooms().filter(({ name }) => contains(query, name, 'room')).map((room) => ({ room, rank: rank(room.name) })),
     ...machines().filter(({ name }) => contains(query, name, 'machine')).map((machine) => ({ machine, rank: rank(machine.name) })),
@@ -102,7 +102,7 @@ function describeFound({ view, glyph, to, room, machine, action, layout: other, 
   if (machine) return [machine.is_this ? 'DESKTOP' : 'LAPTOP', 'plain', machine.name, `Machine, ${machine.online ? 'online' : 'offline'}`];
   if (router) return ['TREE_STRUCTURE', 'accent', 'Let murmur choose', 'Finds the room and agent for your words'];
   if (other) return ['STACK', 'plain', `Layout: ${other}`, other === 'herdr' ? 'Several agents side by side' : 'The usual page'];
-  if (view) return [glyph, 'plain', view, 'View'];
+  if (view) return [glyph, 'plain', nameOfView(view), 'View'];
   if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the room can then save them'];
   if (isGroup(to)) return ['USERS_THREE', 'plain', to, aboutGroup(to)];
   const found = agentAt(to);

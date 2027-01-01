@@ -98,7 +98,7 @@ pub fn of(
         add(true, icons::PAPER_PLANE_RIGHT, name, about.into());
     }
     let about = format!("They stay in {from}, where you can read them.");
-    add(false, icons::CHAT_TEXT, "Conversations".into(), about);
+    add(false, icons::CHAT_TEXT, "Chats".into(), about);
     if let Some(work) = app.model.work_of(who) {
         let project = work.project.as_ref().map(|key| format!("Project {key}"));
         let roles: Vec<_> = work.roles.iter().map(|role| role.word()).collect();

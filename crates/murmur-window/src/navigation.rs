@@ -30,6 +30,9 @@ pub fn at_side(app: &mut App, ui: &mut Ui) {
     ui.add_space(12.0);
     ui.spacing_mut().item_spacing.y = 2.0;
     for (index, view) in View::TABS.into_iter().enumerate() {
+        if view.begins() {
+            ui.add_space(12.0);
+        }
         if line(app, ui, index, view) {
             app.go_to_tab(view);
         }

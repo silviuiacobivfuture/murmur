@@ -67,18 +67,18 @@ for (const [group, pressed, what, when, act] of run('KEYS')) {
 }
 
 // Views, by number.
-says('2', 'tab Agents');
+says('2', 'tab Messages');
 says('3', 'tab Tasks');
-says('4', 'tab Messages');
+says('4', 'tab Agents');
 says('5', 'tab Rooms');
 says('6', 'tab Machines');
 says('8', 'tab Settings');
 says('1', 'tab Home');
-run("state.view = 'Agents'");
+run("state.view = 'Messages'");
 says('PageDown', 'view Tasks', { altKey: true });
-says('PageDown', 'view Messages', { altKey: true });
+says('PageDown', 'view Agents', { altKey: true });
 says('PageUp', 'view Tasks', { altKey: true });
-says('PageUp', 'view Agents', { altKey: true });
+says('PageUp', 'view Messages', { altKey: true });
 says('k', 'open finder', { ctrlKey: true });
 says('n', 'open finder', { altKey: true });
 says('n', 'open finder');

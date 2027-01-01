@@ -111,8 +111,8 @@ pub const VIEWS: &[Stop] = &[
         press(stage, "SHOP-9, ");
         stage.wait_for("What happened");
     }),
-    stop("messages", full, |stage| stage.view("Messages")),
-    stop("messages-empty", empty, |stage| stage.view("Messages")),
+    stop("messages", full, |stage| stage.view("Chats")),
+    stop("messages-empty", empty, |stage| stage.view("Chats")),
     stop("messages-failing", failing, |stage| {
         to(stage, "docs@desk");
         stage.write("Is the build done?");

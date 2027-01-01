@@ -40,7 +40,7 @@ function renameAgent(machine, agent) {
   return nameEdit({
     title: `Rename ${to}`, what: 'agent', now: agent, leads: isLead(to), is: () => agentAt(to),
     taken: machine.agents.map(({ name }) => name), save,
-    help: (name) => `Others then write to ${name}@${machine.name}. Conversation, roles and settings stay.${machine.online ? '' : ` It is renamed when ${machine.name} is back.`}`,
+    help: (name) => `Others then write to ${name}@${machine.name}. Its chat, roles and settings stay.${machine.online ? '' : ` It is renamed when ${machine.name} is back.`}`,
     more: { label: "Use the Claude's name", run: () => save(null) },
   });
 }
@@ -52,7 +52,7 @@ function talkMenu(who) {
   const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return actionMenu('talk-menu', `More for ${who}`, [
     found && {
-      name: 'Rename', about: 'Its conversation, roles and settings stay.', icon: 'PENCIL_SIMPLE',
+      name: 'Rename', about: 'Its chat, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
     },
     found && {
@@ -65,7 +65,7 @@ function talkMenu(who) {
     },
     ...startEntries(found),
     sorted.byName.has(who) && {
-      name: 'Remove conversation', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
+      name: 'Remove chat', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
     },
     found && {
       name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
@@ -90,7 +90,7 @@ async function removeTalk(who) {
   if (!await send(false)) return;
   if (state.view === 'Work') goBack();
   if (talk.selected === who) talk.selected = null;
-  offerUndo(`Removed the conversation with ${nameIn(who)}. Its messages stay until their time is over`, () => send(true), 'conversation-filter');
+  offerUndo(`Removed the chat with ${nameIn(who)}. Its messages stay until their time is over`, () => send(true), 'conversation-filter');
 }
 
 // Whether the Human took a conversation away, and nothing was written since.
@@ -101,5 +101,5 @@ function isTakenAway(who) {
 }
 
 Object.assign(CARD_TEXTS, {
-  conversation: [({ who }) => `The conversation with ${who} is unchanged`, ({ who, undo }) => `${undo ? 'Put back' : 'Removed'} the conversation with ${who}`],
+  conversation: [({ who }) => `The chat with ${who} is unchanged`, ({ who, undo }) => `${undo ? 'Put back' : 'Removed'} the chat with ${who}`],
 });

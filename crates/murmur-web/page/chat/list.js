@@ -114,7 +114,7 @@ async function jumpTo(key) {
   const all = entriesOf(who);
   const place = all.findIndex((entry) => entry.copies.some((copy) => copy.key === key));
   if (place < 0) {
-    addProblem('This message was not found', { code: 'page.message', message: 'it is not in this conversation', why: 'its time to be kept is over, or it was to somebody else', fix: 'look for it in the other conversations' });
+    addProblem('This message was not found', { code: 'page.message', message: 'it is not in this chat', why: 'its time to be kept is over, or it was to somebody else', fix: 'look for it in the other chats' });
     draw();
     return;
   }

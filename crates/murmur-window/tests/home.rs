@@ -219,7 +219,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("Back");
     shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
     // From the row of an agent, and from its conversation.
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     stage.click_on("API refactor, api-refactor@desk");
     shows(&stage, &["With others", "Write to API refactor"]);
     stage.click("Back");
@@ -262,12 +262,12 @@ fn a_place_of_the_version_before_opens_too() {
 #[test]
 fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
     let mut stage = Stage::new(Some(shared()), PHONE);
-    for tab in ["Home, 3 waiting", "Agents", "Messages", "Tasks", "More"] {
+    for tab in ["Home, 3 waiting", "Agents", "Chats", "Tasks", "More"] {
         let mut all = stage.window.get_all_by_label_contains(tab);
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
     hides(&stage, &["Look at it"]);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     stage.click_on("Look at it");
     shows(&stage, &["Waiting for you"]);
 }

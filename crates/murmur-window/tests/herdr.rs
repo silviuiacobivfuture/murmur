@@ -92,7 +92,7 @@ fn it_is_chosen_in_settings_or_go_to_and_there_is_always_a_way_back() {
             _ => {
                 stage.after(Key::S);
                 stage.click("All settings of murmur");
-                assert!(stage.shows("Pair a phone"));
+                assert!(stage.shows("Find a setting"));
             }
         }
         assert!(stage.panes().is_empty(), "way {way}");

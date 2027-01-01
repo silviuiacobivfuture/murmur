@@ -244,9 +244,9 @@ impl Stage {
     pub fn view(&mut self, name: &str) {
         let (key, is_part) = match name {
             "Home" => (Key::Num1, false),
-            "Agents" => (Key::Num2, false),
+            "Agents" => (Key::Num4, false),
             "Tasks" => (Key::Num3, false),
-            "Messages" => (Key::Num4, false),
+            "Chats" => (Key::Num2, false),
             "Rooms" => (Key::Num5, false),
             "Machines" => (Key::Num6, false),
             "Clipboard" | "Items" => (Key::Num7, name == "Items"),

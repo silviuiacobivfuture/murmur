@@ -38,7 +38,7 @@ fn messages(history: Vec<Item>) -> Stage {
     let mut state = data::busy();
     state.history = history;
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Messages");
+    stage.view("Chats");
     stage
 }
 

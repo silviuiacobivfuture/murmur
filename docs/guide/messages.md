@@ -46,7 +46,7 @@ The states are a little different here:
 If the subagent ended, add `--through-agent`, or press "Send through its agent" at the message. Then murmur sends your words to the agent, and
 asks it to give them to the subagent. Claude Code lets the agent wake a subagent that ended.
 
-The message is part of the conversation with the agent. `murmur history` names the subagent.
+The message is part of the chat with the agent. `murmur history` names the subagent.
 
 ## Without an address
 
@@ -109,7 +109,7 @@ In the window and on the page, a message that no agent has yet shows two words b
 
 - **Edit** puts the text into the message field. Send sends the new text in place of the old
   one. Escape leaves the message as it is.
-- **Take back** stops the message. The agent never sees it. The conversation keeps it, and shows
+- **Take back** stops the message. The agent never sees it. The chat keeps it, and shows
   "Taken back".
 
 If the agent already has the message, murmur says so and changes nothing. Write a new message
@@ -138,15 +138,15 @@ replaces one that is already there.
 If a file did not arrive, "Transfers" shows it. Press "Try again" to continue where it stopped, or
 "Stop" while it moves. Only the machine that gets a file can try again.
 
-## The conversation
+## The chat
 
-Open an agent in Messages, or press "Message" at the agent.
+Open an agent in Chats, or press "Message" at the agent.
 
 - **Formats.** Messages show paragraphs, lists, tables, quotes and code. Code has a "Copy" button.
   murmur shows formats only. It never shows pictures from the internet and never runs anything.
 - **Links** show where they lead. The name of an agent or the number of a task opens it.
 - **Long messages** show their beginning. Press "Show the whole message" for the rest.
-- **Files.** Press the paper clip, drop a file on the conversation, or paste it. Press a picture
+- **Files.** Press the paper clip, drop a file on the chat, or paste it. Press a picture
   to see it large.
 - **Pasted pictures and texts.** A picture that you copied, such as a part of the screen, becomes
   a file. A text of more than 20,000 letters also becomes a file. Press "Put it in the message" to
@@ -157,12 +157,12 @@ Open an agent in Messages, or press "Message" at the agent.
 - **Reply.** Your message then shows what it answers. Press the quote to go to that message.
 - **Names.** Type `@` to see the agents, `@all` and the projects. Choose one with the arrows and
   Enter.
-- **What is new.** A line shows where the new messages start. The conversation opens there. If you
+- **What is new.** A line shows where the new messages start. The chat opens there. If you
   read further up, a round button brings you to the newest one, and shows how many are new.
 - **What the agent does.** The last line shows if it works, with its tool, or why it stopped.
-- **Search.** Press the magnifying glass above the conversation, or `f`. Enter goes to the next
+- **Search.** Press the magnifying glass above the chat, or `f`. Enter goes to the next
   message that has the words, and Shift+Enter to the one before.
-- **What you did not send** stays in the field, for each conversation.
+- **What you did not send** stays in the field, for each chat.
 
 ## Look back
 
@@ -185,9 +185,9 @@ In `watch`, Enter opens what is marked. If a message waits, read all of it first
 allows it and `d` denies it. Without a terminal, `watch` prints a line for everything that
 happens.
 
-In the window and on the page, open the menu above a conversation. "Remove conversation"
+In the window and on the page, open the menu above a chat. "Remove chat"
 takes it out of the list. "Undo" brings it back at once, and a new message brings it back
-later. murmur deletes nothing: `murmur history` still shows the conversation.
+later. murmur deletes nothing: `murmur history` still shows the chat.
 
 ## Scripts
 

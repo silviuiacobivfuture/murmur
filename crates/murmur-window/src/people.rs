@@ -23,7 +23,7 @@ pub const SEEN: [&str; 2] = [
      chose otherwise for an agent.",
 ];
 pub const PRIVATE: [&str; 3] = [
-    "What you copy and paste, and conversations that they take no part in.",
+    "What you copy and paste, and chats that they take no part in.",
     "Your other rooms, your PIN and your murmur password.",
     "Approvals, settings, restarts and updates of your own machines and agents. Only you decide \
      about those.",

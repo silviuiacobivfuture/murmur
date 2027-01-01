@@ -9,8 +9,12 @@ impl Stage {
     /// Opens a tab of the settings.
     pub fn setting(&mut self, tab: &str) {
         self.view("Settings");
-        let tab = self.window.get_by_role_and_label(Role::Tab, tab);
-        tab.click();
+        // On a phone, the last ones are beside the edge.
+        self.window
+            .get_by_role_and_label(Role::Tab, tab)
+            .scroll_to_me();
+        self.settle();
+        self.window.get_by_role_and_label(Role::Tab, tab).click();
         self.settle();
     }
 

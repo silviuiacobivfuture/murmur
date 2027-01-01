@@ -1,7 +1,7 @@
 // The ways to the views: a list at the side, or five of them at the bottom where
 // the screen is narrow, with the others under More.
 
-const BELOW = ['Home', 'Agents', 'Messages', 'Tasks', 'More'];
+const BELOW = ['Home', 'Messages', 'Tasks', 'Agents', 'More'];
 
 // What the navigation shows now, as rows of VIEWS.
 const tabs = () => (isNarrow() ? BELOW.map((name) => VIEWS.find(([view]) => view === name) || [name, 'DOTS_THREE_VERTICAL']) : TABS);
@@ -48,12 +48,13 @@ function toolButton(name, open, glyph, key) {
 function navigationRow(view, glyph, index) {
   const isSmall = isNarrow();
   const [count, what, tone] = countOf(view);
-  const label = count ? `${view}, ${count} ${what}` : view;
+  const title = nameOfView(view);
+  const label = count ? `${title}, ${count} ${what}` : title;
   const selected = placeOfView(state.view) === view;
   return row({
-    key: view, id: `view-${index}`, height: null, selected, name: label, tip: isSmall ? null : `${label}${prefs.letters ? ` (${index + 1})` : ''}`,
+    key: view, id: `view-${index}`, height: null, selected, name: label, css: !isSmall && BEGINS.has(view) ? { 'margin-top': 'var(--s3)' } : {}, tip: isSmall ? null : `${label}${prefs.letters ? ` (${index + 1})` : ''}`,
   }, () => openTab(view),
-  icon(glyph, isSmall ? 24 : 20, selected ? 'accent' : 'plain'), word(view, 'medium'),
+  icon(glyph, isSmall ? 24 : 20, selected ? 'accent' : 'plain'), word(title, 'medium'),
   !isSmall && h('span', { class: 'grow' }),
   count > 0 && h('span', { class: `count ${tone}` }, isSmall ? Math.min(count, 99) : count));
 }
@@ -82,7 +83,7 @@ function moreView() {
     column('more', WIDEST, block({ class: 'rows' }, VIEWS.filter(([view]) => !BELOW.includes(view)).map(([view, glyph]) => {
       const [count, what] = countOf(view);
       return row({ key: view, height: null, bleed: true, leads: true, 'data-item': '' }, () => openView(view), icon(glyph, 20),
-        h('span', { class: 'lines grow' }, word(view, 'medium'), h('span', { class: 'small soft cut' }, count ? `${count} ${what}` : about[view])));
+        h('span', { class: 'lines grow' }, word(nameOfView(view), 'medium'), h('span', { class: 'small soft cut' }, count ? `${count} ${what}` : about[view])));
     }))),
   ];
 }

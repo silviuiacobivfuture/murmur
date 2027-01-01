@@ -17,7 +17,7 @@ const SIZE: (f32, f32) = (1120.0, 740.0);
 const VIEWS: [&str; 6] = [
     "Home",
     "Agents",
-    "Messages",
+    "Chats",
     "Clipboard",
     "Transfers",
     "Settings",
@@ -72,7 +72,7 @@ fn help_opens_and_escape_closes_it_before_the_window() {
 #[test]
 fn closing_with_unsent_text_asks_first() {
     let mut stage = busy();
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num2);
     stage.write("Half a thought");
     stage.key(Key::Escape);
     stage.window.key_press(Key::Escape);
@@ -108,7 +108,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
 #[test]
 fn a_change_in_the_room_appears_by_itself() {
     let mut stage = busy();
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     stage.daemon.as_ref().unwrap().change(|state| {
         state.status.machines[0].agents[0].activity = "Writing the migration".into();
     });
@@ -148,7 +148,7 @@ fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) -> PathBuf {
 #[test]
 fn files_dropped_on_an_agent_are_attached_for_it() {
     let mut stage = busy();
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num4);
     let agent = stage
         .window
         .get_all_by_label_contains("Code reviewer, reviewer@desk")
@@ -227,7 +227,7 @@ fn thousands_of_items_stay_quick() {
         SIZE,
     );
     let mut many = Stage::new(Some(many), SIZE);
-    for key in [Key::Num1, Key::Num4, Key::Num7] {
+    for key in [Key::Num1, Key::Num2, Key::Num7] {
         few.ctrl(key);
         many.ctrl(key);
         let (few, many) = (quickest(&mut few), quickest(&mut many));

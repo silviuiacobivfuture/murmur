@@ -47,7 +47,7 @@ murmur agents rename api@desk server
 murmur agents rename server@desk --claude
 ```
 
-- The conversation, project, settings, messages and tasks of the agent stay.
+- The chat, project, settings, messages and tasks of the agent stay.
 - murmur tells the new name to everybody who writes to the old one.
 - If the machine of the agent is off, it gets the name when the machine is back.
 - After that, a new name for the Claude session no longer changes the agent.
@@ -223,7 +223,7 @@ murmur agents remove web@laptop
 ```
 
 Nobody can choose it as a receiver any more. In the window and on the page, its messages stay
-at the end of the conversations, behind the line "Removed agents". The same is true for groups
+at the end of the chats, behind the line "Removed agents". The same is true for groups
 that are gone, and for agents whose machine or Human left the room.
 
 ## Machines
