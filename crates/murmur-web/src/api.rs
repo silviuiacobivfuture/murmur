@@ -3,8 +3,11 @@
 
 use std::time::{Duration, SystemTime};
 
+use murmur_client::ClientError;
 use murmur_core::{Address, Label, Policy, Popups, Recipient};
-use murmur_proto::{EntryId, Guide, Reply, Request, Scope, Sender, Status};
+use murmur_proto::{
+    EntryId, Failure, Guide, Refused, Reply, Request, Scope, Sender, Status, Template,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -231,6 +234,24 @@ pub(crate) async fn share(
         Reply::Done => Ok(done()),
         _ => Err(unexpected()),
     }
+}
+
+/// The bytes of a file that the Human chose.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TemplateFile {
+    bytes: Vec<u8>,
+}
+
+/// What a template from a file has in it, or why it is none. Nothing is kept: that is a
+/// request of its own, after the Human saw this.
+pub(crate) fn template(body: &[u8]) -> Result<Response, WebError> {
+    let TemplateFile { bytes } = parse(body)?;
+    let template = Template::from_file(&bytes);
+    let refused = |error: Refused| ClientError::Refused(Failure::from(&error));
+    let template = template.map_err(refused)?;
+    let parts = template.parts();
+    json(&serde_json::json!({ "template": template, "parts": parts }))
 }
 
 pub(crate) fn discard(

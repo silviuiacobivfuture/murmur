@@ -49,7 +49,7 @@ const answers = {
   status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }],
   history: () => [200, []], inbox: () => [200, { items: [], more: false }], storage: () => [200, null], nets: () => [200, null],
   'asks/defaults': ({ ask }) => (ask === 'show' ? [200, { reply: 'defaults', password: defaults.password, pin: defaults.pin }] : [204]),
-  'asks/room': ({ ask }) => (ask === 'templates' ? [200, { templates: [{ template: { name: 'build', about: 'Makes things', roles: [{ role: 'worker', count: 2 }] }, built_in: true }] }] : [204]),
+  'asks/room': ({ ask }) => (ask === 'templates' ? [200, { templates: [{ template: { name: 'build', about: 'Makes things', roles: [{ role: 'worker', count: 2 }] }, built_in: true }, { template: { murmur_template: 1, name: 'coffee', about: 'Like shop', purpose: '', done: '', rules: 'Be kind', roles: [], wishes: { tasks: false }, by_human: true }, built_in: false }] }] : [204]),
 };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const fetch = async (path, { body }) => {
@@ -71,6 +71,8 @@ const context = vm.createContext({
   history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
 });
 context.window = context;
+// Nobody waits until a notice or the address of a download ends.
+context.setTimeout = (then, millis) => millis < 1000 && setTimeout(then, millis);
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n');
 const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
@@ -316,7 +318,7 @@ run("closeOverlay(); for (const id of ['people', 'about', 'leads', 'nets', 'stor
 view = draw('currentView()');
 has(view, 'What it is for', 'Tasks and projects', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
 run("startEdit('room-name', 'barn')");
-press(draw('currentView()'), 'Save');
+press(draw('currentView()'), 'Save ');
 assert.deepEqual(last('asks/arrange'), { ask: 'rename_room', name: 'barn' });
 await settled();
 
@@ -603,3 +605,58 @@ await settled();
 assert.deepEqual(plain(run('blocking().map(({ what }) => what.kind)')), ['versions', 'dialog', 'change', 'task']);
 run("openView('Home')");
 has(draw('currentView()'), 'asks for a change', 'Customers can pay with their card', 'echo hello', '0.4.1');
+
+// A template as a file, and one from a file, which is shown in full before it is kept.
+show();
+run("openView('Rooms'); openRoom()");
+await settled();
+const made = [];
+const { createElement } = context.document;
+context.document.createElement = (kind) => {
+  const node = createElement(kind);
+  node.click = () => { made.push(node); };
+  node.addEventListener = (name, then) => { node[name] = then; };
+  return node;
+};
+context.Blob = class { constructor(parts) { this.text = parts.join(''); } };
+let blob = null;
+context.URL = Object.assign(class extends URL {}, { createObjectURL: (one) => { blob = one; return 'blob:1'; }, revokeObjectURL() {} });
+has(draw('currentView()'), 'Templates as files', 'No agent, machine, project or key is in the file');
+press(draw('currentView()'), 'Save a template as a file');
+run("state.menu.choose('coffee')");
+assert.equal(made[0].download, 'murmur-template-coffee.json');
+assert.deepEqual(Object.keys(JSON.parse(blob.text)), ['murmur_template', 'name', 'about', 'purpose', 'done', 'rules', 'roles', 'wishes']);
+
+const choose = async (text) => {
+  press(draw('currentView()'), 'Add from a file');
+  const input = made.at(-1);
+  input.files = [new File([text], 'sent.json')];
+  input.change();
+  await settled();
+};
+answers.template = () => failure('template.invalid');
+await choose('PK');
+assert.equal(run('state.overlay'), null);
+assert.deepEqual(last('template'), { bytes: [80, 75] });
+assert.ok(JSON.stringify(plain(run('notices'))).includes('it says template.invalid'));
+// No more of a large one is read than what shows that it is too large.
+await choose('x'.repeat(40000));
+assert.equal(last('template').bytes.length, 16 * 1024 + 1);
+
+const sent = (name) => ({ template: { murmur_template: 1, name, rules: 'Be \u202ekind' }, parts: [['Rules', ['Be \u202ekind']]] });
+answers.template = () => [200, sent('garden')];
+await choose('{}');
+has(overlay(), 'Save the template garden?', 'It is from a file:', 'follow these texts. Read all of them first', 'Rules', 'Be kind');
+press(overlay(), 'Not now');
+assert.notEqual((last('asks/room') || {}).ask, 'save_template');
+await choose('{}');
+press(overlay(), 'Save ');
+await settled();
+const kept = () => plain(asked.filter(([path, body]) => path === 'asks/room' && body.ask === 'save_template').at(-1)[1]);
+assert.deepEqual([kept().from.file.name, kept().replace], ['garden', false]);
+answers.template = () => [200, sent('coffee')];
+await choose('{}');
+has(overlay(), 'Replace your template coffee?', 'Your template coffee is lost');
+press(overlay(), 'Replace ');
+await settled();
+assert.deepEqual([kept().from.file.name, kept().replace], ['coffee', true]);

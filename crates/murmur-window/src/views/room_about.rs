@@ -6,7 +6,7 @@ use eframe::egui::{Align, Layout, Ui};
 use murmur_core::Label;
 use murmur_proto::{
     ContextOf, Language, MAX_DONE, MAX_PURPOSE, Request, RoomAsk, RoomPatch, RoomSettings, Sender,
-    Status, Template,
+    Status, Template, TemplateInfo,
 };
 
 use super::fields::{setting, written};
@@ -15,7 +15,7 @@ use crate::{
     icons,
     kit::{self, Button, Select, icon_button_if},
     manage::Manage,
-    overlays::{Overlay, ask_first::AskFirst},
+    overlays::{Overlay, ask_first::AskFirst, files::FilePicker, template_file},
     text,
     theme::{self, Tone},
 };
@@ -153,6 +153,35 @@ fn templates(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
                 });
             });
         });
+    }
+    files(app, ui, &all);
+}
+
+/// To keep one outside murmur, or to give it to somebody.
+fn files(app: &mut App, ui: &mut Ui, all: &[TemplateInfo]) {
+    let options: Vec<_> = all
+        .iter()
+        .map(|one| (one.template.name.to_string(), String::new()))
+        .collect();
+    let about = "No agent, machine, project or key is in the file. Read the texts before you \
+                 share it.";
+    let (chosen, adds) = setting(ui, "Templates as files", about, |ui| {
+        let adds = Button::new("Add from a file").blocked(app.model.blocked());
+        let adds = ui.add(adds).clicked();
+        let select = Select {
+            id: "template file",
+            name: "Save a template as a file",
+            word: "Save as a file",
+            blocked: all.is_empty().then_some("There are no templates"),
+        };
+        (select.show(ui, &options, None), adds)
+    });
+    if let Some(one) = chosen.and_then(|chosen| all.get(chosen)) {
+        template_file::save(app, &one.template);
+    }
+    if adds {
+        let picker = FilePicker::template(app.save_folder(), ui.ctx());
+        app.overlay = Some(Overlay::Files(picker));
     }
 }
 

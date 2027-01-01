@@ -149,7 +149,7 @@ fn a_room_is_renamed_in_place_and_left_after_a_question() {
     stage.reach("Edit Name");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("barn");
-    stage.reach("Save");
+    stage.click("Save");
     let name = "barn".parse().unwrap();
     assert_eq!(
         last(&stage),
@@ -292,31 +292,6 @@ fn a_text_is_put_back_at_once() {
         _ => None,
     });
     assert_eq!(patches.collect::<Vec<_>>(), [expected]);
-}
-
-#[test]
-fn a_template_says_what_it_replaces_and_is_used_after_a_yes() {
-    let mut stage = managing(None);
-    stage.room("home");
-    stage.pick("Use a template", "build");
-    shows(
-        &stage,
-        &[
-            "Use the template build?",
-            "This is replaced:",
-            "agents, projects and messages",
-        ],
-    );
-    stage.reach("Use it");
-    let used = stage.seen().into_iter().any(|one| {
-        matches!(one, Request::Room(RoomAsk::UseTemplate { template, .. }) if template.as_str() == "build")
-    });
-    assert!(used);
-    stage.wait_for("Makes something new and tries it.");
-    stage.reach("Delete the template coffee");
-    stage.click("Delete");
-    let deleted = |one: &Request| matches!(one, Request::Room(RoomAsk::DeleteTemplate { .. }));
-    assert!(stage.seen().iter().any(deleted));
 }
 
 #[test]

@@ -65,11 +65,11 @@ const sureView = ({ title, detail, note: about, submit }) => [
   h('div', { key: 'ends', class: 'line' }, button('↵ confirm', submit, { id: 'hd-sure', look: 'primary' }), button('esc cancel', closeOverlay, { id: 'confirm-cancel' })),
 ];
 
-// A workspace is a room, and those are made in a terminal or by an invitation.
+// A workspace is a room, and those are made here or come by an invitation.
 const newSpaceView = () => [
   barTitle('new workspace'),
-  note('A workspace is a room of murmur. Run `murmur setup` in a terminal to create one, or accept an invitation here. It then appears in the list by itself.'),
-  h('div', { key: 'ends', class: 'line' }, acceptButton(), button('esc cancel', closeOverlay, { id: 'confirm-cancel' })),
+  note('A workspace is a room of murmur. Make a new room, or accept an invitation. It then appears in the list by itself.'),
+  h('div', { key: 'ends', class: 'line wraps' }, button('New room', () => inTheRoom(({ roomEdit }) => roomEdit('create')), { id: 'hd-new-room', icon: 'PLUS', blocked: whyNotManage() }), acceptButton(), button('esc cancel', closeOverlay, { id: 'confirm-cancel' })),
 ];
 
 function herdrSettings() {

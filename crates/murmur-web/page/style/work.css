@@ -10,7 +10,7 @@
 .said-by .cut.small { flex: 0 9999 auto; }
 .typed { flex: none; padding-top: 2px; }
 
-.fold, .failed-notice { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.fold:not(.row), .failed-notice { flex: none; display: flex; flex-direction: column; min-width: 0; }
 .fold-line {
   display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-width: 0; min-height: 36px; margin: 0 -8px; padding: 4px 8px;
   border-radius: var(--r1); color: var(--soft);

@@ -115,3 +115,43 @@ fn a_reason_repeats_little_of_the_file() {
     assert!(problem.chars().count() < 210, "{problem}");
     assert!(!problem.contains(['\u{1b}', '\u{202e}']), "{problem:?}");
 }
+
+/// The window, the page and the terminal all take a file this way, and show it so.
+#[test]
+fn a_file_of_bytes_is_checked_and_shown_in_full() {
+    let mut template = Template::from_file(good().to_string().as_bytes()).unwrap();
+    let parts = template.parts();
+    let titles: Vec<_> = parts.iter().map(|(title, _)| *title).collect();
+    let all = [
+        "About",
+        "Purpose",
+        "Done means",
+        "Rules",
+        "Made for",
+        "Asks the Human for",
+    ];
+    assert_eq!(titles, all);
+    assert_eq!(parts[3].1, ["Short words.", "No jokes 🙂."]);
+    assert_eq!(parts[4].1, ["2 workers. Writes"]);
+    assert_eq!(parts[5].1, ["Messages between all agents: auto", "Tasks"]);
+    // Whoever gets it did not write it.
+    template.by_human = true;
+    let file = template.to_file().unwrap();
+    assert!(
+        !file.contains("by_human") && file.ends_with("}\n"),
+        "{file}"
+    );
+    template.by_human = false;
+    assert_eq!(Template::from_file(file.as_bytes()).unwrap(), template);
+
+    for (bytes, reason) in [
+        (vec![b'{', 0xff, b'}'], "UTF-8"),
+        ("🙂".repeat(5_000).into_bytes(), "larger than 16 KB"),
+        (Vec::new(), "no JSON"),
+    ] {
+        match Template::from_file(&bytes) {
+            Err(Refused::Template(problem)) => assert!(problem.contains(reason), "{problem}"),
+            other => panic!("{other:?}"),
+        }
+    }
+}

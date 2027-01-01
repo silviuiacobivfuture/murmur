@@ -9,7 +9,7 @@ use eframe::egui::{self, Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Request;
 
-use super::{Next, arrows, focus_once};
+use super::{Next, Overlay, arrows, focus_once, template_file::TemplateFile};
 use crate::{
     action::{Action, show_path},
     app::App,
@@ -31,6 +31,8 @@ enum Purpose {
     /// On the clipboard of the room.
     Share,
     SaveFolder,
+    /// One for rooms, which is shown before it is kept.
+    Template,
 }
 
 struct Entry {
@@ -71,6 +73,11 @@ impl FilePicker {
     pub fn share(ctx: &egui::Context) -> Self {
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         Self::new(Purpose::Share, home, ctx)
+    }
+
+    /// Begins where files are saved, since somebody sent it.
+    pub fn template(start: PathBuf, ctx: &egui::Context) -> Self {
+        Self::new(Purpose::Template, start, ctx)
     }
 
     pub fn folder(start: PathBuf, ctx: &egui::Context) -> Self {
@@ -130,6 +137,10 @@ impl FilePicker {
             ),
             Purpose::Share => (
                 "Put a file on the shared clipboard".to_owned(),
+                "Type a name, or a path that starts with / or ~",
+            ),
+            Purpose::Template => (
+                "Add a template from a file".to_owned(),
                 "Type a name, or a path that starts with / or ~",
             ),
             Purpose::SaveFolder => (
@@ -301,6 +312,10 @@ impl FilePicker {
                         let files = vec![path];
                         app.act(Action::ShareFiles(1), Request::CopyFiles { files });
                     }
+                    Purpose::Template => {
+                        let file = TemplateFile::read(path, ui.ctx());
+                        app.overlay = Some(Overlay::Template(Box::new(file)));
+                    }
                     Purpose::SaveFolder => return Next::Stay,
                 }
                 return Next::Close;
@@ -311,6 +326,7 @@ impl FilePicker {
                 "Enter opens a folder or attaches a file. You can also drop files here."
             }
             Purpose::Share => "Every machine in the room can then save it.",
+            Purpose::Template => "You see all that is in it before it is saved.",
             Purpose::SaveFolder => "",
         };
         if !hint.is_empty() {

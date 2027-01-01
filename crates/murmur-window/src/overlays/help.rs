@@ -8,6 +8,7 @@ use eframe::egui::{
 use super::Next;
 use crate::{
     app::{App, View},
+    icons,
     keys::{self, Group},
     kit,
     theme::{self, Palette},
@@ -24,10 +25,11 @@ const GUIDE: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/guide
 /// Keys, and what they do.
 type Lines = Vec<(Vec<String>, String)>;
 
-pub fn show(app: &App, ui: &mut Ui) -> Next {
+pub fn show(app: &mut App, ui: &mut Ui) -> Next {
     let closed = super::title(ui, "Help");
     let letters = app.prefs.has_letters();
     let parts = parts(app, letters);
+    let mut sets_up = false;
     let tallest = (ui.ctx().content_rect().height() - 160.0).max(120.0);
     ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
         scroll(ui, tallest);
@@ -37,7 +39,7 @@ pub fn show(app: &App, ui: &mut Ui) -> Next {
         guide(app, ui);
         if width < TWO {
             for (title, lines) in &parts {
-                part(ui, title, lines);
+                sets_up |= part(ui, title, lines);
             }
             return;
         }
@@ -51,12 +53,16 @@ pub fn show(app: &App, ui: &mut Ui) -> Next {
                     ui.set_width(half);
                     ui.spacing_mut().item_spacing = Vec2::new(theme::GAP, 0.0);
                     for (title, lines) in side {
-                        part(ui, title, lines);
+                        sets_up |= part(ui, title, lines);
                     }
                 });
             }
         });
     });
+    if sets_up {
+        app.open_this_machine();
+        return Next::Close;
+    }
     if !letters {
         let off = "Keys of one letter are off. Turn them on under Settings, Rarely needed.";
         kit::note(ui, off);
@@ -174,12 +180,16 @@ fn split(parts: &[(String, Lines)]) -> usize {
     (1..parts.len()).min_by_key(longer).unwrap_or(1)
 }
 
-fn part(ui: &mut Ui, title: &str, lines: &Lines) {
+/// Returns whether the Human wants to set up what is missing.
+fn part(ui: &mut Ui, title: &str, lines: &Lines) -> bool {
+    let mut sets_up = false;
     kit::heading(ui, title);
     ui.add_space(4.0);
     if lines.is_empty() {
-        let missing = "Not set up. Run `murmur hotkeys install` in a terminal.";
+        let missing = "Not set up. You do that on the page of this machine, at Hotkeys.";
         kit::note(ui, missing);
+        let open = kit::Button::new("Open this machine").icon(icons::DESKTOP);
+        sets_up = ui.add(open).clicked();
     }
     let keys = if theme::is_small(ui) { 120.0 } else { 132.0 };
     for (presses, about) in lines {
@@ -210,6 +220,7 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
         ui.painter().galley(pos2(left, top), text, color);
     }
     ui.add_space(20.0);
+    sets_up
 }
 
 /// `ctrl+k` as it is on the keyboard, with a space between two keys.

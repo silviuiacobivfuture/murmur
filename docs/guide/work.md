@@ -127,6 +127,8 @@ murmur room template delete books
 
 - A template holds texts and roles. It holds no agent, machine, project or key. But it holds
   what you wrote into the texts, so read them before you share the file.
+- On the screens, open the room, then "What it is for". "Save as a file" puts the file where saved
+  files go. "Add from a file" reads one.
 - An import shows everything first, because the agents of a room follow these texts.
 - Agents take the texts as your words only if murmur brought the template, or if you saved it.
   If an agent saved it, the texts are a proposal until you write them yourself.

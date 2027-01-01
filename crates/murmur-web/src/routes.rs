@@ -155,7 +155,9 @@ impl Context {
         }
         require(&parts.headers, JSON)?;
         let limit = match path {
-            "/api/send" | "/api/dialog" | "/api/asks/route" | "/api/asks/context" => MAX_MESSAGE,
+            "/api/send" | "/api/dialog" | "/api/asks/route" | "/api/asks/context"
+            // Each byte of the file is a number.
+            | "/api/template" => MAX_MESSAGE,
             _ => MAX_BODY,
         };
         let body = read(body, limit).await?;
@@ -201,6 +203,7 @@ impl Context {
             };
         }
         match path {
+            "/api/template" => api::template(body),
             "/api/decide" => api::forward::<api::Decide>(daemon, body).await,
             "/api/policy" => api::forward::<api::SetPolicy>(daemon, body).await,
             "/api/machine" => api::forward::<api::Rename>(daemon, body).await,
@@ -359,7 +362,7 @@ fn is_known(path: &str) -> bool {
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "role", "answer", "cancel", "order", "passes", "create", "join", "find", "leave",
-        "password", "key", "takeback", "again", "tell", "transfer",
+        "password", "key", "takeback", "again", "tell", "transfer", "template",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

@@ -40,6 +40,7 @@ pub mod router;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
+pub mod template_file;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,
@@ -91,6 +92,7 @@ pub enum Overlay {
     Invite(invite::Invite),
     Accept(accept::Accept),
     Name(name::Name),
+    Template(Box<template_file::TemplateFile>),
     Herdr(crate::herdr::dialogs::Dialog),
     /// A request to move a role, which it closes with.
     Takeover(EntryId),
@@ -310,6 +312,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
         Overlay::Name(name) => name.show(app, ui),
+        Overlay::Template(file) => file.show(app, ui),
         Overlay::Herdr(dialog) => dialog.show(app, ui),
         Overlay::Takeover(request) => takeovers::overlay(app, ui, *request),
     }

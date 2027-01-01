@@ -266,7 +266,9 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
             change_room(&mut status.settings, used.template.patch());
         }
         Request::Room(RoomAsk::SaveTemplate { from, .. }) => {
-            assert!(matches!(from, TemplateFrom::Room { .. }));
+            if let TemplateFrom::File(template) = from {
+                assert!(!template.by_human && template.check().is_ok());
+            }
         }
         Request::Room(RoomAsk::DeleteTemplate { .. }) => {}
         Request::Change(ChangeAsk::Preview { change }) => {

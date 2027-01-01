@@ -25,6 +25,10 @@ fn refuse<T>(problem: impl Into<String>) -> Result<T, Refused> {
     Err(Refused::Template(problem.into()))
 }
 
+fn too_large<T>() -> Result<T, Refused> {
+    refuse(format!("it is larger than {} KB", MAX_TEMPLATE / 1024))
+}
+
 /// The error can repeat what is in the file, at any length.
 fn shown(error: &serde_json::Error) -> String {
     quote::line(&error.to_string(), 200)
@@ -73,6 +77,18 @@ pub struct Place {
     pub hint: String,
 }
 
+impl Place {
+    /// For example "2 workers".
+    pub fn words(&self) -> String {
+        let role = match self.role {
+            WorkRole::Worker => "worker",
+            WorkRole::Reviewer => "reviewer",
+        };
+        let many = if self.count == 1 { "" } else { "s" };
+        format!("{} {role}{many}", self.count)
+    }
+}
+
 /// Becomes a normal request for a change, and no setting.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -104,8 +120,7 @@ impl Template {
     /// Reads and checks a file, whoever made it.
     pub fn read(json: &str) -> Result<Self, Refused> {
         if json.len() > MAX_TEMPLATE {
-            let most = MAX_TEMPLATE / 1024;
-            return refuse(format!("it is larger than {most} KB"));
+            return too_large();
         }
         // Editors on Windows put this in front.
         let json = json.trim_start_matches('\u{feff}');
@@ -125,6 +140,63 @@ impl Template {
         };
         template.check()?;
         Ok(template)
+    }
+
+    /// The same from what is in the file, which can be anything.
+    pub fn from_file(bytes: &[u8]) -> Result<Self, Refused> {
+        // Before its text, which may be cut within a character.
+        if bytes.len() > MAX_TEMPLATE {
+            return too_large();
+        }
+        match std::str::from_utf8(bytes) {
+            Ok(text) => Self::read(text),
+            Err(_) => refuse("it is not a text file in UTF-8"),
+        }
+    }
+
+    /// The text of the file to give away.
+    pub fn to_file(&self) -> Result<String, serde_json::Error> {
+        let shared = Self {
+            // True only here.
+            by_human: false,
+            ..self.clone()
+        };
+        serde_json::to_string_pretty(&shared).map(|text| text + "\n")
+    }
+
+    /// Everything that is in it, under titles, since agents would read it as the rules
+    /// of their room. The name is not in it. The lines are as the file has them.
+    pub fn parts(&self) -> Vec<(&'static str, Vec<String>)> {
+        let lines = |text: &str| text.lines().map(String::from).collect::<Vec<_>>();
+        let places = self.roles.iter();
+        let places = places.map(|place| format!("{}. {}", place.words(), place.hint));
+        let mut wishes = Vec::new();
+        if let Some(policy) = self.wishes.approval {
+            let policy = match policy {
+                Policy::Ask => "ask",
+                Policy::Auto => "auto",
+                Policy::Inbox => "inbox",
+                Policy::Block => "block",
+            };
+            wishes.push(format!("Messages between all agents: {policy}"));
+        }
+        if self.wishes.tasks {
+            wishes.push("Tasks".into());
+        }
+        let parts = [
+            ("About", lines(&self.about)),
+            ("Purpose", lines(&self.purpose)),
+            ("Done means", lines(&self.done)),
+            ("Rules", lines(&self.rules)),
+            ("Made for", places.collect()),
+            ("Asks the Human for", wishes),
+        ];
+        let is_said = |line: &String| !line.trim().is_empty();
+        let parts = parts.into_iter();
+        parts
+            .map(|(title, lines)| (title, lines.into_iter().filter(is_said).collect()))
+            .filter(|(_, lines): &(_, Vec<String>)| !lines.is_empty())
+            .collect()
     }
 
     pub fn check(&self) -> Result<(), Refused> {

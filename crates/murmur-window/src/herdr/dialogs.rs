@@ -18,7 +18,7 @@ use crate::{
     icons,
     inbox::{Key as Waits, key_of},
     kit::{self, Button, Field, segmented},
-    overlays::Next,
+    overlays::{Next, room::What},
     prefs::Layout,
     text::plural,
     theme::{self, Palette},
@@ -309,19 +309,22 @@ impl Close {
     }
 }
 
-/// A workspace is a room, and those are made in a terminal or by an
-/// invitation.
+/// A workspace is a room, and those are made here or come by an invitation.
 fn new_space(app: &mut App, ui: &mut Ui) -> Next {
     if title(ui, "new workspace") {
         return Next::Close;
     }
     kit::note(
         ui,
-        "A workspace is a room of murmur. Run `murmur setup` in a terminal to create one, or \
-         accept an invitation here. It then appears in the list by itself.",
+        "A workspace is a room of murmur. Make a new room, or accept an invitation. It then \
+         appears in the list by itself.",
     );
     let mut next = Next::Stay;
     ui.horizontal_wrapped(|ui| {
+        let create = Button::new("New room").icon(icons::PLUS);
+        if ui.add(create.blocked(app.model.blocked())).clicked() {
+            app.edit_room(What::Create);
+        }
         places::accept(app, ui);
         if ui.add(Button::new("esc cancel")).clicked() {
             next = Next::Close;

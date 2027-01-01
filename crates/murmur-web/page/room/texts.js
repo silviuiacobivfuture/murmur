@@ -9,17 +9,6 @@ const ROOM_TEXTS = [
 ];
 const LANGUAGES = [['ro', 'Română'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']];
 
-// Those of the room and those that come with murmur, once they were read.
-async function loadTemplates() {
-  try {
-    state.templates = (await call('asks/room', { ask: 'templates' })).templates;
-  } catch {
-    // A room works without any.
-    state.templates = [];
-  }
-  draw();
-}
-
 const patchRoom = (patch, more = {}) => act({ kind: 'texts', path: 'asks/room', body: { ask: 'change', from: 'user', patch, why: '' }, ...more });
 const setRoles = (who, roles) => patchRoom({ roles: [{ agent: address(who), roles }] }, { kind: 'roles', agent: who });
 
@@ -52,31 +41,6 @@ function rulesRow({ rules }) {
     h('div', { class: 'grow lines' }, h('p', { class: text ? 'text' : 'faint' }, lines.slice(0, 4).join('\n') || 'None'), lines.length > 4 && faint(`${plural(lines.length - 4, 'more line', 'more lines')}`)),
     button('Open the text', () => openText('room'), { id: 'room-rules-open', small: true, 'aria-label': 'Open the text for this room' }));
 }
-
-function templatesCard(now) {
-  const all = state.templates || [];
-  return block({ key: 'templates' },
-    setting('Template', 'Brings purpose, rules and roles. It replaces the texts above.', menuButton('room-template', 'Use a template', 'Use a template',
-      all.map(({ template: { name, about } }) => [name, name, oneLine(about, 200)]), null, (name) => openOverlay(useTemplate(name, now)), guest() || (all.length ? null : 'There are no templates'))),
-    all.filter(({ built_in: isBuiltIn }) => !isBuiltIn).map(({ template: { name } }) => h('div', { key: name, class: 'line' }, icon('FILE', 18), grow(word(name, 'medium'), faint('yours')),
-      iconButton('TRASH', `Delete the template ${name}`, () => openOverlay(askChange({
-        title: `Delete the template ${name}?`, yes: 'Delete', isDanger: true, rest: 'rooms that began with it.',
-        run: () => act({ kind: 'template', name, path: 'asks/room', body: { ask: 'delete_template', name } }).then(loadTemplates),
-      })), { blocked: blocked() }))));
-}
-
-function useTemplate(name, now) {
-  const lost = [...ROOM_TEXTS, ['rules', 'Rules']].filter(([key]) => (now[key] || {}).text).map(([, title]) => title);
-  return askChange({
-    title: `Use the template ${name}?`, yes: 'Use it', rest: 'agents, projects and messages.', effects: lost.length > 0 && { title: 'This is replaced:', lines: lost },
-    run: () => act({ kind: 'use', name, path: 'asks/room', body: { ask: 'use_template', from: 'user', template: name } }),
-  });
-}
-
-const saveTemplate = () => nameEdit({
-  title: 'Save as a template', what: 'template', now: null, label: 'Save', taken: (state.templates || []).map(({ template }) => template.name), help: () => 'No agent, project or approval is kept in it.',
-  save: (name) => act({ kind: 'template', name, isNew: true, path: 'asks/room', body: { ask: 'save_template', from: { room: { name, about: `Like ${state.status.room}` } }, replace: false } }).then(loadTemplates),
-});
 
 function approvalLines() {
   const { approval, agents } = roomNow();
@@ -135,5 +99,4 @@ Object.assign(CARD_TEXTS, {
   texts: [() => 'The room was not changed', () => 'Changed the room'],
   use: [() => 'The room was not changed', ({ name }) => `The room has the texts of ${name} now`],
   roles: [({ agent }) => `The roles of ${agent} are unchanged`, ({ agent }) => `Changed the roles of ${agent}`],
-  template: [({ name }) => `The template ${name} is unchanged`, ({ name, isNew }) => (isNew ? `Saved the template ${name}` : `Deleted the template ${name}`)],
 });

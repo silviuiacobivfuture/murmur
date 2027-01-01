@@ -167,8 +167,10 @@ fn workspaces_are_switched_renamed_and_closed_only_here() {
     assert_eq!(stage.names("Tab ").len(), 1);
     assert!(stage.shows("workspace 1, home"), "its name is forgotten");
     stage.after_with(SHIFT, Key::N);
-    assert!(stage.shows("murmur setup") && stage.shows("Accept an invitation"));
+    assert!(!stage.shows("murmur setup") && stage.shows("Accept an invitation"));
     assert_eq!(sent(&stage), 0);
+    stage.click("New room");
+    stage.wait_for("Name of the room");
 }
 
 #[test]

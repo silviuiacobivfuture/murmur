@@ -8,18 +8,18 @@ use std::{
 use murmur_client::ClientError;
 use murmur_core::{Named, check_name};
 use murmur_proto::{
-    Failure, MAX_TEMPLATE, Refused, Reply, Request, RoomAsk, Template, TemplateFrom, TemplateInfo,
-    WorkRole,
+    Failure, MAX_TEMPLATE, Place, Refused, Reply, Request, RoomAsk, Template, TemplateFrom,
+    TemplateInfo,
 };
 
-use super::{Outcome, agents::policy_name, finish, rooms};
+use super::{Outcome, finish, rooms};
 use crate::{
     CliError, Env,
     args::{Templates, Writer},
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
-    text::{clean, count, indent},
+    text::{clean, indent},
 };
 
 pub async fn run(env: &mut Env, command: Option<Templates>) -> Outcome {
@@ -106,10 +106,7 @@ fn refused(error: Refused) -> CliError {
 }
 
 fn roles(template: &Template) -> String {
-    let places = template.roles.iter().map(|place| match place.role {
-        WorkRole::Worker => count(place.count.into(), "worker", "workers"),
-        WorkRole::Reviewer => count(place.count.into(), "reviewer", "reviewers"),
-    });
+    let places = template.roles.iter().map(Place::words);
     places.collect::<Vec<_>>().join(" and ")
 }
 
@@ -148,28 +145,9 @@ fn in_full(look: &Look, template: &Template) -> String {
             text += &format!("\n{}", indent(&line, 2, look.width));
         }
     };
-    let lines = |text: &str| text.lines().map(clean).collect::<Vec<_>>();
-    part("About", lines(&template.about));
-    part("Purpose", lines(&template.purpose));
-    part("Done means", lines(&template.done));
-    part("Rules", lines(&template.rules));
-    let hints = template.roles.iter().map(|place| {
-        let one = Template {
-            roles: vec![place.clone()],
-            ..template.clone()
-        };
-        format!("{}. {}", roles(&one), clean(&place.hint))
-    });
-    part("Made for", hints.collect());
-    let approval = template.wishes.approval;
-    let mut wishes: Vec<_> = approval
-        .map(|policy| format!("Messages between all agents: {}", policy_name(policy)))
-        .into_iter()
-        .collect();
-    if template.wishes.tasks {
-        wishes.push("Tasks".into());
+    for (title, lines) in template.parts() {
+        part(title, lines.iter().map(|line| clean(line)).collect());
     }
-    part("Asks the Human for", wishes);
     text
 }
 
@@ -198,21 +176,17 @@ fn failed(path: &Path) -> impl FnOnce(std::io::Error) -> CliError {
 }
 
 async fn export(env: &mut Env, name: &str, file: Option<PathBuf>) -> Outcome {
-    let mut template = find(env, name).await?.template;
-    // True only here.
-    template.by_human = false;
-    let text = serde_json::to_string_pretty(&template);
+    let text = find(env, name).await?.template.to_file();
     let text = text.map_err(|error| CliError::Output(error.to_string()))?;
     let Some(file) = file else {
-        env.print(&text)?;
+        env.print(text.trim_end())?;
         return Ok(exit::OK);
     };
     let path = place(env, &file);
     // Nothing that is there is ever overwritten.
     let made = std::fs::File::create_new(&path);
     let mut made = made.map_err(failed(&path))?;
-    made.write_all(format!("{text}\n").as_bytes())
-        .map_err(failed(&path))?;
+    made.write_all(text.as_bytes()).map_err(failed(&path))?;
     let done = format!(
         "Wrote {}. No agent, machine, project or key is in it. Read the texts before you share it.",
         clean(&file.to_string_lossy())
@@ -227,9 +201,7 @@ fn read(path: &Path) -> Result<Template, CliError> {
     file.take(MAX_TEMPLATE as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(failed(path))?;
-    let text = String::from_utf8(bytes)
-        .map_err(|_| refused(Refused::Template("it is not a text file in UTF-8".into())))?;
-    Template::read(&text).map_err(refused)
+    Template::from_file(&bytes).map_err(refused)
 }
 
 async fn import(env: &mut Env, file: &Path, replace: bool, yes: bool) -> Outcome {
