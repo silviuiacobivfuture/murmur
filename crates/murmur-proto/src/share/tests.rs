@@ -56,7 +56,6 @@ fn acts() -> Vec<(GuestAct, ShareLevel)> {
             },
             Full,
         ),
-        (GuestAct::Interrupt { agent: agent() }, Full),
         (
             GuestAct::Start {
                 agent: agent(),

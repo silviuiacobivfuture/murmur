@@ -87,9 +87,6 @@ pub enum GuestAct {
         agent: Label,
         text: String,
     },
-    Interrupt {
-        agent: Label,
-    },
     /// Without `unasked`, it starts with its questions, whatever its own setting is.
     Start {
         agent: Label,
@@ -118,7 +115,6 @@ impl GuestAct {
         match self {
             Self::Decide { .. } | Self::Reply { .. } | Self::Dialog { .. } => ShareLevel::Answer,
             Self::Write { .. }
-            | Self::Interrupt { .. }
             | Self::Start { .. }
             | Self::Stop { .. }
             | Self::Rename { .. }
@@ -184,7 +180,6 @@ impl Share {
             | GuestAct::Reply { .. }
             | GuestAct::Dialog { .. }
             | GuestAct::Write { .. }
-            | GuestAct::Interrupt { .. }
             | GuestAct::Stop { .. }
             | GuestAct::Rename { .. } => None,
         };

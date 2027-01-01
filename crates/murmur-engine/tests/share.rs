@@ -8,7 +8,9 @@ use std::collections::BTreeSet;
 use common::{office::*, *};
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Event, GuestAct, Packed, Share, ShareLevel, ShareRefusal, ShareVerdict};
+use murmur_proto::{
+    Delivery, Event, GuestAct, Packed, Share, ShareLevel, ShareRefusal, ShareVerdict,
+};
 
 const NOW: u64 = 1_000;
 
@@ -133,7 +135,7 @@ fn only_a_looser_policy_asks_the_owner() {
     a.engine
         .share(Some(bo()), Some(share(ShareLevel::Full)), NOW)
         .unwrap();
-    let mut verdict = |policy| {
+    let verdict = |policy| {
         let agent = "one".parse().unwrap();
         let act = GuestAct::Policy { agent, policy };
         a.engine.guest_verdict(key(2).id(), &act, NOW).unwrap().1
@@ -152,4 +154,102 @@ fn access_is_still_known_after_a_restart_of_the_log() {
         .unwrap();
     let a = a.restart();
     assert_eq!(bos(&a.engine, NOW), Ok(ShareVerdict::Allowed));
+}
+
+fn acts(level: ShareLevel) -> (Machine, Machine) {
+    let (mut a, mut b, _) = office();
+    a.engine.share(Some(bo()), Some(share(level)), NOW).unwrap();
+    talk(&mut a.engine, &mut b.engine);
+    (a, b)
+}
+
+fn try_it(
+    a: &mut Engine,
+    act: &GuestAct,
+) -> Result<Result<ShareVerdict, ShareRefusal>, EngineError> {
+    a.act_for_guest(key(2).id(), act, NOW)
+}
+
+fn done(engine: &Engine) -> usize {
+    let all = pages(engine, 100).into_iter();
+    all.filter(|item| matches!(item.event, Event::Message(_)))
+        .count()
+}
+
+#[test]
+fn a_guest_writes_to_an_agent_of_the_owner_through_the_owners_machine() {
+    let (mut a, _) = acts(ShareLevel::Full);
+    let write = |agent: &str| GuestAct::Write {
+        agent: agent.parse().unwrap(),
+        text: "use the new list".into(),
+    };
+    assert_eq!(
+        try_it(&mut a.engine, &write("one")).unwrap(),
+        Ok(ShareVerdict::Allowed)
+    );
+    assert_eq!(done(&a.engine), 1);
+    // Only what is on this machine has a name here.
+    assert!(try_it(&mut a.engine, &write("three")).is_err());
+    assert_eq!(done(&a.engine), 1);
+}
+
+#[test]
+fn who_only_looks_or_answers_writes_nothing() {
+    for level in [ShareLevel::View, ShareLevel::Answer] {
+        let (mut a, _) = acts(level);
+        let write = GuestAct::Write {
+            agent: "one".parse().unwrap(),
+            text: "x".into(),
+        };
+        let refused = try_it(&mut a.engine, &write).unwrap();
+        assert_eq!(refused, Err(ShareRefusal::Level(ShareLevel::Full)));
+        assert_eq!(done(&a.engine), 0);
+    }
+}
+
+#[test]
+fn a_message_that_waits_is_decided_once() {
+    let (mut a, mut b) = acts(ShareLevel::Answer);
+    let id = send(&mut b.engine, Some("two"), "one@alpha");
+    talk(&mut a.engine, &mut b.engine);
+    let decide = |allow| GuestAct::Decide { message: id, allow };
+    assert_eq!(
+        try_it(&mut a.engine, &decide(false)).unwrap(),
+        Ok(ShareVerdict::Allowed)
+    );
+    assert_eq!(a.engine.state(id), Some(Delivery::Rejected));
+    let again = try_it(&mut a.engine, &decide(true));
+    assert!(matches!(again, Err(EngineError::AlreadyDecided)));
+}
+
+#[test]
+fn a_question_is_answered_only_while_it_is_open() {
+    let (mut a, _) = acts(ShareLevel::Answer);
+    let question = a
+        .engine
+        .ask_human("sa", "Which list?", "", vec![], NOW)
+        .unwrap();
+    let reply = GuestAct::Reply {
+        question,
+        text: "The new one".into(),
+    };
+    assert_eq!(
+        try_it(&mut a.engine, &reply).unwrap(),
+        Ok(ShareVerdict::Allowed)
+    );
+    assert!(a.engine.questions().is_empty());
+    // Otherwise an answer would be a way to write to the agent.
+    assert!(try_it(&mut a.engine, &reply).is_err());
+    assert_eq!(done(&a.engine), 1);
+}
+
+#[test]
+fn what_asks_the_owner_first_does_nothing() {
+    let (mut a, _) = acts(ShareLevel::Full);
+    let remove = GuestAct::Remove {
+        agent: "one".parse().unwrap(),
+    };
+    let asked = try_it(&mut a.engine, &remove).unwrap();
+    assert!(matches!(asked, Ok(ShareVerdict::AsksOwner(_))));
+    assert_eq!(a.engine.agents().len(), 1);
 }
