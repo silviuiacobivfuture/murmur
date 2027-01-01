@@ -3,7 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use murmur_core::{Address, Label, MachineId, Popups};
-use murmur_proto::{Direction, Event, Failure, Item, Moving, PasteInfo, Sender, Status, Transfer};
+use murmur_proto::{
+    Direction, Event, Failure, Item, Moving, NewsKind, PasteInfo, Sender, Status, Transfer,
+};
 
 use super::Subject;
 use crate::text::one_line;
@@ -20,6 +22,9 @@ fn how_to_answer(popups: Popups) -> &'static str {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Notice {
+    /// Which type it is. The Human can turn each one off. `None` always shows: it tells
+    /// what became of something that they just did.
+    pub news: Option<NewsKind>,
     pub title: String,
     pub body: String,
     /// What it asks, so that it can be withdrawn. Some can be answered here.
@@ -105,6 +110,22 @@ impl Titles {
     }
 }
 
+/// What another Human wants is a type of its own.
+pub(super) fn of(item: &Item, own: NewsKind) -> NewsKind {
+    match item.other_human {
+        Some(_) => NewsKind::Person,
+        None => own,
+    }
+}
+
+pub(super) fn of_transfer(transfer: &Transfer) -> NewsKind {
+    match transfer.direction {
+        _ if transfer.failed => NewsKind::NotSent,
+        Direction::Sending => NewsKind::Sent,
+        Direction::Receiving => NewsKind::Received,
+    }
+}
+
 /// Names the receiver as well, because every machine in the room is asked.
 /// `None` if the item is not a message.
 pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<Notice> {
@@ -150,6 +171,7 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
     }
     body.push_str(how_to_answer(popups));
     Some(Notice {
+        news: Some(of(item, NewsKind::Message)),
         title: format!("Allow {sender} to message {}?", titles.of(&to)),
         body: body.trim_start().to_owned(),
         approval: Some(Subject::Message(item.id)),
@@ -167,6 +189,7 @@ pub(super) fn question(item: &Item, titles: &Titles) -> Option<Notice> {
         machine: item.machine.clone(),
     };
     Some(Notice {
+        news: Some(of(item, NewsKind::Question)),
         title: format!("{} asks you", titles.of(&from)),
         body: one_line(&question.text, MAX_PREVIEW),
         approval: None,
@@ -184,6 +207,7 @@ pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
         machine: item.machine.clone(),
     };
     Some(Notice {
+        news: Some(NewsKind::Answer),
         title: format!("{} answered you", titles.of(&from)),
         body: one_line(&answer.text, MAX_PREVIEW),
         approval: None,
@@ -216,6 +240,7 @@ pub(super) fn transfer(transfer: &Transfer) -> Option<Notice> {
         String::new()
     };
     Some(Notice {
+        news: Some(of_transfer(transfer)),
         title,
         body,
         approval: None,
@@ -242,6 +267,7 @@ pub(super) fn paste(paste: &PasteInfo) -> Notice {
     }
     body.push_str("\nAnswer here or in murmur, or run `murmur paste --continue`.");
     Notice {
+        news: Some(NewsKind::Paste),
         title: format!("Continue pasting from {from}?"),
         body,
         approval: Some(Subject::Paste),
@@ -253,6 +279,7 @@ pub(super) fn problem(failure: &Failure) -> Notice {
     let why = one_line(&failure.why, MAX_PREVIEW);
     let fix = one_line(&failure.fix, MAX_PREVIEW);
     Notice {
+        news: Some(NewsKind::of_problem(&failure.code)),
         title: format!("murmur: {}", one_line(&failure.message, MAX_PREVIEW)),
         body: match why.is_empty() {
             true => format!("Fix: {fix}"),

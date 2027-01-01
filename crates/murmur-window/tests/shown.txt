@@ -101,7 +101,17 @@ settings | On all your machines
 settings | The next sound plays on
 settings | Machine that plays
 settings | Can play
-settings | What you hear
+settings | Find a setting
+settings | General
+settings | Access
+settings | Advanced
+settings | Pop-ups
+settings | What murmur tells you
+settings | On all your machines. What you turn off here stays in murmur.
+settings | A machine is too hot
+settings | A machine has little memory left
+settings | All off
+settings | All on
 settings | An agent needs you
 settings | Another person needs you
 settings | Something went wrong
@@ -115,8 +125,7 @@ settings | No sound while I look at murmur
 settings | Web page
 settings | Tasks and Plane
 settings | Messages without an address
-settings | Rarely needed
-settings | Faster sending, keys of one letter
+settings | Faster sending
 settings | Text for all agents
 settings | What each of your agents has to know.
 room | Open the text

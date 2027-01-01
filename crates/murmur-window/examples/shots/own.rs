@@ -36,7 +36,7 @@ pub fn all(shots: &Shots) {
                 shots.save(stage, &format!("own-{name}-{width}-{look}"));
             };
             let settings = |stage: &mut Stage| {
-                stage.view("Settings");
+                stage.setting("Access");
                 stage.reach("Password and machines");
             };
             let mut one = stage(worries);

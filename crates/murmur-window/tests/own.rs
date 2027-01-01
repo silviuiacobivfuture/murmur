@@ -18,7 +18,7 @@ fn settings(fill: fn(&mut Status)) -> Stage {
     let mut state = support::people::shared();
     fill(&mut state.status);
     let mut stage = Stage::new(Some(state), (1120.0, 5000.0));
-    stage.view("Settings");
+    stage.setting("Access");
     stage.settle();
     stage
 }

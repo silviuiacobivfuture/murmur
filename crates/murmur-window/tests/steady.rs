@@ -72,14 +72,17 @@ fn no_row_of_the_machines_moves_when_their_values_arrive() {
 #[test]
 fn a_dialog_gives_the_focus_back() {
     let all = [
-        ("Settings", "Pair a phone"),
-        ("Settings", "Set the default PIN"),
+        ("Access", "Pair a phone"),
+        ("Agents", "Set the default PIN"),
         ("Rooms", "New room"),
         ("Home", "New message"),
     ];
     for (view, name) in all {
         let mut stage = Stage::new(Some(tour::full()), (1280.0, 800.0));
-        stage.view(view);
+        match view {
+            "Access" | "Agents" => stage.setting(view),
+            _ => stage.view(view),
+        }
         let has_focus = |stage: &Stage| {
             let mut all = stage.window.get_all_by_label(name);
             all.any(|node| node.accesskit_node().is_focused())

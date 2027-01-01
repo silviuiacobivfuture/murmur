@@ -3,8 +3,7 @@
 use eframe::egui::Ui;
 use murmur_core::Sound;
 use murmur_proto::{
-    ControlAsk, QuietHours, Request, Silence, SoundAsk, SoundChange, SoundKind, SoundMachine,
-    SoundState,
+    ControlAsk, QuietHours, Request, Silence, SoundAsk, SoundChange, SoundMachine, SoundState,
 };
 
 use super::fields::setting;
@@ -12,53 +11,42 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, Select, segmented},
-    overlays,
+    kit::{self, Button, Select, part, segmented},
     sounds::Sounding,
     text,
     theme::{self, Tone},
 };
 
-pub fn show(app: &mut App, ui: &mut Ui) {
-    ui.add_space(16.0);
-    kit::text(ui, "Sounds", theme::bold(theme::HEADING), None);
-    let state = match app.loaded.sounds() {
-        Some(Ok(state)) => state.clone(),
-        Some(Err(failure)) => {
-            overlays::failure_lines(ui, failure);
-            if ui.add(Button::new("Try again")).clicked() {
-                app.loaded.want_sounds();
-            }
-            return;
+pub fn show(app: &mut App, ui: &mut Ui, state: &SoundState) {
+    let about = "They count on all your machines. Each machine has its own volume.";
+    part(ui, "sounds", "Sounds", about, |ui| {
+        now(app, ui, state);
+        if state.settings.on {
+            machine(app, ui, state);
+            machines(app, ui, state);
         }
-        None => {
-            kit::faint(ui, "Asking");
-            return;
-        }
-    };
-    now(app, ui, &state);
+    });
     if !state.settings.on {
         return;
     }
-    machine(app, ui, &state);
-    machines(app, ui, &state);
-    ui.add_space(16.0);
-    kit::text(ui, "What you hear", theme::bold(theme::BODY), None);
-    for kind in SoundKind::ALL {
-        one(app, ui, &state, kind);
-    }
-    ui.add_space(16.0);
-    kit::text(ui, "When it is quiet", theme::bold(theme::BODY), None);
-    quiet(app, ui, &state);
-    let mut is_on = state.settings.not_in_front;
-    kit::check(ui, &mut is_on, "No sound while I look at murmur");
-    if is_on != state.settings.not_in_front && app.model.is_online() {
-        let done = match is_on {
-            true => "No sound while you look at murmur",
-            false => "Sounds also while you look at murmur",
-        };
-        app.set_sounds(SoundChange::NotInFront { on: is_on }, done);
-    }
+    part(
+        ui,
+        "quiet",
+        "When it is quiet",
+        "When murmur plays no sound.",
+        |ui| {
+            quiet(app, ui, state);
+            let mut is_on = state.settings.not_in_front;
+            kit::check(ui, &mut is_on, "No sound while I look at murmur");
+            if is_on != state.settings.not_in_front && app.model.is_online() {
+                let done = match is_on {
+                    true => "No sound while you look at murmur",
+                    false => "Sounds also while you look at murmur",
+                };
+                app.set_sounds(SoundChange::NotInFront { on: is_on }, done);
+            }
+        },
+    );
 }
 
 /// Whether they are on, and what plays the next one. A pause begins and ends here.
@@ -158,7 +146,7 @@ fn machine(app: &mut App, ui: &mut Ui, state: &SoundState) {
         .iter()
         .position(|one| Some(&one.name) == chosen);
     let current = place.map_or(0, |place| place + 1);
-    let about = "Only one machine plays at a time.";
+    let about = "";
     let word = options[current].0.clone();
     let picked = setting(ui, "Machine that plays", about, |ui| {
         let select = Select {
@@ -262,7 +250,7 @@ fn there(one: &SoundMachine, ask: SoundAsk) -> Request {
     }
 }
 
-fn named(sound: Option<Sound>) -> &'static str {
+pub fn named(sound: Option<Sound>) -> &'static str {
     match sound {
         None => "No sound",
         Some(Sound::Call) => "Call",
@@ -270,35 +258,6 @@ fn named(sound: Option<Sound>) -> &'static str {
         Some(Sound::Done) => "Done",
         Some(Sound::Problem) => "Problem",
         Some(Sound::Soft) => "Soft",
-    }
-}
-
-fn one(app: &mut App, ui: &mut Ui, state: &SoundState, kind: SoundKind) {
-    let current = state.settings.of(kind);
-    let mut sounds = vec![None];
-    sounds.extend(Sound::ALL.map(Some));
-    let options: Vec<_> = sounds
-        .iter()
-        .map(|sound| {
-            let is_usual = *sound == kind.usual();
-            let about = if is_usual { "As murmur comes." } else { "" };
-            (named(*sound).to_owned(), about.to_owned())
-        })
-        .collect();
-    let picked = setting(ui, kind.title(), kind.about(), |ui| {
-        let word = named(current);
-        let select = Select {
-            id: kind.as_str(),
-            name: &format!("{}: {word}", kind.title()),
-            word,
-            blocked: app.model.blocked(),
-        };
-        let now = sounds.iter().position(|sound| *sound == current);
-        select.show(ui, &options, now)
-    });
-    if let Some(sound) = picked.map(|picked| sounds[picked]) {
-        let done = format!("{}: {}", kind.title(), named(sound).to_lowercase());
-        app.set_sounds(SoundChange::Kind { kind, sound }, done);
     }
 }
 

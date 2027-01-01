@@ -46,7 +46,7 @@ fn reads(stage: &mut Stage, text: &str) {
 
 /// The text for all agents, from the settings.
 fn global(stage: &mut Stage) {
-    stage.view("Settings");
+    stage.setting("Agents");
     stage.reach("Open the text");
     reads(stage, "Never push without a question.");
 }

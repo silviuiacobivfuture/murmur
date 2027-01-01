@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use murmur_core::Label;
 use murmur_proto::{
-    Author, Change, ChangeInfo, EntryId, Holding, Leading, Role, RoleRequest, Status,
+    Author, Change, ChangeInfo, EntryId, Holding, Leading, NewsKind, Role, RoleRequest, Status,
 };
 
 use super::{Notice, Notifier, Titles, notice::MAX_PREVIEW};
@@ -182,17 +182,34 @@ impl Notifier {
             self.roles.typed.remove(room);
             return;
         };
+        self.hidden.clone_from(&status.hidden);
         if let Some((title, body)) = self.roles.note(room, status) {
             self.popups = status.popups;
             // It falls back by itself; what is left is for `murmur doctor`.
-            let _ = self.tell(&title, &body);
+            let _ = self.fall_back(&Notice {
+                news: Some(NewsKind::PageMoved),
+                title,
+                body: one_line(&body, MAX_PREVIEW),
+                approval: None,
+                asks: false,
+            });
         }
         let leading = self.roles.note_leading(room, status);
         let requests = self.roles.note_requests(room, status);
         let typed = self.roles.note_typed(room, status);
-        for (title, body) in leading.into_iter().chain(requests).chain(typed) {
+        let all = [
+            (NewsKind::Leaderless, leading.into_iter().collect()),
+            (NewsKind::Role, requests),
+            (NewsKind::Change, typed),
+        ];
+        let all = all.into_iter().flat_map(|(news, told): (_, Vec<_>)| {
+            told.into_iter()
+                .map(move |(title, body)| (news, title, body))
+        });
+        for (news, title, body) in all {
             self.popups = status.popups;
             let notice = Notice {
+                news: Some(news),
                 title,
                 body,
                 approval: None,

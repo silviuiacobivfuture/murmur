@@ -956,6 +956,12 @@ A machine that cannot play still asks, so that one that can hears of it.
 machines, and go with its facts. The newest wins. Only the volume belongs to one machine. The
 machine that plays looks at them at that moment. Agents are refused all but looking.
 
+**The types** (`NewsKind` in `murmur-proto`). Each thing that murmur tells the Human has one of 24
+types, and each type is in one of the 7 groups of sounds. `types` holds the sounds that differ from
+the group, and `hidden` the types without a pop-up. `Status.hidden` carries the second list to the
+desktop part, which drops those notices, their mark at the pointer and their line in the status bar.
+A name that an older or newer version wrote and nobody knows is left out, not refused.
+
 The daemon plays by itself, with one small program of the system for each sound, which ends after
 4 seconds at the latest. The sounds are worked out from a few notes in `murmur-core`. A page
 gets `Activity::Sound` with its name, and has a second to say that it played.

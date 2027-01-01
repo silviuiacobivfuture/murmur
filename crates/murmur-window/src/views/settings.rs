@@ -1,113 +1,181 @@
-//! How this window, this machine and new rooms work. What belongs to one room is on
-//! its page, see `room_page.rs`, and what belongs to a machine in `machines.rs`.
+//! How this window, this machine and new rooms work, in tabs. What belongs to one room is
+//! on its page, see `room_page.rs`, and what belongs to a machine in `machines.rs`.
 
-use eframe::egui::{Align, Layout, Ui};
-use murmur_proto::{ContextOf, GUIDE, Status};
+mod places;
 
+use eframe::egui::{Align, Id, Key, Layout, Modifiers, Ui};
+use murmur_proto::{ContextOf, Status};
+
+use self::places::{TABS, find, tab_of};
 use crate::{
     action::show_path,
     app::{App, View},
     icons,
-    kit::{self, Button, Part, segmented},
+    kit::{self, Button, Field, Row, part, row, segmented},
     overlays::{Overlay, files::FilePicker},
     prefs::{At, Look},
     text,
     theme::{self, Tone},
 };
 
+const NAME: &str = "settings";
+/// How wide the field is beside the title.
+const SEARCH: f32 = 320.0;
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    super::header(app, ui, "Settings", "", |_, _| {});
-    kit::sections(ui, "settings", &parts(), |ui, id| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        if let Some(about) = about(app, id) {
-            kit::details(ui, about);
+    let is_narrow = theme::is_narrow(ui.ctx());
+    super::header(app, ui, "Settings", "", |_, ui| {
+        if !is_narrow {
+            ui.scope(|ui| {
+                ui.set_max_width(SEARCH);
+                search(ui);
+            });
         }
-        contents(app, ui, &status, id);
     });
-}
-
-fn parts() -> [Part<'static>; 11] {
-    let part = |id, glyph, title, folded: Option<&str>| Part {
+    if is_narrow {
+        search(ui);
+        ui.add_space(8.0);
+    }
+    let wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
+    if !wanted.trim().is_empty() {
+        results(ui, &wanted);
+        return;
+    }
+    let tabs = TABS.map(|(id, glyph, title)| kit::Part {
         id,
         glyph,
         title,
-        folded: folded.map(ToOwned::to_owned),
-    };
-    let rare = Some("Faster sending, keys of one letter");
-    [
-        part("guide", icons::CHECKS, GUIDE, None),
-        part("password", icons::LOCK, "Password and machines", None),
-        part("window", icons::SUN, "This window", None),
-        part("popups", icons::BELL_RINGING, "Notifications", None),
-        part("web", icons::DEVICE_MOBILE, "Web page", None),
-        part("texts", icons::FILE, "Text for all agents", None),
-        part("plane", icons::CHECK_SQUARE, "Tasks and Plane", None),
-        part(
-            "router",
-            icons::TREE_STRUCTURE,
-            "Messages without an address",
-            None,
-        ),
-        part("defaults", icons::STACK, "Defaults for new rooms", None),
-        part("rare", icons::GEAR, "Rarely needed", rare),
-        part("version", icons::DOWNLOAD_SIMPLE, "Version", None),
-    ]
+        folded: None,
+    });
+    kit::tabs(ui, NAME, &tabs, tab_of, |ui, tab| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        contents(app, ui, &status, tab);
+    });
 }
 
-/// What it is about, and for whom it counts.
-fn about(app: &App, id: &str) -> Option<String> {
-    let own = app.this_machine_name();
-    let about = match id {
-        "guide" => "What is done, and what is left until your room works.".into(),
-        "password" => {
-            "One password for all your rooms and machines. A room can have a PIN besides.".into()
-        }
-        "window" => format!("For this window on {own} only."),
-        "popups" => "How murmur tells you that an agent needs you.".into(),
-        "web" => {
-            format!("For {own}. Check on your agents from a phone in the same tailnet.")
-        }
-        "texts" => "What each of your agents has to know.".into(),
-        "plane" => {
-            "For all of your rooms: what your agents work on, in a list that you see too.".into()
-        }
-        "router" => format!("For {own}: murmur finds the room and agent for your words."),
-        "defaults" => "Changing them changes no room that is there.".into(),
-        _ => return None,
-    };
-    Some(about)
+fn typed() -> Id {
+    Id::unique("searched setting")
 }
 
-fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
-    match id {
-        "guide" => super::guide::setting(app, ui),
-        "password" => super::own::show(app, ui, status),
-        "window" => window(app, ui),
-        "popups" => {
-            super::popups::show(app, ui, status.popups);
-            super::sounds::show(app, ui);
-        }
-        "web" => super::mobile::show(app, ui, status),
-        "texts" => {
-            let about = "All of your agents read it, in all of your rooms.";
-            let open = super::fields::setting(ui, "How your agents work", about, |ui| {
-                ui.add(Button::new("Open the text")).clicked()
+/// The field that finds a setting by its name.
+fn search(ui: &mut Ui) {
+    let mut wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
+    let field = Field::new("setting", "Find a setting").icon(icons::MAGNIFYING_GLASS);
+    let response = field.show(ui, &mut wanted);
+    let leaves =
+        |ui: &mut Ui| ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+    if !wanted.is_empty() && response.has_focus() && leaves(ui) {
+        wanted.clear();
+    }
+    ui.data_mut(|data| data.insert_temp(typed(), wanted));
+}
+
+fn results(ui: &mut Ui, wanted: &str) {
+    let found = find(wanted);
+    if found.is_empty() {
+        kit::note(ui, "No setting has these words. Try a shorter word.");
+        return;
+    }
+    // Enter in the field opens the first.
+    let enters = ui.input(|input| input.key_pressed(Key::Enter));
+    let mut chosen = None;
+    kit::column(ui, "found settings", theme::WIDEST, |ui| {
+        for (index, place) in found.iter().enumerate() {
+            let tab = tab_of(place.part).map_or("", |tab| TABS[tab].2);
+            let line = Row {
+                id: Id::unique(("found setting", index)),
+                height: theme::pressable(ui, 44.0),
+                selected: false,
+                bleed: 8.0,
+                name: &format!("{}, in {tab}", place.title),
+            };
+            let pressed = row(ui, &line, |ui| {
+                kit::text(ui, place.title.as_str(), theme::medium(theme::BODY), None);
+                kit::faint(ui, tab);
             });
-            if open {
-                app.open_text(ContextOf::Global, None);
+            if pressed.clicked() || (enters && index == 0) {
+                chosen = Some(place.part);
             }
         }
-        "plane" => super::updates::plane(app, ui, status),
-        "router" => super::router::show(app, ui),
-        "defaults" => super::defaults::show(app, ui),
-        "rare" => {
-            super::sending::show(app, ui, status.fast_sending);
-            letters(app, ui);
+    });
+    if let Some(part) = chosen {
+        ui.data_mut(|data| data.remove_temp::<String>(typed()));
+        kit::go_to(ui.ctx(), NAME, part);
+        ui.ctx().request_repaint();
+    }
+}
+
+fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
+    let own = app.this_machine_name();
+    match tab {
+        "general" => {
+            let about = "What is done, and what is left until your room works.";
+            part(ui, "guide", "First steps", about, |ui| {
+                super::guide::setting(app, ui)
+            });
+            let about = format!("For this window on {own} only.");
+            part(ui, "window", "This window", &about, |ui| {
+                window(app, ui);
+                letters(app, ui);
+            });
+            let about = format!("The murmur on {own}, and when it starts.");
+            part(ui, "version", "Version", &about, |ui| {
+                version(app, ui, status)
+            });
         }
-        _ => version(app, ui, status),
+        "notifications" => super::news::show(app, ui, status),
+        "access" => {
+            let about = "One password for all your rooms and machines. A room can have a PIN \
+                         besides.";
+            part(ui, "password", "Password and machines", about, |ui| {
+                super::own::show(app, ui, status);
+            });
+            let about =
+                format!("For {own}. Check on your agents from a phone in the same tailnet.");
+            part(ui, "web", "Web page", &about, |ui| {
+                super::mobile::show(app, ui, status);
+            });
+        }
+        "agents" => {
+            let about = "What each of your agents has to know.";
+            part(ui, "texts", "Text for all agents", about, |ui| {
+                texts(app, ui)
+            });
+            let about = format!("For {own}: murmur finds the room and agent for your words.");
+            part(ui, "router", "Messages without an address", &about, |ui| {
+                super::router::show(app, ui);
+            });
+            let about = "Changing them changes no room that is there.";
+            part(ui, "defaults", "Defaults for new rooms", about, |ui| {
+                super::defaults::show(app, ui);
+            });
+        }
+        "tasks" => {
+            let about = "For all of your rooms: what your agents work on, in a list that you \
+                         see too.";
+            part(ui, "plane", "Tasks and Plane", about, |ui| {
+                super::updates::plane(app, ui, status);
+            });
+        }
+        _ => {
+            let about = format!("For {own}, if it has a poor connection.");
+            part(ui, "sending", "Faster sending", &about, |ui| {
+                super::sending::show(app, ui, status.fast_sending);
+            });
+        }
+    }
+}
+
+fn texts(app: &mut App, ui: &mut Ui) {
+    let about = "All of your agents read it, in all of your rooms.";
+    let open = super::fields::setting(ui, "How your agents work", about, |ui| {
+        ui.add(Button::new("Open the text")).clicked()
+    });
+    if open {
+        app.open_text(ContextOf::Global, None);
     }
 }
 

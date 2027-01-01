@@ -36,7 +36,7 @@ fn with(phones: Option<Vec<NearPhone>>, page: Option<PageReach>) -> State {
 
 fn settings(state: State) -> Stage {
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.view("Settings");
+    stage.setting("Access");
     stage
 }
 

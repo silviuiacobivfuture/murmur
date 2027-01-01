@@ -418,6 +418,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur docs` | Shows the guide in the terminal |
 | `murmur config` | Shows or changes the settings of this machine, such as notifications |
 | `murmur hotkeys` | Shows the hotkeys, tests them, or sets them up |
+| `murmur notifications` | Shows every type of notification. Turns the pop-up of each one on or off |
 | `murmur storage` | Shows what murmur keeps, and changes the limits for history and files |
 | `murmur service` | Runs murmur in the background, and starts it at login |
 | `murmur update` | Installs the newest version |

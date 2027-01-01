@@ -48,7 +48,7 @@ fn created(stage: &Stage) -> (Option<Secret>, FirstPin) {
 #[test]
 fn a_default_is_typed_twice_and_never_shown() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.view("Settings");
+    stage.setting("Agents");
     shows(&stage, &["Changing them changes no room that is there."]);
     hides(&stage, &["Set the default password"]);
     stage.reach("Set the default PIN");
@@ -72,7 +72,7 @@ fn a_default_is_typed_twice_and_never_shown() {
 #[test]
 fn removing_one_needs_the_one_until_now_and_says_if_it_is_wrong() {
     let mut stage = Stage::new(Some(with_defaults()), SIZE);
-    stage.view("Settings");
+    stage.setting("Agents");
     shows(&stage, &["Remove the default password"]);
     hides(&stage, &["Change the default password"]);
     stage.reach("Remove the default PIN");

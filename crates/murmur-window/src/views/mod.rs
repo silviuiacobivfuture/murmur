@@ -35,6 +35,7 @@ pub mod more;
 pub mod names_offered;
 pub mod needs_look;
 pub mod nets;
+pub mod news;
 pub mod no_tasks;
 mod offer;
 pub mod other_side;

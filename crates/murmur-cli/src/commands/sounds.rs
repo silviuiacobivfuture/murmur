@@ -4,14 +4,13 @@ use clap::ValueEnum;
 use jiff::Timestamp;
 use murmur_core::Sound;
 use murmur_proto::{
-    Reply, Request, SoundAsk, SoundChange, SoundKind, SoundMachine, SoundReply, SoundState,
-    tomorrow,
+    Reply, Request, SoundAsk, SoundChange, SoundMachine, SoundReply, SoundState, tomorrow,
 };
 
-use super::{Outcome, finish};
+use super::{Outcome, finish, notifications};
 use crate::{
     CliError, Env,
-    args::{KindWord, Pause, SoundWord, Sounds, Switch},
+    args::{Pause, SoundWord, Sounds, Switch, What},
     check::{Check, Tool},
     daemon::Daemon,
     error::exit,
@@ -52,7 +51,7 @@ pub async fn run(env: &mut Env, command: Option<Sounds>) -> Outcome {
     perform(env, &Request::Sounds(SoundAsk::Set { change }), &done).await
 }
 
-async fn perform(env: &mut Env, request: &Request, done: &str) -> Outcome {
+pub(super) async fn perform(env: &mut Env, request: &Request, done: &str) -> Outcome {
     let reply = Daemon::connect(env).await?.perform(env, request).await?;
     finish(env, &reply, done)
 }
@@ -61,11 +60,6 @@ fn chosen(word: SoundWord) -> Option<Sound> {
     Sound::from_name(word.to_possible_value()?.get_name())
 }
 
-fn kind(word: KindWord) -> Option<SoundKind> {
-    SoundKind::from_name(word.to_possible_value()?.get_name())
-}
-
-/// A setting for all machines, and what to say once it is set.
 fn change(env: &Env, command: Sounds) -> Result<(SoundChange, String), CliError> {
     let look = env.look();
     Ok(match command {
@@ -113,14 +107,26 @@ fn change(env: &Env, command: Sounds) -> Result<(SoundChange, String), CliError>
             let machine = Some(machine.parse()?);
             (SoundChange::Machine { machine }, done)
         }
-        Sounds::Set { kind: word, sound } => {
-            let kind = kind(word).ok_or(CliError::UnexpectedReply)?;
+        Sounds::Set { what, sound } => {
             let sound = chosen(sound);
-            let done = match sound {
-                Some(sound) => format!("{}: {sound}.", kind.title()),
-                None => format!("{}: no sound.", kind.title()),
+            let (title, change) = match what {
+                What::Group(kind) => (kind.title(), SoundChange::Kind { kind, sound }),
+                What::Type(news) if !news.has_sound() => {
+                    return Err(CliError::Usage {
+                        message: format!(
+                            "\"{}\" makes no sound. It only shows a pop-up",
+                            news.title()
+                        ),
+                        fix: format!("turn it off with `murmur notifications {news} off`"),
+                    });
+                }
+                What::Type(news) => (news.title(), SoundChange::Type { news, sound }),
             };
-            (SoundChange::Kind { kind, sound }, done)
+            let done = match sound {
+                Some(sound) => format!("{title}: {sound}."),
+                None => format!("{title}: no sound."),
+            };
+            (change, done)
         }
         Sounds::Test { .. } | Sounds::Volume { .. } => return Err(CliError::UnexpectedReply),
     })
@@ -245,19 +251,7 @@ pub fn view(look: &Look, state: &SoundState) -> String {
         column("STATE").flexible(),
     ];
     text += &format!("\n{}\n", table(look, &columns, &rows));
-    let rows = SoundKind::ALL.map(|kind| {
-        let sound = match settings.of(kind) {
-            Some(sound) => sound.as_str().into(),
-            None => cell(Tone::Quiet, "off"),
-        };
-        vec![
-            cell(Tone::Strong, kind.as_str()),
-            sound,
-            kind.title().into(),
-        ]
-    });
-    let columns = [column("KIND"), column("SOUND"), column("WHEN").flexible()];
-    text += &format!("{}\n", table(look, &columns, &rows));
+    text += &format!("{}\n", notifications::types(look, settings));
     let chosen = state.chosen.as_ref().map(ToString::to_string);
     let rows = [
         ("machine", chosen.unwrap_or("auto".into())),
@@ -354,7 +348,7 @@ mod tests {
             "2h ago",
             "offline",
             "22:00-07:00",
-            "An agent needs you",
+            "An agent asks you",
         ] {
             assert!(text.contains(part), "{part:?} is not in\n{text}");
         }

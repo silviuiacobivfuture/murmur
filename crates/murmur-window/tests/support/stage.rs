@@ -290,23 +290,6 @@ impl Stage {
         self.settle();
     }
 
-    /// Shows Plane, which the settings lead to.
-    pub fn open_plane(&mut self) {
-        self.view("Settings");
-        let word = match self.shows("Connect Plane") {
-            true => "Connect Plane",
-            false => "Plane",
-        };
-        self.window
-            .get_by_role_and_label(Role::Button, word)
-            .scroll_to_me();
-        self.settle();
-        self.window
-            .get_by_role_and_label(Role::Button, word)
-            .click();
-        self.settle();
-    }
-
     /// Opens or closes a line whose name begins like this.
     pub fn press_line(&mut self, name: &str) {
         let line = By::new().predicate(|node| {

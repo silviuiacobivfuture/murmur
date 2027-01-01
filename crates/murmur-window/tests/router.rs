@@ -274,7 +274,7 @@ fn the_human_can_always_be_asked() {
     state.pin = Some("4711".into());
     state.status.pin_set = true;
     let mut stage = Stage::new(Some(state), (1120.0, 6_000.0));
-    stage.view("Settings");
+    stage.setting("Agents");
     shows(
         &stage,
         &["Off: murmur sends at once when it is sure, and asks when it is not."],

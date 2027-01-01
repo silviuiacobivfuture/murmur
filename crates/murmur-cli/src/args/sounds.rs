@@ -1,7 +1,10 @@
 //! Sounds for what the Human should know.
 
-use clap::{Subcommand, ValueEnum};
-use murmur_proto::QuietHours;
+use clap::{
+    Subcommand, ValueEnum,
+    builder::{PossibleValue, PossibleValuesParser, TypedValueParser},
+};
+use murmur_proto::{NewsKind, QuietHours, SoundKind};
 
 use super::Switch;
 
@@ -15,8 +18,19 @@ Examples:
   murmur sounds pause tomorrow       No sound until 8:00 tomorrow
   murmur sounds quiet 22:00-07:00    No sound at night
   murmur sounds set done done        Hear also when an agent is done
+  murmur sounds set too_hot off      No sound for this one type
   murmur sounds volume 30            On this machine only
   murmur sounds test --on laptop     Play one on another machine";
+
+pub const NOTIFICATIONS: &str = "\
+The switches count on all your machines. A type without a pop-up stays in murmur.
+To turn off all pop-ups of one machine: murmur config set notifications off
+
+Examples:
+  murmur notifications                  See every type, with its pop-up and sound
+  murmur notifications too_hot off      No pop-up if a machine is too hot
+  murmur notifications machines off     None for this whole group
+  murmur sounds set too_hot off         No sound for it";
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Sounds {
@@ -56,10 +70,10 @@ pub enum Sounds {
         #[arg(value_name = "auto|NAME")]
         machine: String,
     },
-    /// Choose the sound for one kind of news, or turn it off
+    /// Choose the sound for one type of news or a whole group, or turn it off
     Set {
-        #[arg(value_enum)]
-        kind: KindWord,
+        #[arg(value_name = "TYPE", value_parser = whats())]
+        what: What,
         #[arg(value_enum)]
         sound: SoundWord,
     },
@@ -106,23 +120,26 @@ fn quiet(text: &str) -> Result<Quiet, String> {
     Ok(Quiet(Some(hours)))
 }
 
-/// The names of `SoundKind`, with what they are about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum KindWord {
-    /// An agent needs you
-    Needs,
-    /// Another person needs you
-    People,
-    /// Something went wrong
-    Trouble,
-    /// An agent answered you
-    Answers,
-    /// A machine is away or needs care
-    Machines,
-    /// Work is done
-    Done,
-    /// New files and versions
-    Files,
+/// One type of notification, or a whole group of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum What {
+    Group(SoundKind),
+    Type(NewsKind),
+}
+
+/// Reads the names of `SoundKind` and `NewsKind`, and lists them in the help.
+pub fn whats() -> impl TypedValueParser<Value = What> {
+    let groups = SoundKind::ALL.map(|kind| {
+        let about = format!("All of: {}", kind.title());
+        PossibleValue::new(kind.as_str()).help(about)
+    });
+    let types = NewsKind::ALL.map(|news| PossibleValue::new(news.as_str()).help(news.title()));
+    let names = groups.into_iter().chain(types);
+    PossibleValuesParser::new(names).try_map(|name| {
+        let group = SoundKind::from_name(&name).map(What::Group);
+        let found = group.or_else(|| NewsKind::from_name(&name).map(What::Type));
+        found.ok_or("there is no such type")
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -145,7 +162,6 @@ pub enum SoundWord {
 mod tests {
     use clap::ValueEnum;
     use murmur_core::Sound;
-    use murmur_proto::SoundKind;
 
     use super::*;
 
@@ -153,9 +169,6 @@ mod tests {
     fn the_words_are_the_names_that_the_rest_of_murmur_uses() {
         let word =
             |value: Option<clap::builder::PossibleValue>| value.unwrap().get_name().to_owned();
-        let kinds = KindWord::value_variants().iter();
-        let kinds: Vec<_> = kinds.map(|kind| word(kind.to_possible_value())).collect();
-        assert_eq!(kinds, SoundKind::ALL.map(SoundKind::as_str));
         let sounds = SoundWord::value_variants().iter();
         let sounds: Vec<_> = sounds.map(|it| word(it.to_possible_value())).collect();
         let known = Sound::ALL.map(Sound::as_str);

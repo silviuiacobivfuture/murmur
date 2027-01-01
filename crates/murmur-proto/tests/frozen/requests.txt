@@ -275,3 +275,7 @@
 {"request":"sounds","ask":"used","ago":5}
 {"request":"sounds","ask":"here","place":"p","name":"n","front":true,"ago":5,"ready":true}
 {"request":"sounds","ask":"played","id":4,"done":true}
+{"request":"sounds","ask":"set","change":{"set":"type","news":"too_hot","sound":"problem"}}
+{"request":"sounds","ask":"set","change":{"set":"type","news":"stopped","sound":null}}
+{"request":"sounds","ask":"set","change":{"set":"popup","news":"too_hot","on":false}}
+{"request":"sounds","ask":"set","change":{"set":"popups","kind":"machines","on":true}}

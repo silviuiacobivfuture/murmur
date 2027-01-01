@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, Mark, Moving, SoundCall,
-    SoundKind, TaskState, TurnEnd, Waiting,
+    Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, Mark, Moving, NewsKind,
+    SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
 use super::floor::At;
@@ -48,11 +48,12 @@ pub(super) struct Open {
 }
 
 impl Open {
-    fn new(kind: SoundKind, key: u64, since: u64) -> Self {
+    fn new(news: NewsKind, key: u64, since: u64) -> Self {
         Self {
             call: SoundCall {
                 key,
-                kind,
+                kind: news.group(),
+                news: Some(news),
                 late: false,
                 again: false,
             },
@@ -62,10 +63,10 @@ impl Open {
         }
     }
 
-    fn entry(kind: SoundKind, id: &EntryId, since: u64) -> Self {
+    fn entry(news: NewsKind, id: &EntryId, since: u64) -> Self {
         Self {
             author: Some(id.author),
-            ..Self::new(kind, of_entry(id), since)
+            ..Self::new(news, of_entry(id), since)
         }
     }
 
@@ -76,59 +77,81 @@ impl Open {
 }
 
 fn of_waiting(what: &Waiting, foreign: &[String], since: u64) -> Option<Open> {
-    let whose = |is_other: bool| match is_other {
-        true => SoundKind::People,
-        false => SoundKind::Needs,
+    let whose = |is_other: bool, own: NewsKind| match is_other {
+        true => NewsKind::Person,
+        false => own,
     };
     Some(match what {
-        Waiting::Approval { item } | Waiting::Question { item } => {
-            Open::entry(whose(item.other_human.is_some()), &item.id, since)
+        Waiting::Approval { item } => {
+            let news = whose(item.other_human.is_some(), NewsKind::Message);
+            Open::entry(news, &item.id, since)
+        }
+        Waiting::Question { item } => {
+            let news = whose(item.other_human.is_some(), NewsKind::Question);
+            Open::entry(news, &item.id, since)
         }
         Waiting::Dialog { item } => Open {
             waits: true,
-            ..Open::entry(whose(item.other_human.is_some()), &item.id, since)
+            ..Open::entry(
+                whose(item.other_human.is_some(), NewsKind::Permission),
+                &item.id,
+                since,
+            )
         },
-        Waiting::Role { request } => Open::entry(SoundKind::Needs, &request.id, since),
+        Waiting::Role { request } => Open::entry(NewsKind::Role, &request.id, since),
         Waiting::Leaderless { agent, .. } => {
             let key = key(&[b"lead", agent.to_string().as_bytes()]);
-            Open::new(SoundKind::Trouble, key, since).again()
+            Open::new(NewsKind::Leaderless, key, since).again()
         }
-        Waiting::Answer { item } => Open::entry(SoundKind::Answers, &item.id, since),
+        Waiting::Answer { item } => Open::entry(NewsKind::Answer, &item.id, since),
         Waiting::Change { change } => {
             let is_other = foreign.iter().any(|name| *name == *change.machine.as_str());
             // Their own wish is no news for them.
             if !is_other && change.by == Author::Human {
                 return None;
             }
-            Open::entry(whose(is_other), &change.id, since)
+            Open::entry(whose(is_other, NewsKind::Change), &change.id, since)
         }
         Waiting::Task { task, wish } => {
             let parts = [task.key.as_bytes(), format!("{wish:?}").as_bytes()].concat();
             let key = key(&[b"wish", &parts, &task.since.to_le_bytes()]);
-            Open::new(SoundKind::Needs, key, since)
+            Open::new(NewsKind::Task, key, since)
         }
         Waiting::Context { proposal } => {
             if !proposal.is_yours && proposal.human.is_none() {
                 // An answer to what the Human proposed.
-                return Some(Open::entry(SoundKind::Answers, &proposal.id, since));
+                return Some(Open::entry(NewsKind::Answer, &proposal.id, since));
             }
-            Open::entry(whose(proposal.human.is_some()), &proposal.id, since)
+            Open::entry(
+                whose(proposal.human.is_some(), NewsKind::Change),
+                &proposal.id,
+                since,
+            )
         }
         Waiting::Update { notice } => {
             let key = key(&[b"release", notice.release.version.as_bytes()]);
-            Open::new(SoundKind::Files, key, 0)
+            Open::new(NewsKind::Version, key, 0)
         }
         // It follows an update, which the Human began.
         Waiting::Versions { .. } => return None,
     })
 }
 
+fn of_warning(kind: WarningKind) -> NewsKind {
+    match kind {
+        WarningKind::DiskFull => NewsKind::DiskFull,
+        WarningKind::TooHot => NewsKind::TooHot,
+        WarningKind::MemoryShort | WarningKind::Other => NewsKind::MemoryShort,
+    }
+}
+
 /// What the notifications tell besides, which only this machine knows.
 pub(super) fn of_activity(activity: &Activity) -> Option<SoundCall> {
-    let call = |kind, key, again| {
+    let call = |news: NewsKind, key, again| {
         Some(SoundCall {
             key,
-            kind,
+            kind: news.group(),
+            news: Some(news),
             late: false,
             again,
         })
@@ -137,9 +160,9 @@ pub(super) fn of_activity(activity: &Activity) -> Option<SoundCall> {
         Activity::Moved(transfer) if transfer.cancelled || transfer.what == Moving::Message => None,
         Activity::Moved(transfer) => {
             let kind = match transfer.direction {
-                _ if transfer.failed => SoundKind::Trouble,
+                _ if transfer.failed => NewsKind::NotSent,
                 _ if transfer.done < transfer.total => return None,
-                Direction::Receiving => SoundKind::Files,
+                Direction::Receiving => NewsKind::Received,
                 Direction::Sending => return None,
             };
             let number = transfer.id.to_le_bytes();
@@ -157,7 +180,7 @@ pub(super) fn of_activity(activity: &Activity) -> Option<SoundCall> {
         }
         Activity::Problem(failure) => {
             let key = key(&[b"problem", failure.code.as_bytes()]);
-            call(SoundKind::Trouble, key, true)
+            call(NewsKind::Problem, key, true)
         }
         // The inbox has it.
         Activity::ApprovalNeeded(_) => None,
@@ -178,12 +201,12 @@ fn of_room(hub: &Hub, active: &Active, watch: &mut Agents) -> Vec<Open> {
         let since = task.since.to_le_bytes();
         let of = |what: &str| key(&[b"task", task.key.as_bytes(), what.as_bytes(), &since]);
         if task.state == TaskState::Done {
-            open.push(Open::new(SoundKind::Done, of("done"), task.since));
+            open.push(Open::new(NewsKind::TaskDone, of("done"), task.since));
         }
         let is_stuck =
             |mark: &&Mark| matches!(mark, Mark::Silent | Mark::AgentAway | Mark::Error { .. });
         if task.state.is_open() && task.marks.iter().any(|mark| is_stuck(&mark)) {
-            open.push(Open::new(SoundKind::Trouble, of("stuck"), task.since));
+            open.push(Open::new(NewsKind::Stuck, of("stuck"), task.since));
         }
     }
     for (id, _) in engine.machines() {
@@ -200,13 +223,13 @@ fn of_room(hub: &Hub, active: &Active, watch: &mut Agents) -> Vec<Open> {
             // The same machine has another key in each room, but the warning is one.
             let about = format!("{:?} {}", warning.kind, warning.about);
             let key = key(&[b"warning", about.as_bytes(), &warning.since.to_le_bytes()]);
-            open.push(Open::new(SoundKind::Machines, key, warning.since));
+            open.push(Open::new(of_warning(warning.kind), key, warning.since));
         }
         for (agent, last) in &facts.turns {
             if matches!(last.end, TurnEnd::Error { .. }) {
                 let at = last.at.to_le_bytes();
                 let key = key(&[b"turn", &id.0, agent.as_str().as_bytes(), &at]);
-                open.push(Open::new(SoundKind::Trouble, key, last.at));
+                open.push(Open::new(NewsKind::Stopped, key, last.at));
             }
         }
         let agents = match is_this {
@@ -228,10 +251,10 @@ fn of_room(hub: &Hub, active: &Active, watch: &mut Agents) -> Vec<Open> {
             let at = agent.since.to_le_bytes();
             let key = key(&[b"ended", &id.0, agent.name.as_str().as_bytes(), &at]);
             let kind = match (agent.status, facts.turns.get(&agent.name)) {
-                (AgentStatus::Offline, _) => SoundKind::Trouble,
+                (AgentStatus::Offline, _) => NewsKind::Stopped,
                 // It goes on by itself, the Human stopped it, or it is told above.
                 (_, Some(_)) => continue,
-                _ => SoundKind::Done,
+                _ => NewsKind::TurnEnded,
             };
             open.push(Open::new(kind, key, agent.since));
         }

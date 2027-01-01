@@ -87,7 +87,7 @@ fn room(stage: &mut Stage, button: &str) {
 }
 
 fn password(stage: &mut Stage) {
-    stage.view("Settings");
+    stage.setting("Access");
     stage.reach("Password and machines");
 }
 
@@ -137,9 +137,13 @@ pub const VIEWS: &[Stop] = &[
         stage.view("Transfers")
     }),
     stop("transfers-empty", empty, |stage| stage.view("Transfers")),
-    stop("settings", full, |stage| stage.view("Settings")),
-    stop("settings-empty", empty, |stage| stage.view("Settings")),
-    stop("settings-failing", failing, |stage| stage.view("Settings")),
+    stop("settings", full, |stage| stage.setting("Notifications")),
+    stop("settings-empty", empty, |stage| {
+        stage.setting("Notifications")
+    }),
+    stop("settings-failing", failing, |stage| {
+        stage.setting("Notifications")
+    }),
     stop("more", full, |stage| {
         if is_there(stage, Role::Button, "More, ") {
             stage.reach("More, ");
@@ -266,7 +270,7 @@ pub const OVERLAYS: &[Stop] = &[
         stage.reach("See what it does");
     }),
     stop("default", full, |stage| {
-        stage.view("Settings");
+        stage.setting("Agents");
         stage.reach("Set the default PIN");
     }),
     stop("limits", full, |stage| {

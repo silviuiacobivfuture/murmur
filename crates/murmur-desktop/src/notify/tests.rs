@@ -10,6 +10,7 @@ use super::*;
 use crate::bar::Bar;
 
 mod dialogs;
+mod hidden;
 mod roles;
 mod twins;
 

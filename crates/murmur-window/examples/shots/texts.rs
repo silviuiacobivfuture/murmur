@@ -52,7 +52,7 @@ fn own(
     is_narrow: bool,
 ) {
     let mut stage = new(state(data::busy(), &[]));
-    stage.view("Settings");
+    stage.setting("Agents");
     stage.reach("Open the text");
     stage.wait_for(" of 4000");
     shots.save(&mut stage, &name("global"));

@@ -375,7 +375,7 @@ fn what_was_decided_is_listed_and_filtered() {
 #[test]
 fn the_checks_are_reached_from_the_settings_and_from_the_room() {
     let mut stage = Stage::new(Some(state()), SIZE);
-    stage.view("Settings");
+    stage.setting("Tasks");
     stage.reach("Change the checks of WEB");
     shows(&stage, &["How much murmur checks", "Light, chosen"]);
     let tabs = stage.window.query_all_by_role(Role::Button);

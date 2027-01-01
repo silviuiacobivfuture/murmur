@@ -7,9 +7,9 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_net::Peer;
 use murmur_proto::{
-    PeerAsk, PeerSounds, PeerSoundsReply, PeerWork, PeerWorkReply, Reply, SoundCall, SoundKind,
-    SoundMachine, SoundPlace, SoundRank, SoundReply, SoundSettings, SoundState, SoundWhy,
-    WorkAnswer,
+    NewsKind, PeerAsk, PeerSounds, PeerSoundsReply, PeerWork, PeerWorkReply, Reply, SoundCall,
+    SoundKind, SoundMachine, SoundPlace, SoundRank, SoundReply, SoundSettings, SoundState,
+    SoundWhy, WorkAnswer,
 };
 use tokio::{task::JoinSet, time::timeout};
 
@@ -326,6 +326,7 @@ pub(super) fn away(house: &House) -> Vec<SoundCall> {
         .map(|(id, _)| SoundCall {
             key: key(&[b"away", &id.0]),
             kind: SoundKind::Machines,
+            news: Some(NewsKind::Offline),
             late: false,
             again: true,
         })

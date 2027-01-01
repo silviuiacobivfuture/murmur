@@ -27,6 +27,7 @@ mod members;
 mod messages;
 mod nets;
 mod network;
+mod notifications;
 mod overview;
 mod password;
 mod permits;
@@ -155,6 +156,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
             there::set(env, on.on).await?;
             sounds::run(env, command).await
         }
+        Command::Notifications { what, popup } => notifications::run(env, what.zip(popup)).await,
         Command::Service { command } => apart(move || service::run(env, command)).await,
         Command::Fix(args) => apart(move || fix::run(env, args)).await,
         Command::Doctor(args) => apart(move || doctor::run(env, args)).await,

@@ -244,8 +244,8 @@ Asked on 2026-12-26.
 | 208 | Paste a picture that is not a file, and show what is pasted in the message, with checks and messages | Done | Asked for on 2027-01-01. In 0.7.1. In the window and on the page: a card for each file with its picture, kind and size, what is wrong with it, a large view, and long texts as a file. Tested with made-up pastes. Open: a real clipboard of each system |
 | 209 | A viewer in the conversation for Markdown, pictures, PDF and other files, which can also change them, and is good on the phone | Agreed | Asked for on 2027-01-01. A changed file is a new file that goes with the answer |
 | 210 | Clear messages about the temperature | Done | Asked for on 2027-01-01. In 0.7.1. The notice says which part is hot, how hot it is, its limit and what to do. All cores of a processor give one message |
-| 211 | A switch for each type of notification | Agreed | Asked for on 2027-01-01. Each type has its own pop-up switch and its own sound, in the window, on the page and in the terminal |
-| 212 | Settings with tabs, in a clear order, where things are easy to find | Agreed | Asked for on 2027-01-01. Six tabs and a search, the same in the window and on the page |
+| 211 | A switch for each type of notification | Done | Asked for on 2027-01-01. In 0.7.1. 24 types in 7 groups. Each type has its own pop-up switch and its own sound, in the window, on the page and in the terminal |
+| 212 | Settings with tabs, in a clear order, where things are easy to find | Done | Asked for on 2027-01-01. In 0.7.1. Six tabs and a search, the same in the window and on the page |
 
 ## Waiting for a look on real machines
 

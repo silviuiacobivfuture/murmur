@@ -54,7 +54,7 @@ pub fn all(shots: &Shots) {
         }
         let mut stage = open(Some(shared()), size);
         stage.window.ctx.set_theme(theme);
-        stage.view("Settings");
+        stage.setting("Agents");
         let check = "Always show me who gets a message first";
         stage.window.get_by_label(check).scroll_to_me();
         stage.settle();

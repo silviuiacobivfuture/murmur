@@ -20,7 +20,7 @@ use std::{
 };
 
 use murmur_core::Popups;
-use murmur_proto::{Activity, Item, PasteInfo, Status};
+use murmur_proto::{Activity, Item, NewsKind, PasteInfo, Status};
 
 use crate::{DesktopError, text::one_line};
 #[cfg(not(target_os = "linux"))]
@@ -59,6 +59,8 @@ pub struct Notifier {
     pending: Pending,
     cursor: CursorMode,
     popups: Popups,
+    /// Types that the Human turned off.
+    hidden: Vec<NewsKind>,
     paused: bool,
     pause_checked: Option<(Instant, bool)>,
     titles: Titles,
@@ -92,6 +94,7 @@ impl Notifier {
             pending: Pending::new(folder),
             cursor,
             popups: Popups::default(),
+            hidden: Vec::new(),
             paused: false,
             pause_checked: None,
             titles: Titles::default(),
@@ -122,6 +125,7 @@ impl Notifier {
     pub fn set_status(&mut self, status: &Status) {
         self.titles = Titles::new(status);
         self.popups = status.popups;
+        self.hidden.clone_from(&status.hidden);
     }
 
     /// Tells the Human about an activity and returns the channels used. Empty if
@@ -133,6 +137,9 @@ impl Notifier {
             | Activity::ContinuePaste
             | Activity::OpenSsh { .. }
             | Activity::Sound { .. } => Ok(Vec::new()),
+            Activity::Moved(transfer) if self.hidden.contains(&notice::of_transfer(transfer)) => {
+                Ok(Vec::new())
+            }
             Activity::Moved(transfer) => {
                 if self.cursor.covers(transfer.what)
                     && !self.is_paused()
@@ -141,7 +148,7 @@ impl Notifier {
                     return Ok(vec![Channel::CursorBadge]);
                 }
                 match notice::transfer(transfer) {
-                    Some(notice) => Ok(vec![self.fall_back(&notice)?]),
+                    Some(notice) => Ok(self.fall_back(&notice)?.into_iter().collect()),
                     None => Ok(Vec::new()),
                 }
             }
@@ -152,7 +159,8 @@ impl Notifier {
                 if self.problems.insert(failure.code.clone(), now).is_some() {
                     return Ok(Vec::new());
                 }
-                Ok(vec![self.fall_back(&notice::problem(failure))?])
+                let used = self.fall_back(&notice::problem(failure))?;
+                Ok(used.into_iter().collect())
             }
             Activity::ApprovalNeeded(item) => {
                 let notice = notice::approval(item, &self.titles, self.popups)
@@ -160,6 +168,9 @@ impl Notifier {
                 let Some(notice) = notice.map(|notice| self.titles.place(notice)) else {
                     return Ok(Vec::new());
                 };
+                if self.is_hidden(&notice) {
+                    return Ok(Vec::new());
+                }
                 let mut used = Vec::new();
                 if self.cursor == CursorMode::All
                     && !self.is_paused()
@@ -180,19 +191,20 @@ impl Notifier {
     /// Tells the Human that an agent answered them.
     pub fn answer(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
         match notice::answer(item, &self.titles) {
-            Some(notice) => self.fall_back(&self.titles.place(notice)).map(Some),
+            Some(notice) => self.fall_back(&self.titles.place(notice)),
             None => Ok(None),
         }
     }
 
     /// Asks whether an interrupted paste should continue.
-    pub fn paste(&mut self, paste: &PasteInfo) -> Result<Channel, DesktopError> {
+    pub fn paste(&mut self, paste: &PasteInfo) -> Result<Option<Channel>, DesktopError> {
         self.fall_back(&notice::paste(paste))
     }
 
     /// Tells the Human something that needs no answer.
-    pub fn tell(&mut self, title: &str, body: &str) -> Result<Channel, DesktopError> {
+    pub fn tell(&mut self, title: &str, body: &str) -> Result<Option<Channel>, DesktopError> {
         self.fall_back(&Notice {
+            news: None,
             title: title.into(),
             body: one_line(body, 200),
             approval: None,
@@ -226,11 +238,19 @@ impl Notifier {
         self.popups != Popups::Off && self.system.send(notice, self.popups).is_ok()
     }
 
-    fn fall_back(&mut self, notice: &Notice) -> Result<Channel, DesktopError> {
-        if !self.is_paused() && self.pop_up(notice) {
-            return Ok(Channel::SystemNotification);
+    fn is_hidden(&self, notice: &Notice) -> bool {
+        notice.news.is_some_and(|news| self.hidden.contains(&news))
+    }
+
+    /// `None` if the Human does not want this type.
+    fn fall_back(&mut self, notice: &Notice) -> Result<Option<Channel>, DesktopError> {
+        if self.is_hidden(notice) {
+            return Ok(None);
         }
-        self.leave(notice)
+        if !self.is_paused() && self.pop_up(notice) {
+            return Ok(Some(Channel::SystemNotification));
+        }
+        self.leave(notice).map(Some)
     }
 
     /// Leaves a notice where the Human will find it.
