@@ -15,6 +15,7 @@ mod flow;
 mod format;
 #[doc(hidden)]
 pub mod gallery;
+mod given;
 mod going;
 mod herdr;
 mod history;
@@ -79,6 +80,14 @@ pub use single::Wish;
 pub use target::Key;
 pub use window::{CLASS, Outcome, is_possible, remember, run};
 
+/// What is on the clipboard of the system, apart from a text.
+pub enum Copied {
+    Files(Vec<PathBuf>),
+    /// As a PNG file.
+    Picture(Vec<u8>),
+    Nothing,
+}
+
 /// Where the window finds and keeps things.
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -91,6 +100,8 @@ pub struct Options {
     /// Hotkeys that work outside the window, with what they do. Empty if they
     /// are not set up.
     pub hotkeys: Vec<(String, &'static str)>,
+    /// Reads the clipboard of the system, where the toolkit of the window finds nothing.
+    pub copied: fn() -> Copied,
     /// Whether the window is logged in from the start, and who else keeps that.
     pub key: Key,
 }

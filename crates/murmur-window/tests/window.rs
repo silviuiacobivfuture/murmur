@@ -128,17 +128,21 @@ impl DroppedFile for Dropped {
     }
 }
 
-fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) {
+fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) -> PathBuf {
+    let file = stage.folder.path().join("plan.md");
+    std::fs::write(&file, "# Plan").unwrap();
+    let dropped = file.clone();
     stage.window.hover_at(at);
     let input = stage.window.input_mut();
     input.hovered_files = vec![HoveredFile::default()];
     stage.window.step();
     let input = stage.window.input_mut();
     input.hovered_files.clear();
-    input.dropped_files = vec![std::sync::Arc::new(Dropped("/tmp/notes/plan.md".into()))];
+    input.dropped_files = vec![std::sync::Arc::new(Dropped(dropped))];
     stage.window.step();
     stage.window.input_mut().dropped_files.clear();
     stage.settle();
+    file
 }
 
 #[test]
@@ -152,13 +156,13 @@ fn files_dropped_on_an_agent_are_attached_for_it() {
         .unwrap()
         .rect()
         .center();
-    drop_files(&mut stage, agent);
+    let file = drop_files(&mut stage, agent);
     assert!(stage.shows("Write to Code reviewer"));
     assert!(stage.shows("plan.md"));
     stage.key(Key::Enter);
     let sent = stage.seen().into_iter().any(|request| {
         matches!(request, murmur_proto::Request::Send { files, .. }
-            if files == [PathBuf::from("/tmp/notes/plan.md")])
+            if files == std::slice::from_ref(&file))
     });
     assert!(sent);
 }

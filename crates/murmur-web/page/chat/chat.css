@@ -67,8 +67,17 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .find .field { flex: 1; min-width: 0; }
 .names { display: flex; flex-direction: column; max-height: min(240px, 28dvh); overflow-y: auto; }
 .names .row { min-height: 44px; }
-.chip-picture { width: 44px; height: 44px; border-radius: 8px; }
-.chip { gap: 6px; }
+.chip-picture { display: block; width: 44px; height: 44px; border-radius: 8px; }
+.given { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.given-cards { display: flex; flex-direction: column; gap: 4px; max-height: min(240px, 30dvh); overflow-y: auto; }
+.given-card { flex: none; gap: 4px; }
+.given-open { gap: 12px; min-width: 0; min-height: 48px; padding: 2px 0; text-align: left; border-radius: 8px; }
+button.given-open { cursor: pointer; }
+button.given-open:hover .medium { text-decoration: underline; text-underline-offset: 3px; }
+.given-mark { flex: none; display: grid; place-items: center; width: 44px; min-height: 24px; }
+.given-open .lines { gap: 0; min-width: 0; }
+.given-note { gap: 0 12px; }
+.given-whole { display: block; align-self: center; max-width: 100%; max-height: 64dvh; object-fit: contain; border-radius: var(--r1); }
 .file-text { flex: 0 1 auto; max-height: 64dvh; padding: 14px; border-radius: var(--r1); background: var(--page); overflow: auto; }
 
 .transfer { display: flex; flex-direction: column; gap: var(--s2); }

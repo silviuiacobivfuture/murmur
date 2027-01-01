@@ -2047,6 +2047,18 @@ Each machine has its own setting, in Settings or with
   murmur does on Linux (`chrome.rs`). On macOS it is an accessory: not in the Dock nor in
   Cmd+Tab. It never closes because another program gets the focus.
 
+What is pasted into a message, in the window and on the page:
+
+- Addresses of files are attached. The toolkit of the window knows no copied files, and says
+  nothing at all if there is neither a text nor a picture. Then, and when a pasted text can be the
+  name of a file, the window reads the clipboard itself, for 0.6 seconds at most.
+- A picture, and a text of more than 20,000 letters, becomes a file. The window keeps it in
+  `pasted/` beside its settings, for this account only. Removing the file from the message deletes
+  it. At the next start, the window deletes those that no draft uses.
+- A file that is gone or cannot be read stops the message, and its card says why.
+
+A press of the shortcut while the window still opens does not hide it.
+
 ## Platforms
 
 On Wayland the clipboard is used through the data-control protocol. GNOME has none, and

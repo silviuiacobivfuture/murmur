@@ -160,6 +160,11 @@ fn local(millis: u64, format: &str) -> String {
         )
 }
 
+/// A moment as a part of a file name.
+pub fn for_file(millis: u64) -> String {
+    local(millis, "%Y-%m-%d %H.%M.%S")
+}
+
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
     if bytes < 1000 {

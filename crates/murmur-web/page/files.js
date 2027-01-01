@@ -112,7 +112,19 @@ function watchDrag() {
 }
 
 function dropped(data, to) {
-  const folder = [...data.items].some((item) => {
+  if (refuseFolder(data.items)) {
+    draw();
+    return;
+  }
+  const files = usable([...data.files]);
+  if (!files.length) return;
+  if (to) attach(to, files);
+  else openOverlay(finder('files', files));
+}
+
+// Says it if there is a folder, which a browser cannot give away as one file.
+function refuseFolder(items) {
+  const folder = [...items || []].some((item) => {
     const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
     return entry && entry.isDirectory;
   });
@@ -123,13 +135,8 @@ function dropped(data, to) {
       why: 'murmur sends single files',
       fix: 'pack the folder into one file, or choose the files in it',
     });
-    draw();
-    return;
   }
-  const files = usable([...data.files]);
-  if (!files.length) return;
-  if (to) attach(to, files);
-  else openOverlay(finder('files', files));
+  return folder;
 }
 
 function dropHint() {

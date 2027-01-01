@@ -250,8 +250,8 @@ assert.equal(sent().length, before);
 assert.equal(run('unaddressed.draft.text'), 'keep me');
 
 // Files wait until the computer has them.
-run("unaddressed.draft.files.push({ name: 'plan.pdf', id: null, share: 0.5, failure: null }); openOverlay(lazy.made.routeEdit())");
-has(overlay(), 'plan.pdf, 50%');
+run("unaddressed.draft.files.push({ ...asUpload({ name: 'plan.pdf', size: 5, type: '' }), share: 0.5 }); openOverlay(lazy.made.routeEdit())");
+has(overlay(), 'plan.pdf', 'File, 5 B, 50%');
 assert.equal(buttonIn(overlay(), 'Send ').attributes['data-tip'], 'The files are still being uploaded');
 run("unaddressed.draft.files[0].id = 'f'.repeat(32)");
 enter();

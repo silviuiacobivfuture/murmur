@@ -75,7 +75,7 @@
 .hd-pane .composer .actions > .button { grid-area: 1 / 4; height: 20px; border: 0; background: none; color: var(--accent); }
 .hd-pane .composer .actions > .button:first-child { grid-column: 3; color: var(--faint); }
 .hd-pane .composer .actions > .grow { grid-column: 2 / -1; }
-.hd-pane .composer:has(textarea:placeholder-shown):not(:has(.states)) :is(.permission, .actions > .grow, .actions > .button:last-child) { display: none; }
+.hd-pane .composer:has(textarea:placeholder-shown):not(:has(.given)) :is(.permission, .actions > .grow, .actions > .button:last-child) { display: none; }
 .hd-foot { flex: none; display: flex; align-items: center; padding: 0 0 0 1ch; color: var(--faint); }
 .hd-foot > .line { gap: 1ch; overflow: hidden; }
 .hd-foot .line > * { flex: none; max-width: 100%; }

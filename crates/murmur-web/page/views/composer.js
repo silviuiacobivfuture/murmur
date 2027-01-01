@@ -16,17 +16,20 @@ function markSending(to, sending) {
   if (draft) draft.sending = sending;
 }
 
+// A browser does not say where a file is, but when it was changed.
+const isSameFile = (one, other) => one.name === other.name && one.size === other.size && one.file.lastModified === other.file.lastModified;
+
 function addFiles(draft, files) {
-  const space = MAX_ATTACHED - draft.files.length;
-  if (files.length > space) {
-    addProblem('Some files were not attached', {
-      code: 'page.too_many_files',
-      message: `a message can have ${MAX_ATTACHED} files`,
-      why: 'the murmur daemon does not take more at once',
-      fix: 'send the rest in another message, or pack them into one file',
-    });
+  const added = [];
+  let again = 0;
+  for (const file of files) {
+    if ([...draft.files, ...added].some((other) => isSameFile(file, other))) again += 1;
+    else added.push(file);
   }
-  const added = files.slice(0, Math.max(space, 0));
+  const left = added.splice(Math.max(MAX_ATTACHED - draft.files.length, 0)).length;
+  const isMore = left > 0 && `A message can have ${MAX_ATTACHED} files. ${left === 1 ? '1 was' : `${left} were`} left out`;
+  const text = isMore || (again > 0 && (again === 1 ? 'This file is already attached' : `${again} files were already attached`));
+  draft.note = text ? { text } : null;
   draft.files.push(...added);
   startUploads(added);
 }
@@ -64,18 +67,19 @@ const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && 
 // On a touch keyboard Enter is the only way to a new line.
 const isSendKey = (event) => event.key === 'Enter' && isPlain(event) && !event.shiftKey && !event.isComposing && !isTouch.matches;
 
-const draftFiles = (draft, isBusy) => draft.files.length > 0 && h('div', { key: 'files', class: 'states' }, draft.files.map((file, index) => fileChip(file, `${index}`, () => {
-  dropUpload(file);
-  draft.files = draft.files.filter((other) => other !== file);
-  draw();
-}, isBusy)));
+// Drawn by the script of a conversation, which a sheet may have to load first.
+function draftFiles(draft, isBusy, change = draw) {
+  if (chat.made) return chat.made.givenView(draft, isBusy, change);
+  if (draft.files.length && !chat.loading && !chat.failure) withScript(chat, draw);
+  return draft.files.length > 0 && faint(plural(draft.files.length, 'file', 'files'));
+}
 
 // Several can be on the page of the layout herdr, each with its own `id`.
 function composer(to, id = 'composer') {
   const draft = draftFor(to);
   const resting = isResting(draft);
   const change = () => {
-    if (isEmptyDraft(draft) && !draft.reply && !draft.askEach && !draft.edit) talk.drafts.delete(to);
+    if (isEmptyDraft(draft) && !draft.reply && !draft.askEach && !draft.edit && !draft.note) talk.drafts.delete(to);
     else talk.drafts.set(to, draft);
     draw();
   };
@@ -83,6 +87,7 @@ function composer(to, id = 'composer') {
   const more = chat.made;
   const write = (text) => {
     draft.text = text;
+    draft.note = null;
     change();
   };
   // Where there is room it is on the line of the buttons.
@@ -113,12 +118,7 @@ function composer(to, id = 'composer') {
         write(event.target.value);
       },
       onpaste: (event) => {
-        const files = usable([...event.clipboardData.files]);
-        // A program can offer a text and a picture of it. The text is meant then.
-        if (!files.length || event.clipboardData.getData('text/plain')) return;
-        event.preventDefault();
-        addFiles(draft, files);
-        change();
+        if (more) more.pasteInto(event, draft, change);
       },
       onkeydown: (event) => {
         if (more && more.nameKey(event, write)) return;
@@ -132,7 +132,7 @@ function composer(to, id = 'composer') {
         sendDraft(to);
       },
     }),
-    draftFiles(draft, sending),
+    draftFiles(draft, sending, change),
     isApart && !edit && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
       button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (Alt+O)`, blocked: edit ? 'Its files stay as they are' : sending && 'It is being sent' }),
@@ -163,20 +163,6 @@ function stopEdit(to) {
   wantFocus('composer');
 }
 
-function fileChip(file, key, remove, sending) {
-  const name = oneLine(file.name, 40);
-  let about = '';
-  if (file.failure) about = ', not uploaded';
-  else if (!file.id) about = `, ${Math.floor(file.share * 100)}%`;
-  const picture = chat.made && chat.made.chipPicture(file);
-  const chip = button(`${name}${about}\u00a0\u00a0×`, remove, {
-    key: picture ? null : key, icon: file.failure ? 'WARNING' : 'PAPERCLIP', small: true, look: file.failure ? 'danger' : '',
-    tip: `Remove ${oneLine(file.name, 200)}`, 'aria-label': `Remove ${name}${about}`,
-    blocked: sending && 'It is being sent',
-  });
-  return picture ? h('span', { key, class: 'line chip' }, picture, chip) : chip;
-}
-
 // Why a message would reach nobody.
 function whyNobody(to) {
   if (!isGroup(to)) return isRemoved(to) ? 'This agent is not in the room any more' : null;
@@ -189,7 +175,7 @@ function whyNotReady(draft) {
   if (draft.sending) return 'It is being sent';
   if (draft.edit && !draft.text.trim() && !draft.edit.files) return 'Write something first';
   if (!draft.edit && isEmptyDraft(draft)) return 'Write something or attach a file first';
-  if (draft.files.some((file) => file.failure)) return 'A file was not uploaded. Remove it, then attach it again';
+  if (draft.files.some((file) => file.failure)) return 'A file cannot be sent. Remove it first';
   if (draft.files.some(isUploading)) return 'The files are still being uploaded';
   return blocked();
 }

@@ -17,6 +17,7 @@ fn main() {
         preferences: Some(folder.join("window.json")),
         downloads: folder.join("downloads"),
         hotkeys: Vec::new(),
+        copied: || murmur_window::Copied::Nothing,
         key: Default::default(),
     };
     let at = std::env::args().nth(1);

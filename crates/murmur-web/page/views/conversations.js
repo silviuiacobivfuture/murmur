@@ -167,7 +167,7 @@ function conversationRow(who, css) {
 
 function conversationPreview(who, last) {
   const draft = talk.drafts.get(who);
-  if (draft && !isEmptyDraft(draft)) return `Draft: ${oneLine(draft.text, 80)}`;
+  if (draft && !isEmptyDraft(draft)) return `Draft: ${oneLine(draft.text, 80) || plural(draft.files.length, 'file', 'files')}`;
   if (!last) return 'No messages yet';
   const author = authorOf(last.item, last.message);
   const { text, attachments, subagent } = last.message;

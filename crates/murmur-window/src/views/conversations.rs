@@ -213,7 +213,13 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
     let last = app.model.sorted.thread(with).and_then(|t| t.entries.last());
     let draft = app.talk.drafts.get(with).filter(|draft| !draft.is_empty());
     let preview = match (draft, last) {
-        (Some(draft), _) => format!("Draft: {}", text::one_line(&draft.text, 80)),
+        (Some(draft), _) => match text::one_line(&draft.text, 80) {
+            words if words.is_empty() => {
+                let files = text::plural(draft.files.len() as u64, "file", "files");
+                format!("Draft: {files}")
+            }
+            words => format!("Draft: {words}"),
+        },
         (None, Some(entry)) => entry.message().map_or_else(String::new, |message| {
             let who = match app.model.names.author(&entry.item, message) {
                 None => format!(

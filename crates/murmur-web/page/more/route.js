@@ -8,6 +8,8 @@ const ROUTE_PATIENCE = 60000;
 
 const routeEdit = () => {
   unaddressed.draft ||= newDraft();
+  // It takes what is pasted.
+  if (!chat.made) withScript(chat, draw);
   return { kind: 'route', failure: null, isLooking: false, places: null, why: null, view: routeView };
 };
 OVERLAY_FOCUS.route = () => 'route-text';
@@ -90,8 +92,10 @@ function writeView(edit, draft) {
         id: 'route-text', rows: 5, placeholder: 'What should be done?', 'aria-label': 'What should be done?', value: draft.text, readonly: isBusy,
         oninput: (event) => {
           draft.text = event.target.value;
+          draft.note = null;
           draw();
         },
+        onpaste: (event) => chat.made && chat.made.pasteInto(event, draft, draw),
         onkeydown: (event) => {
           if (!isSendKey(event)) return;
           event.preventDefault();

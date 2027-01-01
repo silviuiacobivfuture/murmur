@@ -17,7 +17,7 @@ use egui_kittest::{
     kittest::{By, Queryable},
 };
 use murmur_proto::Request;
-use murmur_window::{App, Options};
+use murmur_window::{App, Copied, Options};
 
 use super::{Fake, State};
 
@@ -33,6 +33,13 @@ pub const FOLDED: [&str; 6] = [
     "Storage",
     "Name and leaving",
 ];
+
+/// What the clipboard of the system has, beyond the toolkit of the window.
+pub static COPIED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn copied() -> Copied {
+    Copied::Files(COPIED.lock().unwrap().clone())
+}
 
 pub struct Stage {
     pub window: Harness<'static, Option<App>>,
@@ -82,6 +89,7 @@ impl Stage {
             preferences: Some(folder.path().join("window.json")),
             downloads: "/home/dev/Downloads".into(),
             hotkeys: vec![("Super+Alt+Shift+C".into(), "Share what you copied")],
+            copied,
             key: Default::default(),
         };
         let wishes = Arc::new(Mutex::new(Wishes::default()));
