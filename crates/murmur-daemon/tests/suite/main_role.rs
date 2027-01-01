@@ -26,12 +26,13 @@ async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_bac
         machine.until("the order is known", ordered).await;
     }
 
-    a.stop().await;
+    // The others lose it while it ends, which can take a while.
     let lost = tokio::time::Instant::now();
+    a.stop().await;
     b.until("missing", is("alpha", Holding::Missing, None))
         .await;
     let second = page_of(&b).await;
-    assert!(lost.elapsed() > Duration::from_secs(2), "too soon");
+    assert!(lost.elapsed() >= quick().missing, "too soon");
     for machine in [&b, &c] {
         let replaced = is("alpha", Holding::Replaced, Some("beta"));
         let status = machine.until("beta stands in", replaced).await;
