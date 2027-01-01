@@ -8,8 +8,7 @@ use super::{Next, focus_once};
 use crate::{
     action::Action,
     app::App,
-    icons,
-    kit::{Button, Checked, Refused},
+    kit::{Checked, Refused},
     manage::Manage,
 };
 
@@ -142,15 +141,6 @@ impl Rename {
         self.focused &= !enter;
         focus_once(&mut self.focused, &field);
         let blocked = app.model.blocked();
-        if let What::Agent(id, agent) = &self.what {
-            let own = Button::new("Use the Claude's name")
-                .icon(icons::ARROW_BEND_UP_LEFT)
-                .small();
-            if ui.add(own.blocked(blocked)).clicked() {
-                rename_agent(app, *id, agent, None);
-                return Next::Close;
-            }
-        }
         let button = match self.what {
             What::Template => "Save",
             _ => "Rename",
@@ -182,7 +172,7 @@ impl Rename {
                 let machine = from;
                 app.act(action, Request::RenameMachine { machine, name });
             }
-            What::Agent(id, agent) => rename_agent(app, *id, agent, Some(name)),
+            What::Agent(id, agent) => rename_agent(app, *id, agent, name),
             What::Template => {
                 let room = app.room_called(&app.here());
                 let from = TemplateFrom::Room {
@@ -204,18 +194,19 @@ fn address(machine: &MachineInfo, agent: &Label) -> Address {
     }
 }
 
-/// `None` is the name that its Claude has.
-fn rename_agent(app: &mut App, machine: MachineId, agent: &Label, name: Option<Label>) {
+fn rename_agent(app: &mut App, machine: MachineId, agent: &Label, name: Label) {
     let Some(machine) = app.model.machine(machine) else {
         return;
     };
     let agent = address(machine, agent);
-    let to = name.as_ref();
     let action = Manage::Rename {
         from: agent.to_string(),
-        to: to.map_or_else(|| "its Claude's name".into(), Label::to_string),
+        to: name.to_string(),
         late: (!machine.online).then(|| machine.name.clone()),
     };
-    let request = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
+    let request = Request::Arrange(ArrangeAsk::RenameAgent {
+        agent,
+        name: Some(name),
+    });
     app.act(action.into(), request);
 }

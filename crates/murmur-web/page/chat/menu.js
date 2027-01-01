@@ -54,14 +54,13 @@ async function removeTalk(who) {
 function renameAgent(machine, agent) {
   const to = `${agent}@${machine.name}`;
   const save = (name) => act({
-    kind: 'rename', from: to, to: name || "its Claude's name", late: !machine.online && machine.name, path: 'asks/arrange',
+    kind: 'rename', from: to, to: name, late: !machine.online && machine.name, path: 'asks/arrange',
     body: { ask: 'rename_agent', agent: { agent, machine: machine.name }, name },
   });
   return nameEdit({
     title: `Rename ${to}`, what: 'agent', now: agent, leads: isLead(to), is: () => agentAt(to),
     taken: machine.agents.map(({ name }) => name), save,
     help: (name) => `Others then write to ${name}@${machine.name}. Its chat, roles and settings stay.${machine.online ? '' : ` It is renamed when ${machine.name} is back.`}`,
-    more: { label: "Use the Claude's name", run: () => save(null) },
   });
 }
 

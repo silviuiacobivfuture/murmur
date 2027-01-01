@@ -496,9 +496,7 @@ assert.deepEqual(last('asks/arrange'), { ask: 'rename_agent', agent: { agent: 'd
 await settled();
 fromMenu('web@laptop', 'Rename');
 has(overlay(), 'It is renamed when laptop is back');
-press(overlay(), "Use the Claude's name");
-assert.equal(last('asks/arrange').name, null);
-await settled();
+run('state.overlay = null');
 
 // A conversation is taken away with a way back, and comes back with a message.
 run("sorted.byName.set('docs@desk', [{ item: { timestamp: { millis: 1, counter: 0 } } }])");

@@ -66,8 +66,8 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
             .await?;
         return finish(env, &reply, &done);
     }
-    if let Some(Agents::Rename { agent, name, .. }) = command {
-        return rename(env, &mut daemon, &status, &agent, name).await;
+    if let Some(Agents::Rename { agent, name }) = command {
+        return rename(env, &mut daemon, &status, &agent, &name).await;
     }
     if let Some(Agents::Restart { agent, yes }) = command {
         let agent: Address = agent.parse()?;
@@ -99,7 +99,7 @@ async fn rename(
     daemon: &mut Daemon,
     status: &Status,
     agent: &str,
-    name: Option<String>,
+    name: &str,
 ) -> Outcome {
     let agent: Address = agent.parse()?;
     let machine = status.machines.iter().find(|one| one.name == agent.machine);
@@ -110,14 +110,14 @@ async fn rename(
         .taken(&taken)
         .now(&agent.agent)
         .leads(status.lead.as_ref() == Some(&agent));
-    let name = name.map(|name| check.check(&name)).transpose()?;
-    let mut done = match &name {
-        Some(name) => format!("{agent} is called {name}@{} now.", agent.machine),
-        None => format!("{agent} has the name of its Claude again."),
-    };
+    let name = check.check(name)?;
+    let mut done = format!("{agent} is called {name}@{} now.", agent.machine);
     done += " Its settings, project and messages stay.";
     done += &when_back(status, &agent.machine);
-    let request = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
+    let request = Request::Arrange(ArrangeAsk::RenameAgent {
+        agent,
+        name: Some(name),
+    });
     let reply = daemon.perform(env, &request).await?;
     finish(env, &reply, &done)
 }

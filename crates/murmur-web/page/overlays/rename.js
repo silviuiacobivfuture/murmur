@@ -2,11 +2,11 @@
 
 // `about` has a title, what it is (see `checkName`), its name now, the names
 // that are taken, help (gets the new name) and save, and optionally leads, label,
-// is (whether it is still there) and more ({ label, run }), another way out.
+// and is (whether it is still there).
 const nameEdit = (about) => ({ kind: 'rename', name: about.now || '', taken: [], ...about });
 
 function renameView(overlay) {
-  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true, more } = overlay;
+  const { title, what, now, taken, leads, label = 'Rename', help, save, is = () => true } = overlay;
   if (!is()) return null;
   const { code, says, free, name } = checkName(what, overlay.name, { taken, now, leads });
   const reason = blocked() || says || null;
@@ -20,7 +20,6 @@ function renameView(overlay) {
     overlayTitle(title),
     checkedField('new-name', what === 'template' ? 'Name' : 'New name', overlay.name, (value) => { overlay.name = value; },
       { wrong: code && !['name.same', 'name.empty'].includes(code) ? { what: says, instead: free } : null, help: help(name || overlay.name.trim() || 'NAME') }),
-    more && line(button(more.label, finish(more.run), { look: 'bare', small: true, icon: 'ARROW_BEND_UP_LEFT', blocked: blocked() })),
     overlayButtons(button(label, overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }

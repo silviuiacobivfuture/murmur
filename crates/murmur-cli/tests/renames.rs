@@ -22,14 +22,13 @@ async fn the_human_renames_rooms_and_agents() {
     };
     assert!(world.changes().contains(&select));
 
-    for (typed, name) in [("smith", Some(label("smith"))), ("--claude", None)] {
-        let mut world = World::new();
-        let line = ["agents", "rename", "builder@desk", typed];
-        assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
-        let agent = "builder@desk".parse().unwrap();
-        let expected = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
-        assert_eq!(world.changes(), [expected]);
-    }
+    let mut world = World::new();
+    let line = ["agents", "rename", "builder@desk", "smith"];
+    assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
+    let agent = "builder@desk".parse().unwrap();
+    let name = Some(label("smith"));
+    let expected = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
+    assert_eq!(world.changes(), [expected]);
 
     let mut world = World::new();
     let line = ["agents", "rename", "builder@desk", "notes"];

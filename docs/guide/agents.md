@@ -44,7 +44,6 @@ name. In a terminal, use any of your machines:
 
 ```
 murmur agents rename api@desk server
-murmur agents rename server@desk --claude
 ```
 
 - The chat, project, settings, messages and tasks of the agent stay.
@@ -54,8 +53,6 @@ murmur agents rename server@desk --claude
   its folder: `claude --resume server`.
 - An open Claude takes the name with your next message in it. A closed one gets it from murmur.
 - The newest name counts. If you type `/rename` in Claude, the agent gets that name.
-- To use the last name of the Claude session again, choose "Use the Claude's name", or use
-  `--claude`.
 
 Some names are not free:
 

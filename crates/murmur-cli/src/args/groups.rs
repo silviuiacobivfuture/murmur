@@ -142,11 +142,7 @@ pub enum Agents {
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
-        #[arg(required_unless_present = "claude")]
-        name: Option<String>,
-        /// Use the name of its Claude again, and follow that
-        #[arg(long, conflicts_with = "name")]
-        claude: bool,
+        name: String,
     },
     /// Move an agent to another room of its machine
     ///

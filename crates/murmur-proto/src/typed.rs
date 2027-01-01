@@ -82,7 +82,8 @@ impl Request {
             Self::DismissAgent { agent } => format!("agents remove {agent}"),
             Self::Arrange(ArrangeAsk::RenameAgent { agent, name }) => match name {
                 Some(name) => format!("agents rename {agent} {name}"),
-                None => format!("agents rename {agent} --claude"),
+                // Only a page from before 0.8 asks for this.
+                None => format!("agents rename {agent}"),
             },
             Self::NameHuman { name } => format!("humans name {name}"),
             Self::CancelInvitation { human: Some(human) } => format!("invite {human} --cancel"),
