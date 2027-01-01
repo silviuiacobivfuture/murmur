@@ -120,14 +120,24 @@ impl Env {
             .collect();
         let count = look.paint(Tone::Quiet, &format!("Step {begun} of {total}"));
         let title = look.paint(Tone::Title, title);
-        self.note(&format!("\n{}  {count}  {title}", signs.join(" ")));
+        let heading = format!("{}  {count}  {title}", signs.join(" "));
+        // The line across makes each step easy to find again further up in the terminal.
+        // Without drawing it would only be read aloud.
+        if self.draws() {
+            let width = look.width.map_or(WIDTH, |width| width.min(WIDTH));
+            let line = look.paint(Tone::Quiet, &"─".repeat(width));
+            self.note(&format!("\n\n{line}\n{heading}\n"));
+        } else {
+            self.note(&format!("\n{heading}"));
+        }
     }
 
     /// Says how a step ended.
     pub fn finished(&mut self, text: &str) {
         if self.has_plan() {
             let tick = self.err_look().paint(Tone::Good, "✓");
-            self.note(&format!("{tick} {text}"));
+            let space = if self.draws() { "\n" } else { "" };
+            self.note(&format!("{space}{tick} {text}"));
         }
     }
 
