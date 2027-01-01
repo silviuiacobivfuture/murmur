@@ -146,10 +146,13 @@ try {
   // Safari can be slow when it opens for the first time.
   let started;
   for (let left = 5; !started; left -= 1) {
-    started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } }).catch((error) => {
+    started = await call('POST', '/session', { capabilities: { alwaysMatch: wanted } }).catch(async (error) => {
       console.log(error.message);
       spawnSync('xcrun', ['simctl', 'io', 'booted', 'screenshot', `${folder}/start-${left}.png`]);
       if (left === 1) throw error;
+      // The driver sometimes cannot open Safari by itself.
+      spawnSync('xcrun', ['simctl', 'launch', 'booted', 'com.apple.mobilesafari'], { timeout: 60000 });
+      await wait(10000);
     });
   }
   session = started.sessionId;
