@@ -6,22 +6,22 @@ mod words;
 
 use std::sync::Arc;
 
-use eframe::egui::{Id, Key, Ui};
+use eframe::egui::{Id, Key, Ui, vec2};
 use murmur_core::Recipient;
 use murmur_proto::{Attachment, Event, Item};
 
 use self::words::{around, has_all};
-use super::{messages, tasks};
+use super::{message_head, messages, tasks};
 use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, Field, Tall, icon_button},
+    looks::Whose,
     overlays::{
         self,
         finder::Finder,
         found::{self, Found},
     },
-    people,
     seek::Part,
     text::{self, one_line, plain_line},
     theme::{self, Tone},
@@ -221,31 +221,63 @@ fn found_items(app: &mut App, ui: &mut Ui) {
     }
 }
 
-/// The conversation that a message belongs to, and who it is from and to in words.
-fn place(app: &App, item: &Arc<Item>) -> (Option<Recipient>, String) {
+/// What a line says about a message: who it is from, and to whom it went.
+struct About {
+    words: String,
+    sides: Option<[(Whose, String); 2]>,
+}
+
+impl About {
+    /// `before` and `after` go around it, such as the time.
+    fn show(&self, ui: &mut Ui, before: &str, after: &str) {
+        let Some([from, to]) = &self.sides else {
+            kit::small(ui, format!("{before}{}{after}", self.words));
+            return;
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+            if !before.is_empty() {
+                kit::faint(ui, before.trim_end());
+            }
+            kit::who_mark(ui, from.0, &from.1);
+            kit::faint(ui, "to");
+            kit::who_mark(ui, to.0, &to.1);
+            kit::faint(ui, after.trim_start());
+        });
+    }
+}
+
+/// The conversation that a message belongs to, and who it is from and to.
+fn place(app: &App, item: &Arc<Item>) -> (Option<Recipient>, About) {
     let shown = threads::as_message(item);
     let Some(message) = threads::message(&shown) else {
         let words = format!("Shared clipboard, from {}", item.machine);
-        return (None, words);
+        return (None, About { words, sides: None });
     };
     let names = &app.model.names;
     let to = names.receiver(message);
     let author = names.author(&shown, message);
-    let from = match &author {
-        Some(author) => app.model.title(author),
-        None => people::author(item).unwrap_or_else(|| "You".into()),
+    let from = (
+        app.model.look_of_writer(&shown, author.as_ref()).whose,
+        message_head::writer(app, &shown, author.as_ref()),
+    );
+    let about = |to: (Whose, String)| About {
+        words: format!("{} to {}", from.1, to.1),
+        sides: Some([from.clone(), to]),
     };
     if author.as_ref() == Some(&to) {
-        return (Some(Recipient::Agent(to)), format!("{from} to you"));
+        let you = about((Whose::Me, "you".into()));
+        return (Some(Recipient::Agent(to)), you);
     }
+    let side = |with: &Recipient| (app.model.look_with(with).whose, app.model.title_of(with));
     match &message.group {
         Some(group) => {
             let group = Recipient::Group(group.clone());
-            let words = format!("{from} to {group}");
+            let words = about(side(&group));
             (Some(group), words)
         }
         None => {
-            let words = format!("{from} to {}", app.model.title(&to));
+            let words = about(side(&Recipient::Agent(to.clone())));
             (Some(Recipient::Agent(author.unwrap_or(to))), words)
         }
     }
@@ -270,13 +302,13 @@ fn talk_line(app: &mut App, ui: &mut Ui, item: &Arc<Item>, text: &str, words: &s
     };
     let row = Tall {
         id: Id::unique(("found item", item.id)),
-        name: &format!("{}, {about}, {time}", plain_line(text, 100)),
+        name: &format!("{}, {}, {time}", plain_line(text, 100), about.words),
         glyph: Some((glyph, Tone::Plain)),
         leads: true,
     };
     let response = kit::tall_row(ui, &row, |ui| {
         around(ui, text, words);
-        kit::small(ui, format!("{about} · {time}"));
+        about.show(ui, "", &format!(" · {time}"));
     });
     if response.clicked() {
         open(app, item, with);
@@ -289,7 +321,7 @@ fn file_line(app: &mut App, ui: &mut Ui, item: &Arc<Item>, file: &Attachment, in
     let name = one_line(&file.name, 120);
     let row = Tall {
         id: Id::unique(("found file", item.id, index)),
-        name: &format!("{name}, {about}, {time}"),
+        name: &format!("{name}, {}, {time}", about.words),
         glyph: Some((icons::FILE, Tone::Plain)),
         leads: false,
     };
@@ -303,7 +335,7 @@ fn file_line(app: &mut App, ui: &mut Ui, item: &Arc<Item>, file: &Attachment, in
                 ui.spacing_mut().item_spacing.y = 2.0;
                 kit::two_lines(ui, &name);
                 let size = text::size(file.size);
-                kit::small(ui, format!("{size} · {about} · {time}"));
+                about.show(ui, &format!("{size} · "), &format!(" · {time}"));
             });
             let label = format!("Save {}", one_line(&file.name, 80));
             is_saved = icon_button(ui, icons::DOWNLOAD_SIMPLE, &label).clicked();

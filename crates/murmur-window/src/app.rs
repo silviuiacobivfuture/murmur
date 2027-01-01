@@ -104,6 +104,7 @@ impl App {
     /// Connects in the background and prepares the look. Nothing blocks.
     pub fn new(ctx: &egui::Context, options: Options) -> Result<Self, WindowError> {
         theme::install(ctx);
+        ctx.add_plugin(crate::icons::Copies);
         let prefs = Prefs::load(options.preferences.as_deref());
         ctx.set_theme(prefs.theme);
         let kept = options.preferences.as_deref();

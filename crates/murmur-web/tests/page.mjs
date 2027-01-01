@@ -59,8 +59,6 @@ for (const [theme, from] of [['DARK', ':root {'], ['LIGHT', ':root[data-theme="l
   const palette = rust.slice(rust.indexOf(`const ${theme}: Palette`)).split('};')[0];
   const theirs = [...palette.matchAll(/([a-z_]+): rgb\(0x([0-9a-f]{6})\)/g)]
     .map(([, name, colour]) => [renamed[name] || name.replace('_', '-'), `#${colour}`]);
-  // Shared rooms and the look of the lead come to the window later, and with them their colours.
-  for (const later of ['shared', 'lead']) if (!theirs.some(([name]) => name === later)) delete own[later];
   assert.deepEqual(own, Object.fromEntries(theirs), theme);
 }
 

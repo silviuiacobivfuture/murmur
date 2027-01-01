@@ -8,7 +8,6 @@ use murmur_proto::{HumanInfo, Item, Lack, MachineInfo, RoomInfo, Status};
 use crate::{
     icons, kit,
     text::{one_line, plural},
-    theme::Tone,
 };
 
 const UNNAMED: &str = "another Human";
@@ -78,7 +77,7 @@ pub fn named(ui: &mut Ui, machine: &MachineInfo, font: FontId, rest: f32) {
 
 pub fn badge(ui: &mut Ui, machine: &MachineInfo) {
     if let (Some(name), Some(why)) = (other(machine), theirs(machine)) {
-        kit::badge(ui, icons::USER, name, Tone::Accent).on_hover_text(why);
+        kit::guest_badge(ui, name).on_hover_text(why);
     }
 }
 

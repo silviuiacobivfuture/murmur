@@ -20,6 +20,7 @@ use crate::{
     icons,
     kit::{self, Button, icon_button},
     look,
+    looks::Whose,
     starting::Starting,
     text,
     theme::{self, Palette, Tone},
@@ -133,7 +134,7 @@ pub fn told_line(app: &App, ui: &mut Ui, who: &Address, told: &Told, wish: &mut 
     let state = look.word;
     ui.add_space(8.0);
     let widest = format!("{}\n     {state}", told.text);
-    message::said(ui, Some(&widest), |ui| {
+    message::said(ui, Some((Whose::Me, &widest)), |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         let when = text::when(told.at, text::now());
         small(ui, &format!("You, {when}"), Tone::Plain);
@@ -216,7 +217,8 @@ fn write(app: &mut App, ui: &mut Ui, who: &Address, id: &str, is_over: bool) {
         if !about.is_empty() {
             ui.add(Label::new(about).wrap());
         }
-        let [_, right] = composer_phone::pill(ui, focused, false, |ui| edit(ui, &mut typed));
+        let [_, right] =
+            composer_phone::pill(ui, focused, false, Whose::Own, |ui| edit(ui, &mut typed));
         composer_phone::beside(ui, right, |ui| ui.add(send.round()).clicked())
     } else {
         ui.set_clip_rect(ui.clip_rect().expand(2.0));

@@ -4,7 +4,7 @@
 use murmur_core::Address;
 use murmur_proto::Actor as Author;
 
-use super::work_lines::{At, Fold, Lines, What, secret, speaker, stamp, stamp_of};
+use super::work_lines::{At, Fold, Lines, Speaker, What, secret, speaker, stamp, stamp_of};
 use crate::{
     app::App,
     icons,
@@ -244,14 +244,15 @@ impl Writer<'_> {
             && track.id.is_some()
             && track.older.is_none()
             && piece.entry.actor == Author::Agent;
-        let (actor, name, about) = match is_task {
-            true => (Actor::Agent, "Its task".into(), String::new()),
+        let said = match is_task {
+            true => Speaker::agent(self.app, "Its task"),
             false => speaker(self.app, place.name, piece),
         };
         let what = What::Said {
-            actor,
-            name,
-            about,
+            actor: said.actor,
+            who: said.who,
+            name: said.name,
+            about: said.about,
             at: place.at(block.piece),
         };
         let key = format!("{}/{}", place.at, block.key);

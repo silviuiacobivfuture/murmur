@@ -29,6 +29,12 @@ pub fn badge_width(ui: &Ui, glyph: &str, word: &str) -> f32 {
     wide(glyph, theme::icon(theme::ICON)) + 5.0 + wide(word, theme::medium(theme::SMALL))
 }
 
+/// The crown of the lead, which nobody else has.
+pub fn lead_badge(ui: &mut Ui, word: &str) -> Response {
+    let p = Palette::of(ui);
+    draw(ui, icons::CROWN, word, [p.lead, p.lead])
+}
+
 /// Says whose something is, in the colour of other Humans.
 pub fn guest_badge(ui: &mut Ui, name: &str) -> Response {
     let color = Palette::of(ui).actor(Actor::Guest);

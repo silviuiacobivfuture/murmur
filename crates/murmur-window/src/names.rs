@@ -172,12 +172,12 @@ fn renamed_agents<'a>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use murmur_core::Policy;
     use murmur_proto::AgentStatus;
 
-    fn status(agents: &[(&str, &str)]) -> Status {
+    pub(crate) fn status(agents: &[(&str, &str)]) -> Status {
         Status {
             version: String::new(),
             room: None,

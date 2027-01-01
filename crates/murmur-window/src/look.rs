@@ -5,10 +5,7 @@ use std::borrow::Cow;
 use murmur_core::{Line, Policy};
 use murmur_proto::{AgentInfo, AgentStatus, Attachment, Delivery, Hold, MachineInfo, TurnEnd};
 
-use crate::{
-    icons,
-    theme::{Actor, Tone},
-};
+use crate::{icons, theme::Tone};
 
 pub struct Look {
     pub icon: &'static str,
@@ -106,18 +103,6 @@ pub fn versions(machine: &str, target: &str) -> (Look, &'static str) {
         "Machines with different versions of murmur do not work together. It goes out after the \
          update",
     )
-}
-
-/// The icon of somebody who wrote or did something.
-pub fn actor(actor: Actor) -> &'static str {
-    match actor {
-        Actor::Human => icons::USER,
-        Actor::Agent => icons::ROBOT,
-        Actor::Peer => icons::CHAT_TEXT,
-        Actor::Guest => icons::USERS_THREE,
-        Actor::Subagent => icons::TREE_STRUCTURE,
-        Actor::Tool => icons::WRENCH,
-    }
 }
 
 pub fn explain_delivery(state: Delivery) -> &'static str {

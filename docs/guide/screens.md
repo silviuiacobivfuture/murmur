@@ -118,6 +118,24 @@ The terminal of that Claude asks the same. The first answer counts.
 - "Answered" shows for 10 minutes what was answered, by whom and on which machine. It starts empty
   when you load the page or open the window again.
 
+## What the colours mean
+
+The sign and the colour of a name tell you whose an agent is. They are the same everywhere: in
+Chats, in messages, in the Inbox and in the work of an agent. The help (F1) shows them too.
+
+| Sign | Colour | Who |
+|---|---|---|
+| Crown | Gold | The lead. The lead of another person also has the sign and the name of that person |
+| Robot | Teal | Your other agents |
+| Person | Pink | Agents of other people, with the name of the person beside them |
+| Person | Blue | You. Your own messages are at the right |
+| Person with a check | Violet | A room of somebody else that you may use for a time |
+
+What a person with access wrote for you is also violet, with their name. A chat with many agents has
+no colour. An agent that is not in the room now is grey.
+
+Green, amber and red only say how something is going.
+
 ## The list of Chats
 
 Each agent in the list has three lines:
@@ -209,7 +227,7 @@ says who did it, when, on which machine and why. You can choose "Decisions", "Ta
 ## Help
 
 Press F1 or `?`. The help has the pages of this guide, with the one for the open view first. Below them
-are the keys that you can use at that place.
+are the meaning of the colours, and the keys that you can use at that place.
 
 ## Your agents
 

@@ -17,7 +17,7 @@ use crate::{
     icons, kit,
     overlays::{Overlay, files::FilePicker},
     theme::{self, Palette},
-    views::{composer, talk::Draft},
+    views::{composer, composer_head, talk::Draft},
 };
 
 pub fn id(pane: PaneId) -> Id {
@@ -79,8 +79,8 @@ pub fn show(
     let ui = &mut inner;
     ui.spacing_mut().item_spacing = vec2(ch, 4.0);
     let is_begun = !draft.is_unused();
-    ui.scope(|ui| composer::replying(ui, &mut draft));
-    let stops_edit = ui.scope(|ui| composer::editing(ui, &draft)).inner;
+    ui.scope(|ui| composer_head::replying(app, ui, &mut draft));
+    let stops_edit = ui.scope(|ui| composer_head::editing(ui, &draft)).inner;
     let tallest = (tall / 3.0).max(LINE);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         ui.set_max_height(tallest);

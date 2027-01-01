@@ -1,14 +1,12 @@
 //! One message: who wrote it, its text and files, and how far it got.
 
-use eframe::egui::{
-    Align, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Rect, Role, Sense, Ui, UiBuilder,
-    Vec2, WidgetInfo,
-};
-use murmur_core::{Address, Recipient};
+use eframe::egui::{Align, Frame, Id, Layout, Margin, Rect, Sense, Shape, Ui, UiBuilder, Vec2};
+use murmur_core::Recipient;
 use murmur_proto::{Attachment, EntryId, Message};
 
 use super::{
     file_line, message_foot,
+    message_head::{is_own, quote, title},
     painted::{self, Goes},
     waiting::{self, buttons, is_answering},
     ways::Way,
@@ -16,12 +14,11 @@ use super::{
 use crate::{
     app::App,
     format::Block,
-    icons,
     kit::{self, Button},
-    look, people, text,
-    theme::{self, Actor, Palette, Tone},
-    threads::{self, Entry},
-    whose::Named,
+    looks::Whose,
+    text,
+    theme::{self, Palette},
+    threads::Entry,
 };
 
 /// Longer texts are cut until they are expanded.
@@ -43,11 +40,11 @@ pub enum Wish {
     Answer(Vec<EntryId>, bool),
 }
 
-/// What somebody said. The Human's own words, which are in `mine`, lie at the right
+/// What somebody said. Words that count as the Human's own, which are in `mine`, lie at the right
 /// on a tone, about as wide as they are. An empty text needs all of the room.
-pub fn said(ui: &mut Ui, mine: Option<&str>, contents: impl FnOnce(&mut Ui)) -> Rect {
+pub fn said(ui: &mut Ui, mine: Option<(Whose, &str)>, contents: impl FnOnce(&mut Ui)) -> Rect {
     match mine {
-        Some(words) => bubble(ui, words, LEAST, contents),
+        Some((whose, words)) => bubble(ui, words, LEAST, (whose, true), contents),
         None => {
             let margin = Margin {
                 top: 8,
@@ -59,31 +56,41 @@ pub fn said(ui: &mut Ui, mine: Option<&str>, contents: impl FnOnce(&mut Ui)) -> 
     }
 }
 
-fn bubble(ui: &mut Ui, words: &str, least: f32, contents: impl FnOnce(&mut Ui)) -> Rect {
-    let p = Palette::of(ui);
+/// Words on the tone of whoever said them, at the right if they are the Human's own.
+fn bubble(
+    ui: &mut Ui,
+    words: &str,
+    least: f32,
+    (whose, is_mine): (Whose, bool),
+    contents: impl FnOnce(&mut Ui),
+) -> Rect {
     let margin = Margin::symmetric(14, 10);
     let all = ui.available_width();
-    let widest = (all * 0.84).min(theme::TEXT + margin.sum().x);
+    let share = if is_mine { 0.84 } else { 1.0 };
+    let widest = (all * share).min(theme::TEXT + margin.sum().x);
     let width = match words {
         "" => widest,
         words => {
             let shown: String = words.chars().take(400).collect();
-            let font = theme::regular(theme::BODY);
+            let (font, color) = (theme::regular(theme::BODY), Palette::of(ui).text);
             let inside = widest - margin.sum().x;
-            let words = ui.painter().layout(shown, font, p.text, inside);
+            let words = ui.painter().layout(shown, font, color, inside);
             (words.size().x + margin.sum().x + 2.0).clamp(least.min(widest), widest)
         }
     };
     let mut place = ui.available_rect_before_wrap();
-    place.min.x += all - width;
-    let frame = Frame::new()
-        .fill(p.page.lerp_to_gamma(p.accent, 0.16))
-        .corner_radius(CornerRadius::same(theme::ROUND))
-        .inner_margin(margin);
+    match is_mine {
+        true => place.min.x += all - width,
+        false => place.max.x = place.min.x + width,
+    }
+    let behind = ui.painter().add(Shape::Noop);
     let down = Layout::top_down(Align::Min);
     let builder = UiBuilder::new().max_rect(place).layout(down);
-    ui.scope_builder(builder, |ui| framed(ui, frame, contents))
-        .inner
+    let frame = Frame::new().inner_margin(margin);
+    let shown = ui.scope_builder(builder, |ui| framed(ui, frame, contents));
+    let ground = kit::who_ground(ui, shown.inner, whose, is_mine);
+    ui.painter().set(behind, ground);
+    shown.inner
 }
 
 fn framed(ui: &mut Ui, frame: Frame, contents: impl FnOnce(&mut Ui)) -> Rect {
@@ -105,13 +112,13 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
         return;
     };
     let author = app.model.names.author(&entry.item, message);
-    let actor = actor(with, entry, author.as_ref());
+    let who = app.model.look_of_writer(&entry.item, author.as_ref());
     let id = mark(entry.id());
-    let is_mine = actor == Actor::Human;
+    let is_mine = is_own(&who);
     let margin = Margin::symmetric(0, 6);
     let rect = framed(ui, Frame::new().inner_margin(margin), |ui| {
-        title(app, ui, with, entry, message);
-        let mut contents = |ui: &mut Ui| {
+        title(app, ui, with, entry, (message, &who));
+        let contents = |ui: &mut Ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             if let Some(answered) = message.reply_to {
                 quote(app, ui, answered, wish);
@@ -127,13 +134,8 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
                 }
             }
         };
-        match is_mine {
-            true => {
-                let words = width_of(ui, message);
-                bubble(ui, words, 48.0, contents);
-            }
-            false => contents(ui),
-        }
+        let words = width_of(ui, message);
+        bubble(ui, words, 48.0, (who.whose, is_mine), contents);
         message_foot::show(app, ui, entry, is_mine, is_marked(ui, entry.id()), wish);
         question(app, ui, entry, wish);
     });
@@ -173,129 +175,6 @@ fn is_marked(ui: &Ui, id: EntryId) -> bool {
     last.has_focus()
         || inside.is_some_and(|inside| last.rect.contains(inside.rect.center()))
         || ui.rect_contains_pointer(last.rect)
-}
-
-/// Who wrote a message, seen from the conversation it is shown in.
-fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
-    match (author, with) {
-        _ if entry.item.other_human.is_some() => Actor::Guest,
-        (None, _) => Actor::Human,
-        (Some(author), Recipient::Agent(here)) if author == here => Actor::Agent,
-        _ => Actor::Peer,
-    }
-}
-
-/// Only where it is not plain already who wrote it, and to whom.
-fn title(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, message: &Message) {
-    if let Some(subagent) = &entry.subagent {
-        ui.with_layout(Layout::top_down(Align::Max), |ui| {
-            let words = format!("To its subagent {}", text::one_line(&subagent.title(), 80));
-            kit::badge(ui, icons::TREE_STRUCTURE, &words, Tone::Agent);
-        });
-        return;
-    }
-    let author = app.model.names.author(&entry.item, message);
-    let human = people::author(&entry.item);
-    let actor = actor(with, entry, author.as_ref());
-    let to = app.model.names.receiver(message);
-    let route = match (&author, &message.group, with) {
-        // An answer to the Human is not addressed to the group.
-        (Some(here), Some(_), _) if *here == to => None,
-        (_, Some(group), Recipient::Agent(_)) => Some(format!("to @{group}")),
-        (Some(_), None, Recipient::Agent(here)) if *here != to => {
-            Some(format!("to {}", app.model.words(&to)))
-        }
-        (None, ..) if !app.model.is_this(&entry.item.machine) => {
-            Some(format!("on {}", entry.item.machine))
-        }
-        _ => None,
-    };
-    if actor == Actor::Human {
-        // Own words need no name, but those of a person with access do.
-        let guest = entry.item.by_guest.is_some();
-        let guest = guest.then(|| people::own_author(&entry.item));
-        let words: Vec<_> = guest.into_iter().chain(route).collect();
-        if !words.is_empty() {
-            ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                kit::faint(ui, words.join(", "));
-            });
-        }
-        return;
-    }
-    let is_partner =
-        matches!((&author, with), (Some(author), Recipient::Agent(here)) if author == here);
-    // In its own conversation the title above says it already.
-    if is_partner && route.is_none() && human.is_none() {
-        return;
-    }
-    let named = match author.as_ref().filter(|_| !is_partner) {
-        Some(author) => app.model.named(author),
-        None => Named {
-            title: match &author {
-                Some(author) => app.model.title(author),
-                None => human.clone().unwrap_or_else(|| "You".into()),
-            },
-            place: None,
-        },
-    };
-    // Beside the name a small window has no room for it.
-    let is_below = theme::is_small(ui);
-    kit::small_controls(ui, |ui| {
-        let color = Palette::of(ui).actor(actor);
-        kit::icon_in(ui, look::actor(actor), theme::ICON, color);
-        let shown = kit::agent_name(ui, &named, theme::bold(theme::BODY), "");
-        if let Some(address) = &author {
-            shown.on_hover_text(address.to_string());
-            if let Some(human) = human {
-                kit::guest_badge(ui, &format!("of {human}"));
-            }
-        }
-        if let Some(route) = route.as_ref().filter(|_| !is_below) {
-            kit::faint(ui, route);
-        }
-    });
-    if let Some(route) = route.filter(|_| is_below) {
-        ui.add_space(-4.0);
-        kit::indented(ui, theme::ICON + 8.0, |ui| kit::faint(ui, route));
-    }
-}
-
-/// Leads to the message that this one answers.
-fn quote(app: &App, ui: &mut Ui, answered: EntryId, wish: &mut Option<Wish>) {
-    let item = app.model.history.get(answered).map(threads::as_message);
-    let said = item.as_ref().and_then(|item| {
-        let message = threads::message(item)?;
-        let who = match app.model.names.author(item, message) {
-            Some(author) => app.model.title(&author),
-            None => people::author(item).unwrap_or_else(|| people::own_author(item)),
-        };
-        let words = match text::plain_line(&message.text, 120) {
-            words if words.is_empty() => {
-                text::plural(message.attachments.len() as u64, "file", "files")
-            }
-            words => words,
-        };
-        Some(format!("{who}: {words}"))
-    });
-    let line = said.unwrap_or_else(|| "An earlier message".into());
-    let soft = Palette::of(ui).soft;
-    let shown = kit::small_controls(ui, |ui| {
-        kit::icon(
-            ui,
-            icons::ARROW_BEND_UP_LEFT,
-            theme::ICON_SMALL,
-            Tone::Plain,
-        );
-        kit::text_in(ui, &line, theme::regular(theme::SMALL), soft)
-    });
-    let id = shown.id.with("quote");
-    let press = ui.interact(shown.rect, id, Sense::click());
-    press.widget_info(|| WidgetInfo::labeled(Role::Button, true, &line));
-    kit::focus_ring(ui, &press, theme::RADIUS);
-    let press = press.on_hover_cursor(CursorIcon::PointingHand);
-    if press.on_hover_text("Go to this message").clicked() {
-        *wish = Some(Wish::Jump(answered));
-    }
 }
 
 fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Option<Wish>) {

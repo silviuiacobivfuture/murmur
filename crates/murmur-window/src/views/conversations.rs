@@ -265,7 +265,8 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                 let beside = kit::facts_width(ui, &room).min(whole * 0.4) + gap;
                 ui.scope(|ui| {
                     ui.set_max_width((whole - beside).max(0.0));
-                    kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
+                    let who = app.model.look_with(with);
+                    kit::who_name(ui, &who, &named, theme::bold(theme::TITLE), "")
                         .on_hover_text(&named.title);
                 });
                 kit::facts(ui, &room, 1).on_hover_text(format!("In the room {}", room[0].word));

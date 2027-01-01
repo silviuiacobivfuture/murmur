@@ -15,6 +15,8 @@ use crate::{
 
 pub const HEIGHT: f32 = 72.0;
 const ABOVE: f32 = 6.0;
+const ICON: f32 = 18.0;
+const SIGN: f32 = 14.0;
 
 /// The last message in a few words, with who wrote it, or what is written and not sent.
 fn preview(app: &App, with: &Recipient) -> Option<String> {
@@ -58,7 +60,10 @@ fn about(app: &App, with: &Recipient) -> (Vec<Fact>, usize) {
             return (vec![room, Fact::new(icons::USERS_THREE, count)], 2);
         }
     };
-    let mut all = vec![machine(app, who), room];
+    let owner = Fact::owner(&app.model.look_with(with));
+    let mut all: Vec<_> = owner.into_iter().collect();
+    all.extend([machine(app, who), room]);
+    let firm = all.len();
     if let Some(work) = app.model.work_of(who) {
         let mut roles: Vec<_> = work.roles.iter().map(|role| role.word()).collect();
         if app.model.is_lead(who) {
@@ -71,7 +76,7 @@ fn about(app: &App, with: &Recipient) -> (Vec<Fact>, usize) {
     } else if app.model.is_lead(who) {
         all.push(Fact::word("Lead"));
     }
-    (all, 2)
+    (all, firm)
 }
 
 /// Its machine, with the name of the agent where the title does not tell two apart.
@@ -120,7 +125,11 @@ pub fn show(app: &App, ui: &mut Ui, with: &Recipient, waiting: &WaitingAgents) -
     let news = if is_read { 0 } else { app.unread(with).1 };
     let state = state(app, waiting, with);
     let (facts, firm) = about(app, with);
+    let who = app.model.look_with(with);
     let mut name = format!("{title}, {with}");
+    if let Some(person) = &who.person {
+        name = format!("{name}, of {person}");
+    }
     if news > 0 {
         name = format!("{name}, {news} new");
     }
@@ -131,9 +140,8 @@ pub fn show(app: &App, ui: &mut Ui, with: &Recipient, waiting: &WaitingAgents) -
         bleed: 0.0,
         name: &name,
     };
-    let small = || theme::regular(theme::SMALL);
     let response = row(ui, &line, |ui| {
-        kit::icon(ui, state.icon, theme::ICON_LIST, state.tone).on_hover_text(&*state.word);
+        kit::who_icon(ui, who.whose, ICON);
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             ui.add_space(ABOVE);
@@ -144,7 +152,8 @@ pub fn show(app: &App, ui: &mut Ui, with: &Recipient, waiting: &WaitingAgents) -
                         kit::faint(ui, text::when(time, text::now()));
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, &title, theme::medium(theme::BODY), None);
+                        let color = who.whose.color(&Palette::of(ui));
+                        kit::text_in(ui, &title, theme::medium(theme::BODY), color);
                     });
                 });
             });
@@ -164,21 +173,23 @@ pub fn show(app: &App, ui: &mut Ui, with: &Recipient, waiting: &WaitingAgents) -
                         let is_group = matches!(with, Recipient::Group(_));
                         match preview {
                             Some(preview) if is_group => kit::faint(ui, preview),
-                            Some(preview) => {
-                                let tone = Some(state.tone).filter(|tone| *tone != Tone::Good);
-                                let tone = tone.unwrap_or(Tone::Plain);
-                                kit::text(ui, &*state.word, small(), Some(tone));
-                                // Not a part of what the tooltip of a cut line says.
-                                kit::faint(ui, "·");
-                                kit::faint(ui, preview)
+                            preview => {
+                                let (tone, font) = (state.tone, theme::medium(theme::SMALL));
+                                kit::icon(ui, state.icon, SIGN, tone);
+                                let word = kit::text(ui, &*state.word, font, Some(tone));
+                                preview.map_or(word, |preview| {
+                                    // Not a part of what the tooltip of a cut line says.
+                                    kit::faint(ui, "·");
+                                    kit::faint(ui, preview)
+                                })
                             }
-                            None => kit::text(ui, &*state.word, small(), Some(Tone::Plain)),
                         };
                     });
                 });
             });
         });
     });
+    kit::who_bar(ui, response.rect, who.whose);
     moving::chat_shown(ui, response.rect, with);
     let words: Vec<_> = facts.iter().map(|fact| fact.word.as_str()).collect();
     response.on_hover_text(format!("{name}\n{}\n{}", words.join(" · "), state.word))

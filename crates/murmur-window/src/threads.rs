@@ -323,4 +323,4 @@ pub fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

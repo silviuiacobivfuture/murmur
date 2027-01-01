@@ -98,7 +98,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                 }
                 many => format!("{} agents work now", many.len()),
             };
-            line(ui, icons::LIGHTNING, &words, Tone::Agent);
+            line(ui, icons::LIGHTNING, &words, Tone::Good);
         }
         Recipient::Agent(who) => {
             let Some((machine, agent)) = app.model.agent(who).filter(|(one, _)| one.online) else {
@@ -109,7 +109,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                     doing if doing.is_empty() => "Works: no details yet".into(),
                     doing => format!("Works: {doing}"),
                 };
-                line(ui, icons::LIGHTNING, &words, Tone::Agent);
+                line(ui, icons::LIGHTNING, &words, Tone::Good);
                 if agent.since > 0 {
                     let span = text::span(agent.since, text::now());
                     kit::faint(ui, format!("For {span}"));

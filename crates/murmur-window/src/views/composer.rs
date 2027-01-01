@@ -10,18 +10,25 @@ use murmur_core::{Policy, Recipient};
 use murmur_proto::{Request, Sender};
 
 pub use super::given_cards::files;
-use super::{composer_closed, composer_phone, names_offered, pasted};
+use super::{
+    composer_closed,
+    composer_head::{editing, replying},
+    composer_phone, names_offered, pasted,
+};
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, icon_button},
+    kit::{self, Button},
+    looks::Whose,
     overlays::{Overlay, files::FilePicker},
     theme::{self, Palette, Tone},
     views::talk::Draft,
 };
 
 const ROWS: usize = 2;
+/// How large the sign before the text is.
+const SIGN: f32 = 18.0;
 pub(super) const TALLEST: f32 = 180.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
@@ -53,6 +60,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         && ui.input_mut(|i| i.modifiers.is_none() && i.consume_key(Modifiers::NONE, Key::Enter));
 
     let p = Palette::of(ui);
+    let whose = app.model.look_with(with).whose;
     let hint = format!("Write to {}", app.model.words_of(with));
     let place = Id::unique("composer place");
     // What is above the text is gone as soon as the keys are nowhere in it.
@@ -73,6 +81,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         let field = composer_phone::Field {
             id,
             hint: &hint,
+            whose,
             focused,
             resting,
             cursor,
@@ -114,13 +123,13 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
                     attach(app, ui, with, &draft);
                     let across = egui::Layout::left_to_right(egui::Align::Center);
                     ui.with_layout(across, |ui| {
-                        write(app, ui, (id, &hint, 1), &mut draft);
+                        write(app, ui, (id, &hint, 1, whose), &mut draft);
                     });
                 });
             });
             return;
         }
-        replying(ui, &mut draft);
+        replying(app, ui, &mut draft);
         if editing(ui, &draft) {
             stops_edit = true;
         }
@@ -130,7 +139,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         }
         egui::ScrollArea::vertical()
             .max_height(TALLEST)
-            .show(ui, |ui| write(app, ui, (id, &hint, ROWS), &mut draft));
+            .show(ui, |ui| {
+                write(app, ui, (id, &hint, ROWS, whose), &mut draft)
+            });
         files(app, ui, &mut draft, with);
         // On a small window it needs a line of its own.
         let apart = theme::is_small(ui);
@@ -151,6 +162,9 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     });
     let inside = drawn.response.rect.expand(9.0);
     ui.data_mut(|data| data.insert_temp(place, inside));
+    if !focused {
+        kit::who_ring(ui, drawn.response.rect, theme::ROUND, whose);
+    }
 
     deliver(app, with, draft, send);
     if stops_edit {
@@ -184,14 +198,18 @@ fn is_resting(ui: &Ui, draft: &Draft, focused: bool) -> bool {
 pub(super) fn write(
     app: &mut App,
     ui: &mut Ui,
-    (id, hint, rows): (Id, &str, usize),
+    (id, hint, rows, whose): (Id, &str, usize, Whose),
     draft: &mut Draft,
 ) {
+    // The sign of whoever gets it stands before the first line.
+    let margin = Margin {
+        left: SIGN as i8 + 8,
+        ..Margin::ZERO
+    };
     let newline = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
     let edit = TextEdit::multiline(&mut draft.text)
         .id(id)
-        .frame(Frame::NONE)
-        .margin(Margin::ZERO)
+        .frame(Frame::NONE.inner_margin(margin))
         // The name is above it, and a small window has one line for this.
         .hint_text(
             RichText::new(if theme::is_small(ui) { "Message" } else { hint })
@@ -204,6 +222,12 @@ pub(super) fn write(
         .interactive(!draft.sending);
     let shown = edit.show(ui);
     let response = shown.response.response;
+    let middle = response.rect.top() + theme::LINE / 2.0;
+    let at = egui::pos2(response.rect.left(), middle);
+    let color = whose.color(&Palette::of(ui));
+    let align = egui::Align2::LEFT_CENTER;
+    let painter = ui.painter();
+    painter.text(at, align, whose.icon(), theme::icon(SIGN), color);
     if response.changed() {
         draft.note = None;
         let cursor = shown.cursor_range.map(|range| range.primary.index.0);
@@ -248,50 +272,6 @@ pub(super) fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draf
         false => button.small(),
     };
     ui.add(button.tip("Enter").blocked(blocked)).clicked()
-}
-
-/// The message that this one answers.
-pub fn replying(ui: &mut Ui, draft: &mut Draft) {
-    if let Some((_, start)) = draft.reply.clone() {
-        kit::controls(ui, |ui| {
-            kit::icon(
-                ui,
-                icons::ARROW_BEND_UP_LEFT,
-                theme::ICON_SMALL,
-                Tone::Accent,
-            );
-            kit::right(ui, |ui| {
-                if icon_button(ui, icons::X, "Do not reply to this message").clicked() {
-                    draft.reply = None;
-                }
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    kit::faint(ui, format!("Reply to: {start}"));
-                });
-            });
-        });
-    }
-}
-
-/// The message that gets other words. Returns whether it stays as it is.
-pub fn editing(ui: &mut Ui, draft: &Draft) -> bool {
-    let Some(edit) = &draft.edit else {
-        return false;
-    };
-    let words = match edit.files {
-        0 => "Change your message",
-        1 => "Change your message. Its file stays",
-        _ => "Change your message. Its files stay",
-    };
-    kit::controls(ui, |ui| {
-        kit::icon(ui, icons::PENCIL_SIMPLE, theme::ICON, Tone::Accent);
-        kit::right(ui, |ui| {
-            let leave = icon_button(ui, icons::X, "Leave the message as it is").clicked();
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                kit::faint(ui, words);
-            });
-            leave
-        })
-    })
 }
 
 pub(super) fn place_cursor(ui: &Ui, id: Id, cursor: usize) {

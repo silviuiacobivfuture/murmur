@@ -71,6 +71,10 @@ pub struct Palette {
     pub human: Color32,
     pub agent: Color32,
     pub guest: Color32,
+    /// The lead of a room, whoever it belongs to.
+    pub lead: Color32,
+    /// A room of somebody else that the Human may use for a time.
+    pub shared: Color32,
     pub tool: Color32,
 }
 
@@ -127,6 +131,8 @@ const DARK: Palette = Palette {
     human: rgb(0x82aaf5),
     agent: rgb(0x5fc9c4),
     guest: rgb(0xf09ac8),
+    lead: rgb(0xf7ec5a),
+    shared: rgb(0xc4a5f7),
     tool: rgb(0xb3b8c3),
 };
 
@@ -151,6 +157,8 @@ const LIGHT: Palette = Palette {
     human: rgb(0x2a5cc9),
     agent: rgb(0x0b6b68),
     guest: rgb(0xa32a6d),
+    lead: rgb(0x504600),
+    shared: rgb(0x6b2fc0),
     tool: rgb(0x474d59),
 };
 

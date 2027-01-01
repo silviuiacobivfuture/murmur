@@ -3,7 +3,7 @@
 use super::*;
 use murmur_core::MachineId;
 
-fn sent(n: u64, from: Option<&str>, to: &str, group: Option<&str>, text: &str) -> Item {
+pub(crate) fn sent(n: u64, from: Option<&str>, to: &str, group: Option<&str>, text: &str) -> Item {
     Item {
         id: EntryId {
             author: MachineId([1; 32]),

@@ -1,7 +1,7 @@
 //! What an agent exchanged with the Human and with other agents.
 
-use eframe::egui::{Label, RichText, Ui};
-use murmur_core::Address;
+use eframe::egui::Ui;
+use murmur_core::{Address, Recipient};
 use murmur_proto::Delivery;
 
 use super::{
@@ -14,12 +14,14 @@ use crate::{
     icons,
     kit::{self, Button},
     look, people, text,
-    theme::{self, Actor, Palette, Tone},
+    theme::{self, Actor, Tone},
     work::talks::{Said, Talk},
 };
 
 /// Longer texts are cut until they are opened.
 const EXCERPT: usize = 320;
+/// From this width on, the names of both sides fit in one line.
+const BESIDE: f32 = 520.0;
 
 pub fn lines(app: &App, _who: &Address) -> Lines {
     let mut lines = Lines::default();
@@ -110,26 +112,29 @@ pub fn talk(
     };
     let item = &talk.entry.item;
     let human = people::author(item);
-    let p = Palette::of(ui);
     let actor = actor(who, talk);
     let name = match &talk.author {
         Some(author) if author == who => app.model.title(author),
         Some(author) => app.model.words(author),
-        None => human.clone().unwrap_or_else(|| "You".into()),
+        None => human.unwrap_or_else(|| people::own_author(item)),
     };
-    let mine = (actor == Actor::Human).then_some(message.text.as_str());
+    let by = app.model.look_of_writer(item, talk.author.as_ref());
+    let mine = (actor == Actor::Human).then_some((by.whose, message.text.as_str()));
+    let is_named = message.group.is_some() || talk.to != *who;
+    let is_below = is_named && ui.available_width() < BESIDE;
     message::said(ui, mine, |ui| {
-        title(ui, actor, &name, Some(item.timestamp.millis), |ui| {
-            if let (Some(human), Some(_)) = (&human, &talk.author) {
-                kit::guest_badge(ui, &format!("of {human}"));
+        title(ui, by.whose, &name, Some(item.timestamp.millis), |ui| {
+            if talk.author.is_some() {
+                kit::owner_mark(ui, &by);
             }
             state(app, ui, talk);
-            if let Some((route, to)) = route(app, who, talk) {
-                let route = RichText::new(route).font(theme::regular(theme::SMALL));
-                let color = to.map_or(p.faint, |to| p.actor(to));
-                ui.add(Label::new(route.color(color)).truncate());
+            if !is_below {
+                route(app, ui, who, talk);
             }
         });
+        if is_below {
+            kit::line(ui, 20.0, |ui| route(app, ui, who, talk));
+        }
         let is_open = app.work.opened.contains(&line.key);
         let limit = if is_open { usize::MAX } else { EXCERPT };
         let (mut body, is_cut) = text::excerpt(&message.text, limit);
@@ -168,24 +173,29 @@ fn state(app: &App, ui: &mut Ui, talk: &Talk) {
     }
 }
 
-/// To whom it went, in the colour of that one.
-fn route(app: &App, who: &Address, talk: &Talk) -> Option<(String, Option<Actor>)> {
-    let message = talk.entry.message()?;
+/// To whom it went, in the look of that one.
+fn route(app: &App, ui: &mut Ui, who: &Address, talk: &Talk) {
+    let Some(message) = talk.entry.message() else {
+        return;
+    };
     let to = &talk.to;
     if talk.author.as_ref() == Some(to) {
         let route = if talk.asks { "asks you" } else { "to you" };
-        return Some((route.into(), Some(Actor::Human)));
+        let font = theme::regular(theme::SMALL);
+        kit::text(ui, route, font, Some(Tone::Plain));
+        return;
     }
-    if let Some(group) = &message.group {
-        return Some((format!("to @{group}"), Some(Actor::Peer)));
-    }
-    if to == who {
-        let on = || (format!("on {}", talk.entry.item.machine), None);
-        return talk.author.is_none().then(on);
-    }
-    let actor = match app.machine_of(to).is_some_and(|machine| machine.is_foreign) {
-        true => Actor::Guest,
-        false => Actor::Peer,
+    let with = match &message.group {
+        Some(group) => Recipient::Group(group.clone()),
+        None if to == who => {
+            if talk.author.is_none() {
+                kit::faint(ui, format!("on {}", talk.entry.item.machine));
+            }
+            return;
+        }
+        None => Recipient::Agent(to.clone()),
     };
-    Some((format!("to {}", app.model.words(to)), Some(actor)))
+    kit::faint(ui, "to");
+    let whose = app.model.look_with(&with).whose;
+    kit::who_mark(ui, whose, &app.model.words_of(&with));
 }

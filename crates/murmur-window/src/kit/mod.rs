@@ -12,6 +12,7 @@ mod facts;
 mod field;
 mod foot;
 mod holds;
+mod looks;
 mod marked;
 pub mod marks;
 mod menu;
@@ -41,7 +42,7 @@ use crate::{
 
 pub use area::{column, rows, space_beside, to_edge, uneven};
 pub use ask::{Answer, Ask, Asking, Change, command};
-pub use badge::{badge, badge_width, count, guest_badge, key_size, key_word, keys};
+pub use badge::{badge, badge_width, count, guest_badge, key_size, key_word, keys, lead_badge};
 pub(crate) use button::warmth;
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
@@ -54,6 +55,7 @@ pub use facts::{Fact, facts, facts_width};
 pub use field::{Field, lines_field};
 pub use foot::{above_foot, foot};
 pub use holds::{held, several};
+pub use looks::{owner_mark, who_bar, who_ground, who_icon, who_mark, who_name, who_ring};
 pub use menu::{Select, choice, menu};
 pub use offer::{Area, Offer, check, check_named, is_entered, is_on_offer};
 pub use refused::Refused;

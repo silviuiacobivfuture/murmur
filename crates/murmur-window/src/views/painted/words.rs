@@ -3,6 +3,10 @@
 use eframe::egui::WidgetInfo;
 
 use super::*;
+use crate::icons::without;
+
+/// How large the sign of an agent is that is named.
+const SIGN: f32 = 14.0;
 
 /// How the words of a block look.
 #[derive(Clone, Copy)]
@@ -73,6 +77,16 @@ impl<'a> Painting<'a> {
         // All after it have a number that is never reached.
         before.set(left.checked_sub(1).unwrap_or(usize::MAX));
         left == 0
+    }
+
+    /// The sign before a name. It is no part of what is looked through or copied.
+    fn sign(&mut self, sign: &str, format: TextFormat, goes: &Goes) {
+        let from = self.letters;
+        // A space that no line ends at keeps the name beside it.
+        let sign = format!("{sign}\u{a0}");
+        self.letters += sign.chars().count();
+        self.places.push((from..self.letters, goes.clone()));
+        self.job.append(&sign, 0.0, format);
     }
 
     pub(super) fn add(&mut self, words: &str, format: &TextFormat, goes: Option<Goes>) {
@@ -148,8 +162,19 @@ pub(super) fn paint<'a>(
         let mut rest = 0;
         for (at, goes) in named(app, &span.text) {
             painting.add(&span.text[rest..at.start], &format, None);
+            let mut color = p.accent;
+            if let Goes::Agent(who) = &goes {
+                let whose = app.model.look_of(who, None).whose;
+                color = whose.color(p);
+                let sign = TextFormat {
+                    font_id: theme::icon(SIGN),
+                    color,
+                    ..format.clone()
+                };
+                painting.sign(whose.icon(), sign, &goes);
+            }
             let mention = TextFormat {
-                color: p.accent,
+                color,
                 ..format.clone()
             };
             painting.add(&span.text[at.clone()], &mention, Some(goes));
@@ -168,7 +193,7 @@ pub(super) fn words(
     find: Sought<'_>,
 ) -> Option<Goes> {
     let Painting { job, places, .. } = paint(app, &Palette::of(ui), spans, ink, find);
-    let said = job.text.clone();
+    let said = without(&job.text);
     let label = Label::new(job).wrap().selectable(true);
     let (corner, galley, response) = label.layout_in_ui(ui);
     if !ui.is_rect_visible(response.rect) {
