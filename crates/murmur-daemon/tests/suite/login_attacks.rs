@@ -1,6 +1,9 @@
 //! What a program that a Claude left running tries, in a terminal without a login.
 
-use std::net::SocketAddr;
+use std::{
+    net::SocketAddr,
+    time::{Duration, Instant},
+};
 
 use murmur_proto::*;
 
@@ -127,12 +130,26 @@ async fn wrong_passwords_at_the_door_count_after_a_restart_and_are_told() {
     }
     assert_eq!(a.status().await.login.unwrap().guessed, None);
     let thief = Machine::start(&addresses).await;
+    let counted = std::cell::Cell::new(Instant::now());
     for _ in 0..4 {
+        counted.set(Instant::now());
         let code = thief.code(guess("delta", "a wrong one")).await;
         assert_eq!(code, "pair.rejected");
     }
-    let code = thief.code(guess("delta", PASSWORD)).await;
-    assert_eq!(code, "pair.throttled");
+    // Each guess that a slow computer makes after the pause doubles the next one. A count
+    // that was forgotten allows three in a row.
+    let refused = async || {
+        for _ in 0..3 {
+            let before = Instant::now();
+            match thief.code(guess("delta", "a wrong one")).await.as_str() {
+                "pair.throttled" => return,
+                code => assert_eq!(code, "pair.rejected"),
+            }
+            counted.set(before);
+        }
+        panic!("guessing costs no time");
+    };
+    refused().await;
     let is_told = |status: &Status| {
         let guessed = status.login.as_ref().and_then(|info| info.guessed.as_ref());
         guessed.is_some_and(|one| one.machine.as_str() == "alpha" && one.from.is_loopback())
@@ -145,10 +162,11 @@ async fn wrong_passwords_at_the_door_count_after_a_restart_and_are_told() {
     a.resume().await;
     door.set(newest());
     a.until("still told", is_told).await;
-    // The pause is only two seconds, which a busy computer can need to restart. A forgotten
-    // count would allow three more guesses.
-    if thief.code(guess("delta", "a wrong one")).await != "pair.throttled" {
-        let code = thief.code(guess("delta", PASSWORD)).await;
-        assert_eq!(code, "pair.throttled");
+    refused().await;
+    // The right one has to wait too. Only after the shortest pause may it come in. That is
+    // two seconds of a clock that counts only whole ones.
+    match thief.ask(guess("delta", PASSWORD)).await {
+        Err(error) => assert_eq!(error.failure().code, "pair.throttled"),
+        Ok(_) => assert!(counted.get().elapsed() > Duration::from_secs(1)),
     }
 }
