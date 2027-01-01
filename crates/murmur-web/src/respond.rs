@@ -12,6 +12,7 @@ use hyper::{
     },
 };
 use murmur_client::ClientError;
+use murmur_view::ViewError;
 use serde::Serialize;
 
 use crate::{WebError, assets, squeeze::Whole};
@@ -111,6 +112,9 @@ pub(crate) fn status(error: &WebError) -> StatusCode {
         | WebError::WrongHost
         | WebError::WrongOrigin => StatusCode::FORBIDDEN,
         WebError::NotOffered | WebError::UnknownItem => StatusCode::NOT_FOUND,
+        WebError::View(ViewError::NoPage) => StatusCode::NOT_FOUND,
+        WebError::View(ViewError::Io(_)) => StatusCode::INTERNAL_SERVER_ERROR,
+        WebError::View(_) => StatusCode::UNPROCESSABLE_ENTITY,
         WebError::Invalid(_) => StatusCode::BAD_REQUEST,
         WebError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
         WebError::Throttled { .. } | WebError::Busy => StatusCode::TOO_MANY_REQUESTS,

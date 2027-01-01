@@ -13,6 +13,8 @@ use super::World;
 pub const MINUTE: u64 = 60_000;
 /// The size of the file whose hash is all `cd`.
 pub const LARGE: usize = 64 * 1024 * 1024;
+#[path = "../../../murmur-view/src/samples.rs"]
+pub mod samples;
 pub const LOG_HASH: [u8; 32] = [0xab; 32];
 
 pub fn now() -> u64 {
@@ -28,10 +30,20 @@ pub fn label(text: &str) -> Label {
     text.parse().unwrap()
 }
 
+pub fn save(hash: &[u8; 32], folder: &std::path::Path) -> murmur_proto::Reply {
+    let (name, content) = file(hash);
+    std::fs::write(folder.join(name), content).unwrap();
+    let path = folder.join(name);
+    murmur_proto::Reply::Saved { path }
+}
+
 /// The content of a received file, by its hash.
 pub fn file(hash: &[u8; 32]) -> (&'static str, Vec<u8>) {
     if *hash == [0xcd; 32] {
         return ("large.bin", vec![7; LARGE]);
+    }
+    if *hash == [0xa1; 32] {
+        return ("plan.pdf", samples::pdf(2, 200.0, 100.0));
     }
     assert_eq!(*hash, LOG_HASH, "unknown file");
     (

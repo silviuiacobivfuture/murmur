@@ -33,6 +33,7 @@ use crate::{
     signature::Signatures,
     squeeze::squeeze,
     upload::Uploads,
+    view::Views,
     visits::Visits,
 };
 
@@ -53,6 +54,7 @@ pub(crate) struct Context {
     pub daemon: Daemon,
     pub hubs: Hubs,
     pub downloads: Downloads,
+    pub views: Views,
     pub uploads: Uploads,
     pub owners: Owners,
 }
@@ -134,14 +136,21 @@ impl Context {
                     let hub = self.hubs.of(daemon).await?;
                     live::open(&hub, &self.phones, paired)
                 }
-                _ => match (
-                    path.strip_prefix("/api/file/"),
-                    path.strip_prefix("/api/picture/"),
-                ) {
-                    (Some(hash), _) => self.downloads.send(daemon, hash, paired).await,
-                    (_, Some(wanted)) => pictures::send(daemon, wanted).await,
-                    _ => Err(WebError::NotOffered),
-                },
+                _ => {
+                    if let Some(hash) = path.strip_prefix("/api/file/") {
+                        self.downloads.send(daemon, hash, paired).await
+                    } else if let Some(wanted) = path.strip_prefix("/api/picture/") {
+                        pictures::send(daemon, wanted).await
+                    } else if let Some(wanted) = path.strip_prefix("/api/view/") {
+                        let files = (&self.downloads, &self.uploads);
+                        let query = parts.uri.query();
+                        self.views
+                            .send(daemon, files, (wanted, query), paired)
+                            .await
+                    } else {
+                        Err(WebError::NotOffered)
+                    }
+                }
             };
         }
         if !writes || !is_known(path) {

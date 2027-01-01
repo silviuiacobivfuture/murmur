@@ -34,6 +34,7 @@ use crate::{
     signature::Signatures,
     signpost::Post,
     upload::Uploads,
+    view::Views,
     visits::Visits,
 };
 
@@ -124,6 +125,7 @@ impl Server {
             downloads: Downloads::open(config.downloads.clone())?,
             uploads: Uploads::open(config.downloads)?,
             owners: Owners::default(),
+            views: Views::default(),
             daemon,
         });
         let tasks = vec![

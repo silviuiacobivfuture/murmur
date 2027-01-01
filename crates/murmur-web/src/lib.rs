@@ -68,6 +68,7 @@ mod sounds;
 mod squeeze;
 mod unlocked;
 mod upload;
+mod view;
 mod visits;
 
 pub use error::WebError;

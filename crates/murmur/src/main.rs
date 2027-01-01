@@ -39,6 +39,9 @@ fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os()
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
+    if let Some(code) = murmur_view::child::run(&arguments) {
+        return ExitCode::from(code);
+    }
     #[cfg(unix)]
     background::become_shell(&arguments);
     let started = runtime(&arguments).enable_all().build();

@@ -2002,6 +2002,26 @@ Each machine has its own setting, in Settings or with
   takes the keyboard.
 - `off`: none. Requests wait in murmur, the status bar and the next command's output.
 
+## Viewer
+
+`crates/murmur-view` finds out what a file is and gets its text, its rows or its pages, for the
+window and for the page. The files come from other people, so nothing of this runs in the daemon or
+in the window. `Viewer` starts murmur again as `murmur view-file`, which the help does not show. That
+process gets the file as its input and writes the result as its output. It opens no other file.
+
+- The first bytes say what a file is, and only then its name. HTML and SVG are only ever shown as
+  their source.
+- `hayro` draws the pages of a PDF, without `unsafe` code of its own. It brings fonts for files that have none.
+- Limits: 10 seconds, 32 MB for a PDF or a document, 1 MB of text, 5000 rows, 500 columns,
+  40 million pixels for a page, and 50 MB for everything that is unpacked from a document. On Linux
+  also 2 GB of memory. The process cannot make a file larger, and leaves no copy of its memory.
+- A crash or an end by the limits is an error that says to save the file instead.
+- `exact` says that writing the text or the rows again loses nothing. Only then can the file be
+  edited.
+
+`GET /api/view/…` of the page has the same checks as `/api/file/…`. The daemon is asked for the file
+each time, so it also decides each time who may read it.
+
 ## Window
 
 - Eight views: Home, Agents, Tasks, Messages, Rooms, Machines, Clipboard with the transfers, and

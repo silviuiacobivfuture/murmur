@@ -27,6 +27,7 @@ murmur-cli = { path = "crates/murmur-cli" }
 murmur-desktop = { path = "crates/murmur-desktop" }
 murmur-update = { path = "crates/murmur-update" }
 murmur-web = { path = "crates/murmur-web" }
+murmur-view = { path = "crates/murmur-view" }
 murmur-window = { path = "crates/murmur-window" }
 tokio = { version = "1", default-features = false }
 serde = { version = "1", features = ["derive"] }
