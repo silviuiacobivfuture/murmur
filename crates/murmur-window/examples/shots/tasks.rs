@@ -60,10 +60,13 @@ fn tasks(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
         stage.click_on(&format!("{key}, "));
         stage.settle();
         shots.save(&mut stage, &format!("{name}-{end}"));
+        // The other one has no more to do than its buttons say.
+        if name == "task" {
+            stage.click("More");
+            shots.save(&mut stage, &format!("taskmore-{end}"));
+            stage.key(Key::Escape);
+        }
     }
-    stage.click("More");
-    shots.save(&mut stage, &format!("taskmore-{end}"));
-    stage.key(Key::Escape);
     stage.scroll(4_000.0);
     shots.save(&mut stage, &format!("taskend-{end}"));
     let mut stage = start(&["tasks"]);

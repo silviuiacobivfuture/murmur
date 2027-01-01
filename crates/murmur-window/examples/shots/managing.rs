@@ -86,9 +86,6 @@ pub fn all(shots: &Shots) {
             one.reach("Leave this room");
             save(&mut one, "leave");
             one.key(Key::Escape);
-            one.act("Change the password, or log out", "Change the password");
-            save(&mut one, "password");
-            one.key(Key::Escape);
             one.reach("What it is for");
             one.reach("Edit Purpose");
             save(&mut one, "room-edit");
@@ -103,7 +100,7 @@ pub fn all(shots: &Shots) {
             one.wait_for("Who reaches it");
             save(&mut one, "agent-about");
             one.view("Settings");
-            one.reach("Change the default password");
+            one.reach("Set the default PIN");
             save(&mut one, "default");
             one.key(Key::Escape);
             one.open_work("reviewer@desk");
