@@ -20,7 +20,7 @@ use tokio::{
 const PATIENCE: Duration = Duration::from_secs(1);
 /// A press so soon after the window opened was made before the Human saw it. They pressed
 /// again because nothing seemed to happen, and want to see it.
-const UNSEEN: Duration = Duration::from_millis(500);
+const UNSEEN: Duration = Duration::from_millis(800);
 /// Between two attempts to listen, at first and at most.
 const RETRY: (Duration, Duration) = (Duration::from_millis(50), Duration::from_secs(5));
 
