@@ -13,6 +13,7 @@ async function loadFlows(sign) {
     found = { failure };
   }
   if (turn !== here.turn) return;
+  if (found.failure && isPinMissing(found.failure)) found = { failure: null, sign: '' };
   Object.assign(flows, found, { busy: false });
   draw();
 }
@@ -23,7 +24,7 @@ function flowsNow() {
   const { projects, finisher } = roomNow();
   const now10 = Math.floor(now() / 600000);
   const sign = JSON.stringify([openTasks(), projects, finisher, plane() && plane().problem, now10]);
-  if (isOnline() && !flows.busy && flows.sign !== sign) loadFlows(sign);
+  if (isOnline() && !isLocked() && !flows.busy && flows.sign !== sign) loadFlows(sign);
   return flows;
 }
 const readAgain = () => {

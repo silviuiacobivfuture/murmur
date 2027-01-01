@@ -3,6 +3,7 @@
 
 function wayView(key) {
   const { failure, busy, found } = flowsNow();
+  if (isLocked()) return lockedPart();
   const flow = flowOf(key);
   if (!flow) {
     if (failure) return failedView('The way of work was not loaded', failure, readAgain);

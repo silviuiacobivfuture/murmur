@@ -17,7 +17,7 @@ const newGauges = () => ({
   disk: null, under: [], diskFailure: null, diskBusy: false,
   ssh: null, sshFailure: null, sshBusy: false,
 });
-const gauges = { turn: 0, known: new Map(), polls: new Map(), metric: 'cpu', range: 'day', chosen: null };
+const gauges = { turn: 0, known: new Map(), polls: new Map(), metric: 'cpu', range: 'day', chosen: null, order: null, busiest: null, of: null };
 
 const gaugesOf = (id) => {
   if (!gauges.known.has(id)) gauges.known.set(id, newGauges());
@@ -51,6 +51,8 @@ function isGaugeStuck(machine) {
 
 // Called before every drawing: forgets, starts and stops.
 function tendMachines() {
+  if (state.view !== 'Machines') gauges.order = null;
+  if (state.view !== 'Machine' || gauges.of !== state.machine) Object.assign(gauges, { busiest: null, of: state.machine });
   if (gauges.turn !== here.turn || state.phase === 'unpaired' || isLocked()) {
     forgetGauges();
     // Another room can have other machines.

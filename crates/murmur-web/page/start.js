@@ -67,7 +67,8 @@ function drawPage() {
 // a view says what comes first. Drawing gives them their look back before this.
 function oneStrong() {
   const all = [...document.querySelectorAll('#main .button:is(.primary, .second)')];
-  const first = all.find((one) => one.getAttribute('aria-disabled') !== 'true' && !one.closest('.waits:not(.top)'));
+  // Without the PIN nothing else of the view is there.
+  const first = all.find(({ id }) => id === 'unlock-part') || all.find((one) => one.getAttribute('aria-disabled') !== 'true' && !one.closest('.waits:not(.top)'));
   for (const one of all) {
     const isQuiet = first && one !== first && one.getAttribute('aria-disabled') !== 'true';
     one.classList.toggle('primary', !isQuiet);

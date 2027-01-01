@@ -62,3 +62,7 @@ assert.deepEqual(look(), [true, false, true, false]);
 strong.splice(2, 1);
 run('oneStrong()');
 assert.deepEqual(look(), [true, false, true]);
+// In a locked view the unlock is the strong one, also below another.
+strong = [button(['primary']), Object.assign(button(['primary']), { id: 'unlock-part' })];
+run('oneStrong()');
+assert.deepEqual(look(), [false, true]);

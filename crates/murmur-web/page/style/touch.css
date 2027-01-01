@@ -71,6 +71,10 @@
   .part :is(.line, .line > .grow):not(.row *, .head) > .cut:not(.heading, .button *) { white-space: normal; overflow-wrap: anywhere; }
   .topline > .medium, .head .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
   .topline > .medium { line-height: 1.25; }
+  .head .lines > p.cut, .transfer .lines > .cut, .loads .lines > .soft { white-space: normal; }
+  .transfer .lines > .cut { overflow-wrap: anywhere; }
+  /* Both lines are there before the load is. */
+  .loads .lines > .soft { min-height: 2lh; }
 }
 @media (max-width: 359.98px) {
   :root { --pad: 12px; }

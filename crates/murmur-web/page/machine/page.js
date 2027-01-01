@@ -112,8 +112,13 @@ function agentsOn(machine, known) {
   const isComing = !live && !noGauges(machine);
   const loads = new Map(((live && valueOf(live.agents)) || []).map((load) => [load.agent, load]));
   const programs = live && valueOf(live.processes);
+  // The busiest first. Then the order stays while the page is open, so that no row moves
+  // under a finger.
+  const load = ({ name }) => (loads.get(name) || {}).cpu || 0;
+  if (live) gauges.busiest ||= [...machine.agents].sort((a, b) => load(b) - load(a)).map(({ name }) => name);
+  const place = ({ name }) => (gauges.busiest || []).indexOf(name);
   return [
-    machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => ((loads.get(b.name) || {}).cpu || 0) - ((loads.get(a.name) || {}).cpu || 0)).map((agent) => agentSettings(machine, agent, loads.get(agent.name), isComing)))
+    machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => place(a) - place(b)).map((agent) => agentSettings(machine, agent, loads.get(agent.name), isComing)))
       : note('No agent of this room is on this machine.'),
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
     moreAgents(machine),

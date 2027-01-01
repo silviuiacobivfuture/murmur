@@ -37,6 +37,7 @@ function trendBars(done) {
 // One line for each project, on the page with all tasks. `before` keeps its room.
 function overviewPart(before) {
   const { found, failure } = flowsNow();
+  if (isLocked()) return null;
   if (!found) return failure ? null : before();
   const projects = found.projects || [];
   if (!projects.length) return null;
