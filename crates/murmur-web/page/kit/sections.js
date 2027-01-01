@@ -48,23 +48,25 @@ function jumpTo(name, id, isFromList = false) {
   showJump(id);
 }
 
-// Goes to a part of a page that is not drawn yet, once it is.
+// Goes to a part of a page that is not drawn yet, once it is, and does `then` there.
 let nextJump = null;
-function jumpLater(name, id) {
-  nextJump = { name, id, view: state.view };
+function jumpLater(name, id, then = null) {
+  nextJump = { name, id, then, view: state.view };
   draw();
 }
 function giveJump() {
   if (!nextJump) return;
-  const { name, id, view } = nextJump;
+  const { name, id, then, view } = nextJump;
   const isThere = document.getElementById(`part-${id}`);
   if (isThere || state.view !== view) nextJump = null;
-  if (isThere) jumpTo(name, id);
+  if (!isThere) return;
+  jumpTo(name, id);
+  if (then) then();
 }
 
-// On a phone the buttons are wider than the screen.
+// On a phone the buttons are wider than the screen. The settings have tabs instead.
 function showJump(id) {
-  document.getElementById(`jump-${id}`).scrollIntoView({ block: 'nearest', inline: 'center' });
+  document.getElementById(`jump-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 function stepJump(name, ids, event) {

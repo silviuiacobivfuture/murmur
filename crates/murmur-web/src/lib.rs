@@ -60,6 +60,7 @@ mod rooms;
 mod routes;
 mod seek;
 mod server;
+mod settings;
 mod sheets;
 mod short;
 mod signature;

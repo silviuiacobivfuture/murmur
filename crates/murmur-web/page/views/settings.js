@@ -1,29 +1,19 @@
-// How this page, this computer and new rooms work. What belongs to one room is on
-// its page, see `room/room.js`, and what belongs to a machine in `machines.js`.
+// How this page, this computer and new rooms work, in tabs, see `settings/tabs.js`. What
+// belongs to one room is on its page, see `room/room.js`, and what belongs to a machine
+// in `machines.js`.
 
 function settingsView() {
-  const { status } = state;
-  const own = thisMachine();
   // Its parts come from some files. It is shown once all are there, so that no part moves.
-  const late = [lazy, ownScript, soundScript, sheets];
+  const late = [settingsScript, lazy, ownScript, soundScript, sheets];
   for (const script of late) if (!script.made && !script.loading && !script.failure) loadScript(script);
   if (late.some((script) => script.loading && !script.made)) return [header('Settings', ''), waitFor('Opening')];
-  return [
-    header('Settings', ''),
-    sections('settings', 'the settings', [
-      ['guide', 'CHECKS', GUIDE, () => lateView(lazy, 'guideSettings'), undefined, 'What is done, and what is left until your room works.'],
-      ['password', 'LOCK', 'Password and machines', () => lateView(ownScript, 'settings'), undefined, 'One password for all your rooms and machines. A room can have a PIN besides.'],
-      ['page', 'SUN', 'This page', pageSettings, undefined, 'For this browser only.'],
-      ['popups', 'BELL_RINGING', 'Notifications', () => [lateView(lazy, 'popupSettings', status.popups), lateView(soundScript, 'soundSettings')], undefined, 'How murmur tells you that an agent needs you.'],
-      ['web', 'DEVICE_MOBILE', 'Web page', () => lateView(sheets, 'mobileSettings', status), undefined, `For ${own}. Check on your agents from a phone in the same tailnet.`],
-      ['texts', 'FILE', 'Text for all agents', () => setting('How your agents work', 'All of your agents read it, in all of your rooms.', button('Open the text', () => openText('global'))), undefined, 'What each of your agents has to know.'],
-      ['plane', 'CHECK_SQUARE', 'Tasks and Plane', planeSettings, undefined, 'For all of your rooms: what your agents work on, in a list that you see too.'],
-      ['router', 'TREE_STRUCTURE', 'Messages without an address', () => lateView(lazy, 'routeSettings'), undefined, `For ${own}: murmur finds the room and agent for your words.`],
-      ['defaults', 'STACK', 'Defaults for new rooms', defaultsSettings, undefined, 'Changing them changes no room that is there.'],
-      ['rare', 'GEAR', 'Rarely needed', () => [lateView(lazy, 'sendingSettings', status.fast_sending), letterSettings()], 'Faster sending, keys of one letter'],
-      ['version', 'DOWNLOAD_SIMPLE', 'Version', () => [setting('Start murmur at login', 'You set it on the page of this machine, with the rest of its settings.', button('Open', () => openMachine(own), { id: 'at-login', 'aria-label': 'Open: Start murmur at login' })), line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines')))], undefined],
-    ]),
-  ];
+  return settingsScript.made ? settingsScript.made.view() : [header('Settings', ''), lateView(settingsScript, 'view')];
+}
+
+// Opens the settings at one of their parts, whichever tab it is in.
+function openSettings(part) {
+  openView('Settings');
+  jumpLater('settings', part);
 }
 
 const thisMachine = () => (machines().find((machine) => machine.is_this) || { name: 'the computer' }).name;
@@ -70,10 +60,3 @@ function pageSettings() {
     layoutChoice(),
     h('div', { class: 'line tall-line' }, word('Save files to', 'medium'), word("Your browser's download folder", 'soft')));
 }
-
-const letterSettings = () => block({ key: 'letters' }, h('div', { class: 'line wraps' }, word('Keys of one letter', 'medium'),
-  segmented('Keys of one letter', [[true, 'KEYBOARD', 'On'], [false, 'PROHIBIT', 'Off']], prefs.letters, (letters) => {
-    prefs.letters = letters;
-    savePrefs();
-    draw();
-  })), note('For this browser only. Turn them off if you speak to this device instead of typing.'));

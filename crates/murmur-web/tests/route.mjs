@@ -269,7 +269,8 @@ answers['asks/route'] = (body) => {
 };
 // The other files of this view do not matter here.
 run('for (const one of [ownScript, soundScript, sheets]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
-run("openView('Settings')");
+run(`(() => { ${listed('src/settings.rs')} })()`);
+run("openSettings('router')");
 await settled();
 view = draw('currentView()');
 has(view, 'Always show me who gets a message first', 'Off: murmur sends at once when it is sure, and asks when it is not.');

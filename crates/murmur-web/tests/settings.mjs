@@ -1,0 +1,206 @@
+// The settings: one tab at a time, a search in all of them, links to their parts, and a
+// pop-up and a sound for each type of notification.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(data) { Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  addEventListener() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
+  cloneNode() { return this; }
+  remove() {}
+  scrollIntoView() {}
+  focus() { focused = this.attributes.id; }
+  get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join('\n'); }
+  find(matches) { return [...(matches(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.find(matches))]; }
+}
+let focused = null;
+const asked = [];
+const sound = { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 };
+const ROOM = 'a'.repeat(32);
+const status = {
+  version: '0.8.0', room: 'home', pin_set: false, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], role_requests: [], changes: [], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', tasks: [],
+  machines: [{ id: [1], name: 'desk', is_this: true, online: true, facts: null, round_trip_micros: null, queued: 0, agents: [] }],
+  rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 1, online: 1, waiting: 0, agents: [], pin_set: false }],
+  login: { has_password: true, machines: [{ name: 'desk', is_this: true, online: true }] },
+};
+const answers = {
+  status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items: [], more: false }),
+  'asks/defaults': () => ({ reply: 'defaults', password: false, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }),
+  'asks/sounds': (body) => (body?.ask === 'show' ? { settings: sound, chosen: null, silence: null, plays: { machine: 'desk', why: 'used' }, machines: [{ name: 'desk', is_this: true, online: true, volume: 60 }] } : null),
+};
+const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  fetch: async (path, options) => {
+    const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '').split('?')[0];
+    const body = options?.body ? JSON.parse(options.body) : null;
+    if (body?.ask === 'set') asked.push([path, body]);
+    return { status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify((answers[name] || (() => null))(body)) };
+  },
+  document: {
+    hidden: false, hasFocus: () => false, activeElement: { nodeName: 'BODY' }, addEventListener() {}, querySelector: () => ({}), createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
+    getElementById: () => new Node(), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280, innerHeight: 800,
+});
+context.window = context;
+const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n');
+const run = (code) => vm.runInContext(code, context);
+run(listed('src/assets.rs'));
+let tree = null;
+const byId = (id) => tree && tree.find(({ attributes }) => attributes.id === id)[0];
+context.document.getElementById = (name) => byId(name) || (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
+for (const file of ['more', 'own', 'sounds', 'sheets', 'settings']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+const settled = () => new Promise((ok) => { setTimeout(ok, 20); });
+await settled();
+context.given = answers.status();
+run('applyStatus(given); state.phase = "ready"; state.connection = "online"');
+const drawn = async () => {
+  tree = run("h('div', null, currentView())");
+  await settled();
+  tree = run("h('div', null, currentView())");
+  run('giveJump(); giveFocus()');
+  return tree;
+};
+const press = async (id, event) => {
+  const key = { key: event, preventDefault() {}, stopPropagation() {} };
+  if (id.startsWith('tab-')) byId('settings-tabs').onkeydown(key);
+  else byId(id).onkeydown(key);
+  return drawn();
+};
+const named = (name) => tree.find(({ attributes }) => attributes['aria-label'] === name)[0];
+const titles = () => tree.find(({ attributes }) => /^title-/.test(attributes.id)).map((one) => one.text.trim());
+const chosen = () => tree.find(({ attributes }) => attributes.role === 'tab' && attributes['aria-selected'] === 'true').map((one) => one.text.trim());
+const type = async (query) => { byId('setting-search').oninput({ target: { value: query } }); return drawn(); };
+const foundNames = () => tree.find(({ attributes }) => /^found-/.test(attributes.id)).map(({ attributes }) => attributes['aria-label']);
+
+// Each tab has its parts, in this order, and nothing of the others.
+run("openView('Settings')");
+await drawn();
+const TABS = [
+  ['general', 'General', ['First steps', 'This page', 'Version']], ['notifications', 'Notifications', ['Pop-ups', 'What murmur tells you', 'Sounds', 'When it is quiet']],
+  ['access', 'Access', ['Password and machines', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'Defaults for new rooms']],
+  ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'Advanced', ['Faster sending']],
+];
+assert.deepEqual(tree.find(({ attributes }) => attributes.role === 'tab').map((one) => one.text.trim()), TABS.map(([, title]) => title));
+const textOf = {};
+for (const [id, title, parts] of TABS) {
+  byId(`tab-${id}`).onclick();
+  await drawn();
+  assert.deepEqual([chosen(), titles()], [[title], parts]);
+  assert.equal(tree.find(({ attributes }) => attributes.role === 'tab' && attributes.tabindex === '0').length, 1);
+  assert.equal(tree.find(({ attributes }) => attributes.class === 'small soft part-about').length, parts.length);
+  textOf[title] = tree.text;
+}
+
+// The arrows go round, and the keyboard stays on the tabs. The tab is kept.
+byId('tab-advanced').onclick();
+await press('tab-advanced', 'ArrowDown');
+assert.deepEqual([chosen(), focused], [['General'], 'tab-general']);
+await press('tab-general', 'ArrowLeft');
+assert.deepEqual(chosen(), ['Advanced']);
+await press('tab-advanced', 'Home');
+await press('tab-general', 'ArrowRight');
+assert.deepEqual([chosen(), focused], [['Notifications'], 'tab-notifications']);
+run("openView('Home')");
+await drawn();
+run("openView('Settings')");
+await drawn();
+assert.deepEqual(chosen(), ['Notifications']);
+
+// Old links lead to the right tab, and the keyboard goes on from there.
+for (const [part, tab] of Object.entries({ guide: 'General', version: 'General', password: 'Access', popups: 'Notifications', web: 'Access', texts: 'Agents', plane: 'Tasks', router: 'Agents', defaults: 'Agents' })) {
+  run(`openSettings('${part}')`);
+  await drawn();
+  assert.deepEqual([chosen(), focused], [[tab], `title-${part}`], part);
+}
+run("openView('Home'); openPassword()");
+await drawn();
+assert.deepEqual([chosen(), focused], [['Access'], 'title-password']);
+
+// The search finds by title and by words, and Enter opens the first.
+await type('hot');
+assert.equal(foundNames()[0], 'A machine is too hot, in Notifications');
+assert.deepEqual(chosen(), []);
+await type('dark');
+assert.deepEqual(foundNames(), ['Theme, in General']);
+// Returning false would keep Enter from the button.
+assert.equal(byId('scroll-settings').onkeydown({ key: 'Enter' }), undefined);
+await press('setting-search', 'ArrowDown');
+assert.equal(focused, 'found-0');
+await press('setting-search', 'Enter');
+assert.deepEqual([chosen(), titles().length, byId('setting-search').value], [['General'], 3, '']);
+await type('your machines');
+assert.equal(foundNames()[0], 'Your machines, in Access');
+await type('no such thing');
+assert.ok(tree.text.includes('No setting has these words') && !foundNames().length);
+await press('setting-search', 'Escape');
+assert.deepEqual([chosen(), focused, byId('setting-search').value], [['General'], 'setting-search', '']);
+// What it finds is there, by the same title.
+await type('e');
+const everything = new Set(foundNames());
+await type('a');
+for (const name of foundNames()) everything.add(name);
+assert.ok(everything.size > 45, `${everything.size} settings`);
+for (const name of everything) {
+  const [, title, tab] = /^(.+), in (General|Notifications|Access|Agents|Tasks|Advanced)/.exec(name);
+  assert.ok(textOf[tab].includes(title) || ['Set up your room', 'Plane'].includes(title), `${title} in ${tab}`);
+}
+
+// Each type has what it can do, in the order of murmur-proto.
+run("openSettings('news')");
+await drawn();
+const NEWS = run('soundScript.made.NEWS');
+const ids = NEWS.map(([id]) => id);
+assert.equal(ids.join(), 'message,question,permission,change,task,role,person,stopped,stuck,leaderless,not_sent,problem,answer,offline,disk_full,too_hot,memory_short,page_moved,turn_ended,task_done,received,sent,paste,version');
+const only = (what) => NEWS.filter(([, , , , has]) => has === what).map(([id]) => id).join();
+assert.equal(only('sound'), 'task,stopped,stuck,offline,turn_ended,task_done,version');
+assert.equal(only('popup'), 'page_moved,sent,paste');
+for (const [id, , title, about, has] of NEWS) {
+  assert.ok(tree.text.includes(title) && tree.text.includes(about), id);
+  assert.deepEqual([Boolean(byId(`popup-${id}`)), Boolean(byId(`sound-${id}`))], [has !== 'sound', has !== 'popup'], id);
+}
+const change = async (act) => {
+  act();
+  await settled();
+  const [path, body] = asked.pop();
+  assert.ok(path.endsWith('/asks/sounds'), path);
+  return body.change;
+};
+const done = () => run('notices.done.text');
+const choose = (id, value) => { byId(id).onclick(); context.value = value; run('state.menu.choose(value); state.menu = null'); };
+assert.deepEqual(await change(() => byId('popup-too_hot').onchange({ target: { checked: false } })), { set: 'popup', news: 'too_hot', on: false });
+assert.ok(done().includes('A machine is too hot: pop-up off'), done());
+assert.deepEqual(await change(() => choose('sound-too_hot', null)), { set: 'type', news: 'too_hot', sound: null });
+assert.ok(done().includes('A machine is too hot: None'), done());
+assert.deepEqual(await change(() => choose('sound-turn_ended', 'done')), { set: 'type', news: 'turn_ended', sound: 'done' });
+assert.deepEqual(await change(() => named('A machine is away or needs care: all pop-ups off').onclick()), { set: 'popups', kind: 'machines', on: false });
+const groups = () => tree.find(({ attributes }) => attributes.class === 'line news-head').map(({ kids }) => [kids[0].text.trim(), kids.length]);
+assert.deepEqual(groups(), [['An agent needs you', 3], ['Something went wrong', 3], ['A machine is away or needs care', 3], ['Work is done', 1], ['New files and versions', 3]]);
+assert.equal(named('An agent needs you: all pop-ups on').attributes['data-tip'], 'All its pop-ups are on');
+
+// What is set for one type goes before its group. What a later version adds does no harm.
+Object.assign(sound, { chosen: { machines: 'call', files: 'soft' }, types: { too_hot: null, disk_full: 'bell', storm: 'soft' }, hidden: ['sent', 'paste', 'received', 'storm'], on: false });
+status.popups = 'off';
+context.given = answers.status();
+run('applyStatus(given); soundScript.made.loadSounds()');
+await settled();
+await drawn();
+const wordOf = (id) => byId(`sound-${id}`).attributes['aria-label'].split(': ').at(-1);
+assert.deepEqual(['offline', 'too_hot', 'disk_full', 'received', 'message'].map(wordOf), ['Call', 'None', 'bell', 'Soft', 'Call']);
+assert.deepEqual(['sent', 'message'].map((id) => byId(`popup-${id}`).attributes.checked), [undefined, '']);
+assert.equal(named('New files and versions: all pop-ups off').attributes['data-tip'], 'All its pop-ups are off');
+assert.ok(tree.text.includes('Pop-ups are off on desk') && tree.text.includes('Sounds are off on all your machines'));
+assert.equal(byId('popup-message').attributes.disabled, undefined);
+console.log(`${TABS.length} tabs, ${everything.size} settings that the search finds and ${NEWS.length} types are right`);
+process.exit(0);
