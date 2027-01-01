@@ -69,7 +69,7 @@ const gated = (machine, make) => noGauges(machine) || make();
 
 function loadPart(machine, known, warned) {
   const none = noGauges(machine);
-  if (!known.live) return none || waitFor('Asking the machine');
+  if (!known.live) return none || loadGhost(known);
   return [
     none && h('div', { key: 'none', class: 'lines' }, none, note(`These values are from ${exactTime(known.live.at)}.`)),
     warned.length > 0 && h('div', { key: 'warned', class: 'lines', role: 'status' }, warned.map((warning) => h('p', { key: `${warning.kind} ${warning.about}`, class: 'line top warn' }, icon('WARNING', 18, 'own'), h('span', { class: 'medium' }, warningWords(warning))))),
@@ -109,13 +109,19 @@ const moreAgents = (machine) => h('div', { key: 'more', class: 'line wraps' },
 // Agents with what they and their programs use, and the largest programs.
 function agentsOn(machine, known) {
   const { live, specs } = known;
+  const isComing = !live && !noGauges(machine);
   const loads = new Map(((live && valueOf(live.agents)) || []).map((load) => [load.agent, load]));
   const programs = live && valueOf(live.processes);
+  // The busiest first. Then the order stays until the page is locked, so that no
+  // row moves under a finger.
+  if (live) known.busiest ||= [...loads.values()].sort((a, b) => b.cpu - a.cpu).map(({ agent }) => agent);
+  const place = ({ name }) => (known.busiest || []).indexOf(name);
   return [
-    machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => ((loads.get(b.name) || {}).cpu || 0) - ((loads.get(a.name) || {}).cpu || 0)).map((agent) => agentSettings(machine, agent, loads.get(agent.name))))
+    machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, [...machine.agents].sort((a, b) => place(a) - place(b)).map((agent) => agentSettings(machine, agent, loads.get(agent.name), isComing)))
       : note('No agent of this room is on this machine.'),
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
     moreAgents(machine),
+    isComing && programsGhost(),
     live && h('div', { key: 'programs', class: 'lines facets' }, h('h3', { class: 'medium' }, 'Largest programs'), programs
       ? programs.slice(0, 10).map((program) => h('div', { key: program.id, class: 'line facet' }, h('span', { class: 'grow breaks' }, oneLine(program.name, 60), program.agent && h('span', { class: 'small agent' }, ` ${program.agent}`)),
         h('span', { class: 'medium amount' }, percent(program.cpu)), h('span', { class: 'soft amount' }, size(program.memory))))
@@ -124,8 +130,11 @@ function agentsOn(machine, known) {
 }
 
 function specsPart(machine, known) {
-  const { specs } = known;
-  if (!specs) return noGauges(machine) || note('Asking the machine');
+  if (!known.specs) return noGauges(machine) || ghost('specs', ASKING, factsOfSpecs(sampleSpecs));
+  return factsOfSpecs(known.specs);
+}
+
+function factsOfSpecs(specs) {
   const said = (value, what) => (value && value.is !== undefined ? oneLine(String(value.is), 120) : missingWords(value, what, specs));
   const started = valueOf(specs.started);
   const cores = valueOf(specs.cores);
@@ -148,9 +157,10 @@ const shares = (now, ...others) => [...new Set([0, ...others, now])].sort((a, b)
 function settingsPart(machine, known) {
   const current = machinePolicy(machine);
   const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
-  const { limits } = known;
+  const limits = known.limits || sampleLimits;
   const id = hex(machine.id);
-  const set = (more) => act({
+  // Never with the invented ones, which only keep the room.
+  const set = (more) => known.limits && act({
     kind: 'gauge-limits', machine: machine.name, path: 'about', body: { machine: machine.name, about: { set_warnings: { ...limits, ...more } } }, patience: 45000, after: (reply) => takeWarnings(gaugesOf(id), reply.warnings),
   });
   const setting = (name, about, control) => h('div', { key: name, class: 'line wraps setting' }, h('div', { class: 'lines grow' }, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, about)), control);
@@ -160,7 +170,7 @@ function settingsPart(machine, known) {
     setting('Version', versionOf(machine) || 'Not known while it is offline', updateButton(machine)),
     machine.is_this && rooms().length > 0 && note(inRooms()),
     waitingLines(machine),
-    limits && !noGauges(machine) && h('div', { key: 'limits', class: 'block' }, h('h3', { class: 'medium' }, 'Warn me'),
+    !noGauges(machine) && (known.limits ? block : (_, ...kids) => ghost('limits', ASKING, kids))({ key: 'limits' }, h('h3', { class: 'medium' }, 'Warn me'),
       setting('When a disk is almost full', `Less than this is free, and less than ${size(limits.disk_bytes)}.`, segmented('limit-disk', shares(limits.disk, 50, 100, 200), limits.disk, (disk) => set({ disk }))),
       setting('When little memory is left', 'Less than this is available.', segmented('limit-memory', shares(limits.memory, 50, 100), limits.memory, (memory) => set({ memory }))),
       setting('When it is too hot', 'A sensor is as hot as the system allows.', segmented('limit-heat', [[true, null, 'On'], [false, null, 'Off']], limits.heat, (heat) => set({ heat })))),

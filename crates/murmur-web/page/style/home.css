@@ -11,11 +11,15 @@
 /* The first is the one to answer now: it has the strong button and the strong names. */
 .waits:not(.top) .strong { font-weight: 560; }
 :is(.waits:not(.top), .question) .button.primary:not([aria-disabled]) { margin: 0 -8px; padding: 0 var(--s2); background: none; color: var(--accent); }
+:is(.waits:not(.top), .question) .button.primary[aria-disabled="true"] { margin: 0 -8px; padding: 0 var(--s2); background: none; }
 .in-room { gap: 5px; }
 .waits > .in-room { margin-bottom: 6px; }
 .its-work { align-self: flex-start; margin-top: -4px; }
 .beside { gap: 48px; }
 .beside > .column { min-width: 0; padding: 0; }
+/* Who answered is never cut here. */
+.aside .agent-name { flex-wrap: wrap; row-gap: 0; }
+.aside .agent-name > .cut { white-space: normal; }
 .aside { flex: 0 0 clamp(300px, 32%, 380px); }
 
 .rows .row[aria-disabled] { opacity: .6; }

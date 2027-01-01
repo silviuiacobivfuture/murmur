@@ -67,6 +67,14 @@
   .fills > .composer .noted:not(:has(.warn)) { display: none; }
   .shortcuts dt { flex-wrap: wrap; width: 120px; padding: 4px 0; }
   .segments { gap: 0 clamp(12px, 5vw - 4px, 20px); }
+  /* What is said stays whole: it takes a second line. Lists keep one. */
+  .part :is(.line, .line > .grow):not(.row *, .head) > .cut:not(.heading, .button *) { white-space: normal; overflow-wrap: anywhere; }
+  .topline > .medium, .head .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .topline > .medium { line-height: 1.25; }
+  .head .lines > p.cut, .transfer .lines > .cut, .loads .lines > .soft { white-space: normal; }
+  .transfer .lines > .cut { overflow-wrap: anywhere; }
+  /* Both lines are there before the load is. */
+  .loads .lines > .soft { min-height: 2lh; }
 }
 @media (max-width: 359.98px) {
   :root { --pad: 12px; }
@@ -77,13 +85,16 @@
 @media (pointer: coarse), (max-width: 599.98px) {
   .permission { min-height: 44px; }
   .joining .line > .grow { padding-top: 11px; }
+  .joining { margin-right: -12px; padding-right: 12px; }
+  .preview .line > .faint.cut { white-space: normal; }
   #hint { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .button, .button.small, .field, .field input, .menu-button { min-height: 44px; min-width: 44px; }
   .button.small { font-size: 1rem; }
   .button.primary { min-height: 48px; padding: 0 20px; border-radius: 14px; }
   .button.primary.only { padding: 0; }
   .button.only, .button.small.only { padding: 0; }
-  .segment { min-height: 44px; min-width: 44px; }
+  .segment { min-height: 44px; min-width: 44px; margin: 0 -12px; padding: 0 12px; }
+  .segment.selected::after { left: 12px; right: 12px; }
   .topline { min-height: 44px; }
   .composer textarea { min-height: 44px; padding: 10px 0; }
   .choice { min-height: 44px; padding: 10px; }
@@ -94,4 +105,4 @@
 .talk-state { gap: 10px; min-height: 20px; }
 /* Without room for the machine, the state is enough. */
 .talk-state:not(:has(.button)) { flex-wrap: wrap; max-height: 20px; overflow: hidden; }
-.talk-state .button { min-height: 32px; margin: -6px 0; }
+.talk-state .button { min-height: 44px; margin: -12px -8px; }

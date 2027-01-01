@@ -5,7 +5,7 @@
 function topThings() {
   const things = [];
   if (state.connection === 'offline' && state.status) {
-    things.push(awayLine() || ['PLUGS', 'bad', `Not connected. You see how it was ${when(lastSeen())}`, () => openOverlay(problemSheet('offline')), 'Why']);
+    things.push(awayLine() || ['PLUGS', 'bad', `Not connected. You see how it was ${when(state.seen)}`, () => openOverlay(problemSheet('offline')), 'Why']);
   }
   for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it']);
   for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
@@ -65,9 +65,9 @@ function problemView({ about }) {
 const failureText = (title, failure) => `${title}\n${clean(`${codedMessage(failure)}\nWhy: ${failure.why}\nFix: ${failure.fix}`)}`;
 const codedMessage = ({ message, code }) => `${message}${code ? ` [${code}]` : ''}`;
 const failureFacts = (failure) => h('dl', { class: 'details' }, [['What', codedMessage(failure)], ['Why', failure.why], ['Fix', failure.fix]].map(([name, detail]) =>
-  h('div', null, h('dt', null, name), h('dd', null, detail))));
+  h('div', null, h('dt', null, name), h('dd', null, withCode(detail)))));
 
 // In place of a view that cannot be shown: what failed, why, and to try again.
 const failedView = (title, failure, again, ...more) => h('div', { key: `failed ${title}`, class: 'empty', role: 'alert' }, drawnFor('WARNING'),
-  h('h2', { class: 'heading' }, title), h('p', { class: 'note' }, `${codedMessage(failure)}. ${failure.why}`), note(failure.fix),
+  h('h2', { class: 'heading' }, title), note(`${codedMessage(failure)}. ${failure.why}`), note(failure.fix),
   line(button('Try again', again, { look: 'primary' }), ...more));

@@ -125,7 +125,8 @@ function oneTask(id = board.key) {
           read.written_by && faint(`Plane says that ${oneLine(read.written_by, 60)} wrote it. That is not proven`)),
         read.steps.length > 0 && taskPart('What happened', h('ol', { class: 'steps happened' }, [...read.steps].reverse().map(taskStep))),
       ],
-      othersPart(task)),
+      // Below what is read, and not in its place before.
+      (isRead || failure) && othersPart(task)),
     isPhone() && taskActs(task),
   ];
 }

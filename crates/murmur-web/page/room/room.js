@@ -76,7 +76,7 @@ function pinLines(isSet) {
   return [
     stateLine('PIN', mark, isSet
       ? menuButton('pin-change', 'Change or remove the PIN', 'Change', changes, null, (purpose) => edit(purpose)(), null, true)
-      : button('Set a PIN', edit('set'), { id: 'pin-set', icon: 'LOCK', look: 'primary', blocked: blocked() || (isTheirs && `Only on ${thisMachine()}: run \`murmur pin set\` there`) })),
+      : button('Set a PIN', edit('set'), { id: 'pin-set', icon: 'LOCK', blocked: blocked() || (isTheirs && `Only on ${thisMachine()}: run \`murmur pin set\` there`) })),
     !isSet && note('Without a PIN, an agent that runs commands could allow its own messages or write as you.'),
     !isSet && isTheirs && note(`Only on ${thisMachine()}: run \`murmur pin set\` there. With the PIN, a lost phone could bring machines into this room in your name.`),
   ];

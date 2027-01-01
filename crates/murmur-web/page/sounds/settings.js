@@ -138,7 +138,17 @@ function soundSettings() {
   if (!sounds.loading && Date.now() - sounds.at > 30000) loadSounds();
   const { state: known, failure } = sounds;
   const title = h('h3', { class: 'heading' }, 'Sounds');
-  if (!known) return block({ key: 'sounds' }, title, failure ? [failureLines(failure), line(button('Try again', loadSounds))] : faint('Asking'));
+  if (!known && failure) return block({ key: 'sounds' }, title, failureLines(failure), line(button('Try again', loadSounds)));
+  return block({ key: 'sounds' }, title, known ? soundLines(known) : ghost('sounds', 'Asking', soundLines(soundsBefore())));
+}
+
+// How it usually is, to keep its room until the answer is there.
+const soundsBefore = () => ({
+  settings: { on: true, chosen: {}, quiet: null, paused_until: 0, not_in_front: false }, silence: null, plays: { machine: thisMachine(), why: 'used' }, chosen: null,
+  machines: machines().filter((machine) => !machine.is_foreign).map(({ name, online, is_this: isThis }) => ({ name, online, is_this: isThis, volume: online ? 60 : null, used: 0 })),
+});
+
+function soundLines(known) {
   const { settings } = known;
   const [glyph, tone, words] = whatPlays(known);
   const pause = menuButton('sound-pause', 'Pause sounds', 'Pause',
@@ -149,7 +159,7 @@ function soundSettings() {
     setSounds({ set: 'not_in_front', on }, on ? 'No sound while you look at murmur' : 'Sounds also while you look at murmur');
     draw();
   };
-  return block({ key: 'sounds' }, title,
+  return [
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');
     })),
@@ -165,7 +175,8 @@ function soundSettings() {
       quietRows(known),
       h('label', { key: 'look', class: 'line permission' }, h('input', { type: 'checkbox', id: 'sound-look', checked: settings.not_in_front, disabled: Boolean(blocked()), onchange: look }),
         word('No sound while I look at murmur', 'medium')),
-    ]);
+    ],
+  ];
 }
 
 Object.assign(CARD_TEXTS, {

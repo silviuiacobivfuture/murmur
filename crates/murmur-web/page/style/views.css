@@ -29,7 +29,7 @@
 .fills:not(.conversations) > .long { margin-right: calc(var(--pad) - 8px); }
 
 /* Lines longer than this are hard to read, so words end there. */
-.message > .text, .entry-text > .text { max-width: 760px; }
+.message > .text, .entry-text > :is(.text, .said-text) { max-width: 760px; }
 .messages { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; padding-bottom: 4px; overflow-anchor: none; mask-image: linear-gradient(transparent, #000 20px); }
 /* Fewer messages than fit start at the top, as in the window. */
 .earlier { flex: none; display: flex; justify-content: center; min-height: 28px; }
@@ -70,9 +70,11 @@ pre {
 .part { min-height: 32px; }
 .part > .heading { flex: none; }
 .member { min-height: 48px; }
+.member-head { margin-bottom: 6px; }
+.member-row { min-height: 52px; padding-top: 4px; padding-bottom: 4px; }
 .theirs { min-height: 32px; }
 .place { gap: 4px; }
-.joining { display: flex; flex: 0 1 auto; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+.joining { margin-right: -8px; padding-right: 8px; display: flex; flex: 0 1 auto; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
 .joining > * { flex: none; }
 .joining + .long { min-height: 116px; }
 .joining > .line { align-items: flex-start; }

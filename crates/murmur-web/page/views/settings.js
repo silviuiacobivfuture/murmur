@@ -4,6 +4,10 @@
 function settingsView() {
   const { status } = state;
   const own = thisMachine();
+  // Its parts come from some files. It is shown once all are there, so that no part moves.
+  const late = [lazy, ownScript, soundScript, sheets];
+  for (const script of late) if (!script.made && !script.loading && !script.failure) loadScript(script);
+  if (late.some((script) => script.loading && !script.made)) return [header('Settings', ''), waitFor('Opening')];
   return [
     header('Settings', ''),
     sections('settings', 'the settings', [

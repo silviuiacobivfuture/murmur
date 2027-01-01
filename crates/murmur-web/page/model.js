@@ -61,6 +61,8 @@ const state = {
   menu: null,
   // What was done last and can be taken back, see `offerUndo`.
   undo: null,
+  // When the status came, by the clock of the machine.
+  seen: 0,
   // The agent or group under dragged files, if any.
   drag: { active: false, target: null },
 };
@@ -72,6 +74,7 @@ function applyStatus(reply) {
   state.isHere = Boolean(reply.here);
   const old = state.status;
   state.status = reply.status;
+  state.seen = reply.now;
   state.guide = reply.guide || null;
   noteRoom(reply.status);
   dropNotes(reply.status);
