@@ -114,6 +114,9 @@ const aside = (n, state) => {
 const reply = said(2, '# Error codes\n```\nlet a = 1;\n```', null, {});
 reply.event = { answer: { from: 'api', text: reply.event.message.text, to: { author: [1], sequence: 1 }, group: null } };
 context.said = [said(1, 'Done?', 'delivered'), reply, said(3, 'Wait', 'received'), said(4, 'Late', 'expired'), said(5, 'Gone', 'expired', { taken_back: true }), aside(6, 'ready'), aside(7, 'expired')];
+context.said[0].event.message.attachments = ['login page.png', 'answers of the server.log'].map((name, index) => ({
+  name, size: 21_000, hash: Array(32).fill(index + 1), media_type: index ? 'text/plain' : 'image/png',
+}));
 const api = context.given.status.machines[0].agents[0];
 Object.assign(api, { status: 'working', activity: 'Bash: cargo test routes' });
 const talk = () => run("applyStatus(given); forgetHistory(); absorb(null, said.toReversed(), 200); sortThreads(); openConversation('api@desk'); state.view = 'Messages'; h('div', null, currentView())").text;
