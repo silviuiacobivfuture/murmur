@@ -7,7 +7,9 @@ const MOVE_NEEDS_YES = ['control.not_allowed', 'proof.paused'];
 
 // Without an agent or a room, the sheet asks for them first.
 function openMove(who = null, room = null) {
-  openOverlay({ kind: 'move', isSheet: true, view: moveView, who, room, failure: null, waiting: false, password: '', needsPassword: false, sent: null });
+  const sheet = { kind: 'move', isSheet: true, view: moveView, who, room, failure: null, waiting: false, password: '', needsPassword: false, sent: null };
+  openOverlay(sheet);
+  findFurther(sheet);
 }
 OVERLAY_FOCUS.move = (sheet) => (sheet.who && sheet.room ? 'move-later' : 'move-0');
 
@@ -15,16 +17,17 @@ OVERLAY_FOCUS.move = (sheet) => (sheet.who && sheet.room ? 'move-later' : 'move-
 function whyNotTo({ machine }, room) {
   if (machine.is_foreign) return `Only ${otherOf(machine)} can move it`;
   if (room.is_shown) return 'It is here now';
+  if (room.isFurther) return machine.is_this ? null : `${machine.name} does not serve this room yet. Log in there and choose it`;
   const { members } = room;
-  return !machine.is_this && members && members.length > 0 && !members.some(({ id }) => hex(id) === hex(machine.id)) ? `${machine.name} is not in this room` : null;
+  return !machine.is_this && members && members.length > 0 && !members.some(({ id }) => hex(id) === hex(machine.id)) ? `${machine.name} does not serve this room yet. Log in there and choose it` : null;
 }
-const onlyRoom = () => (rooms().length < 2 ? 'This machine is in no other room' : null);
+const targetsOf = (sheet) => [...rooms().filter((room) => !room.is_shown), ...(sheet.further || []).filter(({ id }) => !rooms().some((room) => room.id === id))];
 
 function moveView(sheet) {
   const found = sheet.who && agentAt(sheet.who);
   if (sheet.who && !found) return null;
   if (!found) return chooseMoved(sheet);
-  const room = rooms().find(({ id }) => id === sheet.room);
+  const room = [...rooms(), ...(sheet.further || [])].find(({ id }) => id === sheet.room);
   if (found.machine.is_foreign) return notYours(sheet, found);
   return room ? askMove(sheet, found, room) : chooseTarget(sheet, found);
 }
@@ -48,14 +51,15 @@ function chooseMoved(sheet) {
 
 function chooseTarget(sheet, found) {
   const title = titleOf(sheet.who);
-  const others = rooms().filter((room) => !room.is_shown);
+  const others = targetsOf(sheet);
   return [overlayTitle(`Move ${title} to which room?`),
     h('div', { key: 'rooms', class: 'scroll ask-about' }, others.length ? h('div', { class: 'rows' }, others.map((room, index) => {
       const why = whyNotTo(found, room);
       return chosenRow(index, `${room.name}${markOf(room) ? `, ${markOf(room)}` : ''}`, why, setSheet(sheet, { room: room.id }), icon('STACK', 20, markOf(room) ? 'guest' : 'plain'),
-        h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(room.name, 'medium'), markOf(room) && word(markOf(room), 'small guest')), h('span', { class: 'small soft' }, why || onlineOf(room))));
-    })) : note('This machine is in no other room. Make or join one first, under Rooms.')),
-    overlayButtons()];
+        h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(room.name, 'medium'), markOf(room) && word(markOf(room), 'small guest')), h('span', { class: 'small soft' }, why || (room.isFurther ? furtherWords(room) : onlineOf(room)))));
+    })) : sheet.further && note('You have no other room yet.'), !sheet.further && note('Looking for your other rooms'),
+    sheet.missed && note(`Rooms that only your other machines serve are missing here: ${sheet.missed.message}.`)),
+    overlayButtons(button('New room', () => inTheRoom(({ roomEdit }) => roomEdit('create')), { icon: 'PLUS', blocked: blocked() || whyNotManage() }))];
 }
 
 // Its Human decides. When murmur can ask them, that is what this place is for.
@@ -90,8 +94,9 @@ const taskNow = (who) => openTasks().find(({ state: how, worker, reviewer }) => 
 function askMove(sheet, found, room) {
   const { machine } = found;
   const title = titleOf(sheet.who);
-  const why = blocked() || whyNotTo(found, room) || (sheet.waiting && 'Working on it') || (sheet.needsPassword && !sheet.password && 'Enter your murmur password first') || null;
-  const go = () => sendMove(sheet, found, room);
+  const needsPassword = sheet.needsPassword || room.isFurther;
+  const why = blocked() || whyNotTo(found, room) || (sheet.waiting && 'Working on it') || (needsPassword && !sheet.password && 'Enter your murmur password first') || null;
+  const go = () => (room.isFurther ? enterFirst(sheet, room, (entered) => sendMove(sheet, found, entered)) : sendMove(sheet, found, room));
   const isClosed = sheet.failure && MOVE_NEEDS_YES.includes(sheet.failure.code);
   return [
     overlayTitle(`Move ${title} to ${room.name}?`),
@@ -104,9 +109,11 @@ function askMove(sheet, found, room) {
       h('ul', { class: 'move-list' }, whatMoves(sheet.who, found, room).map(([glyph, name, about, isWarning]) => h('li', { key: glyph }, icon(glyph, 18, isWarning ? 'warn' : 'plain'),
         h('div', { class: 'lines' }, h('span', { class: 'medium' }, name), h('span', { class: 'soft' }, about))))),
       note('Its Claude session, its folder and the work in that session stay as they are.'),
-      sheet.needsPassword && checkedField('move-password', 'Murmur password', sheet.password, (value) => { sheet.password = value; }, { type: 'password', autocomplete: 'off', help: `${machine.name} wants it, because only you know it.` })),
+      room.isFurther && note(room.state.waits ? `No machine of ${room.name} is on. ${machine.name} comes in by itself once one is, until ${exact(room.state.waits.until)}. Move the agent after that.`
+        : `${machine.name} does not serve ${room.name} yet. With your password, murmur adds it first.`),
+      needsPassword && checkedField('move-password', 'Murmur password', sheet.password, (value) => { sheet.password = value; }, { type: 'password', autocomplete: 'off', help: `${machine.name} wants it, because only you know it.` })),
     !machine.is_this && h('p', { key: 'on', class: 'line soft' }, icon('LAPTOP'), h('span', null, `This is done on ${machine.name}.`)),
-    h('div', { key: 'answers', class: 'line ends' }, button('Not now', closeOverlay, { id: 'move-later' }), rooms().length > 2 && button('Another room', setSheet(sheet, { room: null })),
+    h('div', { key: 'answers', class: 'line ends' }, button('Not now', closeOverlay, { id: 'move-later' }), targetsOf(sheet).length > 1 && button('Another room', setSheet(sheet, { room: null })),
       button(sheet.failure && !isClosed ? 'Try again' : 'Move', go, { id: 'move-yes', look: 'primary', blocked: why })),
   ];
 }

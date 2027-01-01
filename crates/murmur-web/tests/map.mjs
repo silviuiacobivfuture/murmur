@@ -99,6 +99,51 @@ assert.equal(draw('state.overlay.view(state.overlay)').all(({ tag, text }) => ta
 has(sheet(null, null), 'Which agent moves?', 'Website');
 has(sheet('web@desk', null), 'to which room?', 'shop');
 
+// All rooms of the Human are there, also those that this machine does not serve yet.
+const BARN = 'c'.repeat(32);
+const bytes = Array(16).fill(0xcc);
+const further = (now) => ({ id: bytes, name: 'barn', is_own: true, machines: ['attic'], state: now });
+context.calls = [];
+context.replies = [];
+run('call = async (path, body) => { calls.push([path, body]); const next = replies.shift(); if (next.code) throw next; return next; }; load = async () => { if (given.enters) given.rooms.push(given.enters); }');
+const settle = () => new Promise((done) => setTimeout(done, 5));
+const open = async (who, to, now) => {
+  context.replies = [{ rooms: [further(now), { ...further('open'), id: Array(16).fill(0xdd), name: 'guests', is_own: false }] }];
+  run(`openMove(${JSON.stringify(who)}, ${JSON.stringify(to)})`);
+  const early = draw('state.overlay.view(state.overlay)');
+  await settle();
+  return [early, draw('state.overlay.view(state.overlay)')];
+};
+let [early, view] = await open('web@desk', null, 'open');
+has(early, 'Looking for your other rooms', 'shop');
+has(view, 'barn', 'On attic', 'New room');
+assert.ok(!view.text.includes('guests') && !view.text.includes('in no other room'), view.text);
+[, view] = await open('web@desk', null, 'away');
+has(view, 'On attic, off now');
+[, view] = await open('texts@laptop', null, 'open');
+has(view, 'laptop does not serve this room yet');
+const yes = () => draw('state.overlay.view(state.overlay)').all(({ tag, text }) => tag === 'button' && ['Move', 'Try again'].includes(text))[0];
+const enter = async (answer) => {
+  context.replies = [answer];
+  context.calls = [];
+  run("state.overlay.password = 'correct horse'");
+  yes().onclick();
+  await settle();
+  return draw('state.overlay && state.overlay.view(state.overlay)');
+};
+[, view] = await open('web@desk', BARN, 'away');
+has(view, 'desk does not serve barn yet', 'Murmur password');
+has(await enter({ rooms: [further({ waits: { until: Date.now() + 1000 } })] }), 'No machine of barn is on', 'Move the agent after that');
+assert.deepEqual(plain(context.calls[0]), ['asks/login', { ask: 'enter', rooms: [bytes], password: 'correct horse' }]);
+has(await enter({ code: 'proof.password', message: 'the password is wrong', why: 'it is another one', fix: 'try again' }), 'the password is wrong');
+// Once the machine is in, the agent follows at once.
+run('moved = []; act = async (action) => { moved.push(action); }');
+context.given.enters = room(BARN, 'barn', { machines: 2 });
+await enter({ rooms: [further('here')] });
+assert.deepEqual(plain(run('moved.map(({ path, body }) => [path, body])')), [['asks/arrange', { ask: 'move_agent', agent: 'web', to: BARN }]]);
+context.given.rooms.pop();
+delete context.given.enters;
+
 // What is asked: of this machine at once, of another one through it.
 const asked = (index, name) => plain(run(`moveRequest(given.machines[${index}], '${name}', '${SHOP}')`));
 assert.deepEqual(asked(0, 'web'), { path: 'asks/arrange', body: { ask: 'move_agent', agent: 'web', to: SHOP } });

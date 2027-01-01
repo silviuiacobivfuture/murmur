@@ -11,6 +11,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/map/layout.js"),
     include_str!("../page/map/facts.js"),
     include_str!("../page/map/map.js"),
+    include_str!("../page/map/further.js"),
     include_str!("../page/map/move.js"),
     include_str!("../page/map/drag.js"),
     include_str!("../page/map/start.js"),

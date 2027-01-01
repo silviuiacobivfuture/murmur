@@ -15,7 +15,7 @@ function talkEntries(who) {
     },
     found && {
       name: 'Move to a room', about: 'You see first what changes.', icon: 'STACK', run: () => withScript(mapScript, ({ openMove }) => openMove(who)),
-      blocked: blocked() || theirs(found.machine) || (rooms().length < 2 ? 'This machine is in no other room' : null),
+      blocked: blocked() || theirs(found.machine),
     },
     // For agents that were started with `murmur claude`.
     facts && facts.restartable.includes(found.agent.name) && {

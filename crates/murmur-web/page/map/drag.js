@@ -140,7 +140,7 @@ function drawDock() {
     return some.length > 0 && h('div', { key: kind, class: 'lines' }, h('p', { class: 'medium' }, label), h('div', { class: 'dock-list' }, some.map(dockPlace)));
   };
   show(dock, h('div', { key: 'places', id: 'dock-places' },
-    group('room', `Move ${title} to`), !all.some(({ kind }) => kind === 'room') && note(`${onlyRoom()}. Make one under Rooms, and then you can move agents.`),
+    group('room', `Move ${title} to`), !all.some(({ kind }) => kind === 'room') && note('This machine serves no other room yet. Choose “Move to a room” in the menu of the agent to see all your rooms.'),
     group('project', 'Or give it a project'), h('p', { key: 'help', class: 'small soft' }, held.isTouch ? 'Let go anywhere else to leave it here.' : 'Let go anywhere else, or press Esc, to leave it here.')),
   h('div', { key: 'ghost', id: 'ghost' }, icon('ROBOT', 18, 'own'), word(title, 'medium')));
   placeGhost();
