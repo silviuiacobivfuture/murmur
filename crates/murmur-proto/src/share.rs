@@ -124,6 +124,50 @@ impl GuestAct {
     }
 }
 
+/// From a client, about rooms shared with another person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum ShareAsk {
+    /// What this Human gave and got in the room. `ShareReply::State`.
+    Show,
+    /// Gives access, or changes it. Needs the password of murmur each time.
+    Give {
+        with: Label,
+        level: ShareLevel,
+        /// Only machines of this Human.
+        machines: Vec<Label>,
+        /// From now on. `None` until it is ended.
+        millis: Option<u64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        trusted: Vec<Danger>,
+    },
+    /// Ends it at once. That is always possible.
+    End { with: Label },
+    /// As a guest, on a machine of somebody else. `ShareReply::Answer`.
+    Guest { machine: Label, guest: GuestAsk },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareReply {
+    State {
+        given: Vec<ShareInfo>,
+        got: Vec<ShareInfo>,
+    },
+    Answer(GuestAnswer),
+}
+
+/// A share for display.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShareInfo {
+    /// The other person: who got it, or who gave it.
+    pub human: Option<Label>,
+    pub level: ShareLevel,
+    pub machines: Vec<Label>,
+    pub until: Option<u64>,
+    pub trusted: Vec<Danger>,
+}
+
 /// What a guest's machine asks one of the owner's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

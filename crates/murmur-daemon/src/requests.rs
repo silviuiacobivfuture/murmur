@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, login, main_role, messages, nets, own, phones, preview, route, search,
+    human, invite, join, login, main_role, messages, nets, own, phones, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -385,6 +385,7 @@ pub(crate) async fn handle(
         Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
+        Request::Share(ask) => human::share(hub, ask).await?,
         Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }

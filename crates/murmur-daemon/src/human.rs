@@ -12,6 +12,7 @@
 mod far;
 mod guests;
 mod password;
+mod share;
 mod yes;
 
 use std::sync::Mutex;
@@ -22,6 +23,7 @@ use murmur_proto::{Area, Knows, PinMark, ProofProblem, Secret, SshProblem};
 pub(crate) use self::{
     far::{Unheard, allow_there, answer, ask, forbid_there},
     password::{keep_password, proven, proven_for},
+    share::share,
     yes::{allow, forbid, is_open, is_paused, pin_changed, require},
 };
 use crate::{

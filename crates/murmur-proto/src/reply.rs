@@ -11,9 +11,9 @@ use crate::{
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
     PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
     Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
-    SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList,
-    TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage,
-    room::is_false,
+    ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo,
+    TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
+    WorkPage, room::is_false,
 };
 
 mod activity;
@@ -170,6 +170,8 @@ pub enum Reply {
     /// Answers `Login`.
     Login(LoginReply),
     Sounds(SoundReply),
+    /// Answers `Share`.
+    Share(ShareReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

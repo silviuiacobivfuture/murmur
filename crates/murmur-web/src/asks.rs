@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, SoundAsk, SshAsk, StartAsk, SubagentAsk,
-    TaskAsk, UpdateAsk,
+    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk,
+    SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -113,6 +113,7 @@ pub(crate) async fn handle(
         "start" => read::<StartAsk>(body, Request::Start),
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
+        "share" => read::<ShareAsk>(body, Request::Share),
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
         "login" => read::<LoginAsk>(body, Request::Login),
@@ -178,6 +179,7 @@ pub(crate) async fn handle(
         | Reply::Login(_)
         | Reply::Router { .. }
         | Reply::Sounds(_)
+        | Reply::Share(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Past(_)) => json(&reply),

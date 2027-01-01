@@ -77,6 +77,7 @@ mod setup;
 mod groups;
 mod guide;
 #[cfg(unix)]
+mod share;
 mod sounds;
 #[cfg(unix)]
 mod ssh;

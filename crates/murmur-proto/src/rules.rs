@@ -7,7 +7,7 @@ mod machines;
 
 use crate::{
     ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request,
-    RoomAsk, RouteAsk, Sender, SoundAsk, StartAsk, TaskAsk,
+    RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -194,6 +194,7 @@ impl Request {
             Self::Local(ask) => ask.rule(),
             Self::Login(ask) => ask.rule(),
             Self::Sounds(ask) => ask.rule(),
+            Self::Share(ask) => ask.rule(),
         }
     }
 }
@@ -313,6 +314,19 @@ impl ContextAsk {
             | Self::Subagents { .. }
             // It costs something, and can read a folder.
             | Self::Help(_) => LOGIN,
+        }
+    }
+}
+
+impl ShareAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // It says no more than who works here, which agents know too.
+            Self::Show => OPEN,
+            Self::Give { .. } => rule(Needs::Password),
+            // Like a no, which is always possible.
+            Self::End { .. } => OPEN,
+            Self::Guest { .. } => LOGIN.refused(),
         }
     }
 }
