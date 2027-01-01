@@ -47,7 +47,7 @@ pub fn steering(shots: &Shots) {
 pub fn all(shots: &Shots) {
     let views = [
         ("Agents", "agents"),
-        ("Messages", "messages"),
+        ("Chats", "messages"),
         ("Clipboard", "clipboard"),
         ("Transfers", "transfers"),
         ("Home", "home"),

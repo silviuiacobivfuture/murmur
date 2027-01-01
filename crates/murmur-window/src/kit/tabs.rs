@@ -24,7 +24,7 @@ pub fn tabs(
         && let Some(index) = of(part)
     {
         read.now = index;
-        ui.data_mut(|data| data.insert_temp(reached(), part));
+        ui.data_mut(|data| data.insert_temp(reached(), (part, FRAMES)));
     }
     let place = ui.available_rect_before_wrap();
     if theme::is_narrow(ui.ctx()) {
@@ -73,14 +73,24 @@ fn reached() -> Id {
     Id::unique("reached part")
 }
 
+/// Rows know their height only after they were drawn once, so the view follows the part
+/// for this many frames.
+const FRAMES: u8 = 4;
+
 fn take_reached(ctx: &Context, part: &str) -> bool {
-    ctx.data_mut(|data| {
-        let is_here = data.get_temp::<&'static str>(reached()) == Some(part);
-        if is_here {
-            data.remove_temp::<&'static str>(reached());
+    let known: Option<(&'static str, u8)> = ctx.data(|data| data.get_temp(reached()));
+    let Some((name, left)) = known.filter(|(name, _)| *name == part) else {
+        return false;
+    };
+    ctx.data_mut(|data| match left {
+        1 => data.remove_temp::<(&'static str, u8)>(reached()).is_some(),
+        _ => {
+            data.insert_temp(reached(), (name, left - 1));
+            true
         }
-        is_here
-    })
+    });
+    ctx.request_repaint();
+    true
 }
 
 /// A part of a tab: its title, what it is for, and the rest.

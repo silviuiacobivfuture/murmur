@@ -3,7 +3,7 @@
 
 mod places;
 
-use eframe::egui::{Align, Id, Key, Layout, Modifiers, Ui};
+use eframe::egui::{Align, Context, Id, Key, Layout, Ui, vec2};
 use murmur_proto::{ContextOf, Status};
 
 use self::places::{TABS, find, tab_of};
@@ -27,16 +27,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     };
     let is_narrow = theme::is_narrow(ui.ctx());
-    super::header(app, ui, "Settings", "", |_, ui| {
+    super::header(app, ui, "Settings", "", |app, ui| {
         if !is_narrow {
-            ui.scope(|ui| {
-                ui.set_max_width(SEARCH);
-                search(ui);
-            });
+            let size = vec2(SEARCH, ui.available_height());
+            let from_left = Layout::left_to_right(Align::Center);
+            ui.allocate_ui_with_layout(size, from_left, |ui| search(app, ui));
         }
     });
     if is_narrow {
-        search(ui);
+        search(app, ui);
         ui.add_space(8.0);
     }
     let wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
@@ -61,15 +60,23 @@ fn typed() -> Id {
 }
 
 /// The field that finds a setting by its name.
-fn search(ui: &mut Ui) {
+pub fn field() -> Id {
+    Id::unique(("field", "setting"))
+}
+
+/// Takes out what was typed there. Returns whether there was something.
+pub fn clear(ctx: &Context) -> bool {
+    let typed: Option<String> = ctx.data_mut(|data| data.remove_temp(typed()));
+    typed.is_some_and(|typed| !typed.is_empty())
+}
+
+fn search(app: &mut App, ui: &mut Ui) {
     let mut wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
-    let field = Field::new("setting", "Find a setting").icon(icons::MAGNIFYING_GLASS);
-    let response = field.show(ui, &mut wanted);
-    let leaves =
-        |ui: &mut Ui| ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
-    if !wanted.is_empty() && response.has_focus() && leaves(ui) {
-        wanted.clear();
-    }
+    let icon = icons::MAGNIFYING_GLASS;
+    let response = Field::new("setting", "Find a setting")
+        .icon(icon)
+        .show(ui, &mut wanted);
+    app.asked.searches(ui, &response, wanted.chars().count());
     ui.data_mut(|data| data.insert_temp(typed(), wanted));
 }
 

@@ -174,7 +174,7 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
 fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     let request = cards::takeover(Role::Main);
     let id = request.id;
-    let mut stage = stage(cards::moving(vec![request]), Key::Num2);
+    let mut stage = stage(cards::moving(vec![request]), Key::Num4);
     stage.click_on("Make laptop the main machine? Look at it");
     shows(
         &stage,
@@ -266,7 +266,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
 fn what_waits_is_above_every_other_view() {
     let mut state = cards::away(false, None);
     cards::replace(&mut state.status);
-    let mut stage = stage(state, Key::Num4);
+    let mut stage = stage(state, Key::Num2);
     shows(
         &stage,
         // The other is that desk stands in for build-box.

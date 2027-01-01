@@ -10,7 +10,7 @@ const SEEN_BY_OTHERS = [
   'Messages and files between their agents and yours. These wait for your approval, unless you chose otherwise for an agent.',
 ];
 const PRIVATE = [
-  'What you copy and paste, and conversations that they take no part in.',
+  'What you copy and paste, and chats that they take no part in.',
   'Your other rooms, your PIN and your murmur password.',
   'Approvals, settings, restarts and updates of your own machines and agents. Only you decide about those.',
 ];

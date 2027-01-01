@@ -14,7 +14,7 @@ use support::{
 
 const SIZES: [(f32, f32); 2] = [(1120.0, 740.0), (360.0, 740.0)];
 
-/// The conversation with an agent, and the keys are in the field.
+/// The chat with an agent, and the keys are in the field.
 fn writing(size: (f32, f32)) -> Stage {
     let mut stage = Stage::new(Some(chat::chat()), size);
     stage.ctrl(Key::N);

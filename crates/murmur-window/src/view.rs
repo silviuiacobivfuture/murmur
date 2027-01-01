@@ -44,32 +44,38 @@ impl View {
     /// All that can be opened by themselves.
     pub const ALL: [Self; 9] = [
         Self::Home,
-        Self::Agents,
-        Self::Tasks,
         Self::Messages,
+        Self::Tasks,
+        Self::Agents,
         Self::Rooms,
         Self::Machines,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
     ];
-    /// Those in the navigation at the side. The numbers open them in this order.
+    /// Those in the navigation at the side. The numbers open them in this order: what the
+    /// Human does each day, where agents are, and the tools.
     pub const TABS: [Self; 8] = [
         Self::Home,
-        Self::Agents,
-        Self::Tasks,
         Self::Messages,
+        Self::Tasks,
+        Self::Agents,
         Self::Rooms,
         Self::Machines,
         Self::Clipboard,
         Self::Settings,
     ];
+    /// Whether a group of them begins here.
+    pub fn begins(self) -> bool {
+        matches!(self, Self::Rooms | Self::Clipboard)
+    }
+
     /// Those at the bottom of a narrow window.
     pub const BELOW: [Self; 5] = [
         Self::Home,
-        Self::Agents,
         Self::Messages,
         Self::Tasks,
+        Self::Agents,
         Self::More,
     ];
 
@@ -77,7 +83,7 @@ impl View {
         match self {
             Self::Home => "Home",
             Self::Agents => "Agents",
-            Self::Messages => "Messages",
+            Self::Messages => "Chats",
             Self::Clipboard => "Clipboard",
             Self::Transfers => "Transfers",
             Self::Settings => "Settings",
@@ -100,7 +106,7 @@ impl View {
         match self {
             Self::Home => "approvals",
             Self::Agents => "overview",
-            Self::Messages => "conversations",
+            Self::Messages => "messages conversations",
             _ => "",
         }
     }

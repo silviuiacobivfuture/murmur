@@ -275,7 +275,7 @@ pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
     let (from, group, text, reply_to) = match &item.event {
         Event::Answer(answer) => (&answer.from, &answer.group, &answer.text, Some(answer.to)),
         Event::Question(question) => (&question.from, &None, &question.text, None),
-        // It belongs to the conversation with its agent.
+        // It belongs to the chat with its agent.
         Event::ToSubagent { message, .. } => {
             return Arc::new(Item {
                 event: Event::Message(message.clone()),

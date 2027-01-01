@@ -39,7 +39,7 @@ fn processor_millis() -> u64 {
 #[test]
 fn an_idle_window_neither_draws_nor_asks_the_daemon() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 740.0));
-    stage.ctrl(eframe::egui::Key::Num2);
+    stage.ctrl(eframe::egui::Key::Num4);
     let wake = Arc::new(Mutex::new(Some(Instant::now())));
     let shared = wake.clone();
     stage.window.ctx.set_request_repaint_callback(move |info| {

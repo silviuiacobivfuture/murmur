@@ -10,7 +10,7 @@ const partsOfPress = (press) => press.split(/\+(?!$)/).map(labelOfKey);
 const worksNow = ([, pressed, , when]) => (!when || Boolean(when())) && (prefs.letters || pressed.split(' ').some((press) => press.length > 1 || press === '?'));
 
 function helpView() {
-  const groups = [[HERE, `Here, in ${state.view}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
+  const groups = [[HERE, `Here, in ${nameOfView(state.view)}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
   return [
     overlayTitle('Help'),
     h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, h('div', null, latePart(seekScript, 'guide'), groups.map(([group, title]) => h('section', { key: group },

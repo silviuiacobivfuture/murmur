@@ -98,7 +98,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             if icon_button_if(ui, icons::ARROW_UP, before, blocked).clicked() {
                 step = -1;
             }
-            let field = Field::new("find here", "Search in this conversation");
+            let field = Field::new("find here", "Search in this chat");
             let field = field.icon(icons::MAGNIFYING_GLASS).show(ui, &mut find);
             if std::mem::take(&mut app.talk.find_focus) {
                 field.request_focus();

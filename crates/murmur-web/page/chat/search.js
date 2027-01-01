@@ -43,7 +43,7 @@ function findBar(who) {
     event.preventDefault();
     event.stopPropagation();
   } },
-  h('div', { class: 'line' }, field('find-here', 'Search in this conversation', talk.find, (value) => { Object.assign(talk, { find: value, found: null }); }, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'search' }),
+  h('div', { class: 'line' }, field('find-here', 'Search in this chat', talk.find, (value) => { Object.assign(talk, { find: value, found: null }); }, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'search' }),
     iconButton('ARROW_UP', 'The one before (Enter)', () => stepFind(-1), { blocked: all.length ? null : said }),
     iconButton('ARROW_DOWN', 'The next one (Shift+Enter)', () => stepFind(1), { blocked: all.length ? null : said }),
     iconButton('X', 'Close the search', closeFind)),

@@ -129,7 +129,7 @@ fn lines(app: &App) -> Vec<Line> {
 }
 
 fn list(app: &mut App, ui: &mut Ui, split: bool) {
-    super::header(app, ui, "Messages", "", |app, ui| {
+    super::header(app, ui, "Chats", "", |app, ui| {
         // Beside the messages there is no room for the word.
         let icon_only = split || theme::is_small(ui);
         super::overview::new_message(app, ui, icon_only);
@@ -355,7 +355,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     app.open_agent(agent.clone());
                 }
             }
-            let find = Button::new("Search in this conversation").icon(icons::MAGNIFYING_GLASS);
+            let find = Button::new("Search in this chat").icon(icons::MAGNIFYING_GLASS);
             if ui.add(find.tip("Search here (F)").icon_only()).clicked() {
                 find_here::open(app);
             }

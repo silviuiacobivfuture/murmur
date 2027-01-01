@@ -268,22 +268,22 @@ fn what_was_removed_comes_back() {
         let mut stage = Stage::new(size);
         let remove = |stage: &mut Stage| {
             stage.button("More for @shop");
-            stage.press(Role::MenuItem, "Remove conversation");
+            stage.press(Role::MenuItem, "Remove chat");
         };
         remove(&mut stage);
         assert_eq!(stage.focused(), "Undo");
         stage.enter();
         assert_eq!(stage.said(), "removed,undone");
-        assert!(!stage.shows("Conversation with @shop removed"));
+        assert!(!stage.shows("Chat with @shop removed"));
         remove(&mut stage);
         stage.key(Modifiers::NONE, Key::Escape);
-        assert!(!stage.shows("Conversation with @shop removed"));
+        assert!(!stage.shows("Chat with @shop removed"));
         remove(&mut stage);
         // It goes by itself. A frame of the harness is a quarter of a second.
         for _ in 0..80 {
             stage.0.step();
         }
-        assert!(!stage.shows("Conversation with @shop removed"));
+        assert!(!stage.shows("Chat with @shop removed"));
         assert_eq!(stage.said(), "removed,removed");
     }
 }

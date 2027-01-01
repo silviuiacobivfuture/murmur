@@ -246,6 +246,8 @@ Asked on 2026-12-26.
 | 210 | Clear messages about the temperature | Done | Asked for on 2027-01-01. In 0.7.1. The notice says which part is hot, how hot it is, its limit and what to do. All cores of a processor give one message |
 | 211 | A switch for each type of notification | Done | Asked for on 2027-01-01. In 0.7.1. 24 types in 7 groups. Each type has its own pop-up switch and its own sound, in the window, on the page and in the terminal |
 | 212 | Settings with tabs, in a clear order, where things are easy to find | Done | Asked for on 2027-01-01. In 0.7.1. Six tabs and a search, the same in the window and on the page |
+| 213 | "Chats" instead of "Messages", and a logical order of the menu | Done | Asked for on 2027-01-01. In 0.7.1. Home, Chats, Tasks, Agents; then Rooms, Machines; then Clipboard, Settings. Ctrl+1 to Ctrl+8 follow |
+| 214 | Full access to a room for another person | Agreed | Asked for on 2027-01-01. For 0.8.0, with the work on other people. One person in one room acts on all its agents as if they were their own: write, allow, answer, start, stop, rename, move in the room, roles, texts, tasks. Not: other rooms, password, PIN, clipboard, settings of machines, SSH, terminals, new invitations. Off at first, needs the password, can end by itself, can be taken back at once. The history names who did it |
 
 ## Waiting for a look on real machines
 

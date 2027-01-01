@@ -45,9 +45,9 @@ globalThis.gallery = (() => {
 
   const actions = () => actionMenu('shop-menu', 'More for shop', [
     { name: 'Rename', about: 'Messages and tasks stay with it', icon: 'PENCIL_SIMPLE', run: () => noted('rename') },
-    { name: 'Remove conversation', about: 'Messages stay until their time to be kept is over', icon: 'TRASH', run: () => {
+    { name: 'Remove chat', about: 'Messages stay until their time to be kept is over', icon: 'TRASH', run: () => {
       noted('removed');
-      offerUndo('Conversation with @shop removed', () => noted('undone'), 'shop-menu');
+      offerUndo('Chat with @shop removed', () => noted('undone'), 'shop-menu');
     } },
     { name: 'Leave the room', about: '', icon: 'SIGN_IN', blocked: 'Only possible at desk', run: () => noted('never') },
   ]);

@@ -297,10 +297,10 @@ fn a_text_is_put_back_at_once() {
 #[test]
 fn a_conversation_comes_back_with_undo() {
     let mut stage = managing(None);
-    stage.view("Messages");
+    stage.view("Chats");
     stage.reach("More for ");
-    stage.click_on("Remove conversation");
-    stage.wait_for("Removed the conversation with");
+    stage.click_on("Remove chat");
+    stage.wait_for("Removed the chat with");
     stage.reach("Undo");
     let undone = stage.seen().into_iter().filter_map(|one| match one {
         Request::Arrange(ArrangeAsk::RemoveConversation { undo, .. }) => Some(undo),

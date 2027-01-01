@@ -124,7 +124,7 @@ function conversationList() {
   const isAmongRemoved = missing && missing.name && all.length > listed.length;
   return [
     // Beside the messages there is no room for the word.
-    header('Messages', '', newMessage(isSplit() || isNarrow())),
+    header('Chats', '', newMessage(isSplit() || isNarrow())),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && !isAmongRemoved && explainMissing(missing),
@@ -191,7 +191,7 @@ function conversation(who, alone) {
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
       isPhone() ? h('span', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title), h('span', { class: 'line talk-state' }, conversationAbout(who), placeOfName(who) && placeMark(placeOfName(who))))
         : [agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }), conversationAbout(who)],
-      iconButton('MAGNIFYING_GLASS', 'Search in this conversation', () => withScript(chat, ({ openFind }) => openFind()), { tip: 'Search here (F)' }),
+      iconButton('MAGNIFYING_GLASS', 'Search in this chat', () => withScript(chat, ({ openFind }) => openFind()), { tip: 'Search here (F)' }),
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     // A phone has room for the messages only. The page of the agent tells the rest.
     !isPhone() && whereIs(who, alone),

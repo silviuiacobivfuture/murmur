@@ -110,8 +110,6 @@ settings | What murmur tells you
 settings | On all your machines. What you turn off here stays in murmur.
 settings | A machine is too hot
 settings | A machine has little memory left
-settings | All off
-settings | All on
 settings | An agent needs you
 settings | Another person needs you
 settings | Something went wrong
@@ -147,7 +145,7 @@ talk | To its subagent Explore
 talk | Waits for its next tool use
 talk | It ended before this arrived
 talk | Send through
-talk | Search in this conversation
+talk | Search in this chat
 talk | Works: Bash: cargo test routes
 stopped | Stopped: limit reached
 stopped | write to it to go on

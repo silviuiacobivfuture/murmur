@@ -365,11 +365,11 @@ I want to send a message again that did not arrive, so that I do not write it tw
 
 - Screen: press "Send again" below the message.
 
-### Search in a conversation
+### Search in a chat
 
 I want to find what an agent wrote, so that I do not read all of it.
 
-- Screen: open the conversation and press `f`, or the magnifying glass.
+- Screen: open the chat and press `f`, or the magnifying glass.
 
 ### Search in everything
 

@@ -193,7 +193,7 @@ fn letters_can_be_turned_off() {
     std::fs::write(prefs, r#"{"letters":false}"#).unwrap();
     stage.reopen();
     steady(&mut stage);
-    for key in [Key::A, Key::D, Key::J, Key::Num2, Key::N] {
+    for key in [Key::A, Key::D, Key::J, Key::Num4, Key::N] {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
@@ -211,11 +211,11 @@ fn the_list_of_keys_is_about_the_place() {
     let mut stage = listed(data::busy());
     stage.key(Key::F1);
     shows(&stage, &["Here, in Home", "Allow the marked message"]);
-    hides(&stage, &["Next conversation"]);
+    hides(&stage, &["Next chat"]);
     stage.key(Key::Escape);
-    stage.key(Key::Num4);
+    stage.key(Key::Num2);
     stage.key(Key::F1);
-    shows(&stage, &["Here, in Messages", "Next conversation"]);
+    shows(&stage, &["Here, in Chats", "Next chat"]);
     hides(&stage, &["Allow the marked message"]);
 }
 

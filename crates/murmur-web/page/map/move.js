@@ -77,7 +77,7 @@ function whatMoves(who, { machine, agent }, room) {
     isLead(who) && ['CROWN', 'Lead', `${from} has no lead until you choose a new one.`, true],
     task && ['CHECK_SQUARE', `Task ${task.key}`, task.state === 'review' ? 'It waits for another reviewer.' : 'It goes back to To do. Another agent can take it.', true],
     open > 0 && ['PAPER_PLANE_RIGHT', plural(open, 'open message', 'open messages'), 'What did not reach it yet ends here.', true],
-    ['CHAT_TEXT', 'Conversations', `They stay in ${from}, where you can read them.`],
+    ['CHAT_TEXT', 'Chats', `They stay in ${from}, where you can read them.`],
     (project || roles.length > 0) && ['WRENCH', [project && `Project ${project}`, roles.length > 0 && `${project ? 'role' : 'Role'} ${roles.join(', ')}`].filter(Boolean).join(', '), `They end here. In ${room.name} you choose them again.`],
     ['FILE', 'Context text', `Its own text stays here. The texts of ${room.name} count there.`],
     ['SHIELD_CHECK', 'Who can reach it', owner ? `${owner} and the agents in ${room.name}. They see its name and what it works on.`

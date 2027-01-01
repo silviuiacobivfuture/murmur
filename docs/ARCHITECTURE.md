@@ -2010,9 +2010,9 @@ Each machine has its own setting, in Settings or with
 
 ## Window
 
-- Eight views: Home, Agents, Tasks, Messages, Rooms, Machines, Clipboard with the transfers, and
-  Settings. Below 900 points the list at the left becomes a bar at the bottom with Home, Agents,
-  Messages, Tasks and More. A control is in one place only.
+- Eight views: Home, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
+  Settings. Below 900 points the list at the left becomes a bar at the bottom with Home, Chats,
+  Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
   that is wrong or waits, and says how many there are. Nothing else may add a banner.
 - `actions.rs` (`actions.js`) is the one list of actions. The search with Ctrl+K and the list of
