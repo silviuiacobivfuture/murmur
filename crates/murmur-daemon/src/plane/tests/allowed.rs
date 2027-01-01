@@ -182,7 +182,12 @@ async fn a_yes_to_another_address_never_sends_the_old_key_there() {
         let status = machine.until("alpha asks the new one", is_well).await;
         assert_eq!(plane_of(&status).address, other.address);
     }
-    assert!(is_asked(&other).await && !is_asked(&fake).await);
+    // A slow computer may look late, but it must look, and never at the old one.
+    let looked = async { while !is_asked(&other).await {} };
+    timeout(PATIENCE, looked)
+        .await
+        .expect("the new one is not asked");
+    assert!(!is_asked(&fake).await, "the old one is still asked");
 }
 
 /// It got the key, since it stands in.

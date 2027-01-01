@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the local quality gate. CI runs this same script, one step per job.
 # Usage: check.sh [lines] [fmt] [clippy] [test]. Without arguments, all of them.
-# test_screens and test_rest are the two halves of test.
+# test_screens and test_rest are the two halves of test. test_screens_1 and test_screens_2
+# are the two halves of test_screens.
 # The steps are called by name at the end, which shellcheck cannot see.
 # shellcheck disable=SC2317,SC2329
 set -euo pipefail
@@ -41,14 +42,23 @@ check_test() {
 # The two halves of `test`, for computers that are slow. A new crate is in the second one.
 screens=(murmur murmur-desktop murmur-web murmur-window)
 check_test_screens() { check_test "${screens[@]/#/--package=}"; }
+# By the first letter of the file, so that a new one is in one of them. Each goes on after
+# a failure, so that all of them are shown.
+check_test_screens_1() {
+  local failed=0
+  check_test --package=murmur --package=murmur-desktop --package=murmur-web || failed=1
+  check_test --package=murmur-window --lib --test '[!n-z]*' || failed=1
+  return "$failed"
+}
+check_test_screens_2() { check_test --package=murmur-window --test '[n-z]*'; }
 check_test_rest() { check_test --workspace "${screens[@]/#/--exclude=}"; }
 
 steps=("$@")
 (( $# > 0 )) || steps=(lines fmt clippy test)
 for step in "${steps[@]}"; do
   case "$step" in
-    lines | fmt | clippy | test | test_screens | test_rest) ;;
-    *) echo "error: unknown step '$step'; use lines, fmt, clippy, test, test_screens or test_rest" >&2; exit 2 ;;
+    lines | fmt | clippy | test | test_screens | test_screens_1 | test_screens_2 | test_rest) ;;
+    *) echo "error: unknown step '$step'; use lines, fmt, clippy, test, test_screens, test_screens_1, test_screens_2 or test_rest" >&2; exit 2 ;;
   esac
 done
 

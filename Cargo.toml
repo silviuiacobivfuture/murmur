@@ -15,7 +15,6 @@ murmur-core = { path = "crates/murmur-core" }
 murmur-client = { path = "crates/murmur-client" }
 murmur-daemon = { path = "crates/murmur-daemon" }
 murmur-engine = { path = "crates/murmur-engine" }
-murmur-log = { path = "crates/murmur-log" }
 murmur-machine = { path = "crates/murmur-machine" }
 murmur-net = { path = "crates/murmur-net" }
 murmur-proto = { path = "crates/murmur-proto" }

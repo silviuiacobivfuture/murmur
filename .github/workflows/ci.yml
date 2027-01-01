@@ -81,8 +81,9 @@ jobs:
         include:
           - { name: Linux x86_64, os: ubuntu-24.04, part: test }
           - { name: Linux arm64, os: ubuntu-24.04-arm, part: test }
-          # These are slower, so each half has a computer of its own.
-          - { name: macOS screens, os: macos-15, part: test_screens }
+          # These are slower, so each part has a computer of its own.
+          - { name: macOS screens 1, os: macos-15, part: test_screens_1 }
+          - { name: macOS screens 2, os: macos-15, part: test_screens_2 }
           - { name: macOS rest, os: macos-15, part: test_rest }
           - { name: Windows screens, os: windows-2025, part: test_screens }
           - { name: Windows rest, os: windows-2025, part: test_rest }
