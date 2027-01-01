@@ -5,8 +5,8 @@
 .spoken { flex: none; display: flex; flex-direction: column; gap: 2px; max-width: 100%; padding: 6px 0 8px; border-radius: var(--r1); }
 .spoken > .message-title { min-height: 24px; }
 .spoken.mine { align-self: flex-end; align-items: flex-end; max-width: 84%; }
-.bubble { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-width: min(760px, 100%); }
-.mine > .bubble { padding: 9px 14px; border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--page)); }
+.bubble { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-width: min(760px, 100%); padding: 9px 14px; border-radius: 6px 18px 18px 6px; }
+.mine > .bubble { padding: 9px 14px; border-radius: 18px 6px 6px 18px; }
 .found-one > .bubble { background: color-mix(in srgb, var(--accent) 14%, var(--page)); border-radius: var(--r1); padding: 8px 12px; }
 .mine.found-one > .bubble { background: color-mix(in srgb, var(--accent) 34%, var(--page)); }
 
@@ -30,7 +30,8 @@ hr { width: 100%; height: 1px; border: 0; background: var(--edge); }
 .said-text strong { font-weight: 640; }
 .said-text code, .listing pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
 .said-text code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow-wrap: anywhere; }
-.said-text a, .mention { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.said-text a, .mention:not(.who-name) { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mention > .icon { margin-right: 2px; vertical-align: -2px; }
 .mention { display: inline; padding: 0; font: inherit; text-decoration: none; font-weight: 560; cursor: pointer; }
 mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .sideways { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
@@ -84,3 +85,7 @@ button.given-open:hover .medium { text-decoration: underline; text-underline-off
 @media (pointer: coarse) {
   .quote { min-height: 44px; margin: -10px 0; }
 }
+
+/* In place of the field, where nothing can be written. */
+.gone-block { flex: none; display: flex; flex-direction: column; gap: var(--s1); margin: 0 var(--pad) 16px 0; padding: 12px 14px; border-radius: var(--r2); background: var(--card); overflow-wrap: anywhere; }
+.gone-block .wraps { margin-top: var(--s2); }

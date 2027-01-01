@@ -55,7 +55,8 @@ function named(text, find) {
     const key = name.replace('#', '');
     const open = name.includes('@') ? agentAt(name) && (() => openAgent(name)) : openTasks().some((task) => task.key === key) && (() => openTask(key));
     if (!open) continue;
-    parts.push(findIn(text.slice(from, index), find), h('button', { type: 'button', class: 'mention', onclick: open }, findIn(name, find)));
+    const look = name.includes('@') && lookOf(name);
+    parts.push(findIn(text.slice(from, index), find), h('button', { type: 'button', class: `mention ${look ? `${look.paint} who-name` : ''}`, onclick: open }, look && whoIcon(look, 14), findIn(name, find)));
     from = index + name.length;
   }
   return [...parts, findIn(text.slice(from), find)];

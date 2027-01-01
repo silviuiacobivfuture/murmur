@@ -7,7 +7,7 @@ function topThings() {
   if (state.connection === 'offline' && state.status) {
     things.push(awayLine() || ['PLUGS', 'bad', `Not connected. You see how it was ${when(state.seen)}`, () => openOverlay(problemSheet('offline')), 'Why']);
   }
-  for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it']);
+  for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it', problem.isPlain && problem.fix]);
   const isElsewhere = state.view !== 'Home' && !layout.isOpen;
   if (isElsewhere || layout.isOpen) for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Look at it']);
   // The other layout has a line of its own for each that belongs to no agent.
@@ -30,11 +30,11 @@ const iconOfWaiting = ({ what: { kind, item } }) => {
 function topLine() {
   const [first, ...more] = topThings();
   if (!first) return null;
-  const [glyph, tone, text, open, label] = first;
+  const [glyph, tone, text, open, label, fix = null] = first;
   const count = more.length + 1 + (inbox.more ? '+' : '');
   return h('button', {
-    key: 'top line', type: 'button', class: 'topline', 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${label}${more.length ? `. ${count} in all` : ''}`, onclick: open,
-  }, icon(glyph, 18, tone), word(text, 'medium grow'),
+    key: 'top line', type: 'button', class: `topline ${fix ? 'whole' : ''}`, 'data-tip': text, 'aria-label': `${text}${text.endsWith('?') ? '' : '.'} ${fix ? `${sentence(unmarked(fix))}. ` : ''}${label}${more.length ? `. ${count} in all` : ''}`, onclick: open,
+  }, icon(glyph, 18, tone), fix ? h('span', { class: 'lines grow' }, h('span', { class: 'medium' }, text), h('span', { class: 'small soft' }, withCode(sentence(fix)))) : word(text, 'medium grow'),
   more.length > 0 && h('span', { class: `count ${tone === 'bad' ? 'bad' : 'urgent'}` }, count), h('span', { class: 'accent medium' }, label));
 }
 

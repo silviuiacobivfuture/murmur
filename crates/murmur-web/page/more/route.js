@@ -151,7 +151,7 @@ function placeRow(edit, draft, place, index) {
     edit.chosen = index;
     draw();
   }, name: `Send to ${at(to)}, ${about}`, 'aria-disabled': draft.sending ? 'true' : null }, () => sendTo(edit, place),
-    icon(leads ? 'CROWN' : 'ROBOT', 18, 'agent'), h('span', { class: 'lines grow' }, word(at(to), 'medium'), faint(about)));
+    icon(leads ? 'CROWN' : 'ROBOT', 18, leads ? 'lead' : 'agent'), h('span', { class: 'lines grow' }, word(at(to), 'medium'), faint(about)));
 }
 
 // What was written becomes the draft for whom the Human chose.

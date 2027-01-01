@@ -71,6 +71,12 @@ function when(millis) {
     : `${day} ${date.getFullYear()}`;
 }
 
+// Since when something is so: the time of today, or else the day.
+function sinceWhen(millis) {
+  const [date, today] = [new Date(millis), new Date(now())];
+  return date.toDateString() === today.toDateString() ? `${two(date.getHours())}:${two(date.getMinutes())}` : `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
 // The exact local date and time, for tooltips.
 function exact(millis) {
   const date = new Date(millis);

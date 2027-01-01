@@ -117,24 +117,24 @@ const openPermit = (machine, part = null, then = null) => withScript(machinesScr
 const openText = (of, tab) => withScript(contextScript, ({ openContext }) => openContext(of, tab));
 // Everything that shows an agent takes files for it, and the agent itself can be taken
 // there too: dragged into another room, or with a menu.
-const agentUnder = (event) => {
-  const from = state.phase === 'ready' && !layout.isOpen && event.target.closest && event.target.closest('[data-drop]');
-  return from && !isGroup(from.getAttribute('data-drop')) ? from : null;
-};
+const whoUnder = (event) => (state.phase === 'ready' && !layout.isOpen && event.target.closest && event.target.closest('[data-drop]')) || null;
 document.addEventListener('pointerdown', (event) => {
-  const from = agentUnder(event);
-  if (!from) return;
+  const from = whoUnder(event);
+  if (!from || !agentAt(from.getAttribute('data-drop'))) return;
   if (mapScript.made) mapScript.made.pressAgent(event, from);
   else loadScript(mapScript);
 });
 document.addEventListener('contextmenu', (event) => {
-  const from = agentUnder(event);
+  const from = whoUnder(event);
   if (!from) return;
   event.preventDefault();
-  const place = { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY };
-  // A long press has its own way there.
-  if (event.pointerType !== 'touch') withScript(mapScript, ({ agentMenu }) => agentMenu(from.getAttribute('data-drop'), place));
+  const who = from.getAttribute('data-drop');
+  // A long press lifts an agent, and has its own way there.
+  if (event.pointerType === 'touch' && agentAt(who)) return;
+  // A key names no pointer, so the menu opens at what has the focus.
+  openTalkMenu(who, { from, at: event.pointerType === '' ? from.getBoundingClientRect() : pointAt(event) });
 });
+const pointAt = ({ clientX: x, clientY: y }) => ({ left: x, right: x, top: y, bottom: y });
 // Moves the agent that has the focus or is open, or asks for one.
 function moveAgent() {
   const near = document.activeElement.closest('[data-drop]');
@@ -243,7 +243,7 @@ const uploadLine = () => uploadText() && line(icon('ARROWS_DOWN_UP', 18, 'accent
 // What came of the last thing that the Human did, for a moment.
 function statusLine() {
   const { done } = notices;
-  if (done && now() - done.at < SHOWN_DONE) return [icon('CHECK', 18, 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
+  if (done && now() - done.at < SHOWN_DONE) return [icon(done.isNo ? 'PROHIBIT' : 'CHECK', 18, done.isNo ? 'warn' : 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
   return pending.size > 0 && h('p', { key: 'busy', class: 'line soft awaited' }, icon('HOURGLASS', 18), 'Working on it');
 }
 

@@ -11,6 +11,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/seek/find.js"),
     include_str!("../page/seek/past.js"),
     include_str!("../page/seek/guide.js"),
+    include_str!("../page/seek/help.js"),
     include_str!("../page/seek/start.js"),
 );
 
@@ -22,6 +23,6 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 20_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 24_000, "{} bytes", SERVED.len());
     }
 }

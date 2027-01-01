@@ -82,7 +82,7 @@ function stepClip(by) {
   const next = Math.max(place + by, 0);
   if (!clips.found[next]) return;
   clips.selected = clips.found[next].key;
-  reveal('clips', CLIP_HEIGHT, next);
+  reveal('clips', next * CLIP_HEIGHT, CLIP_HEIGHT);
   draw();
 }
 

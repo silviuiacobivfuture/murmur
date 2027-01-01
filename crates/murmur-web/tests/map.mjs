@@ -118,10 +118,13 @@ const pressed = (...moves) => {
   context.pressAgent(finger(1000), from);
   moves.forEach((move) => context.moveHeld(move));
 };
+// The menu is the one of the chats.
+run("chat.made = { talkEntries: (who) => [{ name: 'Open the chat', about: who, icon: 'CHAT_TEXT', run() {} }] }");
 for (const [ends, isLong] of [[1200, false], [1379, false], [1380, true], [2500, true]]) {
   pressed();
   context.dropAgent(finger(ends));
   assert.equal(run('Boolean(state.menu)'), isLong, `${ends - 1000} ms`);
+  if (isLong) assert.deepEqual(plain(run('[state.menu.label, state.menu.at.left]')), ['More for web@desk', 50]);
 }
 // Moves that come as one: this finger went away at once, and scrolls.
 pressed(finger(1900, 90, { getCoalescedEvents: () => [finger(1100, 70), finger(1900, 90)] }));

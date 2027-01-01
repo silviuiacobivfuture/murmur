@@ -38,7 +38,7 @@ const ACTIONS = [
   ['Connect Plane', 'tasks', 'PLUGS', '', () => openView('Plane'), () => mayWork() && !plane()],
   ['Password and machines', 'log in out login logout', 'LOCK', '', () => openPassword(), mayWork],
   ['Lock or unlock', 'pin', 'LOCK', 'l', () => toggleLock(), () => Boolean(state.status && state.status.pin_set)],
-  ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length > 0],
+  ['Dismiss the shown problem', 'error', 'X', 'x', () => dismissProblem(), () => notices.problems.length + notices.warnings.length > 0],
   ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), () => !isOnline()],
   ['Use the dark theme', 'colours', 'MOON', '', useTheme('dark'), () => prefs.theme !== 'dark'],
   ['Use the light theme', 'colours', 'SUN', '', useTheme('light'), () => prefs.theme !== 'light'],

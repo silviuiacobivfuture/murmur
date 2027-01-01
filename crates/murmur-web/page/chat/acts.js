@@ -17,6 +17,7 @@ const idsOf = (copies) => copies.map(({ key }) => {
 // Its state in words. For a subagent they are others, because it can end.
 function markOfCopy(copy, entry) {
   const { subagent } = entry.message;
+  if (copy.state === 'rejected' && !isTaken(copy) && wasRemovedFirst(copy.key)) return REMOVED_FIRST;
   if (subagent && !isTaken(copy)) return markOfAside(copy.state);
   if (sorted.answered.has(copy.key) && copy.state === 'delivered') return { icon: 'ARROW_BEND_UP_LEFT', word: 'Answered', tone: 'plain', about: 'The agent answered it' };
   return look('delivery', deliveryOf(copy));
@@ -42,23 +43,27 @@ function waysOn(entry) {
   const way = (name, run, glyph) => button(name, run, { key: name, icon: glyph, small: true, blocked: reason });
   const through = entry.message.subagent && isOwn(entry) && wayToSubagent(entry);
   if (through) return [way(`Send through ${nameIn(through)}`, () => sendThrough(entry, through), 'ARROWS_CLOCKWISE')];
-  if (waitingCopies(entry).length) return [!entry.message.subagent && way('Edit', () => editMessage(entry)), way('Take back', () => takeBack(entry))].filter(Boolean);
-  if (failedCopies(entry).length && !entry.message.subagent) return [way('Edit', () => editMessage(entry)), way('Send again', () => sendAgain(entry), 'ARROWS_CLOCKWISE')];
+  const isOver = isGone(talk.selected);
+  if (waitingCopies(entry).length) return [!isOver && !entry.message.subagent && way('Edit', () => editMessage(entry)), way('Take back', () => takeBack(entry))].filter(Boolean);
+  if (failedCopies(entry).length && !isOver && !entry.message.subagent) return [way('Edit', () => editMessage(entry)), way('Send again', () => sendAgain(entry), 'ARROWS_CLOCKWISE')];
   return [];
 }
 
-// All of them, for a hand that has no keys and for one that has no mouse.
+// All of them, for a hand that has no keys and for one that has no mouse. To an agent
+// that was removed nothing can be sent.
+const NEEDS_AGENT = ['Reply', 'Edit', 'Send again'];
 const moreOf = (entry) => actionMenu(`more ${entry.key}`, 'More for this message', [
   { name: 'Reply', about: isTouch.matches ? '' : 'R', icon: 'ARROW_BEND_UP_LEFT', run: () => replyTo(talk.selected, entry) },
   { name: 'Copy', about: isTouch.matches ? '' : 'Y', icon: 'COPY', run: () => copyMessage(entry), blocked: entry.message.text.trim() ? null : 'It has no text' },
   ...(waitingCopies(entry).length || failedCopies(entry).length) && !entry.message.subagent ? [{ name: 'Edit', about: isTouch.matches ? '' : 'E', icon: 'PENCIL_SIMPLE', run: () => editMessage(entry), blocked: blocked() }] : [],
   ...waitingCopies(entry).length ? [{ name: 'Take back', about: 'Its agent does not get it', icon: 'X', run: () => takeBack(entry), blocked: blocked() }] : [],
   ...failedCopies(entry).length && !entry.message.subagent ? [{ name: 'Send again', about: '', icon: 'ARROWS_CLOCKWISE', run: () => sendAgain(entry), blocked: blocked() }] : [],
-]);
+].filter(({ name }) => !isGone(talk.selected) || !NEEDS_AGENT.includes(name)));
 
 function replyTo(who, { item, message }) {
   const draft = draftFor(who);
-  draft.reply = { id: item.id, start: oneLine(message.text, 80) || plural(message.attachments.length, 'file', 'files') };
+  const author = authorOf(item, message);
+  draft.reply = { id: item.id, name: nameOfWriter(item, author), whose: lookOfItem(item, author), start: oneLine(message.text, 80) || plural(message.attachments.length, 'file', 'files') };
   draft.edit = null;
   talk.names = null;
   talk.drafts.set(who, draft);
@@ -125,6 +130,7 @@ const MARKED = {
   }],
 };
 function withMarked(what) {
+  if (['reply', 'edit'].includes(what) && cannotWrite(talk.selected)) return true;
   const [fits, run] = MARKED[what];
   const entry = !blocked() && markedMessage(fits);
   if (!entry) return false;

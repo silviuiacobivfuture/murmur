@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use murmur_core::Address;
-use murmur_proto::{Event, Facts, Question, Reason, Status, Subagent, Update};
+use murmur_proto::{
+    Event, Facts, Failure, Question, Reason, Status, Subagent, Update, Warning, WarningKind,
+};
 
 use super::data::{MINUTE, event, label, now};
 
@@ -51,4 +53,49 @@ pub fn steering(status: &mut Status) {
     own.restartable.push(agent);
     status.machines[0].facts = Some(own);
     status.machines[1].facts = Some(facts(Some(Update::Running)));
+}
+
+/// What the first machine warns of: `disk`, `hot` or `memory`. It is in its facts too.
+pub fn warn(what: &str, status: &mut Status) -> Option<Failure> {
+    let (kind, about, message, fix) = match what {
+        "disk" => (
+            WarningKind::DiskFull,
+            "/",
+            "the disk / on station is almost full",
+            "run `murmur machines disk` to see what fills it",
+        ),
+        "hot" => (
+            WarningKind::TooHot,
+            "Processor",
+            "the processor of station is too hot: 101 °C (limit 100 °C)",
+            "close programs that work hard, and keep its air openings free. \
+             `murmur machines show` names the busy programs",
+        ),
+        "memory" => (
+            WarningKind::MemoryShort,
+            "",
+            "station has almost no memory left",
+            "close programs. `murmur machines show` names the largest",
+        ),
+        _ => return None,
+    };
+    let facts = status.machines[0].facts.as_mut().unwrap();
+    facts.warnings.push(Warning {
+        kind,
+        about: about.into(),
+        since: now(),
+        heat: None,
+        limit: None,
+    });
+    let code = match kind {
+        WarningKind::DiskFull => "machine.disk_full",
+        WarningKind::TooHot => "machine.too_hot",
+        _ => "machine.memory_short",
+    };
+    Some(Failure {
+        code: code.into(),
+        message: message.into(),
+        why: "it is so for some minutes".into(),
+        fix: fix.into(),
+    })
 }

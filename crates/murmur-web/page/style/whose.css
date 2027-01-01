@@ -1,0 +1,25 @@
+/* Whose something is, see `lookOf`. A view says who, and nothing else sets these colours. */
+.of-lead { --who: var(--lead); }
+.of-own { --who: var(--agent); }
+.of-guest { --who: var(--guest); }
+.of-me { --who: var(--human); }
+.of-shared { --who: var(--shared); }
+.of-group { --who: var(--text); }
+.of-gone { --who: var(--soft); }
+.who-sign, .who-name { color: var(--who); }
+/* A list: a mark at the left edge. */
+.row.whose::before { content: ""; position: absolute; left: 1px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--who); }
+.row.of-group::before, .row.of-gone::before { display: none; }
+/* Where words of somebody are: a thin edge, and a tone that is hardly there. */
+.who-said, .shared-one > .said { background: color-mix(in srgb, var(--who) 7%, var(--page)); box-shadow: inset 3px 0 0 var(--who); }
+.spoken.mine > .who-said { box-shadow: inset -3px 0 0 var(--who); }
+.message.mine { background: color-mix(in srgb, var(--human) 7%, var(--page)); }
+.who-edge { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--who) 55%, transparent); }
+.who-mark { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; max-width: 100%; vertical-align: bottom; font-weight: 560; }
+.who-mark > .icon { align-self: center; }
+.colours { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 8px 0; }
+.owner { max-width: 50%; }
+.route { font-size: .8125rem; }
+.line.route > .faint { flex: none; }
+.mention > .icon { display: inline-block; }
+.owner > .icon { margin-right: 4px; }

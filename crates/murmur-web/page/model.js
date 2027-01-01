@@ -92,9 +92,8 @@ function applyStatus(reply) {
     log.renamed = true;
     loadHistory();
   }
-  for (const problem of [...reply.problems].reverse()) {
-    if (problem.at > seenUntil()) addProblem('A background task failed', problem, problem.at);
-  }
+  [...reply.problems].reverse().forEach(takeProblem);
+  endWarnings();
   const { overlay } = state;
   if (overlay && overlay.kind === 'pair') {
     const fresh = reply.status.phones.find((phone) => !overlay.known.includes(phone));
@@ -186,8 +185,9 @@ const recipients = () => [...groups(), ...allAgents()];
 
 // Whether only messages are left of an agent or a group. A machine that is away
 // may not have told its agents yet, so they are not taken for removed.
-function isRemoved(who) {
-  if (!state.status || !state.status.room || !sorted.byName.has(who)) return false;
+const isRemoved = (who) => sorted.byName.has(who) && isGone(who);
+function isGone(who) {
+  if (!state.status || !state.status.room) return false;
   if (isGroup(who)) return !groups().includes(who);
   const machine = machines().find((other) => other.name === address(who).machine);
   return !machine || (!agentAt(who) && Boolean(machine.is_this || machine.facts || machine.agents.length));

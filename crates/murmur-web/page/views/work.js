@@ -299,8 +299,8 @@ function workView(who = workedBy()) {
   const isTalk = ['work', 'with'].includes(work.tab);
   return h('div', { key: `work ${who}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
-      isNarrow() ? [agentName(who, { kind: 'title', tag: 'h1', grow: true }), conversationAbout(who)]
-        : [h('span', { key: 'named', class: 'line grow' }, agentName(who, { kind: 'title', tag: 'h1' }), conversationAbout(who)), tabs], talkMenu(who)),
+      isNarrow() ? [agentName(who, { kind: 'title', tag: 'h1', grow: true, whose: true }), conversationAbout(who)]
+        : [h('span', { key: 'named', class: 'line grow' }, agentName(who, { kind: 'title', tag: 'h1', whose: true }), conversationAbout(who)), tabs], talkMenu(who)),
     isTalk && whereIs(who, true),
     isNarrow() && tabs,
     work.tab === 'about' ? lateView(roomScript, 'aboutView', who) : work.tab === 'subagents' ? lateView(agentScript, 'subagentsView', who) : work.tab === 'work' ? workList(who, title) : talksList(who),

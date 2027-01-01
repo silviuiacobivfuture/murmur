@@ -59,8 +59,8 @@ for (const [theme, from] of [['DARK', ':root {'], ['LIGHT', ':root[data-theme="l
   const palette = rust.slice(rust.indexOf(`const ${theme}: Palette`)).split('};')[0];
   const theirs = [...palette.matchAll(/([a-z_]+): rgb\(0x([0-9a-f]{6})\)/g)]
     .map(([, name, colour]) => [renamed[name] || name.replace('_', '-'), `#${colour}`]);
-  // Shared rooms come to the window later, and with them this colour.
-  if (!theirs.some(([name]) => name === 'shared')) delete own.shared;
+  // Shared rooms and the look of the lead come to the window later, and with them their colours.
+  for (const later of ['shared', 'lead']) if (!theirs.some(([name]) => name === later)) delete own[later];
   assert.deepEqual(own, Object.fromEntries(theirs), theme);
 }
 
@@ -105,7 +105,7 @@ for (const path of files) {
 const show = (machines, works = {}) => {
   const agents = machines.filter((one) => !one.is_foreign).flatMap((one) => one.agents.map(({ name }) => ({ agent: { agent: name, machine: one.name }, roles: [], project: works[`${name}@${one.name}`] || null, counts: true })));
   const projects = [...new Set(Object.values(works))].map((key) => ({ id: key, key, name: key, open: 0 }));
-  context.given = { machines, humans: [], phones: [], invitations: [], lead: null, settings: { agents, projects, lacks: [] } };
+  context.given = { machines, approvals: [], questions: [], dialogs: [], humans: [], phones: [], invitations: [], lead: null, settings: { agents, projects, lacks: [] } };
   run("Object.assign(state, { connection: 'online', status: given })");
 };
 const machine = (name, agents = []) => ({
@@ -241,8 +241,12 @@ assert.ok(rows().includes('Removed agents (2)'));
 assert.ok(!rows().includes('To old'));
 run('talk.withRemoved = true');
 assert.deepEqual(lines(), ['later@laptop', 'docs@desk', '@all', 2, 'build@studio', 'old@desk']);
-assert.ok(rows().includes('To old'));
-assert.equal(whyNot('old@desk'), 'This agent is not in the room any more');
+// They have one line, and look like a part of the line above them.
+assert.ok(!rows().includes('To old'));
+assert.match(rows(), /old@desk, removed.*old.*desk/);
+assert.ok(!/Close the list/.test(rows()));
+assert.deepEqual(JSON.parse(run('JSON.stringify(conversationLines().map(heightOfTalk))')), [80, 80, 80, 48, 48, 48]);
+assert.equal(whyNot('old@desk'), 'old was removed from this room. You can read the chat, but you cannot write to it.');
 assert.deepEqual(offered('write', 'old@desk'), []);
 run("talk.withRemoved = false; talk.filter = 'build'");
 assert.deepEqual(lines(), [1]);

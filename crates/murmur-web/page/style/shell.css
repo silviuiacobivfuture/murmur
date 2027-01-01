@@ -66,6 +66,15 @@ body:has(.composer:not(.routing), .format-bar):not(.telling) #status { display: 
 }
 .topline:active { background: var(--raised); }
 .topline > .button { flex: none; }
+/* About a machine that still works. Nothing of it is cut. */
+.warnings { flex: none; width: calc(100% - var(--pad)); min-height: 44px; overflow-wrap: anywhere; }
+.warnings.line { align-items: flex-start; padding: 6px 0; }
+.warnings.line > .icon { margin-top: 3px; }
+.warnings .opens { min-height: 44px; text-align: left; }
+.warnings .rows { max-height: 45vh; overflow-y: auto; padding-left: 18px; }
+.warnings .row .lines > * { white-space: normal; }
+.topline.whole { padding-top: 6px; padding-bottom: 6px; align-items: flex-start; }
+.topline.whole .lines > * { white-space: normal; overflow-wrap: anywhere; }
 /* What is wrong within a view: a sign, and what it is. */
 .notice { flex: none; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .notice.bad > :is(h2, h3) { color: var(--bad); }

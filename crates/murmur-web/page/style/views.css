@@ -23,6 +23,19 @@
 .conversations > .long { margin-right: -14px; padding-right: calc(14px - var(--bar)); scrollbar-gutter: stable; }
 .conversations .lines .faint { flex: none; }
 .conversations .lines .preview > .faint { flex: 0 1 auto; }
+/* Where an agent is stays whole as long as it can. What it is there for gets shorter first. */
+.where { gap: 2px 10px; min-width: 0; }
+.where > .fact { flex: 0 1 auto; }
+.fact > .cut { min-width: 0; }
+.row .where > .fact { font-weight: 430; }
+.where > .role { flex: 0 99 auto; min-width: 0; }
+.where > .project { flex: 0 9999 auto; min-width: 0; }
+.glyph { flex: none; align-self: flex-start; margin-top: 8px; }
+.icon.down { transform: rotate(90deg); }
+.gone > .medium, .gone > .small { flex: 0 1 auto; }
+.gone > .fact { flex: none; max-width: 60%; color: var(--faint); }
+.selected > .gone > .small { color: var(--text); }
+.head > .line.grow > .where { flex: 0 1 auto; }
 .fills:not(.conversations) > :is(.head, .about, .segments, .composer) { margin-right: var(--pad); }
 .fills > .head + .about { margin-top: -8px; }
 .fills > .long { padding-bottom: 8px; }
@@ -35,7 +48,7 @@
 .earlier { flex: none; display: flex; justify-content: center; min-height: 28px; }
 .message { flex: none; display: flex; flex-direction: column; gap: 4px; max-width: 100%; padding: var(--s2) 0 var(--s3); border-radius: var(--r2); position: relative; }
 /* What the Human wrote is at the right, on a tone of theirs. */
-.message.mine { align-self: flex-end; max-width: 84%; padding: 10px 14px; background: color-mix(in srgb, var(--accent) 16%, var(--page)); }
+.message.mine { align-self: flex-end; max-width: 84%; padding: 10px 14px; }
 .message-title > .faint { flex: none; }
 .file { min-height: 28px; }
 .states { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -98,3 +111,14 @@ pre {
 .picture.whole { align-self: flex-start; max-height: 480px; }
 .why-waits { align-self: flex-start; }
 .room-card { padding-top: 10px; padding-bottom: 10px; }
+.message-title > .who-name { flex: 0 1 auto; min-width: min-content; max-width: 60%; }
+.state { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.route { flex: 0 1 auto; gap: 6px; }
+h1.line { gap: 8px; }
+h1.line > .cut { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+/* The sign of whom one writes to stands before the text. */
+.writes { position: relative; min-width: 0; }
+.resting > .writes { flex: 1; }
+.who-to { position: absolute; left: 0; top: 5px; display: flex; pointer-events: none; }
+.composer .writes textarea { padding-left: 28px; }
+.menu-title { padding: 8px 10px; }

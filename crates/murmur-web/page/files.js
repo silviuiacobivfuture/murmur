@@ -112,6 +112,7 @@ function watchDrag() {
 }
 
 function dropped(data, to) {
+  if (cannotWrite(to)) return;
   if (refuseFolder(data.items)) {
     draw();
     return;
@@ -144,7 +145,7 @@ function dropHint() {
   hint.hidden = !state.drag.active;
   if (hint.hidden) return;
   const to = dropGoesTo();
-  show(hint, icon('PAPERCLIP', 18, 'accent'), to
+  show(hint, icon('PAPERCLIP', 18, 'accent'), to && isGone(to) ? `${titleOf(to)} was removed from this room` : to
     ? `Drop to attach to a message for ${nameIn(to)}`
     : 'Drop to choose who gets the files, or drop on an agent');
 }

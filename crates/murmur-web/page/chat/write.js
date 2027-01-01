@@ -12,7 +12,7 @@ function wordBefore(field) {
 function offeredFor({ sign, letters }) {
   if (sign === '@') {
     return recipients().filter((who) => contains(letters, who, titleOf(who))).slice(0, MOST_OFFERED)
-      .map((who) => ({ name: titleOf(who), about: isGroup(who) ? aboutGroup(who) : who, put: who, icon: isGroup(who) ? 'USERS_THREE' : 'ROBOT' }));
+      .map((who) => ({ name: titleOf(who), about: isGroup(who) ? aboutGroup(who) : [who, lookOf(who).person && `of ${lookOf(who).person}`].filter(Boolean).join(' '), put: who, look: lookOf(who) }));
   }
   return openTasks().filter(({ key, title }) => contains(letters, key, title)).slice(0, MOST_OFFERED)
     .map(({ key, title }) => ({ name: key, about: oneLine(title, 80), put: `#${key}`, icon: 'CHECK_SQUARE' }));
@@ -51,6 +51,6 @@ function nameKey(event, change) {
 
 const namesOffered = (to, id, change) => isWriting && talk.names && talk.names.to === to && h('div', { key: 'names', class: 'names', role: 'listbox', 'aria-label': 'Names' },
   talk.names.offered.map((one, index) => h('button', {
-    key: one.put, type: 'button', role: 'option', 'aria-selected': String(index === talk.names.chosen), class: `row ${index === talk.names.chosen ? 'selected' : ''}`,
+    key: one.put, type: 'button', role: 'option', 'aria-selected': String(index === talk.names.chosen), class: `row ${one.look ? one.look.paint : ''} ${index === talk.names.chosen ? 'selected' : ''}`,
     onclick: () => putName(one, document.getElementById(id), change),
-  }, icon(one.icon, 18), h('span', { class: 'lines grow' }, word(one.name, 'medium'), one.about !== one.name && faint(one.about)))));
+  }, one.look ? whoIcon(one.look, 18) : icon(one.icon, 18), h('span', { class: 'lines grow' }, word(one.name, `medium ${one.look ? 'who-name' : ''}`), one.about !== one.name && faint(one.about)))));

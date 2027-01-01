@@ -13,6 +13,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/chat/paint.js"),
     include_str!("../page/chat/files.js"),
     include_str!("../page/chat/given.js"),
+    include_str!("../page/chat/removed.js"),
+    include_str!("../page/chat/menu.js"),
     include_str!("../page/chat/acts.js"),
     include_str!("../page/chat/message.js"),
     include_str!("../page/chat/search.js"),

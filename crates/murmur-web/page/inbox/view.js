@@ -203,7 +203,8 @@ function continueRow(place) {
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
     rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
-  const [glyph, tone] = who ? isShown || isGroup(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [iconOfView(view), 'plain'];
+  const look = who && lookOf(isShown || isGroup(who) ? who : 'agent@');
+  const [glyph, tone] = look ? [look.icon, `who-sign ${look.paint}`] : [iconOfView(view), 'plain'];
   return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
     () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
 }

@@ -2,12 +2,13 @@
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    DefaultsAsk, Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret,
-    Status,
+    DefaultsAsk, Event, Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo,
+    Secret, Status,
 };
 
 use super::{
     World,
+    chat::said,
     data::{self, MINUTE, label},
     nets::PASSWORD,
 };
@@ -95,6 +96,95 @@ pub fn share(world: &mut World) {
         expires: data::now() + 20 * 60 * MINUTE,
     }];
     world.elsewhere = vec![(OFFICE.into(), office())];
+}
+
+/// One chat with the lead, an agent of the Human, one of bo, and the Human.
+pub fn looks(world: &mut World, lead: &str) {
+    const LEAD: (u8, &str) = (1, "api-review@station");
+    let reply = |mut item: murmur_proto::Item, sequence| {
+        if let Event::Message(message) = &mut item.event {
+            message.reply_to = Some(murmur_proto::EntryId {
+                author: data::id(1),
+                sequence,
+            });
+        }
+        item
+    };
+    let docs = (3, "laptop", "docs");
+    let nightly = (2, "build-box", "nightly");
+    let lead_says = (1, "station", "api-review");
+    world.history = vec![
+        said(
+            901,
+            (1, "station", ""),
+            LEAD,
+            40,
+            "Please change the price list. Ask docs@laptop for the words.",
+        ),
+        said(
+            902,
+            lead_says,
+            LEAD,
+            38,
+            "I give the numbers to nightly@build-box. The words come from docs@laptop.",
+        ),
+        said(
+            903,
+            lead_says,
+            (2, "nightly@build-box"),
+            36,
+            "Please check all prices against the old list.",
+        ),
+        said(
+            904,
+            nightly,
+            LEAD,
+            30,
+            "All prices are right. One cup was there two times.",
+        ),
+        said(
+            905,
+            docs,
+            LEAD,
+            24,
+            "The words are ready. api-review@station can take them now.",
+        ),
+        said(
+            906,
+            lead_says,
+            (3, "docs@laptop"),
+            20,
+            "Thank you. Please make the title shorter.",
+        ),
+        reply(
+            said(
+                907,
+                lead_says,
+                LEAD,
+                12,
+                "The price list is ready. nightly@build-box found one cup too many.",
+            ),
+            901,
+        ),
+        said(908, (1, "station", ""), LEAD, 5, "Good. Then release it."),
+    ];
+    // To the whole room, from each kind.
+    for (n, from) in [
+        (910, (1, "station", "")),
+        (911, lead_says),
+        (912, nightly),
+        (913, docs),
+    ] {
+        let mut item = said(n, from, LEAD, 1, "The release is out. Thank you all.");
+        if let Event::Message(message) = &mut item.event {
+            message.group = Some(label("all"));
+        }
+        world.history.push(item);
+    }
+    world.history.reverse();
+    world.status.approvals.truncate(1);
+    give(world, "laptop", "bo");
+    world.status.lead = Some(lead.parse().unwrap());
 }
 
 /// Everything but the station belongs to ann.

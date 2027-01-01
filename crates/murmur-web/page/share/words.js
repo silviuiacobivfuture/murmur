@@ -1,9 +1,6 @@
 // The words, the sign and the colour of a room that two people control. What another
 // machine sent is only ever shown as text.
 
-// `user-check` of Phosphor Icons (MIT License), made as in tools/assets.py. It is only here,
-// because the page needs it only for shared rooms. Nothing else has this sign.
-ICONS.USER_CHECK = 'm144 158q14-10 23-25t9-33q0-14-5-26-6-13-15-22t-22-15q-12-5-26-5t-26 5q-13 6-22 15t-14 22q-6 12-6 26 0 18 9 33t23 25q-16 5-29.5 14.5t-24.5 22.5q-1 1-1.5 2t-.5 3q0 3 2.5 5.5t5.5 2.5q2 0 3.5-1t2.5-2q8-9 16-16 10-7 19.5-11.5t20.5-7.5q11-2 22-2t22 2q11 3 20.5 7.5t19.5 11.5q8 7 16 16 1 1 2.5 2t3.5 1q3 0 5.5-2.5t2.5-5.5q0-2-.5-3t-1.5-2q-11-13-24.5-22.5t-29.5-14.5zm-88-58q0-11 4-20 4-10 11-17t17-11q9-4 20-4t20 4q10 4 17 11t11 17q4 9 4 20t-4 20q-4 10-11 17t-17 11q-9 4-20 4t-20-4q-10-4-17-11t-11-17q-4-9-4-20zm198 34l-32 32q-2 1-3 1.5t-3 .5-3-.5-3-1.5l-16-16q-1-2-1.5-3t-.5-3q0-3 2.5-5.5t5.5-2.5q2 0 3 .5t3 1.5l10 11 26-27q2-1 3-1.5t3-.5q3 0 5.5 2.5t2.5 5.5q0 2-.5 3t-1.5 3z';
 const SIGN = 'USER_CHECK';
 const sign = (pixels = 18) => icon(SIGN, pixels, 'shared');
 

@@ -228,25 +228,25 @@ function entryText(place, entry) {
       })));
 }
 
-// Who an entry is from: the class for the colour, the name, and more about it.
+// Who an entry is from: the kind, the name, more about it, and the look.
 function speakerOf(place, entry) {
-  if (entry.actor === 'human') return ['human', 'You'];
-  if (entry.actor === 'agent') return ['agent', place.name];
+  if (entry.actor === 'human') return ['human', 'You', null, lookOf(null)];
+  if (entry.actor === 'agent') return ['agent', place.name, null, lookOf(workedBy() || 'agent@')];
   const from = oneLine(entry.name, 130);
   // As murmur names another Human to Claude.
   const [person, isPerson] = from.split(', who is not your Human');
-  if (isPerson !== undefined) return ['guest', person];
+  if (isPerson !== undefined) return ['guest', person, null, lookOf(null, person)];
   const machine = machines().find((other) => other.name === address(from).machine);
   const human = machine && otherOf(machine);
-  return [human ? 'guest' : 'peer', from.includes('@') ? titleOf(from) : from || 'Another agent', from.includes('@') && `${from}${ofHuman(human)}`];
+  return [human ? 'guest' : 'peer', from.includes('@') ? titleOf(from) : from || 'Another agent', from.includes('@') && `${from}${ofHuman(human)}`, lookOf(from.includes('@') ? from : 'agent@', human)];
 }
 
 function textView(place, { key, entry }, isTask) {
-  const [actor, name, about] = isTask ? ['agent', 'Its task'] : speakerOf(place, entry);
+  const [actor, name, about, look] = isTask ? ['agent', 'Its task', null, lookOf(workedBy() || 'agent@')] : speakerOf(place, entry);
   return h('article', { key: `${place.at}/${key}`, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
-    h('div', { class: 'line said-by' }, icon(ACTORS[actor], 16, actor),
-      grow(h('h2', { class: `cut strong ${actor}` }, name), about && faint(about)),
+    h('div', { class: `line said-by ${look.paint}` }, whoIcon(look),
+      grow(h('h2', { class: 'cut strong who-name' }, name), about && faint(about)),
       entry.at && h('span', { class: 'faint', 'data-tip': exact(entry.at) }, when(entry.at))),
     entryText(place, entry));
 }

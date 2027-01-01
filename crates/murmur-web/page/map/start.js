@@ -6,4 +6,4 @@ await new Promise((ok) => {
   style.addEventListener('error', ok);
   document.head.append(style);
 });
-mapScript.made = { mapPart, openMove, pressAgent, agentMenu };
+mapScript.made = { mapPart, openMove, pressAgent };

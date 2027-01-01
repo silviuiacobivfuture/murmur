@@ -25,12 +25,12 @@ const iconButton = (glyph, name, onclick, options) =>
 
 // A clickable line in a list, as wide as the list. Options: key, height,
 // selected, bleed, leads (it opens something, which a caret at its end shows),
-// name (for screen readers), tip, drop and css. Heights grow with the text.
+// name (for screen readers), tip, drop, css and paint (of `lookOf`). Heights grow with the text.
 function row(options, onclick, ...kids) {
-  const { height, selected, bleed, leads, name, tip, drop, css, ...more } = options;
+  const { height, selected, bleed, leads, name, tip, drop, css, paint = '', ...more } = options;
   return h('button', {
     type: 'button',
-    class: `row ${selected ? 'selected' : ''} ${bleed ? 'bleed' : ''} ${drop && state.drag.target === drop ? 'target' : ''}`,
+    class: `row ${paint} ${selected ? 'selected' : ''} ${bleed ? 'bleed' : ''} ${drop && state.drag.target === drop ? 'target' : ''}`,
     'aria-label': name,
     'aria-current': selected ? 'true' : null,
     'data-tip': tip,
@@ -80,35 +80,45 @@ function segmented(name, options, current, choose) {
 const rem = (pixels) => `${pixels / 16}rem`;
 const textScale = () => (parseFloat((window.getComputedStyle ? getComputedStyle(document.documentElement) : {}).fontSize) || 16) / 16;
 
-// A list of rows of one height that can be very long: only the visible ones
-// exist. `item` gets an entry and the place for its row.
+// Where the rows of a long list begin, and at last where it ends. `pixels` is the
+// height of each, or tells the one of an entry.
+function topsOf(pixels, items, scale = 1) {
+  let top = 0;
+  const tops = items.map((entry) => {
+    const begins = top;
+    top += (typeof pixels === 'function' ? pixels(entry) : pixels) * scale;
+    return begins;
+  });
+  return [...tops, top];
+}
+
+// A list of rows that can be very long: only the visible ones exist. `item` gets an
+// entry and the place for its row.
 function longList(id, pixels, items, item) {
-  const height = pixels * textScale();
+  const tops = topsOf(pixels, items, textScale());
   const live = document.getElementById(id);
-  const top = live ? live.scrollTop : 0;
-  const visible = live ? live.clientHeight : innerHeight;
-  const first = Math.max(0, Math.floor(top / height) - 6);
-  const last = Math.min(items.length, Math.ceil((top + visible) / height) + 6);
-  return h('div', { key: id, id, class: 'scroll long', onscroll: () => { if (isPassed(id, first, last, height, items.length)) draw(); } },
-    h('div', { class: 'tall', css: { height: `${items.length * height}px` } },
-      items.slice(first, last).map((entry, index) =>
-        item(entry, { top: `${(first + index) * height}px` }))));
+  const from = live ? live.scrollTop : 0;
+  const to = from + (live ? live.clientHeight : innerHeight);
+  const first = Math.max(0, tops.findLastIndex((top) => top <= from) - 6);
+  const last = Math.min(items.length, tops.filter((top) => top < to).length + 6);
+  return h('div', { key: id, id, class: 'scroll long', onscroll: () => { if (isPassed(id, first, last, tops)) draw(); } },
+    h('div', { class: 'tall', css: { height: `${tops.at(-1)}px` } },
+      items.slice(first, last).map((entry, index) => item(entry, { top: `${tops[first + index]}px` }))));
 }
 
 // Whether a long list was scrolled so far that other rows are needed.
-function isPassed(id, first, last, height, count) {
+function isPassed(id, first, last, tops) {
   const { scrollTop: top, clientHeight } = document.getElementById(id);
-  return (first > 0 && top / height < first + 2) || (last < count && (top + clientHeight) / height > last - 2);
+  return (first > 0 && top < tops[first + 2]) || (last < tops.length - 1 && top + clientHeight > tops[last - 2]);
 }
 
 // Scrolls a long list so that an entry can be seen. It exists only after that.
-function reveal(id, height, index) {
+function reveal(id, from, height) {
   const live = document.getElementById(id);
-  if (!live || index < 0) return;
-  height *= textScale();
-  const top = index * height;
+  if (!live) return;
+  const [top, end] = [from * textScale(), (from + height) * textScale()];
   if (top < live.scrollTop) live.scrollTop = top;
-  else if (top + height > live.scrollTop + live.clientHeight) live.scrollTop = top + height - live.clientHeight;
+  else if (end > live.scrollTop + live.clientHeight) live.scrollTop = end - live.clientHeight;
 }
 
 let focusNext = null;

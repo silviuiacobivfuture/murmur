@@ -34,7 +34,19 @@ function addFiles(draft, files) {
   startUploads(added);
 }
 
+// Says why nothing can be written there, if that is so.
+function cannotWrite(to) {
+  const isSo = Boolean(to) && isGone(to);
+  if (isSo) {
+    addDone(whyNobody(to));
+    notices.done.isNo = true;
+    draw();
+  }
+  return isSo;
+}
+
 function attach(to, files) {
+  if (cannotWrite(to)) return;
   const draft = draftFor(to);
   addFiles(draft, files);
   talk.drafts.set(to, draft);
@@ -43,7 +55,7 @@ function attach(to, files) {
   else openConversation(to);
 }
 
-const attachTo = (to) => pickFiles((files) => attach(to, files));
+const attachTo = (to) => cannotWrite(to) || pickFiles((files) => attach(to, files));
 
 // Whether the Human is writing. Leaving the field for a button beside it does
 // not end that, since the button would move away under the finger.
@@ -76,6 +88,7 @@ function draftFiles(draft, isBusy, change = draw) {
 
 // Several can be on the page of the layout herdr, each with its own `id`.
 function composer(to, id = 'composer') {
+  if (isGone(to)) return latePart(chat, 'goneBlock', to);
   const draft = draftFor(to);
   const resting = isResting(draft);
   const change = () => {
@@ -84,6 +97,7 @@ function composer(to, id = 'composer') {
     draw();
   };
   const { reply, sending, edit } = draft;
+  const look = lookOf(to);
   const more = chat.made;
   const write = (text) => {
     draft.text = text;
@@ -94,9 +108,9 @@ function composer(to, id = 'composer') {
   const isApart = isPhone() || layout.isOpen;
   // A phone shows less than the whole line, and the machine is at its end.
   const hint = `Write to ${nameIn(to, here.id, isPhone() || layout.isOpen ? 12 : 24)}`;
-  return h('div', { key: 'composer', class: `well composer ${resting ? 'resting' : ''}` },
-    reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
-      grow(faint(`Reply to: ${reply.start}`)),
+  return h('div', { key: 'composer', class: `well composer who-edge ${look.paint} ${resting ? 'resting' : ''}` },
+    reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14),
+      grow(faint('Reply to'), reply.whose && h('span', { class: `who-mark ${reply.whose.paint}` }, whoIcon(reply.whose, 14), h('span', { class: 'cut who-name' }, reply.name)), faint(reply.start)),
       iconButton('X', 'Do not reply to this message', () => {
         draft.reply = null;
         change();
@@ -105,7 +119,7 @@ function composer(to, id = 'composer') {
       grow(faint(edit.files ? `Change your message. Its ${edit.files === 1 ? 'file stays' : 'files stay'}` : 'Change your message')),
       iconButton('X', 'Leave the message as it is', () => stopEdit(to))),
     more && more.namesOffered(to, id, write),
-    h('textarea', {
+    h('div', { key: 'text', class: 'writes' }, h('span', { class: 'who-to' }, whoIcon(look, 18)), h('textarea', {
       id, rows: resting || isPhone() ? 1 : 2, placeholder: isPhone() && !layout.isOpen ? 'Message' : hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
         if (isWriting) return;
@@ -131,7 +145,7 @@ function composer(to, id = 'composer') {
         event.preventDefault();
         sendDraft(to);
       },
-    }),
+    })),
     draftFiles(draft, sending, change),
     isApart && !edit && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
@@ -165,7 +179,8 @@ function stopEdit(to) {
 
 // Why a message would reach nobody.
 function whyNobody(to) {
-  if (!isGroup(to)) return isRemoved(to) ? 'This agent is not in the room any more' : null;
+  if (isGone(to)) return `${titleOf(to)} was removed from this room. You can read the chat, but you cannot write to it.`;
+  if (!isGroup(to)) return null;
   return !state.status || inGroup(to).length ? null : 'No agent is in this group now';
 }
 

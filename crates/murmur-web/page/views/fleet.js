@@ -2,7 +2,7 @@
 
 const isLead = (to) => Boolean(state.status && state.status.lead) && at(state.status.lead) === to;
 
-const leadBadge = () => h('span', { class: 'crown' }, badge('CROWN', 'Lead', 'accent',
+const leadBadge = () => h('span', { class: 'crown' }, badge('CROWN', 'Lead', 'lead',
   'It leads the work of this room: it splits larger tasks and gathers the results. It cannot approve anything for you.'));
 
 const factsOf = (machine) => (machine.online ? machine.facts : null);

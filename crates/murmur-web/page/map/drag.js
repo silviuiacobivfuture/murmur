@@ -90,7 +90,7 @@ function letGo() {
 
 function dropAgent(event) {
   if (!held || event.pointerId !== held.id) return;
-  const { who, over, isLifted, hasMoved, isTouch } = held;
+  const { who, from, over, isLifted, hasMoved, isTouch } = held;
   const isPress = isLifted || hasRested(event);
   letGo();
   if (!isPress) return;
@@ -105,7 +105,7 @@ function dropAgent(event) {
   const found = agentAt(who);
   if (!found) return;
   if (!over) {
-    if (isTouch && !hasMoved) agentMenu(who, { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY });
+    if (isTouch && !hasMoved) openTalkMenu(who, { from, at: pointAt(event) });
     return;
   }
   const [kind, id] = [over.slice(0, over.indexOf(' ')), over.slice(over.indexOf(' ') + 1)];
@@ -157,21 +157,6 @@ function placeGhost() {
   const ghost = document.getElementById('ghost');
   // Above a finger, which would cover it.
   if (ghost) ghost.style.transform = `translate(${Math.min(x + 10, innerWidth - ghost.offsetWidth - 8)}px, ${held.isTouch ? y - 60 : y + 12}px)`;
-}
-
-// What can be done with an agent, where it is shown. Also a right click opens it.
-function agentMenu(who, place) {
-  const found = agentAt(who);
-  if (!found) return;
-  const does = { open: () => openAgent(who), write: () => openConversation(who), move: () => openMove(who) };
-  state.menu = {
-    id: 'agent-menu', at: place, label: `More for ${who}`, isActions: true, choose: (what) => does[what](), options: [
-      ['open', 'Open', 'What it did, and how it is set.', 'WRENCH'],
-      ['write', 'Write to it', 'Its messages.', 'CHAT_TEXT'],
-      ['move', 'Move to a room', 'You see first what changes.', 'STACK', theirs(found.machine) || onlyRoom()],
-    ],
-  };
-  wantFocus('menu-0');
 }
 
 // The change says itself what it does, and asks if something needs a yes.

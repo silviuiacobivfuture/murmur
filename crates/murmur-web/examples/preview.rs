@@ -125,6 +125,11 @@ async fn serve() {
             }
             "work-answer" => world.lock().unwrap().work.refuse = None,
             "progress" => activity = Activity::Moved(common::chat::transfer(41_000_000)),
+            warning if warning.starts_with("warn ") => {
+                let status = &mut world.lock().unwrap().status;
+                let failure = common::steering::warn(&warning[5..], status).unwrap();
+                activity = Activity::Problem(failure);
+            }
             "problem" => {
                 activity = Activity::Problem(Failure {
                     code: "net.unreachable".into(),

@@ -98,7 +98,7 @@ assert.match(list().text, /<b>web@desk<\/b>/);
 assert.match(list().text, /your bank \(evil\.example\)/);
 const [link] = tagged('a');
 assert.deepEqual([link.attributes.href, link.attributes.rel, link.attributes.target], ['https://evil.example/x', 'noopener noreferrer', '_blank']);
-const mentions = tagged('button').filter((one) => one.attributes.class === 'mention').map((one) => one.text);
+const mentions = tagged('button').filter((one) => one.attributes.class?.startsWith('mention')).map((one) => one.text);
 assert.deepEqual(mentions, ['web@desk', 'SHOP-12']);
 run('copyText = (text) => { globalThis.copied = text; }');
 press('Copy the code');
@@ -106,7 +106,7 @@ assert.equal(context.copied, 'let a = 1;');
 
 // How far a message got, and what can be done about it.
 show([item(1, 'user', 'Done?'), answer(2, 'Yes', 1), item(3, 'user', 'Waits', { state: 'received' }), item(4, 'user', 'Late', { state: 'expired' }), item(5, 'user', 'Gone', { state: 'expired', taken_back: true })]);
-for (const word of ['Answered', 'Received', 'Not delivered in time', 'Taken back', 'You: Done?']) assert.ok(list().text.includes(word), `${word} in ${list().text}`);
+for (const word of ['Answered', 'Received', 'Not delivered in time', 'Taken back', 'YouDone?']) assert.ok(list().text.includes(word), `${word} in ${list().text}`);
 press('Take back');
 await settle();
 assert.deepEqual(asked.at(-1), ['takeback', { messages: [{ author: [1], sequence: 3 }] }]);

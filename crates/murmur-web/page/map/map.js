@@ -65,7 +65,7 @@ function agentCell(one, box) {
     'aria-label': [title, to, leads && 'lead', WORDS.find(([name]) => name === is)[4], words, helpers].filter(Boolean).join(', '),
     'data-tip': [to, words, helpers, 'Drag it into another room, or press M'].filter(Boolean).join('\n'), onclick: () => openAgent(to), onfocus: () => { marked.who = to; },
   }, h('span', { class: 'map-mark' }, icon(glyph, 18, 'own')),
-  h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(title, 'medium'), leads && icon('CROWN', 14, 'soft'), helpers && h('span', { class: 'map-helpers' }, icon('TREE_STRUCTURE', 14, 'own'), String(subagents))),
+  h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(title, 'medium'), leads && icon('CROWN', 14, 'lead'), helpers && h('span', { class: 'map-helpers' }, icon('TREE_STRUCTURE', 14, 'own'), String(subagents))),
     word(words, 'small map-say'))));
 }
 

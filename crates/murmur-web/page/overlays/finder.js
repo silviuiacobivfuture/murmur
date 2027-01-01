@@ -108,7 +108,8 @@ function describeFound({ view, glyph, to, room, machine, action, layout: other, 
   const found = agentAt(to);
   if (!found) return ['ROBOT', 'plain', to, 'Not in the list of agents'];
   const mark = agentLook(found.machine, found.agent);
-  return [mark.icon, mark.tone, titleOf(to), [ofHuman(otherOf(found.machine)).trim(), mark.word].filter(Boolean).join(' · ')];
+  const look = lookOf(to);
+  return [look.icon, `who-sign ${look.paint}`, titleOf(to), [ofHuman(otherOf(found.machine)).trim(), mark.word].filter(Boolean).join(' · ')];
 }
 
 function choose(overlay, { view, to, room, machine, action, layout: other, router, all }) {
@@ -142,6 +143,6 @@ function choose(overlay, { view, to, room, machine, action, layout: other, route
 
 function stepFinder(overlay, by) {
   overlay.selected = Math.min(Math.max(overlay.selected + by, 0), overlay.count - 1);
-  reveal('found', FOUND_HEIGHT, overlay.selected);
+  reveal('found', overlay.selected * FOUND_HEIGHT, FOUND_HEIGHT);
   draw();
 }

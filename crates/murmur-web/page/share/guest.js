@@ -92,15 +92,18 @@ function agentRow(one, { agent, machine, who }) {
       h('span', { class: 'small soft two-lines' }, about)));
 }
 
+// Everybody there is somebody else. Only in the room that is shown is it known who leads.
+const lookShared = (one, who) => lookOf(who && one.room !== here.id ? 'agent@' : who, personOf(one.human));
+
 function saidLine(one, { item, message }, who = null) {
   const author = writerAt(item, message);
   const isMine = !author && typeof item.by_guest === 'string' && isMe(item.by_guest);
   const to = receiverIn(message);
   const route = !author || author !== to ? (to === who ? '' : ` to ${to}`) : '';
-  const [glyph, tone] = author ? ['ROBOT', 'agent'] : typeof item.by_guest === 'string' ? [SIGN, 'shared'] : ['USER', 'plain'];
+  const whose = typeof item.by_guest === 'string' ? lookOfItem(item, author) : lookShared(one, author);
   const id = idOf(item.id);
-  return h('article', { key: id, class: `shared-one ${isMine ? 'by-me' : ''}`, 'data-message': '', 'data-item': id, tabindex: -1 },
-    h('p', { class: 'line wraps small' }, icon(glyph, 16, tone), h('span', { class: 'medium wrapped' }, `${writerShared(one, item, message)}${route}`), h('span', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, when(item.timestamp.millis))),
+  return h('article', { key: id, class: `shared-one ${whose.paint} ${isMine ? 'by-me' : ''}`, 'data-message': '', 'data-item': id, tabindex: -1 },
+    h('p', { class: 'line wraps small' }, whoIcon(whose), h('span', { class: 'medium wrapped who-name' }, writerShared(one, item, message)), route && h('span', { class: 'wrapped' }, route), h('span', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, when(item.timestamp.millis))),
     messageSaid(id, message.text), filesShared(one, message));
 }
 
@@ -140,8 +143,8 @@ function writeLine(one, found, isThere) {
   const isSending = isAsked((action) => action.draft === draft);
   const why = (isSending && 'It is being sent') || notNow(one, machine) || (isThere ? null : 'This agent is not there now') || (text.trim() ? null : 'Write something first');
   const send = () => { if (isThere) writeShared(one, found); };
-  return h('div', { key: 'composer', class: 'composer well shared-composer' },
-    h('textarea', {
+  return h('div', { key: 'composer', class: `composer well shared-composer who-edge ${lookShared(one, who).paint}` },
+    h('div', { class: 'writes' }, h('span', { class: 'who-to' }, whoIcon(lookShared(one, who), 18)), h('textarea', {
       id: 'composer', rows: 2, value: text, disabled: isSending, placeholder: `Write to ${who}, for ${personOf(one.human)}`, 'aria-label': `Message to ${who}, for ${personOf(one.human)}`,
       oninput: (event) => {
         setDraft(draft, event.target.value, `Message to ${who}`);
@@ -154,7 +157,7 @@ function writeLine(one, found, isThere) {
         event.stopPropagation();
         send();
       },
-    }),
+    })),
     h('div', { class: 'line actions' }, h('span', { class: 'small soft grow noted wrapped' }, `It works with the account of ${personOf(one.human)}. Your name stands at the message.`),
       button('Send', send, { icon: 'PAPER_PLANE_RIGHT', look: 'primary', blocked: why })));
 }

@@ -103,7 +103,7 @@ function claudeRow(edit, claude, hasLead) {
     if (!edit.taken.has(edit.lead)) edit.lead = null;
     draw();
   }, icon(isTaken ? 'CHECK_SQUARE' : 'SQUARE', 18), h('span', { class: 'lines grow' }, word(name, 'medium'), h('span', { class: 'small soft two-lines' }, aboutClaude(claude)))),
-  isTaken && !hasLead && (edit.lead === id ? badge('CROWN', 'Lead', 'good') : iconButton('CROWN', `Let ${name} lead`, lead)));
+  isTaken && !hasLead && (edit.lead === id ? badge('CROWN', 'Lead', 'lead') : iconButton('CROWN', `Let ${name} lead`, lead)));
 }
 
 Object.assign(CARD_TEXTS, {

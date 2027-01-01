@@ -138,13 +138,14 @@ function talkView({ key, prompt, item, message, copies, asks, at: time, who }) {
   const author = prompt ? null : authorOf(item, message);
   const actor = prompt ? 'human' : actorOf(who, item, author);
   const human = item && otherAuthor(item);
+  const look = prompt ? lookOf(null) : lookOf(author, human);
   const [to, kind] = prompt ? ['in the terminal', 'faint'] : talkRoute(who, item, message, author, asks);
   const state = copies && copies.length === 1 && copies[0].state && copies[0].state !== 'delivered' && look('delivery', deliveryOf(copies[0]));
   return h('article', { key, class: `message talk ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
-    h('div', { class: 'line said-by' }, icon(ACTORS[actor], 16, actor),
-      grow(h('h2', { class: `cut strong ${actor}`, 'data-tip': author }, author ? titleOf(author) : human || 'You'), authorPlace(author, who),
-        author && human && badge('USER', `of ${human}`, 'guest'), to && h('span', { class: `cut small ${kind}` }, to)),
+    h('div', { class: `line said-by ${look.paint}` }, whoIcon(look),
+      grow(h('h2', { class: 'cut strong who-name', 'data-tip': author }, author ? titleOf(author) : human || 'You'), authorPlace(author, who),
+        author && ownerMark(look), to && (kind ? h('span', { class: `cut small ${kind}` }, to) : to)),
       state && badge(state.icon, state.word, state.tone, state.about),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     prompt ? entryText({ track: work.tracks.get(null) }, prompt) : talkText(key, message),
@@ -152,14 +153,13 @@ function talkView({ key, prompt, item, message, copies, asks, at: time, who }) {
       faint(message.attachments.map(attachmentLine).join(' · '))));
 }
 
-// To whom it went, in the colour of that one.
+// To whom it went, in the look of that one.
 function talkRoute(who, item, message, author, asks) {
   const to = receiverOf(message);
-  if (author && author === to) return [asks ? 'asks you' : 'to you', 'human'];
-  if (message.team) return [`to @${message.team}`, 'peer'];
+  if (author && author === to) return [asks ? 'asks you' : 'to you', 'soft'];
+  if (message.team) return [h('span', { class: 'line route' }, faint('to'), whoMark(`@${message.team}`)), null];
   if (to === who) return [author ? '' : `on ${item.machine}`, 'faint'];
-  const found = agentAt(to);
-  return [`to ${nameIn(to)}`, found && found.machine.is_foreign ? 'guest' : 'peer'];
+  return [h('span', { class: 'line route' }, faint('to'), whoMark(to, nameIn(to))), null];
 }
 
 function talkText(key, { text }) {

@@ -47,7 +47,7 @@ function closeOverlay() {
 
 function overlayView(overlay) {
   switch (overlay.kind) {
-    case 'help': return helpView();
+    case 'help': return lateView(seekScript, 'helpView');
     case 'finder': return finderView(overlay);
     case 'rename': return renameView(overlay);
     case 'pair': return lateView(sheets, 'pairView', overlay);

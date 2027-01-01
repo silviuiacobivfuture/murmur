@@ -2,14 +2,14 @@
 
 const UNDO_LASTS = 12000;
 
-// A button with a menu. Each entry is { name, about, icon, run, blocked }.
-function actionMenu(id, label, entries) {
-  const options = entries.map((entry) => [entry.name, entry.name, entry.about, entry.icon, entry.blocked]);
-  const choose = (name) => entries.find((entry) => entry.name === name).run();
-  return iconButton('DOTS_THREE_VERTICAL', label, () => toggleMenu({ id, label, options, choose, isActions: true }), {
-    id, 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen(id)),
-  });
-}
+// The menu of some entries. Each is { name, about, icon, run, blocked }.
+const menuOf = (id, label, entries) => ({
+  id, label, isActions: true,
+  options: entries.map((entry) => [entry.name, entry.name, entry.about, entry.icon, entry.blocked]),
+  choose: (name) => entries.find((entry) => entry.name === name).run(),
+});
+const dotsButton = (id, label, open) => iconButton('DOTS_THREE_VERTICAL', label, open, { id, 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen(id)) });
+const actionMenu = (id, label, entries) => dotsButton(id, label, () => toggleMenu(menuOf(id, label, entries)));
 
 // Says what was done, and how to take it back. `back` is where the focus goes
 // afterwards, since what had it is often gone.

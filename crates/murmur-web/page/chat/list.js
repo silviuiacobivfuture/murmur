@@ -76,12 +76,12 @@ function nowLine(who) {
   const about = (glyph, tone, text, more) => h('div', { key: 'now', class: 'now', role: 'note' }, h('p', { class: `line ${tone}` }, icon(glyph, 16, tone), h('span', { class: 'medium small' }, text)), more);
   if (isGroup(who)) {
     const busy = inGroup(who).filter((one) => agentLook(agentAt(one).machine, agentAt(one).agent).icon === 'LIGHTNING');
-    return busy.length > 0 && about('LIGHTNING', 'agent', busy.length > 3 ? `${busy.length} agents work now` : `${busy.map((one) => nameIn(one)).join(', ')} ${busy.length === 1 ? 'works' : 'work'} now`);
+    return busy.length > 0 && about('LIGHTNING', 'good', busy.length > 3 ? `${busy.length} agents work now` : `${busy.map((one) => nameIn(one)).join(', ')} ${busy.length === 1 ? 'works' : 'work'} now`);
   }
   const found = agentAt(who);
   if (!found || !found.machine.online) return null;
   const { agent, machine } = found;
-  if (agent.status === 'working') return about('LIGHTNING', 'agent', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint(lasting('Since', agent.since).replace('Since for', 'For')));
+  if (agent.status === 'working') return about('LIGHTNING', 'good', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint(lasting('Since', agent.since).replace('Since for', 'For')));
   const stopped = stoppedOf(machine, agent);
   return stopped && about(stopped.icon, stopped.tone, `${stopped.word}, ${when(stopped.at)}`, note(stopped.about));
 }

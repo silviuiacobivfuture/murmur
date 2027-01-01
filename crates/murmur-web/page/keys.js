@@ -42,7 +42,7 @@ const KEYS = [
   [HERE, '1–9', 'At a question of Claude: choose', asksHere(['dialog'])],
   [HERE, 'enter', 'Answer the marked card, or add a note', asksHere(['approval', 'question', 'dialog']), () => writeInMarked()],
   [HERE, 'a d', 'In a shared room: go to Allow, or to Deny', isIn('Shared')],
-  [HERE, 'w', 'Write', () => withAgent() || state.view === 'Shared', () => focusOn('composer')],
+  [HERE, 'w', 'Write', () => withAgent() || state.view === 'Shared', () => (state.view !== 'Shared' && cannotWrite(openedWith())) || focusOn('composer')],
   [HERE, 'r', 'Reply to the marked message, or the last one', inTalk, () => onMarked('reply')],
   [HERE, 'y', 'Copy it', inTalk, () => onMarked('copy')],
   [HERE, 'e', 'Change it, while it waits or after it failed', inTalk, () => onMarked('edit')],

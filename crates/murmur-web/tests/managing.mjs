@@ -484,7 +484,9 @@ for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: '
 assert.match(run("changeFacts({ change: 'plane_key', machine: 'laptop' })").means, /^laptop can then do in Plane/);
 
 // Renaming an agent follows the rules for names, and keeps what was typed.
-run("openOverlay(renameAgent(machines()[0], 'docs')); state.overlay.name = 'lead'");
+const fromMenu = (who, name) => run(`openTalkMenu('${who}'); state.menu.choose('${name}'); state.menu = null`);
+fromMenu('docs@desk', 'Rename');
+run("state.overlay.name = 'lead'");
 has(overlay(), 'Only the lead of a room can be called lead');
 run("state.overlay.name = 'api'");
 has(overlay(), 'Another agent is already called api', 'Use api-2');
@@ -492,14 +494,17 @@ run("state.overlay.name = 'texts'");
 press(overlay(), 'Rename ');
 assert.deepEqual(last('asks/arrange'), { ask: 'rename_agent', agent: { agent: 'docs', machine: 'desk' }, name: 'texts' });
 await settled();
-run("openOverlay(renameAgent(machines()[1], 'web'))");
+fromMenu('web@laptop', 'Rename');
 has(overlay(), 'It is renamed when laptop is back');
 press(overlay(), "Use the Claude's name");
 assert.equal(last('asks/arrange').name, null);
 await settled();
 
 // A conversation is taken away with a way back, and comes back with a message.
-await run("removeTalk('docs@desk')");
+run("sorted.byName.set('docs@desk', [{ item: { timestamp: { millis: 1, counter: 0 } } }])");
+fromMenu('docs@desk', 'Remove chat');
+await settled();
+run("sorted.byName.delete('docs@desk')");
 assert.deepEqual(last('asks/arrange'), { ask: 'remove_conversation', with: 'docs@desk', undo: false });
 view = draw('undoLine()');
 has(view, 'Removed the chat with docs on desk');

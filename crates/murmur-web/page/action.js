@@ -9,7 +9,8 @@ const SHOWN_DONE = 4000;
 const CARD_TEXTS = {};
 
 // The last result, and every error until it is dismissed.
-const notices = { done: null, problems: [] };
+// Warnings are in `warnings.js`, with those that are over.
+const notices = { done: null, problems: [], warnings: [], over: new Set() };
 
 // `open` is a place that belongs to it, see `goTo`.
 function addDone(text, open = null) {
@@ -22,7 +23,7 @@ function addDone(text, open = null) {
 function addProblem(title, failure, time) {
   const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
   const { code, message, why, fix } = failure;
-  const problem = { title, code, message, why, fix, at: time || 0, room: here.id };
+  const problem = { title, code, message, why, fix, isPlain: Boolean(failure.isPlain), at: time || 0, room: here.id };
   const known = notices.problems.find((other) => text(other) === text(problem));
   // Every status repeats the ones that the server remembers.
   if (known && time && known.at >= time) return;
@@ -32,12 +33,13 @@ function addProblem(title, failure, time) {
 }
 
 function dismissProblem(first = notices.problems[0]) {
+  if (!first) return dismissWarnings();
   notices.problems = notices.problems.filter((other) => other !== first);
   if (first && first.at > seenUntil(first.room)) {
     prefs.seen[first.room || ''] = first.at;
     savePrefs();
   }
-  draw();
+  return draw();
 }
 
 // What failed, as the start of the error.

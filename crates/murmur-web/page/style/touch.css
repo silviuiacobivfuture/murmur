@@ -59,7 +59,11 @@
   .fills > .composer > * { grid-column: 1 / -1; }
   .fills > .composer > .actions { display: contents; }
   .fills > .composer .actions > .button { order: 1; margin: 0; }
+  .fills > .composer { box-shadow: none; }
+  .fills > .composer > .writes { order: 2; grid-column: 2; }
   .fills > .composer textarea { order: 2; grid-column: 2; padding: 10px 16px; border-radius: 22px; background: var(--card); }
+  .fills > .composer .writes textarea { padding-left: 42px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--who) 55%, transparent); }
+  .fills > .composer .who-to { left: 15px; }
   .fills > .composer textarea:focus { outline: 2px solid var(--accent); }
   .fills > .composer .actions > .primary { order: 3; display: inline-flex; width: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
   .fills > .composer .primary .cut { position: absolute; clip-path: inset(50%); }
@@ -69,7 +73,7 @@
   .segments { gap: 0 clamp(12px, 5vw - 4px, 20px); }
   /* What is said stays whole: it takes a second line. Lists keep one. */
   .part :is(.line, .line > .grow):not(.row *, .head) > .cut:not(.heading, .button *) { white-space: normal; overflow-wrap: anywhere; }
-  .topline > .medium, .head .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .topline > .medium, .head .title:not(.line) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
   .topline > .medium { line-height: 1.25; }
   .head .lines > p.cut, .transfer .lines > .cut, .loads .lines > .soft { white-space: normal; }
   .transfer .lines > .cut { overflow-wrap: anywhere; }
@@ -97,6 +101,7 @@
   .segment.selected::after { left: 12px; right: 12px; }
   .topline { min-height: 44px; }
   .composer textarea { min-height: 44px; padding: 10px 0; }
+  .composer .who-to { top: 13px; }
   .choice { min-height: 44px; padding: 10px; }
   /* A sheet ends with its main button, where the thumb is. */
   .line.ends { flex-wrap: wrap; justify-content: space-between; }

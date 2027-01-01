@@ -98,7 +98,7 @@ function saidIn({ event }) {
 function foundLine(target) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({ key: `name ${keyOfFound(target)}`, height: null, bleed: true, leads: true }, () => choose({ purpose: 'go', files: [], query: '' }, target), icon(glyph, 20, tone),
-    h('span', { class: 'lines grow' }, target.to && agentAt(target.to) ? agentName(target.to, { full: true }) : word(name, 'medium'), h('span', { class: 'small soft cut' }, about)));
+    h('span', { class: 'lines grow' }, target.to && agentAt(target.to) ? agentName(target.to, { full: true, whose: true }) : word(name, 'medium'), h('span', { class: 'small soft cut' }, about)));
 }
 
 // Who it is from and to, and what opens it.
@@ -110,7 +110,9 @@ function placeOfItem(item) {
   const to = message.team ? `@${message.team}` : receiverOf(message);
   const isAnswer = item.event.answer || item.event.question;
   const who = message.team ? to : author || to;
-  const about = isAnswer ? `${titleOf(author)} to you` : `${author ? titleOf(author) : 'You'} to ${isGroup(to) ? to : titleOf(to)}`;
+  const person = otherAuthor(shown);
+  const from = author || person ? whoMark(author, author ? titleOf(author) : person, person) : whoMark(null, 'You');
+  const about = h('span', { class: 'line route' }, from, faint('to'), isAnswer || author === to ? whoMark(null, 'you') : whoMark(to));
   return { about, open: () => {
     openConversation(who);
     withScript(chat, ({ jumpTo }) => jumpTo(idOf(item.id)));
@@ -132,12 +134,12 @@ function aroundWords(text, words) {
 function talkLine(item, words) {
   const { about, open } = placeOfItem(item);
   return row({ key: `item ${idOf(item.id)}`, height: null, bleed: true, leads: true }, open, icon(item.event.clip_text !== undefined ? 'CLIPBOARD_TEXT' : 'CHAT_TEXT', 20),
-    h('span', { class: 'lines grow' }, h('span', { class: 'two-lines' }, aroundWords(saidIn(item), words)), h('span', { class: 'small soft' }, `${about} · ${when(item.timestamp.millis)}`)));
+    h('span', { class: 'lines grow' }, h('span', { class: 'two-lines' }, aroundWords(saidIn(item), words)), h('span', { class: 'small soft line route' }, about, faint(when(item.timestamp.millis)))));
 }
 
 function fileLine(file, item, index) {
   const { about, open } = placeOfItem(item);
   return h('div', { key: `file ${idOf(item.id)} ${index}`, class: 'line' }, row({ height: null, bleed: true }, open, icon('FILE', 20),
-    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, oneLine(file.name, 120)), h('span', { class: 'small soft' }, `${size(file.size)} · ${about} · ${when(item.timestamp.millis)}`))),
+    h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, oneLine(file.name, 120)), h('span', { class: 'small soft line route' }, faint(size(file.size)), about, faint(when(item.timestamp.millis))))),
   iconButton('DOWNLOAD_SIMPLE', `Save ${oneLine(file.name, 80)}`, () => saveFile(file)));
 }

@@ -28,15 +28,17 @@ const placeMark = ({ agent, machine, isQuiet }, kind = '') => h('span', { class:
 const authorPlace = (author, who) => author && author !== who && placeOfName(author) && placeMark(placeOfName(author));
 
 // The title of an agent and its machine. Options: kind (the class of the title),
-// tag, full (see `placeOfName`), room, after (such as "answered you") and grow.
+// tag, full (see `placeOfName`), room, after (such as "answered you"), grow and whose (see `lookOf`).
 function agentName(to, options = {}) {
-  const { kind = 'medium', tag = 'span', full = false, room = here.id, after = '', grow: grows = false } = options;
+  const { kind = 'medium', tag = 'span', full = false, room = here.id, after = '', grow: grows = false, whose = false } = options;
+  const look = whose && lookOf(to);
   const place = placeOfName(to, full, room);
   // Without a title of its own, the name is not written twice.
   const isWhole = place && place.agent === titleOf(to, room);
-  return h('span', { class: `agent-name ${grows ? 'grow' : ''}`, 'data-tip': isGroup(to) ? null : to },
-    h(tag, { class: isWhole ? `whole ${kind}` : `cut ${kind}` }, isWhole ? placeMark(place, 'is-name') : titleOf(to, room)),
-    after && h('span', { class: `after ${kind}` }, after), place && !isWhole && placeMark(place));
+  return h('span', { class: `agent-name ${grows ? 'grow' : ''} ${look ? look.paint : ''}`, 'data-tip': isGroup(to) ? null : to },
+    look && whoIcon(look),
+    h(tag, { class: `${isWhole ? 'whole' : 'cut'} ${kind} ${look ? 'who-name' : ''}` }, isWhole ? placeMark(place, 'is-name') : titleOf(to, room)),
+    after && h('span', { class: `after ${kind}` }, after), place && !isWhole && placeMark(place), look && ownerMark(look));
 }
 
 // The same inside a sentence, such as "Docs on laptop". Long titles are cut here,

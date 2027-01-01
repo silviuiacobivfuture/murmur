@@ -39,7 +39,7 @@ function drawPage() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [topLine(), sharedPart('ownerLine'), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
+    ? [topLine(), warningLine(), sharedPart('ownerLine'), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
   show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
   show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);

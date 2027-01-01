@@ -7,7 +7,7 @@ const LISTED = 4;
 
 // All that decides how a message looks. What was written never changes.
 const messageSign = (who, { key, item, message, copies }) => [
-  who, namesNow(), isTouch.matches, noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)}`), blocked(), isMenuOpen(`more ${key}`),
+  who, namesNow(), state.status.lead && at(state.status.lead), isTouch.matches, noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)} ${wasRemovedFirst(copy.key)}`), isGone(who), blocked(), isMenuOpen(`more ${key}`),
   message.reply_to && log.items.has(idOf(message.reply_to)), sorted.answered.has(key), isPhone(), hasTask(message) && openTasks().length,
   findNow(), talk.found === key, talk.busy.has(key), message.subagent && wayToSubagent({ message, copies }),
   openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),
@@ -19,9 +19,10 @@ function messageView(who, entry) {
   const author = authorOf(item, message);
   const actor = actorOf(who, item, author);
   const isMine = actor === 'human';
-  return h('article', { key, class: `spoken ${isMine ? 'mine' : ''} ${talk.found === key ? 'found-one' : ''}`, 'data-message': '', 'data-item': key, tabindex: -1, 'aria-label': `${isMine ? 'You' : nameOfWriter(item, author)}, ${exact(item.timestamp.millis)}` },
-    messageTitle(who, entry, author, actor),
-    h('div', { class: 'bubble' },
+  const look = lookOfItem(item, author);
+  return h('article', { key, class: `spoken ${look.paint} ${isMine ? 'mine' : ''} ${talk.found === key ? 'found-one' : ''}`, 'data-message': '', 'data-item': key, tabindex: -1, 'aria-label': `${isMine ? 'You' : nameOfWriter(item, author)}, ${exact(item.timestamp.millis)}` },
+    messageTitle(who, entry, author, look),
+    h('div', { class: 'bubble who-said' },
       message.reply_to && quote(message.reply_to),
       messageBody(entry),
       message.attachments.map((file, at) => fileView(file, () => openFileOf(who, entry, at)))),
@@ -31,16 +32,15 @@ function messageView(who, entry) {
 
 const nameOfWriter = (item, author) => (author ? titleOf(author) : otherAuthor(item) || ownAuthor(item));
 
-// Only where it is not plain already who wrote it, and to whom.
-function messageTitle(who, entry, author, actor) {
+// Who wrote it, and to whom where it is not this one. What the Human wrote is at the right.
+function messageTitle(who, entry, author, look) {
   const { item, message } = entry;
-  const human = otherAuthor(item);
   const route = messageRoute(who, item, message, author);
-  if (message.subagent) return h('div', { class: 'line message-title' }, icon('TREE_STRUCTURE', 16, 'agent'), word(`To its subagent ${subagentName(message.subagent)}`, 'small soft'));
-  if (actor === 'human' ? !route && !item.by_guest : author === who && !route && !human) return null;
-  return h('div', { class: 'line message-title' }, item.by_guest && ICONS.USER_CHECK ? icon('USER_CHECK', 16, 'shared') : icon(ACTORS[actor], 16, actor),
-    h('h2', { class: 'cut medium small', 'data-tip': author }, nameOfWriter(item, author)), authorPlace(author, who),
-    author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route));
+  if (message.subagent) return h('div', { class: 'line message-title' }, icon('TREE_STRUCTURE', 16), word(`To its subagent ${subagentName(message.subagent)}`, 'small soft'));
+  if (look.of === 'me' && !route && !item.by_guest) return null;
+  return h('div', { class: 'line message-title' }, whoIcon(look),
+    h('h2', { class: 'cut medium small who-name', 'data-tip': author }, nameOfWriter(item, author)), authorPlace(author, who),
+    author && ownerMark(look), route && h('span', { class: 'line route' }, route));
 }
 
 const subagentName = ({ id, kind, task }) => oneLine([kind, task && `“${task}”`].filter(Boolean).join(' ') || id, 80);
@@ -49,18 +49,23 @@ function messageRoute(who, item, message, author) {
   const to = receiverOf(message);
   // An answer to the Human is not addressed to the group.
   if (author && message.team && author === to) return null;
-  if (message.team && !isGroup(who)) return `to @${message.team}`;
-  if (author && !message.team && !isGroup(who) && who !== to) return `to ${nameIn(to)}`;
-  return author || item.machine === thisMachine() ? null : `on ${item.machine}`;
+  if (message.team && !isGroup(who)) return toMark(`@${message.team}`);
+  if (author && !message.team && !isGroup(who) && who !== to) return toMark(to);
+  return author || item.machine === thisMachine() ? null : faint(`on ${item.machine}`);
 }
+// The one who gets it has a look of its own.
+const toMark = (to) => [faint('to'), whoMark(to, isGroup(to) ? to : nameIn(to))];
 
 // Leads to the message that this one answers.
 function quote(answered) {
   const key = idOf(answered);
   const item = log.items.get(key);
   const said = item && messageOf(asMessage(item));
-  return h('button', { type: 'button', class: 'line quote', 'data-tip': 'Go to this message', onclick: () => jumpTo(key) }, icon('ARROW_BEND_UP_LEFT', 14),
-    faint(said ? `${nameOfWriter(item, authorOf(item, said))}: ${oneLine(said.text, 120) || plural(said.attachments.length, 'file', 'files')}` : 'An earlier message'));
+  const author = said && authorOf(item, said);
+  const look = said && lookOfItem(item, author);
+  return h('button', { type: 'button', class: `line quote ${look ? look.paint : ''}`, 'data-tip': 'Go to this message', onclick: () => jumpTo(key) }, icon('ARROW_BEND_UP_LEFT', 14),
+    look && whoIcon(look, 14), look && h('span', { class: 'cut small medium who-name' }, nameOfWriter(item, author)),
+    faint(said ? oneLine(said.text, 120) || plural(said.attachments.length, 'file', 'files') : 'An earlier message'));
 }
 
 function messageBody({ key, item, message }) {
@@ -116,7 +121,7 @@ function messageFoot(who, entry) {
   const time = h('time', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, clockOf(item.timestamp.millis));
   const acts = waysOn(entry);
   return [
-    h('div', { key: 'foot', class: 'states foot' }, time, states, many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }), !isTouch.matches && iconButton('ARROW_BEND_UP_LEFT', 'Reply', () => replyTo(who, entry), { small: true, tip: 'Reply (R)' }), moreOf(entry)),
+    h('div', { key: 'foot', class: 'states foot' }, time, states, many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }), !isTouch.matches && !isGone(who) && iconButton('ARROW_BEND_UP_LEFT', 'Reply', () => replyTo(who, entry), { small: true, tip: 'Reply (R)' }), moreOf(entry)),
     failed && h('p', { key: 'why', class: 'note small' }, failed.about),
     acts.length > 0 && h('div', { key: 'acts', class: 'states acts' }, acts),
   ];

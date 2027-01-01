@@ -21,7 +21,7 @@ const YOU: (u8, &str, &str) = (1, "station", "");
 const AGENT: (u8, &str, &str) = (1, "station", "api-review");
 const REPORT: &str = "# Error codes\n\nI compared **all handlers** with the guide. Two codes are missing there, see `routes.rs`:\n\n- `token_expired` in *login*\n- `too_many_requests` in the refunds\n  - it also needs a `Retry-After`\n\n1. First I add them to the guide.\n2. Then nightly@build-box runs the full matrix.\n\n| Handler | Codes | Missing |\n|---|---|---|\n| login | 4 | 1 |\n| refunds and invoices | 12 | 1 |\n\n```rust\npub fn status(code: Code) -> StatusCode {\n    match code { Code::TokenExpired => StatusCode::UNAUTHORIZED, Code::TooMany => StatusCode::TOO_MANY_REQUESTS }\n}\n```\n\n> A code that is not in the guide is a bug.\n\nMore is in [the standard](https://www.rfc-editor.org/rfc/rfc9110#status.codes) and at https://example.com/codes.";
 
-fn said(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, text: &str) -> Item {
+pub fn said(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, text: &str) -> Item {
     let mut item = message(n, from, to, minutes, text);
     item.state = Some(Delivery::Delivered);
     item
@@ -267,11 +267,69 @@ pub fn play(name: &str, world: &mut World) -> bool {
     match name {
         "chat" => chat(world),
         "files" => super::files::show(world),
+        "removed" => removed(world),
+        "looks" => super::people::looks(world, "api-review@station"),
+        "looks theirs" => super::people::looks(world, "docs@laptop"),
         "stopped" => stopped(world),
         "transfers" => transfers(world),
         _ => return false,
     }
     true
+}
+
+/// Two agents that are not in the room any more. One had a message that still waited,
+/// and another that was denied before.
+fn removed(world: &mut World) {
+    const GONE: (u8, &str) = (1, "a1-lp@station");
+    let entry = |sequence| murmur_proto::EntryId {
+        author: id(1),
+        sequence,
+    };
+    let rejected = |n, minutes, text| {
+        let mut item = said(n, YOU, GONE, minutes, text);
+        item.state = Some(Delivery::Rejected);
+        item
+    };
+    let progress = |n, minutes, sequence| {
+        let message = entry(sequence);
+        let state = Delivery::Rejected;
+        data::event(
+            n,
+            (1, "station"),
+            minutes,
+            Event::Progress { message, state },
+        )
+    };
+    let agent = label("a1-lp");
+    let dismissed = Event::AgentDismissed {
+        machine: id(1),
+        agent,
+    };
+    world.history.extend([
+        said(701, YOU, GONE, 300, "Please read the price list once more."),
+        said(
+            702,
+            (1, "station", "a1-lp"),
+            (1, "release-notes@station"),
+            290,
+            "The price list has two prices for the same cup. Which one counts?",
+        ),
+        rejected(703, 280, "Use the lower one."),
+        progress(704, 279, 703),
+        rejected(705, 200, "Then write the page for it."),
+        data::event(706, (1, "station"), 190, dismissed),
+        progress(707, 190, 705),
+        said(
+            708,
+            YOU,
+            (1, "the-agent-with-a-very-long-name@station"),
+            4000,
+            "Good morning",
+        ),
+    ]);
+    world
+        .history
+        .sort_by_key(|item| std::cmp::Reverse(item.timestamp));
 }
 
 pub fn preview(hash: &[u8; 32]) -> Reply {
