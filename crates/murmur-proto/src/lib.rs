@@ -60,6 +60,7 @@ mod task;
 mod task_shown;
 mod template;
 mod terminal;
+mod title;
 mod transfer;
 mod trust;
 mod turn;
@@ -217,6 +218,7 @@ pub use terminal::{
     TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
     TerminalReply, TerminalSaid,
 };
+pub use title::TitleAsk;
 pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;

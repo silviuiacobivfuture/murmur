@@ -41,9 +41,16 @@ pub(crate) struct Agent {
     /// Earlier names, so that messages already on their way still arrive.
     #[serde(default)]
     former: Vec<Label>,
-    /// The Human chose its name, so its title does not change that.
+    /// The Human chose its name in murmur, and its conversation gets that too.
     #[serde(default)]
     pub(crate) chosen: bool,
+    /// The chosen name, once its Claude was told to take it as its title.
+    #[serde(default)]
+    given: Option<Label>,
+    /// The Human chose its name when it was enabled. murmur knew the title by then, so
+    /// each other title is newer.
+    #[serde(default)]
+    named_at_start: bool,
     pub(crate) policy: Option<Policy>,
     folder: String,
     /// When it was last enabled.
@@ -166,6 +173,8 @@ impl Agents {
                 title: String::new(),
                 former: Vec::new(),
                 chosen: false,
+                given: None,
+                named_at_start: false,
                 policy: self.recall(session),
                 folder: String::new(),
                 enabled: now,
@@ -189,6 +198,8 @@ impl Agents {
         agent.set_status(AgentStatus::Working, now);
         if let Some(name) = name {
             agent.rename(name);
+            agent.chosen = true;
+            agent.named_at_start = true;
         }
         self.take_name(session);
         Ok(())

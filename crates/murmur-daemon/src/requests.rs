@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, login, main_role, messages, nets, own, phones, preview, route, search,
+    human, invite, join, login, messages, nets, own, phones, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -341,10 +341,6 @@ pub(crate) async fn handle(
             upkeep::set_fast_sending(house, enabled)?;
             return Ok((Reply::Done, After::Reconnect));
         }
-        Request::SetWeb { enabled } => {
-            main_role::set_page(house, hub, enabled).await?;
-            Reply::Done
-        }
         Request::PairPhone => web::pair(house, hub).await?,
         Request::RevokePhone { phone } => {
             phones::remove(&*web::home(house, hub)?, &phone)?;
@@ -354,6 +350,7 @@ pub(crate) async fn handle(
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
+        | Request::SetWeb { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::Start(_)
@@ -362,6 +359,7 @@ pub(crate) async fn handle(
         | Request::AnswerDialog { .. }
         | Request::Inbox
         | Request::MarkRead { .. }
+        | Request::Title(_)
         | Request::Transcript { .. }
         | Request::Work(_)
         | Request::Block(_)

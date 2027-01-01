@@ -50,8 +50,12 @@ murmur agents rename server@desk --claude
 - The chat, project, settings, messages and tasks of the agent stay.
 - murmur tells the new name to everybody who writes to the old one.
 - If the machine of the agent is off, it gets the name when the machine is back.
-- After that, a new name for the Claude session no longer changes the agent.
-- To follow the Claude session again, choose "Use the Claude's name", or use `--claude`.
+- The Claude session of the agent gets the same name. So you can resume it by that name, from
+  its folder: `claude --resume server`.
+- An open Claude takes the name with your next message in it. A closed one gets it from murmur.
+- The newest name counts. If you type `/rename` in Claude, the agent gets that name.
+- To use the last name of the Claude session again, choose "Use the Claude's name", or use
+  `--claude`.
 
 Some names are not free:
 

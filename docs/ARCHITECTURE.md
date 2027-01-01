@@ -1622,7 +1622,11 @@ run.
 - An agent that loses the role of the lead gives the name back at once, on its own machine:
   it gets its former name. The same happens to one that was called lead before 0.4.0. Who
   leads is always said by the role, never by the name.
-- A name that the Human chose stays when the title of the Claude changes.
+- The name of an agent and the title of its conversation follow each other, and the newest
+  counts. A hook gives a chosen name to Claude (`Request::Title`, then `sessionTitle`). The
+  engine notes what it gave, so the old title that comes until then is no new name. To the
+  transcript of a closed Claude the daemon adds the line that `/rename` writes, once for each
+  name (`work/title.rs`).
 
 ### Machines with different versions
 

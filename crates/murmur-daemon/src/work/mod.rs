@@ -14,6 +14,7 @@ mod parse;
 pub(crate) mod remote;
 mod said;
 mod time;
+pub(crate) mod title;
 
 use std::{
     collections::BTreeMap,

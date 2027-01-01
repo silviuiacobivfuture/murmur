@@ -11,7 +11,7 @@ use crate::{
     DaemonError, agents, fleet,
     house::{House, Room},
     hub::{Active, Hub, now},
-    start,
+    start, work,
 };
 
 /// Does what the Human allowed on whichever machine, and what is for this one.
@@ -21,6 +21,7 @@ pub(crate) async fn run(house: Arc<House>) {
         changes.borrow_and_update();
         for room in house.rooms() {
             carry_out(&house, &room).await;
+            work::title::name_closed(&room.hub);
         }
         if changes.changed().await.is_err() {
             return;

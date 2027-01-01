@@ -110,6 +110,7 @@ impl Request {
             | Self::DialogDone { .. }
             | Self::Inbox
             | Self::MarkRead { .. }
+            | Self::Title(_)
             | Self::Transcript { .. } => OPEN,
             Self::Paste { .. } => OPEN.refused(),
 

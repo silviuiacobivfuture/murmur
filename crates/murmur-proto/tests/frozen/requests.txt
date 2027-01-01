@@ -286,3 +286,4 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"look":{"before":{"millis":5,"counter":1}}}}
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
+{"request":"title","claude_session":"claude-1"}
