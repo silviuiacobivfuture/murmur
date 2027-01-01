@@ -110,8 +110,9 @@
 @media (max-width: 599.98px) {
   .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .gauge-tab { gap: var(--s2); min-height: 76px; }
-  .gauge { width: 60px; height: 60px; }
-  .row-values { gap: var(--s3); }
+  .gauge { width: 52px; height: 52px; }
+  .row-values { gap: var(--s2); }
+  .row-value > .line { gap: 2px; }
   .graph-field { height: 150px; }
   .term-field { font-size: .8125rem; }
 }

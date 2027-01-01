@@ -16,7 +16,7 @@ async function loadRouting() {
 
 function routeSettings() {
   const { always, failure } = routing;
-  if (always === null) return block({ key: 'routing' }, failure ? [failureLines(failure), line(button('Try again', loadRouting))] : faint('Asking'));
+  if (always === null && failure) return block({ key: 'routing' }, failureLines(failure), line(button('Try again', loadRouting)));
   const change = (event) => {
     act({
       kind: 'routing', path: 'asks/route', body: { ask: 'set', always_ask: event.target.checked },
@@ -25,10 +25,10 @@ function routeSettings() {
     // It shows what is set, and not what was asked for.
     draw();
   };
-  return block({ key: 'routing' },
-    h('label', { class: 'line permission' }, h('input', { type: 'checkbox', id: 'always-ask', checked: always, disabled: Boolean(blocked()) || isPending(({ kind }) => kind === 'routing'), onchange: change }),
+  const lines = [h('label', { class: 'line permission' }, h('input', { type: 'checkbox', id: 'always-ask', checked: always, disabled: Boolean(blocked()) || isPending(({ kind }) => kind === 'routing'), onchange: change }),
       word('Always show me who gets a message first', 'medium')),
-    note('Off: murmur sends at once when it is sure, and asks when it is not.'));
+    note('Off: murmur sends at once when it is sure, and asks when it is not.')];
+  return always === null ? ghost('routing', 'Asking', lines) : block({ key: 'routing' }, lines);
 }
 
 function sendingSettings(current) {

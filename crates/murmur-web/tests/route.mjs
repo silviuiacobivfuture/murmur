@@ -267,6 +267,8 @@ answers['asks/route'] = (body) => {
   always = body.always_ask;
   return [204];
 };
+// The other files of this view do not matter here.
+run('for (const one of [ownScript, soundScript, sheets]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
 run("openView('Settings')");
 await settled();
 view = draw('currentView()');

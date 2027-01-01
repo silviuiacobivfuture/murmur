@@ -34,10 +34,11 @@ function trendBars(done) {
     h('div', { class: 'line small soft trend-ends', 'aria-hidden': 'true' }, h('span', null, dayOf(0, done.length)), h('span', { class: 'grow' }), h('span', null, 'Now')));
 }
 
-// One line for each project, on the page with all tasks.
-function overviewPart() {
-  const { found } = flowsNow();
-  const projects = (found && found.projects) || [];
+// One line for each project, on the page with all tasks. `before` keeps its room.
+function overviewPart(before) {
+  const { found, failure } = flowsNow();
+  if (!found) return failure ? null : before();
+  const projects = found.projects || [];
   if (!projects.length) return null;
   return section('projects', 'Projects', null, block({ class: 'rows' }, projects.map(overviewLine)));
 }

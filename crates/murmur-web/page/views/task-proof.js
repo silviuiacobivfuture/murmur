@@ -8,6 +8,7 @@ const TASK_WRITES = {
 
 // How long it was in each state until now, from what happened.
 function timesOf(steps) {
+  if (!steps) return null;
   const all = {};
   steps.forEach(({ state: how, at: since }, index) => {
     const next = steps[index + 1];
@@ -18,7 +19,7 @@ function timesOf(steps) {
 
 // The stages with who does each and how long it took. Where it is now stands out.
 function wayOf(task) {
-  const { state: how, worker, reviewer, steps = [], marks } = task;
+  const { state: how, worker, reviewer, steps = null, marks } = task;
   if (['cancelled', 'later'].includes(how) || taskProjects().some((project) => project.key === task.project && levelName(project) === 'Off')) return null;
   const isYours = marks.some(({ mark }) => mark === 'needs_finish') || Boolean((task.place || {}).careful) || roomNow().finisher === 'human';
   const { lead } = state.status;
@@ -30,10 +31,12 @@ function wayOf(task) {
   const { rounds = 0 } = task;
   return h('ol', { key: 'way', class: 'task-way', 'aria-label': 'The way of this task' }, all.map(([stage, who], index) => {
     const [glyph, label, tone] = stage === 'you' ? ['HAND_PALM', 'You finish it', 'warn'] : taskState(stage);
-    const time = stage === 'you' ? null : times[stage];
+    const time = stage === 'you' || !times ? null : times[stage];
     return h('li', { key: stage, class: index < place ? 'was' : index === place ? 'is' : 'comes', 'aria-current': index === place ? 'step' : null },
       h('span', { class: 'way-mark' }, icon(index < place ? 'CHECK_CIRCLE' : glyph, 22, index < place ? 'good' : index === place ? tone : 'plain')),
       h('span', { class: 'small medium' }, label), who && h('span', { class: 'small soft cut', 'data-tip': who }, who),
+      // Its time comes a moment later, and has its line already.
+      !times && index <= place && !['you', 'done'].includes(stage) && h('span', { class: 'small', 'aria-hidden': 'true' }, '\u00a0'),
       time > 0 && index <= place && stage !== 'done' && h('span', { class: 'small soft' }, span(now() - time)),
       stage === 'review' && rounds > 0 && h('span', { class: 'small bad' }, `Back ${rounds}×`));
   }));

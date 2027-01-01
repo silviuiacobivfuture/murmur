@@ -39,11 +39,14 @@ fn version(id: &str, text: &str, ago: u64) -> ContextVersion {
     }
 }
 
-/// The first agent of this Human.
+/// The first agent of this Human. An empty room has none, and then nobody has this name.
 pub fn reviewer(status: &Status) -> Address {
     let machine = &status.machines[0];
     Address {
-        agent: machine.agents[0].name.clone(),
+        agent: machine
+            .agents
+            .first()
+            .map_or_else(|| "nobody".parse().unwrap(), |agent| agent.name.clone()),
         machine: machine.name.clone(),
     }
 }

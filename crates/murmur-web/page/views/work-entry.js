@@ -197,6 +197,14 @@ function stepView(place, step, runs) {
 const partName = (text, tone = 'soft') => h('h3', { key: text, class: `small medium ${tone}` }, text);
 
 // The text of an entry, with what is needed to see all of it.
+// Written as in a conversation: code, lists and headings, without their marks.
+function plainEntry(text) {
+  if (layout.ink) return h('p', { class: 'text' }, layout.ink(text));
+  if (chat.made) return h('div', { class: 'said-text' }, chat.made.paintText(clean(text)));
+  if (!chat.loading && !chat.failure) loadScript(chat);
+  return h('p', { class: 'text' }, text);
+}
+
 function entryText(place, entry) {
   const key = entryKey(entry);
   const { track } = place;
@@ -212,7 +220,7 @@ function entryText(place, entry) {
   const isPlain = ['text', 'thinking', 'notice'].includes(entry.kind);
   const loaded = (entry.parts || 0) >= MAX_PARTS;
   return h('div', { key, class: 'entry-text' },
-    isPlain ? h('p', { class: 'text' }, layout.ink ? layout.ink(entry.text) : entry.text) : h('pre', { class: 'well', tabindex: 0 }, entry.text),
+    isPlain ? plainEntry(entry.text) : h('pre', { class: 'well', tabindex: 0 }, entry.text),
     entry.broken && note(`The rest was not loaded: ${entry.broken}`),
     entry.is_cut && (loaded ? note(`It has ${size(entry.size)}, which is too long for this page.`)
       : button(entry.busy ? 'Loading' : `Show more of ${size(entry.size)}`, () => loadBlock(track, entry), {
@@ -296,7 +304,7 @@ function blockPart(place, block, isLast, runs) {
   const make = () => blockView(place, block, isLast, runs);
   if (track.of !== work || work.opened.has(at)) return make();
   const time = entry ? entry.at : steps.at(-1).at;
-  const sign = ['block', at, place.name, namesNow(), blocked(), runs && isLast, runs && Boolean(step), time && when(time), steps.length, steps.filter(hasFailed).length,
+  const sign = ['block', at, place.name, namesNow(), blocked(), Boolean(chat.made), runs && isLast, runs && Boolean(step), time && when(time), steps.length, steps.filter(hasFailed).length,
     steps.length > 0 && isUnanswered(steps.at(-1)), !track.older && track.blocks[0] === block,
     entry && [entry.text.length, entry.busy, entry.broken, entry.parts, work.opened.has(`secret ${entryKey(entry)}`)]].join('|');
   return part(block.kind === 'text' ? 'article' : 'div', at, sign, make);

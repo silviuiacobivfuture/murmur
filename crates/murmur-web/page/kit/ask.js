@@ -38,7 +38,7 @@ function askView(overlay) {
       code && h('div', { class: 'well said' }, h('pre', { 'aria-label': 'The command' }, code)),
       why && h('div', { class: 'why' }, h('span', { class: 'faint' }, 'Why'), h('p', { class: 'text' }, why)),
       [each && overlay.isExact ? each : effects].flat().filter(Boolean).map(({ title, lines }) => h('div', { key: title, class: 'lines effects' }, h('p', { class: 'medium' }, title),
-        h('ul', null, lines.map((text) => h('li', null, text))))),
+        h('ul', null, lines.map((text) => h('li', null, withCode(text)))))),
       each && line(button(overlay.isExact ? 'Show it in short' : 'Show each', () => {
         overlay.isExact = !overlay.isExact;
         draw();

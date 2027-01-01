@@ -75,7 +75,7 @@ function terminalPart(machine) {
       draw();
     }, { id: 'ssh-again' })));
   }
-  if (!ssh) return note('Asking the machine');
+  if (!ssh) return ghost('terminal', ASKING, stateLineOf('Terminals', badge('LOCK', 'Not allowed yet', 'warn'), 'Nobody can open a terminal on this machine through murmur. You allow it once.'), line(button('Allow', () => {})));
   const isOpen = terminalScript.made && terminalScript.made.hasTerminal(id);
   const isWindows = ssh.system === 'windows';
   if (!ssh.allowed || ssh.is_paused) {

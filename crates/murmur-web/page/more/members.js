@@ -78,7 +78,7 @@ function claudeGroup(edit, group, hasLead) {
     Object.assign(group, { found: null, failure: null });
     findClaudes(group);
   };
-  const title = h('div', { class: 'line' }, word(machine, 'medium'), isThis && faint('This machine'));
+  const title = h('div', { class: 'line member-head' }, word(machine, 'medium'), isThis && faint('This machine'));
   if (needsYes(failure)) {
     return h('div', { key: machine, class: 'lines claudes' }, title, note('It does not show its sessions to your other machines yet.'),
       line(button('Allow it', () => openPermit(machine, 'control', again), { icon: 'HAND_PALM', 'aria-label': `Allow it on ${machine}` })));
@@ -98,11 +98,11 @@ function claudeRow(edit, claude, hasLead) {
     edit.lead = id;
     draw();
   };
-  return h('div', { key: id, class: 'line' }, row({ height: 44, selected: isTaken, 'aria-pressed': String(isTaken), name: [name, aboutClaude(claude)].join(', ') }, () => {
+  return h('div', { key: id, class: 'line' }, row({ height: null, class: `row member-row ${isTaken ? 'selected' : ''}`, selected: isTaken, 'aria-pressed': String(isTaken), name: [name, aboutClaude(claude)].join(', ') }, () => {
     if (!edit.taken.delete(id)) edit.taken.add(id);
     if (!edit.taken.has(edit.lead)) edit.lead = null;
     draw();
-  }, icon(isTaken ? 'CHECK_SQUARE' : 'SQUARE', 18), h('span', { class: 'lines grow' }, word(name, 'medium'), faint(aboutClaude(claude)))),
+  }, icon(isTaken ? 'CHECK_SQUARE' : 'SQUARE', 18), h('span', { class: 'lines grow' }, word(name, 'medium'), h('span', { class: 'small soft two-lines' }, aboutClaude(claude)))),
   isTaken && !hasLead && (edit.lead === id ? badge('CROWN', 'Lead', 'good') : iconButton('CROWN', `Let ${name} lead`, lead)));
 }
 

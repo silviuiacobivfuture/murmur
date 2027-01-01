@@ -56,6 +56,11 @@ fn a_key_never_answers_what_was_not_marked() {
 }
 
 #[test]
+fn the_keys_come_back_and_one_button_is_strong() {
+    run("tests/focus.mjs");
+}
+
+#[test]
 fn a_phone_signs_what_it_asks_for() {
     run("tests/signing.mjs");
 }

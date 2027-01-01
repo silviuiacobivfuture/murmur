@@ -16,6 +16,9 @@
 .its-work { align-self: flex-start; margin-top: -4px; }
 .beside { gap: 48px; }
 .beside > .column { min-width: 0; padding: 0; }
+/* Who answered is never cut here. */
+.aside .agent-name { flex-wrap: wrap; row-gap: 0; }
+.aside .agent-name > .cut { white-space: normal; }
 .aside { flex: 0 0 clamp(300px, 32%, 380px); }
 
 .rows .row[aria-disabled] { opacity: .6; }

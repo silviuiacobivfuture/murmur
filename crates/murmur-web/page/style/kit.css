@@ -8,9 +8,12 @@
 .line.top { align-items: flex-start; }
 .line.ends { justify-content: flex-end; margin-top: var(--s2); }
 .grow { flex: 1 1 0; min-width: 0; }
+/* A row in a line leaves room for what is beside it. */
+.line > .row { flex: 1 1 0; width: auto; }
 /* Names keep their room longer than what is said about them. */
 .line > .cut.faint, .line > .cut.soft { flex-shrink: 9999; }
 .lines { display: flex; flex-direction: column; min-width: 0; }
+.lines > .cut { max-width: 100%; }
 .head { min-height: 44px; flex: none; }
 .head > .grow { align-items: baseline; gap: 0 var(--s3); }
 
@@ -23,6 +26,11 @@
   border-radius: var(--r1); color: var(--accent); font-weight: 580; white-space: nowrap;
 }
 .button + .button:not(.only), .menu-button + .button, .button + .menu-button { margin-left: var(--s2); }
+/* Where a line can wrap, its gap keeps the words apart. So a word on a new line
+   begins where the one above it does. */
+:is(.wraps, .do-list .line, .group .line):has(> .button + .button:not(.only)) { column-gap: var(--s5); }
+:is(.wraps, .do-list .line, .group .line) > .button + .button:not(.only, .primary) { margin-left: -8px; }
+:is(.wraps, .do-list .line, .group .line) > .button + .button.primary { margin-left: 0; }
 .button.primary { margin: 0; padding: 0 var(--s4); background: var(--ink); color: var(--on-ink); }
 .button.danger { color: var(--bad); }
 .button.only { flex: none; padding: 0 9px; color: var(--soft); }
@@ -39,7 +47,7 @@
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r1); }
 .scroll:focus-visible, .said:focus-visible, .long .row:focus-visible, .jump:focus-visible, .views .row:focus-visible, .choice:focus-visible { outline-offset: -2px; }
-input:focus-visible, textarea:focus-visible, [data-item]:not(.row):focus:not(:focus-visible) { outline: none; }
+input:not([type="checkbox"], [type="radio"]):focus-visible, textarea:focus-visible, [data-item]:not(.row):focus:not(:focus-visible) { outline: none; }
 
 /* What can be pressed as a whole. Only while it is pressed or chosen it has a tone. */
 .row {
@@ -66,6 +74,10 @@ input:focus-visible, textarea:focus-visible, [data-item]:not(.row):focus:not(:fo
 .block + .block { margin-top: var(--s3); }
 .section { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s5); }
 .section > .part { min-height: 36px; }
+/* The room of what comes later. */
+.ghost { position: relative; gap: inherit; min-width: 0; }
+.ghost-said { position: absolute; top: 0; left: 0; }
+.ghost-body { display: flex; flex-direction: column; gap: inherit; visibility: hidden; }
 .rows { gap: 0; }
 .rows > .row { min-height: 56px; padding-top: 6px; padding-bottom: 6px; }
 
@@ -101,6 +113,7 @@ input:focus-visible, textarea:focus-visible, [data-item]:not(.row):focus:not(:fo
 .field { flex: none; display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 40px; padding: 0 14px; border-radius: 12px; cursor: text; }
 .line > .field { flex: 1 1 0; }
 .field input { flex: 1; min-width: 0; min-height: 40px; }
+.field input:placeholder-shown { text-overflow: ellipsis; }
 :is(.field, .composer, .written):focus-within, .written:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 dialog :is(.field, .written) { background: var(--raised); }
 dialog .well:not(.field, .written) { padding: 0; background: none; border-radius: 0; }
@@ -109,8 +122,11 @@ dialog .well:not(.field, .written) { padding: 0; background: none; border-radius
 .segments { flex: none; display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 0 var(--s5); max-width: 100%; }
 .segment { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; color: var(--soft); font-weight: 560; white-space: nowrap; }
 /* What belongs to a word before it stands a little away from it. */
-.line > :is(.medium, .badge) + .segments { margin-left: var(--s4); }
+.line:has(> :is(.medium, .badge) + .segments) { column-gap: var(--s5); }
 .line > .badge + .button, .line > .button + :is(.faint, .cut, .badge, .key-hint) { margin-left: var(--s2); }
+/* A note after a button that goes to a new line begins at the edge, and is whole. */
+.wraps:has(> .button + .faint) { column-gap: var(--s4); }
+.wraps > .button + .faint { margin-left: 0; white-space: normal; }
 .segment.selected, .jump.selected { color: var(--text); }
 .segment.selected::after, .jump.selected::after { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 

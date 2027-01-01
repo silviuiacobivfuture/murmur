@@ -251,3 +251,17 @@ const connect = JSON.parse(JSON.stringify(done().at(-1)));
 assert.deepEqual([connect.machine, connect.change.ask, connect.change.key, connect.change.workspace], ['laptop', 'connect', 'good', 'shop']);
 assert.match(run('notices.done.text'), /laptop has the key of Plane/);
 assert.notEqual(run('state.view'), 'Plane');
+
+// Before its first values are there, the page of a machine keeps their room. What is in
+// it is invented: nobody reads or reaches it, and nothing of it is ever sent.
+run("closeOverlay(); state.view = 'Machine'; state.machine = hex(machines()[0].id); machines()[0].facts = { version: '0.7.0' }");
+context.document.getElementById = () => null;
+const early = run("h('div', null, machinesScript.made.machinePage())");
+const ghosts = all(early, (node) => (node.attributes || {}).class === 'ghost-body');
+assert.ok(ghosts.length >= 5, String(ghosts.length));
+assert.ok(ghosts.every(({ attributes }) => attributes['aria-hidden'] === 'true' && 'inert' in attributes));
+assert.ok(ghosts.some((node) => /Temperature/.test(node.text)) && ghosts.some((node) => /Warn me/.test(node.text)));
+const sent = asked.length;
+ghosts.flatMap((node) => all(node, (one) => /^limit-/.test((one.attributes || {}).id || ''))).forEach((one) => one.onclick && one.onclick());
+await settled2();
+assert.equal(asked.length, sent);

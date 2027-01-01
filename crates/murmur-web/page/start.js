@@ -43,6 +43,7 @@ function drawPage() {
     : welcomeView());
   show(document.getElementById(state.overlay ? 'overlay-note' : 'status'), inside && statusLine());
   show(document.getElementById(state.overlay ? 'status' : 'overlay-note'), false);
+  oneStrong();
   fitComposer();
   placeNote();
   keepScroll(before);
@@ -59,6 +60,18 @@ function drawPage() {
     rememberPlace();
     noteRead();
     noteSeen();
+  }
+}
+
+// Only the first thing that can be done now looks strong. The others are words, so that
+// a view says what comes first. Drawing gives them their look back before this.
+function oneStrong() {
+  const all = [...document.querySelectorAll('#main .button:is(.primary, .second)')];
+  const first = all.find((one) => one.getAttribute('aria-disabled') !== 'true' && !one.closest('.waits:not(.top)'));
+  for (const one of all) {
+    const isQuiet = first && one !== first && one.getAttribute('aria-disabled') !== 'true';
+    one.classList.toggle('primary', !isQuiet);
+    one.classList.toggle('second', isQuiet);
   }
 }
 

@@ -57,6 +57,10 @@ const empty = (glyph, title, help, ...more) => h('div', { key: `empty ${title}`,
 // Seen only if it takes longer than a moment, so that nothing flashes.
 const waitFor = (what) => h('div', { key: `awaited ${what}`, class: 'fills awaited' }, empty('HOURGLASS', what, 'This usually takes a moment.'));
 
+// Keeps the room of what comes later, so that nothing below it moves then. What is given
+// here has invented values: nobody sees, reads or reaches it. `said` stands in its place.
+const ghost = (key, said, ...kids) => h('div', { key: `ghost ${key}`, class: 'ghost' }, h('p', { class: 'ghost-said faint' }, said), h('div', { class: 'ghost-body', 'aria-hidden': 'true', inert: true }, kids));
+
 // A scrolling column that fills the rest of the view. `WIDEST` keeps its lines
 // readable.
 const WIDEST = 860;

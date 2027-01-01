@@ -8,7 +8,8 @@ const OVERLAY_WIDTHS = { help: 820, confirm: 420, pair: 420, pin: 420, default: 
 function openOverlay(overlay) {
   state.overlay = overlay;
   state.menu = null;
-  focusNext = OVERLAY_FOCUS[overlay.kind](overlay);
+  const wanted = OVERLAY_FOCUS[overlay.kind];
+  focusNext = wanted ? wanted(overlay) : null;
   draw();
 }
 
@@ -91,6 +92,10 @@ function drawOverlay() {
   if (!dialog.open) {
     focusBefore = document.activeElement;
     dialog.showModal();
+  } else if (!focusNext && !dialog.contains(document.activeElement)) {
+    // What had the focus is gone, and the keys must not go on behind the dialog.
+    const first = body.querySelector('button, input, textarea');
+    if (first) first.focus({ focusVisible: true });
   }
 }
 

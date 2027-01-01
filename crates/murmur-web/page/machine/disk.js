@@ -185,7 +185,7 @@ function diskPart(machine) {
   const id = hex(machine.id);
   const known = gaugesOf(id);
   const { disk, diskFailure, specs, live } = known;
-  const disks = ((live || specs || {}).disks || []);
+  const disks = (live || specs || sampleLive()).disks;
   const scan = (place) => () => startScan(id, place);
   const running = disk && disk.running;
   const found = disk && disk.found;
@@ -194,7 +194,7 @@ function diskPart(machine) {
       !(found && found.place === one.place) && !running && button('Scan', scan(one.place), { 'aria-label': `Scan ${one.place}`, blocked: blocked() || (known.diskBusy ? 'Wait a moment' : null) })),
     progress(fullShare(one) / 1000, `${one.place} is ${percent(fullShare(one))} full`)));
   return [
-    h('div', { key: 'disks', class: 'block' }, disks.length ? bars : note('Its disks are not known yet.')),
+    h('div', { key: 'disks', class: 'block' }, live || specs ? bars : ghost('disks', ASKING, bars)),
     running && scanLine(id, running),
     diskFailure && h('div', { key: 'failed', class: 'lines', role: 'alert' }, failureLines(diskFailure), line(button('Try again', () => {
       known.diskFailure = null;
