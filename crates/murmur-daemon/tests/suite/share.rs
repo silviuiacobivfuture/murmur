@@ -241,3 +241,38 @@ async fn only_a_guest_asks_for_a_guest() {
         .await;
     assert!(a.status().await.changes.is_empty());
 }
+
+/// The guest's machine follows by itself, and nothing of it stays after the end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_sees_the_agents_without_asking_until_it_ends() {
+    let (a, _b, c) = office().await;
+    a.enable("sa", "one").await;
+    a.ask(give(ShareLevel::View, None)).await.unwrap();
+    let views = async |is_open: bool| {
+        for _ in 0..150 {
+            let reply = c.ask(Request::Share(ShareAsk::Show)).await.unwrap();
+            let Reply::Share(ShareReply::State { views, .. }) = reply else {
+                panic!("{reply:?}");
+            };
+            let open = views.iter().any(|view| match &view.state {
+                SharedState::Open(view) => view.agents.iter().any(|one| one.name.as_str() == "one"),
+                SharedState::Away | SharedState::Ended => false,
+            });
+            if open == is_open {
+                return views;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        panic!("it never changed to {is_open}");
+    };
+    let shown = views(true).await;
+    assert_eq!(shown[0].machine.as_str(), "alpha");
+    let with = "bo".parse().unwrap();
+    a.ask(Request::Share(ShareAsk::End { with })).await.unwrap();
+    let after = views(false).await;
+    assert!(
+        after
+            .iter()
+            .all(|view| !matches!(view.state, SharedState::Open(_)))
+    );
+}

@@ -26,6 +26,7 @@ use crate::{
     fleet::Fleet,
     guide,
     hub::{Hub, Net, lock, now},
+    human,
     login::Logins,
     machine, main_role, nets,
     news::{self, Checker},
@@ -170,6 +171,7 @@ impl House {
         house.spawn(work::follow(house.clone()));
         house.spawn(own::run(house.clone()));
         house.spawn(sounds::run(house.clone()));
+        house.spawn(human::follow_borrowed(house.clone()));
         Ok(house)
     }
 
@@ -238,7 +240,6 @@ impl House {
         Ok(Arc::new(Room { hub, net, is_first }))
     }
 
-    /// For what goes on after a request.
     pub(crate) fn shared(&self) -> Result<Arc<Self>, DaemonError> {
         let closing = || murmur_engine::EngineError::Internal.into();
         self.fleet.house().ok_or_else(closing)
@@ -253,7 +254,6 @@ impl House {
         lock(&self.rooms).clone()
     }
 
-    /// The one in the data folder itself. See also `web::room`.
     pub(crate) fn first(&self) -> Arc<Room> {
         lock(&self.rooms)[0].clone()
     }

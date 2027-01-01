@@ -1,0 +1,33 @@
+//! Sounds for what waits at the agents of somebody who gave this Human access.
+
+use murmur_proto::{NewsKind, SharedState};
+
+use super::calls::{Open, key};
+use crate::hub::{Active, Hub, lock};
+
+pub(super) fn of(hub: &Hub, active: &Active) -> Vec<Open> {
+    let mut open = Vec::new();
+    for (who, share) in active.engine.shares_got() {
+        let who = who.map_or([0; 32], |human| human.0.0);
+        let until = share.until.unwrap_or(0).to_le_bytes();
+        let level = [share.level as u8];
+        // Another level or another end is news as well.
+        let key = key(&[b"access", &who, &level, &until]);
+        open.push(Open::new(NewsKind::Access, key, 0));
+    }
+    for view in lock(&hub.borrowed).values() {
+        let SharedState::Open(view) = &view.state else {
+            continue;
+        };
+        let lists = [
+            (NewsKind::SharedMessage, &view.approvals),
+            (NewsKind::SharedQuestion, &view.questions),
+            (NewsKind::SharedPermission, &view.dialogs),
+        ];
+        for (news, items) in lists {
+            let of = |item: &murmur_proto::Item| Open::entry(news, &item.id, item.timestamp.millis);
+            open.extend(items.iter().map(of));
+        }
+    }
+    open
+}

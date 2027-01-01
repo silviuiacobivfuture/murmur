@@ -6,7 +6,10 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Activity, Event, Item, LoginAsk, Reply, Request, Status};
+use murmur_proto::{
+    Activity, Event, Item, LoginAsk, Reply, Request, ShareAsk, ShareInfo, ShareReply, SharedView,
+    Status,
+};
 use tokio::{sync::Notify, task::JoinHandle};
 
 use super::{RETRY, windows};
@@ -16,6 +19,8 @@ pub(super) enum News {
     /// An agent answered the Human.
     Answer(Box<Item>),
     Status(Box<Status>),
+    /// What other people share with this Human there.
+    Shared(Vec<ShareInfo>, Vec<SharedView>),
     /// This machine is no longer in the room.
     Left,
 }
@@ -113,6 +118,9 @@ async fn one(room: &str, news: &Sender) -> Result<(), ClientError> {
     loop {
         // First, since it says how to notify.
         send(News::Status(Box::new(status.clone())))?;
+        if let Some((got, views)) = shared(&mut client).await? {
+            send(News::Shared(got, views))?;
+        }
         for item in status.approvals.iter().chain(&status.questions) {
             if known.insert(item.id) {
                 send(News::Activity(Box::new(Activity::ApprovalNeeded(
@@ -156,6 +164,18 @@ async fn newest(client: &mut Client) -> Result<Vec<Item>, ClientError> {
         Ok(Reply::Items { items }) => Ok(items),
         // This machine is in no room yet.
         Err(ClientError::Refused(_)) => Ok(Vec::new()),
+        Ok(_) => Err(ClientError::Malformed),
+        Err(error) => Err(error),
+    }
+}
+
+async fn shared(
+    client: &mut Client,
+) -> Result<Option<(Vec<ShareInfo>, Vec<SharedView>)>, ClientError> {
+    match client.request(&Request::Share(ShareAsk::Show)).await {
+        Ok(Reply::Share(ShareReply::State { got, views, .. })) => Ok(Some((got, views))),
+        // This machine is in no room yet, or the page of it needs a login first.
+        Err(ClientError::Refused(_)) => Ok(None),
         Ok(_) => Err(ClientError::Malformed),
         Err(error) => Err(error),
     }

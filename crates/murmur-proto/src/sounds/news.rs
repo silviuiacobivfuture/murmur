@@ -21,6 +21,10 @@ pub enum NewsKind {
     Task,
     Role,
     Person,
+    SharedMessage,
+    SharedQuestion,
+    SharedPermission,
+    Access,
     Stopped,
     Stuck,
     Leaderless,
@@ -41,7 +45,7 @@ pub enum NewsKind {
 }
 
 impl NewsKind {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 28] = [
         Self::Message,
         Self::Question,
         Self::Permission,
@@ -49,6 +53,10 @@ impl NewsKind {
         Self::Task,
         Self::Role,
         Self::Person,
+        Self::SharedMessage,
+        Self::SharedQuestion,
+        Self::SharedPermission,
+        Self::Access,
         Self::Stopped,
         Self::Stuck,
         Self::Leaderless,
@@ -113,6 +121,30 @@ impl NewsKind {
                 People,
                 "Another person needs you",
                 "Messages, wishes and questions of other people in your rooms.",
+            ),
+            Self::SharedMessage => (
+                "shared_message",
+                People,
+                "A message waits in a shared room",
+                "Somebody gave you access to their agents. It waits for a yes there.",
+            ),
+            Self::SharedQuestion => (
+                "shared_question",
+                People,
+                "An agent asks in a shared room",
+                "It is an agent of the person who gave you access.",
+            ),
+            Self::SharedPermission => (
+                "shared_permission",
+                People,
+                "Claude asks in a shared room",
+                "For a permission or a choice, for an agent of somebody else.",
+            ),
+            Self::Access => (
+                "access",
+                People,
+                "Access to a room began or ended",
+                "Somebody gave you access to their agents, or it ended.",
             ),
             Self::Stopped => (
                 "stopped",
@@ -311,73 +343,4 @@ pub(super) fn known_hidden<'de, D: Deserializer<'de>>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{super::SoundChange, *};
-
-    #[test]
-    fn each_type_has_one_name_which_is_the_one_in_the_files() {
-        for news in NewsKind::ALL {
-            let written = serde_json::to_string(&news).unwrap();
-            assert_eq!(written, format!("\"{news}\""));
-            assert_eq!(NewsKind::from_name(news.as_str()), Some(news));
-            assert!(news.has_popup() || news.has_sound(), "{news}");
-        }
-        let all: BTreeSet<_> = NewsKind::ALL.into_iter().collect();
-        assert_eq!(all.len(), NewsKind::ALL.len());
-        let grouped = SoundKind::ALL.into_iter().flat_map(NewsKind::of_group);
-        assert_eq!(grouped.collect::<Vec<_>>(), NewsKind::ALL);
-    }
-
-    #[test]
-    fn a_type_has_its_own_sound_until_its_whole_group_is_set() {
-        let mut settings = SoundSettings::default();
-        let soft = NewsKind::DiskFull;
-        settings.change(SoundChange::Type {
-            news: NewsKind::TooHot,
-            sound: None,
-        });
-        assert_eq!(settings.of_news(NewsKind::TooHot), None);
-        assert_eq!(settings.of_news(soft), Some(Sound::Soft));
-        settings.change(SoundChange::Kind {
-            kind: SoundKind::Machines,
-            sound: Some(Sound::Call),
-        });
-        assert_eq!(settings.of_news(NewsKind::TooHot), Some(Sound::Call));
-        // As its group: nothing to keep.
-        settings.change(SoundChange::Type {
-            news: soft,
-            sound: Some(Sound::Call),
-        });
-        assert!(settings.types.is_empty());
-    }
-
-    #[test]
-    fn popups_go_off_one_by_one_or_by_group() {
-        let mut settings = SoundSettings::default();
-        let (hot, full) = (NewsKind::TooHot, NewsKind::DiskFull);
-        settings.change(SoundChange::Popup {
-            news: hot,
-            on: false,
-        });
-        assert!(!settings.pops_up(hot) && settings.pops_up(full));
-        settings.change(SoundChange::Popups {
-            kind: SoundKind::Machines,
-            on: false,
-        });
-        assert!(!settings.pops_up(full) && settings.pops_up(NewsKind::Message));
-        settings.change(SoundChange::Popups {
-            kind: SoundKind::Machines,
-            on: true,
-        });
-        assert!(settings.pops_up(hot) && settings.hidden.is_empty());
-        assert!(!settings.pops_up(NewsKind::TurnEnded), "it has none");
-    }
-
-    #[test]
-    fn what_a_later_version_knows_is_left_out() {
-        let said = r#"{"types":{"too_hot":null,"storm":"soft"},"hidden":["storm","sent"]}"#;
-        let settings: SoundSettings = serde_json::from_str(said).unwrap();
-        assert_eq!(settings.types.len(), 1);
-        assert_eq!(settings.hidden, BTreeSet::from([NewsKind::Sent]));
-    }
-}
+mod tests;

@@ -30,6 +30,7 @@ use crate::{
     files,
     fleet::{self, Fleet},
     hold::Hold,
+    human::Borrowed,
     link::Link,
     plane,
     profile::{DATABASE, Enrolment, FILES, Profile},
@@ -45,12 +46,9 @@ pub(crate) struct Hub {
     pub(crate) profile: Profile,
     pub(crate) key: MachineKey,
     pub(crate) network: Network,
-    /// Shared by all rooms.
     pub(crate) fleet: Arc<Fleet>,
-    /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
-    /// About tasks.
     pub(crate) board: tasks::State,
     pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,
@@ -73,6 +71,8 @@ pub(crate) struct Hub {
     pub(crate) told_removed: AtomicBool,
     /// The newest wait of each agent. An older one gives up.
     pub(crate) waits: Mutex<HashMap<String, u64>>,
+    /// What other people let this Human see of their agents.
+    pub(crate) borrowed: Mutex<Borrowed>,
     /// Files being received, so that none is written twice at once.
     pub(crate) fetching: Mutex<HashSet<Hash>>,
     pub(crate) stops: files::Stops,
@@ -126,6 +126,7 @@ impl Hub {
             entering: tokio::sync::Mutex::default(),
             told_removed: AtomicBool::new(false),
             waits: Mutex::default(),
+            borrowed: Mutex::default(),
             fetching: Mutex::default(),
             stops: files::Stops::default(),
             handing: Mutex::default(),

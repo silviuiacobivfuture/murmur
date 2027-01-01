@@ -10,7 +10,7 @@ use murmur_proto::{
     SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
-use super::floor::At;
+use super::{borrowed, floor::At};
 use crate::{
     DaemonError,
     house::House,
@@ -48,7 +48,7 @@ pub(super) struct Open {
 }
 
 impl Open {
-    fn new(news: NewsKind, key: u64, since: u64) -> Self {
+    pub(super) fn new(news: NewsKind, key: u64, since: u64) -> Self {
         Self {
             call: SoundCall {
                 key,
@@ -63,7 +63,7 @@ impl Open {
         }
     }
 
-    fn entry(news: NewsKind, id: &EntryId, since: u64) -> Self {
+    pub(super) fn entry(news: NewsKind, id: &EntryId, since: u64) -> Self {
         Self {
             author: Some(id.author),
             ..Self::new(news, of_entry(id), since)
@@ -315,6 +315,7 @@ impl Watch {
                     .filter_map(|(since, what)| of_waiting(&what, &foreign, since))
                     .collect();
                 open.extend(of_room(hub, active, &mut room.agents));
+                open.extend(borrowed::of(hub, active));
                 Ok::<_, DaemonError>(open)
             });
             // Damage in one room must not silence the others.

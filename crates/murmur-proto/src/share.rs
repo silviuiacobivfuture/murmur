@@ -153,8 +153,29 @@ pub enum ShareReply {
     State {
         given: Vec<ShareInfo>,
         got: Vec<ShareInfo>,
+        /// What the machines of the others showed at the last look, a few seconds ago.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        views: Vec<SharedView>,
     },
     Answer(GuestAnswer),
+}
+
+/// A machine of another person, as a guest sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SharedView {
+    /// Whose it is.
+    pub human: Option<Label>,
+    pub machine: Label,
+    pub state: SharedState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SharedState {
+    Open(Box<GuestView>),
+    /// It cannot be reached, so nothing can be seen or done there.
+    Away,
+    Ended,
 }
 
 /// A share for display.

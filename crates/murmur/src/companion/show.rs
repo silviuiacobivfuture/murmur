@@ -67,7 +67,12 @@ impl Screen {
                 self.notifier.set_roles(&room, Some(&status));
                 self.statuses.insert(room, *status);
             }
+            News::Shared(got, views) => {
+                self.look_at(&room);
+                self.notifier.set_shared(&room, &got, &views);
+            }
             News::Left => {
+                self.notifier.forget_shared(&room);
                 self.withdraw(&room, &HashSet::new());
                 self.notifier.set_dialogs(&room, None);
                 self.notifier.set_roles(&room, None);

@@ -6,6 +6,7 @@ mod dialogs;
 mod notice;
 mod pending;
 mod roles;
+mod shared;
 #[cfg(target_os = "linux")]
 mod system_linux;
 #[cfg(any(not(target_os = "linux"), test))]
@@ -66,6 +67,7 @@ pub struct Notifier {
     titles: Titles,
     dialogs: Dialogs,
     roles: roles::Told,
+    shared: shared::Shared,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
 }
@@ -100,6 +102,7 @@ impl Notifier {
             titles: Titles::default(),
             dialogs: Dialogs::default(),
             roles: roles::Told::default(),
+            shared: shared::Shared::default(),
             problems: HashMap::new(),
         }
     }

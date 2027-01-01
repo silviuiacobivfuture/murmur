@@ -117,3 +117,4 @@
 {"reply":"share","answer":{"refused":"expired"}}
 {"reply":"share","answer":{"refused":"other_machine"}}
 {"reply":"share","answer":{"refused":{"level":"full"}}}
+{"reply":"share","state":{"given":[],"got":[],"views":[{"human":"ann","machine":"desk","state":{"open":{"machine":"desk","level":"view","until":null,"now":5,"agents":[],"approvals":[],"questions":[],"dialogs":[],"history":[]}}},{"human":null,"machine":"attic","state":"away"},{"human":null,"machine":"attic","state":"ended"}]}}

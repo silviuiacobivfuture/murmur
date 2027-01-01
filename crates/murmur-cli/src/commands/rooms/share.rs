@@ -68,7 +68,7 @@ pub async fn people(env: &mut Env) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let request = Request::Share(ShareAsk::Show);
     let reply = daemon.request(env, &request).await?;
-    let Reply::Share(ShareReply::State { given, got }) = &reply else {
+    let Reply::Share(ShareReply::State { given, got, .. }) = &reply else {
         return Err(CliError::UnexpectedReply);
     };
     if env.json {

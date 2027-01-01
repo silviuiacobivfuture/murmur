@@ -33,6 +33,7 @@ fn sharing(given: Vec<ShareInfo>) -> impl FnMut(&Request) -> Reply + Send + 'sta
         Request::Share(ShareAsk::Show) => Reply::Share(ShareReply::State {
             given: given.clone(),
             got: Vec::new(),
+            views: Vec::new(),
         }),
         Request::Share(_) => Reply::Done,
         other => usual(other),

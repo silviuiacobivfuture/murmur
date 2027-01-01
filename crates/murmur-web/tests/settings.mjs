@@ -164,7 +164,7 @@ run("openSettings('news')");
 await drawn();
 const NEWS = run('soundScript.made.NEWS');
 const ids = NEWS.map(([id]) => id);
-assert.equal(ids.join(), 'message,question,permission,change,task,role,person,stopped,stuck,leaderless,not_sent,problem,answer,offline,disk_full,too_hot,memory_short,page_moved,turn_ended,task_done,received,sent,paste,version');
+assert.equal(ids.join(), 'message,question,permission,change,task,role,person,shared_message,shared_question,shared_permission,access,stopped,stuck,leaderless,not_sent,problem,answer,offline,disk_full,too_hot,memory_short,page_moved,turn_ended,task_done,received,sent,paste,version');
 const only = (what) => NEWS.filter(([, , , , has]) => has === what).map(([id]) => id).join();
 assert.equal(only('sound'), 'task,stopped,stuck,offline,turn_ended,task_done,version');
 assert.equal(only('popup'), 'page_moved,sent,paste');
@@ -188,7 +188,7 @@ assert.ok(done().includes('A machine is too hot: No sound'), done());
 assert.deepEqual(await change(() => choose('sound-turn_ended', 'done')), { set: 'type', news: 'turn_ended', sound: 'done' });
 assert.deepEqual(await change(() => named('A machine is away or needs care: all pop-ups off').onclick()), { set: 'popups', kind: 'machines', on: false });
 const groups = () => tree.find(({ attributes }) => attributes.class === 'line news-head').map(({ kids }) => [kids[0].text.trim(), kids.length]);
-assert.deepEqual(groups(), [['An agent needs you', 3], ['Something went wrong', 3], ['A machine is away or needs care', 3], ['Work is done', 1], ['New files and versions', 3]]);
+assert.deepEqual(groups(), [['An agent needs you', 3], ['Another person needs you', 3], ['Something went wrong', 3], ['A machine is away or needs care', 3], ['Work is done', 1], ['New files and versions', 3]]);
 assert.equal(named('An agent needs you: all pop-ups on').attributes['data-tip'], 'All its pop-ups are on');
 
 // What is set for one type goes before its group. What a later version adds does no harm.

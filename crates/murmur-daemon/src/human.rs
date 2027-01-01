@@ -9,6 +9,7 @@
 //! and the PIN with which the Human said yes for it (`yes`). `far` checks both without
 //! learning them.
 
+mod borrowed;
 mod far;
 mod guests;
 mod password;
@@ -22,6 +23,7 @@ use murmur_engine::Engine;
 use murmur_proto::{Area, Knows, PinMark, ProofProblem, Secret, SshProblem};
 
 pub(crate) use self::{
+    borrowed::{Borrowed, run as follow_borrowed},
     far::{Unheard, allow_there, answer, ask, forbid_there},
     password::{keep_password, proven, proven_for},
     share::share,

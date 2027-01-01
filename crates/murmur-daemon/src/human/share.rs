@@ -9,7 +9,7 @@ use murmur_proto::{HumanId, PeerAnswer, PeerAsked, Reply, Share, ShareAsk, Share
 use super::far;
 use crate::{
     DaemonError,
-    hub::{Hub, now},
+    hub::{Hub, lock, now},
 };
 
 pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError> {
@@ -20,6 +20,7 @@ pub(crate) async fn share(hub: &Hub, ask: ShareAsk) -> Result<Reply, DaemonError
             Ok::<_, DaemonError>(Reply::Share(ShareReply::State {
                 given: engine.shares_given().into_iter().map(info).collect(),
                 got: engine.shares_got().into_iter().map(info).collect(),
+                views: lock(&hub.borrowed).values().cloned().collect(),
             }))
         })?,
         ShareAsk::Give {

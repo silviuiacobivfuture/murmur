@@ -8,6 +8,7 @@
 //! play, and `group` is the way to the other machines and to the settings, which are the
 //! same on all of them.
 
+mod borrowed;
 mod calls;
 mod clock;
 mod floor;
