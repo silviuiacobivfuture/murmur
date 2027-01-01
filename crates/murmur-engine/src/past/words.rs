@@ -336,6 +336,9 @@ impl Engine {
             Change::MoveAgent { agent, .. } => {
                 format!("{} goes to another room", self.past_agent(agent))
             }
+            Change::ForGuest {
+                agent, name, wish, ..
+            } => format!("{} {}, for {name}", self.past_agent(agent), wish.words().0),
             Change::RenameRoom { name } => format!("the room is called {name}"),
             Change::Leave { machine: one } => format!("{} leaves the room", machine(*one)),
             Change::PlaneKey { machine: one } => format!("{} has the key of Plane", machine(*one)),

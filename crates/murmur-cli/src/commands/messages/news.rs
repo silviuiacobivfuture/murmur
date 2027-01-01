@@ -163,6 +163,7 @@ fn wish(change: &Change) -> &'static str {
             "the connection to Plane"
         }
         Change::MoveAgent { .. } => "the room of an agent",
+        Change::ForGuest { .. } => "what a guest wants",
         Change::RenameRoom { .. } => "the name of the room",
         Change::Leave { .. } => "which machines are in the room",
         Change::Run { .. } => "what runs on another machine",

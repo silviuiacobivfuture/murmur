@@ -95,6 +95,7 @@ impl Engine {
                 | Change::Leave { .. }
                 | Change::Run { .. }
                 | Change::Typed { .. }
+                | Change::ForGuest { .. }
         );
         if !is_personal && !self.is_owners() {
             return Err(Refused::NotRoomOwner.into());
@@ -110,6 +111,7 @@ impl Engine {
             // It speaks for the owner, so it is one of theirs.
             Change::Lead { agent }
             | Change::MoveAgent { agent, .. }
+            | Change::ForGuest { agent, .. }
             | Change::Include { agent, .. } => self.require_own(agent),
             Change::StartLead { machine, .. } | Change::Leave { machine } => {
                 self.require_own_machine(*machine)
@@ -238,6 +240,7 @@ impl Engine {
             | Change::Leave { .. }
             | Change::PlaneKey { .. }
             | Change::Run { .. }
+            | Change::ForGuest { .. }
             | Change::Typed { .. } => false,
         }
     }

@@ -293,6 +293,7 @@ impl Engine {
             Change::StartLead { .. }
             | Change::Plane { .. }
             | Change::MoveAgent { .. }
+            | Change::ForGuest { .. }
             // Agents run it, or the task is finished without it.
             | Change::Program { .. }
             | Change::Run { .. } => true,

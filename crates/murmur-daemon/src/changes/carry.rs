@@ -4,13 +4,14 @@ use std::sync::{Arc, atomic::Ordering};
 
 use murmur_core::Label;
 use murmur_engine::EngineError;
-use murmur_proto::Change;
+use murmur_proto::{Change, GuestWish, HumanId};
 
 use super::typed;
 use crate::{
-    DaemonError, agents,
+    DaemonError, agents, fleet,
     house::{House, Room},
     hub::{Active, Hub, now},
+    start,
 };
 
 /// Does what the Human allowed on whichever machine, and what is for this one.
@@ -55,6 +56,9 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
                     Err(error) => Err(error),
                 }
             }
+            Change::ForGuest {
+                agent, who, wish, ..
+            } => grant_guest(hub, &agent.agent, who, wish),
             typed @ Change::Typed { .. } => typed::run(house, room, &typed).await,
             _ => Ok(()),
         };
@@ -62,6 +66,19 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
             hub.problem(&error);
         }
     }
+}
+
+fn grant_guest(
+    hub: &Hub,
+    agent: &Label,
+    who: Option<HumanId>,
+    wish: GuestWish,
+) -> Result<(), DaemonError> {
+    let starts = hub.update(|engine| engine.grant_guest((agent, who), wish, now()))?;
+    if starts && let Some(ended) = fleet::restart_here(hub, agent) {
+        start::wake(hub, ended);
+    }
+    Ok(())
 }
 
 /// Takes an agent of `hub` to another room of this machine.

@@ -37,6 +37,7 @@ function changeFacts(change, room = here.id) {
     case 'plane': return { what: 'Plane', after: `${change.address}, ${change.workspace}`, means: 'Tasks are then read from there and written to it.' };
     case 'you': return { what: 'You in Plane', after: change.person ? change.person.name : 'Nobody', means: 'Tasks of this account count as yours, and may begin without asking you.' };
     case 'move_agent': return { what: who, after: `goes to ${rooms().some(({ id }) => id === change.room) ? roomCalled(change.room) : 'another room'}`, means: 'Its project and roles here end, and so do its open messages.' };
+    case 'for_guest': { const [after, means] = guestWords(change.wish); return { what: who, after, means: `${oneLine(change.name, 60)} asks for it. ${means}` }; }
     case 'rename_room': return { what: 'Name of the room', before: isKnown ? state.status.room : roomCalled(room), after: change.name, means: 'Everything in it stays. Others join with the new name.' };
     case 'leave': return { what: change.machine, after: 'leaves the room', means: `What ${change.machine} has of this room is deleted there.` };
     case 'plane_key': return { what: 'The key of Plane', after: `goes to ${change.machine} too`, means: `${change.machine} can then do in Plane all that the key allows. It is to stand in for the main machine, or to be it. If you did not choose that, say no.` };
@@ -44,6 +45,15 @@ function changeFacts(change, room = here.id) {
     case 'run': return { what: `One command on ${change.machine}`, after: `as ${oneLine(change.user || 'the user that runs murmur', 60)}, in ${oneLine(change.folder || 'the home folder', 200)}`, means: `${change.machine} runs exactly this, once. The agent gets what it says.`, command: change.command };
     default: return { what: 'Something this page does not know', after: 'Reload the page' };
   }
+}
+
+// The same words as in the program, see `GuestWish::words`.
+function guestWords(wish) {
+  if (wish === 'start') return ['starts again', 'It starts the way it ran before, with the same rights.'];
+  if (wish === 'remove') return ['leaves the room', 'Its place, roles and settings here end. Its files stay.'];
+  return wish && wish.policy === 'auto'
+    ? ['gets messages at once', 'Messages then reach it without a question to you.']
+    : ['asks you less', 'Messages then reach it with fewer questions to you.'];
 }
 
 function approvalFacts({ of, policy }, isKnown) {

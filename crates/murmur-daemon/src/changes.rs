@@ -139,6 +139,10 @@ pub(crate) fn ask(
     change: NamedChange,
     why: &str,
 ) -> Result<Reply, DaemonError> {
+    // Only `human::guests` asks this, for somebody that it looked at.
+    if matches!(change, Change::ForGuest { .. }) {
+        return Err(EngineError::from(Refused::ChangeByHand).into());
+    }
     check_here(house, hub, &change)?;
     typed::check(hub, &change)?;
     hub.update(|engine| {

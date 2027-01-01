@@ -188,3 +188,56 @@ async fn to_give_access_needs_the_password_and_to_end_it_does_not() {
     let end = Request::Share(ShareAsk::End { with });
     a.ask_once(&[&end]).await.unwrap();
 }
+
+/// The dangerous things wait for ann, and happen only after a yes.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_guest_may_not_do_alone_waits_for_the_owner() {
+    let (a, _b, c) = office().await;
+    a.enable("sa", "one").await;
+    a.ask(give(ShareLevel::Full, None)).await.unwrap();
+    let remove = || {
+        at(
+            "alpha",
+            GuestAsk::Act(GuestAct::Remove {
+                agent: "one".parse().unwrap(),
+            }),
+        )
+    };
+    for _ in 0..2 {
+        let answer = asked(&c, remove()).await;
+        assert_eq!(answer, GuestAnswer::AsksOwner(Danger::RemoveAgent));
+    }
+    let status = a.status().await;
+    assert_eq!(status.changes.len(), 1, "{:?}", status.changes);
+    let Some(Change::ForGuest { name, wish, .. }) = &status.changes[0].change else {
+        panic!("{:?}", status.changes);
+    };
+    assert_eq!((name.as_str(), *wish), ("bo", GuestWish::Remove));
+    let change = &status.changes[0];
+    let yes = super::changes::answer(change.id, true, super::changes::seen(change));
+    a.ask(yes).await.unwrap();
+    a.until("one is gone", |status| {
+        status
+            .machines
+            .iter()
+            .all(|one| one.name.as_str() != "alpha" || one.agents.is_empty())
+    })
+    .await;
+}
+
+/// An agent cannot ask in the name of a guest.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_guest_asks_for_a_guest() {
+    let (a, _b, _c) = office().await;
+    a.enable("sa", "one").await;
+    a.ask(give(ShareLevel::Full, None)).await.unwrap();
+    let change = Change::ForGuest {
+        agent: "one@alpha".parse().unwrap(),
+        who: None,
+        name: "bo".into(),
+        wish: GuestWish::Remove,
+    };
+    a.code(super::changes::ask(super::changes::one(), change))
+        .await;
+    assert!(a.status().await.changes.is_empty());
+}

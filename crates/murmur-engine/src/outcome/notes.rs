@@ -65,6 +65,10 @@ impl Engine {
                 "Each agent runs `{command}` with its own permissions before it finishes a task. \
                  murmur runs nothing itself."
             )),
+            Change::ForGuest { name, wish, .. } => {
+                notes.push(format!("{name} has full access here and asks for it."));
+                notes.push(wish.words().1.into());
+            }
             Change::MoveAgent { .. } => notes.push(
                 "Its roles, project and settings here end. In the other room, what is set \
                  for its machine there counts."

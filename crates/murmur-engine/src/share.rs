@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
 use murmur_proto::{
-    EntryId, Event, GuestAct, GuestAgent, GuestView, HumanId, Item, Packed, Scope, Sender, Share,
-    ShareRefusal, ShareVerdict,
+    AgentRef, Author, Change, EntryId, Event, GuestAct, GuestAgent, GuestView, GuestWish, HumanId,
+    Item, Packed, Scope, Sender, Share, ShareLevel, ShareRefusal, ShareVerdict,
 };
 
 use crate::{DialogError, Draft, Engine, EngineError, members::Moment};
@@ -261,6 +261,79 @@ impl Engine {
     ) -> Result<Option<EntryId>, EngineError> {
         let sent = self.send(Sender::User, &Recipient::Agent(to), draft, now)?;
         Ok(sent.first().map(|sent| sent.id))
+    }
+
+    /// Asks the Human for what a guest may not do alone. It waits with all other
+    /// changes, and the same question is not asked twice.
+    pub fn ask_for_guest(
+        &mut self,
+        asker: MachineId,
+        act: &GuestAct,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let (who, _) = self
+            .guest_verdict(asker, act, now)
+            .map_err(|_| EngineError::NoSuchGuest)?;
+        let (agent, wish) = match act {
+            GuestAct::Start { agent, .. } => (agent, GuestWish::Start),
+            GuestAct::Policy { agent, policy } => (agent, GuestWish::Policy(*policy)),
+            GuestAct::Remove { agent } => (agent, GuestWish::Remove),
+            GuestAct::Decide { .. }
+            | GuestAct::Reply { .. }
+            | GuestAct::Dialog { .. }
+            | GuestAct::Write { .. }
+            | GuestAct::Stop { .. }
+            | GuestAct::Rename { .. } => return Err(EngineError::Internal),
+        };
+        if !self.agents.has(agent) {
+            return Err(EngineError::NotEnabled);
+        }
+        let name = self
+            .human_name(who)
+            .map_or_else(|| "Another person".into(), Into::into);
+        let change = Change::ForGuest {
+            agent: AgentRef {
+                machine: self.id(),
+                agent: agent.clone(),
+            },
+            who,
+            name,
+            wish,
+        };
+        // Somebody: the Human did not ask for it themselves.
+        self.ask_change(Author::Somebody, change, "", now).map(drop)
+    }
+
+    /// After the Human's yes. Nothing happens if the access ended meanwhile. Returns
+    /// whether the daemon has to start the agent.
+    pub fn grant_guest(
+        &mut self,
+        (agent, who): (&Label, Human),
+        wish: GuestWish,
+        now: u64,
+    ) -> Result<bool, EngineError> {
+        let held = self.shares.0.get(&(self.human_of(self.id()), who));
+        let share = held.and_then(|(_, share)| share.as_ref());
+        let is_full = |share: &Share| {
+            share.level == ShareLevel::Full && share.may_look(self.id(), now).is_ok()
+        };
+        if !share.is_some_and(is_full) {
+            return Ok(false);
+        }
+        let agent = agent.clone();
+        let act = match wish {
+            GuestWish::Start => GuestAct::Start {
+                agent,
+                unasked: true,
+            },
+            GuestWish::Policy(policy) => GuestAct::Policy { agent, policy },
+            GuestWish::Remove => GuestAct::Remove { agent },
+        };
+        self.transact(now, |engine| {
+            let entry = engine.do_for_guest(&act, now)?;
+            engine.note_guest(who, &act, entry, now)
+        })?;
+        Ok(wish == GuestWish::Start)
     }
 
     /// Writes down what a guest had done here, in the same step as what came of it.

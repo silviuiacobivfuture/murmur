@@ -16,6 +16,7 @@ const MAX_CARRIED: usize = 200;
 pub(crate) fn is_by_its_machine(id: &EntryId, asked: &Asked) -> bool {
     match asked.change.change() {
         Some(Change::Typed { machine, .. }) => *machine == id.author,
+        Some(Change::ForGuest { agent, .. }) => agent.machine == id.author,
         _ => true,
     }
 }
@@ -59,6 +60,7 @@ impl Engine {
                 Change::MoveAgent { agent, .. } => agent.machine == own,
                 Change::Leave { machine } => *machine == own,
                 Change::Typed { machine, .. } => *machine == own && id.author == own,
+                Change::ForGuest { agent, .. } => agent.machine == own && id.author == own,
                 _ => false,
             };
             is_ours.then_some((*id, change))

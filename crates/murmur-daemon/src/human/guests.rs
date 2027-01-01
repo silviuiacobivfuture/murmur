@@ -34,15 +34,24 @@ pub(super) async fn answer(
         }
         GuestAsk::Act(act) => act,
     };
-    // Until an agent can be started for a guest with all of its questions.
-    if let GuestAct::Start { .. } = &act {
-        return Ok(GuestAnswer::AsksOwner(Danger::StartUnasked));
-    }
-    let done = hub.update(|engine| engine.act_for_guest(peer.id, &act, now()))?;
+    let done = hub.update(|engine| {
+        let verdict = match &act {
+            // It may run with rights that the guest does not know, so the Human decides.
+            GuestAct::Start { .. } => engine
+                .guest_verdict(peer.id, &act, now())
+                .map(|_| ShareVerdict::AsksOwner(Danger::StartUnasked)),
+            _ => engine.act_for_guest(peer.id, &act, now())?,
+        };
+        if let Ok(ShareVerdict::AsksOwner(_)) = verdict {
+            engine.ask_for_guest(peer.id, &act, now())?;
+        }
+        Ok::<_, EngineError>(verdict)
+    })?;
+    hub.tell(Activity::HistoryChanged);
     match done {
         Err(refusal) => return Ok(GuestAnswer::Refused(refusal)),
         Ok(ShareVerdict::AsksOwner(danger)) => return Ok(GuestAnswer::AsksOwner(danger)),
-        Ok(ShareVerdict::Allowed) => hub.tell(Activity::HistoryChanged),
+        Ok(ShareVerdict::Allowed) => {}
     }
     if let GuestAct::Stop { agent } = &act {
         start::stop(house, hub, &here(hub, agent)?).await?;

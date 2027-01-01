@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, Level, PlaneId, PlanePerson, ProjectRef, Request,
-    Scope, StartAsk, TYPED_MILLIS, room::is_false,
+    AgentRef, Author, EntryId, Failure, Finisher, HumanId, Level, PlaneId, PlanePerson, ProjectRef,
+    Request, Scope, StartAsk, TYPED_MILLIS, room::is_false,
 };
 
 /// Open requests of one agent, and in a room.
@@ -142,6 +142,48 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// The request itself, as JSON.
         request: String,
     },
+    /// What a guest with full access wants and may not do alone, see `Danger`. Only a
+    /// question of the agent's own machine counts, and only while the access lasts.
+    ForGuest {
+        agent: A,
+        who: Option<HumanId>,
+        /// For display.
+        name: String,
+        wish: GuestWish,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum GuestWish {
+    /// Starts one that ended, the way it ran before.
+    Start,
+    Policy(Policy),
+    Remove,
+}
+
+impl GuestWish {
+    /// What happens to the agent, and what that means.
+    pub fn words(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Start => (
+                "starts again",
+                "It starts the way it ran before, with the same rights.",
+            ),
+            Self::Policy(Policy::Auto) => (
+                "gets messages at once",
+                "Messages then reach it without a question to you.",
+            ),
+            Self::Policy(_) => (
+                "asks you less",
+                "Messages then reach it with fewer questions to you.",
+            ),
+            Self::Remove => (
+                "leaves the room",
+                "Its place, roles and settings here end. Its files stay.",
+            ),
+        }
+    }
 }
 
 /// As clients write and show it.
@@ -321,6 +363,17 @@ impl<A, M> Change<A, M> {
                 command,
                 folder,
                 user,
+            },
+            Self::ForGuest {
+                agent: one,
+                who,
+                name,
+                wish,
+            } => Change::ForGuest {
+                agent: agent(one)?,
+                who,
+                name,
+                wish,
             },
             Self::Typed {
                 machine: one,

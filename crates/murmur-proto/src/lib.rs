@@ -76,8 +76,8 @@ pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
 pub use change::{
-    ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_PROGRAM, MAX_ROOM_CHANGES, MAX_WHY,
-    NamedChange, Outcome, REFUSED_MILLIS,
+    ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,
+    MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use codes::Codes;

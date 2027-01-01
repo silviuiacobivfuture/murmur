@@ -181,6 +181,13 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
             Facts::new(agent.to_string(), None, format!("goes to {name}"))
                 .means("Its roles and its project here end, and so do its open messages.")
         }
+        Change::ForGuest {
+            agent, name, wish, ..
+        } => {
+            let (after, means) = wish.words();
+            Facts::new(agent.to_string(), None, after)
+                .means(format!("{} asks for it. {means}", clean(name)))
+        }
         Change::RenameRoom { name } => {
             let before = status.and_then(|status| status.room.as_ref());
             Facts::new("Name of the room", before.map(Label::as_str), name.as_str())
