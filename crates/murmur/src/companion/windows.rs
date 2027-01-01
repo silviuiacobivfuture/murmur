@@ -18,6 +18,7 @@ use std::{
 
 use murmur_client::{ClientError, Lines, Listener};
 use murmur_proto::Secret;
+use serde::{Deserialize, Serialize};
 use tokio::time::{sleep, timeout};
 
 /// The window reads its key from standard input, and writes a new one to its output.
@@ -30,6 +31,28 @@ const PATIENCE: Duration = Duration::from_secs(2);
 const RETRY: Duration = Duration::from_secs(5);
 /// What others may ask for.
 const KNOWN: [&str; 6] = ["ui", "--toggle", "--notify", "--at", "middle", "edge"];
+/// Where a desktop puts its permission to come to the front, for what the Human started.
+const PERMISSIONS: [&str; 2] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"];
+/// The longest one that is passed on.
+const MAX_PERMISSION: usize = 512;
+
+#[derive(Serialize, Deserialize)]
+struct Wanted {
+    arguments: Vec<String>,
+    /// That of whoever asks. Without it, the window could open behind the others.
+    permission: Option<String>,
+}
+
+fn permission() -> Option<String> {
+    let mut all = PERMISSIONS
+        .iter()
+        .filter_map(|name| std::env::var(name).ok());
+    all.find(|one| is_permission(one))
+}
+
+fn is_permission(text: &str) -> bool {
+    (1..=MAX_PERMISSION).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_graphic())
+}
 
 pub(super) fn key() -> Option<Secret> {
     KEY.lock().unwrap_or_else(PoisonError::into_inner).clone()
@@ -42,18 +65,22 @@ fn address() -> PathBuf {
 }
 
 /// Opens a window with the key, if this process keeps it.
-pub(super) fn open(arguments: &[&str]) -> bool {
+pub(super) fn open(arguments: &[&str], permission: Option<&str>) -> bool {
     if !KEEPS.load(Ordering::Relaxed) {
         return false;
     }
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
-    let started = Command::new(program)
-        .args(arguments)
-        .arg(HELD)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn();
-    let Ok(mut process) = started else {
+    let mut command = Command::new(program);
+    command.args(arguments).arg(HELD);
+    // That of this process is used up since it started.
+    for name in PERMISSIONS {
+        command.env_remove(name);
+    }
+    if let Some(permission) = permission {
+        command.env(PERMISSIONS[0], permission);
+    }
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let Ok(mut process) = command.spawn() else {
         return false;
     };
     if let Some(mut input) = process.stdin.take() {
@@ -83,7 +110,13 @@ fn is_key(line: &str) -> bool {
 pub async fn ask(arguments: &[&str]) -> bool {
     let asked = async {
         let mut lines = Lines::new(murmur_client::connect(&address()).await?);
-        lines.write(&arguments).await?;
+        let arguments = arguments.iter().map(|&one| one.to_owned()).collect();
+        let permission = permission();
+        let wanted = Wanted {
+            arguments,
+            permission,
+        };
+        lines.write(&wanted).await?;
         lines.read::<bool>().await
     };
     matches!(timeout(PATIENCE, asked).await, Ok(Ok(Some(true))))
@@ -103,12 +136,13 @@ pub(super) async fn keep() {
 async fn serve(mut listener: Listener) -> Result<(), ClientError> {
     loop {
         let mut lines = Lines::new(listener.accept().await?);
-        let Ok(Ok(Some(asked))) = timeout(PATIENCE, lines.read::<Vec<String>>()).await else {
+        let Ok(Ok(Some(wanted))) = timeout(PATIENCE, lines.read::<Wanted>()).await else {
             continue;
         };
-        let asked: Vec<_> = asked.iter().map(String::as_str).collect();
+        let asked: Vec<_> = wanted.arguments.iter().map(String::as_str).collect();
+        let permission = wanted.permission.filter(|one| is_permission(one));
         let is_known = asked.first() == Some(&"ui") && asked.iter().all(|one| KNOWN.contains(one));
-        let is_open = is_known && open(&asked);
+        let is_open = is_known && open(&asked, permission.as_deref());
         let _ = timeout(PATIENCE, lines.write(&is_open)).await;
     }
 }
@@ -138,7 +172,15 @@ mod tests {
     }
 
     #[test]
+    fn a_permission_is_one_short_word() {
+        assert!(is_permission("gnome-shell/murmur/2210-3-pop_TIME81234"));
+        for wrong in ["", "two words", "line\n", &"a".repeat(MAX_PERMISSION + 1)] {
+            assert!(!is_permission(wrong), "{wrong:?}");
+        }
+    }
+
+    #[test]
     fn no_window_with_a_key_opens_outside_the_companion() {
-        assert!(!open(&["ui"]));
+        assert!(!open(&["ui"], None));
     }
 }

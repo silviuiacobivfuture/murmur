@@ -112,7 +112,7 @@ pub fn is_running() -> bool {
 
 /// Starts another murmur command, as if a hotkey had done it.
 pub(crate) fn again(arguments: &[&str]) {
-    if arguments.first() == Some(&"ui") && windows::open(arguments) {
+    if arguments.first() == Some(&"ui") && windows::open(arguments, None) {
         return;
     }
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
