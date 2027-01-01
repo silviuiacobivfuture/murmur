@@ -29,6 +29,7 @@ pub(super) fn write(path: &Path, pasted: &Pasted) -> Result<(), Problem> {
     match pasted {
         Pasted::Text(text) => file.write_all(text.as_bytes())?,
         Pasted::Png(png) => file.write_all(png)?,
+        Pasted::File(contents) => file.write_all(contents)?,
         Pasted::Picture(picture) => {
             let pixels = picture.pixels().iter();
             let bytes = pixels.flat_map(|pixel| pixel.to_srgba_unmultiplied());

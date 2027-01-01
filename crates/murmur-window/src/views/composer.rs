@@ -128,7 +128,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         egui::ScrollArea::vertical()
             .max_height(TALLEST)
             .show(ui, |ui| write(app, ui, (id, &hint, ROWS), &mut draft));
-        files(app, ui, &mut draft);
+        files(app, ui, &mut draft, with);
         // On a small window it needs a line of its own.
         let apart = theme::is_small(ui);
         if apart && draft.edit.is_none() {

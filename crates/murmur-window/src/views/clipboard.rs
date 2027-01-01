@@ -7,12 +7,11 @@ use eframe::egui::{
 };
 use murmur_proto::{EntryId, Event, Item};
 
-use super::messages;
+use super::{file_line, messages};
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Field, Row},
-    look,
     overlays::{Overlay, files::FilePicker},
     text,
     theme::{self, Palette, Tone},
@@ -344,23 +343,12 @@ fn preview(app: &mut App, ui: &mut Ui) {
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     for (index, file) in files.iter().enumerate() {
                         ui.push_id(index, |ui| {
-                            kit::controls(ui, |ui| {
-                                kit::icon(ui, icons::FILE, theme::ICON_LIST, Tone::Plain);
-                                kit::right(ui, |ui| {
-                                    let save = Button::new("Save").icon(icons::DOWNLOAD_SIMPLE);
-                                    let save = save.blocked(app.model.blocked());
-                                    if ui.add(save).clicked() {
-                                        messages::save(app, file);
-                                    }
-                                    let line = look::attachment(file);
-                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                        kit::text(ui, &line, theme::regular(theme::BODY), None)
-                                            .on_hover_text(&line);
-                                    });
-                                });
-                            });
                             let space = Vec2::new(ui.available_width(), 480.0);
-                            app.loaded.file(ui, file, space);
+                            match file_line::show(app, ui, file, space) {
+                                Some(file_line::Wish::Open) => app.view_files(files, index, None),
+                                Some(file_line::Wish::Save) => messages::save(app, file),
+                                None => {}
+                            }
                         });
                     }
                 });

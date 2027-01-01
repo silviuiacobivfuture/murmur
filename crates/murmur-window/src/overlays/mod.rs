@@ -12,7 +12,6 @@ pub mod defaults;
 pub mod files;
 pub mod finder;
 pub mod found;
-pub mod given;
 pub mod help;
 pub mod invite;
 mod keys;
@@ -31,7 +30,6 @@ mod new_agent_goes;
 pub mod own;
 pub mod pair;
 pub mod permit;
-pub mod picture;
 pub mod pin;
 pub mod problem;
 pub mod rename;
@@ -49,7 +47,7 @@ use eframe::egui::{
     Ui, Vec2,
 };
 
-use murmur_proto::{Attachment, EntryId, Failure};
+use murmur_proto::{EntryId, Failure};
 
 use keys::{arrows, focus_once};
 
@@ -60,6 +58,7 @@ use crate::{
     names::Renames,
     text,
     theme::{self, Palette},
+    viewer,
     views::{plane_now, takeovers},
 };
 
@@ -86,10 +85,8 @@ pub enum Overlay {
     Net(net::NetEdit),
     Pair(pair::Pair),
     Permit(Box<permit::Permit>),
-    /// A picture of a message, large.
-    Picture(Attachment),
-    /// A file of a message that is not sent yet.
-    Given(given::Look),
+    /// The files of a message, large.
+    Viewer(Box<viewer::Viewer>),
     Pin(pin::PinPrompt),
     LogIn(login::LogIn),
     Own(Box<own::OwnSheet>),
@@ -150,7 +147,6 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 820.0,
-            Self::Picture(_) | Self::Given(_) => 1000.0,
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
@@ -173,6 +169,14 @@ fn draw(app: &mut App, ctx: &egui::Context) {
     let Some(mut overlay) = app.overlay.take() else {
         return;
     };
+    if let Overlay::Viewer(mut file) = overlay {
+        if !viewer::show(app, ctx, &mut file) {
+            app.overlay = Some(Overlay::Viewer(file));
+        } else if file.is_part_of_message() {
+            app.back_to_message();
+        }
+        return;
+    }
     let screen = ctx.content_rect();
     let popup = egui::Popup::is_any_open(ctx);
     let id = Id::unique("overlay");
@@ -210,7 +214,6 @@ fn draw(app: &mut App, ctx: &egui::Context) {
             app.back_to_message()
         }
         Overlay::Files(picker) if close && picker.is_part_of_message() => app.back_to_message(),
-        Overlay::Given(look) if close && look.is_part_of_message => app.back_to_message(),
         // A dialog may have opened another one.
         _ if close || app.overlay.is_some() => {}
         overlay => app.overlay = Some(overlay),
@@ -244,13 +247,9 @@ fn above<R>(
             (area, width, screen.height() - 2.0 * NOTE - 2.0 * PAD)
         }
     };
-    let shade = match ctx.global_style().visuals.dark_mode {
-        true => Color32::from_black_alpha(153),
-        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
-    };
     Modal::new(id)
         .area(area)
-        .backdrop_color(shade)
+        .backdrop_color(shade(ctx))
         .frame(Frame::NONE)
         .show(ctx, |ui| {
             let p = Palette::of(ui);
@@ -258,13 +257,9 @@ fn above<R>(
             if is_narrow {
                 (round.sw, round.se) = (0, 0);
             }
-            let edge = match crate::herdr::look::is_on(ui) {
-                true => Stroke::new(1.0, crate::herdr::look::edge(ui)),
-                false => Stroke::NONE,
-            };
             Frame::new()
                 .fill(p.card)
-                .stroke(edge)
+                .stroke(edge(ui))
                 .corner_radius(round)
                 .shadow(ui.visuals().popup_shadow)
                 .inner_margin(Margin::same(PAD as i8))
@@ -277,6 +272,22 @@ fn above<R>(
                 })
                 .inner
         })
+}
+
+/// What is over the window while a dialog is open.
+pub(crate) fn shade(ctx: &egui::Context) -> Color32 {
+    match ctx.global_style().visuals.dark_mode {
+        true => Color32::from_black_alpha(153),
+        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
+    }
+}
+
+/// A line around a dialog, where it would not be seen without one.
+pub(crate) fn edge(ui: &Ui) -> Stroke {
+    match crate::herdr::look::is_on(ui) {
+        true => Stroke::new(1.0, crate::herdr::look::edge(ui)),
+        false => Stroke::NONE,
+    }
 }
 
 /// A dialog of its own for something to decide, such as `kit::Ask`. Returns also
@@ -310,8 +321,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
-        Overlay::Picture(file) => picture::show(app, ui, file),
-        Overlay::Given(look) => look.show(app, ui),
+        // It has a frame of its own.
+        Overlay::Viewer(_) => Next::Stay,
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Own(sheet) => sheet.show(app, ui),

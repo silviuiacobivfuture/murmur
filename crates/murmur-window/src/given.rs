@@ -30,10 +30,9 @@ const MAX_PICTURE: u64 = 32 * 1024 * 1024;
 const MAX_SIDE: u32 = 20_000;
 const MAX_MEMORY: u64 = 256 * 1024 * 1024;
 /// Pixels of the longer side.
-const LARGE: u32 = 1600;
 const SMALL: u32 = 132;
 /// How much of a text is read.
-pub const MAX_READ: u64 = 1024 * 1024;
+const MAX_READ: u64 = 1024 * 1024;
 const PICTURES: [&str; 9] = [
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "heic", "svg",
 ];
@@ -69,12 +68,11 @@ impl Problem {
 pub struct Copies {
     pub size: [u32; 2],
     pub small: TextureHandle,
-    pub large: TextureHandle,
 }
 
 #[derive(Clone)]
 pub enum Kind {
-    /// Without copies if murmur cannot show it.
+    /// Without copies if murmur cannot read it.
     Picture(Option<Copies>),
     /// With its lines, if it is not too long to count them.
     Text(Option<usize>),
@@ -136,6 +134,8 @@ pub enum Pasted {
     Text(String),
     /// A picture that is one of these files already.
     Png(Arc<Vec<u8>>),
+    /// Any other file, complete.
+    File(Vec<u8>),
 }
 
 type All = HashMap<PathBuf, Known>;
@@ -215,14 +215,27 @@ impl Given {
     /// Makes a file of what was pasted. Returns where it will be in a moment.
     pub fn keep(&self, ctx: &egui::Context, pasted: Pasted) -> PathBuf {
         let (word, end) = match &pasted {
-            Pasted::Picture(_) | Pasted::Png(_) => ("Picture", "png"),
-            Pasted::Text(_) => ("Pasted text", "txt"),
+            Pasted::Picture(_) | Pasted::Png(_) | Pasted::File(_) => ("Picture", ".png"),
+            Pasted::Text(_) => ("Pasted text", ".txt"),
         };
         let name = format!("{word} {}", text::for_file(text::now()));
+        self.keep_as(ctx, &name, end, pasted)
+    }
+
+    /// The same with a file that the Human changed, which has a name for a disk.
+    pub fn keep_named(&self, ctx: &egui::Context, name: &str, contents: Vec<u8>) -> PathBuf {
+        let (start, end) = match name.rfind('.') {
+            Some(at) if at > 0 => name.split_at(at),
+            _ => (name, ""),
+        };
+        self.keep_as(ctx, start, end, Pasted::File(contents))
+    }
+
+    fn keep_as(&self, ctx: &egui::Context, name: &str, end: &str, pasted: Pasted) -> PathBuf {
         let mut all = lock(&self.known);
         let mut names = (1..).map(|number: usize| match number {
-            1 => self.folder.join(format!("{name}.{end}")),
-            _ => self.folder.join(format!("{name} {number}.{end}")),
+            1 => self.folder.join(format!("{name}{end}")),
+            _ => self.folder.join(format!("{name} {number}{end}")),
         });
         let free = names.find(|path| !all.contains_key(path) && !path.exists());
         let path = free.unwrap_or_else(|| self.folder.join(name));
@@ -327,7 +340,7 @@ fn examine(ctx: &egui::Context, path: &Path, about: &fs::Metadata) -> Fact {
 }
 
 /// The start of a file, if it is a text.
-pub fn read_text(file: &mut impl Read) -> Option<String> {
+fn read_text(file: &mut impl Read) -> Option<String> {
     let mut start = Vec::new();
     file.take(MAX_READ).read_to_end(&mut start).ok()?;
     if start.contains(&0) {
@@ -369,7 +382,6 @@ fn copies(ctx: &egui::Context, path: &Path) -> Option<Copies> {
     Some(Copies {
         size,
         small: texture(SMALL),
-        large: texture(LARGE),
     })
 }
 

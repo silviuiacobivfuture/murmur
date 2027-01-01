@@ -25,7 +25,6 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, marks::Place},
-    overlays::Overlay,
     text,
     theme::{self, Palette},
     threads::{self, Entry},
@@ -343,7 +342,7 @@ fn grant(app: &mut App, ui: &Ui, with: &Recipient, layout: &mut Heights, wish: W
         }
         Wish::Jump(id) => app.talk.seek = Some(id),
         Wish::Go(goes) => painted::go(app, ui, goes),
-        Wish::See(file) => app.overlay = Some(Overlay::Picture(file)),
+        Wish::See(id, index) => app.view_message(with, id, index),
         Wish::Expand(id) => {
             if !app.talk.expanded.remove(&id) {
                 app.talk.expanded.insert(id);

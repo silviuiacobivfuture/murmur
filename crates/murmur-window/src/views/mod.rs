@@ -14,6 +14,7 @@ pub mod conversations;
 pub mod defaults;
 pub mod dialogs;
 pub mod fields;
+pub mod file_line;
 pub mod find_here;
 pub mod fleet;
 pub mod given_cards;

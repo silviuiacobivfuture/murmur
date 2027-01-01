@@ -7,16 +7,14 @@ use eframe::egui::{
 };
 use murmur_proto::RoutePlace;
 
-use super::{
-    Next, Overlay, arrows, failure_lines, files::FilePicker, finder::Finder, focus_once,
-    given::Look,
-};
+use super::{Next, Overlay, arrows, failure_lines, files::FilePicker, finder::Finder, focus_once};
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Row, row},
     text,
     theme::{self, Palette, Tone},
+    viewer::Goal,
     views::{composer, given_cards, pasted},
 };
 
@@ -97,14 +95,15 @@ impl Unaddressed {
             look = given_cards::show(&app.given, ui, draft);
             composer::permission(ui, &mut draft.ask_each);
         });
-        if let Some(file) = look {
-            app.overlay = Some(Overlay::Given(Look::new(file, true)));
-        }
         let blocked = match () {
             () if busy => Some("It is on its way"),
             () if draft.is_empty() => Some("Write something or attach a file first"),
             () => app.given.blocked(&draft.files).or(app.model.blocked()),
         };
+        if let Some(file) = look {
+            let files = app.router.draft.files.clone();
+            app.view_given(&files, &file, Goal::Unaddressed);
+        }
         kit::controls(ui, |ui| {
             let attach = Button::new("Attach files").icon(icons::PAPERCLIP);
             let attach = attach.blocked(busy.then_some("It is on its way"));

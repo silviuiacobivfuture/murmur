@@ -118,6 +118,7 @@ impl App {
         let drafts = drafts.flat_map(|talk| talk.drafts.values());
         let drafts = drafts.chain([&router.draft]);
         given.clean(drafts.flat_map(|draft| draft.files.clone()).collect());
+        crate::viewer::clean(crate::viewer::folder(kept));
         Ok(Self {
             link: Link::start(&options, room.clone(), ctx.clone())?,
             room,
@@ -183,6 +184,7 @@ impl App {
                     && let Some(result) = self.board_answered(id, result)
                     && let Some(result) = self.seek_answered(id, result)
                     && let Some(result) = self.machine_answered(id, result)
+                    && let Some(result) = self.viewer_answered(ctx, id, result)
                 {
                     self.answered(id, result);
                 }

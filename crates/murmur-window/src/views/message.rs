@@ -8,7 +8,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Attachment, EntryId, Message};
 
 use super::{
-    message_foot,
+    file_line, message_foot,
     painted::{self, Goes},
     waiting::{self, buttons, is_answering},
     ways::Way,
@@ -34,8 +34,8 @@ pub enum Wish {
     Way(EntryId, Way),
     Expand(EntryId),
     Save(Attachment),
-    /// A picture, large.
-    See(Attachment),
+    /// A file of this message, large.
+    See(EntryId, usize),
     /// To the message that this one answers.
     Jump(EntryId),
     Go(Goes),
@@ -117,8 +117,14 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
                 quote(app, ui, answered, wish);
             }
             body(app, ui, entry, message, wish);
-            for file in &message.attachments {
-                attachment(app, ui, file, wish);
+            for (index, file) in message.attachments.iter().enumerate() {
+                let space = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
+                let line = |ui: &mut Ui| file_line::show(app, ui, file, space);
+                match ui.push_id(index, line).inner {
+                    Some(file_line::Wish::Open) => *wish = Some(Wish::See(entry.id(), index)),
+                    Some(file_line::Wish::Save) => *wish = Some(Wish::Save(file.clone())),
+                    None => {}
+                }
             }
         };
         match is_mine {
@@ -318,39 +324,6 @@ fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Opt
 
 /// The most a picture takes up in a conversation.
 const PICTURE: Vec2 = Vec2::new(420.0, 260.0);
-
-fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>) {
-    ui.push_id(file.hash, |ui| {
-        let space = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
-        if let Some(picture) = app.loaded.file(ui, file, space) {
-            let id = picture.id.with("see");
-            let press = ui.interact(picture.rect, id, Sense::click());
-            let name = format!("Open the picture {}", text::one_line(&file.name, 80));
-            press.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
-            kit::focus_ring(ui, &press, theme::RADIUS);
-            if press.on_hover_cursor(CursorIcon::ZoomIn).clicked() {
-                *wish = Some(Wish::See(file.clone()));
-            }
-        }
-        kit::small_controls(ui, |ui| {
-            kit::icon(ui, icons::FILE, theme::ICON, Tone::Plain);
-            kit::right(ui, |ui| {
-                let name = format!("Save {}", text::one_line(&file.name, 80));
-                let save = Button::new("Save")
-                    .named(&name)
-                    .icon(icons::DOWNLOAD_SIMPLE);
-                let save = save.small().icon_only().tip(&name);
-                if ui.add(save.blocked(app.model.blocked())).clicked() {
-                    *wish = Some(Wish::Save(file.clone()));
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    let line = look::attachment(file);
-                    kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
-                });
-            });
-        });
-    });
-}
 
 /// The answer can be given where the message is read.
 fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
