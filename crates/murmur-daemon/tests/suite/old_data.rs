@@ -164,9 +164,9 @@ async fn the_password_from_before_still_lets_a_machine_in() {
         loop {
             human = new.unlocked("4711").await;
             match human.request(&allow(PASSWORD)).await {
-                // Or it heard of it just after it was opened.
+                // It did not hear of it yet, or only just after it was opened.
                 Err(error)
-                    if ["proof.behind", "control.locked"]
+                    if ["proof.only_there", "proof.behind", "control.locked"]
                         .contains(&error.failure().code.as_str()) => {}
                 done => return done.unwrap(),
             }
