@@ -19,6 +19,7 @@ enum Does {
     Talk,
     /// Its page, with what it did.
     Work,
+    Settings,
     CopyAddress,
     Open(Box<Overlay>),
     Remove,
@@ -39,8 +40,6 @@ struct Act {
 pub struct Menu {
     pub with: Recipient,
     pub at: Pos2,
-    /// In the list of chats a click opens the chat, and elsewhere the page of the agent.
-    pub in_chats: bool,
     /// What had the focus when a key opened it, and gets it back.
     pub from: Option<Id>,
     /// The first entry has the focus already.
@@ -48,11 +47,10 @@ pub struct Menu {
 }
 
 impl Menu {
-    pub fn at(with: Recipient, at: Pos2, in_chats: bool) -> Self {
+    pub fn at(with: Recipient, at: Pos2) -> Self {
         Self {
             with,
             at,
-            in_chats,
             from: None,
             is_shown: false,
         }
@@ -126,16 +124,20 @@ fn first(app: &App, menu: &Menu) -> Vec<Act> {
         does,
     };
     let mut all = Vec::new();
-    let is_there = matches!(&menu.with, Recipient::Agent(who) if app.model.agent(who).is_some());
-    if is_there && !menu.in_chats {
-        let words = [icons::WRENCH, "Open", "What it did, and how it is set."];
-        all.push(act(words, Does::Work));
-    }
     let about = match menu.with {
         Recipient::Agent(_) => "Its messages.",
         Recipient::Group(_) => "The messages to all of them.",
     };
     all.push(act([icons::CHAT_TEXT, "Open the chat", about], Does::Talk));
+    if matches!(&menu.with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
+        let about = "What it did, and what it does now.";
+        all.push(act([icons::WRENCH, "See its work", about], Does::Work));
+        let about = "Role, project, text, and who can write to it.";
+        all.push(act(
+            [icons::GEAR, "Open its settings", about],
+            Does::Settings,
+        ));
+    }
     let about = match menu.with {
         Recipient::Agent(_) => "As name@machine.",
         Recipient::Group(_) => "As you write it to an agent.",
@@ -165,10 +167,11 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
             app.talk.copy = Some(with.to_string());
             app.notices.done(format!("Copied {with}"), None);
         }
-        Does::Work | Does::Run(_) => {
+        Does::Work | Does::Settings | Does::Run(_) => {
             let Recipient::Agent(who) = with else { return };
             match does {
                 Does::Run(what) => what.carry_out(app, who.clone()),
+                Does::Settings => app.open_about(who.clone()),
                 _ => app.open_agent(who.clone()),
             }
         }

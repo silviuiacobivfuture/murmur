@@ -224,12 +224,24 @@ fn the_right_click_and_the_three_dots_show_the_same_entries() {
         let pos = at(&stage, name).center();
         right_click(&mut stage, pos);
         let pointer = menu(&stage);
-        assert_eq!(pointer[..2], ["Open the chat", "Copy its address"]);
+        let all = [
+            "Open the chat",
+            "See its work",
+            "Open its settings",
+            "Copy its address",
+        ];
+        // One that was removed has neither work nor settings here.
+        let first = if name == A1 {
+            vec![all[0], all[3]]
+        } else {
+            all.to_vec()
+        };
+        assert_eq!(pointer[..first.len()], first);
         stage.key(Key::Escape);
         assert!(menu(&stage).is_empty());
         stage.reach(name);
         stage.reach(&format!("More for {with}"));
-        assert_eq!(menu(&stage), pointer[2..], "{with}");
+        assert_eq!(menu(&stage), pointer[first.len()..], "{with}");
     }
 }
 
@@ -282,11 +294,13 @@ fn the_menu_opens_with_the_keys_too_and_gives_the_focus_back() {
         row.focus();
         stage.settle();
         stage.press(modifiers, key);
-        assert_eq!(menu(&stage)[..2], ["Open the chat", "Copy its address"]);
+        assert_eq!(menu(&stage)[..2], ["Open the chat", "See its work"]);
         stage.key(Key::Escape);
         assert!(menu(&stage).is_empty());
         stage.press(modifiers, key);
-        stage.key(Key::ArrowDown);
+        for _ in 0..3 {
+            stage.key(Key::ArrowDown);
+        }
         stage.key(Key::Enter);
         assert_eq!(stage.wishes.lock().unwrap().copied, ["reviewer@desk"]);
     }
@@ -307,7 +321,10 @@ fn agents_in_rooms_and_in_agents_have_the_same_menu() {
         all.push(menu(&stage));
         stage.key(Key::Escape);
     }
-    assert_eq!(all[0][..3], ["Open", "Open the chat", "Copy its address"]);
+    assert_eq!(
+        all[0][..3],
+        ["Open the chat", "See its work", "Open its settings"]
+    );
     assert!(all[0].contains(&"Move to a room".to_owned()));
     assert_eq!(all[0], all[1]);
 }

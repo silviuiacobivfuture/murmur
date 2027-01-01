@@ -131,18 +131,18 @@ fn focused_place(ctx: &Context) -> Option<(Id, Rect)> {
     Some((id, ctx.read_response(id)?.rect))
 }
 
-/// The agent or chat around a place, and whether it is in the list of chats.
-fn shown_around(ctx: &Context, rect: Rect) -> Option<(Rect, Recipient, bool)> {
+/// The agent or chat around a place.
+fn shown_around(ctx: &Context, rect: Rect) -> Option<(Rect, Recipient)> {
     // It can be cut off at the edge of what scrolls.
     let is_it = |shown: &Rect| rect.expand(1.0).contains_rect(*shown) || shown.contains_rect(rect);
     drawn(ctx, |drawn| {
         let agents = drawn.agents.iter().rev();
         let mut agents = agents.filter(|(shown, _)| is_it(shown));
         let mut chats = drawn.chats.iter().filter(|(shown, _)| is_it(shown));
-        let chat = chats.next().map(|(at, with)| (*at, with.clone(), true));
+        let chat = chats.next().map(|(at, with)| (*at, with.clone()));
         chat.or_else(|| {
             let (at, who) = agents.next()?;
-            Some((*at, Recipient::Agent(who.clone()), false))
+            Some((*at, Recipient::Agent(who.clone())))
         })
     })
 }
@@ -150,7 +150,7 @@ fn shown_around(ctx: &Context, rect: Rect) -> Option<(Rect, Recipient, bool)> {
 /// The agent that has the focus.
 fn focused(ctx: &Context) -> Option<Address> {
     match shown_around(ctx, focused_place(ctx)?.1)? {
-        (_, Recipient::Agent(who), _) => Some(who),
+        (_, Recipient::Agent(who)) => Some(who),
         _ => None,
     }
 }
@@ -195,9 +195,8 @@ impl App {
             return;
         };
         if second {
-            let chat = chat_at(ctx, at).map(|with| (with, true));
-            let found = chat.or_else(|| Some((Recipient::Agent(agent_at(ctx, at)?), false)));
-            self.moving.menu = found.map(|(with, in_chats)| Menu::at(with, at, in_chats));
+            let found = chat_at(ctx, at).or_else(|| agent_at(ctx, at).map(Recipient::Agent));
+            self.moving.menu = found.map(|with| Menu::at(with, at));
             return;
         }
         let Some(who) = agent_at(ctx, at) else { return };
@@ -270,7 +269,7 @@ impl App {
         let Some(over) = held.over else {
             if held.is_touch && !held.has_moved {
                 let who = Recipient::Agent(held.who);
-                self.moving.menu = Some(Menu::at(who, held.at, false));
+                self.moving.menu = Some(Menu::at(who, held.at));
             }
             return;
         };
@@ -366,13 +365,12 @@ impl App {
         let Some((id, rect)) = focused_place(ctx) else {
             return false;
         };
-        let Some((shown, with, in_chats)) = shown_around(ctx, rect) else {
+        let Some((shown, with)) = shown_around(ctx, rect) else {
             return false;
         };
         self.moving.menu = Some(Menu {
             with,
             at: shown.left_center() + eframe::egui::vec2(24.0, 0.0),
-            in_chats,
             from: Some(id),
             is_shown: false,
         });
