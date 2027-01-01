@@ -16,7 +16,7 @@ use eframe::egui::{
 use murmur_core::{Address, MachineId, Recipient};
 use murmur_proto::MachineInfo;
 
-use self::facts::{Fact, Is, WaitingAgents};
+use self::facts::{Fact, Is};
 use super::{
     guide,
     joining::{self, Missing},
@@ -31,7 +31,7 @@ use crate::{
     theme::{self, Palette},
 };
 
-pub use self::facts::told;
+pub use self::facts::{WaitingAgents, told};
 
 /// From this number of agents on, those that do nothing are together behind one line.
 const MANY: usize = 30;

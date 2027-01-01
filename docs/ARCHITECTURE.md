@@ -2080,7 +2080,13 @@ The screen on the page is `page/viewer`, which the page loads with the first fil
   Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
   Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
-  that is wrong or waits, and says how many there are. Nothing else may add a banner.
+  that is wrong or waits, and says how many there are. Nothing else may add a banner. Only what
+  machines warn of has one more line there, because a full disk can last for days and must not hide
+  what waits.
+- `ProblemKind::of` in `murmur-proto` is the one place that says if an `Activity::Problem` is a
+  warning or a fault. The page has the same three codes. The window finds a warning again in
+  `facts.warnings` of the status with `Warning::is_told_by`, and removes its line when it is gone
+  there.
 - `actions.rs` (`actions.js`) is the one list of actions. The search with Ctrl+K and the list of
   keys both read it, so a new action is one more entry. Each says when it is possible.
 - `kit` holds the shared parts, in both programs under the same names. Space and type keep things
@@ -2105,6 +2111,11 @@ The screen on the page is `page/viewer`, which the page loads with the first fil
   marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
   `actionMenu`), and not on a row beside it.
+- The entries of that menu are made in one place, `views/agent_acts.rs`. The button with three dots
+  and the right click both read it. A list of chats says with `moving::chat_shown` where each is.
+- `gone.rs` tells what is left of a removed agent. A message counts as ended by the removal only if
+  the machine of the agent noted first `AgentDismissed` and then `Progress` with `Rejected`, which is
+  the order in `disable_agent`. Without both in the loaded history, the general words stay.
 - The Human can write directly to any agent in the room. The sender is recorded as
   the Human on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,

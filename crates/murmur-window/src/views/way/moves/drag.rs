@@ -210,7 +210,7 @@ impl App {
         if is_menu {
             let mut is_open = true;
             let chosen = entries(self, &task, &moves, |all| {
-                kit::actions_at(ctx, at, &mut is_open, all)
+                kit::actions_at(ctx, at, &mut is_open, false, all)
             });
             if !is_open || chosen.is_some() {
                 self.board.lifted = None;

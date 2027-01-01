@@ -199,10 +199,14 @@ impl App {
             match self.model.apply(update) {
                 Follow::Nothing => {}
                 Follow::LoadOlder(before) => self.model.history.loading = self.link.older(before),
-                Follow::Report(failure) => self
-                    .notices
-                    .problem("A background task failed".into(), failure),
+                Follow::Report(failure) => {
+                    let status = self.model.status.as_deref();
+                    self.notices.reported(failure, status);
+                }
                 Follow::Renamed(renames) => self.renamed(&renames),
+            }
+            if let Some(status) = &self.model.status {
+                self.notices.settle(status);
             }
             self.note_room();
             self.note_visit();
@@ -331,6 +335,9 @@ impl App {
 
     /// Attaches files to the message being written to somebody.
     pub(crate) fn attach(&mut self, to: Recipient, files: Vec<PathBuf>) {
+        if self.tell_closed(&to) {
+            return;
+        }
         self.talk.attach(&to, files);
         self.write_to(to);
     }

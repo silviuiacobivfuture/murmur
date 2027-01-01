@@ -226,6 +226,10 @@ Nobody can choose it as a receiver any more. In the window and on the page, its 
 at the end of the chats, behind the line "Removed agents". The same is true for groups
 that are gone, and for agents whose machine or Human left the room.
 
+You can read these chats, but you cannot write to them: there is no field for a message. If you had
+written something there, "Copy the text" gives it back to you. A message that the agent did not get
+says so, and you cannot send it again. To write to the agent again, type `/murmur` in its Claude.
+
 ## Machines
 
 `murmur machines`, or `murmur machines list`, shows the machines in the room with their

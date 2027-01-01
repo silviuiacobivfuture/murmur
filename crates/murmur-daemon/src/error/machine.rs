@@ -87,24 +87,24 @@ impl MachineError {
                 "scan this folder itself",
             ),
             Self::Warns(name, warning) => {
-                let about = &warning.about;
+                let what = warning.on(name.as_str());
                 match warning.kind {
                     WarningKind::DiskFull => (
                         "machine.disk_full",
-                        format!("the disk {about} on {name} is almost full"),
+                        what,
                         "programs fail when they cannot write",
                         "run `murmur machines disk` to see what fills it",
                     ),
                     WarningKind::TooHot => (
                         "machine.too_hot",
-                        hot(name, warning),
+                        what,
                         "it was so for 3 minutes. The machine can become slow or switch itself off",
                         "close programs that work hard, and keep its air openings free. \
                          `murmur machines show` names the busy programs",
                     ),
                     WarningKind::MemoryShort | WarningKind::Other => (
                         "machine.memory_short",
-                        format!("{name} has almost no memory left"),
+                        what,
                         "it becomes slow, or the system ends programs",
                         "close programs. `murmur machines show` names the largest",
                     ),
@@ -112,15 +112,6 @@ impl MachineError {
             }
         }
     }
-}
-
-/// "the processor of laptop is too hot: 101 °C (limit 100 °C)".
-fn hot(name: &Label, warning: &Warning) -> String {
-    format!(
-        "{} of {name} is too hot{}",
-        warning.part(),
-        warning.reached()
-    )
 }
 
 impl fmt::Display for MachineError {

@@ -251,7 +251,7 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
         }
         let more = open(ui);
         has_focus = more.has_focus();
-        if !is_small {
+        if !is_small && !is_closed(app) {
             let reply = Button::new("Reply").tip("Reply (R)").small().icon_only();
             let reply = ui.add(reply.icon(icons::ARROW_BEND_UP_LEFT));
             if reply.clicked() {
@@ -278,13 +278,22 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
     }
 }
 
+/// Whether nothing can be written in the open chat.
+fn is_closed(app: &App) -> bool {
+    let with = app.talk.selected.as_ref();
+    with.is_some_and(|with| app.model.is_gone(with))
+}
+
 fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wish> {
     let blocked = app.model.blocked();
-    let mut ways = vec![(Way::Reply, "R"), (Way::Copy, "Y")];
+    let mut ways = vec![(Way::Copy, "Y")];
+    if !is_closed(app) {
+        ways.insert(0, (Way::Reply, "R"));
+    }
     let is_aside = entry.subagent.is_some();
     let waits = !ways::waiting(entry).is_empty();
-    let has_failed = !ways::failed(entry).is_empty();
-    if (waits || has_failed) && !is_aside {
+    let has_failed = !ways::failed(app, entry).is_empty();
+    if ways::fits(app, entry, Way::Edit) {
         ways.push((Way::Edit, "E"));
     }
     if waits {
@@ -309,7 +318,7 @@ fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wi
             about,
             blocked: match way {
                 Way::Reply => None,
-                Way::Copy => (!ways::fits(entry, Way::Copy)).then_some("It has no text"),
+                Way::Copy => (!ways::fits(app, entry, Way::Copy)).then_some("It has no text"),
                 _ => blocked,
             },
         })

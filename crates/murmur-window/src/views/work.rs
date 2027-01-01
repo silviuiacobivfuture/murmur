@@ -5,8 +5,8 @@ use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::{Address, Recipient};
 
 use super::{
-    agent_about, composer, fleet, other_side, painted, subagent, subagents, work_entry::Wish,
-    work_lines, work_list, work_talks, work_tree,
+    agent_about, agent_acts, composer, fleet, other_side, painted, subagent, subagents,
+    work_entry::Wish, work_lines, work_list, work_talks, work_tree,
 };
 use crate::{
     action::PinChange,
@@ -48,7 +48,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             app.go_back();
         }
         kit::right(ui, |ui| {
-            other_side::menu(app, ui, &with);
+            agent_acts::button(app, ui, &with);
             if beside {
                 tabs(app, ui, filter);
             }

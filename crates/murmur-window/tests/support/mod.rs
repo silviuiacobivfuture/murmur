@@ -12,6 +12,7 @@ pub mod chat;
 pub mod crowd;
 pub mod data;
 pub mod defaults;
+pub mod gone;
 mod guard;
 #[path = "../../../murmur-web/tests/common/guided.rs"]
 pub mod guided;
@@ -41,11 +42,12 @@ mod tabs;
 pub mod talks;
 pub mod tour;
 pub mod twins;
+pub mod warns;
 pub mod work;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, atomic::AtomicUsize, atomic::Ordering},
+    sync::{Arc, Mutex, atomic},
     time::Duration,
 };
 
@@ -68,7 +70,6 @@ pub struct State {
     pub elsewhere: Vec<(String, State)>,
     /// Answers of agents that the Human has read.
     pub read: Vec<EntryId>,
-    /// What the agents did.
     pub work: work::Work,
     /// What new rooms can begin with.
     pub defaults: defaults::Kept,
@@ -81,10 +82,9 @@ pub struct State {
     pub starting: starts::Starting,
 }
 
-/// Runs until it is dropped.
 pub struct Fake {
     pub state: Arc<Mutex<State>>,
-    pub requests: Arc<AtomicUsize>,
+    pub requests: Arc<atomic::AtomicUsize>,
     activity: broadcast::Sender<Activity>,
     stop: Option<oneshot::Sender<()>>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -100,7 +100,7 @@ impl Fake {
         let (activity, _) = broadcast::channel(256);
         let (stop, stopped) = oneshot::channel();
         let (ready, started) = std::sync::mpsc::channel();
-        let requests = Arc::new(AtomicUsize::new(0));
+        let requests = Arc::new(atomic::AtomicUsize::new(0));
         let server = Server {
             state: state.clone(),
             activity: activity.clone(),
@@ -157,7 +157,7 @@ impl Drop for Fake {
 struct Server {
     state: Arc<Mutex<State>>,
     activity: broadcast::Sender<Activity>,
-    requests: Arc<AtomicUsize>,
+    requests: Arc<atomic::AtomicUsize>,
 }
 
 impl Server {
@@ -179,7 +179,7 @@ impl Server {
         let mut unlocked = false;
         let mut place = None;
         while let Ok(Some(request)) = lines.read::<Request>().await {
-            self.requests.fetch_add(1, Ordering::Relaxed);
+            self.requests.fetch_add(1, atomic::Ordering::Relaxed);
             if request == Request::Subscribe {
                 let mut activity = self.activity.subscribe();
                 while let Ok(activity) = activity.recv().await {

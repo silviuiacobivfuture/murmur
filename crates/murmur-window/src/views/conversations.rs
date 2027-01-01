@@ -1,21 +1,25 @@
 //! Messages by agent and group, with the list of conversations beside them.
 
+mod entry;
+mod removed;
+
 use std::collections::HashSet;
 
-use eframe::egui::{Align, Id, Layout, Ui, UiBuilder};
+use eframe::egui::{Align, Layout, Ui, UiBuilder};
 use murmur_core::Recipient;
 
 use super::{
-    composer, find_here,
+    agent_acts, composer, find_here,
     joining::{self, Missing},
+    map::WaitingAgents,
     messages, other_side,
 };
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Field, Row, icon_button, marks::Place, row},
-    look, people, text,
-    theme::{self, Palette, Tone},
+    kit::{self, Button, Field, icon_button, marks::Place},
+    look,
+    theme::{self, Tone},
     whose::Named,
 };
 
@@ -24,9 +28,8 @@ pub const SPLIT: f32 = 620.0;
 
 /// A list with more entries than this has a field to search in it.
 const SHORT: usize = 12;
-/// The height of a conversation in the list, and the space below it.
-const HEIGHT: f32 = 50.0;
-const BETWEEN: f32 = 8.0;
+/// The space below a line of the list.
+const BETWEEN: f32 = 4.0;
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let split = app.is_split();
@@ -87,13 +90,14 @@ enum Line {
     With(Recipient),
     /// Opens and closes what follows it: those of whom only messages are left.
     Removed(usize),
+    Gone(Recipient),
 }
 
 /// Everybody that is in the list right now, in its order.
 pub fn listed(app: &App) -> Vec<Recipient> {
     let lines = lines(app).into_iter();
     let with = lines.filter_map(|line| match line {
-        Line::With(with) => Some(with),
+        Line::With(with) | Line::Gone(with) => Some(with),
         Line::Removed(_) => None,
     });
     with.collect()
@@ -117,12 +121,12 @@ fn lines(app: &App) -> Vec<Line> {
     }
     let (removed, present): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|with| model.is_removed(with));
-    let line = |with: &Recipient| Line::With(with.clone());
-    let mut lines: Vec<_> = present.into_iter().map(line).collect();
+    let present = present.into_iter().cloned();
+    let mut lines: Vec<_> = present.map(Line::With).collect();
     if !removed.is_empty() {
         lines.push(Line::Removed(removed.len()));
         if app.talk.with_removed {
-            lines.extend(removed.into_iter().map(line));
+            lines.extend(removed.into_iter().cloned().map(Line::Gone));
         }
     }
     lines
@@ -134,6 +138,11 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         let icon_only = split || theme::is_small(ui);
         super::overview::new_message(app, ui, icon_only);
     });
+    // What was gone to must be seen.
+    let selected = app.talk.selected.as_ref();
+    if app.talk.reveal && selected.is_some_and(|with| app.model.is_removed(with)) {
+        app.talk.with_removed = true;
+    }
     let all = lines(app);
     // A small window needs the room for the list, as long as that is short.
     if !theme::is_small(ui) || !app.talk.filter.is_empty() || all.len() > SHORT {
@@ -154,168 +163,38 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         return;
     }
     let chosen = all.iter().position(
-        |line| matches!(line, Line::With(with) if Some(with) == app.talk.selected.as_ref()),
+        |line| matches!(line, Line::With(with) | Line::Gone(with) if Some(with) == app.talk.selected.as_ref()),
     );
     let reveal = chosen.filter(|_| std::mem::take(&mut app.talk.reveal));
     let mut opened = None;
     let mut turned = false;
     kit::marks::within(ui, Place::List, |ui| {
         ui.spacing_mut().item_spacing.y = BETWEEN;
-        kit::rows(
-            ui,
-            "conversations",
-            (HEIGHT, all.len()),
-            reveal,
-            |ui, index| match &all[index] {
-                Line::With(with) => {
-                    if item(app, ui, with) {
-                        opened = Some(with.clone());
-                    }
+        let waiting = WaitingAgents::of(app);
+        let heights = all.iter().map(|line| match line {
+            Line::With(_) => entry::HEIGHT,
+            Line::Removed(_) => theme::pressable(ui, removed::SWITCH),
+            Line::Gone(_) => theme::pressable(ui, removed::HEIGHT),
+        });
+        let heights: Vec<_> = heights.collect();
+        kit::uneven(ui, "conversations", &heights, reveal, |ui, index| {
+            let (with, response) = match &all[index] {
+                Line::With(with) => (with, entry::show(app, ui, with, &waiting)),
+                Line::Gone(with) => (with, removed::show(app, ui, with)),
+                Line::Removed(count) => {
+                    turned |= removed::switch(app, ui, *count);
+                    return;
                 }
-                Line::Removed(count) => turned |= removed(app, ui, *count),
-            },
-        );
+            };
+            if response.clicked() {
+                opened = Some(with.clone());
+            }
+        });
     });
     app.talk.with_removed ^= turned;
     if let Some(with) = opened {
         app.open(with);
     }
-}
-
-/// One closed line for all that are not there any more.
-fn removed(app: &App, ui: &mut Ui, count: usize) -> bool {
-    let title = format!("Removed agents ({count})");
-    let line = Row {
-        id: Id::unique("removed agents"),
-        height: HEIGHT,
-        selected: false,
-        bleed: 0.0,
-        name: &title,
-    };
-    let about = match app.talk.with_removed {
-        true => "Close the list",
-        false => "Their messages are still here",
-    };
-    let shown = row(ui, &line, |ui| {
-        kit::icon(ui, icons::CARET_UP_DOWN, theme::ICON_LIST, Tone::Plain);
-        ui.with_layout(Layout::top_down(Align::Min), |ui| {
-            ui.spacing_mut().item_spacing.y = 1.0;
-            ui.add_space(6.0);
-            kit::text(ui, &title, theme::medium(theme::BODY), None);
-            kit::faint(ui, about);
-        });
-    });
-    shown.clicked()
-}
-
-fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
-    let title = app.model.title_of(with);
-    let last = app.model.sorted.thread(with).and_then(|t| t.entries.last());
-    let draft = app.talk.drafts.get(with).filter(|draft| !draft.is_empty());
-    let preview = match (draft, last) {
-        (Some(draft), _) => match text::one_line(&draft.text, 80) {
-            words if words.is_empty() => {
-                let files = text::plural(draft.files.len() as u64, "file", "files");
-                format!("Draft: {files}")
-            }
-            words => format!("Draft: {words}"),
-        },
-        (None, Some(entry)) => entry.message().map_or_else(String::new, |message| {
-            let who = match app.model.names.author(&entry.item, message) {
-                None => format!(
-                    "{}: ",
-                    people::author(&entry.item).unwrap_or_else(|| "You".into())
-                ),
-                Some(author) if matches!(with, Recipient::Agent(here) if *here == author) => {
-                    String::new()
-                }
-                Some(author) => format!("{}: ", app.model.words(&author)),
-            };
-            let body = match text::plain_line(&message.text, 80) {
-                body if body.is_empty() => {
-                    text::plural(message.attachments.len() as u64, "file", "files")
-                }
-                body => body,
-            };
-            let aside = if entry.subagent.is_some() {
-                "To a subagent: "
-            } else {
-                ""
-            };
-            format!("{who}{aside}{body}")
-        }),
-        (None, None) => "No messages yet".into(),
-    };
-    let is_read =
-        app.talk.selected.as_ref() == Some(with) && app.is_split() && !app.talk.layout.is_away;
-    let news = if is_read { 0 } else { app.unread(with).1 };
-    let name = match news {
-        0 => format!("{title}, {with}"),
-        news => format!("{title}, {with}, {news} new"),
-    };
-    let line = Row {
-        id: Id::unique(("conversation", with)),
-        height: HEIGHT,
-        selected: app.talk.selected.as_ref() == Some(with),
-        bleed: 0.0,
-        name: &name,
-    };
-    let named = match with {
-        Recipient::Agent(who) => app.model.named(who),
-        Recipient::Group(_) => Named { title, place: None },
-    };
-    // A whole address takes too much room from the title, and on a small window
-    // every machine does. They go before the message then.
-    let is_below = !named.is_address()
-        && named
-            .place
-            .as_ref()
-            .is_some_and(|place| place.agent.is_some() || theme::is_small(ui));
-    row(ui, &line, |ui| {
-        let (glyph, tone) = glyph(app, with);
-        kit::icon(ui, glyph, theme::ICON_LIST, tone);
-        ui.with_layout(Layout::top_down(Align::Min), |ui| {
-            ui.spacing_mut().item_spacing.y = 1.0;
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                kit::right(ui, |ui| {
-                    if let Some(entry) = last {
-                        let time = entry.item.timestamp.millis;
-                        kit::faint(ui, text::when(time, text::now()));
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| match is_below {
-                        true => {
-                            kit::text(ui, &named.title, theme::medium(theme::BODY), None);
-                        }
-                        false => {
-                            kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
-                        }
-                    });
-                });
-            });
-            ui.horizontal(|ui| {
-                if let Some(place) = named.place.as_ref().filter(|_| is_below) {
-                    kit::place_mark(ui, place);
-                }
-                kit::right(ui, |ui| {
-                    if news > 0 {
-                        let count = if news > 99 {
-                            "99+".into()
-                        } else {
-                            news.to_string()
-                        };
-                        let p = Palette::of(ui);
-                        kit::count(ui, &count, p.page, p.accent);
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::faint(ui, preview);
-                    });
-                });
-            });
-        });
-    })
-    .on_hover_text(name.as_str())
-    .clicked()
 }
 
 pub fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
@@ -341,7 +220,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             if theme::is_small(ui) {
                 ui.spacing_mut().item_spacing.x = 0.0;
             }
-            other_side::menu(app, ui, with);
+            agent_acts::button(app, ui, with);
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
@@ -380,8 +259,16 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     other_side::title(app, ui, with, &named);
                     return;
                 }
-                kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
-                    .on_hover_text(&named.title);
+                let room = [other_side::room(app)];
+                let whole = ui.available_width();
+                let gap = ui.spacing().item_spacing.x;
+                let beside = kit::facts_width(ui, &room).min(whole * 0.4) + gap;
+                ui.scope(|ui| {
+                    ui.set_max_width((whole - beside).max(0.0));
+                    kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
+                        .on_hover_text(&named.title);
+                });
+                kit::facts(ui, &room, 1).on_hover_text(format!("In the room {}", room[0].word));
             });
         });
     });

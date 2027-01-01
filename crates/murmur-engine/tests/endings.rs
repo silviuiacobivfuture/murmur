@@ -1,5 +1,5 @@
 //! How messages end: crashes, dismissals, removals and expiry.
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
@@ -95,6 +95,40 @@ fn messages_end_with_the_agent_they_were_for() {
     sync(&mut a.engine, &mut b.engine);
     for id in [waiting, by_user] {
         assert_eq!(a.engine.state(id), Some(Delivery::Rejected));
+    }
+}
+
+/// The window and the page tell by this order that an agent was removed before it got a
+/// message, and that nobody denied it.
+#[test]
+fn a_removal_is_noted_before_the_messages_that_it_rejects() {
+    let (mut a, mut b) = pair();
+    let denied = send(&mut a.engine, Some("one"), "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.decide(denied, false, 1_500).unwrap();
+    let open = send(&mut a.engine, Some("one"), "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.disable_agent("sb", 2_000).unwrap();
+    sync(&mut a.engine, &mut b.engine);
+    for engine in [&a.engine, &b.engine] {
+        let newest_first = engine.history(None, 100).unwrap();
+        let place = |is_it: &dyn Fn(&Event) -> bool| {
+            let found = newest_first.iter().position(|item| is_it(&item.event));
+            let place = found.expect("it is in the history");
+            assert_eq!(newest_first[place].id.author, b.engine.id());
+            place
+        };
+        let rejects = |id| {
+            move |event: &Event| {
+                let state = Delivery::Rejected;
+                *event == Event::Progress { message: id, state }
+            }
+        };
+        let removal = place(
+            &|event| matches!(event, Event::AgentDismissed { agent, .. } if agent.as_str() == "two"),
+        );
+        assert!(place(&rejects(open)) < removal);
+        assert!(place(&rejects(denied)) > removal);
     }
 }
 

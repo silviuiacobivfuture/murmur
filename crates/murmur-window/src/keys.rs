@@ -143,6 +143,8 @@ fn name(key: Key, modifiers: Modifiers) -> Option<String> {
         (true, false, true) => Some(format!("ctrl+shift+{name}")),
         (false, true, false) if !ctrl => Some(format!("alt+{name}")),
         (false, false, false) if !ctrl => Some(name),
+        // Where a keyboard has no key for menus.
+        (false, false, true) if !ctrl && key == Key::F10 => Some("shift+f10".into()),
         // Some keyboards have `/` and `?` on it.
         (false, false, true) if !ctrl && !is_word && name.len() == 1 => Some(name),
         _ => None,
@@ -159,7 +161,8 @@ pub fn act(app: &mut App, ctx: &Context) {
 }
 
 fn act_on(app: &mut App, ctx: &Context) {
-    if app.overlay.is_some() || Popup::is_any_open(ctx) {
+    // The menu at the pointer is none of those that egui counts.
+    if app.overlay.is_some() || Popup::is_any_open(ctx) || app.moving.menu.is_some() {
         return;
     }
     let events = ctx.input(|input| input.events.clone());

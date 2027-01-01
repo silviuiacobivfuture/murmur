@@ -5,6 +5,7 @@
 
 mod between;
 mod news;
+mod problem;
 mod shown;
 
 use std::{
@@ -18,6 +19,7 @@ use serde::{Deserialize, Serialize};
 pub use self::{
     between::{PeerSounds, PeerSoundsReply, SoundCall, SoundRank},
     news::NewsKind,
+    problem::ProblemKind,
     shown::{LastSound, SoundAsk, SoundMachine, SoundPlace, SoundReply, SoundState, SoundWhy},
 };
 

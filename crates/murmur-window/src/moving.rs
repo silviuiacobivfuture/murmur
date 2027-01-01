@@ -11,13 +11,12 @@ use murmur_proto::{Change, PlaneId, ProjectRef, RoomInfo};
 
 use crate::{
     app::App,
-    icons,
-    kit::{self, Entry},
     overlays::{
         Overlay,
         moving::{MoveSheet, why_not},
     },
     people,
+    views::agent_acts::{self, Menu},
 };
 
 /// How long a finger rests before it lifts an agent, in seconds.
@@ -51,8 +50,8 @@ struct Held {
 #[derive(Default)]
 pub struct Moving {
     held: Option<Held>,
-    /// The agent whose menu is open, and where.
-    menu: Option<(Address, Pos2)>,
+    /// The open menu of an agent or a chat.
+    pub menu: Option<Menu>,
     /// How far the places are scrolled, if they do not fit.
     scrolled: f32,
 }
@@ -61,6 +60,8 @@ pub struct Moving {
 #[derive(Clone, Default)]
 struct Drawn {
     agents: Vec<(Rect, Address)>,
+    /// Those have a menu, and cannot be dragged.
+    chats: Vec<(Rect, Recipient)>,
     rooms: Vec<(Rect, String)>,
 }
 
@@ -81,6 +82,14 @@ pub fn agent_shown(ui: &Ui, rect: Rect, who: &Address) {
     }
 }
 
+/// Says that a chat is in the list here, which then has the same menu.
+pub fn chat_shown(ui: &Ui, rect: Rect, with: &Recipient) {
+    let rect = rect.intersect(ui.clip_rect());
+    if rect.is_positive() {
+        drawn(ui.ctx(), |drawn| drawn.chats.push((rect, with.clone())));
+    }
+}
+
 /// The same for a room, where an agent can be dropped.
 pub fn room_shown(ui: &Ui, rect: Rect, room: &str) {
     let rect = rect.intersect(ui.clip_rect());
@@ -89,11 +98,14 @@ pub fn room_shown(ui: &Ui, rect: Rect, room: &str) {
     }
 }
 
+/// Whether nothing is above the view there.
+fn is_view(ctx: &Context, at: Pos2) -> bool {
+    ctx.layer_id_at(at)
+        .is_none_or(|layer| layer.order == Order::Background)
+}
+
 fn agent_at(ctx: &Context, at: Pos2) -> Option<Address> {
-    let is_view = ctx
-        .layer_id_at(at)
-        .is_none_or(|layer| layer.order == Order::Background);
-    if !is_view {
+    if !is_view(ctx, at) {
         return None;
     }
     drawn(ctx, |drawn| {
@@ -103,17 +115,44 @@ fn agent_at(ctx: &Context, at: Pos2) -> Option<Address> {
     })
 }
 
+fn chat_at(ctx: &Context, at: Pos2) -> Option<Recipient> {
+    if !is_view(ctx, at) {
+        return None;
+    }
+    drawn(ctx, |drawn| {
+        let it = drawn.chats.iter().find(|(rect, _)| rect.contains(at));
+        it.map(|(_, with)| with.clone())
+    })
+}
+
+/// What has the focus, and where it is.
+fn focused_place(ctx: &Context) -> Option<(Id, Rect)> {
+    let id = ctx.memory(|memory| memory.focused())?;
+    Some((id, ctx.read_response(id)?.rect))
+}
+
+/// The agent or chat around a place, and whether it is in the list of chats.
+fn shown_around(ctx: &Context, rect: Rect) -> Option<(Rect, Recipient, bool)> {
+    // It can be cut off at the edge of what scrolls.
+    let is_it = |shown: &Rect| rect.expand(1.0).contains_rect(*shown) || shown.contains_rect(rect);
+    drawn(ctx, |drawn| {
+        let agents = drawn.agents.iter().rev();
+        let mut agents = agents.filter(|(shown, _)| is_it(shown));
+        let mut chats = drawn.chats.iter().filter(|(shown, _)| is_it(shown));
+        let chat = chats.next().map(|(at, with)| (*at, with.clone(), true));
+        chat.or_else(|| {
+            let (at, who) = agents.next()?;
+            Some((*at, Recipient::Agent(who.clone()), false))
+        })
+    })
+}
+
 /// The agent that has the focus.
 fn focused(ctx: &Context) -> Option<Address> {
-    let id = ctx.memory(|memory| memory.focused())?;
-    let rect = ctx.read_response(id)?.rect;
-    drawn(ctx, |drawn| {
-        let mut all = drawn.agents.iter().rev();
-        // It can be cut off at the edge of what scrolls.
-        let it = all
-            .find(|(shown, _)| rect.expand(1.0).contains_rect(*shown) || shown.contains_rect(rect));
-        it.map(|(_, who)| who.clone())
-    })
+    match shown_around(ctx, focused_place(ctx)?.1)? {
+        (_, Recipient::Agent(who), _) => Some(who),
+        _ => None,
+    }
 }
 
 impl App {
@@ -155,11 +194,13 @@ impl App {
         let Some(at) = at.filter(|_| pressed || second) else {
             return;
         };
-        let Some(who) = agent_at(ctx, at) else { return };
         if second {
-            self.moving.menu = Some((who, at));
+            let chat = chat_at(ctx, at).map(|with| (with, true));
+            let found = chat.or_else(|| Some((Recipient::Agent(agent_at(ctx, at)?), false)));
+            self.moving.menu = found.map(|(with, in_chats)| Menu::at(with, at, in_chats));
             return;
         }
+        let Some(who) = agent_at(ctx, at) else { return };
         self.moving.held = Some(Held {
             who,
             from: at,
@@ -228,7 +269,8 @@ impl App {
         ctx.options_mut(|options| options.input_options.max_click_duration = CLICK);
         let Some(over) = held.over else {
             if held.is_touch && !held.has_moved {
-                self.moving.menu = Some((held.who, held.at));
+                let who = Recipient::Agent(held.who);
+                self.moving.menu = Some(Menu::at(who, held.at, false));
             }
             return;
         };
@@ -314,39 +356,27 @@ impl App {
         if self.moving.held.as_ref().is_some_and(|held| held.is_lifted) {
             dock::show(self, ctx);
         }
-        let Some((who, at)) = self.moving.menu.clone() else {
-            return;
-        };
-        let theirs = self.model.agent(&who);
-        let theirs = theirs.and_then(|(machine, _)| people::theirs(machine));
-        let blocked = theirs.as_deref().or(self.has_one_room());
-        let entry = |glyph, name, about, blocked| Entry {
-            glyph,
-            name,
-            about,
-            blocked,
-        };
-        let entries = [
-            entry(
-                icons::WRENCH,
-                "Open",
-                "What it did, and how it is set.",
-                None,
-            ),
-            entry(icons::CHAT_TEXT, "Write to it", "Its messages.", None),
-            entry(icons::STACK, MOVE, MOVE_ABOUT, blocked),
-        ];
-        let mut is_open = true;
-        let chosen = kit::actions_at(ctx, at, &mut is_open, &entries);
-        if chosen.is_some() || !is_open {
-            self.moving.menu = None;
+        if let Some(menu) = self.moving.menu.take() {
+            self.moving.menu = agent_acts::at_pointer(self, ctx, menu);
         }
-        match chosen {
-            Some(0) => self.open_agent(who),
-            Some(1) => self.write_to(Recipient::Agent(who)),
-            Some(_) => self.open_move(Some(who), None),
-            None => {}
-        }
+    }
+
+    /// Opens the menu of the agent or chat that has the focus, as a right click does.
+    pub(crate) fn open_marked_menu(&mut self, ctx: &Context) -> bool {
+        let Some((id, rect)) = focused_place(ctx) else {
+            return false;
+        };
+        let Some((shown, with, in_chats)) = shown_around(ctx, rect) else {
+            return false;
+        };
+        self.moving.menu = Some(Menu {
+            with,
+            at: shown.left_center() + eframe::egui::vec2(24.0, 0.0),
+            in_chats,
+            from: Some(id),
+            is_shown: false,
+        });
+        true
     }
 }
 

@@ -25,7 +25,7 @@ pub enum Activity {
     OpenSsh {
         machine: Label,
     },
-    /// A background task failed.
+    /// Something that nobody waited for: a fault, or a warning of a machine. See `ProblemKind`.
     Problem(Failure),
     /// The page with this name plays a sound, and says so with `SoundAsk::Played`. Only for
     /// clients that read 4.

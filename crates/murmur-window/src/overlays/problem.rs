@@ -25,15 +25,15 @@ impl Problem {
         let is_offline = matches!(self, Self::Offline);
         let known = match (self, &app.model.connection) {
             (Self::Offline, Connection::Offline(failure)) => {
-                Some(("Not connected".to_owned(), failure.clone()))
+                Some(("Not connected".to_owned(), failure.clone(), false))
             }
             (Self::Offline, _) => None,
             (Self::Shown, _) => {
                 let first = app.notices.problems.first();
-                first.map(|one| (one.title.clone(), one.failure.clone()))
+                first.map(|one| (one.title.clone(), one.failure.clone(), one.says_message))
             }
         };
-        let Some((title, failure)) = known else {
+        let Some((title, failure, is_told)) = known else {
             return Next::Close;
         };
         if super::title(ui, &title) {
@@ -42,7 +42,14 @@ impl Problem {
         let tallest = (ui.available_height() - 120.0).max(80.0);
         let area = eframe::egui::ScrollArea::vertical().max_height(tallest);
         area.show(ui, |ui| {
-            facts(ui, &failure);
+            match is_told {
+                // The title says what.
+                true => {
+                    lines(ui, &[("Why", &failure.why), ("Fix", &failure.fix)]);
+                    kit::faint(ui, format!("Code: {}", failure.code));
+                }
+                false => facts(ui, &failure),
+            }
             if is_offline {
                 kit::note(
                     ui,
@@ -88,11 +95,15 @@ pub fn facts(ui: &mut Ui, failure: &Failure) {
         ("Why", &failure.why),
         ("Fix", &failure.fix),
     ];
+    lines(ui, &all);
+}
+
+fn lines(ui: &mut Ui, all: &[(&str, &String)]) {
     let color = Palette::of(ui).text;
-    for (name, detail) in all {
+    for (name, detail) in all.iter().filter(|(_, detail)| !detail.is_empty()) {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            kit::faint(ui, name);
+            kit::faint(ui, *name);
             let detail = RichText::new(text::clean(detail)).color(color);
             ui.add(Label::new(detail).wrap().selectable(true));
         });

@@ -113,7 +113,7 @@ impl WaitingAgents {
         Self(all.collect())
     }
 
-    fn has(&self, room: &str, who: &Address) -> bool {
+    pub fn has(&self, room: &str, who: &Address) -> bool {
         self.0
             .iter()
             .any(|(there, agent)| there == room && agent == who)

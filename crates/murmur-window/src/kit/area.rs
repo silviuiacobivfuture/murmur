@@ -93,3 +93,43 @@ pub fn rows(
     });
     output.inner
 }
+
+/// The same for rows that differ in height.
+pub fn uneven(
+    ui: &mut Ui,
+    id: &str,
+    heights: &[f32],
+    reveal: Option<usize>,
+    mut draw: impl FnMut(&mut Ui, usize),
+) {
+    let between = ui.spacing().item_spacing.y;
+    let mut end = 0.0;
+    let tops = heights.iter().map(|height| {
+        let top = end;
+        end += height + between;
+        top
+    });
+    let tops: Vec<f32> = tops.collect();
+    let area = ScrollArea::vertical().id_salt(id).auto_shrink(false);
+    area.show_viewport(ui, |ui, viewport| {
+        super::marks::follow(ui);
+        ui.set_height(end);
+        let width = (ui.available_width() - 6.0).max(0.0);
+        let place = |index: usize| {
+            let corner = ui.max_rect().min + Vec2::new(0.0, tops[index]);
+            Rect::from_min_size(corner, Vec2::new(width, heights[index]))
+        };
+        let before = |y: f32| tops.partition_point(|top| *top < y);
+        let first = before(viewport.min.y).saturating_sub(2);
+        let last = (before(viewport.max.y) + 1).min(heights.len());
+        if let Some(index) = reveal {
+            ui.scroll_to_rect(place(index), None);
+        }
+        if first < last {
+            let all = place(first).with_max_y(ui.max_rect().bottom());
+            ui.scope_builder(UiBuilder::new().max_rect(all), |ui| {
+                (first..last).for_each(|index| draw(ui, index));
+            });
+        }
+    });
+}

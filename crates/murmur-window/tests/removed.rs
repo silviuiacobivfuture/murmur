@@ -54,10 +54,12 @@ fn removed_agents_are_behind_one_line_and_cannot_be_written_to() {
     hides(&stage, &["the newest", "its machine left"]);
     stage.click(REMOVED);
     stage.settle();
-    shows(&stage, &["the newest", "its machine left"]);
+    // Small lines, without what was said last.
+    shows(&stage, &["old, old@desk", "build, build@build-box"]);
+    hides(&stage, &["the newest", "its machine left"]);
     stage.click("old, old@desk");
     stage.settle();
-    shows(&stage, &["This agent is not in the room any more"]);
+    shows(&stage, &["the newest", "old was removed from this room"]);
     stage.write("hello?");
     stage.key(Key::Enter);
     let is_sent = |request: &Request| matches!(request, Request::Send { .. });

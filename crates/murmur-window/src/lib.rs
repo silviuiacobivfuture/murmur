@@ -17,6 +17,7 @@ mod format;
 pub mod gallery;
 mod given;
 mod going;
+mod gone;
 mod herdr;
 mod history;
 mod i3;

@@ -1,6 +1,8 @@
 //! The one line above every view: what is wrong or waits, the most urgent first,
 //! and how much there is in all. Everything about it is where the line leads.
 
+mod problem_line;
+
 use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_proto::{Ask, Event, InboxItem, Waiting};
 
@@ -22,7 +24,6 @@ use crate::{
 
 enum Leads {
     Offline,
-    Problem,
     Waiting(inbox::Key),
     Machines,
 }
@@ -50,10 +51,6 @@ fn things(app: &App) -> Vec<Thing> {
         let seen = text::when(app.model.seen, text::now());
         let text = format!("Not connected. You see how it was {seen}");
         add(icons::PLUGS, Tone::Bad, text, Leads::Offline);
-    }
-    for problem in &app.notices.problems {
-        let title = problem.title.clone();
-        add(icons::WARNING_CIRCLE, Tone::Bad, title, Leads::Problem);
     }
     // The Inbox has the cards. The panes of herdr show what its agents wait for.
     if app.view != View::Home || app.herdr.is_open {
@@ -86,10 +83,23 @@ fn things(app: &App) -> Vec<Thing> {
 /// Shows nothing if all is well.
 pub fn show(app: &mut App, ui: &mut Ui) {
     let all = things(app);
+    let problems = app.notices.problems.len();
+    let is_offline = matches!(all.first(), Some(first) if matches!(first.leads, Leads::Offline));
+    let count = all.len() + problems;
+    // Without the daemon nothing else can be right.
+    match problems > 0 && !is_offline {
+        true => problem_line::fault(app, ui, count),
+        false => most_urgent(app, ui, &all, count),
+    }
+    // They can last for days, so they are beside what waits and hide nothing.
+    problem_line::warnings(app, ui);
+}
+
+fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], count: usize) {
     let Some(first) = all.first() else {
         return;
     };
-    let count = (all.len() > 1).then(|| app.inbox.at_least(all.len()));
+    let count = (count > 1).then(|| app.inbox.at_least(count));
     let label = match first.leads {
         Leads::Offline => "Why",
         _ => "Look at it",
@@ -126,7 +136,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     match &first.leads {
         Leads::Offline => app.overlay = Some(Overlay::Problem(Problem::Offline)),
-        Leads::Problem => app.overlay = Some(Overlay::Problem(Problem::Shown)),
         // There is no Inbox there.
         Leads::Waiting((_, Some(id))) if app.herdr.is_open => {
             app.overlay = Some(Overlay::Takeover(*id));

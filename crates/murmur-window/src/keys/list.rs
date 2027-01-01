@@ -177,6 +177,13 @@ const FIRST: &[Binding] = &[
     key(Here, "m", "More for it", is_talking, acts::more),
     key(
         Here,
+        "menu shift+f10",
+        "The menu of the marked agent or chat",
+        always,
+        |app, ctx| app.open_marked_menu(ctx),
+    ),
+    key(
+        Here,
         "m",
         "Move the marked task",
         moves::is_marked,

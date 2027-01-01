@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use murmur_core::MachineId;
 use murmur_proto::{
     Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, Mark, Moving, NewsKind,
-    SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
+    ProblemKind, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
 use super::floor::At;
@@ -170,12 +170,7 @@ pub(super) fn of_activity(activity: &Activity) -> Option<SoundCall> {
             call(kind, key, false)
         }
         // The facts of the machine have it.
-        Activity::Problem(failure)
-            if matches!(
-                failure.code.as_str(),
-                "machine.disk_full" | "machine.memory_short" | "machine.too_hot"
-            ) =>
-        {
+        Activity::Problem(failure) if ProblemKind::of(&failure.code) == ProblemKind::Warning => {
             None
         }
         Activity::Problem(failure) => {
