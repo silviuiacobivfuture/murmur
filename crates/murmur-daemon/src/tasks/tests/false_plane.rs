@@ -186,7 +186,13 @@ fn round(
     let seen = hubs[0].with(|active| Ok::<_, DaemonError>(seen(&active.engine)))?;
     let problem = fails.lock().unwrap().clone();
     let list = (tasks.clone(), seen, problem);
-    if last.as_ref() == Some(&list) {
+    // A machine that just started again can be without the list, since only a real Plane
+    // has it stored there.
+    let is_there = |hub: &Arc<Hub>| {
+        let plane = hub.with(|active| Ok::<_, DaemonError>(active.engine.plane().is_some()));
+        plane.unwrap_or(true)
+    };
+    if last.as_ref() == Some(&list) && hubs.iter().all(is_there) {
         return Ok(());
     }
     for hub in hubs {
