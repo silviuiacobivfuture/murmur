@@ -92,3 +92,63 @@ async fn a_program_sets_no_default_pin_for_later_rooms() {
     log_in(&mut human, PASSWORD, false).await.unwrap();
     human.request(&set).await.unwrap();
 }
+
+/// Whoever can restart murmur, or crash it, gets no more guesses. And the Human hears of
+/// them on each of their machines.
+#[tokio::test(flavor = "multi_thread")]
+async fn wrong_passwords_at_the_door_count_after_a_restart_and_are_told() {
+    let addresses = Addresses::default();
+    let mut a = Machine::start(&addresses).await;
+    a.create("alpha").await;
+    // Each start has another port.
+    let newest = || *addresses.lock().unwrap().last().unwrap();
+    let door = std::cell::Cell::new(newest());
+    let guess = |machine: &str, password: &str| {
+        Request::Login(LoginAsk::Join {
+            through: door.get(),
+            machine: machine.parse().unwrap(),
+            password: secret(password),
+            current: None,
+        })
+    };
+    // Typing errors block nobody, and the right one ends the pause but not the count.
+    let (b, c) = (
+        Machine::start(&addresses).await,
+        Machine::start(&addresses).await,
+    );
+    for (machine, name) in [(&b, "beta"), (&c, "gamma")] {
+        for _ in 0..3 {
+            assert_eq!(
+                machine.code(guess(name, "a wrong one")).await,
+                "pair.rejected"
+            );
+        }
+        machine.ask(guess(name, PASSWORD)).await.unwrap();
+    }
+    assert_eq!(a.status().await.login.unwrap().guessed, None);
+    let thief = Machine::start(&addresses).await;
+    for _ in 0..4 {
+        let code = thief.code(guess("delta", "a wrong one")).await;
+        assert_eq!(code, "pair.rejected");
+    }
+    let code = thief.code(guess("delta", PASSWORD)).await;
+    assert_eq!(code, "pair.throttled");
+    let is_told = |status: &Status| {
+        let guessed = status.login.as_ref().and_then(|info| info.guessed.as_ref());
+        guessed.is_some_and(|one| one.machine.as_str() == "alpha" && one.from.is_loopback())
+    };
+    for machine in [&a, &b, &c] {
+        machine.until("the guesses are told", is_told).await;
+    }
+
+    a.stop().await;
+    a.resume().await;
+    door.set(newest());
+    a.until("still told", is_told).await;
+    // The pause is only two seconds, which a busy computer can need to restart. A forgotten
+    // count would allow three more guesses.
+    if thief.code(guess("delta", "a wrong one")).await != "pair.throttled" {
+        let code = thief.code(guess("delta", PASSWORD)).await;
+        assert_eq!(code, "pair.throttled");
+    }
+}

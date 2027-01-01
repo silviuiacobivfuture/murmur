@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | readme | router | tasks | texts | twins | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | own | readme | router | tasks | texts | twins | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -25,6 +25,8 @@ mod machines;
 mod managing;
 #[path = "shots/map.rs"]
 mod map;
+#[path = "shots/own.rs"]
+mod own;
 #[path = "shots/readme.rs"]
 mod readme;
 #[path = "shots/router.rs"]
@@ -51,14 +53,14 @@ use support::{State, data, people, stage::Stage};
 const LARGE: (f32, f32) = (1120.0, 740.0);
 const SMALL: (f32, f32) = (460.0, 620.0);
 
-/// In the order of the names of the pictures.
-const VIEWS: [&str; 6] = [
-    "Agents",
-    "Messages",
-    "Clipboard",
-    "Transfers",
-    "Home",
-    "Settings",
+/// The names of the pictures, and what is in them.
+const VIEWS: [(&str, &str); 6] = [
+    ("overview", "Agents"),
+    ("conversations", "Messages"),
+    ("clipboard", "Clipboard"),
+    ("transfers", "Transfers"),
+    ("approvals", "Home"),
+    ("settings", "Settings"),
 ];
 
 struct Shots(PathBuf);
@@ -96,6 +98,7 @@ fn main() {
         Some("machines") => return machines::all(&shots),
         Some("managing") => return managing::all(&shots),
         Some("map") => return map::all(&shots),
+        Some("own") => return own::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
         Some("tasks") => return tasks::all(&shots),
@@ -210,15 +213,7 @@ fn nets(shots: &Shots) {
 
 fn views(shots: &Shots) {
     let mut stage = open(Some(data::busy()), LARGE);
-    let names = [
-        "overview",
-        "conversations",
-        "clipboard",
-        "transfers",
-        "approvals",
-        "settings",
-    ];
-    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+    for (index, (name, key)) in VIEWS.into_iter().enumerate() {
         stage.view(key);
         shots.save(&mut stage, &format!("{:02}-{name}", index + 1));
     }
@@ -348,15 +343,7 @@ fn states(shots: &Shots) {
 
 fn small(shots: &Shots) {
     let mut stage = open(Some(data::busy()), SMALL);
-    let names = [
-        "overview",
-        "conversations",
-        "clipboard",
-        "transfers",
-        "approvals",
-        "settings",
-    ];
-    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+    for (index, (name, key)) in VIEWS.into_iter().enumerate() {
         stage.view(key);
         shots.save(&mut stage, &format!("{}-small-{name}", 50 + index));
     }

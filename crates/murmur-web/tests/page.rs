@@ -229,3 +229,8 @@ fn tasks_and_plane_offer_what_is_possible_and_keep_no_key() {
     }
     run_with("tests/tasks.mjs", &[("TASK_RULES", rules)]);
 }
+
+#[test]
+fn the_password_and_the_machines_of_the_human_are_in_the_settings() {
+    run("tests/own.mjs");
+}

@@ -6,6 +6,10 @@
 //! terminal, even if it was started in one. What this cannot tell from the Human is a
 //! program of the same user that types into another terminal, or that debugs it.
 //!
+//! What murmur opened itself, such as the window of a new agent, is below murmur. Who
+//! started murmur says nothing about that: it can have been a Claude. So the search ends
+//! there. Every Claude that runs in such a window is found before.
+//!
 //! On Windows a program can name any other one as its parent, and there are no sessions.
 //! So there no client is ever in a terminal, and each one shows a secret itself. The chain
 //! only serves to refuse those below a Claude.
@@ -77,7 +81,7 @@ impl Caller {
             Began::At(started) => started,
             Began::Asked(answer) => answer.join().ok().flatten(),
         };
-        match judge((self.pid, started), claudes, look) {
+        match judge((self.pid, started), claudes, std::process::id(), look) {
             Place::Terminal(_) if cfg!(windows) => Place::Nowhere,
             place => place,
         }
@@ -87,6 +91,7 @@ impl Caller {
 fn judge(
     (pid, started): (u32, Option<String>),
     claudes: &[u32],
+    murmur: u32,
     look: impl Fn(u32) -> Option<Process>,
 ) -> Place {
     // Without a time, nobody can say if it is still the same one.
@@ -96,14 +101,14 @@ fn judge(
     };
     let (mut at, mut one, mut terminal) = (pid, client.clone(), None);
     for _ in 0..MAX_PARENTS {
-        if claudes.contains(&at) || is_claude(&one) {
+        if claudes.contains(&at) || (at != murmur && is_claude(&one)) {
             return Place::Agent;
         }
         if at == client.leader {
             terminal = Some(format!("{at} {}", one.started));
         }
-        // The first process of all, or of a container.
-        if one.parent <= 1 {
+        // This one, or the first process of all or of a container.
+        if at == murmur || one.parent <= 1 {
             return terminal.map_or(Place::Nowhere, Place::Terminal);
         }
         at = one.parent;
@@ -231,154 +236,4 @@ fn look(pid: u32) -> Option<Process> {
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use std::collections::HashMap;
-
-    use super::*;
-
-    /// Number, parent, first of the session, program and first argument.
-    type Row = (u32, u32, u32, &'static str, &'static str);
-
-    /// A terminal, its shell, and murmur in it.
-    const PLAIN: [Row; 4] = [
-        (10, 1, 10, "systemd", "--user"),
-        (20, 10, 20, "/usr/bin/kitty", ""),
-        (30, 20, 30, "-zsh", ""),
-        (40, 30, 30, "murmur", "status"),
-    ];
-
-    fn place(rows: &[Row], pid: u32) -> Place {
-        let all: HashMap<_, _> = rows
-            .iter()
-            .map(|&(pid, parent, leader, program, first)| {
-                let process = Process {
-                    parent,
-                    leader,
-                    started: format!("at {pid}"),
-                    names: vec![program.into(), first.into()],
-                    has_claudes_mark: false,
-                };
-                (pid, process)
-            })
-            .collect();
-        let started = Some(format!("at {pid}"));
-        judge((pid, started), &[77], |pid| all.get(&pid).cloned())
-    }
-
-    fn with(more: &[Row]) -> Vec<Row> {
-        [&PLAIN[..], more].concat()
-    }
-
-    #[test]
-    fn a_command_is_in_the_terminal_of_its_shell() {
-        let shell = Place::Terminal("30 at 30".into());
-        assert_eq!(place(&PLAIN, 40), shell);
-        // Also through a script, and with a name that only looks like it.
-        let script = with(&[
-            (50, 30, 30, "sh", "deploy.sh"),
-            (51, 50, 30, "murmur", "claude"),
-        ]);
-        assert_eq!(place(&script, 51), shell);
-        let editor = with(&[(50, 30, 30, "vim", "claude"), (51, 50, 30, "murmur", "")]);
-        assert_eq!(place(&editor, 51), shell);
-    }
-
-    #[test]
-    fn whatever_is_below_a_claude_is_an_agent() {
-        for claude in [
-            (60, 30, 30, "claude", ""),
-            (60, 30, 30, "/home/ann/.local/bin/claude", ""),
-            (
-                60,
-                30,
-                30,
-                "/home/ann/.local/share/claude/versions/2.1.0",
-                "",
-            ),
-            (60, 30, 30, "node", "/usr/bin/claude"),
-            (60, 30, 30, "node", "/lib/@anthropic-ai/claude-code/cli.js"),
-            (60, 30, 30, r"C:\Tools\claude.exe", ""),
-        ] {
-            let below = with(&[claude, (61, 60, 30, "bash", ""), (62, 61, 30, "murmur", "")]);
-            assert_eq!(place(&below, 62), Place::Agent, "{claude:?}");
-        }
-        // One that calls itself something else, but whose hook told its number.
-        let named = with(&[(77, 30, 30, "helper", ""), (78, 77, 30, "murmur", "")]);
-        assert_eq!(place(&named, 78), Place::Agent);
-        // In a session or a terminal of its own.
-        let own = with(&[
-            (60, 30, 30, "claude", ""),
-            (61, 60, 61, "script", ""),
-            (62, 61, 62, "bash", ""),
-            (63, 62, 62, "murmur", ""),
-        ]);
-        assert_eq!(place(&own, 63), Place::Agent);
-    }
-
-    #[test]
-    fn one_that_was_left_behind_is_in_no_terminal() {
-        // Its parent ended, so the system gave it another one.
-        let left = with(&[(62, 10, 30, "murmur", "")]);
-        assert_eq!(place(&left, 62), Place::Nowhere);
-        let left = with(&[(62, 1, 30, "murmur", "")]);
-        assert_eq!(place(&left, 62), Place::Nowhere);
-        // A parent that cannot be read, and one that ended just now.
-        let unknown = with(&[(62, 61, 62, "murmur", "")]);
-        assert_eq!(place(&unknown, 62), Place::Nowhere);
-        assert_eq!(place(&PLAIN, 99), Place::Nowhere);
-        // It has a session of its own, which is not the one of the Human.
-        let detached = with(&[(61, 10, 61, "bash", ""), (62, 61, 61, "murmur", "")]);
-        assert_eq!(place(&detached, 62), Place::Terminal("61 at 61".into()));
-        // A circle has no end.
-        let circle = [(5, 6, 5, "a", ""), (6, 5, 5, "b", "")];
-        assert_eq!(place(&circle, 5), Place::Nowhere);
-    }
-
-    #[test]
-    fn a_later_process_with_the_same_number_has_not_its_place() {
-        // In the terminal of the Human, and it began when the client did, or later.
-        let look = |pid| {
-            Some(Process {
-                parent: 1,
-                leader: pid,
-                started: "at 8".into(),
-                ..Process::default()
-            })
-        };
-        let place = |started: Option<&str>| judge((30, started.map(str::to_owned)), &[], look);
-        assert_eq!(place(Some("at 8")), Place::Terminal("30 at 8".into()));
-        assert_eq!(place(Some("at 7")), Place::Nowhere);
-        // The system did not say when the client began.
-        assert_eq!(place(None), Place::Nowhere);
-    }
-
-    /// With the list of processes of the system that this runs on.
-    #[test]
-    fn what_a_claude_started_is_an_agent() {
-        // Waits for what it is told.
-        let mut child = std::process::Command::new(match cfg!(windows) {
-            true => "more.com",
-            false => "cat",
-        });
-        let pipe = std::process::Stdio::piped;
-        let mut child = child.stdin(pipe()).stdout(pipe()).spawn().unwrap();
-        let place = Caller::new(child.id()).place(&[std::process::id()]);
-        child.kill().unwrap();
-        child.wait().unwrap();
-        assert_eq!(place, Place::Agent);
-    }
-
-    #[test]
-    fn a_client_that_ended_has_no_place() {
-        let mut child = std::process::Command::new(match cfg!(windows) {
-            true => "hostname",
-            false => "true",
-        });
-        let mut child = child.stdout(std::process::Stdio::null()).spawn().unwrap();
-        let caller = Caller::new(child.id());
-        child.wait().unwrap();
-        assert_eq!(caller.place(&[]), Place::Nowhere);
-    }
-}
+mod tests;

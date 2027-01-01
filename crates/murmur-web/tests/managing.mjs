@@ -111,11 +111,11 @@ show({ pin_set: false, rooms: status.rooms.map((room) => ({ ...room, pin_set: fa
 view = draw('currentView()');
 assert.equal(buttonIn(view, 'New room').attributes['aria-disabled'], 'true');
 has(view, 'Only on desk itself, as long as home has no PIN');
-// The page of the room says it too, without a press, and the PIN can be set there.
+// The PIN can be set on the page of the room.
 run('openRoom()');
 view = draw('currentView()');
-has(view, 'No PIN', 'Without a PIN, an agent that runs commands', 'Only on desk itself, as long as home has no PIN');
-assert.equal(buttonIn(view, 'Change the password').attributes['aria-disabled'], 'true');
+has(view, 'No PIN', 'Without a PIN, an agent that runs commands');
+hasNot(view, 'Change the password');
 assert.equal(buttonIn(view, 'Set a PIN').attributes['aria-disabled'], undefined);
 run("openView('Rooms')");
 run('state.isHere = true');
@@ -300,7 +300,7 @@ has(view, 'Overview', 'Set, unlocked now', 'Change or remove the PIN', 'What is 
 hasNot(view, 'Leave this room', 'Defaults for new rooms', 'If you forget the PIN');
 press(view, 'What is this?');
 view = draw('currentView()');
-has(view, 'If you forget the PIN, set a new one with the password.', 'A room is ready if it has a lead');
+has(view, 'If you forget the PIN, set a new one with your murmur password.', 'A room is ready if it has a lead');
 press(view, 'Change or remove the PIN');
 assert.deepEqual(plain(run('state.menu.options')).map(([, name]) => name), ['Change the PIN', 'Remove the PIN', 'Forgot the PIN']);
 // A forgotten PIN is replaced with the password of the room.

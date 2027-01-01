@@ -26,6 +26,7 @@ mod new_agent_asks;
 mod new_agent_folders;
 mod new_agent_form;
 mod new_agent_goes;
+pub mod own;
 pub mod pair;
 pub mod permit;
 pub mod picture;
@@ -84,6 +85,7 @@ pub enum Overlay {
     Picture(Attachment),
     Pin(pin::PinPrompt),
     LogIn(login::LogIn),
+    Own(Box<own::OwnSheet>),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     Invite(invite::Invite),
@@ -125,6 +127,7 @@ impl Overlay {
             self,
             Self::Pin(_)
                 | Self::LogIn(_)
+                | Self::Own(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Net(_)
@@ -301,6 +304,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Picture(file) => picture::show(app, ui, file),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::LogIn(login) => login.show(app, ui),
+        Overlay::Own(sheet) => sheet.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),

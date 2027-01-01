@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Label, Recipient};
 use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status};
 
-use super::{guide, home, home_rows, starts, tasks};
+use super::{guide, home, home_rows, own, starts, tasks};
 use crate::{
     app::{App, View},
     board::Group,
@@ -24,6 +24,8 @@ enum To {
     Machine(Label),
     Agents,
     Room,
+    /// The password and the machines of the Human.
+    Password,
     Agent(Address),
     /// Seen, and not shown any more.
     Seen(EntryId),
@@ -39,6 +41,16 @@ struct Line {
 fn lines(status: &Status, has_guide: bool) -> Vec<Line> {
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
+    lines.extend(
+        own::problems(status)
+            .into_iter()
+            .map(|(title, about)| Line {
+                glyph: icons::LOCK,
+                title,
+                about,
+                to: To::Password,
+            }),
+    );
     // The answer is given there.
     for (by, machine) in starts::wishes(&status.machines) {
         lines.push(Line {
@@ -180,6 +192,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 To::Agent(who) => app.open(Recipient::Agent(who.clone())),
                 To::Seen(id) => app.see_ended(*id),
                 To::Agents => app.go(View::Agents),
+                To::Password => app.open_password(ui.ctx()),
                 To::Room => app.open_section(ui.ctx(), "state"),
             }
         }

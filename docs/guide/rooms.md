@@ -21,8 +21,8 @@ or leads to it:
   After you create or join a room, Home shows the list "Set up your room" with all steps.
 - **Lead, Agents, Machines.** Here you choose the lead and add agents.
 - **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
-  the PIN", and type your murmur password.
-- **Password.** Here you change your murmur password, for all rooms and machines.
+  the PIN", and type your murmur password. The password itself is in Settings, "Password and
+  machines", because it is for all rooms.
 - **Approvals.** What passes between your agents without you. See `murmur docs work`.
 - **Tasks, Network.** They lead to their parts of the page.
 - **What is this?** It says what the lines mean, and what the password and the PIN are for.

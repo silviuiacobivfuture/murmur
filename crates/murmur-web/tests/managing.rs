@@ -59,6 +59,20 @@ fn managing() -> Vec<(&'static str, Value)> {
             "asks/defaults",
             json!({"ask": "pin", "new": "7777", "current": null}),
         ),
+        ("asks/login", json!({"ask": "forgot", "new": HOUSE})),
+        (
+            "asks/login",
+            json!({"ask": "remove", "machine": "laptop", "password": HOUSE}),
+        ),
+        (
+            "asks/login",
+            json!({"ask": "enter", "rooms": [vec![2; 16]], "password": HOUSE}),
+        ),
+        (
+            "asks/login",
+            json!({"ask": "join", "through": "100.64.0.7:47800", "machine": "station",
+                "password": HOUSE, "current": null}),
+        ),
     ]
 }
 

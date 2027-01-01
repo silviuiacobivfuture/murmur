@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use murmur_client::Client;
+use murmur_client::{Client, place::Place};
 use murmur_proto::*;
 
 use crate::common::{claude::*, *};
@@ -156,6 +156,15 @@ async fn a_window_opens_there_and_its_claude_joins_as_the_human_asked() {
     .await;
     assert_eq!(opened.hint.unwrap().code, "start.locked");
 
+    // The number is in the status, which an agent reads too. It gets nothing, and the
+    // window still gets all.
+    let human = b.place.lock().unwrap().clone();
+    *b.place.lock().unwrap() = Place::Agent;
+    let refused = b
+        .code(Request::Start(StartAsk::Take { id: id.clone() }))
+        .await;
+    assert_eq!(refused, "login.agent");
+    *b.place.lock().unwrap() = human;
     let run = take(&b, &id).await;
     assert!(run.own && !run.key.0.is_empty());
     let line = run.arguments.join(" ");

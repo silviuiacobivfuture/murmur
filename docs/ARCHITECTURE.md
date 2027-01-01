@@ -121,6 +121,15 @@ else that of the oldest one. A verifier that a program could have set keeps its 
 it logs in, and does not do what needs the password each time. Rooms keep their verifiers until the
 password changes, so 0.6 joins them, and going back loses no room and no message.
 
+**Wrong ones** from the network count at each hub, for each address and for all further strangers
+together (`door.rs`). They are stored in the group or room before the answer, so neither a crash nor
+a restart gives new ones. An attempt that has to wait writes nothing. After 10 in a day, `Guessed`
+goes to all machines of the group (`OwnFacts`), and `LoginInfo` shows the newest. An address says only
+where the last one came from.
+
+**The screens** are `murmur-window/src/own.rs` with `overlays/own/` and `views/own.rs`, and
+`page/own/` on the page (`/own.js`, which loads when Settings are opened).
+
 **Logging in** counts for a place, which the daemon asks the system for and never the client
 (`murmur_client::place`):
 
@@ -589,6 +598,11 @@ new lead, an agent that comes back, and a window for one in the background go th
 - `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
   One that stops keeps its step and has a `failure`. A `hint` tells what the Human can do
   meanwhile, such as trust the folder. Screens need nothing else.
+- `Take` gives the key to whoever knows the ID, and the status has the ID. So the daemon refuses it at
+  the place of an agent (`login/mod.rs`). A window of murmur is no such place, also if a Claude
+  started the daemon: the search for a Claude among the parents ends at the daemon itself, and
+  `background.rs` takes the marks of that Claude from the environment of `murmur desktop`. A program
+  that hides from the search is not refused, see "What is only believed".
 - Four can start at a time. A window has 30 seconds to run murmur, and Claude in it 10 minutes
   to join, since the Human may have to log in there. In the background it has 90 seconds.
 - `murmur desktop` has the display and registers with `StartAsk::Desktop`. Without it, or without
@@ -1300,10 +1314,10 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`). The
-  messages, the clipboard and the transfers are in `/chat.js`. The settings of the web page,
-  the pairing code and the sheets for an invitation are in `/sheets.js`. `/first.js` is not
-  counted: it only says why the page did not start.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
+  `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
+  the web page, the pairing code and the sheets for an invitation are in `/sheets.js`.
+  `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.

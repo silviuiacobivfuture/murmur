@@ -38,12 +38,11 @@ room | Tasks that others write
 room | Open in Plane
 room | In rooms: 
 room | Main machine
-room | Password
 room | No PIN
 room | Set a PIN
 room | Without a PIN, an agent that runs commands could allow its own messages or write as you.
-room | Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.
-room | The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.
+room | The PIN is only for this room. Your murmur password is another thing: it is one for all your rooms and machines, and it is in Settings.
+room | The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with your murmur password.
 room | On any network
 room | Show the people and machines
 room | Show the tasks and projects
@@ -127,3 +126,22 @@ talk | Search in this conversation
 talk | Works: Bash: cargo test routes
 stopped | Stopped: limit reached
 stopped | write to it to go on
+home | A new password was chosen on laptop
+home | Somebody tries passwords on laptop
+home | tablet has another password
+settings | Password and machines
+settings | One password for all your rooms and machines. A room can have a PIN besides.
+settings | Change the password
+settings | A new password was chosen on laptop
+settings | Somebody tries passwords on laptop
+settings | Stop it
+settings | Your password changed on another machine
+settings | Enter it
+settings | tablet has another password
+settings | Take its password
+settings | Your machines
+settings | This machine
+settings | Remove laptop everywhere
+settings | Choose the rooms of 
+settings | Find my other machines
+settings | To add a machine, install murmur there and run `murmur setup`. It asks for your password.

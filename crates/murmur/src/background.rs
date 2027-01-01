@@ -97,6 +97,10 @@ async fn keep_companion() {
         let Ok(mut process) = start_again("desktop") else {
             return;
         };
+        let all = std::env::vars_os().filter_map(|(name, _)| name.into_string().ok());
+        for name in of_claude(all.collect()) {
+            process.env_remove(name);
+        }
         process.envs(desktop);
         let ended = tokio::process::Command::from(process)
             .kill_on_drop(true)
@@ -105,6 +109,18 @@ async fn keep_companion() {
         let busy = ended.is_ok_and(|status| status.code() == Some(companion::ALREADY.into()));
         tokio::time::sleep(if busy { RECHECK } else { RESTART }).await;
     }
+}
+
+/// The variables that tell of the Claude in which murmur was started. A window that the
+/// desktop part opens would else be taken for a part of that Claude. Outside one, they are
+/// settings of the Human, which stay.
+fn of_claude(mut names: Vec<String>) -> Vec<String> {
+    let is_inside = names.iter().any(|name| name == "CLAUDECODE");
+    let own = ["CLAUDECODE", "CLAUDE_PID", "CLAUDE_PROJECT_DIR"];
+    names.retain(|name| {
+        is_inside && (own.contains(&name.as_str()) || name.starts_with("CLAUDE_CODE_"))
+    });
+    names
 }
 
 /// Whether systemd started this. It then may have done so before the desktop.
@@ -169,6 +185,23 @@ pub fn become_shell(arguments: &[String]) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_desktop_part_does_not_look_like_a_part_of_a_claude() {
+        let of = |names: &[&str]| {
+            let names = names.iter().map(|name| (*name).to_owned());
+            super::of_claude(names.collect())
+        };
+        let own = ["PATH", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_MAX_OUTPUT_TOKENS"];
+        assert!(of(&own).is_empty());
+        let inside = [&own[..], &["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"]].concat();
+        let gone = [
+            "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+            "CLAUDECODE",
+            "CLAUDE_CODE_SESSION_ID",
+        ];
+        assert_eq!(of(&inside), gone);
+    }
+
     #[test]
     fn the_desktop_is_found_in_what_systemd_knows() {
         let text = "HOME=/home/ann\nWAYLAND_DISPLAY=wayland-0\nDISPLAY=\n\

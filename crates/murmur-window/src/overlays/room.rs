@@ -311,7 +311,7 @@ impl RoomEdit {
             .show(ui, &mut self.address);
         }
         if self.what == What::Password && has_password(app) {
-            let help = "If you forgot it, run `murmur password forgot` in a terminal.";
+            let help = "If you forgot it, choose \"Forgot the password\" in Settings.";
             let field = Checked::new(("room edit", "current"), "Password until now")
                 .help(Some(help))
                 .secret()

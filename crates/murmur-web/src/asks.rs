@@ -5,8 +5,9 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, PlaneAsk,
-    Reply, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
+    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -29,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 14] = [
+pub(crate) const GROUPS: [&str; 15] = [
     "room",
     "change",
     "task",
@@ -44,6 +45,7 @@ pub(crate) const GROUPS: [&str; 14] = [
     "ssh",
     "subagents",
     "find",
+    "login",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -65,6 +67,8 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         )
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
+        // The page is no place where the Human logs in or out: they paired it.
+        | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
             return Err(WebError::NotOffered);
         }
@@ -104,6 +108,7 @@ pub(crate) async fn handle(
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
         "find" => read::<FindAsk>(body, Request::Find),
+        "login" => read::<LoginAsk>(body, Request::Login),
         _ => Err(WebError::NotOffered),
     }?;
     if request.rule().manages || opens(&request) {
@@ -119,6 +124,12 @@ pub(crate) async fn handle(
         Request::Ssh(SshAsk::Terminal { act, .. }) if !act.needs_pin() => {
             daemon.ask_within(&request, AFAR).await?
         }
+        // The password was typed for this alone, so nothing else may follow it. What needs none
+        // looks for other machines, which takes long.
+        Request::Login(LoginAsk::In { .. } | LoginAsk::Find | LoginAsk::Rooms) => {
+            daemon.ask_within(&request, AFAR).await?
+        }
+        Request::Login(_) => owners.ask_within(daemon, &request, AFAR).await?,
         // The other machine may need time, for example to test its hotkeys.
         Request::Control(_) | Request::Start(_) | Request::Ssh(_) | Request::Subagents(_) => {
             owners.ask_within(daemon, &request, AFAR).await?
@@ -153,6 +164,7 @@ pub(crate) async fn handle(
         | Reply::Control(_)
         | Reply::Start(_)
         | Reply::Ssh(_)
+        | Reply::Login(_)
         | Reply::Router { .. }
         | Reply::Terminal(_)
         | Reply::Found(_)

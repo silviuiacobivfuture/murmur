@@ -16,6 +16,7 @@ use murmur_proto::{ContextAsk, LoginAsk, Reply, Request, RouteAsk, Secret, SshAs
 use tokio::{sync::Mutex, time::sleep};
 
 use crate::{
+    own,
     target::{Target, on},
     text,
     work_link::WorkLink,
@@ -103,6 +104,14 @@ impl Control {
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
             Request::Machine(_) | Request::Control(_) | Request::Ssh(SshAsk::Look { .. }) => {
                 (self.machines.ask(request).await, None)
+            }
+            Request::Login(LoginAsk::Out { .. }) => {
+                let result = self.target.send(request).await;
+                let has_ended = own::ends_login(request, &result);
+                if has_ended {
+                    *self.client.lock().await = None;
+                }
+                (result, has_ended.then_some(false))
             }
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
