@@ -113,10 +113,10 @@ has(sheet(), 'Comes in by itself', 'Done');
 // A forgotten one: both fields must be the same, and anybody can stop it.
 show({ forgotten: [{ machine: 'laptop', counts_at: 1900000000000 }], is_behind: true, guessed: { machine: 'laptop', from: '192.0.2.7', at: 1899913600000 } });
 has(settings(), 'Somebody tries passwords on laptop', 'The last wrong one came from 192.0.2.7');
-has(run("h('div', null, needsLook())"), 'Somebody tries passwords on laptop', 'A new password was chosen on laptop', 'Your password changed while this machine was off');
+has(run("h('div', null, needsLook())"), 'Somebody tries passwords on laptop', 'A new password was chosen on laptop', 'Your password changed on another machine');
 await press(settings(), 'Stop it: A new password was chosen on laptop');
 assert.deepEqual(last(), { ask: 'stop' });
-await press(settings(), 'Enter it: Your password changed while this machine was off');
+await press(settings(), 'Enter it: Your password changed on another machine');
 write({ password: RIGHT });
 await press(sheet(), 'Continue');
 assert.deepEqual(last(), { ask: 'in', password: RIGHT });

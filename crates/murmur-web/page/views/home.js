@@ -169,7 +169,7 @@ function passwordProblems() {
   const { forgotten = [], is_behind: isBehind, others = [], guessed } = state.status.login || {};
   return [
     ...forgotten.map(({ machine, counts_at: at }) => [`A new password was chosen on ${machine}`, `It counts from ${exact(at)}. If that was not you, stop it.`]),
-    ...(isBehind ? [['Your password changed while this machine was off', 'Enter the one from before the change here.']] : []),
+    ...(isBehind ? [['Your password changed on another machine', 'Enter the one from before the change here.']] : []),
     ...others.map((machine) => [`${machine} has another password`, 'Your machines should have one together.']),
     ...(guessed ? [[`Somebody tries passwords on ${guessed.machine}`, `The last wrong one came from ${guessed.from} at ${exact(guessed.at)}.`]] : []),
   ].map((texts) => ['LOCK', ...texts, openPassword]);

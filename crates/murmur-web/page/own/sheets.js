@@ -90,7 +90,7 @@ function sheetView(sheet) {
   };
   const about = {
     remove: () => [note(`${machine} leaves every room, and is not one of your machines any more. It keeps what it already received.`), secretField(sheet, 'password', 'Murmur password')],
-    in: () => [note('Your password changed while this machine was off. Enter the one from before the change, and this machine takes the new one.'), secretField(sheet, 'password', 'Murmur password from before')],
+    in: () => [note('Your password changed on another machine. Enter the one from before the change, and this machine takes the new one.'), secretField(sheet, 'password', 'Murmur password from before')],
     forgot: () => forgotFields(sheet),
     find: () => findFields(sheet),
     rooms: () => roomFields(sheet),

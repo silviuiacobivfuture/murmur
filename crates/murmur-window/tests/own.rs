@@ -156,7 +156,7 @@ fn what_is_wrong_with_the_password_is_on_home() {
         &stage,
         &[
             "A new password was chosen on laptop",
-            "Your password changed while this machine was off",
+            "Your password changed on another machine",
         ],
     );
     stage.click_on("tablet has another password");

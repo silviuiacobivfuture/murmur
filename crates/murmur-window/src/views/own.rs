@@ -132,7 +132,7 @@ pub fn problems(status: &Status) -> Vec<(String, String)> {
     }
     if info.is_behind {
         all.push((
-            "Your password changed while this machine was off".into(),
+            "Your password changed on another machine".into(),
             "Enter the one from before the change here.".into(),
         ));
     }
@@ -183,8 +183,8 @@ fn waits(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
     }
     let mut enters = false;
     if info.is_behind {
-        let title = "Your password changed while this machine was off";
-        let about = "This machine cannot know if that was you. Enter the password from before \
+        let title = "Your password changed on another machine";
+        let about = "This machine was off then, and cannot know if that was you. Enter the password from before \
                      the change here, and it takes the new one.";
         enters = one(ui, title.into(), about, "Enter it");
     }

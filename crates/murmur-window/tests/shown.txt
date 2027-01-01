@@ -132,7 +132,7 @@ settings | Change the password
 settings | A new password was chosen on laptop
 settings | Somebody tries passwords on laptop
 settings | Stop it
-settings | Your password changed while this machine was off
+settings | Your password changed on another machine
 settings | Enter it
 settings | tablet has another password
 settings | Take its password
