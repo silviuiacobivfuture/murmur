@@ -243,8 +243,9 @@ async fn fixing_asks_before_each_change() {
 
 /// What looks like a code in the sources and is none: file names, and what older
 /// machines call some codes.
-const NOT_CODES: [&str; 11] = [
+const NOT_CODES: [&str; 12] = [
     "claude.js",
+    "log.jsonl",
     "kern.bootsessionuuid",
     "murmur.invalid",
     "murmur.mobileconfig",

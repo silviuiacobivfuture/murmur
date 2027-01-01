@@ -88,4 +88,12 @@ pub const ENTRIES: &[Explanation] = &[
             "To switch this warning off, run `murmur machines warnings --heat off`.",
         ],
     ),
+    entry(
+        "log.missed",
+        "The disk was too slow, so murmur did not write some records into its log. Nothing else is missing: messages and files have their own place.",
+        &[
+            "There is nothing to do if this happens once.",
+            "If it happens often, look at the disk of this machine with `murmur machines`.",
+        ],
+    ),
 ];
