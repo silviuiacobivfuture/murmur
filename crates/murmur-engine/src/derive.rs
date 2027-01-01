@@ -26,6 +26,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     room_log::RoomLog,
+    share::Shares,
     templates::Templates,
     versions::inside,
 };
@@ -260,6 +261,13 @@ impl Engine {
                 }
             }
             Event::Context(event) => self.learn_context(moment, received, event),
+            Event::Shared { with, share } => {
+                let giver = self.members.human(id.author);
+                self.note_unsure(id.author);
+                if let Some(giver) = giver {
+                    self.shares.learn(moment, (giver, *with), share.as_ref());
+                }
+            }
             Event::Altered(altered) => {
                 self.note_altered(id.author, at.millis.min(received), altered);
             }
@@ -271,6 +279,7 @@ impl Engine {
             | Event::MachineOf { .. }
             | Event::PolicySet { .. }
             | Event::AgentNamed { .. }
+            | Event::GuestDid { .. }
             | Event::Order { .. } => {}
         }
     }
@@ -345,6 +354,7 @@ impl Engine {
         self.talks = Talks::default();
         self.answers = Answers::default();
         self.arranged = Arranged::default();
+        self.shares = Shares::default();
         self.templates = Templates::default();
         self.contexts = Contexts::default();
         self.bound = Bound::default();

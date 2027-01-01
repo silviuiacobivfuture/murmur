@@ -42,6 +42,7 @@ mod room;
 mod room_log;
 mod room_state;
 mod send;
+mod share;
 mod signed;
 mod steer;
 mod subagents;

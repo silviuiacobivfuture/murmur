@@ -107,6 +107,8 @@ impl Engine {
             | Event::AgentDismissed { machine, .. }
             | Event::Order { machine, .. }
             | Event::NetAllowed { machine, .. } => shown_if(same(machine)),
+            // They may know what they got. What others got is not their business.
+            Event::Shared { with, .. } => shown_if(self.members.human(reader) == Some(*with)),
             // The other nets are nobody else's business.
             Event::NetNamed { net, .. } => shown_if(self.room_net() == Some(net)),
             Event::ClipText(_)
@@ -130,6 +132,7 @@ impl Engine {
             | Event::ConversationRemoved { .. }
             | Event::UpdateAnswered { .. }
             | Event::Altered(_)
+            | Event::GuestDid { .. }
             | Event::AgentNamed { .. } => Sight::Hidden,
             Event::Settled(settled) => self.sight_of(&settled.plain(), reader),
             Event::Context(event) => shown_if(self.may_see_context(event, reader)),

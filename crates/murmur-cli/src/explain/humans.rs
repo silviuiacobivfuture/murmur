@@ -119,6 +119,11 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "share.no_such_guest",
+        "Access to your agents in a room is for another person who is in this room.",
+        &["`murmur invite NAME` invites them. `murmur status` shows who is in the room."],
+    ),
+    entry(
         "human.too_many",
         "A room can have 64 Humans.",
         &["Create another room for the others."],

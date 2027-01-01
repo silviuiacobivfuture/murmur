@@ -68,6 +68,9 @@ impl Event {
             | Self::ChangeAnswered { .. }
             | Self::AgentNamed { .. }
             | Self::LeadWait { .. }
+            // An end of access must never wait. To use it, a request has to pass first.
+            | Self::Shared { .. }
+            | Self::GuestDid { .. }
             | Self::RoleClosed { .. }
             | Self::DialogClosed { .. }
             // The Human can always say no.

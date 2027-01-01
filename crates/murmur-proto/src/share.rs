@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{DialogReply, EntryId, HumanId};
+use crate::{DialogReply, EntryId};
 
 /// The preset: eight hours.
 pub const SHARE_MILLIS: u64 = 8 * 60 * 60 * 1000;
@@ -44,7 +44,6 @@ impl ShareLevel {
 /// What an owner gave to one person in one room. The latest one counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Share {
-    pub human: HumanId,
     pub level: ShareLevel,
     /// Only these. A machine that joins later is never added by itself.
     pub machines: BTreeSet<MachineId>,

@@ -48,6 +48,8 @@ pub enum EngineError {
     /// Only the Human who owns the room may do this.
     OwnerOnly,
     TooManyHumans,
+    /// Access is for somebody else who is in the room.
+    NoSuchGuest,
     UnknownHuman(Label),
     /// A request to move a role that is not open, or not any more.
     RequestEnded,
@@ -129,6 +131,9 @@ impl fmt::Display for EngineError {
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this room belongs to another Human"),
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
+            Self::NoSuchGuest => {
+                f.write_str("only another person in this room can get access to it")
+            }
             Self::TooManyHumans => f.write_str("there are too many Humans in this room"),
             Self::RequestEnded => f.write_str("this request is not open any more"),
             Self::NotInRequest => f.write_str("this machine has no part in this request"),
@@ -172,6 +177,7 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "machine.is_this",
             Self::NotYours(_) => "human.not_yours",
             Self::OwnerOnly => "human.owner_only",
+            Self::NoSuchGuest => "share.no_such_guest",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
             Self::RequestEnded => "role.unknown",
@@ -212,6 +218,7 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "removal must come from another machine",
             Self::NotYours(_) => "each Human decides about their own machines and agents",
             Self::OwnerOnly => "only the Human who owns it can change this",
+            Self::NoSuchGuest => "your own machines have full access already",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
@@ -258,6 +265,7 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "run `murmur leave` to leave the room",
             Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
+            Self::NoSuchGuest => "invite them first: `murmur invite NAME`",
             Self::TooManyHumans => "create another room for the others",
             Self::RequestEnded => "if the role still has to move, ask again",
             Self::NotInRequest => "answer it there, or on the page or phone",

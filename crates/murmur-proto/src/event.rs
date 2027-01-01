@@ -8,9 +8,9 @@ mod order;
 pub use order::Order;
 
 use crate::{
-    AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, NamedSubagent,
-    NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled, Talk, TaskEntry, TeamPatch,
-    Template, UpdateAnswer,
+    AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, GuestAct,
+    NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled, Share, Talk,
+    TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -393,6 +393,20 @@ pub enum Event {
     /// By the Human who wrote it, as above. Nothing happens if its agent already has it.
     TakenBack {
         message: EntryId,
+    },
+    /// What another person may do with the agents of the Human who wrote it. The latest
+    /// one of each person counts, and `None` ends it. So does one that cannot be read.
+    Shared {
+        /// `None` is the owner of the room, as everywhere.
+        with: Option<HumanId>,
+        share: Option<Packed<Share>>,
+    },
+    /// Something that a guest had done by the machine that writes this.
+    GuestDid {
+        who: Option<HumanId>,
+        act: Packed<GuestAct>,
+        /// The entry that came of it, if it was one.
+        entry: Option<EntryId>,
     },
 }
 

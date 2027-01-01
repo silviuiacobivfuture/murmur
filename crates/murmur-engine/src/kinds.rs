@@ -33,6 +33,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::RoomSet { .. }
         | Event::Context(_)
         | Event::Altered(_)
+        | Event::Shared { .. }
         | Event::AgentRenamed { .. }
         | Event::ChangeAsked { .. }
         | Event::ChangeAnswered { .. }
@@ -56,6 +57,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::DialogAnswer { .. }
         | Event::DialogClosed { .. }
         | Event::Task(_)
+        | Event::GuestDid { .. }
         // So only what is not lasting itself can be in it.
         | Event::Later { .. } => false,
     }

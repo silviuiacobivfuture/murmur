@@ -11,7 +11,6 @@ fn label(text: &str) -> Label {
 
 fn share(level: ShareLevel) -> Share {
     Share {
-        human: HumanId(MachineId([9; 32])),
         level,
         machines: BTreeSet::from([HERE]),
         until: Some(1000),

@@ -225,6 +225,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::Context(_)
         | Event::Settled(_)
         | Event::Altered(_)
+        | Event::Shared { .. }
+        | Event::GuestDid { .. }
         | Event::Later { .. } => news::summary(names, item),
     }
 }

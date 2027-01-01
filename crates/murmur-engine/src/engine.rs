@@ -28,6 +28,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     room_log::RoomLog,
+    share::Shares,
     steer::Chosen,
     time::Time,
     versions::{Releases, read_event},
@@ -72,6 +73,7 @@ pub struct Engine {
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
+    pub(crate) shares: Shares,
     pub(crate) templates: crate::templates::Templates,
     pub(crate) contexts: Contexts,
     pub(crate) board: Board,
@@ -143,6 +145,7 @@ impl Engine {
             talks: Talks::default(),
             answers: Answers::default(),
             arranged: Arranged::default(),
+            shares: Shares::default(),
             templates: crate::templates::Templates::default(),
             contexts: Contexts::default(),
             board: Board::default(),
@@ -313,6 +316,8 @@ impl Engine {
                 | Event::Task(_)
                 | Event::Context(_)
                 | Event::Altered(_)
+                | Event::Shared { .. }
+                | Event::GuestDid { .. }
                 | Event::Later { .. }
         ) {
             return None;
