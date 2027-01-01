@@ -218,10 +218,12 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     shows(&stage, &["With others", "Write to Code reviewer"]);
     stage.click("Back");
     shows(&stage, &["Between agents", "Continue with Code reviewer"]);
-    // From the row of an agent, and from its conversation.
+    // From the row of an agent, which opens its settings, and from its conversation.
     stage.ctrl(Key::Num4);
     stage.click_on("API refactor, api-refactor@desk");
-    shows(&stage, &["With others", "Write to API refactor"]);
+    hides(&stage, &["Write to API refactor"]);
+    stage.click("With others");
+    shows(&stage, &["Write to API refactor"]);
     stage.click("Back");
     shows(&stage, &[" agents, "]);
     write_to_reviewer(&mut stage);
