@@ -114,7 +114,11 @@ impl Scans {
             let place = place.again();
             let mut state = scans.state();
             state.running = None;
-            if let Ok(Some(outcome)) = outcome {
+            // Somebody can stop it in the moment in which it ends.
+            let is_stopped = counters.stop.load(Ordering::Relaxed);
+            if let Ok(Some(outcome)) = outcome
+                && !is_stopped
+            {
                 state.done.retain(|done| done.place.name != place.name);
                 state.done.insert(
                     0,
@@ -137,10 +141,13 @@ impl Scans {
     }
 
     /// What was found by then is thrown away. An older result stays.
-    pub fn stop(&self) {
-        if let Some(running) = &self.state().running {
+    /// `false` if none runs.
+    pub fn stop(&self) -> bool {
+        let state = self.state();
+        if let Some(running) = &state.running {
             running.counters.stop.store(true, Ordering::Relaxed);
         }
+        state.running.is_some()
     }
 
     /// A part of a result, and how far a scan is.

@@ -16,15 +16,6 @@ use crate::{
     rooms::with,
 };
 
-fn waiting(count: usize) -> impl Fn(&Status) -> bool {
-    move |status| status.approvals.len() == count
-}
-
-/// So many machines are online.
-fn sees(count: usize) -> impl Fn(&Status) -> bool {
-    move |status| status.machines.iter().filter(|m| m.online).count() == count
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn the_machine_that_the_human_used_last_plays_and_no_other() {
     let (_wire, fleet, ears) = fleet(3).await;
@@ -127,14 +118,24 @@ async fn what_the_room_brings_later_does_not_sound_again() {
     wire.cut(&fleet[0], &fleet[1]);
     fleet[0].until("m1 is away", sees(1)).await;
     fleet[1].until("m0 is away", sees(1)).await;
-    // A message would wait for `m1`, where its reader is.
-    asks(&fleet[0], "Do you hear me?").await;
-    assert_eq!(ears.next(0).await, (1, Sound::Call, 60));
+    let mut count = 0;
+    loop {
+        // A message would wait for `m1`, where its reader is.
+        asks(&fleet[0], "Do you hear me?").await;
+        let heard = ears.next(count).await;
+        count += 1;
+        if heard == (1, Sound::Call, 60) {
+            break;
+        }
+        // One that stands still for a second is left out, which is right.
+        assert!(count < 4, "{:?}", ears.all());
+        sleep(APART).await;
+    }
     assert!(fleet[1].status().await.questions.is_empty());
     wire.heal();
     let is_there = |status: &Status| !status.questions.is_empty();
     fleet[1].until("the question", is_there).await;
-    ears.silence(1).await;
+    ears.silence(count).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

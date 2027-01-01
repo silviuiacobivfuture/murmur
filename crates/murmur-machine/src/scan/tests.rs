@@ -156,11 +156,15 @@ fn only_one_scan_runs_and_it_can_be_stopped() {
     for number in 0..5000 {
         write(&folder.path().join(format!("{}/{number}", number % 50)), 1);
     }
-    let scans = Scans::default();
     let place = folder.path().to_str();
-    scans.start(place, Vec::new(), now).unwrap();
-    assert_eq!(scans.start(place, Vec::new(), now), Err(Problem::Running));
-    scans.stop();
+    // On a slow computer one can end before the next line.
+    let stopped = (0..50).find_map(|_| {
+        let scans = Scans::default();
+        scans.start(place, Vec::new(), now).unwrap();
+        let second = scans.start(place, Vec::new(), now);
+        (scans.stop() && second == Err(Problem::Running)).then_some(scans)
+    });
+    let scans = stopped.expect("no second scan was refused");
     let after = end(&scans);
     assert_eq!((after.running, after.found), (None, None));
     // The next one works again.

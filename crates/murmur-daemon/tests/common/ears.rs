@@ -126,6 +126,15 @@ pub async fn fleet(count: usize) -> (Arc<Wire>, Vec<Machine>, Ears) {
     (wire, fleet, ears)
 }
 
+pub fn waiting(count: usize) -> impl Fn(&Status) -> bool {
+    move |status| status.approvals.len() == count
+}
+
+/// So many machines are online.
+pub fn sees(count: usize) -> impl Fn(&Status) -> bool {
+    move |status| status.machines.iter().filter(|m| m.online).count() == count
+}
+
 /// The Human touches the window of murmur there.
 pub async fn touch(machine: &Machine, seconds_ago: u64) {
     here(machine, "", false, seconds_ago * 1000).await;
