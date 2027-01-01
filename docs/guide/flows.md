@@ -121,7 +121,7 @@ warns you when a disk is almost full: see `murmur machines warnings`.
 I want to type a command on another machine from my phone, so that I do not go there.
 
 1. Open Machines, then the machine, then "Terminal".
-2. The first time, press "Allow". Type the password of the room.
+2. The first time, press "Allow". Type the PIN and your murmur password.
 3. Press "Open a terminal", and give the PIN.
 
 ```
@@ -263,7 +263,7 @@ I want to give an agent work, so that it starts at once.
 murmur send api@desk "Add expires_at to the answer"
 ```
 
-The agent wakes up. Its answer comes to Messages and to `murmur history`.
+The agent wakes up. Its answer comes to Chats and to `murmur history`.
 
 ### Write to a subagent
 

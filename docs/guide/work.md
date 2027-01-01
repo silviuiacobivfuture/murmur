@@ -72,7 +72,6 @@ An agent has one of these roles, or both. Nobody reviews their own work:
 - a **worker** does tasks
 - a **reviewer** checks the tasks of others
 
-
 ```
 murmur room role api@desk worker reviewer
 murmur room role web@laptop none
@@ -114,7 +113,7 @@ murmur room template show build
 murmur room template use build
 ```
 
-`murmur room template` lists them all, `show` shows one, and `use` replaces the texts of the
+`murmur room template`, or `murmur room template list`, lists them all. `show` shows one, and `use` replaces the texts of the
 room. To put back a text, use `--back` as above. If a room works well, keep its texts, and
 share them as a file:
 
@@ -129,6 +128,7 @@ murmur room template delete books
   what you wrote into the texts, so read them before you share the file.
 - On the screens, open the room, then "What it is for". "Save as a file" puts the file where saved
   files go. "Add from a file" reads one.
+- To write over a template of yours, add `--replace` to `save` or `import`.
 - An import shows everything first, because the agents of a room follow these texts.
 - Agents take the texts as your words only if murmur brought the template, or if you saved it.
   If an agent saved it, the texts are a proposal until you write them yourself.

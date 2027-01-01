@@ -101,8 +101,8 @@ murmur defaults
 murmur defaults pin --clear
 ```
 
-When you create a room, you choose your default PIN, a new one or none. The window and the page have the same in Settings,
-"Defaults for new rooms".
+When you create a room, you choose your default PIN, a new one or none. The window
+and the page have the same in Settings, "Defaults for new rooms".
 
 - murmur keeps only a check of it, and cannot show it again. Keep it in a safe place.
 - To change or remove a default, you need the one you have now. So no agent can choose the

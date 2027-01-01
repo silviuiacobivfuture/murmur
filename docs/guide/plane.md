@@ -33,9 +33,9 @@ say yes.
 
 ## Connect
 
-Only the owner of a room can connect it to Plane. You can do this in the settings of the room:
+Only the owner of a room can connect it to Plane. You can do this in Settings:
 
-1. Choose Plane.
+1. Choose "Tasks and Plane", then "Connect Plane".
 2. Type the address, the workspace and the key.
 3. Read what murmur found. Then connect.
 
@@ -211,7 +211,7 @@ murmur has an account of its own, they reach less with it.
 
 Your agents continue to work. What they do to tasks waits. murmur sends it in the correct order
 when Plane answers, also if another machine became the main one. It sends nothing twice. After 15
-minutes you see this in the settings of the room, and after one day you get a notification.
+minutes you see this in Settings, "Tasks and Plane", and after one day you get a notification.
 
 If the key is wrong or expired, murmur tells you immediately. It asks Plane nothing more until you
 connect again.
