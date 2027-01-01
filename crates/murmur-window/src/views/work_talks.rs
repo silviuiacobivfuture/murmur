@@ -136,10 +136,10 @@ pub fn talk(
         if is_cut {
             body.push('…');
         }
-        if !body.trim().is_empty() {
-            if let Some(goes) = painted::show(app, ui, &body, "") {
-                *wish = Some(Wish::Go(goes));
-            }
+        if !body.trim().is_empty()
+            && let Some(goes) = painted::show(app, ui, &body, "")
+        {
+            *wish = Some(Wish::Go(goes));
         }
         if is_cut || is_open {
             let label = if is_open { "Show less" } else { "Show all" };

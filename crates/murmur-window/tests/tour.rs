@@ -132,12 +132,12 @@ fn words(stage: &Stage, found: &mut Vec<String>) {
 /// The card of the dialog that is open, and when it was drawn.
 fn card(stage: &Stage) -> Option<(usize, Rect)> {
     let all = shapes(stage).into_iter().enumerate();
-    let cards = all.filter_map(|(index, (_, shape))| {
+    let mut cards = all.filter_map(|(index, (_, shape))| {
         let Shape::Rect(one) = shape else { return None };
         let is_card = one.corner_radius.nw == 24 && one.blur_width == 0.0;
         is_card.then_some((index, one.rect))
     });
-    cards.last()
+    cards.next_back()
 }
 
 fn dialog(stage: &Stage) -> Option<Rect> {
