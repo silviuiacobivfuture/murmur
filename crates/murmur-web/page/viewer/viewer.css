@@ -1,0 +1,114 @@
+/* The viewer for files: all of a phone, and most of a larger screen. */
+
+dialog.viewer { width: min(1280px, 100vw - 48px) !important; max-width: none; height: calc(100dvh - 48px); max-height: none; }
+.viewer > #overlay-body { gap: 0; padding: 0; overflow: hidden; }
+#overlay-body > .viewer-top { min-height: 60px; margin: 0; padding: 6px var(--s3) 6px var(--s5); }
+.viewer-top .lines { gap: 0; }
+.viewer-top > .button { margin: 0; }
+#overlay-body > .viewer-stage { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--page); outline-offset: -2px; }
+.viewer-stage.of-none { display: grid; place-items: center; padding: var(--s5); text-align: center; }
+.viewer-lost { display: flex; flex-direction: column; align-items: center; gap: var(--s2); max-width: 480px; margin: auto; padding: var(--s4); text-align: center; }
+.viewer-note, .viewer-find, .viewer-bar { padding: var(--s1) var(--s5) var(--s2); }
+.viewer-note .note { color: var(--warn); }
+.viewer-find .field { flex: 1; }
+.viewer-count { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A picture in the middle, as long as there is room around it. */
+:is(.of-picture, .of-pages, .of-drawing) { display: flex; touch-action: pan-x pan-y; }
+:is(.of-picture, .of-pages):not(:active) { cursor: grab; }
+:is(.of-picture, .of-pages):active { cursor: grabbing; }
+.viewer-sheet { position: relative; flex: none; margin: auto; }
+.viewer-sheet > canvas { display: block; }
+.of-pages .viewer-sheet { display: flex; flex-direction: column; align-items: center; gap: var(--s4); padding: var(--s4) 0; }
+.viewer-page { flex: none; display: grid; background: #fff; color: #16181d; overflow: hidden; }
+.viewer-page > canvas { width: 100%; height: 100%; }
+.viewer-page .viewer-lost { background: var(--card); color: var(--text); }
+.of-sound { display: grid; place-items: center; padding: var(--s4); }
+.of-sound audio { width: min(560px, 100%); }
+.of-sound video { max-width: 100%; max-height: 100%; }
+
+/* Texts. What has the same width everywhere moves sideways, all others take a new line. */
+.viewer-stage pre { user-select: text; -webkit-user-select: text; }
+.viewer-lines { padding: var(--s4) 0; }
+.viewer-part { display: flex; }
+.of-code .viewer-lines { width: max-content; min-width: 100%; }
+.of-code pre, .viewer-write.is-code { font: .875rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; tab-size: 4; }
+.of-code pre { padding-right: var(--s5); white-space: pre; }
+.of-code .viewer-numbers { position: sticky; left: 0; flex: none; min-width: 60px; padding: 0 var(--s3); background: var(--page); color: var(--faint); text-align: right; user-select: none; -webkit-user-select: none; }
+.of-text .viewer-part { justify-content: center; }
+.of-text pre { width: 100%; max-width: 860px; padding: 0 var(--s5); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.viewer-said { max-width: 860px; margin: 0 auto; padding: var(--s5); }
+.viewer-end { height: 1px; }
+.code-note { color: var(--faint); font-style: italic; }
+.code-text, .code-added { color: var(--good); }
+.code-number { color: var(--warn); }
+.code-word { color: var(--accent); }
+.code-removed { color: var(--bad); }
+mark :is(.code-note, .code-text, .code-number, .code-word, .code-added, .code-removed) { color: inherit; }
+mark.found-here { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* A table: its first row and the numbers stay. */
+.of-table[aria-activedescendant] { outline: 0; }
+.grid-sheet { position: relative; }
+.grid-row { position: absolute; left: 0; width: 100%; height: calc(2.125rem); }
+.grid-head { position: sticky; z-index: 2; background: var(--card); font-weight: 580; }
+.grid-cell { position: absolute; top: 0; height: 100%; padding: 0 var(--s3); line-height: 2.125rem; cursor: default; }
+.grid-number { position: sticky; z-index: 1; left: 0; width: 52px; height: 100%; padding-right: var(--s2); background: var(--page); color: var(--faint); font-size: .8125rem; line-height: 2.125rem; text-align: right; font-variant-numeric: tabular-nums; }
+.grid-head .grid-number { background: var(--card); }
+.grid-row:not(.grid-head):nth-child(even) { background: color-mix(in srgb, var(--card) 50%, transparent); }
+.grid-cell.hit { background: color-mix(in srgb, var(--warn) 30%, transparent); }
+.grid-cell.chosen { outline: 2px solid var(--accent); outline-offset: -2px; }
+.viewer-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.viewer-cell > .text { max-height: 4.2em; overflow-y: auto; }
+.viewer-cell > .written { width: 100%; min-height: 40px; max-height: 6em; padding: 9px 14px; border-radius: 12px; resize: none; field-sizing: content; }
+
+/* What changes a file. */
+#overlay-body > .viewer-write { width: 100%; padding: var(--s4) max(var(--s5), (100% - 812px) / 2); resize: none; outline: 0; line-height: 1.5; }
+#overlay-body > .viewer-write.is-code { padding-inline: var(--s5); white-space: pre; }
+.viewer-bar { display: flex; flex-direction: column; gap: var(--s2); padding-top: var(--s2); }
+.viewer-bar:empty { display: none; }
+.viewer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); }
+#overlay-body .viewer-tools > .button { margin: 0 -8px; }
+.viewer-colours { display: flex; gap: var(--s1); margin-left: -8px; }
+.viewer-colour { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
+.viewer-colour::before { content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--colour); box-shadow: 0 0 0 1px var(--border); }
+.viewer-colour[aria-checked="true"]::before { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--text); }
+.viewer-paper { cursor: crosshair; touch-action: none; }
+.viewer-cross { position: absolute; width: 0; height: 0; pointer-events: none; }
+.viewer-cross::before, .viewer-cross::after { content: ""; position: absolute; background: #16181d; box-shadow: 0 0 0 1px #fff; }
+.viewer-cross::before { left: -12px; top: -1px; width: 24px; height: 2px; }
+.viewer-cross::after { left: -1px; top: -12px; width: 2px; height: 24px; }
+
+.viewer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); min-height: 56px; padding: 6px var(--s5); }
+.viewer-foot > p { padding: var(--s1) 0; }
+.viewer-foot .line { gap: 0; }
+.viewer-foot > .line > .button.only:first-child { margin-left: -9px; }
+.viewer-foot > .viewer-zoom:first-child { margin-left: -14px; }
+.viewer-acts { flex: none; margin-left: auto; }
+.viewer-acts > .button:not(:first-child, .primary) { margin-left: var(--s3); }
+.viewer-acts > .button.primary { margin-left: var(--s4); }
+.viewer-zoom .button { margin: 0; }
+.viewer-zoom .button:not(.viewer-sign) { min-width: 64px; justify-content: center; font-variant-numeric: tabular-nums; }
+.viewer-sign { min-width: 44px; justify-content: center; font-size: 1.25rem; }
+.viewer-back .icon { transform: scaleX(-1); }
+
+@media (max-width: 899.98px) {
+  dialog.viewer { width: 100vw !important; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+  #overlay-body > .viewer-top { padding: env(safe-area-inset-top) var(--s1) 0 var(--s4); }
+  .viewer-note, .viewer-find, .viewer-bar { padding-left: var(--s4); padding-right: var(--s4); }
+  .viewer-find { padding-right: var(--s1); }
+  .viewer-foot { gap: 0 var(--s3); padding: var(--s1) var(--s4) calc(var(--s1) + env(safe-area-inset-bottom)); }
+  .viewer-said { padding: var(--s4); }
+  .of-text pre { padding: 0 var(--s4); }
+  #overlay-body > .viewer-write { padding: var(--s4); }
+  .of-code .viewer-numbers { min-width: 44px; padding: 0 var(--s2); }
+}
+@media (pointer: coarse), (max-width: 599.98px) {
+  .viewer-colour { width: 44px; height: 44px; }
+  .viewer-cell > .written { min-height: 44px; }
+  .viewer-tools, .viewer-tools .segments { column-gap: var(--s4); }
+}
+@media (pointer: coarse) {
+  .grid-row { height: 2.75rem; }
+  .grid-cell, .grid-number { line-height: 2.75rem; }
+}

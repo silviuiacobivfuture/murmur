@@ -4,6 +4,9 @@
 
 #[cfg(unix)]
 mod common;
+#[cfg(unix)]
+#[path = "media/mod.rs"]
+mod media;
 
 fn main() {
     let arguments: Vec<_> = std::env::args().collect();
@@ -20,15 +23,14 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::common::{
-        Setup,
-        data::{self, samples},
-        setup,
+    use super::{
+        common::{Setup, data::samples, files, setup},
+        media,
     };
 
     type Test = (&'static str, fn() -> Pin<Box<dyn Future<Output = ()>>>);
 
-    const TESTS: [Test; 5] = [
+    const TESTS: [Test; 8] = [
         ("only_paired_devices_see_a_file", || Box::pin(refused())),
         ("a_received_file_is_described_and_drawn", || {
             Box::pin(received())
@@ -40,6 +42,13 @@ mod tests {
             Box::pin(unreadable())
         }),
         ("many_pages_at_once_all_arrive", || Box::pin(many())),
+        ("only_paired_devices_play_a_file", || {
+            Box::pin(media::refused())
+        }),
+        ("a_sound_comes_in_parts", || Box::pin(media::parts())),
+        ("only_sound_and_video_are_played", || {
+            Box::pin(media::others())
+        }),
     ];
 
     /// Takes the same arguments as other tests: a part of a name, and `--list`.
@@ -84,12 +93,7 @@ mod tests {
         assert!(setup.daemon.asked().is_empty());
         // What the daemon refuses, such as without the PIN, is refused here as it is for
         // the file itself.
-        let locked = murmur_proto::Failure {
-            code: "control.locked".into(),
-            message: "this needs your PIN".into(),
-            why: "x".into(),
-            fix: "y".into(),
-        };
+        let locked = media::locked();
         setup.daemon.world.lock().unwrap().refuse = Some(locked);
         let cookie = setup.pair().await;
         let file = view(0xab).replace("view", "file");
@@ -109,7 +113,7 @@ mod tests {
         let answer = setup.get(&view(0xa1), &cookie).await;
         assert_eq!(answer.status, 200, "{}", answer.text());
         let about: Value = serde_json::from_slice(&answer.body).unwrap();
-        let size = data::file(&[0xa1; 32]).1.len();
+        let size = files::file(&[0xa1; 32]).1.len();
         assert_eq!(
             about,
             json!({

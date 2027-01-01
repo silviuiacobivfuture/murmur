@@ -147,7 +147,7 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved())) event.preventDefault();
+  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved() || state.overlay?.isChanged?.())) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {

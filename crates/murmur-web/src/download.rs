@@ -19,7 +19,11 @@ use hyper::{
 use murmur_core::is_hidden;
 use murmur_proto::{Reply, Request};
 use tempfile::TempDir;
-use tokio::{fs::File, io::AsyncReadExt, sync::Semaphore};
+use tokio::{
+    fs::File,
+    io::{AsyncRead, AsyncReadExt},
+    sync::Semaphore,
+};
 
 use crate::{
     WebError,
@@ -117,9 +121,15 @@ pub(crate) fn address(hash: &str) -> Result<[u8; 32], WebError> {
     Ok(*hash.as_bytes())
 }
 
+/// `_held` is there until the end, such as the folder that the file is in.
+///
 /// Ending early breaks the promised length, so the browser reports a failure
 /// instead of keeping a cut-off file.
-async fn copy(mut file: File, mut sender: Sender<Bytes, io::Error>, _private: TempDir) {
+pub(crate) async fn copy(
+    mut file: impl AsyncRead + Unpin,
+    mut sender: Sender<Bytes, io::Error>,
+    _held: impl Send,
+) {
     loop {
         let mut chunk = vec![0; CHUNK];
         match file.read(&mut chunk).await {

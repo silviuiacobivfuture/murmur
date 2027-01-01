@@ -31,25 +31,10 @@ pub fn label(text: &str) -> Label {
 }
 
 pub fn save(hash: &[u8; 32], folder: &std::path::Path) -> murmur_proto::Reply {
-    let (name, content) = file(hash);
+    let (name, content) = super::files::file(hash);
     std::fs::write(folder.join(name), content).unwrap();
     let path = folder.join(name);
     murmur_proto::Reply::Saved { path }
-}
-
-/// The content of a received file, by its hash.
-pub fn file(hash: &[u8; 32]) -> (&'static str, Vec<u8>) {
-    if *hash == [0xcd; 32] {
-        return ("large.bin", vec![7; LARGE]);
-    }
-    if *hash == [0xa1; 32] {
-        return ("plan.pdf", samples::pdf(2, 200.0, 100.0));
-    }
-    assert_eq!(*hash, LOG_HASH, "unknown file");
-    (
-        "bench results <1>.html",
-        b"<script>bad()</script>".repeat(20_000),
-    )
 }
 
 fn agent(name: &str, title: &str, status: AgentStatus, minutes: u64, activity: &str) -> AgentInfo {

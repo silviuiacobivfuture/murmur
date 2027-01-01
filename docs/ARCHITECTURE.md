@@ -2028,6 +2028,30 @@ process gets the file as its input and writes the result as its output. It opens
 `GET /api/view/…` of the page has the same checks as `/api/file/…`. The daemon is asked for the file
 each time, so it also decides each time who may read it.
 
+`GET /api/media/…` sends sound and video in parts, with `Range`. The type comes from the bytes of the
+file and is one of a fixed list, so anything else is refused, and HTML or SVG can never run. The
+policy of the page has `media-src 'self'` for it, and nothing more. A player asks many times, so one
+copy stays for 5 minutes after the last part. It belongs to one phone, one room and one state of the
+PIN, and goes when the phone is revoked. At most 3 copies are kept, and 8 parts are sent at once.
+
+The screen on the page is `page/viewer`, which the page loads with the first file that is opened
+(`openFiles` in `shell.js`). It is the only way to open a file or a picture:
+
+- `source.js` decides what to ask for. Sound and video go to their own route, and a file above 32 MB is
+  refused before the computer copies it. A picture that is not sent yet never leaves the page for this.
+  All other files that are not sent yet are read through their upload.
+- Each kind is a `content` with an `element` and what it can do: `find`, `zoom`, `bar`, `edit`, `end`.
+  `sheet.js` draws the frame around it and knows nothing of the kinds.
+- Everything is put on the page as text or drawn on a canvas. Pages come as PNG, at most 2 at once, and
+  only those that are near. Pages that are far away take no memory. A table has only its visible cells on the
+  page, and code gets its colours near the visible lines.
+- A received picture is a copy that the daemon makes, at most 960 pixels wide or high. A change is made
+  to that copy.
+- An editor has `make`, which gives a new file with "changed" in its name. Nothing writes to the
+  original. `history.js` holds the steps for Undo. Marks keep the places of the picture as it came, so
+  turning and cropping lose nothing until the new file is made.
+- `mayClose` of an overlay can refuse to close. The viewer asks there once if changes would be lost.
+
 ## Window
 
 - Eight views: Home, Agents, Tasks, Messages, Rooms, Machines, Clipboard with the transfers, and

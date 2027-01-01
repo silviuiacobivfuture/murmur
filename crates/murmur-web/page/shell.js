@@ -60,7 +60,7 @@ function loadFor(view) {
 // subagents, see `agents.rs`, the texts for agents, see `context.rs`, and the map on Home
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
-// `own.rs`, sounds in `sounds.rs`, and the tabs of the settings in `settings.rs`. Each puts its parts into `made`, by their names.
+// `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
 // `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
@@ -79,6 +79,9 @@ const mapScript = laterScript('/map.js');
 const soundScript = laterScript('/sounds.js');
 const ownScript = laterScript('/own.js');
 const settingsScript = laterScript('/settings.js');
+const viewerScript = laterScript('/viewer.js', '/viewer.css');
+// Shows files, first the one at this place. `more` is for a changed one, see viewer/sheet.js.
+const openFiles = (files, at, more) => withScript(chat, () => withScript(viewerScript, ({ open }) => open(files, at, more)));
 
 const loadStyle = (path) => path && !document.getElementById(path) && new Promise((done, failed) => {
   const link = h('link', { id: path, rel: 'stylesheet', href: `${path}${pageVersion()}` });

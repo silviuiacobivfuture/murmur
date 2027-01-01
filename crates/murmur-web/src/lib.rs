@@ -13,6 +13,7 @@
 //! - `signpost`: what a machine shows that served the page before.
 //! - `pictures`: small copies of pictures.
 //! - `download`, `upload`: files, through private folders that are cleaned up.
+//! - `files`, `view`, `media`: what the viewer shows of a file, and plays.
 //! - `squeeze`: compression, and what a browser may keep.
 //! - `visits`: which devices got here, for those that cannot connect.
 //! - `hub`, `hubs`: one subscription to each room, shared by all open pages.
@@ -33,6 +34,7 @@ mod download;
 mod early;
 mod error;
 mod extra;
+mod files;
 mod flow;
 mod gate;
 mod herdr;
@@ -45,6 +47,7 @@ mod limits;
 mod live;
 mod machines;
 mod map;
+mod media;
 mod messages;
 mod more;
 mod own;
@@ -70,6 +73,7 @@ mod squeeze;
 mod unlocked;
 mod upload;
 mod view;
+mod viewer;
 mod visits;
 
 pub use error::WebError;

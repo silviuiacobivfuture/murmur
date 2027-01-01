@@ -25,7 +25,7 @@ pub(crate) type Response = hyper::Response<Body>;
 /// on murmur's port. Which ones those are is not known here for long: a browser
 /// keeps the page.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    img-src 'self'; font-src 'self'; connect-src 'self' http://*:47801 https://*:47801; manifest-src 'self'; base-uri 'none'; \
+    img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self' http://*:47801 https://*:47801; manifest-src 'self'; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'; \
     require-trusted-types-for 'script'; trusted-types 'none'";
 

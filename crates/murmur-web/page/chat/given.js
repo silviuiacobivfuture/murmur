@@ -6,8 +6,6 @@
 
 const LONG_TEXT = 20000;
 const MAX_IN_MESSAGE = 200000;
-// The side of the small copy is twice what is seen, for sharp screens.
-const MAX_SEEN = 2048;
 const SHOWN = /^image\/(png|jpeg|gif|webp|avif|bmp)$/;
 const MANY_FILES = 3;
 
@@ -123,14 +121,13 @@ function aboutFile(file) {
   return words.filter(Boolean).join(', ');
 }
 
-function givenCard(file, remove, isBusy) {
+function givenCard(file, { remove, open, isBusy }) {
   if (!file.about) examine(file);
   if (!file.failure) file.fault = null;
   else if (!file.fault) findFault(file);
   const name = oneLine(file.name, 80);
-  const { about } = file;
   const picture = chipPicture(file);
-  const can = about.width || about.text !== undefined;
+  const can = file.size > 0 && !file.fault;
   const state = (file.fault && h('span', { class: 'small bad', role: 'alert', 'data-tip': file.failure.message }, file.fault))
     || (file.size === 0 ? h('span', { class: 'small warn' }, 'This file is empty') : word(aboutFile(file), 'small soft'));
   const parts = [
@@ -138,7 +135,7 @@ function givenCard(file, remove, isBusy) {
     h('span', { key: 'about', class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 200)), state),
   ];
   return h('div', { key: `given ${givenKey(file)}`, class: 'line given-card' },
-    can ? h('button', { key: 'open', type: 'button', class: 'line grow given-open', 'aria-label': `Open ${name}`, onclick: () => openGiven(file) }, parts)
+    can ? h('button', { key: 'open', type: 'button', class: 'line grow given-open', 'aria-label': `Open ${name}`, onclick: () => open(file) }, parts)
       : h('div', { key: 'only', class: 'line grow given-open' }, parts),
     file.fault === 'It was not uploaded' && button('Try again', () => {
       uploadAgain([file]);
@@ -165,6 +162,14 @@ function givenView(draft, isBusy, change) {
     draft.note = null;
     change();
   };
+  // One that is changed is attached too, and the first stays.
+  const open = (file) => openFiles([...files], files.indexOf(file), {
+    word: 'Attach to message', whyNot: () => (draft.sending ? 'It is being sent' : null),
+    attach: (more) => {
+      addFiles(draft, more);
+      change();
+    },
+  });
   return h('div', { key: 'given', class: 'given' },
     said && h('div', { key: 'note', class: 'line wraps given-note', role: 'status' }, h('span', { class: 'small soft' }, said.text),
       said.put && !isBusy && button('Put it in the message', () => {
@@ -175,38 +180,5 @@ function givenView(draft, isBusy, change) {
     files.length > MANY_FILES && h('div', { key: 'all', class: 'line given-all' },
       grow(word(`${files.length} files, ${size(files.reduce((sum, file) => sum + file.size, 0))}`, 'small soft')),
       button('Remove all', () => remove(files), { small: true, blocked: isBusy && 'It is being sent' })),
-    h('div', { key: 'cards', class: 'given-cards' }, files.map((file) => givenCard(file, remove, isBusy))));
-}
-
-function openGiven(file) {
-  const overlay = { kind: 'given', file, under: state.overlay, view: givenSheet };
-  OVERLAY_FOCUS.given ||= () => 'given-close';
-  OVERLAY_WIDTHS.given ||= 1000;
-  openOverlay(overlay);
-}
-
-// The whole picture as the page has it. It never leaves the page.
-function wholePicture(overlay) {
-  if (!overlay.canvas) {
-    const { file: { file, name } } = overlay;
-    const canvas = h('canvas', { key: 'whole', class: 'given-whole', role: 'img', 'aria-label': `Picture ${oneLine(name, 80)}`, 'data-kept': true });
-    overlay.canvas = canvas;
-    createImageBitmap(file).then((image) => {
-      const scale = Math.min(MAX_SEEN / Math.max(image.width, image.height), 1);
-      Object.assign(canvas, { width: Math.max(Math.round(image.width * scale), 1), height: Math.max(Math.round(image.height * scale), 1) });
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      image.close();
-    }).catch(() => {});
-  }
-  return overlay.canvas;
-}
-
-function givenSheet(overlay) {
-  const { file } = overlay;
-  return [
-    overlayTitle(oneLine(file.name, 120)),
-    faint(aboutFile(file)),
-    file.about.width ? wholePicture(overlay) : h('pre', { class: 'sideways file-text', tabindex: 0 }, file.about.text),
-    h('div', { class: 'line ends' }, button('Close', closeOverlay, { id: 'given-close' })),
-  ];
+    h('div', { key: 'cards', class: 'given-cards' }, files.map((file) => givenCard(file, { remove, open, isBusy }))));
 }

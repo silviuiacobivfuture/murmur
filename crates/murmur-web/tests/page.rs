@@ -249,3 +249,8 @@ fn tasks_and_plane_offer_what_is_possible_and_keep_no_key() {
 fn the_password_and_the_machines_of_the_human_are_in_the_settings() {
     run("tests/own.mjs");
 }
+
+#[test]
+fn files_are_shown_searched_and_changed() {
+    run("tests/viewer.mjs");
+}

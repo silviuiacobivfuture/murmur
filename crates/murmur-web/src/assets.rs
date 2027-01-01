@@ -15,6 +15,7 @@ use crate::{
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
+    viewer,
 };
 
 /// One script, so that the page needs few round trips. Its files have the same
@@ -147,6 +148,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &seek::SERVED,
         &own::SERVED,
         &settings::SERVED,
+        &viewer::SERVED,
+        &viewer::SERVED_STYLE,
     ] {
         all.update(part.as_bytes());
     }
@@ -183,7 +186,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 31] = [
+static LASTING: [(&str, Part); 33] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -196,6 +199,8 @@ static LASTING: [(&str, Part); 31] = [
     ("/seek.js", text!(seek::SERVED)),
     ("/own.js", text!(own::SERVED)),
     ("/settings.js", text!(settings::SERVED)),
+    ("/viewer.js", text!(viewer::SERVED)),
+    ("/viewer.css", text!(viewer::SERVED_STYLE)),
     ("/agents.js", text!(agents::SERVED)),
     ("/context.js", text!(context::SERVED)),
     ("/context.css", text!(context::SERVED_STYLE)),
@@ -268,6 +273,8 @@ fn whole(path: &str) -> Option<Response> {
         "/seek.js" => script(&seek::SERVED),
         "/own.js" => script(&own::SERVED),
         "/settings.js" => script(&settings::SERVED),
+        "/viewer.js" => script(&viewer::SERVED),
+        "/viewer.css" => style(&viewer::SERVED_STYLE),
         "/agents.js" => script(&agents::SERVED),
         "/context.js" => script(&context::SERVED),
         "/context.css" => style(&context::SERVED_STYLE),

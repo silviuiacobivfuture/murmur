@@ -17,17 +17,19 @@ use crate::{
     codes::Codes,
     daemon::Daemon,
     download::Downloads,
+    files,
     gate::{Gate, require},
     history,
     https::Scheme,
     hubs::Hubs,
     limits::Attempts,
-    live, messages,
+    live,
+    media::Media,
+    messages,
     owner::{self, Owners},
     passes::{self, Book},
     people,
     phones::{Paired, Phones},
-    pictures,
     respond::{self, Response},
     roles, rooms,
     signature::Signatures,
@@ -55,6 +57,7 @@ pub(crate) struct Context {
     pub hubs: Hubs,
     pub downloads: Downloads,
     pub views: Views,
+    pub media: Media,
     pub uploads: Uploads,
     pub owners: Owners,
 }
@@ -136,21 +139,7 @@ impl Context {
                     let hub = self.hubs.of(daemon).await?;
                     live::open(&hub, &self.phones, paired)
                 }
-                _ => {
-                    if let Some(hash) = path.strip_prefix("/api/file/") {
-                        self.downloads.send(daemon, hash, paired).await
-                    } else if let Some(wanted) = path.strip_prefix("/api/picture/") {
-                        pictures::send(daemon, wanted).await
-                    } else if let Some(wanted) = path.strip_prefix("/api/view/") {
-                        let files = (&self.downloads, &self.uploads);
-                        let query = parts.uri.query();
-                        self.views
-                            .send(daemon, files, (wanted, query), paired)
-                            .await
-                    } else {
-                        Err(WebError::NotOffered)
-                    }
-                }
+                _ => files::send(self, daemon, path, &parts, paired).await,
             };
         }
         if !writes || !is_known(path) {

@@ -8,6 +8,7 @@ pub mod cards;
 pub mod chat;
 pub mod crowd;
 pub mod data;
+pub mod files;
 mod guard;
 pub mod guided;
 pub mod http;

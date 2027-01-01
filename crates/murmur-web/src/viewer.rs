@@ -1,0 +1,54 @@
+//! The viewer for files of all kinds, and what changes them, compiled into the binary. The
+//! page loads it once somebody opens a file, see `openFiles` in `page/shell.js`.
+
+use std::sync::LazyLock;
+
+use crate::short::{short_style, without_comments};
+
+/// A module, so that its names stay apart from those of the page. It uses what the page
+/// and the script of a conversation have. Only `start.js`, which tells the page what there
+/// is, must be last.
+const SCRIPT: &str = concat!(
+    include_str!("../page/viewer/source.js"),
+    include_str!("../page/viewer/history.js"),
+    include_str!("../page/viewer/zoom.js"),
+    include_str!("../page/viewer/pictures.js"),
+    include_str!("../page/viewer/colours.js"),
+    include_str!("../page/viewer/texts.js"),
+    include_str!("../page/viewer/grid.js"),
+    include_str!("../page/viewer/edit.js"),
+    include_str!("../page/viewer/draw.js"),
+    include_str!("../page/viewer/marks.js"),
+    include_str!("../page/viewer/keys.js"),
+    include_str!("../page/viewer/sheet.js"),
+    include_str!("../page/viewer/start.js"),
+);
+
+pub(crate) static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
+
+pub(crate) static SERVED_STYLE: LazyLock<String> =
+    LazyLock::new(|| short_style(include_str!("../page/viewer/viewer.css")));
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_stays_small() {
+        assert!(SERVED.len() < 64_000, "{} bytes", SERVED.len());
+        assert!(SERVED_STYLE.len() < 8_000, "{} bytes", SERVED_STYLE.len());
+    }
+
+    #[test]
+    fn every_file_is_served() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/page/viewer");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|kind| kind == "css") {
+                continue;
+            }
+            let text = std::fs::read_to_string(path).unwrap();
+            assert!(SCRIPT.contains(&text));
+        }
+    }
+}

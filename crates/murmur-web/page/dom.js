@@ -77,7 +77,7 @@ function morph(live, wanted) {
   const next = wanted.later ? build(wanted) : wanted;
   if (next.hasAttribute('data-kept')) return;
   if (live.sign !== next.sign) live.sign = next.sign;
-  for (const { name, value } of [...next.attributes]) if (live.getAttribute(name) !== value) live.setAttribute(name, value);
+  for (const { name, value } of [...next.attributes]) if (name !== 'style' && live.getAttribute(name) !== value) live.setAttribute(name, value);
   if (live.attributes.length > next.attributes.length) {
     for (const { name } of [...live.attributes]) {
       // The address of a picture is set after it was drawn.

@@ -108,12 +108,7 @@ function clipPreview(item) {
     return block({ key: item.key, class: 'preview' }, origin,
       faint('Files are saved by your browser, usually to Downloads'),
       h('div', { class: 'scroll' }, files.map((file, index) => [
-        h('div', { key: `file ${index}`, class: 'line file' }, icon('FILE', 18),
-          grow(word(attachmentLine(file), '', attachmentLine(file))),
-          button('Save', () => saveFile(file), {
-            icon: 'DOWNLOAD_SIMPLE', blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
-          })),
-        filePicture(file, 'whole'),
+        fileView(file, () => openFiles(files, index)),
       ])));
   }
   // Loaded ahead, because browsers allow copying only right after a click.

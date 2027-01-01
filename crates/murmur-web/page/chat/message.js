@@ -24,7 +24,7 @@ function messageView(who, entry) {
     h('div', { class: 'bubble' },
       message.reply_to && quote(message.reply_to),
       messageBody(entry),
-      message.attachments.map((file) => fileView(file))),
+      message.attachments.map((file, at) => fileView(file, () => openFileOf(who, entry, at)))),
     messageFoot(who, entry),
     messageQuestion(entry));
 }
@@ -82,15 +82,15 @@ function messageBody({ key, item, message }) {
   ];
 }
 
-// A picture is shown and opens large. Other files are a line.
-function fileView(file) {
+// A picture is shown, and each file opens in the viewer.
+function fileView(file, open) {
   const name = oneLine(file.name, 80);
   const picture = filePicture(file, 'inside');
   return [
-    picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: () => openFile(file) }, picture),
-    h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' }, icon('FILE', 18),
-      h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size))),
-      isReadable(file) && button('Read', () => openFile(file), { small: true, blocked: blocked(), 'aria-label': `Read ${name}` }),
+    picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: open }, picture),
+    h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
+      h('button', { key: 'open', type: 'button', class: 'line grow file-open', 'aria-label': `Open ${name}`, onclick: open }, icon('FILE', 18),
+        h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size)))),
       iconButton('DOWNLOAD_SIMPLE', `Save ${name}`, () => saveFile(file), { small: true, blocked: blocked() })),
   ];
 }

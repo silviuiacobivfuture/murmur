@@ -41,7 +41,7 @@ struct Wanted {
 }
 
 #[derive(Debug, PartialEq)]
-enum Place {
+pub(crate) enum Place {
     /// A file of a message, by its hash.
     Received([u8; 32]),
     /// A file that this phone uploaded, and did not send yet.
@@ -57,11 +57,16 @@ fn read(path: &str) -> Result<Wanted, WebError> {
         Some((file, page)) => (file, Some(page.parse().map_err(|_| invalid())?)),
         None => (path, None),
     };
-    let file = match file.strip_prefix("upload/") {
+    let file = place(file)?;
+    Ok(Wanted { file, page })
+}
+
+/// Reads `HASH` or `upload/ID`.
+pub(crate) fn place(file: &str) -> Result<Place, WebError> {
+    Ok(match file.strip_prefix("upload/") {
         Some(id) => Place::Uploaded(id.to_owned().try_into().map_err(|_| invalid())?),
         None => Place::Received(address(file)?),
-    };
-    Ok(Wanted { file, page })
+    })
 }
 
 fn width(query: Option<&str>) -> Result<u32, WebError> {
