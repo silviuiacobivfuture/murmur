@@ -94,10 +94,10 @@ function agentRow(machine, agent, running) {
     activity,
     ...running.map((one) => `Subagent: ${oneLine(one.kind, 40)} for ${span(one.since)}`),
     ...placeOf(to, agent),
-    'Press Enter or click to open it',
+    'Click for its settings. Right-click for its chat and its work',
   ].filter(Boolean).join('\n');
   return row({ key: to, height: running.length ? 98 : 80, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isLead(to) ? ', lead' : ''}`, tip, drop: to },
-    () => openAgent(to),
+    () => openAbout(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
       word(title, 'medium'), word(`${to}${whose}`, 'small soft'),

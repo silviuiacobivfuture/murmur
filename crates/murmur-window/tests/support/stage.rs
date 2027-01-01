@@ -286,7 +286,7 @@ impl Stage {
     /// Shows what an agent may do and who may reach it.
     pub fn about(&mut self, who: &str) {
         self.open_work(who);
-        self.click("About");
+        self.click("Its settings");
         self.settle();
     }
 

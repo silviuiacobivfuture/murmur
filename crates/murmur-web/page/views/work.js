@@ -295,7 +295,7 @@ function workView(who = workedBy()) {
     Object.assign(work, { tab, fresh: 0, shown: WORK_STEP });
     draw();
   };
-  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['subagents', 'TREE_STRUCTURE', subagentTab(who)], ['with', 'CHAT_TEXT', 'With others'], ['about', 'FILE', 'About']], work.tab, choose);
+  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['subagents', 'TREE_STRUCTURE', subagentTab(who)], ['with', 'CHAT_TEXT', 'With others'], ['about', 'GEAR', 'Its settings']], work.tab, choose);
   const isTalk = ['work', 'with'].includes(work.tab);
   return h('div', { key: `work ${who}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),

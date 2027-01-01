@@ -203,12 +203,13 @@ no.
 
 ## One agent
 
-Open an agent to see four parts:
+In the list of agents, a click opens the settings of an agent. On the page, a right click shows
+more: open its chat, see its work, or move it to a room. An agent has four parts:
 
 - **Work:** what it does now.
 - **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
-- **About:** what it does now, its roles and project, its text, and its machine and folder. It also
+- **Its settings:** what it does now, its roles and project, its text, and its machine and folder. It also
   shows who reaches the agent without your yes, and why. You can change the roles, the project, the
   text and that setting here.
 
@@ -314,7 +315,7 @@ that open the correct page of your Plane:
 murmur sends nothing before the fourth step. After you connect:
 
 1. Open the room and turn on "Work on tasks".
-2. Open each agent, and choose its project under "About".
+2. Open each agent, and choose its project under "Its settings".
 
 "Tasks" shows first what needs you, then what does not go on. Open a task to
 see its text, who works on it and on which machine, what happened, and what you can do now. The Inbox also

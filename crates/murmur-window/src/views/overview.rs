@@ -337,14 +337,14 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         for line in place {
             kit::faint(ui, line);
         }
-        kit::faint(ui, "Press Enter or click to open it");
+        kit::faint(ui, "Press Enter or click for its settings");
     };
     let response = match app.is_dragging() {
         true => response,
         false => response.on_hover_ui(hint),
     };
     if response.clicked() {
-        app.open_agent(address);
+        app.open_about(address);
     }
 }
 

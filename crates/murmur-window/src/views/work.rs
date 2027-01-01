@@ -122,7 +122,7 @@ fn tabs(app: &mut App, ui: &mut Ui, filter: Filter) {
         (Tab::Work, "Work"),
         (Tab::Subagents, &subagents),
         (Tab::With, "With others"),
-        (Tab::About, "About"),
+        (Tab::About, "Its settings"),
     ];
     if let Some(tab) = choice(ui, "tab", &tabs, app.work.tab) {
         app.work.choose(tab, filter);

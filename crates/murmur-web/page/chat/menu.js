@@ -7,7 +7,8 @@ function talkEntries(who) {
   const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return [
     { name: 'Open the chat', about: 'Its messages.', icon: 'CHAT_TEXT', run: () => openConversation(who) },
-    found && { name: 'See its work', about: 'What it did, and how it is set.', icon: 'WRENCH', run: () => openAgent(who) },
+    found && { name: 'See its work', about: 'What it did, and what it does now.', icon: 'WRENCH', run: () => openAgent(who) },
+    found && { name: 'Open its settings', about: 'Role, project, text, and who can write to it.', icon: 'GEAR', run: () => openAbout(who) },
     { name: 'Copy its address', about: who, icon: 'COPY', run: () => copyText(who, `Copied ${who}`) },
     found && {
       name: 'Rename', about: 'Its chat, roles and settings stay.', icon: 'PENCIL_SIMPLE',

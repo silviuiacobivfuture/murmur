@@ -21,7 +21,7 @@ In the window and on the page, open one of these. Each has the button "Open the 
 
 - **For all agents:** Settings, "Text for all agents".
 - **For a room:** Rooms, the room, "What it is for", "Rules".
-- **For one agent:** the agent, "About", "How it works".
+- **For one agent:** the agent, "Its settings", "How it works".
 
 The editor has the text at the left, and what helps you at the right. On a phone, these parts are
 behind tabs:
@@ -152,7 +152,7 @@ change it first. The agent hears your answer on a later turn.
   `murmur context share api@desk on`. In the editor, this is in the menu with the three dots.
 
 You cannot change the text of an agent that belongs to somebody else. But you can ask. Open the
-agent, "About", "Open the text", and write your proposal and the reason. In a terminal:
+agent, "Its settings", "Open the text", and write your proposal and the reason. In a terminal:
 
 ```
 murmur context propose web@laptop "Answer me in English" --why "I read no French"

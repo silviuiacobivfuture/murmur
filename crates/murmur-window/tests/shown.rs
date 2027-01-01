@@ -48,7 +48,7 @@ fn open(stage: &mut Stage, screen: &str) {
         "rooms" => stage.view("Rooms"),
         "agent" => {
             stage.open_work("api-refactor@desk");
-            stage.click("About");
+            stage.click("Its settings");
         }
         "tasks" => stage.view("Tasks"),
         "task" => {

@@ -35,7 +35,7 @@ fn room(state: State) -> Stage {
 fn about(state: State, who: &str) -> Stage {
     let mut stage = Stage::new(Some(state), TALL);
     stage.open_work(who);
-    stage.click("About");
+    stage.click("Its settings");
     stage
 }
 
@@ -204,7 +204,7 @@ fn a_project_that_is_refused_says_why_right_there() {
     );
     // It belongs to this agent alone.
     stage.open_work("docs@desk");
-    stage.click("About");
+    stage.click("Its settings");
     hides(&stage, &["api-refactor works on SHOP-12"]);
 }
 

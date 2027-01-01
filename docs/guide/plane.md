@@ -74,7 +74,7 @@ Tasks that you write in murmur are always yours.
 
 ### Give an agent a project
 
-Do this on the page of the agent, under "About", or with a command:
+Do this on the page of the agent, under "Its settings", or with a command:
 
 ```
 murmur room project api@desk SHOP

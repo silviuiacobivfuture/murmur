@@ -588,7 +588,7 @@ murmur room template export books books.json
 
 I want workers and reviewers, so that nobody checks their own work.
 
-- Screen: open the agent, "About".
+- Screen: open the agent, "Its settings".
 
 ```
 murmur room role api@desk worker
@@ -623,7 +623,7 @@ in Plane.
 
 I want each agent in one project, so that it does not touch the others.
 
-- Screen: open the agent, "About", and choose the project.
+- Screen: open the agent, "Its settings", and choose the project.
 
 ```
 murmur room project api@desk SHOP

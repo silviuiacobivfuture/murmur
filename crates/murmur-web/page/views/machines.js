@@ -97,7 +97,7 @@ function agentSettings(machine, agent, load, isComing = false) {
   const to = `${agent.name}@${machine.name}`;
   const leaving = isLeaving(hex(machine.id), agent.name);
   const seen = agentLook(machine, agent);
-  return row({ key: agent.name, height: null, bleed: true, leads: true, class: `row bleed member ${load || isComing ? 'loads' : ''}`, name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
+  return row({ key: agent.name, height: null, bleed: true, leads: true, drop: to, class: `row bleed member ${load || isComing ? 'loads' : ''}`, name: `Open ${titleOfAgent(agent)}, ${to}, ${seen.word}` }, () => openAbout(to), icon(seen.icon, 20, seen.tone),
       h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), word([titleOfAgent(agent) !== agent.name && agent.name, seen.word, load && `${percent(load.cpu)} of the processor, ${size(load.memory)}, ${plural(load.processes, 'program', 'programs')}`].filter(Boolean).join(' · '), 'small soft'),
         (load || isComing) && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${load ? (load.cpu / 10).toFixed(1) : 0}%` } }))),
       isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
