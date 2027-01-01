@@ -1,6 +1,8 @@
 //! Somebody who took a machine of the Human: they have its key, and they follow no
 //! rules. They do not know the PIN, nor the password.
 
+use std::time::{Duration, Instant};
+
 use murmur_core::{MachineId, Policy, PolicySource, Resolved, VersionVector};
 use murmur_net::Peer;
 use murmur_pair::{Asking, Joiner, Verifier, hash_pin};
@@ -11,8 +13,8 @@ use murmur_proto::{
 use quinn::{RecvStream, SendStream};
 
 use super::{
-    Machine,
-    raw::{Raw, entries, hear, hello, now, room, say},
+    Machine, PATIENCE,
+    raw::{Raw, entries, hear, now, room, say, try_hello},
 };
 
 pub struct Thief {
@@ -37,9 +39,16 @@ impl Thief {
     /// As one that was taken before.
     pub async fn connects(machine: &Machine, to: &Machine) -> Self {
         let raw = Raw::instead_of(machine);
-        let peer = raw.find(to).await;
-        let (send, mut receive) = hello(&peer).await;
-        let PeerMessage::Hello { versions, .. } = hear(&mut receive).await.unwrap() else {
+        let end = Instant::now() + PATIENCE;
+        let (peer, (send, receive, first)) = loop {
+            let peer = raw.find(to).await;
+            if let Some(heard) = try_hello(&peer).await {
+                break (peer, heard);
+            }
+            assert!(Instant::now() < end, "it lets nobody in");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        };
+        let PeerMessage::Hello { versions, .. } = first else {
             panic!("no hello");
         };
         Self {
@@ -135,7 +144,7 @@ impl Thief {
             // Screens hear of a file only once it takes a while.
             for _ in 0..3 {
                 send.write_all(&[7; 600_000]).await.unwrap();
-                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                tokio::time::sleep(Duration::from_millis(400)).await;
             }
             return send;
         }

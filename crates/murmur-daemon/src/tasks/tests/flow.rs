@@ -37,6 +37,7 @@ async fn a_task_goes_through_work_and_review_by_messages_alone() {
     }
     let task = a.until_task(TaskState::InWork).await;
     assert_eq!(task.worker.unwrap().to_string(), "api@beta");
+    b.until_task(TaskState::InWork).await;
     b.act(agent("api"), finish(&key)).await.unwrap();
     // Murmur finds the reviewer.
     let told = b.woken("s-eye").await;

@@ -84,10 +84,9 @@ async fn a_goal_is_reviewed_as_a_whole_and_finished_once_by_the_human() {
             told.contains("yours now") && told.contains(key.as_str()),
             "{told}"
         );
-        until(&a, &goal, "it goes along", |task| {
-            task.state == TaskState::InWork
-        })
-        .await;
+        let is_begun = |task: &TaskInfo| task.state == TaskState::InWork;
+        until(&a, &goal, "it goes along", is_begun).await;
+        until(&b, key, "work", is_begun).await;
         b.act(agent("api"), finish(key)).await.unwrap();
         until(&b, key, "the reviewer", |task| task.reviewer.is_some()).await;
         for _ in 0..if key == &second { 2 } else { 0 } {

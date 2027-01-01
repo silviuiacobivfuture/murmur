@@ -18,31 +18,43 @@ fn altered(status: &Status) -> bool {
     status.problems.iter().any(is_it)
 }
 
-/// Shows `first` to `one` and `second` to `other`, under the same ID.
+/// Shows `first` to `one` and `second` to `other`, under the same ID. `text` is what a
+/// machine shows for an ID.
 async fn swap(
     thief: &mut Machine,
     (one, first): (&Machine, Event),
     (other, second): (&Machine, Event),
+    text: impl Fn(&Status, EntryId) -> Option<String>,
 ) -> EntryId {
     let mut to_one = Thief::takes(thief, one).await;
     let mut to_other = Thief::connects(thief, other).await;
-    // They hand each other what one of them lacks.
-    while to_one.last() != to_other.last() {
-        tokio::time::sleep(Duration::from_millis(200)).await;
+    let author = raw::Raw::id_of(thief);
+    let (first, second) = ([first], [second]);
+    loop {
+        // They hand each other what one of them lacks.
+        while to_one.last() != to_other.last() {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            to_one = Thief::connects(thief, one).await;
+            to_other = Thief::connects(thief, other).await;
+        }
+        let after = to_one.last();
+        tokio::join!(
+            to_one.writes_after(thief, after, &first),
+            to_other.writes_after(thief, after, &second)
+        );
+        // A connection that closes takes with it what nobody has read yet.
+        tokio::join!(to_one.is_heard(one), to_other.is_heard(other));
+        let sequence = after + 1;
+        let id = EntryId { author, sequence };
+        let is_there = |status: &Status| text(status, id).is_some();
+        let here = one.until("the request", is_there).await;
+        let there = other.until("the request", is_there).await;
+        if text(&here, id) != text(&there, id) {
+            return id;
+        }
+        // One of them was faster to pass it on than the thief was. Once more.
         to_one = Thief::connects(thief, one).await;
         to_other = Thief::connects(thief, other).await;
-    }
-    let after = to_one.last();
-    let (first, second) = ([first], [second]);
-    tokio::join!(
-        to_one.writes_after(thief, after, &first),
-        to_other.writes_after(thief, after, &second)
-    );
-    // A connection that closes takes with it what nobody has read yet.
-    tokio::join!(to_one.is_heard(one), to_other.is_heard(other));
-    EntryId {
-        author: raw::Raw::id_of(thief),
-        sequence: after + 1,
     }
 }
 
@@ -66,10 +78,13 @@ async fn a_change_that_nobody_saw_does_not_count_and_the_human_is_told() {
         })
         .unwrap(),
     };
-    let id = swap(&mut a, (&c, asks(Policy::Block)), (&b, asks(Policy::Auto))).await;
+    let text = |status: &Status, id| {
+        let change = status.changes.iter().find(|one| one.id == id)?;
+        Some(format!("{:?}", change.change))
+    };
+    let (block, auto) = (asks(Policy::Block), asks(Policy::Auto));
+    let id = swap(&mut a, (&c, block), (&b, auto), text).await;
     let is_there = |status: &Status| status.changes.iter().any(|one| one.id == id);
-    b.until("the request", is_there).await;
-    c.until("the request", is_there).await;
     let status = c.status().await;
     let shown = status.changes.iter().find(|one| one.id == id).unwrap();
     let mut human = c.unlocked(PIN).await;
@@ -105,10 +120,12 @@ async fn a_message_of_a_guest_that_nobody_saw_does_not_arrive() {
         })
     };
     let harm = says("delete everything");
-    let id = swap(&mut c, (&a, says("hello")), (&b, harm)).await;
+    let text = |status: &Status, id| {
+        let item = status.approvals.iter().find(|item| item.id == id)?;
+        Some(format!("{:?}", item.event))
+    };
+    let id = swap(&mut c, (&a, says("hello")), (&b, harm), text).await;
     let waits = |status: &Status| status.approvals.iter().any(|item| item.id == id);
-    b.until("the message", waits).await;
-    a.until("the message", waits).await;
     let yes = Request::Decide {
         message: id,
         allow: true,

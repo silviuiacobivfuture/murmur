@@ -207,6 +207,26 @@ async fn greet(peer: &Peer, own: Greeting) -> (SendStream, RecvStream) {
     (send, receive)
 }
 
+/// As `hello`, with what the other side says then. `None` if it closes the connection,
+/// such as while it still has an older one.
+pub async fn try_hello(peer: &Peer) -> Option<(SendStream, RecvStream, PeerMessage)> {
+    let mut send = peer.connection.open_uni().await.ok()?;
+    let hello = PeerMessage::Hello {
+        name: "beta".parse().unwrap(),
+        versions: Default::default(),
+        clock: now(),
+    };
+    for frame in [encode(&Greeting::OWN), encode(&hello)] {
+        let frame = frame.unwrap();
+        murmur_net::write_frame(&mut send, &frame).await.ok()?;
+    }
+    let mut receive = peer.connection.accept_uni().await.ok()?;
+    let theirs: Greeting = hear(&mut receive).await.ok()?;
+    assert_eq!(theirs, Greeting::OWN);
+    let first = hear(&mut receive).await.ok()?;
+    Some((send, receive, first))
+}
+
 /// Exchanges greetings and says that nothing is known yet.
 pub async fn hello(peer: &Peer) -> (SendStream, RecvStream) {
     hello_as(peer, Greeting::OWN).await
