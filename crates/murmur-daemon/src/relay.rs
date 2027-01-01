@@ -8,12 +8,17 @@ use std::{
 };
 
 use murmur_core::{Entry, MachineId, VersionVector};
-use murmur_proto::{Event, WireEntry, decode};
+use murmur_engine::read_event;
+use murmur_net::Peer;
+use murmur_proto::{Direction, Event, Moving, PeerMessage, Transfer, WireEntry, decode};
+use quinn::SendStream;
 use tokio::sync::Notify;
 
 use crate::{
     DaemonError,
+    host::say,
     hub::{Hub, lock, trusted},
+    versions,
 };
 
 const BATCH_ENTRIES: usize = 256;
@@ -187,8 +192,22 @@ impl State {
     }
 }
 
+/// Sends all that a machine lacks and may know.
+pub(crate) async fn send_entries(
+    hub: &Hub,
+    peer: &Peer,
+    known: &Known,
+    send: &mut SendStream,
+) -> Result<(), DaemonError> {
+    while let Some(entries) = next_batch(hub, peer.id, known)? {
+        announce(hub, peer.id, &entries, Direction::Sending);
+        say(send, &PeerMessage::Entries(entries)).await?;
+    }
+    Ok(())
+}
+
 /// The next entries for a machine, or `None` if it has or gets everything.
-pub(crate) fn next_batch(
+fn next_batch(
     hub: &Hub,
     peer: MachineId,
     known: &Known,
@@ -234,6 +253,48 @@ pub(crate) fn next_batch(
         }
     }
     Ok((!batch.is_empty()).then_some(batch))
+}
+
+/// Shows messages and clips that move between this machine and a peer. Entries
+/// only relayed on behalf of others are left out.
+pub(crate) fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direction: Direction) {
+    let own = hub.key.id();
+    let author = match direction {
+        Direction::Sending => own,
+        Direction::Receiving => peer,
+    };
+    let Some(name) = hub.machine_name(peer) else {
+        return;
+    };
+    let receiver = match direction {
+        Direction::Sending => peer,
+        Direction::Receiving => own,
+    };
+    let limit = 8; // A long catch-up should not flood the screen.
+    let moving = entries.iter().rev().filter(|entry| entry.author == author);
+    // What waits for a version is not there yet for anybody.
+    if !versions::may_work(hub, peer) {
+        return;
+    }
+    let kinds = moving.filter_map(|entry| match read_event(&entry.body)? {
+        Event::Message(message) if message.machine == receiver => Some(Moving::Message),
+        Event::ClipText(_) | Event::ClipFiles(_) => Some(Moving::Clip),
+        _ => None,
+    });
+    for what in kinds.take(limit) {
+        hub.moved(Transfer {
+            id: hub.next_id(),
+            direction,
+            what,
+            machine: name.clone(),
+            name: String::new(),
+            done: 1,
+            total: 1,
+            failed: false,
+            picture: None,
+            cancelled: false,
+        });
+    }
 }
 
 fn removes(entry: &Entry, peer: MachineId) -> bool {

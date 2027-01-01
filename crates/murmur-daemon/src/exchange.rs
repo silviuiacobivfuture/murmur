@@ -8,12 +8,11 @@ use std::{
 };
 
 use murmur_core::{Entry, MachineId, VersionVector};
-use murmur_engine::read_event;
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
-    Activity, AgentInfo, Codes, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage,
-    TASKS_PROTOCOL, Transfer, WireEntry, decode,
+    Activity, AgentInfo, Codes, Direction, Event, FACTS_PROTOCOL, Facts, PeerMessage,
+    TASKS_PROTOCOL, WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
@@ -26,7 +25,7 @@ use crate::{
     inbox,
     link::GOODBYE,
     machine, plane,
-    relay::{Known, next_batch},
+    relay::{Known, announce, send_entries},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
     sounds, tasks, versions,
 };
@@ -85,13 +84,12 @@ pub(crate) async fn send_changes(
             say(&mut send, &PeerMessage::Addresses(reachable.clone())).await?;
             addresses = reachable;
         }
-        while let Some(entries) = next_batch(hub, peer.id, known)? {
-            announce(hub, peer.id, &entries, Direction::Sending);
-            say(&mut send, &PeerMessage::Entries(entries)).await?;
-        }
-        // A removed machine was told so by the last batch, and learns nothing
-        // more. Above all it must not get a new password's verifier.
+        send_entries(hub, peer, known, &mut send).await?;
+        // A removed machine is told so, and learns nothing more. Above all it
+        // must not get a new password's verifier.
         let Some(now) = shown(hub, peer.id)? else {
+            // It may have been removed since the line above.
+            send_entries(hub, peer, known, &mut send).await?;
             let _ = send.finish();
             // It ends the connection once it has read that. If this machine did,
             // 0.3.1 and older could miss it.
@@ -349,47 +347,5 @@ fn take_hints(hub: &Hub, peer: &Peer, addresses: Vec<(MachineId, SocketAddr)>) {
     if !hints.is_empty() {
         lock(&hub.hints).extend(hints);
         hub.look.notify_one();
-    }
-}
-
-/// Shows messages and clips that move between this machine and a peer. Entries
-/// only relayed on behalf of others are left out.
-fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direction: Direction) {
-    let own = hub.key.id();
-    let author = match direction {
-        Direction::Sending => own,
-        Direction::Receiving => peer,
-    };
-    let Some(name) = hub.machine_name(peer) else {
-        return;
-    };
-    let receiver = match direction {
-        Direction::Sending => peer,
-        Direction::Receiving => own,
-    };
-    let limit = 8; // A long catch-up should not flood the screen.
-    let moving = entries.iter().rev().filter(|entry| entry.author == author);
-    // What waits for a version is not there yet for anybody.
-    if !versions::may_work(hub, peer) {
-        return;
-    }
-    let kinds = moving.filter_map(|entry| match read_event(&entry.body)? {
-        Event::Message(message) if message.machine == receiver => Some(Moving::Message),
-        Event::ClipText(_) | Event::ClipFiles(_) => Some(Moving::Clip),
-        _ => None,
-    });
-    for what in kinds.take(limit) {
-        hub.moved(Transfer {
-            id: hub.next_id(),
-            direction,
-            what,
-            machine: name.clone(),
-            name: String::new(),
-            done: 1,
-            total: 1,
-            failed: false,
-            picture: None,
-            cancelled: false,
-        });
     }
 }
