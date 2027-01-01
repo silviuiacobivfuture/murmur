@@ -60,6 +60,9 @@ impl App {
         if files.is_empty() {
             return;
         }
+        if self.is_changing_file() {
+            return;
+        }
         match self.drop_goes_to() {
             _ if self.overlay.is_some() => {
                 self.overlay = Some(Overlay::Finder(Finder::for_files(files)));

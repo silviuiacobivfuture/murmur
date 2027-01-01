@@ -44,7 +44,7 @@ fn a_pasted_picture_is_shown_opened_and_sent() {
         let mut stage = writing(size);
         paste_picture(&mut stage);
         stage.click_on("Open Picture");
-        stage.wait_for("Picture Picture");
+        stage.wait_for("Show all of it");
         stage.key(Key::Escape);
         stage.settle();
         stage.click("Send");

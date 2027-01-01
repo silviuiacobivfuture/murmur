@@ -93,7 +93,7 @@ pub fn show(
         });
     });
     if is_begun {
-        composer::files(app, ui, &mut draft);
+        composer::files(app, ui, &mut draft, &with);
         ui.spacing_mut().icon_spacing = ch;
         if draft.edit.is_none() {
             composer::permission(ui, &mut draft.ask_each);

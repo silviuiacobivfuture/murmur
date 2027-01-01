@@ -1411,8 +1411,9 @@ window. No other machine gets it.
 - Each machine has its own limits for files from others: the space (10 GB) and the
   largest that comes by itself (1 GB). Beyond the space the oldest go first.
 - Previews are made by the daemon: PNG, JPEG, GIF and WebP up to 32 MiB, one at a time
-  and with bounded memory, at most 960 pixels wide or high. Windows and pages only get
-  this copy, never the bytes another machine sent.
+  and with bounded memory, at most 2048 pixels wide or high. A message and the page ask for
+  960, and the viewer of the window for as much as it can have. They only get this copy, never
+  the bytes another machine sent.
 
 ## Sending
 
@@ -2007,6 +2008,67 @@ Each machine has its own setting, in Settings or with
 - `buttons`: Allow and Deny in the notification. dunst shows them in a menu that
   takes the keyboard.
 - `off`: none. Requests wait in murmur, the status bar and the next command's output.
+
+## Viewer
+
+`crates/murmur-view` finds out what a file is and gets its text, its rows or its pages, for the
+window and for the page. The files come from other people, so nothing of this runs in the daemon or
+in the window. `Viewer` starts murmur again as `murmur view-file`, which the help does not show. That
+process gets the file as its input and writes the result as its output. It opens no other file.
+
+- The first bytes say what a file is, and only then its name. HTML and SVG are only ever shown as
+  their source.
+- `hayro` draws the pages of a PDF, without `unsafe` code of its own. It brings fonts for files that have none.
+- Limits: 10 seconds, 32 MB for a PDF or a document, 1 MB of text, 5000 rows, 500 columns,
+  40 million pixels for a page, and 50 MB for everything that is unpacked from a document. On Linux
+  also 2 GB of memory. The process cannot make a file larger, and leaves no copy of its memory.
+- A crash or an end by the limits is an error that says to save the file instead.
+- `exact` says that writing the text or the rows again loses nothing. Only then can the file be
+  edited.
+
+`GET /api/view/…` of the page has the same checks as `/api/file/…`. The daemon is asked for the file
+each time, so it also decides each time who may read it.
+
+`GET /api/media/…` sends sound and video in parts, with `Range`. The type comes from the bytes of the
+file and is one of a fixed list, so anything else is refused, and HTML or SVG can never run. The
+policy of the page has `media-src 'self'` for it, and nothing more. A player asks many times, so one
+copy stays for 5 minutes after the last part. It belongs to one phone, one room and one state of the
+PIN, and goes when the phone is revoked. At most 3 copies are kept, and 8 parts are sent at once.
+
+The screen on the page is `page/viewer`, which the page loads with the first file that is opened
+(`openFiles` in `shell.js`). It is the only way to open a file or a picture:
+
+- `source.js` decides what to ask for. Sound and video go to their own route, and a file above 32 MB is
+  refused before the computer copies it. A picture that is not sent yet never leaves the page for this.
+  All other files that are not sent yet are read through their upload.
+- Each kind is a `content` with an `element` and what it can do: `find`, `zoom`, `bar`, `edit`, `end`.
+  `sheet.js` draws the frame around it and knows nothing of the kinds.
+- Everything is put on the page as text or drawn on a canvas. Pages come as PNG, at most 2 at once, and
+  only those that are near. Pages that are far away take no memory. A table has only its visible cells on the
+  page, and code gets its colours near the visible lines.
+- A received picture is a copy that the daemon makes. The page asks for at most 960 pixels wide or high.
+  A change is made to that copy.
+- An editor has `make`, which gives a new file with "changed" in its name. Nothing writes to the
+  original. `history.js` holds the steps for Undo. Marks keep the places of the picture as it came, so
+  turning and cropping lose nothing until the new file is made.
+- `mayClose` of an overlay can refuse to close. The viewer asks there once if changes would be lost.
+
+The screen in the window is `crates/murmur-window/src/viewer`, with the same parts, words and keys.
+`Viewer` in `mod.rs` holds the files and the `Goal`, which says where a changed file goes.
+
+- `source.rs` decides what to ask for. A received file is written by the daemon into a folder with the
+  mode 0700 beside the settings, which goes when the viewer shows something else. What a crash left is
+  deleted after a day.
+- `load.rs` does all slow work in threads: the process that looks into the file, the pages, and the new
+  file. What arrives for a file that is not shown any more is dropped.
+- The window decodes only pictures itself: the copies of the daemon, the pages that the other process
+  drew, and the Human's own pictures.
+- The window does not play sound or video. It gives the file to the program of the system, and only if
+  both its name and its first bytes say that it is sound or video.
+- `content.rs` has the kinds that are looked at, and `edit.rs` the editors. `sheet.rs`, `foot.rs` and
+  `keys.rs` are the frame around them. `stage.rs` scrolls, and `zoom.rs` makes larger and smaller.
+- While there are changes, nothing else takes the place of the viewer, such as a file that is dropped.
+- The test `viewing` has a `main` of its own, because it must also be the process that looks into files.
 
 ## Window
 

@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | given | guide | herdr | home | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | given | guide | herdr | home | machines | managing | map | own | readme | router | settings | sounds | tasks | texts | tour | twins | viewer | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -49,6 +49,8 @@ mod texts;
 mod tour;
 #[path = "shots/twins.rs"]
 mod twins;
+#[path = "shots/viewer.rs"]
+mod viewer;
 #[path = "shots/widths.rs"]
 mod widths;
 #[path = "shots/work.rs"]
@@ -91,6 +93,11 @@ fn open(state: Option<State>, size: (f32, f32)) -> Stage {
 }
 
 fn main() {
+    // The viewer starts this program again to look into a file.
+    let arguments: Vec<String> = std::env::args().collect();
+    if let Some(code) = murmur_view::child::run(&arguments) {
+        std::process::exit(code.into());
+    }
     let folder = std::env::args().nth(1).map(PathBuf::from);
     let folder = folder.expect("give a folder for the images");
     std::fs::create_dir_all(&folder).unwrap();
@@ -119,6 +126,7 @@ fn main() {
         Some("texts") => return texts::all(&shots),
         Some("tour") => return tour::all(&shots),
         Some("twins") => return twins::all(&shots),
+        Some("viewer") => return viewer::all(&shots),
         Some("widths") => return widths::all(&shots),
         Some("work") => return work::all(&shots),
         _ => {}

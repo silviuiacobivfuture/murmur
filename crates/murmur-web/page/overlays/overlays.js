@@ -37,6 +37,8 @@ const OVERLAY_FOCUS = {
 
 function closeOverlay() {
   const { overlay } = state;
+  // Changes that would be lost: it asks first.
+  if (overlay && overlay.mayClose && !overlay.mayClose()) return;
   // Some open above another one, and go back there.
   state.overlay = (overlay && overlay.under) || null;
   if (overlay && overlay.kind === 'pin') cancelPin(overlay);
@@ -86,7 +88,7 @@ function drawOverlay() {
   if (shownOverlay !== overlay) body.replaceChildren();
   shownOverlay = overlay;
   // The width is that of the contents, as in the window.
-  dialog.className = overlay.kind === 'finder' ? 'finds' : (overlay.isSheet ? 'sheet' : '');
+  dialog.className = overlay.kind === 'finder' ? 'finds' : overlay.look || (overlay.isSheet ? 'sheet' : '');
   dialog.style.width = `calc(min(${OVERLAY_WIDTHS[overlay.kind] || 540}px, 100vw - 64px) + 42px)`;
   show(body, view);
   if (!dialog.open) {

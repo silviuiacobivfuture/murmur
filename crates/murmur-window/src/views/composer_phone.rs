@@ -37,7 +37,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &mut Draft, fie
     if let Some(cursor) = cursor {
         composer::place_cursor(ui, field.id, cursor);
     }
-    composer::files(app, ui, draft);
+    composer::files(app, ui, draft, with);
     if !field.resting && draft.edit.is_none() {
         composer::permission(ui, &mut draft.ask_each);
     }

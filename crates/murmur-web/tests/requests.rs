@@ -344,7 +344,7 @@ async fn files_are_downloads_that_a_browser_will_not_open() {
         Some("attachment; filename*=UTF-8''bench%20results%20%3C1%3E.html")
     );
     assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
-    assert_eq!(answer.body, data::file(&data::LOG_HASH).1);
+    assert_eq!(answer.body, common::files::file(&data::LOG_HASH).1);
     let folder = setup.folder.path().join("downloads");
     // The last bytes can arrive just before the copy is deleted.
     let deleted = async {

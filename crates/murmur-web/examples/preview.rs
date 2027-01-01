@@ -10,8 +10,17 @@ use common::data;
 use murmur_proto::{Activity, AgentStatus, Failure, NearPhone, PhoneState, PhoneSystem, Reach};
 use tokio::io::{AsyncBufReadExt, BufReader};
 
+fn main() {
+    // It starts itself again to look into files, as the real program does.
+    let arguments: Vec<_> = std::env::args().collect();
+    if let Some(code) = murmur_view::child::run(&arguments) {
+        std::process::exit(code.into());
+    }
+    serve();
+}
+
 #[tokio::main(flavor = "current_thread")]
-async fn main() {
+async fn serve() {
     let port = std::env::args()
         .nth(1)
         .map_or(0, |port| port.parse().unwrap());

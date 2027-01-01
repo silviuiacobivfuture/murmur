@@ -3,9 +3,9 @@
 
 mod words;
 
-use self::words::{Ink, Painting, words};
+use self::words::{Ink, Painting, paint, words};
 
-use std::{ops::Range, sync::Arc};
+use std::{cell::Cell, ops::Range, sync::Arc};
 
 use eframe::egui::{
     self, Color32, FontFamily, FontId, Frame, Label, Margin, OpenUrl, Pos2, ScrollArea, Sense,
@@ -32,6 +32,14 @@ pub enum Goes {
     Agent(Address),
     /// By its key.
     Task(String),
+}
+
+/// What is looked for in a text, in small letters.
+#[derive(Clone, Copy)]
+pub struct Sought<'a> {
+    pub words: &'a str,
+    /// How many places come before the one that the Human is at.
+    pub before: Option<&'a Cell<usize>>,
 }
 
 #[derive(Default)]
@@ -82,6 +90,10 @@ pub fn host(to: &str) -> &str {
 /// wants to go.
 pub fn show(app: &App, ui: &mut Ui, text: &str, find: &str) -> Option<Goes> {
     let mut goes = None;
+    let find = Sought {
+        words: find,
+        before: None,
+    };
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 10.0;
         let blocks = blocks(ui, text);
@@ -102,7 +114,8 @@ pub fn show(app: &App, ui: &mut Ui, text: &str, find: &str) -> Option<Goes> {
     goes
 }
 
-fn one(app: &App, ui: &mut Ui, block: &Block, find: &str) -> Option<Goes> {
+/// Shows one part of a text.
+pub fn one(app: &App, ui: &mut Ui, block: &Block, find: Sought<'_>) -> Option<Goes> {
     let p = Palette::of(ui);
     let body = theme::BODY;
     match block {
@@ -169,7 +182,7 @@ fn plain(font: FontId, color: Color32) -> TextFormat {
     }
 }
 
-fn code(ui: &mut Ui, lang: &str, text: &str, find: &str) {
+fn code(ui: &mut Ui, lang: &str, text: &str, find: Sought<'_>) {
     let p = Palette::of(ui);
     let margin = Margin {
         left: 14,
@@ -202,20 +215,14 @@ fn code(ui: &mut Ui, lang: &str, text: &str, find: &str) {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 let format = plain(FontId::monospace(theme::SMALL), p.text);
-                let mut painting = Painting {
-                    job: LayoutJob::default(),
-                    letters: 0,
-                    places: Vec::new(),
-                    find,
-                    mark: (p.warn, p.page),
-                };
+                let mut painting = Painting::new(find, &p);
                 painting.add(text, &format, None);
                 ui.add(Label::new(painting.job).extend().selectable(true));
             });
     });
 }
 
-fn table(app: &App, ui: &mut Ui, rows: &[Vec<Vec<Span>>], find: &str) -> Option<Goes> {
+fn table(app: &App, ui: &mut Ui, rows: &[Vec<Vec<Span>>], find: Sought<'_>) -> Option<Goes> {
     let p = Palette::of(ui);
     let mut goes = None;
     let widest = ui.available_width() * 0.6;
@@ -239,6 +246,31 @@ fn table(app: &App, ui: &mut Ui, rows: &[Vec<Vec<Span>>], find: &str) -> Option<
             });
         });
     goes
+}
+
+/// In how many places of a part something is, as `one` marks them.
+pub fn places_in(app: &App, ui: &Ui, block: &Block, find: &str) -> usize {
+    const MANY: usize = usize::MAX / 2;
+    let p = Palette::of(ui);
+    let left = Cell::new(MANY);
+    let find = Sought {
+        words: find,
+        before: Some(&left),
+    };
+    let count = |spans: &[Span]| {
+        paint(app, &p, spans, Ink::new(p.text, theme::BODY), find);
+    };
+    match block {
+        Block::Text(spans) | Block::Head(_, spans) | Block::Quote(spans) => count(spans),
+        Block::Item { spans, .. } => count(spans),
+        Block::Table(rows) => rows.iter().flatten().for_each(|cell| count(cell)),
+        Block::Code { text, .. } => {
+            let format = plain(FontId::monospace(theme::SMALL), p.text);
+            Painting::new(find, &p).add(text, &format, None);
+        }
+        Block::Rule => {}
+    }
+    MANY - left.get()
 }
 
 /// Goes where a word leads.

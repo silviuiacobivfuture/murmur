@@ -48,11 +48,33 @@ pub(super) struct Painting<'a> {
     pub(super) job: LayoutJob,
     pub(super) letters: usize,
     pub(super) places: Vec<(Range<usize>, Goes)>,
-    pub(super) find: &'a str,
-    pub(super) mark: (Color32, Color32),
+    find: Sought<'a>,
+    /// Behind what was found, behind the one that the Human is at, and on both.
+    mark: [Color32; 3],
 }
 
-impl Painting<'_> {
+impl<'a> Painting<'a> {
+    pub(super) fn new(find: Sought<'a>, p: &Palette) -> Self {
+        Self {
+            job: LayoutJob::default(),
+            letters: 0,
+            places: Vec::new(),
+            find,
+            mark: [p.warn, p.accent, p.page],
+        }
+    }
+
+    /// Whether the Human is at the next place.
+    fn is_now(&self) -> bool {
+        let Some(before) = self.find.before else {
+            return false;
+        };
+        let left = before.get();
+        // All after it have a number that is never reached.
+        before.set(left.checked_sub(1).unwrap_or(usize::MAX));
+        left == 0
+    }
+
     pub(super) fn add(&mut self, words: &str, format: &TextFormat, goes: Option<Goes>) {
         let words = text::clean(words);
         let from = self.letters;
@@ -61,12 +83,12 @@ impl Painting<'_> {
             self.places.push((from..self.letters, goes));
         }
         let mut rest = 0;
-        for found in finds(&words, self.find) {
+        for found in finds(&words, self.find.words) {
             self.job
                 .append(&words[rest..found.start], 0.0, format.clone());
-            let (background, color) = self.mark;
+            let [usual, now, color] = self.mark;
             let marked = TextFormat {
-                background,
+                background: if self.is_now() { now } else { usual },
                 color,
                 ..format.clone()
             };
@@ -94,17 +116,16 @@ pub(super) fn finds(words: &str, find: &str) -> Vec<Range<usize>> {
     ranges.filter(fits).collect()
 }
 
-pub(super) fn words(app: &App, ui: &mut Ui, spans: &[Span], ink: Ink, find: &str) -> Option<Goes> {
-    let p = Palette::of(ui);
-    let mut painting = Painting {
-        job: LayoutJob::default(),
-        letters: 0,
-        places: Vec::new(),
-        find,
-        mark: (p.warn, p.page),
-    };
+pub(super) fn paint<'a>(
+    app: &App,
+    p: &Palette,
+    spans: &[Span],
+    ink: Ink,
+    find: Sought<'a>,
+) -> Painting<'a> {
+    let mut painting = Painting::new(find, p);
     for span in spans {
-        let format = ink.format(span.style, &p);
+        let format = ink.format(span.style, p);
         if let Some(to) = &span.to {
             let link = TextFormat {
                 color: p.accent,
@@ -136,7 +157,17 @@ pub(super) fn words(app: &App, ui: &mut Ui, spans: &[Span], ink: Ink, find: &str
         }
         painting.add(&span.text[rest..], &format, None);
     }
-    let Painting { job, places, .. } = painting;
+    painting
+}
+
+pub(super) fn words(
+    app: &App,
+    ui: &mut Ui,
+    spans: &[Span],
+    ink: Ink,
+    find: Sought<'_>,
+) -> Option<Goes> {
+    let Painting { job, places, .. } = paint(app, &Palette::of(ui), spans, ink, find);
     let said = job.text.clone();
     let label = Label::new(job).wrap().selectable(true);
     let (corner, galley, response) = label.layout_in_ui(ui);

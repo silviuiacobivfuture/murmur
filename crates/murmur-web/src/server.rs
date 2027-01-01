@@ -27,6 +27,7 @@ use crate::{
     https::{Scheme, scheme_of},
     hubs::Hubs,
     limits::{Attempts, Connections},
+    media::Media,
     owner::Owners,
     passes::Book,
     respond::Response,
@@ -34,6 +35,7 @@ use crate::{
     signature::Signatures,
     signpost::Post,
     upload::Uploads,
+    view::Views,
     visits::Visits,
 };
 
@@ -124,6 +126,8 @@ impl Server {
             downloads: Downloads::open(config.downloads.clone())?,
             uploads: Uploads::open(config.downloads)?,
             owners: Owners::default(),
+            views: Views::default(),
+            media: Media::default(),
             daemon,
         });
         let tasks = vec![
@@ -218,6 +222,7 @@ async fn clean(context: Arc<Context>) {
     loop {
         tokio::time::sleep(CLEAN_EVERY).await;
         context.uploads.clean();
+        context.media.clean();
         context.owners.unlocked.clean();
     }
 }

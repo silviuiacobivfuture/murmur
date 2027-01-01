@@ -8,6 +8,7 @@ pub mod cards;
 pub mod chat;
 pub mod crowd;
 pub mod data;
+pub mod files;
 mod guard;
 pub mod guided;
 pub mod http;
@@ -314,10 +315,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             };
         }
         Request::SaveFile { hash, folder, .. } => {
-            let (name, content) = data::file(hash);
-            let path = folder.join(name);
-            std::fs::write(&path, content).unwrap();
-            return Reply::Saved { path };
+            return take(world, &[]).unwrap_or_else(|| data::save(hash, folder));
         }
         Request::RemoveMachine { machine } => status.machines.retain(|m| m.name != *machine),
         Request::RevokePhone { phone } => status.phones.retain(|other| other != phone),

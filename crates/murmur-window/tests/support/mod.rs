@@ -12,6 +12,7 @@ pub mod chat;
 pub mod crowd;
 pub mod data;
 pub mod defaults;
+pub mod files;
 mod guard;
 #[path = "../../../murmur-web/tests/common/guided.rs"]
 pub mod guided;
@@ -358,10 +359,7 @@ impl State {
                     .lacks
                     .retain(|one| *one != murmur_proto::Lack::Lead);
             }
-            Request::SaveFile { folder, .. } => {
-                let path = folder.join("trace-2.json");
-                return Reply::Saved { path };
-            }
+            Request::SaveFile { folder, hash, .. } => return files::save(folder, *hash),
             Request::Preview { .. } => {
                 let picture = Some(data::picture());
                 return Reply::Preview { picture };

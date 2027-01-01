@@ -146,13 +146,13 @@ Open an agent in Chats, or press "Message" at the agent.
   murmur shows formats only. It never shows pictures from the internet and never runs anything.
 - **Links** show where they lead. The name of an agent or the number of a task opens it.
 - **Long messages** show their beginning. Press "Show the whole message" for the rest.
-- **Files.** Press the paper clip, drop a file on the chat, or paste it. Press a picture
-  to see it large.
+- **Files.** Press the paper clip, drop a file on the chat, or paste it. Press a file or a picture
+  to open it. See "Look at a file and change it" below.
 - **Pasted pictures and texts.** A picture that you copied, such as a part of the screen, becomes
   a file. A text of more than 20,000 letters also becomes a file. Press "Put it in the message" to
   have it as text again.
 - **Before you send.** Each file has a card with its picture or icon, its name, kind and size.
-  Press it to see the picture or read the text. If a file cannot be sent, its card tells you why,
+  Press it to open the file. If a file cannot be sent, its card tells you why,
   and the message waits until you remove it.
 - **Reply.** Your message then shows what it answers. Press the quote to go to that message.
 - **Names.** Type `@` to see the agents, `@all` and the projects. Choose one with the arrows and
@@ -163,6 +163,26 @@ Open an agent in Chats, or press "Message" at the agent.
 - **Search.** Press the magnifying glass above the chat, or `f`. Enter goes to the next
   message that has the words, and Shift+Enter to the one before.
 - **What you did not send** stays in the field, for each chat.
+
+## Look at a file and change it
+
+Press a file in a message, on the clipboard, or on the card of a file that you did not send yet. It
+opens in the window or on the page, on a computer and on a phone.
+
+- **What you can see.** Texts, Markdown with its formats, code with colours, tables, pictures and
+  PDF. Of Word, Excel and similar documents you see the text. If murmur cannot show a file, it
+  says so, and you can save it.
+- **Sound and video** play on the page. The window opens them in the program of your computer.
+- **Other files of the message.** Use the left and right arrow keys, or the arrows below the file.
+- **Size.** Press `+`, `-` and `0`, or the buttons below the file.
+- **Search.** Press Ctrl+F. Enter goes to the next place, and Shift+Enter to the one before.
+- **Change it.** Press "Edit". You can write in texts, Markdown, code and tables. On pictures and
+  pages of a PDF you can draw, write, turn and cut. A page of a PDF becomes a picture.
+- **When you are done.** "Attach to answer" puts the new file in your answer, and "Attach to message"
+  in the message that you write. "Save a copy" puts it in your folder. The first file never changes.
+- **Changes that you did not attach.** murmur asks before it leaves them.
+
+murmur looks into texts, documents and PDF files in a separate process, away from your messages.
 
 ## Look back
 

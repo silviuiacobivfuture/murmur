@@ -25,6 +25,7 @@ mod starting;
 mod subagents;
 mod tailnet;
 mod update;
+mod viewer;
 mod window;
 
 use crate::{
@@ -79,6 +80,7 @@ pub fn all() -> Vec<Explanation> {
         roles::ENTRIES,
         starting::ENTRIES,
         screens::ENTRIES,
+        viewer::ENTRIES,
         window::ENTRIES,
         subagents::ENTRIES,
         tailnet::ENTRIES,

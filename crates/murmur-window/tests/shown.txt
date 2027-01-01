@@ -146,6 +146,11 @@ talk | Waits for its next tool use
 talk | It ended before this arrived
 talk | Send through
 talk | Search in this chat
+talk | Open the picture login page.png
+talk | Open login page.png
+talk | Save login page.png
+talk | Open answers of the server.log
+talk | Save answers of the server.log
 talk | Works: Bash: cargo test routes
 stopped | Stopped: limit reached
 stopped | write to it to go on

@@ -1,0 +1,24 @@
+[package]
+name = "murmur-view"
+description = "Reads files of other people to show them: pages of a PDF, tables and texts."
+version.workspace = true
+repository.workspace = true
+license-file.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hayro = "0.10"
+murmur-core.workspace = true
+png = "0.18"
+quick-xml = "0.41"
+serde.workspace = true
+serde_json.workspace = true
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
+[lints]
+workspace = true

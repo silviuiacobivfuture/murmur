@@ -19,7 +19,11 @@ use hyper::{
 use murmur_core::is_hidden;
 use murmur_proto::{Reply, Request};
 use tempfile::TempDir;
-use tokio::{fs::File, io::AsyncReadExt, sync::Semaphore};
+use tokio::{
+    fs::File,
+    io::{AsyncRead, AsyncReadExt},
+    sync::Semaphore,
+};
 
 use crate::{
     WebError,
@@ -56,20 +60,13 @@ impl Downloads {
         })
     }
 
-    pub async fn send(
+    /// Has the daemon write a file to a private folder. The daemon decides each time
+    /// whether this may be read.
+    pub async fn copy_of(
         &self,
         daemon: &Daemon,
-        hash: &str,
-        mut paired: Paired,
-    ) -> Result<Response, WebError> {
-        let hash = *blake3::Hash::from_hex(hash)
-            .map_err(|_| WebError::Invalid("this is not a file's address".into()))?
-            .as_bytes();
-        let slot = self
-            .slots
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| WebError::Busy)?;
+        hash: [u8; 32],
+    ) -> Result<(TempDir, PathBuf), WebError> {
         let private = tempfile::Builder::new()
             .prefix(PREFIX)
             .tempdir_in(&self.folder)
@@ -83,6 +80,19 @@ impl Downloads {
             Reply::Saved { path } if path.parent() == Some(private.path()) => path,
             _ => return Err(unexpected()),
         };
+        Ok((private, path))
+    }
+
+    pub async fn send(
+        &self,
+        daemon: &Daemon,
+        hash: &str,
+        mut paired: Paired,
+    ) -> Result<Response, WebError> {
+        let hash = address(hash)?;
+        let slot = self.slots.clone().try_acquire_owned();
+        let slot = slot.map_err(|_| WebError::Busy)?;
+        let (private, path) = self.copy_of(daemon, hash).await?;
         let file = File::open(&path).await.map_err(io_error)?;
         let size = file.metadata().await.map_err(io_error)?.len();
 
@@ -104,9 +114,22 @@ impl Downloads {
     }
 }
 
+/// The hash that a request names.
+pub(crate) fn address(hash: &str) -> Result<[u8; 32], WebError> {
+    let hash = blake3::Hash::from_hex(hash);
+    let hash = hash.map_err(|_| WebError::Invalid("this is not a file's address".into()))?;
+    Ok(*hash.as_bytes())
+}
+
+/// `_held` is there until the end, such as the folder that the file is in.
+///
 /// Ending early breaks the promised length, so the browser reports a failure
 /// instead of keeping a cut-off file.
-async fn copy(mut file: File, mut sender: Sender<Bytes, io::Error>, _private: TempDir) {
+pub(crate) async fn copy(
+    mut file: impl AsyncRead + Unpin,
+    mut sender: Sender<Bytes, io::Error>,
+    _held: impl Send,
+) {
     loop {
         let mut chunk = vec![0; CHUNK];
         match file.read(&mut chunk).await {

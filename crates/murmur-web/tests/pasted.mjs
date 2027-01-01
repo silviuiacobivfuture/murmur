@@ -110,12 +110,16 @@ await settle();
 assert.equal(whySend(), 'Enter');
 assert.match(composer().text, /Picture, 1280 × 720, 340 kB/);
 assert.doesNotMatch(composer().text, /%/);
-// A press opens it, and closing goes back.
-press(`Open ${names[0]}`);
-const sheet = run('state.overlay.view(state.overlay)');
-assert.equal(sheet.flat().filter((one) => one.tag === 'canvas').length, 1);
-run('closeOverlay()');
-assert.equal(run('state.overlay'), null);
+// A press opens it in the viewer. One that is changed there is attached too.
+run('viewerScript.made = { open: (...all) => { globalThis.opened = all; } }');
+press(`Open ${names[1]}`);
+await settle();
+const [files, at, more] = context.opened;
+assert.deepEqual([files.map(({ name }) => name).join(), at, more.word, more.whyNot()], [names.join(), 1, 'Attach to message', null]);
+more.attach(run('usable([given])', context.given = new File(['y'], 'Picture changed.png', { type: 'image/png' })));
+assert.equal(draft().files.length, 3);
+assert.equal(draft().files[2].name, 'Picture changed.png');
+press('Remove Picture changed.png');
 
 assert.equal(run("conversationPreview('api@desk', null)"), 'Draft: 2 files');
 

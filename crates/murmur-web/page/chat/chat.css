@@ -28,7 +28,7 @@
 blockquote { padding-left: 14px; font-style: italic; }
 hr { width: 100%; height: 1px; border: 0; background: var(--edge); }
 .said-text strong { font-weight: 640; }
-.said-text code, .file-text, .listing pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+.said-text code, .listing pre { font: .875em/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
 .said-text code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); overflow-wrap: anywhere; }
 .said-text a, .mention { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .mention { display: inline; padding: 0; font: inherit; text-decoration: none; font-weight: 560; cursor: pointer; }
@@ -38,7 +38,7 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .mine .listing { background: color-mix(in srgb, var(--page) 55%, transparent); }
 .code-head { min-height: 32px; }
 .code-head .button { margin-right: -10px; }
-.listing pre, .file-text { white-space: pre; overflow-wrap: normal; }
+.listing pre { white-space: pre; overflow-wrap: normal; }
 .said-text table { border-collapse: collapse; }
 .said-text :is(th, td) { padding: 5px 20px 5px 0; text-align: left; vertical-align: top; }
 .said-text th { color: var(--faint); font-size: .8125rem; font-weight: 480; }
@@ -46,6 +46,8 @@ mark { border-radius: 3px; background: var(--warn); color: var(--page); }
 .quote { max-width: 100%; min-height: 24px; gap: 6px; border-radius: 6px; }
 .quote .faint { color: var(--soft); }
 .spoken .file { min-height: 40px; min-width: min(260px, 70vw); }
+.file-open { min-width: 0; min-height: 44px; border-radius: 8px; cursor: pointer; }
+.file-open:hover .medium { text-decoration: underline; text-underline-offset: 3px; }
 .see { display: block; align-self: flex-start; border-radius: var(--r1); cursor: zoom-in; }
 .foot { min-height: 28px; gap: 2px 10px; }
 .mine > .states { justify-content: flex-end; }
@@ -77,8 +79,6 @@ button.given-open:hover .medium { text-decoration: underline; text-underline-off
 .given-mark { flex: none; display: grid; place-items: center; width: 44px; min-height: 24px; }
 .given-open .lines { gap: 0; min-width: 0; }
 .given-note { gap: 0 12px; }
-.given-whole { display: block; align-self: center; max-width: 100%; max-height: 64dvh; object-fit: contain; border-radius: var(--r1); }
-.file-text { flex: 0 1 auto; max-height: 64dvh; padding: 14px; border-radius: var(--r1); background: var(--page); overflow: auto; }
 
 .transfer { display: flex; flex-direction: column; gap: var(--s2); }
 @media (pointer: coarse) {

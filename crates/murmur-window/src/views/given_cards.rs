@@ -7,15 +7,17 @@ use eframe::egui::{
     Align, Id, Image, Layout, Rect, ScrollArea, Ui, Vec2, load::SizedTexture, pos2,
 };
 
+use murmur_core::Recipient;
+
 use super::talk::{Draft, Note};
 use crate::{
     app::App,
     given::{Fact, Given, Kind, Problem},
     icons,
     kit::{self, Button, icon_button},
-    overlays::{Overlay, given::Look},
     text,
     theme::{self, Tone},
+    viewer::Goal,
 };
 
 const PICTURE: f32 = 44.0;
@@ -24,10 +26,10 @@ const TALLEST: f32 = 224.0;
 /// With more of them, a line above says how many.
 const FEW: usize = 3;
 
-/// The files of the message, and what became of the last paste.
-pub fn files(app: &mut App, ui: &mut Ui, draft: &mut Draft) {
+/// The files of the message to somebody, and what became of the last paste.
+pub fn files(app: &mut App, ui: &mut Ui, draft: &mut Draft, to: &Recipient) {
     if let Some(file) = show(&app.given, ui, draft) {
-        app.overlay = Some(Overlay::Given(Look::new(file, false)));
+        app.view_given(&draft.files, &file, Goal::Message(to.clone()));
     }
 }
 

@@ -266,6 +266,7 @@ pub fn picture(hash: &[u8; 32]) -> Option<murmur_proto::Picture> {
 pub fn play(name: &str, world: &mut World) -> bool {
     match name {
         "chat" => chat(world),
+        "files" => super::files::show(world),
         "stopped" => stopped(world),
         "transfers" => transfers(world),
         _ => return false,

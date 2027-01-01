@@ -136,6 +136,9 @@ impl App {
             }
             router.choice = None;
         }
+        if self.is_changing_file() {
+            return;
+        }
         self.overlay = Some(Overlay::Router(Unaddressed::default()));
     }
 

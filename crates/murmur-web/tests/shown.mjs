@@ -72,7 +72,7 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // The map waits for its style, which nobody loads here.
 const WAITS = /^await [^]*?^\}\);$/m;
-for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds', 'settings']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds', 'settings', 'viewer']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });
@@ -114,6 +114,9 @@ const aside = (n, state) => {
 const reply = said(2, '# Error codes\n```\nlet a = 1;\n```', null, {});
 reply.event = { answer: { from: 'api', text: reply.event.message.text, to: { author: [1], sequence: 1 }, group: null } };
 context.said = [said(1, 'Done?', 'delivered'), reply, said(3, 'Wait', 'received'), said(4, 'Late', 'expired'), said(5, 'Gone', 'expired', { taken_back: true }), aside(6, 'ready'), aside(7, 'expired')];
+context.said[0].event.message.attachments = ['login page.png', 'answers of the server.log'].map((name, index) => ({
+  name, size: 21_000, hash: Array(32).fill(index + 1), media_type: index ? 'text/plain' : 'image/png',
+}));
 const api = context.given.status.machines[0].agents[0];
 Object.assign(api, { status: 'working', activity: 'Bash: cargo test routes' });
 const talk = () => run("applyStatus(given); forgetHistory(); absorb(null, said.toReversed(), 200); sortThreads(); openConversation('api@desk'); state.view = 'Messages'; h('div', null, currentView())").text;

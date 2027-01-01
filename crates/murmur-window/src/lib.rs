@@ -62,6 +62,7 @@ mod theme;
 mod threads;
 mod top;
 mod view;
+mod viewer;
 mod views;
 mod whose;
 mod window;
