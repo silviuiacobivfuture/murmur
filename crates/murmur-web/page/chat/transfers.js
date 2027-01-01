@@ -33,6 +33,21 @@ function whyStopped({ cancelled }, sending, mayRetry) {
   return `It stopped before it was complete. Check that the other machine is online.${mayRetry ? ' Then try again. murmur skips the parts that arrived.' : ''}`;
 }
 
+const asSentence = (text) => {
+  const words = clean(text).trim().replace(/\.+$/, '');
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+};
+
+// An older murmur does not say why.
+function stoppedWhy(transfer, share, sending, mayRetry) {
+  const { why } = transfer;
+  if (!why) return note(whyStopped(transfer, sending, mayRetry));
+  return h('div', { class: 'lines' },
+    h('p', { class: 'medium wrapped' }, `Stopped at ${Math.floor(share * 100)}%: ${clean(why.message)}`),
+    note(`${asSentence(why.why)} ${asSentence(why.fix)}`),
+    mayRetry && transfer.done > 0 && note('What arrived is kept. "Try again" goes on from there.'));
+}
+
 function transferLine(transfer, index) {
   const sending = transfer.direction === 'sending';
   const share = transfer.done / Math.max(transfer.total, 1);
@@ -53,7 +68,7 @@ function transferLine(transfer, index) {
         faint(`${doing} ${sending ? 'to' : 'from'} ${transfer.machine} · ${amount}`)),
       mark,
       isFile && !isOver(transfer) && iconButton('X', `Stop ${oneLine(transfer.name, 60)}`, () => askTransfer(transfer, transferTitle(transfer), false), { blocked: blocked() })),
-    transfer.failed && note(whyStopped(transfer, sending, mayRetry)),
+    transfer.failed && stoppedWhy(transfer, share, sending, mayRetry),
     mayRetry && h('div', { class: 'line' }, button('Try again', () => askTransfer(transfer, title, true), { icon: 'ARROWS_CLOCKWISE', small: true, blocked: blocked(), 'aria-label': `Try again: ${title}` })),
     !transfer.failed && !finished && progress(share, title));
 }

@@ -106,6 +106,7 @@ async fn follow(world: &mut World, line: &[&str]) -> u8 {
                         let transfer = Transfer {
                             picture: None,
                             cancelled: false,
+                            why: None,
                             id: 1,
                             direction: Direction::Receiving,
                             what: Moving::File,

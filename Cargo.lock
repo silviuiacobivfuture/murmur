@@ -3148,6 +3148,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "murmur-log"
+version = "0.7.1"
+dependencies = [
+ "murmur-proto",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "murmur-machine"
 version = "0.7.1"
 dependencies = [

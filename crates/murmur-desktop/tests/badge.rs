@@ -18,6 +18,7 @@ fn file(done: u64) -> BadgeEvent {
     BadgeEvent::Moved(Transfer {
         picture: None,
         cancelled: false,
+        why: None,
         id: 1,
         direction: Direction::Sending,
         what: Moving::File,

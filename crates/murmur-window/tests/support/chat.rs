@@ -155,6 +155,7 @@ pub fn transfers() -> State {
         failed,
         picture: None,
         cancelled,
+        why: None,
     };
     state.status.transfers = vec![
         one(81, 20_000_000, false, false, "murmur-0.1.0-x86_64.tar.zst"),

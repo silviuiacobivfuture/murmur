@@ -2,10 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use murmur_net::Peer;
-use murmur_proto::{Attachment, Direction, Moving, Transfer};
+use murmur_net::{NetError, Peer};
+use murmur_proto::{Attachment, Direction, Failure, Moving, Transfer};
 
-use crate::hub::Hub;
+use crate::{DaemonError, hub::Hub};
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
@@ -34,6 +34,7 @@ impl<'a> Progress<'a> {
             total: file.size,
             failed: false,
             cancelled: false,
+            why: None,
             picture: file.media_type.starts_with("image/").then_some(file.hash),
         });
         Self {
@@ -59,9 +60,11 @@ impl<'a> Progress<'a> {
     }
 
     /// It ends before all of it arrived. The Human may fetch the rest.
-    pub(super) fn stopped(mut self, file: &Attachment, cancelled: bool) {
+    pub(super) fn stopped(mut self, file: &Attachment, error: &DaemonError) {
         if let Some(transfer) = &mut self.transfer {
+            let cancelled = *error == DaemonError::Cancelled;
             transfer.cancelled = cancelled;
+            transfer.why = (!cancelled).then(|| Box::new(Failure::from(error)));
             if transfer.direction == Direction::Receiving {
                 self.hub.stops.keep(transfer.id, file, cancelled);
             }
@@ -80,6 +83,11 @@ impl Drop for Progress<'_> {
     fn drop(&mut self) {
         if let Some(mut transfer) = self.transfer.take() {
             transfer.failed = true;
+            // Nobody said why, so its task ended with the connection.
+            if transfer.why.is_none() && !transfer.cancelled {
+                let lost = NetError::Lost("the connection ended".into());
+                transfer.why = Some(Box::new(Failure::from(&DaemonError::from(lost))));
+            }
             self.hub.moved(transfer);
         }
     }

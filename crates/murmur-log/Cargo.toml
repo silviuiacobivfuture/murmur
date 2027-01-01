@@ -1,0 +1,18 @@
+[package]
+name = "murmur-log"
+description = "What murmur did and what went wrong, kept on this machine for a while."
+version.workspace = true
+license-file.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+murmur-proto.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -343,6 +343,7 @@ pub fn transfer(done: u64) -> Transfer {
     Transfer {
         picture: None,
         cancelled: false,
+        why: None,
         id: 71,
         direction: Direction::Receiving,
         what: Moving::File,
