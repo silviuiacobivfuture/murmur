@@ -7,8 +7,13 @@ use murmur_engine::EngineError;
 use murmur_proto::{AppAsk, Reply, Request};
 
 use crate::{
-    DaemonError, clients::By, dialogs, house::House, hub::Hub, human::Shown, inbox, machine,
-    main_role, phones, start, takeover, trust, upkeep, work,
+    DaemonError,
+    clients::By,
+    dialogs,
+    house::House,
+    hub::{Hub, now},
+    human::Shown,
+    inbox, machine, main_role, phones, start, takeover, trust, upkeep, work,
 };
 
 pub(crate) async fn handle(
@@ -23,6 +28,7 @@ pub(crate) async fn handle(
         Request::AnswerRole { id, allow } => takeover::answer(house, hub, id, allow, is_page)?,
         Request::CancelRole { id } => takeover::cancel(house, hub, id)?,
         Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
+        Request::SetWeb { enabled } => main_role::set_page(house, hub, enabled).await?,
         Request::WaitForLead => start::wait(hub)?,
         Request::AllowStart { allowed: true } => {
             start::allow(house, hub, Shown::Here(by), None, None).await?;
@@ -47,6 +53,12 @@ pub(crate) async fn handle(
             claude_session,
             path,
         } => work::remember(hub, &claude_session, &path)?,
+        Request::Title(ask) => {
+            let title = hub.with(|active| active.engine.give_title(&ask.claude_session, now()))?;
+            return Ok(Reply::Title {
+                title: title.map(Into::into),
+            });
+        }
         Request::Work(ask) => return Ok(Reply::Work(work::page(hub, ask).await?)),
         Request::Block(ask) => return Ok(Reply::Block(work::block(hub, ask).await?)),
         Request::Machine(ask) => return machine::reply(hub, ask).await,
@@ -76,6 +88,7 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::OpenDialog { claude_session, .. }
         | Request::DialogDone { claude_session, .. }
         | Request::Transcript { claude_session, .. } => Some(claude_session),
+        Request::Title(ask) => Some(&ask.claude_session),
         Request::Subagents(ask) => ask.claude_session(),
         _ => None,
     }

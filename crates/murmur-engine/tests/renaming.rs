@@ -245,3 +245,56 @@ fn a_former_name_catches_nothing_once_somebody_else_had_it() {
     meet(&mut a.engine, &mut b.engine);
     assert_eq!(a.engine.state(late), Some(Delivery::Rejected));
 }
+
+#[test]
+fn a_conversation_gets_the_name_that_was_chosen_last() {
+    let (mut a, _b) = pair();
+    let title = |engine: &mut Engine, title: &str| {
+        let turn = engine.turn("sa", true, false, None, Some(title), 1_000);
+        turn.unwrap();
+        let wanted = engine.give_title("sa", 2_000).unwrap();
+        (
+            agents(engine).remove(0),
+            wanted.map(|name| name.to_string()),
+        )
+    };
+    let is = |name: &str, wanted: Option<&str>| (name.to_owned(), wanted.map(Into::into));
+    // Nobody chose a name in murmur, so the agent follows its conversation.
+    assert_eq!(title(&mut a.engine, "Fix Login"), is("fix-login", None));
+    rename(&mut a.engine, "fix-login@alpha", Some("api")).unwrap();
+    // The old title comes again until Claude took the new one.
+    assert_eq!(title(&mut a.engine, "Fix Login"), is("api", Some("api")));
+    assert_eq!(title(&mut a.engine, "Fix Login"), is("api", Some("api")));
+    assert_eq!(title(&mut a.engine, "api"), is("api", None));
+    // With /rename in Claude.
+    assert_eq!(title(&mut a.engine, "Payments"), is("payments", None));
+    // A title that Claude had before murmur gave it the name does not count.
+    rename(&mut a.engine, "payments@alpha", Some("web")).unwrap();
+    assert_eq!(title(&mut a.engine, "Older"), is("web", Some("web")));
+    assert_eq!(title(&mut a.engine, "web"), is("web", None));
+}
+
+#[test]
+fn a_closed_conversation_waits_for_its_name_once() {
+    let (mut a, _b) = pair();
+    a.engine.agent_offline("sa", 2_000).unwrap();
+    // It was enabled with a name, which its conversation gets too.
+    assert_eq!(a.engine.closed_untitled(), [("sa".to_owned(), 2_000)]);
+    assert_eq!(
+        a.engine.give_title("sa", 2_000).unwrap().unwrap().as_str(),
+        "one"
+    );
+    assert!(a.engine.closed_untitled().is_empty());
+    rename(&mut a.engine, "one@alpha", Some("api")).unwrap();
+    assert_eq!(a.engine.closed_untitled(), [("sa".to_owned(), 2_000)]);
+    a.engine.give_title("sa", 2_000).unwrap();
+    assert!(a.engine.closed_untitled().is_empty());
+    let mut a = a.restart();
+    assert!(a.engine.closed_untitled().is_empty());
+    // It goes on with the title from before, which the Human did not choose now.
+    a.engine.turn("sa", true, false, None, None, 3_000).unwrap();
+    assert_eq!(
+        a.engine.give_title("sa", 2_000).unwrap().unwrap().as_str(),
+        "api"
+    );
+}

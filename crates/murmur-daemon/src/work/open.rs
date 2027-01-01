@@ -66,10 +66,22 @@ pub(super) fn open(path: &Path, claude_session: &str, subagent: Option<&str>) ->
     })
 }
 
+/// Opens the transcript of a closed instance, to add to its end.
+pub(super) fn open_to_add(path: &Path, claude_session: &str) -> io::Result<File> {
+    if !is_plausible(path, claude_session) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    open_as(path, true)
+}
+
+pub(super) fn open_plain(path: &Path) -> io::Result<File> {
+    open_as(path, false)
+}
+
 /// Opens a regular file without following any link on the way, so it does not
 /// matter whether something was replaced since the path was checked.
 #[cfg(unix)]
-pub(super) fn open_plain(path: &Path) -> io::Result<File> {
+fn open_as(path: &Path, to_add: bool) -> io::Result<File> {
     use std::os::unix::fs::MetadataExt;
 
     use rustix::fs::{Mode, OFlags, open, openat};
@@ -80,6 +92,10 @@ pub(super) fn open_plain(path: &Path) -> io::Result<File> {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     const PASS: OFlags = OFlags::RDONLY;
 
+    let access = match to_add {
+        true => OFlags::RDWR | OFlags::APPEND,
+        false => OFlags::RDONLY,
+    };
     let folder = PASS | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let mut parts = path.components();
     if parts.next() != Some(Component::RootDir) {
@@ -94,7 +110,7 @@ pub(super) fn open_plain(path: &Path) -> io::Result<File> {
         let is_last = parts.peek().is_none();
         let flags = match is_last {
             // Opening a pipe would wait for its other end.
-            true => OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            true => access | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             false => folder,
         };
         at = openat(&at, name, flags, Mode::empty())?;
@@ -111,7 +127,7 @@ pub(super) fn open_plain(path: &Path) -> io::Result<File> {
 /// As above. Folders cannot be held open here, so the path is checked again once
 /// the file is open. Its last part is never followed.
 #[cfg(windows)]
-pub(super) fn open_plain(path: &Path) -> io::Result<File> {
+fn open_as(path: &Path, to_add: bool) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
 
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
@@ -121,6 +137,7 @@ pub(super) fn open_plain(path: &Path) -> io::Result<File> {
     }
     let file = fs::OpenOptions::new()
         .read(true)
+        .append(to_add)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)?;
     if !file.metadata()?.is_file() || fs::canonicalize(path)? != path {

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use murmur_core::{Label, NameCheck, NameProblem, Named, is_humans, is_murmurs, is_reserved, slug};
+use murmur_proto::AgentStatus;
 
 use super::{Agent, Agents, one_line};
 use crate::EngineError;
@@ -34,7 +35,9 @@ impl Agent {
 }
 
 impl Agents {
-    /// Follows the Claude session's own name. Returns whether it changed.
+    /// Follows the Claude session's own name. Returns whether it changed. Whichever
+    /// name the Human gave last counts. So a title that comes after the conversation
+    /// got the chosen name is a new name, and one from before is only an old title.
     pub(crate) fn retitle(
         &mut self,
         session: &str,
@@ -45,8 +48,14 @@ impl Agents {
         if title.is_empty() || self.session(session)?.title == title {
             return Ok(false);
         }
-        let is_chosen = self.session(session)?.chosen;
-        let name = match usable(&title, leads).filter(|_| !is_chosen) {
+        let agent = self.session(session)?;
+        if agent.name.as_str() == title {
+            agent.given = Some(agent.name.clone());
+        }
+        let was_given = agent.named_at_start || agent.given.as_ref() == Some(&agent.name);
+        let is_kept = agent.chosen && !was_given;
+        let is_kept = is_kept || agent.name.as_str() == title;
+        let name = match usable(&title, leads).filter(|_| !is_kept) {
             Some(name) => Some(self.free_name(&name, session)?),
             None => None,
         };
@@ -54,9 +63,34 @@ impl Agents {
         agent.title = title;
         if let Some(name) = name {
             agent.rename(name);
+            agent.chosen = false;
             self.take_name(session);
         }
         Ok(true)
+    }
+
+    /// The name that a conversation must get, if the Human chose one that it does not
+    /// have. It counts as given from now on.
+    pub(crate) fn give_title(&mut self, session: &str) -> Result<Option<Label>, EngineError> {
+        let agent = self.session(session)?;
+        if !agent.chosen || agent.title == agent.name.as_str() {
+            return Ok(None);
+        }
+        agent.given = Some(agent.name.clone());
+        Ok(agent.given.clone())
+    }
+
+    /// Conversations without a running Claude that did not get their chosen name, and
+    /// since when they are closed.
+    pub(crate) fn closed_untitled(&self) -> Vec<(String, u64)> {
+        let all = self.by_session.iter().filter(|(_, agent)| {
+            agent.chosen
+                && agent.status == AgentStatus::Offline
+                && agent.title != agent.name.as_str()
+                && agent.given.as_ref() != Some(&agent.name)
+        });
+        all.map(|(session, agent)| (session.clone(), agent.since))
+            .collect()
     }
 
     /// The present and the former names of an agent, without those that belong
@@ -155,6 +189,8 @@ impl Agents {
         };
         let agent = self.session(session)?;
         agent.chosen = is_chosen;
+        agent.given = None;
+        agent.named_at_start = false;
         agent.rename(name);
         self.take_name(session);
         Ok(())

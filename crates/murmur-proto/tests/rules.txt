@@ -201,6 +201,7 @@ task plan from="user": login waits
 task plan from={"agent":"api"}: nothing waits
 task refresh: nothing passes
 task show: nothing passes
+title: nothing passes
 transcript: nothing passes
 transfers again: nothing passes
 transfers cancel: nothing passes

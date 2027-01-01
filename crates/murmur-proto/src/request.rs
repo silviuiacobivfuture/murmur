@@ -8,8 +8,8 @@ use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
     EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk,
     MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
-    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk,
-    WorkAsk,
+    ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk, TurnEnd,
+    UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -396,4 +396,5 @@ pub enum Request {
     Login(LoginAsk),
     Sounds(SoundAsk),
     Share(ShareAsk),
+    Title(TitleAsk),
 }

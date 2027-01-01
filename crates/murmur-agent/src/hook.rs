@@ -18,8 +18,8 @@ use crate::{
     frame, handover, how,
     identity::{Identity, identify},
     instances::{self, Note},
-    overview, permission, question, seen, subagent, task_hook, text, told, transcript, typed, wait,
-    woken,
+    overview, permission, question, seen, subagent, task_hook, text, title, told, transcript,
+    typed, wait, woken,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -228,7 +228,12 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
                 "\n\nmurmur has texts about how you work. Read them now with the tool `context`.";
         }
     }
-    Ok(add_context("SessionStart", &greeting))
+    let title = title::wanted(&mut client, input).await;
+    Ok(title::add(
+        add_context("SessionStart", &greeting),
+        "SessionStart",
+        title,
+    ))
 }
 
 /// Tells an agent who it is and whom it can work with. `event` is the one of the
@@ -292,6 +297,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
     let how = context.texts.is_old_plugin;
     let news = news(&mut client, input, context, how).await;
     transcript::tell(&mut client, input).await;
+    let title = title::wanted(&mut client, input).await;
     let messages = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     let mut said = news;
     if !messages.is_empty() {
@@ -302,6 +308,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
         true => Output::default(),
         false => add_context("UserPromptSubmit", &said),
     };
+    let output = title::add(output, "UserPromptSubmit", title);
     Ok(match items.is_empty() {
         true => output.into(),
         false => Answer::with_messages(output, handing),

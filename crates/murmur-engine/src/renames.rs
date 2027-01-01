@@ -187,6 +187,23 @@ impl Engine {
         })
     }
 
+    /// The name that the conversation of an agent must get now. `None`: as it is.
+    pub fn give_title(&mut self, session: &str, now: u64) -> Result<Option<Label>, EngineError> {
+        self.transact(now, |engine| {
+            let given = engine.agents.give_title(session)?;
+            if given.is_some() {
+                engine.save_agents()?;
+            }
+            Ok(given)
+        })
+    }
+
+    /// Closed conversations that did not get their chosen name yet, and since when they
+    /// are closed.
+    pub fn closed_untitled(&self) -> Vec<(String, u64)> {
+        self.agents.closed_untitled()
+    }
+
     /// Where an agent went that had this name, to say so to whoever still uses it.
     pub fn renamed_to(&self, agent: &Address) -> Option<Address> {
         let old = AgentRef {

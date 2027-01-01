@@ -104,6 +104,10 @@ pub enum Reply {
     Passes {
         passes: Vec<Pass>,
     },
+    /// What the conversation must be called now. `None`: as it is.
+    Title {
+        title: Option<String>,
+    },
     Inbox {
         items: Vec<InboxItem>,
         /// There are more than fit.

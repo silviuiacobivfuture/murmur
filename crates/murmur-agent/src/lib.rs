@@ -30,6 +30,7 @@ mod task_hook;
 mod task_tools;
 mod template_tools;
 mod text;
+mod title;
 mod told;
 mod tools;
 mod transcript;
