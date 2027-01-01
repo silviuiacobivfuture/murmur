@@ -59,19 +59,18 @@ async function look(name) {
   if (seen.small > 0) faults.push(`${name}: ${seen.small} places are too small for a finger`);
 }
 
-// Writes a message with a finger and the keyboard, and looks if the daemon got it.
+// Writes and sends a message, and looks if the daemon got it. The driver of the
+// simulator cannot type, not even in an empty page, so Safari puts the text in itself.
 async function message(server, lines) {
   const text = 'Hello from an iPhone';
-  const find = async (value) => Object.values(await call('POST', `/session/${session}/element`, { using: 'css selector', value }))[0];
-  const tap = async (value) => call('POST', `/session/${session}/element/${await find(value)}/click`, {});
   await run('openConversation("nightly@build-box")');
   await until('the field for a message is there', 'return !!document.getElementById("composer")');
-  await tap('#composer');
-  await call('POST', `/session/${session}/element/${await find('#composer')}/value`, { text });
+  await run('document.getElementById("composer").focus()');
+  await wait(700);
+  await run('document.execCommand("insertText", false, arguments[0])', text);
   await until('the text is in the field', 'return document.getElementById("composer").value === arguments[0]', text);
   await look('message-written');
-  const send = await run('return [...document.querySelectorAll(".composer button")].find((one) => one.innerText.trim() === "Send")');
-  await call('POST', `/session/${session}/element/${Object.values(send)[0]}/click`, {});
+  await run('[...document.querySelectorAll(".composer button")].find((one) => one.innerText.trim() === "Send").click()');
   await until('the field is empty after sending', 'return document.getElementById("composer").value === ""');
   await look('message-sent');
   server.stdin.write('asked\n');
