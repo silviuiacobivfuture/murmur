@@ -309,7 +309,9 @@ pub(super) fn away(house: &House) -> Vec<SoundCall> {
     };
     let own = own_id(house);
     let there: Vec<_> = lock(&group.links).keys().copied().collect();
-    if there.is_empty() && lock(&group.active_net).is_none() {
+    // A network without Tailscale is not known by name.
+    let is_on_net = group.network.client().is_none() || lock(&group.active_net).is_some();
+    if there.is_empty() && !is_on_net {
         return Vec::new();
     }
     let machines = group.with(|active| Ok::<_, DaemonError>(active.engine.machines()));

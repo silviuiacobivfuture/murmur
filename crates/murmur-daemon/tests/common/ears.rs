@@ -192,6 +192,10 @@ pub async fn set(machine: &Machine, change: SoundChange) {
     machine.ask(Request::Sounds(ask)).await.unwrap();
 }
 
+pub async fn set_kind(machine: &Machine, kind: SoundKind, sound: Option<Sound>) {
+    set(machine, SoundChange::Kind { kind, sound }).await;
+}
+
 pub async fn state(machine: &Machine) -> SoundState {
     match machine.ask(Request::Sounds(SoundAsk::Show)).await.unwrap() {
         Reply::Sounds(SoundReply::State(state)) => *state,

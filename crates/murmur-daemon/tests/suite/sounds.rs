@@ -11,10 +11,7 @@ use murmur_proto::{
 use tokio::time::{sleep, timeout};
 
 use crate::{
-    common::{
-        PASSWORD, PATIENCE,
-        ears::{APART, QUIET, asks, ends_turn, fleet, here, needs, set, state, touch, until_state},
-    },
+    common::{PASSWORD, PATIENCE, ears::*},
     humans::send,
     rooms::with,
 };
@@ -223,7 +220,7 @@ async fn off_paused_and_quiet_hold_on_all_machines() {
 
     set(&fleet[1], SoundChange::Pause { until: 0 }).await;
     let (kind, sound) = (SoundKind::Needs, None);
-    set(&fleet[1], SoundChange::Kind { kind, sound }).await;
+    set_kind(&fleet[1], kind, sound).await;
     until_state(&fleet[0], "no sound for it", |state| {
         state.silence.is_none() && state.settings.of(kind).is_none()
     })
@@ -232,7 +229,7 @@ async fn off_paused_and_quiet_hold_on_all_machines() {
     ears.silence(0).await;
 
     let sound = Some(Sound::Done);
-    set(&fleet[1], SoundChange::Kind { kind, sound }).await;
+    set_kind(&fleet[1], kind, sound).await;
     until_state(&fleet[0], "another sound", |state| {
         state.settings.of(kind) == sound
     })
@@ -361,8 +358,7 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
     // The end of a turn makes no sound at first.
     ends_turn(&fleet[0], None).await;
     ears.silence(0).await;
-    let (kind, sound) = (SoundKind::Done, Some(Sound::Done));
-    set(&fleet[0], SoundChange::Kind { kind, sound }).await;
+    set_kind(&fleet[0], SoundKind::Done, Some(Sound::Done)).await;
     ends_turn(&fleet[0], None).await;
     assert_eq!(ears.next(0).await.1, Sound::Done);
     sleep(APART).await;
@@ -372,7 +368,7 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
     assert_eq!(ears.next(1).await.1, Sound::Problem);
     sleep(APART).await;
     let (kind, sound) = (SoundKind::Trouble, None);
-    set(&fleet[1], SoundChange::Kind { kind, sound }).await;
+    set_kind(&fleet[1], kind, sound).await;
     let is_off = |state: &murmur_proto::SoundState| state.settings.of(kind).is_none();
     until_state(&fleet[0], "no sound for errors", is_off).await;
     let kind = "overloaded".to_owned();
@@ -386,8 +382,9 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_that_went_away_is_heard_once() {
     let (_wire, mut fleet, ears) = fleet(2).await;
-    let (kind, sound) = (SoundKind::Machines, Some(Sound::Soft));
-    set(&fleet[0], SoundChange::Kind { kind, sound }).await;
+    // The lead is away after the restart below, and that would be heard first.
+    set_kind(&fleet[0], SoundKind::Trouble, None).await;
+    set_kind(&fleet[0], SoundKind::Machines, Some(Sound::Soft)).await;
     fleet[0].timing.missing = Duration::from_secs(2);
     fleet[0].stop().await;
     fleet[0].resume().await;
@@ -395,6 +392,6 @@ async fn a_machine_that_went_away_is_heard_once() {
     let answers = |state: &murmur_proto::SoundState| state.machines[1].volume.is_some();
     until_state(&fleet[0], "m1 answers", answers).await;
     fleet[1].stop().await;
-    assert_eq!(ears.next(0).await.0, 0);
+    assert_eq!(ears.next(0).await, (0, Sound::Soft, 60));
     ears.silence(1).await;
 }
