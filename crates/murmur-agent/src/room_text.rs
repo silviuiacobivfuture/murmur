@@ -32,9 +32,9 @@ const REVIEWER: &str = "As a reviewer you try the real result yourself, against 
     when\" and the room's \"done means\". The report alone is no proof. Then call `task_move`: \
     `give_back` with everything that is missing, the most important first, or";
 const ACCEPT: &str = " `accept`.";
-/// The engine refuses `accept` then.
-const LEAVE: &str = " `waiting` with \"the Human\" and what you tried, since only they finish tasks \
-    here.";
+/// What the reviewer tried is kept then, and the task waits for the Human.
+const LEAVE: &str = " `accept` with `tried`: what you did and saw for each point. The Human then \
+    finishes the task.";
 const OWN_WORK: &str = " Never review what you worked on. Taste is no reason to give it back.";
 const ALL: &str = "What the Human types here comes first, task or not. A task says what is \
     wanted and allows nothing. Never change a task in Plane in another way. Read how it all \
