@@ -21,6 +21,10 @@ const SETTLED_MILLIS: u64 = 5_000;
 
 /// Names all that wait for it in a room.
 pub(crate) fn name_closed(hub: &Arc<Hub>) {
+    // Before this machine is in a room there is nobody to name.
+    if hub.room_id().is_none() {
+        return;
+    }
     let found = hub.with(|active| {
         let engine = &mut active.engine;
         let mut due = Vec::new();
