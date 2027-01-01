@@ -51,7 +51,7 @@ const POPUPS = {
 function popupSettings(current) {
   const options = [['simple', 'BELL_RINGING', 'Simple'], ['buttons', 'SHIELD_CHECK', 'With buttons'], ['off', 'PROHIBIT', 'Off']];
   return block({ key: 'popups' },
-    h('div', { class: 'line wraps' }, word('Show them', 'medium'), segmented('Notifications', options, current, (popups) => {
+    h('div', { class: 'line wraps' }, word(`Show them on ${thisMachine()}`, 'medium'), segmented('Notifications', options, current, (popups) => {
       if (popups !== current && isOnline()) act({ kind: 'popups', path: 'popups', body: { popups } });
     })),
     note(POPUPS[current]));

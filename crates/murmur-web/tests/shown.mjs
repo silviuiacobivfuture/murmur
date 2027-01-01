@@ -47,6 +47,10 @@ const items = [{ kind: 'change', change }, { kind: 'task', task: tasks[0], wish:
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items, more: false }),
   'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
+  'asks/sounds': () => ({
+    reply: 'sounds', sounds: 'state', settings: { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 }, chosen: null, silence: null, plays: { machine: 'desk', why: 'used' },
+    machines: [{ name: 'desk', is_this: true, online: true, volume: 60 }, { name: 'laptop', online: true, volume: 60, problem: { message: 'The speakers are muted' } }],
+  }),
   'asks/plane': () => ({ projects: [SHOP, WEB].map((one) => ({ ...one, writes: true })) }), 'asks/task': () => ({ reply: 'task', ...tasks[0], text: '', written_by: null, url: null, result: null, rounds: 1, steps: [] }),
 };
 const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
@@ -54,7 +58,7 @@ const context = vm.createContext({
   Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   fetch: async (path) => ({ status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify((answers[path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '').split('?')[0]] || (() => null))()) }),
   document: {
-    hidden: false, activeElement: { nodeName: 'BODY' }, addEventListener() {}, querySelector: () => ({}), createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
+    hidden: false, hasFocus: () => false, activeElement: { nodeName: 'BODY' }, addEventListener() {}, querySelector: () => ({}), createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
     getElementById: () => new Node(), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(),
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
@@ -68,7 +72,7 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // The map waits for its style, which nobody loads here.
 const WAITS = /^await [^]*?^\}\);$/m;
-for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });

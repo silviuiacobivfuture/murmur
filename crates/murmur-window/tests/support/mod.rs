@@ -49,7 +49,7 @@ use std::{
 
 use murmur_client::{Lines, Listener, Stream};
 use murmur_proto::{
-    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SshAsk, Status, TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SoundAsk, SshAsk, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -245,7 +245,7 @@ impl State {
                 };
             }
             // Noted before it waited.
-            Request::Work(_) => {}
+            Request::Work(_) | Request::Sounds(SoundAsk::Here { .. }) => {}
             _ => self.seen.push(request.clone()),
         }
         if let Some(reply) = self.login.answer(request) {
@@ -340,6 +340,7 @@ impl State {
             | Request::Subagents(_)
             | Request::Control(_)
             | Request::Context(_)
+            | Request::Sounds(_)
             | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }

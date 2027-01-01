@@ -71,6 +71,10 @@ pub struct Facts {
     /// About the Human's machines and their password. Only between those.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub own: Option<OwnFacts>,
+    /// `SoundSettings` as JSON, and when they were set. Only in the group of the Human's
+    /// machines.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub sounds: Option<(u64, String)>,
 }
 
 /// Nothing instead of what this version cannot read.

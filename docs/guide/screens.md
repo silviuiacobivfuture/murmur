@@ -397,6 +397,8 @@ murmur config set notifications off
   button by mistake.
 - `off`: no notifications. Requests wait in murmur.
 
+murmur also makes a sound, on the machine that you used last. See `murmur docs sounds`.
+
 ### The badge beside the pointer
 
 In i3, a small badge beside the pointer shows clips and files that come and go, and messages from

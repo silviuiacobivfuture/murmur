@@ -12,6 +12,7 @@ base64 = "0.22"
 blake3 = "1.8"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 murmur-cert.workspace = true
 murmur-client.workspace = true
 murmur-core.workspace = true

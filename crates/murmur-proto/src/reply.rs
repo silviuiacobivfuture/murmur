@@ -10,10 +10,14 @@ use crate::{
     Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, Outcome, Pass, Past, PasteInfo, Pasted,
     Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, Reason, Release,
-    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess, SshInfo,
-    StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
+    RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SoundReply, SshAccess,
+    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
     Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage, room::is_false,
 };
+
+mod activity;
+
+pub use activity::Activity;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -164,6 +168,7 @@ pub enum Reply {
     Past(Past),
     /// Answers `Login`.
     Login(LoginReply),
+    Sounds(SoundReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,29 +286,6 @@ fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
 
 fn is_default(settings: &RoomSettings) -> bool {
     *settings == RoomSettings::default()
-}
-
-/// Something a screen may want to react to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "activity", rename_all = "snake_case")]
-// These are sent at once and never stored in bulk, so their size is no concern.
-#[allow(clippy::large_enum_variant)]
-pub enum Activity {
-    /// Request `Status` again.
-    StatusChanged,
-    /// Request `History` again.
-    HistoryChanged,
-    /// A message on any machine needs an answer.
-    ApprovalNeeded(Item),
-    Moved(Transfer),
-    /// The Human wants the interrupted paste to continue.
-    ContinuePaste,
-    /// The Human wants a terminal here that connects to this machine.
-    OpenSsh {
-        machine: Label,
-    },
-    /// A background task failed.
-    Problem(Failure),
 }
 
 /// A room on another machine that can be joined.

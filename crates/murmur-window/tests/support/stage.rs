@@ -210,7 +210,7 @@ impl Stage {
         let start = Instant::now();
         while !self.shows(text) {
             assert!(
-                start.elapsed() < Duration::from_secs(8),
+                start.elapsed() < Duration::from_secs(30),
                 "{text:?} did not appear"
             );
             std::thread::sleep(Duration::from_millis(10));

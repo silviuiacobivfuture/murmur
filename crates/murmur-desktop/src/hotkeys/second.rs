@@ -1,8 +1,8 @@
 //! A second set of keys beside the Human's own.
 //!
-//! Older versions told people with Moonlight to use Super+Alt+Shift, since
-//! Moonlight takes Ctrl+Alt+Shift during a stream. The guide and the screens
-//! name Ctrl+Alt+Shift, so there both sets work.
+//! The guide and the screens name Ctrl+Alt+Shift, which Moonlight takes during a
+//! stream. Only Super+Alt+Shift can reach the computer at the other end, and that
+//! one does not know that it is streamed. So both sets work wherever they can.
 
 use super::{Action, Combo, Hotkeys, Key, Modifiers};
 
@@ -35,14 +35,26 @@ impl Hotkeys {
         }
     }
 
-    /// With the usual keys as well, except those that something else uses. Only
-    /// for the one set that murmur itself suggested.
-    pub fn with_usual(&self, is_taken: impl Fn(Action) -> bool) -> Self {
+    /// The set that belongs beside this one. Only murmur's own two have one: any other
+    /// is a choice of the Human.
+    pub fn second(&self) -> Option<Self> {
+        let (usual, beside) = (Self::default(), Self::beside_moonlight());
+        match self.own() {
+            own if own == usual => Some(beside),
+            own if own == beside => Some(usual),
+            _ => None,
+        }
+    }
+
+    /// With the second set as well, except those that something else uses.
+    pub fn with_second(&self, is_taken: impl Fn(Action, &Combo) -> bool) -> Self {
         let mut hotkeys = self.own();
-        if hotkeys == Self::beside_moonlight() {
-            let usual = Self::default();
-            let free = Action::ALL.into_iter().filter(|action| !is_taken(*action));
-            hotkeys.also = free.map(|it| (it, usual.get(it).clone())).collect();
+        if let Some(second) = self.second() {
+            let all = Action::ALL.into_iter().map(|it| (it, second.get(it)));
+            let free = all.filter(|(action, combo)| !is_taken(*action, combo));
+            hotkeys.also = free
+                .map(|(action, combo)| (action, combo.clone()))
+                .collect();
         }
         hotkeys
     }
@@ -65,22 +77,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_set_that_murmur_suggested_gets_a_second_one() {
+    fn only_the_two_sets_of_murmur_belong_together() {
         let set = Hotkeys::beside_moonlight();
         assert_eq!(set.send_clipboard.to_string(), "Alt+Shift+Super+C");
-        let both = set.with_usual(|action| action == Action::Window);
+        let both = set.with_second(|action, _| action == Action::Window);
         assert_eq!(both.own(), set);
         assert_eq!(both.all().count(), 7);
         assert_eq!(both.of(Action::Window).count(), 1);
         assert!(both.validate().is_ok());
         // Done again, it stays the same.
-        assert_eq!(both.with_usual(|action| action == Action::Window), both);
+        assert_eq!(both.with_second(|action, _| action == Action::Window), both);
+        // At the other end of a stream, nothing tells of Moonlight.
+        let usual = Hotkeys::default().with_second(|_, _| false);
+        assert_eq!(usual.own(), Hotkeys::default());
+        let pasting: Vec<_> = usual.of(Action::History).map(Combo::to_string).collect();
+        assert_eq!(pasting, ["Ctrl+Alt+Shift+V", "Alt+Shift+Super+V"]);
 
         let mut other = set.clone();
         other.set(Action::Window, "F9".parse().unwrap());
-        for chosen in [other, Hotkeys::default()] {
-            assert_eq!(chosen.with_usual(|_| false), chosen);
-        }
+        assert_eq!(other.with_second(|_, _| false), other);
     }
 
     #[test]
@@ -88,7 +103,7 @@ mod tests {
         let own = Hotkeys::beside_moonlight();
         let text = serde_json::to_string(&own).unwrap();
         assert!(!text.contains("also"), "{text}");
-        let both = own.with_usual(|_| false);
+        let both = own.with_second(|_, _| false);
         let json = serde_json::to_value(&both).unwrap();
         // The four that every version knows are where they always were.
         assert_eq!(json["window"], "Alt+Shift+Super+M");

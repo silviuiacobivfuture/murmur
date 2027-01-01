@@ -127,6 +127,9 @@ async fn whoever_does_not_go_on_is_let_go() {
     let begin = async |bytes: &[u8]| {
         let mut stream = TcpStream::connect(&setup.host).await.unwrap();
         stream.write_all(bytes).await.unwrap();
+        // The clock stands still meanwhile, so the page's limit begins before the one here.
+        let moment = || std::thread::sleep(Duration::from_millis(100));
+        tokio::task::spawn_blocking(moment).await.unwrap();
         stream
     };
     for (bytes, limit) in [(&b""[..], 31), (b"\x16", 11), (b"\x16\x03\x01\x02\x00", 11)] {

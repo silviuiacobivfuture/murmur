@@ -52,6 +52,7 @@ mod seek;
 mod setup;
 mod shell;
 mod single;
+mod sounds;
 mod starting;
 mod target;
 mod text;

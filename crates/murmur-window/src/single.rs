@@ -88,10 +88,17 @@ impl Wishes {
     }
 
     /// Call it in each frame. Returns whether the window comes from behind.
-    pub fn grant(&self, ctx: &egui::Context, can_raise: bool) -> bool {
+    /// `in_front` is what the desktop says, where it does.
+    pub fn grant(
+        &self,
+        ctx: &egui::Context,
+        can_raise: bool,
+        in_front: impl Fn() -> Option<bool>,
+    ) -> bool {
         let mut is_raised = false;
         while let Ok((wish, answer)) = self.0.try_recv() {
-            let in_front = ctx.input(|input| input.viewport().focused == Some(true));
+            let in_front = in_front()
+                .unwrap_or_else(|| ctx.input(|input| input.viewport().focused == Some(true)));
             let reply = decide(wish, in_front, can_raise);
             if reply == Reply::Shown {
                 is_raised |= !in_front;
@@ -193,7 +200,7 @@ mod tests {
             })
         });
         while !asking.is_finished() {
-            wishes.grant(ctx, true);
+            wishes.grant(ctx, true, || None);
             std::thread::sleep(Duration::from_millis(5));
         }
         asking.join().unwrap()

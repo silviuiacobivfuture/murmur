@@ -31,11 +31,13 @@ pub(super) fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
 /// The keys with the second set, where they get one. The desktop portal has one
 /// combination for each action, and asks the Human about every change.
 pub(super) fn complete(place: Place, hotkeys: &Hotkeys) -> Hotkeys {
-    let usual = Hotkeys::default();
+    let Some(second) = hotkeys.second() else {
+        return hotkeys.own();
+    };
     match place {
         Place::I3 => {
-            let conflicts = i3::plan(&usual).map(|plan| plan.conflicts);
-            hotkeys.with_usual(|action| {
+            let conflicts = i3::plan(&second).map(|plan| plan.conflicts);
+            hotkeys.with_second(|action, _| {
                 // Moonlight has its keys only during a stream.
                 let mut blocking = conflicts.iter().flatten().filter(|it| it.is_blocking());
                 conflicts.is_err() || blocking.any(|it| it.action == action)
@@ -43,16 +45,22 @@ pub(super) fn complete(place: Place, hotkeys: &Hotkeys) -> Hotkeys {
         }
         Place::Gnome => {
             let taken = std::cell::OnceCell::new();
-            hotkeys.with_usual(|action| {
-                let taken = taken.get_or_init(|| gnome::taken(&gnome::gsettings, &usual));
+            hotkeys.with_second(|action, _| {
+                let taken = taken.get_or_init(|| gnome::taken(&gnome::gsettings, &second));
                 taken.iter().any(|(other, ..)| *other == action)
             })
         }
-        Place::Cosmic => hotkeys.with_usual(|it| cosmic::is_taken(&config_folder(), usual.get(it))),
+        Place::Cosmic => hotkeys.with_second(|_, combo| cosmic::is_taken(&config_folder(), combo)),
         // Whoever waits for them leaves out those that are taken.
-        Place::System => hotkeys.with_usual(|_| false),
-        Place::Portal | Place::Nowhere => hotkeys.own(),
+        Place::System if has_room(hotkeys) => hotkeys.with_second(|_, _| false),
+        Place::System | Place::Portal | Place::Nowhere => hotkeys.own(),
     }
+}
+
+/// On macOS, Command+Option+Shift+V pastes without the format in most programs, so
+/// murmur takes it only if the Human chose it.
+fn has_room(hotkeys: &Hotkeys) -> bool {
+    !cfg!(target_os = "macos") || hotkeys.own() != Hotkeys::default()
 }
 
 /// Sets them up on this desktop and keeps them as this machine's setting.

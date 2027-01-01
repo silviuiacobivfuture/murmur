@@ -8,7 +8,7 @@ use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
     EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk,
     MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender,
-    SshAsk, StartAsk, SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
+    SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -366,7 +366,6 @@ pub enum Request {
     },
     /// What waits in all rooms of this machine.
     Inbox,
-    /// The Human read these answers.
     MarkRead {
         answers: Vec<EntryId>,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Local(LocalAsk),
     Find(FindAsk),
     Login(LoginAsk),
+    Sounds(SoundAsk),
 }

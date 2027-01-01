@@ -149,6 +149,14 @@ set_pin: proof passes
 set_policy: human passes
 set_popups: login passes
 set_web: login passes
+sounds desk: nothing passes
+sounds here: nothing passes
+sounds played: nothing passes
+sounds set: login passes
+sounds show: nothing passes
+sounds test: login passes
+sounds used: nothing passes
+sounds volume: login passes
 ssh allow: login refused
 ssh allow: nothing refused
 ssh close: nothing refused

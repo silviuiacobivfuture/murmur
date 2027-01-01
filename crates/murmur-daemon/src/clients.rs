@@ -6,7 +6,7 @@ mod seat;
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::ClientError;
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, StartAsk};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, SoundAsk, StartAsk};
 use tokio::sync::broadcast::error::RecvError;
 
 pub(crate) use self::seat::{By, Visitor};
@@ -20,7 +20,7 @@ use crate::{
     inbox::{self, Pile},
     lines::Lines,
     requests::{After, handle},
-    upkeep,
+    sounds, upkeep,
 };
 
 /// Serves a client in a room, as one of the tasks that end with it. `request`
@@ -102,6 +102,10 @@ async fn serve(
             Request::Start(StartAsk::Desktop { terminal }) => {
                 let served = hub.fleet.starts.desk.serve(lines, terminal).await;
                 served.map(|()| None)
+            }
+            // An agent could say that the Human is somewhere else.
+            Request::Sounds(SoundAsk::Desk) if !visitor.seat.login.is_agent(&house) => {
+                sounds::desk(&house.sounds, lines).await.map(|()| None)
             }
             Request::OpenDialog {
                 claude_session,
@@ -273,6 +277,8 @@ async fn stream_activity(house: &House, hub: &Hub, lines: &mut Lines) -> Result<
             _ = lines.read::<Request>() => return Err(ClientError::Disconnected),
         };
         match next {
+            // Only pages play one, and an older program could read nothing more after it.
+            Ok(Activity::Sound { .. }) if lines.reads < 4 => {}
             Ok(activity) => lines.write(&Reply::Activity(activity)).await?,
             // A slow client missed something, so it should look at everything.
             Err(RecvError::Lagged(_)) => {

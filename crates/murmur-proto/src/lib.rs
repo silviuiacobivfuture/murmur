@@ -48,6 +48,7 @@ mod room;
 mod route;
 mod rules;
 mod scope;
+mod sounds;
 mod ssh;
 mod ssh_problem;
 mod start;
@@ -176,6 +177,12 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
+pub use sounds::{
+    ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, PeerSounds,
+    PeerSoundsReply, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,
+    SoundMachine, SoundPlace, SoundRank, SoundReply, SoundSettings, SoundState, SoundWhy,
+    USUAL_VOLUME, tomorrow,
+};
 pub use ssh::{
     PeerSsh, PeerSshReply, RUN_BYTES, RUN_SECONDS, RUN_WAIT_MILLIS, Ran, RunResult, SSH_SECONDS,
     SshAccess, SshAsk, SshInfo,

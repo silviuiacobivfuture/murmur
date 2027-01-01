@@ -19,6 +19,7 @@ mod proof;
 mod roles;
 mod route;
 mod screens;
+mod sounds;
 mod ssh;
 mod starting;
 mod subagents;
@@ -73,6 +74,7 @@ pub fn all() -> Vec<Explanation> {
         plane::ENTRIES,
         proof::ENTRIES,
         route::ENTRIES,
+        sounds::ENTRIES,
         ssh::ENTRIES,
         roles::ENTRIES,
         starting::ENTRIES,

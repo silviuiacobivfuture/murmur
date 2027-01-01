@@ -917,6 +917,49 @@ mechanism.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
   once.
 
+## Sounds
+
+A sound plays where the Human used a machine or a page last, else on the main machine, else
+on the next one that can. `murmur-daemon/src/sounds` decides it, in four parts.
+
+**What wants a sound** (`calls`). It comes from the list of the inbox, from the facts of agents,
+tasks and machines, and from the activities that the notifications show. A new kind of either
+does not compile before it has a place there. Each thing has a key that is the same on all
+machines. What is there when the daemon starts, or when a room is entered, makes no sound.
+
+**Where it can play** (`places`). The desktop part measures the last input when the daemon asks,
+so nothing polls. The window and each page say when they are in front. A rank is why (chosen,
+used in the last 5 minutes, main machine, any other), then how long ago in milliseconds, then
+the key of the machine. Each machine counts its own milliseconds, so clocks are never compared.
+
+**Who plays** (`floor`). There is no arbiter that could be away. A machine asks all others over
+the group of the Human's machines: "May I play these?" It plays if each says yes, or says
+nothing for a second.
+
+| Answer | When |
+|---|---|
+| Yes | The other one is not better. It holds this yes for 3 seconds and asks for nothing itself |
+| Mine | It is better, and asks all others for itself. So it can play what it never heard of |
+| Given | It gave its yes to a third one. The asker waits, unless that one gave way to it |
+| Done | There was a sound for all of these |
+
+Whoever played says so. After that, what is not more urgent belongs to that sound for 10 seconds,
+and for at most a minute. If the player fails, the others hear that too, and the next one plays.
+A machine that cannot play still asks, so that one that can hears of it.
+
+- Machines that do not reach each other can both play. When they meet again, they tell each
+  other what is done.
+- What is older than a minute when a machine hears of it is late. All that is late makes one quiet
+  sound at most, and then none for 10 minutes. How far the clock of its author is off counts.
+
+**The settings** (`group`). They are JSON with the time of the change, in the group of the Human's
+machines, and go with its facts. The newest wins. Only the volume belongs to one machine. The
+machine that plays looks at them at that moment. Agents are refused all but looking.
+
+The daemon plays by itself, with one small program of the system for each sound, which ends after
+4 seconds at the latest. The sounds are worked out from a few notes in `murmur-core`. A page
+gets `Activity::Sound` with its name, and has a second to say that it played.
+
 ## Inbox
 
 `Request::Inbox` lists what waits in **all** rooms of a machine, and every item

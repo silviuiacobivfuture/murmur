@@ -113,6 +113,7 @@ impl Machine {
             version: version.into(),
             news: None,
             program: None,
+            speaker: None,
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let (show, shown) = oneshot::channel();

@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | own | readme | router | tasks | texts | twins | way | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [agents | cards | chat | dialogs | gallery | guide | herdr | home | machines | managing | map | own | readme | router | sounds | tasks | texts | twins | way | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/agents.rs"]
@@ -27,10 +27,14 @@ mod managing;
 mod map;
 #[path = "shots/own.rs"]
 mod own;
+#[path = "shots/pictures.rs"]
+mod pictures;
 #[path = "shots/readme.rs"]
 mod readme;
 #[path = "shots/router.rs"]
 mod router;
+#[path = "shots/sounds.rs"]
+mod sounds;
 #[path = "../tests/support/mod.rs"]
 mod support;
 #[path = "shots/tasks.rs"]
@@ -101,6 +105,7 @@ fn main() {
         Some("own") => return own::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("router") => return router::all(&shots),
+        Some("sounds") => return sounds::all(&shots),
         Some("tasks") => return tasks::all(&shots),
         Some("way") => return tasks::way::all(&shots),
         Some("texts") => return texts::all(&shots),
@@ -123,7 +128,7 @@ fn main() {
     twins::all(&shots);
     widths::all(&shots);
     views(&shots);
-    pictures(&shots);
+    pictures::all(&shots);
     widths::steering(&shots);
     nets(&shots);
     rooms(&shots);
@@ -365,23 +370,4 @@ fn light(shots: &Shots) {
         stage.view(key);
         shots.save(&mut stage, name);
     }
-}
-
-fn pictures(shots: &Shots) {
-    let mut state = data::busy();
-    let files = vec![
-        data::file("login-page.png", 184_000),
-        data::file("notes.txt", 2_100),
-    ];
-    let clip = murmur_proto::Event::ClipFiles(files);
-    let clip = data::item(data::LAPTOP, "laptop", 990, 60_000, clip);
-    state.history.insert(0, clip);
-    let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num7);
-    shots.save(&mut stage, "pictures-clipboard");
-    let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num8);
-    shots.save(&mut stage, "pictures-settings");
-    stage.click("Change the limits for Files");
-    shots.save(&mut stage, "pictures-limits");
 }

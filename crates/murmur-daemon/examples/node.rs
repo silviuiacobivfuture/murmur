@@ -28,6 +28,7 @@ async fn main() {
         version: murmur_daemon::VERSION.into(),
         news: None,
         program: None,
+        speaker: None,
     };
     let input_closed = async {
         let mut byte = [0];

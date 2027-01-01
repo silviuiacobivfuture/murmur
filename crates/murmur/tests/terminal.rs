@@ -76,6 +76,7 @@ fn prepare(home: &Path, program: &str) -> Command {
         .env("TERM", "xterm")
         .env("XDG_DATA_HOME", home.join("data"))
         .env("MURMUR_SOCKET", home.join("run/daemon.sock"))
+        .env("MURMUR_SILENT", "1")
         .env(
             "PATH",
             format!("{}:/usr/bin:/bin", home.join("bin").display()),

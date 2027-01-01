@@ -171,10 +171,10 @@ async fn what_beta_keeps_for_itself_is_set_from_alpha_after_a_yes() {
     assert_eq!(code(&mut human, allow(None, None)).await, "proof.password");
     human.request(&allow(None, Some(PASSWORD))).await.unwrap();
     for change in simple() {
-        match control(&mut human, on_beta(change)).await {
-            ControlReply::Done { answer } => assert_eq!(*answer, Reply::Done),
+        match until_there(&mut human, &on_beta(change)).await {
+            Reply::Control(ControlReply::Done { answer }) => assert_eq!(*answer, Reply::Done),
             // The connections began again after the change of how files are sent.
-            ControlReply::Waits { .. } => {}
+            Reply::Control(ControlReply::Waits { .. }) => {}
             other => panic!("unexpected {other:?}"),
         }
         let is_there = |status: &Status| all_online(2)(status) && status.waiting.is_empty();

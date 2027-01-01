@@ -61,8 +61,9 @@ Your machine can have other keys than this guide names. Do these steps on both m
 3. Copy something. Run `murmur copy` in a terminal here, and `murmur paste` on the other machine.
 4. Run `murmur doctor`.
 
-During a stream, Moonlight takes the keys with Ctrl+Alt+Shift. Then use the keys with
-Super+Alt+Shift, if `murmur hotkeys` shows them, or choose others. `murmur docs clipboard` tells you more about each step.
+During a stream, Moonlight takes the keys with Ctrl+Alt+Shift. Use those with Super+Alt+Shift, and
+set "Capture system keyboard shortcuts" to on in Moonlight. `murmur docs clipboard` tells you more
+about each step.
 
 ## The machines do not see each other
 
@@ -206,6 +207,13 @@ can set a new PIN.
 2. Run `murmur doctor`.
 
 Requests always wait in `murmur approvals` too.
+
+## I hear no sounds
+
+1. Run `murmur sounds`. It shows which machine plays, and why the others do not.
+2. Run `murmur sounds test` on that machine.
+3. If you hear nothing, run `murmur doctor` there.
+4. On a phone, touch the page once, and keep it in front.
 
 ## Report a problem
 

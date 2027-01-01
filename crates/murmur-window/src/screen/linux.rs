@@ -9,7 +9,9 @@ use winit::{
 use x11rb::{
     connection::Connection,
     properties::{WmSizeHints, WmSizeHintsSpecification},
-    protocol::xproto::{Atom, AtomEnum, ConnectionExt, PropMode, Window as Id},
+    protocol::xproto::{
+        Atom, AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, PropMode, Window as Id,
+    },
     rust_connection::RustConnection,
     wrapper::ConnectionExt as _,
 };
@@ -49,18 +51,30 @@ impl Display {
         Some(pos2(f32::from(pointer.root_x), f32::from(pointer.root_y)))
     }
 
+    fn numbers(&self, of: Id, name: &str, count: u32) -> Option<Vec<u32>> {
+        let (kind, name) = (AtomEnum::ANY, self.atom(name)?);
+        let asked = self
+            .connection
+            .get_property(false, of, name, kind, 0, count);
+        Some(asked.ok()?.reply().ok()?.value32()?.collect())
+    }
+
+    fn number_of(&self, window: Id, name: &str) -> Option<u32> {
+        self.numbers(window, name, 1)?.first().copied()
+    }
+
+    /// Asks the desktop to do something with a window.
+    fn request(&self, window: Id, name: &str, data: [u32; 5]) -> Option<()> {
+        let message = ClientMessageEvent::new(32, window, self.atom(name)?, data);
+        let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
+        let sent = self.connection.send_event(false, self.root, mask, message);
+        sent.ok().map(|_| ())
+    }
+
     /// What bars and docks leave of all screens together.
     fn work_area(&self) -> Option<Rect> {
-        let numbers = |name: &str, count: u32| {
-            let (kind, name) = (AtomEnum::CARDINAL, self.atom(name)?);
-            let asked = self
-                .connection
-                .get_property(false, self.root, name, kind, 0, count);
-            let values: Vec<u32> = asked.ok()?.reply().ok()?.value32()?.collect();
-            Some(values)
-        };
-        let desktop = numbers("_NET_CURRENT_DESKTOP", 1).and_then(|found| found.first().copied());
-        let areas = numbers("_NET_WORKAREA", 4 * 64)?;
+        let desktop = self.number_of(self.root, "_NET_CURRENT_DESKTOP");
+        let areas = self.numbers(self.root, "_NET_WORKAREA", 4 * 64)?;
         let mut areas = areas.as_chunks::<4>().0.iter();
         let [x, y, width, height] = *areas.nth(desktop.unwrap_or(0) as usize)?;
         let corner = pos2(x as i32 as f32, y as i32 as f32);
@@ -139,6 +153,34 @@ pub fn prepare(window: &Window, shade: f32) {
     if shade > 0.0 {
         announce();
     }
+}
+
+/// Whether the desktop says that this window is the one in use. While the keys of a
+/// shortcut are down, GNOME has the keyboard, and the window seems to have lost it.
+pub fn is_in_front(window: &Window) -> Option<bool> {
+    let (window, display) = (x11_window(window)?, Display::open()?);
+    let active = display.number_of(display.root, "_NET_ACTIVE_WINDOW")?;
+    Some(active == window)
+}
+
+/// Brings it to the workspace where the Human is, and to the front there.
+pub fn raise(window: &Window) {
+    /// The workspace of a window that is on all of them.
+    const ALL: u32 = u32::MAX;
+    /// The Human asked for it. GNOME refuses what a program wants on its own, and says
+    /// only that it is ready.
+    const BY_THE_HUMAN: u32 = 2;
+    let ask = || {
+        let (window, display) = (x11_window(window)?, Display::open()?);
+        let here = display.number_of(display.root, "_NET_CURRENT_DESKTOP");
+        let its = display.number_of(window, "_NET_WM_DESKTOP");
+        if let Some(here) = here.filter(|_| its != Some(ALL) && its != here) {
+            display.request(window, "_NET_WM_DESKTOP", [here, BY_THE_HUMAN, 0, 0, 0])?;
+        }
+        display.request(window, "_NET_ACTIVE_WINDOW", [BY_THE_HUMAN, 0, 0, 0, 0])?;
+        display.connection.sync().ok()
+    };
+    ask();
 }
 
 /// The desktop gives the focus back when the window is gone.

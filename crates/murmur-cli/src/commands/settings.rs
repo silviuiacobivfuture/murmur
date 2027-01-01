@@ -254,6 +254,7 @@ fn what(change: &Request) -> &'static str {
         Request::SetLimits { .. } => "history limits",
         Request::SetFileLimits { .. } => "file limits",
         Request::SetPopups { .. } => "notifications",
+        Request::Sounds(_) => "volume of the sounds",
         Request::SetFastSending { .. } => "fast-sending",
         Request::Updates(_) => "update-check",
         Request::Route(_) => "router",

@@ -89,3 +89,11 @@ pub fn leave() {
         NSApplication::sharedApplication(main).hide(None);
     }
 }
+
+/// The window itself knows it.
+pub fn is_in_front(_window: &Window) -> Option<bool> {
+    None
+}
+
+/// The command for the focus is enough.
+pub fn raise(_window: &Window) {}

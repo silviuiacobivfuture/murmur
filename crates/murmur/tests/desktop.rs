@@ -36,6 +36,7 @@ fn murmur(home: &Path, desktop: &[(&str, &str)], arguments: &[&str]) -> Command 
         .stdin(Stdio::null());
     #[cfg(unix)]
     command.env("MURMUR_SOCKET", home.join("run/daemon.sock"));
+    command.env("MURMUR_SILENT", "1");
     command
 }
 

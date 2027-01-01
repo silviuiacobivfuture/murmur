@@ -31,7 +31,7 @@ type Since = (u64, Waiting);
 pub(crate) type Pile = (Vec<Since>, Vec<EntryId>);
 
 /// Everything in the inbox but answers.
-fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
+pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
     let engine = &active.engine;
     // Nobody can answer there any more.
     if is_removed(engine) {

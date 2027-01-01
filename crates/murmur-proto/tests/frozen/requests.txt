@@ -261,3 +261,17 @@
 {"request":"find","ask":"words","text":"card","before":null,"limit":50}
 {"request":"find","ask":"words","text":"card","before":{"millis":5,"counter":1},"limit":50}
 {"request":"find","ask":"past","kind":"decision","before":null,"limit":50}
+{"request":"sounds","ask":"show"}
+{"request":"sounds","ask":"set","change":{"set":"on","on":false}}
+{"request":"sounds","ask":"set","change":{"set":"kind","kind":"needs","sound":"call"}}
+{"request":"sounds","ask":"set","change":{"set":"kind","kind":"done","sound":null}}
+{"request":"sounds","ask":"set","change":{"set":"quiet","hours":{"from":1320,"to":420}}}
+{"request":"sounds","ask":"set","change":{"set":"not_in_front","on":true}}
+{"request":"sounds","ask":"set","change":{"set":"pause","until":5}}
+{"request":"sounds","ask":"set","change":{"set":"machine","machine":"desk"}}
+{"request":"sounds","ask":"volume","volume":30}
+{"request":"sounds","ask":"test","sound":"soft"}
+{"request":"sounds","ask":"desk"}
+{"request":"sounds","ask":"used","ago":5}
+{"request":"sounds","ask":"here","place":"p","name":"n","front":true,"ago":5,"ready":true}
+{"request":"sounds","ask":"played","id":4,"done":true}
