@@ -12,8 +12,9 @@ use crate::{
 };
 
 pub fn show(app: &mut App, ui: &mut Ui, current: Popups) {
+    let name = format!("Show them on {}", app.this_machine_name());
     kit::controls(ui, |ui| {
-        kit::text(ui, "Show them", theme::medium(theme::BODY), None);
+        kit::text(ui, name, theme::medium(theme::BODY), None);
         let options = [
             (Popups::Simple, "Simple"),
             (Popups::Buttons, "With buttons"),

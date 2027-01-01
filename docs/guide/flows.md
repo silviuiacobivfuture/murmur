@@ -857,6 +857,32 @@ murmur config
 
 `murmur config` shows all settings of this machine.
 
+### Hear when an agent needs me
+
+I want to hear that an agent waits, on the machine that I use, so that I need not look.
+
+```
+murmur sounds
+murmur sounds test
+murmur sounds set done done
+```
+
+One machine plays, never two. Your phone plays too, while you look at the page.
+
+- Screen: Settings, "Notifications", "Sounds".
+
+### Have no sounds for some time
+
+I want silence in a meeting and at night, so that nothing disturbs me.
+
+```
+murmur sounds pause 1h
+murmur sounds quiet 22:00-07:00
+murmur sounds volume 0 --on desk
+```
+
+- Screen: the palette, "Pause sounds".
+
 ### See several agents side by side
 
 I want to see many agents at once, so that I can compare what they do.

@@ -65,6 +65,7 @@ pub mod seek;
 pub mod sending;
 pub mod settings;
 mod short_flows;
+pub mod sounds;
 pub mod starts;
 pub mod storage;
 pub mod subagent;

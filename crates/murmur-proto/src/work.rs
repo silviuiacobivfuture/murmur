@@ -6,7 +6,7 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{MachineReply, MachineTopic, PeerSsh, PeerSshReply};
+use crate::{MachineReply, MachineTopic, PeerSounds, PeerSoundsReply, PeerSsh, PeerSshReply};
 
 /// Entries on one page.
 pub const WORK_ENTRIES: usize = 100;
@@ -155,6 +155,8 @@ pub enum PeerWork {
     StopHelp(String),
     Machine(MachineTopic),
     Ssh(PeerSsh),
+    /// Who plays a sound. Only in the group of the Human's machines.
+    Sounds(Box<PeerSounds>),
 }
 
 impl PeerWork {
@@ -162,7 +164,7 @@ impl PeerWork {
     pub fn reads(&self) -> bool {
         match self {
             Self::Work(_) | Self::Block(_) | Self::Ssh(_) => true,
-            Self::StopHelp(_) | Self::Machine(_) => false,
+            Self::StopHelp(_) | Self::Machine(_) | Self::Sounds(_) => false,
         }
     }
 }
@@ -176,4 +178,5 @@ pub enum PeerWorkReply {
     Stopped,
     Machine(Box<MachineReply>),
     Ssh(PeerSshReply),
+    Sounds(Box<PeerSoundsReply>),
 }

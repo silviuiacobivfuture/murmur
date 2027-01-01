@@ -92,7 +92,8 @@ pub fn activity(look: &Look, activity: &Activity) -> Option<String> {
         Activity::StatusChanged
         | Activity::HistoryChanged
         | Activity::ContinuePaste
-        | Activity::OpenSsh { .. } => {
+        | Activity::OpenSsh { .. }
+        | Activity::Sound { .. } => {
             return None;
         }
         Activity::ApprovalNeeded(item) => format!(

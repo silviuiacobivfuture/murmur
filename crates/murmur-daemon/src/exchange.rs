@@ -28,7 +28,7 @@ use crate::{
     machine, plane,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
-    tasks, versions,
+    sounds, tasks, versions,
 };
 
 const MAX_HINTS: usize = 256;
@@ -246,6 +246,7 @@ pub(crate) async fn receive_changes(
                 inbox::heard(hub, peer.id);
                 changes::heard(hub, peer.id);
                 machine::heard(hub, peer.id);
+                sounds::heard(hub, peer.id)?;
                 hub.changed();
             }
             PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,

@@ -24,7 +24,7 @@ use crate::{
     hub::{Hub, lock, now},
     human,
     lines::Lines,
-    machine, news, own, ssh, start, tasks,
+    machine, news, own, sounds, ssh, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -173,6 +173,7 @@ impl Fleet {
         };
         let mut roles = lock(&self.roles).clone();
         self.starts.describe(engine, &mut roles);
+        let own = own::facts(&self.own, engine);
         roles.lead_on = lock(&self.places).get(&engine.id()).copied();
         Facts {
             version: self.version.clone(),
@@ -189,7 +190,8 @@ impl Fleet {
             tools: *lock(&self.tools),
             warnings: self.gauges.warnings(),
             starts: Some(self.starts.starts(engine)),
-            own: own::facts(&self.own, engine),
+            sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
+            own,
         }
     }
 

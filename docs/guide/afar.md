@@ -91,6 +91,8 @@ it on Home. For the rest, use the terminal:
 | Command | What it does on `desk` |
 |---|---|
 | `murmur config set notifications off --on desk` | Changes a setting, see `murmur docs upkeep` |
+| `murmur sounds volume 30 --on desk` | Changes how loud the machine plays |
+| `murmur sounds test --on desk` | Plays a sound there |
 | `murmur hotkeys install --on desk` | Sets up or repairs the hotkeys |
 | `murmur hotkeys test --on desk` | Shows which keys arrive, while somebody presses them there |
 | `murmur hotkeys remove --on desk` | Takes the hotkeys out |

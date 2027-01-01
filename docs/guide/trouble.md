@@ -207,6 +207,13 @@ can set a new PIN.
 
 Requests always wait in `murmur approvals` too.
 
+## I hear no sounds
+
+1. Run `murmur sounds`. It shows which machine plays, and why the others do not.
+2. Run `murmur sounds test` on that machine.
+3. If you hear nothing, run `murmur doctor` there.
+4. On a phone, touch the page once, and keep it in front.
+
 ## Report a problem
 
 Open an issue at https://github.com/silviuiacobivfuture/murmur/issues. Write the error, what you

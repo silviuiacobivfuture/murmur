@@ -10,6 +10,8 @@ const prefs = {
   layout: 'murmur',
   // Whether single letters do something. Some who dictate need them off.
   letters: true,
+  // Of the sounds that this page plays.
+  volume: 60,
   // How the list of agents is ordered.
   agentsBy: 'machine',
   // By room: problems up to this time were dismissed.
@@ -22,6 +24,7 @@ function loadPrefs() {
     if (THEMES.includes(saved.theme)) prefs.theme = saved.theme;
     if (saved.layout === 'herdr') prefs.layout = saved.layout;
     prefs.letters = saved.letters !== false;
+    if (saved.volume >= 0 && saved.volume <= 100) prefs.volume = saved.volume;
     if (saved.agentsBy === 'project') prefs.agentsBy = saved.agentsBy;
     if (saved.seen && typeof saved.seen === 'object') prefs.seen = saved.seen;
   } catch {

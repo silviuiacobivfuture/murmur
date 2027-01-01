@@ -41,6 +41,10 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         version: murmur_daemon::VERSION.into(),
         news: crate::update::checker(),
         program: Some(crate::local::program(desktop)),
+        speaker: Some(murmur_daemon::Speaker {
+            check: std::sync::Arc::new(murmur_desktop::sound::check),
+            play: std::sync::Arc::new(murmur_desktop::sound::play),
+        }),
     };
     let desktop = tokio::spawn(keep_companion());
     let result = murmur_daemon::run(config, stopped()).await;

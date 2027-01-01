@@ -68,6 +68,7 @@ impl Home {
             .env("XDG_DATA_HOME", self.path("data"))
             .env("XDG_RUNTIME_DIR", self.folder.path())
             .env("MURMUR_SOCKET", self.path("run/daemon.sock"))
+            .env("MURMUR_SILENT", "1")
             .stdin(Stdio::null());
         if let Some(display) = &self.display {
             command.env("DISPLAY", display);

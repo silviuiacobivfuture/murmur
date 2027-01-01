@@ -111,6 +111,8 @@ async function load() {
     state.offline = null;
     tendPlaces();
     tellArrival();
+    // Not needed for the first look, but to say that somebody is here.
+    if (!soundScript.made) loadScript(soundScript);
   } catch (failure) {
     if (state.phase !== 'unpaired') {
       state.connection = 'offline';
@@ -205,6 +207,9 @@ function heard(update) {
     case 'approval_needed':
       say('A message needs your approval');
       load();
+      break;
+    case 'sound':
+      soundScript.made?.heardSound(update);
       break;
     case 'moved':
       moved(update);

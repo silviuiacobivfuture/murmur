@@ -381,6 +381,7 @@ impl App {
             }
             Action::Warnings(machine) => self.machine_changed(&machine, reply),
             Action::Limits => self.loaded.want_storage(),
+            Action::Sounds(_) => self.loaded.want_sounds(),
             Action::Task { key, .. } => {
                 let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));
                 self.overlay.take_if(is_done);

@@ -13,6 +13,7 @@ use crate::{
     respond::{Response, bytes, cached},
     seek, sheets,
     short::{short_style, without_comments},
+    sounds,
     squeeze::Lasting,
 };
 
@@ -138,6 +139,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &context::SERVED,
         &context::SERVED_STYLE,
         &map::SERVED,
+        &sounds::SERVED,
         &map::SERVED_STYLE,
         &flow::SERVED,
         &flow::SERVED_STYLE,
@@ -180,7 +182,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 29] = [
+static LASTING: [(&str, Part); 30] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -197,6 +199,7 @@ static LASTING: [(&str, Part); 29] = [
     ("/context.css", text!(context::SERVED_STYLE)),
     ("/map.js", text!(map::SERVED)),
     ("/map.css", text!(map::SERVED_STYLE)),
+    ("/sounds.js", text!(sounds::SERVED)),
     ("/page.js", text!(SERVED)),
     ("/chat.js", text!(chat::SERVED)),
     ("/chat.css", text!(chat::SERVED_STYLE)),
@@ -267,6 +270,7 @@ fn whole(path: &str) -> Option<Response> {
         "/context.css" => style(&context::SERVED_STYLE),
         "/map.js" => script(&map::SERVED),
         "/map.css" => style(&map::SERVED_STYLE),
+        "/sounds.js" => script(&sounds::SERVED),
         "/page.js" => script(&SERVED),
         "/first.js" => script(crate::early::FIRST),
         "/page.css" => style(&SERVED_STYLE),
@@ -277,7 +281,7 @@ fn whole(path: &str) -> Option<Response> {
             "application/manifest+json",
             include_str!("../page/manifest.webmanifest"),
         ),
-        _ => return None,
+        _ => return sounds::wav(path).map(|wav| bytes("audio/wav", wav)),
     })
 }
 

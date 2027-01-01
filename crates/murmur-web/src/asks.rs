@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
-    UpdateAsk,
+    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Sender, SoundAsk, SshAsk, StartAsk, SubagentAsk,
+    TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 15] = [
+pub(crate) const GROUPS: [&str; 16] = [
     "room",
     "change",
     "task",
@@ -44,6 +44,7 @@ pub(crate) const GROUPS: [&str; 15] = [
     "start",
     "ssh",
     "subagents",
+    "sounds",
     "find",
     "login",
 ];
@@ -67,9 +68,14 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         )
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
+        | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
         // The page is no place where the Human logs in or out: they paired it.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
+            return Err(WebError::NotOffered);
+        }
+        // Without a name it would be the window.
+        Request::Sounds(SoundAsk::Here { place, .. }) if place.is_empty() => {
             return Err(WebError::NotOffered);
         }
         _ => {}
@@ -93,7 +99,7 @@ pub(crate) async fn handle(
     body: &[u8],
     (paired, is_here): (&Paired, bool),
 ) -> Result<Response, WebError> {
-    let request = match group {
+    let mut request = match group {
         "room" => read::<RoomAsk>(body, Request::Room),
         "change" => read::<ChangeAsk>(body, Request::Change),
         "task" => read::<TaskAsk>(body, Request::Task),
@@ -107,10 +113,15 @@ pub(crate) async fn handle(
         "start" => read::<StartAsk>(body, Request::Start),
         "ssh" => read::<SshAsk>(body, Request::Ssh),
         "subagents" => read::<SubagentAsk>(body, Request::Subagents),
+        "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
         "login" => read::<LoginAsk>(body, Request::Login),
         _ => Err(WebError::NotOffered),
     }?;
+    // The page cannot say that it is another device.
+    if let Request::Sounds(SoundAsk::Here { name, .. }) = &mut request {
+        *name = paired.name.to_string();
+    }
     if request.rule().manages || opens(&request) {
         let status = daemon.status().await?;
         let checked = owners.check_managing(daemon, &status, paired, is_here);
@@ -166,6 +177,7 @@ pub(crate) async fn handle(
         | Reply::Ssh(_)
         | Reply::Login(_)
         | Reply::Router { .. }
+        | Reply::Sounds(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
         | Reply::Past(_)) => json(&reply),
