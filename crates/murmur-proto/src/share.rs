@@ -1,0 +1,200 @@
+//! A room shared with another person: what they may do with the agents of its owner.
+//!
+//! Nothing that a guest writes counts as the owner's. Their machine asks one of the
+//! owner's, which looks at the access each time and then does it itself. A guest can
+//! ask only for what `GuestAct` has, so that all else cannot even be said.
+
+use std::collections::BTreeSet;
+
+use murmur_core::{Label, MachineId};
+use serde::{Deserialize, Serialize};
+
+use crate::{DialogReply, EntryId, HumanId};
+
+/// The preset: eight hours.
+pub const SHARE_MILLIS: u64 = 8 * 60 * 60 * 1000;
+
+/// Each level includes the ones before it.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareLevel {
+    /// Sees messages, notices and questions. The owner decides.
+    #[default]
+    View,
+    /// Also allows, denies and answers what is asked. Writes to no agent.
+    Answer,
+    /// Also writes to agents, starts, stops and changes them.
+    Full,
+}
+
+impl ShareLevel {
+    pub const ALL: [Self; 3] = [Self::View, Self::Answer, Self::Full];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::View => "View only",
+            Self::Answer => "View and answer",
+            Self::Full => "Full access",
+        }
+    }
+}
+
+/// What an owner gave to one person in one room. The latest one counts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Share {
+    pub human: HumanId,
+    pub level: ShareLevel,
+    /// Only these. A machine that joins later is never added by itself.
+    pub machines: BTreeSet<MachineId>,
+    /// In Unix milliseconds, by the clock of the owner. `None` until it is ended.
+    pub until: Option<u64>,
+    /// What a guest does without the owner. All else of `Danger` waits for them.
+    pub trusted: BTreeSet<Danger>,
+}
+
+/// What asks the owner too, even with full access, unless they said otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Danger {
+    /// Starts an agent that asks nobody before it runs something.
+    StartUnasked,
+    /// Lets messages reach an agent with fewer questions.
+    LooserPolicy,
+    RemoveAgent,
+}
+
+/// All that a guest can ask an owner's machine to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuestAct {
+    /// Allows or denies a message between agents that waits.
+    Decide {
+        message: EntryId,
+        allow: bool,
+    },
+    /// Answers a question of an agent that is still open.
+    Reply {
+        question: EntryId,
+        text: String,
+    },
+    /// Answers what Claude Code itself asks.
+    Dialog {
+        dialog: EntryId,
+        reply: DialogReply,
+    },
+    Write {
+        agent: Label,
+        text: String,
+    },
+    Interrupt {
+        agent: Label,
+    },
+    /// Without `unasked`, it starts with its questions, whatever its own setting is.
+    Start {
+        agent: Label,
+        unasked: bool,
+    },
+    Stop {
+        agent: Label,
+    },
+    Rename {
+        agent: Label,
+        name: Label,
+    },
+    /// Whether it asks less than the present one is found by the owner's machine.
+    Policy {
+        agent: Label,
+        policy: murmur_core::Policy,
+    },
+    Remove {
+        agent: Label,
+    },
+}
+
+impl GuestAct {
+    /// The lowest level that may do it. No wildcard: a new act has to be decided here.
+    pub fn needs(&self) -> ShareLevel {
+        match self {
+            Self::Decide { .. } | Self::Reply { .. } | Self::Dialog { .. } => ShareLevel::Answer,
+            Self::Write { .. }
+            | Self::Interrupt { .. }
+            | Self::Start { .. }
+            | Self::Stop { .. }
+            | Self::Rename { .. }
+            | Self::Policy { .. }
+            | Self::Remove { .. } => ShareLevel::Full,
+        }
+    }
+}
+
+/// Why a guest gets nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareRefusal {
+    /// Never given, or ended. From outside these look the same.
+    NoAccess,
+    Expired,
+    /// Given, but not for the machine that was asked.
+    OtherMachine,
+    /// Given, but this needs a higher level.
+    Level(ShareLevel),
+}
+
+/// Whether the access of a guest covers something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareVerdict {
+    Allowed,
+    /// The owner is asked first.
+    AsksOwner(Danger),
+}
+
+impl Share {
+    /// Whether it lets its person look at `machine` at `now`.
+    pub fn may_look(&self, machine: MachineId, now: u64) -> Result<(), ShareRefusal> {
+        if self.until.is_some_and(|until| now >= until) {
+            return Err(ShareRefusal::Expired);
+        }
+        if !self.machines.contains(&machine) {
+            return Err(ShareRefusal::OtherMachine);
+        }
+        Ok(())
+    }
+
+    /// Whether it lets its person do `act` there. `is_looser` says whether a policy
+    /// asks less than the present one.
+    pub fn may_act(
+        &self,
+        act: &GuestAct,
+        is_looser: bool,
+        machine: MachineId,
+        now: u64,
+    ) -> Result<ShareVerdict, ShareRefusal> {
+        self.may_look(machine, now)?;
+        if self.level < act.needs() {
+            return Err(ShareRefusal::Level(act.needs()));
+        }
+        let danger = match act {
+            GuestAct::Start { unasked: true, .. } => Some(Danger::StartUnasked),
+            GuestAct::Policy { .. } if is_looser => Some(Danger::LooserPolicy),
+            GuestAct::Remove { .. } => Some(Danger::RemoveAgent),
+            GuestAct::Start { .. }
+            | GuestAct::Policy { .. }
+            | GuestAct::Decide { .. }
+            | GuestAct::Reply { .. }
+            | GuestAct::Dialog { .. }
+            | GuestAct::Write { .. }
+            | GuestAct::Interrupt { .. }
+            | GuestAct::Stop { .. }
+            | GuestAct::Rename { .. } => None,
+        };
+        Ok(match danger {
+            Some(danger) if !self.trusted.contains(&danger) => ShareVerdict::AsksOwner(danger),
+            _ => ShareVerdict::Allowed,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;
