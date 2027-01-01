@@ -19,8 +19,9 @@ use crate::{
     },
 };
 
-/// The password follows right after the log.
-const ARRIVES: Duration = Duration::from_secs(5);
+/// The password follows right after the log. Without it this machine has none to log in
+/// with, so a slow one is waited for.
+const ARRIVES: Duration = Duration::from_secs(30);
 
 /// What a machine takes along into a room of its own Human.
 #[derive(Clone, Default)]

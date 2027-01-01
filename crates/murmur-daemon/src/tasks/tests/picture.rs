@@ -97,8 +97,9 @@ async fn what_waits_for_the_human_and_who_is_away_is_in_it() {
         loop {
             let flows = flows(&a, None).await;
             let flow = &flows.projects[0];
-            if flow.stuck.iter().any(|one| one.why == StuckWhy::Away) {
-                assert!(flow.people.iter().any(|one| one.away));
+            // A look at the moment in which it goes can have only one of them.
+            let is_stuck = flow.stuck.iter().any(|one| one.why == StuckWhy::Away);
+            if is_stuck && flow.people.iter().any(|one| one.away) {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;

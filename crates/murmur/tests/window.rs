@@ -132,7 +132,15 @@ fn a_daemon_that_a_claude_started_opens_windows_and_gives_that_claude_nothing() 
     let mut daemon = in_claude(&["daemon", "--port", &port()]);
     daemon.env("DISPLAY", ":4242").env("TERMINAL", "myterm");
     daemon.stdout(Stdio::null()).stderr(Stdio::null());
-    let _claude = Running(daemon.spawn().unwrap());
+    let _claude = Running(loop {
+        match daemon.spawn() {
+            // Another test that starts a program holds the new file open for a moment.
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            started => break started.unwrap(),
+        }
+    });
     room(home);
     let _daemon = Inner(home.clone());
     let mut client = log_in(home);
