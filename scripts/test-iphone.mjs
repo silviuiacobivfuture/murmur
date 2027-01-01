@@ -59,6 +59,26 @@ async function look(name) {
   if (seen.small > 0) faults.push(`${name}: ${seen.small} places are too small for a finger`);
 }
 
+// Writes a message with a finger and the keyboard, and looks if the daemon got it.
+async function message(server, lines) {
+  const text = 'Hello from an iPhone';
+  const find = async (value) => Object.values(await call('POST', `/session/${session}/element`, { using: 'css selector', value }))[0];
+  const tap = async (value) => call('POST', `/session/${session}/element/${await find(value)}/click`, {});
+  await run('openConversation("nightly@build-box")');
+  await until('the field for a message is there', 'return !!document.getElementById("composer")');
+  await tap('#composer');
+  await call('POST', `/session/${session}/element/${await find('#composer')}/value`, { text });
+  await until('the text is in the field', 'return document.getElementById("composer").value === arguments[0]', text);
+  await look('message-written');
+  const send = await run('return [...document.querySelectorAll(".composer button")].find((one) => one.innerText.trim() === "Send")');
+  await call('POST', `/session/${session}/element/${Object.values(send)[0]}/click`, {});
+  await until('the field is empty after sending', 'return document.getElementById("composer").value === ""');
+  await look('message-sent');
+  server.stdin.write('asked\n');
+  const asked = (await lines.next()).value;
+  if (!asked.includes(text)) faults.push('the message did not reach the daemon');
+}
+
 // The pairing sheet says whether the phone of the Human is in the tailnet, and the
 // line follows the phone without a reload.
 async function phones(server) {
@@ -150,6 +170,7 @@ try {
       return name;`, index);
     if (name) await look(name.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 24));
   }
+  await message(server, lines);
   await phones(server);
   await blank(link);
   console.log(`${views} views, ${number} pictures`);
