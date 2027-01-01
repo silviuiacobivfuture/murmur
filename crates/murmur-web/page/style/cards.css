@@ -3,6 +3,12 @@
 .wrapped { white-space: normal; overflow-wrap: anywhere; }
 .ask-card .badge { max-width: 45%; }
 
+/* Claude itself asks here, which nothing else looks like. */
+.of-claude { padding: var(--s4); border-radius: var(--r2); background: color-mix(in srgb, var(--agent) 9%, transparent); }
+.asks { display: flex; flex-direction: column; gap: var(--s4); }
+.steps { gap: 0 var(--s4); }
+.step { max-width: 100%; }
+.step.selected::after { background: var(--agent); }
 .ask { display: flex; flex-direction: column; gap: var(--s2); }
 .ask + .ask { margin-top: var(--s4); }
 /* The whole of it can be pressed. */
@@ -36,5 +42,6 @@
   .moves > div { flex-direction: column; gap: 0; }
 }
 @media (pointer: coarse), (max-width: 599.98px) {
-  .offer { min-height: 44px; }
+  .offer, .step { min-height: 44px; }
+  .step { min-width: 44px; }
 }

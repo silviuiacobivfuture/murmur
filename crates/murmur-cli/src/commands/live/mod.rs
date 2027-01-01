@@ -16,6 +16,7 @@ use tokio::{
     time::{Instant, interval, sleep},
 };
 
+pub use self::{answer::dialog, detail::choices};
 use self::{
     page::{Open, View},
     terminal::{Keys, Press, Window},

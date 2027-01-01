@@ -16,12 +16,12 @@ function guideView() {
     column('guide', WIDEST, !guide ? note(noGuide()) : [
       block({ key: 'needed' }, guideSteps(guide.steps.filter((step) => !step.is_extra), true)),
       section('extra', 'If you want', null, block(null, guideSteps(guide.steps.filter((step) => step.is_extra), true))),
-      guide.hidden && !guide.is_ready && line(button('Show this list on Home', () => setGuide(false, skippedNow()), { blocked: blocked() })),
+      guide.hidden && !guide.is_ready && line(button('Show this list in the Inbox', () => setGuide(false, skippedNow()), { blocked: blocked() })),
     ]),
   ];
 }
 
-// The same on Home, with the controls of the step that is next.
+// The same in the Inbox, with the controls of the step that is next.
 function guidePart() {
   const { guide } = state;
   return section('guide', GUIDE, [faint(guide.progress), hideGuide()],

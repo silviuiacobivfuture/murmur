@@ -13,6 +13,8 @@ use crate::{
     text::{clean, count},
 };
 
+const CLAUDE: &str = "Claude asks you";
+
 /// One of the things that wait.
 #[derive(Clone, Copy)]
 pub enum Waits<'a> {
@@ -33,19 +35,32 @@ pub enum Waits<'a> {
 impl<'a> Waits<'a> {
     pub fn all(status: &'a Status) -> Vec<Self> {
         let roles = status.role_requests.iter().map(Self::Role);
-        let dialogs = status.dialogs.iter().map(Self::Dialog);
+        let (permissions, asked): (Vec<_>, Vec<_>) =
+            (status.dialogs.iter().map(Self::Dialog)).partition(|dialog| dialog.is_yes_or_no());
         let questions = status.questions.iter().map(Self::Question);
         let approvals = status.approvals.iter().map(Self::Approval);
         let changes = status.changes.iter().map(|it| Self::Change(it, status));
         let tasks = status.tasks.iter();
         let tasks = tasks.filter_map(|task| Some(Self::Task(task, tasks::wish(task)?)));
-        roles
-            .chain(changes)
-            .chain(dialogs)
-            .chain(questions)
+        // In the order of the groups.
+        (asked.into_iter().chain(questions))
+            .chain(permissions)
             .chain(approvals)
+            .chain(roles)
+            .chain(changes)
             .chain(tasks)
             .collect()
+    }
+
+    /// The group it belongs to. The Inbox of the page has the same.
+    fn group(self) -> &'static str {
+        match self {
+            Self::Question(_) => CLAUDE,
+            Self::Dialog(_) if !self.is_yes_or_no() => CLAUDE,
+            Self::Dialog(_) => "Permissions",
+            Self::Approval(_) => "Between agents",
+            Self::Role(_) | Self::Change(..) | Self::Task(..) => "Changes and tasks",
+        }
     }
 
     pub fn target(self) -> Target {
@@ -132,6 +147,9 @@ impl<'a> Waits<'a> {
             Self::Question(item) => {
                 format!("`murmur questions answer {} <text>`", short(item.id))
             }
+            Self::Dialog(item) if !self.is_yes_or_no() => {
+                format!("`murmur questions answer {}`", short(item.id))
+            }
             Self::Dialog(_) => {
                 "`murmur status --live`, `murmur ui`, or the terminal of that Claude".into()
             }
@@ -161,12 +179,13 @@ pub fn show(rows: &mut Rows, status: &Status) {
         return rows.push(line, None);
     }
     rows.heading(Tone::Warn, "Waits for you", &total.to_string());
-    // Nothing else gets far before it.
-    for block in &updates {
-        rows.drawn(block);
-    }
     let shown = if rows.live { all.len() } else { SHOWN };
+    let mut group = "";
     for waits in all.iter().take(shown) {
+        if group != waits.group() {
+            group = waits.group();
+            rows.text(Tone::Title, 0, group);
+        }
         let tone = match waits {
             Waits::Role(_) => Tone::Move,
             _ => Tone::Warn,
@@ -191,6 +210,12 @@ pub fn show(rows: &mut Rows, status: &Status) {
             all.len() - shown
         );
         rows.text(Tone::Quiet, 2, &more);
+    }
+    if is_leaderless || !updates.is_empty() {
+        rows.text(Tone::Title, 0, "From murmur");
+    }
+    for block in &updates {
+        rows.drawn(block);
     }
     if let Leading::Away {
         agent,

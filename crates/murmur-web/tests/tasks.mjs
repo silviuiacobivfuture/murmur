@@ -48,7 +48,7 @@ const context = vm.createContext({
 context.window = context;
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 const text = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
-vm.runInContext(text(listed('src/assets.rs').slice(0, -1)), context);
+vm.runInContext(text([...listed('src/assets.rs').slice(0, -1), ...listed('src/inbox.rs')]), context);
 const run = (code) => vm.runInContext(code, context);
 const drawn = (code) => run(`h('div', null, ${code})`);
 context.draw = () => {};

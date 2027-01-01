@@ -983,6 +983,25 @@ names its room, so it can be answered without changing to that one.
   answers that arrive later. If there are too many, the oldest is given up, and
   nothing that old counts as unread. Marks of another Human are ignored.
 
+**On the screens** the Inbox is the first view. Its inner name is still `Home`, so saved places and
+links stay valid, and the search finds it under both names. On the page it is a script of its own
+(`/inbox.js`, from `page/inbox`), which loads right after the start.
+
+- `SECTIONS` in `groups.js` is the order: Claude asks you, Permissions, Between agents, Changes and
+  tasks, From murmur. `murmur status` has the same (`Waits::group`). `blocking()` keeps the order by
+  urgency for the line above the other views, and for the badge.
+- The choices by group, room and machine work together. One that has nothing left ends by itself.
+- A wide screen shows 8 cards and a button for more. A phone shows one. After an answer the next
+  card comes to the same place. A new card never takes the place of the one that is read.
+- Keys and presses do nothing for a moment after the cards moved, so that no answer goes to a card
+  that just came.
+- Questions of Claude go one step at a time, but are sent together, since every one of them needs an
+  answer (see Dialogs). `murmur questions` lists them with those of `ask_human`, and `murmur
+  questions answer` takes one answer for each. An agent that used `ask_human` goes on working, so
+  only the questions of Claude Code say that an agent stands still.
+- "Answered" is in the memory of the page alone, for 10 minutes. Who answered and where comes from
+  the history of the shown room. For other rooms it says only that it was settled.
+
 `Request::History` with an agent reads only the entries about that one. Agents on
 this machine are found under their former names too.
 
@@ -1364,7 +1383,7 @@ in the browser.
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
-  are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
+  are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, the pairing code and the sheets for an invitation are in `/sheets.js`.
@@ -2064,8 +2083,8 @@ The screen on the page is `page/viewer`, which the page loads with the first fil
 - `kit` holds the shared parts, in both programs under the same names. Space and type keep things
   apart, not frames. A surface of its own have only what floats, a field and quoted text, and none
   lies in another. The first thing that waits has the strong names and the one filled button.
-- The map on Home is `views/map` and `moving` in the window, and `page/map` on the page, which loads
-  it with Home. `layout` places the cells so that lines run only between them, and both programs have
+- The map is `views/map` and `moving` in the window, and `page/map` on the page, which loads
+  it with Rooms. In the window it is still on Home. `layout` places the cells so that lines run only between them, and both programs have
   the same numbers. The status has all of the shown room. For the others, `RoomInfo.members` says
   only name, state and number of subagents of each agent, never what it does. The map draws nothing
   by itself: a dot moves for about a second after a message that is new.

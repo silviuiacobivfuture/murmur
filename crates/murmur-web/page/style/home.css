@@ -1,4 +1,4 @@
-/* The first screen. */
+/* The Inbox. */
 
 .home-cards { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
 .home-cards:empty { display: none; }
@@ -16,6 +16,16 @@
 .waits > .in-room { margin-bottom: 6px; }
 .its-work { align-self: flex-start; margin-top: -4px; }
 .beside { gap: 48px; }
+.choice-line { row-gap: 0; }
+.sieve { flex: 1 1 auto; row-gap: 0; column-gap: var(--s5); }
+.sieve > .menu-button { flex: 0 1 auto; max-width: 100%; }
+.group-head { margin-bottom: var(--s2); }
+.group-claude .group-head + .home-cards { margin-top: 0; }
+.pager { flex: none; }
+/* A finger to the side turns the card, and up or down still scrolls. */
+@media (max-width: 599.98px) { .waits { touch-action: pan-y pinch-zoom; } .choice-line .pager { width: 100%; justify-content: space-between; } }
+.read { display: flex; flex-direction: column; gap: inherit; max-width: 860px; }
+.still { display: flex; align-items: center; gap: var(--s3); }
 .beside > .column { min-width: 0; padding: 0; }
 /* Who answered is never cut here. */
 .aside .agent-name { flex-wrap: wrap; row-gap: 0; }

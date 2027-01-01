@@ -42,6 +42,7 @@ mod history;
 mod https;
 mod hub;
 mod hubs;
+mod inbox;
 mod inside;
 mod limits;
 mod live;

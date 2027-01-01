@@ -1,5 +1,5 @@
-//! The live map on Home and moving agents, compiled into the binary. The page loads them
-//! once Home is drawn or somebody takes an agent, see `laterScript` in `page/shell.js`.
+//! The live map of a room and moving agents, compiled into the binary. The page loads them
+//! once Rooms is drawn or somebody takes an agent, see `laterScript` in `page/shell.js`.
 
 use std::sync::LazyLock;
 

@@ -5,8 +5,8 @@ mod common;
 
 use common::{NOW, World, agent, daemon, item, label, message, status};
 use murmur_proto::{
-    AgentStatus, Ask, Choice, Dialog, Event, Facts, Failure, Holder, Holding, Leading, Offer,
-    Permission, Question, Request, Roles, Status,
+    AgentStatus, Ask, Choice, Dialog, DialogReply, Event, Facts, Failure, Holder, Holding, Leading,
+    Offer, Permission, Question, Request, Roles, Status,
 };
 
 fn question(text: &str) -> Event {
@@ -119,10 +119,14 @@ async fn the_overview_shows_what_waits_first_and_how_to_answer_it() {
         "Page          https://desk.example.ts.net:4781/",
         "Lead          builder@desk",
         "Waits for you  4",
+        "Claude asks you",
         "reviewer@laptop asks you 1 question in Claude Code",
-        "reviewer@laptop wants to use Bash",
+        "murmur questions answer bbbbbb-10",
         "reviewer@laptop asks you",
-        "murmur questions answer",
+        "murmur questions answer bbbbbb-8 <text>",
+        "Permissions",
+        "reviewer@laptop wants to use Bash",
+        "Between agents",
         "reviewer@laptop writes to builder@desk",
         "murmur approvals allow",
         "Problems  1",
@@ -262,4 +266,99 @@ async fn a_question_is_answered_with_a_number() {
         panic!("{:?}", world.changes());
     };
     assert_eq!((text.as_str(), reply_to.is_some()), ("green", true));
+}
+
+/// Claude with a question that takes one choice, and one that takes several.
+fn two_questions() -> murmur_proto::Status {
+    let mut status = busy();
+    let Event::Dialog(Dialog {
+        ask: Ask::Questions(asked),
+        ..
+    }) = &mut status.dialogs[0].event
+    else {
+        panic!("no questions");
+    };
+    let mut second = asked[0].clone();
+    second.text = "Which extras?".into();
+    second.several = true;
+    second.options.extend(["Logo", "Map"].map(|name| Offer {
+        label: name.into(),
+        description: String::new(),
+    }));
+    asked.push(second);
+    status
+}
+
+#[tokio::test]
+async fn questions_of_claude_itself_are_listed_and_answered() {
+    let text = shown(&["questions"], 100, false, two_questions()).await;
+    let mut at = 0;
+    for part in [
+        "reviewer@laptop asks you 2 questions in Claude Code  bbbbbb-10",
+        "It stands still for",
+        "Which database?",
+        "1. Postgres",
+        "Which extras?",
+        "Choose one or more.",
+        "3. Map",
+        "Which colour?",
+        "one answer for each question",
+    ] {
+        let next = text[at..].find(part);
+        at += next.unwrap_or_else(|| panic!("{part} is missing or too early: {text}"));
+    }
+    // A permission is no question.
+    assert!(!text.contains("rm -r"), "{text}");
+
+    let mut world = World::new();
+    let line = ["questions", "answer", "bbbbbb-10", "My own", "3,1"];
+    let code = world.run(&line, daemon(two_questions(), vec![])).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    assert!(world.out.text().contains("Answered reviewer@laptop"));
+    let [Request::AnswerDialog { dialog, reply }] = &world.changes()[..] else {
+        panic!("{:?}", world.changes());
+    };
+    assert_eq!(dialog.sequence, 10);
+    let DialogReply::Picks(picks) = reply else {
+        panic!("{reply:?}");
+    };
+    assert_eq!(
+        (picks[0].other.as_str(), picks[0].options.len()),
+        ("My own", 0)
+    );
+    assert_eq!(
+        (picks[1].other.as_str(), &picks[1].options[..]),
+        ("", &[0, 2][..])
+    );
+}
+
+#[tokio::test]
+async fn wrong_answers_to_claude_send_nothing() {
+    for (answers, says) in [
+        (&["1"][..], "there is 1 answer for 2 questions"),
+        (
+            &["2", "1"],
+            "2 is not one of the choices of \"Which database?\"",
+        ),
+        (&["1", "4"], "4 is not one of the choices"),
+        (&["1,1,2", "1"], "is not one of the choices"),
+        (&[" ", "1"], "nothing to send"),
+        // No terminal to choose on.
+        (&[], "terminal"),
+    ] {
+        let mut world = World::new();
+        let line = [&["questions", "answer", "bbbbbb-10"][..], answers].concat();
+        let code = world.run(&line, daemon(two_questions(), vec![])).await;
+        assert_eq!(code, 2, "{answers:?}");
+        assert!(world.err.text().contains(says), "{}", world.err.text());
+        assert!(world.changes().is_empty());
+    }
+    // Permissions are not answered this way, and an agent answers nothing.
+    for (id, inside) in [("bbbbbb-11", false), ("bbbbbb-10", true)] {
+        let mut world = World::new();
+        world.env.inside_claude = inside;
+        let line = ["questions", "answer", id, "1", "1"];
+        assert_ne!(world.run(&line, daemon(two_questions(), vec![])).await, 0);
+        assert!(world.changes().is_empty());
+    }
 }

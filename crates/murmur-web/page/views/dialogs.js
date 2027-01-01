@@ -86,9 +86,11 @@ function dialogCard(item, room) {
   const ask = askOf(item);
   const time = item.timestamp.millis;
   const title = `${nameIn(dialogFrom(item), room)} ${dialogAsks(ask)}`;
-  return block({ key, class: 'ask-card', 'aria-label': title },
-    cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`),
-    ask.permission ? permissionBody(item, ask.permission, room) : questionsBody(item, ask.questions, room));
+  if (ask.questions) {
+    return block({ key, class: 'ask-card of-claude', 'aria-label': title }, cardTitle('ROBOT', 'agent', title, `${dialogFrom(item)} · stands still for ${span(time)}`),
+      latePart(inboxScript, 'questionsBody', item, ask.questions, room));
+  }
+  return block({ key, class: 'ask-card', 'aria-label': title }, cardTitle('SHIELD_CHECK', 'warn', title, `${dialogFrom(item)} · ${when(time)}`), permissionBody(item, ask.permission, room));
 }
 
 function permissionBody(item, { tool, detail, is_cut: isCut }, room) {
@@ -96,6 +98,7 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, room) {
   const reason = dialogBusy(idOf(item.id), room);
   const shown = clean(detail);
   const lines = shown.split('\n').length;
+  const left = Math.ceil((item.timestamp.millis + 10 * MINUTE - now()) / MINUTE);
   const answer = (allow) => () => answerDialog(item, { allow }, room);
   const warning = (key, text) => h('div', { key, class: 'line top caution' }, icon('WARNING', 16, 'warn'), h('p', { class: 'wrapped' }, text));
   return [
@@ -108,77 +111,13 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, room) {
         `It happens now on ${item.machine}, this one time. murmur asks you again for the next one.${needsPin(room)}`),
       outcome(button('Deny', answer(false), { icon: 'X', look: 'danger', blocked: reason, 'data-answer': 'no' }),
         'It does not happen. murmur tells the agent, and it goes on without it.')),
-    h('p', { key: 'end', class: 'faint' }, 'If nobody answers within 10 minutes, murmur denies it.'),
+    h('p', { key: 'end', class: 'faint' }, `If nobody answers within 10 minutes, murmur denies it. ${left > 0 ? `About ${left} min are left.` : 'It is about to end.'}`),
   ];
 }
 
 const newPick = () => ({ options: [], own: false, other: '', noted: false, notes: '' });
 const isPicked = (pick) => (pick.own ? Boolean(pick.other.trim()) : pick.options.length > 0);
 const isTouched = (picks) => Boolean(picks) && picks.some((pick) => pick.options.length || pick.other.trim() || pick.notes.trim());
-
-function questionsBody(item, questions, room) {
-  const key = idOf(item.id);
-  const { picks: kept } = cardsOf(room);
-  const picks = kept.get(key) || questions.map(newPick);
-  const change = (index, changes) => {
-    Object.assign(picks[index], changes);
-    kept.set(key, picks);
-    draw();
-  };
-  const reason = dialogBusy(key, room);
-  const missing = picks.flatMap((pick, index) => (isPicked(pick) ? [] : [index + 1]));
-  const one = questions.length === 1;
-  const left = one ? 'Choose or write an answer first'
-    : `Still without an answer: ${missing.length === 1 ? 'question' : 'questions'} ${missing.join(', ')}`;
-  const send = () => answerDialog(item, {
-    picks: picks.map((pick) => ({
-      options: [...pick.options].sort((a, b) => a - b), other: pick.own ? pick.other.trim() : '', notes: pick.noted ? pick.notes.trim() : '',
-    })),
-  }, room);
-  return [
-    questions.map((choice, index) => choiceView(`${key} ${index}`, choice, picks[index],
-      one ? null : `Question ${index + 1} of ${questions.length}`, (changes) => change(index, changes), reason)),
-    h('div', { key: 'answers', class: 'outcomes' }, outcome(
-      button(one ? 'Send answer' : 'Send answers', send, { icon: 'PAPER_PLANE_RIGHT', look: 'primary', blocked: reason || (missing.length ? left : null) }),
-      missing.length ? `${left}.` : 'The agent goes on with it at once, and the same question in its terminal closes.')),
-  ];
-}
-
-// One question. `about` counts it, if there are several.
-function choiceView(id, { text, header: topic, options, several }, pick, about, change, reason) {
-  const off = Boolean(reason);
-  const kind = several ? 'checkbox' : 'radio';
-  const toggle = (index, on) => {
-    if (!several) return change({ options: [index], own: false });
-    const others = pick.options.filter((other) => other !== index);
-    return change({ options: on ? [...others, index] : others });
-  };
-  const own = (on) => {
-    change({ own: on, ...(several ? {} : { options: [] }) });
-    if (on) wantFocus(`own ${id}`);
-  };
-  const offer = (key, chosen, choose, label, description) => h('label', { key, class: `offer ${chosen ? 'chosen' : ''}` },
-    h('input', { type: kind, name: id, checked: chosen, disabled: off, onchange: (event) => choose(event.target.checked) }),
-    h('span', { class: 'lines grow' }, h('span', { class: 'medium wrapped' }, label), clean(description).trim() && note(description)));
-  const area = (key, hint, value, write) => h('textarea', {
-    key, id: `${key} ${id}`, class: 'well written', rows: 2, maxlength: MAX_PICK, placeholder: hint, 'aria-label': `${hint}: ${oneLine(text, 80)}`,
-    value, disabled: off, oninput: (event) => write(event.target.value),
-  });
-  return h('div', { key: `question ${id}`, class: 'ask', role: several ? 'group' : 'radiogroup', 'aria-label': oneLine(text, 300) },
-    h('p', { class: 'faint wrapped' }, [about, oneLine(topic, 60), options.length > 0 && (several ? 'choose one or more' : 'choose one')].filter(Boolean).join(' · ')),
-    h('p', { class: 'text medium' }, text),
-    options.map(({ label, description }, index) =>
-      offer(`option ${index}`, pick.options.includes(index), (on) => toggle(index, on), label, description)),
-    options.length > 0 && offer('own', pick.own, own, 'Another answer', 'In your own words.'),
-    (pick.own || !options.length) && area('own', 'Your answer', pick.other,
-      (other) => change({ other, own: options.length > 0 || Boolean(other) })),
-    pick.noted ? [h('p', { key: 'about note', class: 'faint' }, 'Your note about this question'),
-      area('note', 'A note for the agent (optional)', pick.notes, (notes) => change({ notes }))]
-      : h('div', { key: 'add', class: 'line' }, button('Add a note', () => {
-        change({ noted: true });
-        wantFocus(`note ${id}`);
-      }, { icon: 'PLUS', look: 'bare', small: true, blocked: reason })));
-}
 
 // Compares what is open with what was open before. What ended elsewhere while
 // the Human was at it does not just vanish.
@@ -223,5 +162,6 @@ function endedCard({ key, item, touched }) {
     line(button('OK', leave)));
 }
 
-// What ended elsewhere, for the view that lists what waits.
-const endedCards = () => talk.ended.filter(({ touched, at: since }) => touched || Date.now() - since < FAREWELL).map(endedCard);
+// What ended elsewhere while something was chosen here, which was not sent. The others are
+// in the list of what was answered.
+const endedCards = () => talk.ended.filter(({ touched }) => touched).map(endedCard);

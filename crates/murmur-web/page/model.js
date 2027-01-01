@@ -1,7 +1,7 @@
 // What the page knows about the room, and what the Human has open.
 
 const VIEWS = [
-  ['Home', 'HOUSE'],
+  ['Home', 'TRAY'],
   ['Messages', 'CHAT_TEXT'],
   ['Tasks', 'CHECK_SQUARE'],
   ['Agents', 'ROBOT'],
@@ -11,7 +11,8 @@ const VIEWS = [
   ['Settings', 'GEAR'],
 ];
 // What the Human reads. A browser remembers the other name.
-const nameOfView = (view) => (view === 'Messages' ? 'Chats' : view);
+const SHOWN_AS = { Home: 'Inbox', Messages: 'Chats' };
+const nameOfView = (view) => SHOWN_AS[view] || view;
 // A group of them begins here.
 const BEGINS = new Set(['Rooms', 'Clipboard']);
 // Views that are parts of one in the navigation, which is the first of them.
@@ -22,13 +23,13 @@ const SHARED = new Map([['Clipboard', ['Clipboard', 'Transfers']]]);
 const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Task', 'Tasks'], ['Plane', 'Settings'], ['Text', 'Settings'], ['Guide', 'Home'], ['Search', 'Home'], ['Machine', 'Machines'], ['Terminal', 'Machines']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const GUIDE = 'Set up your room';
-// Whether Home shows what the room still needs, and so nothing else has to say it.
+// Whether the Inbox shows what the room still needs, and so nothing else has to say it.
 const isGuided = () => Boolean(state.guide && state.guide.on_home);
 // As in the list at the side. The numbers open them in this order.
 const TABS = VIEWS;
-const iconOfView = (name) => (VIEWS.find(([view]) => view === tabOf(name)) || [])[1] || 'HOUSE';
+const iconOfView = (name) => (VIEWS.find(([view]) => view === tabOf(name)) || [])[1] || 'TRAY';
 // Names that older versions used. Browsers still remember them.
-const FORMER = new Map([['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home']]);
+const FORMER = new Map([['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home'], ['Inbox', 'Home']]);
 const viewCalled = (name) => FORMER.get(name) || name;
 
 // Finished transfers kept for reference.

@@ -1,7 +1,9 @@
 //! One thing of the list with everything that is known about it.
 
 use murmur_core::Address;
-use murmur_proto::{Ask, Event, Item, MachineInfo, Permission, Sender, Status, Update, group_of};
+use murmur_proto::{
+    Ask, Choice, Event, Item, MachineInfo, Permission, Sender, Status, Update, group_of,
+};
 
 use super::{Model, told};
 use crate::{
@@ -84,20 +86,30 @@ fn dialog(look: &Look, item: &Item) -> String {
         Ask::Permission(asked) => return permission(look, asked),
         Ask::Questions(questions) => questions,
     };
+    choices(look, questions)
+        + "You can also write an answer of your own. The terminal of that Claude asks the same, \
+           and the first answer counts.\n"
+}
+
+/// The questions of Claude, with the numbers that `murmur questions answer` takes.
+pub fn choices(look: &Look, questions: &[Choice]) -> String {
     let mut text = String::new();
     for question in questions {
         let lines = indent(&clean_lines(&question.text), 0, look.width);
         text += &format!("{}\n", look.paint(Tone::Strong, lines.trim_end()));
-        for offer in &question.options {
-            text += &format!("  - {}\n", look.paint(Tone::Title, &clean(&offer.label)));
+        if question.several {
+            text += &format!("{}\n", look.paint(Tone::Quiet, "Choose one or more."));
+        }
+        for (offer, number) in question.options.iter().zip(1..) {
+            let label = look.paint(Tone::Title, &clean(&offer.label));
+            text += &format!("  {number}. {label}\n");
             if !offer.description.is_empty() {
-                text += &indent(&clean_lines(&offer.description), 4, look.width);
+                text += &indent(&clean_lines(&offer.description), 5, look.width);
             }
         }
         text.push('\n');
     }
-    text + "You can also write an answer of your own. The terminal of that Claude asks the same, \
-            and the first answer counts.\n"
+    text
 }
 
 fn permission(look: &Look, asked: &Permission) -> String {

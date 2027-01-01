@@ -32,13 +32,14 @@ const WRITING = 'While you write';
 // The row of the task itself takes these.
 const isOnWay = () => state.view === 'Tasks' && Boolean(board.project) && board.part === 'way';
 const KEYS = [
-  [HERE, 'j arrowdown', 'Next in the list', null, (event) => stepItem(1, event)],
-  [HERE, 'k arrowup', 'The one before', null, (event) => stepItem(-1, event)],
+  [HERE, 'j arrowdown', 'Next in the list', null, (event) => stepHere(1, event)],
+  [HERE, 'k arrowup', 'The one before', null, (event) => stepHere(-1, event)],
   [HERE, 'enter', 'Open what is marked', () => state.view !== 'Home' || !blocking().length, () => false],
   [HERE, 'a', 'Allow the marked message', asksHere(['approval']), () => answerMarked(true)],
   [HERE, 'd', 'Deny it', asksHere(['approval']), () => answerMarked(false)],
   [HERE, 'a', 'At a command: go to Allow. Enter then presses it', asksHere(['permission']), () => answerMarked(true)],
   [HERE, 'd', 'At a command: go to Deny', asksHere(['permission']), () => answerMarked(false)],
+  [HERE, '1–9', 'At a question of Claude: choose', asksHere(['dialog'])],
   [HERE, 'enter', 'Answer the marked card, or add a note', asksHere(['approval', 'question', 'dialog']), () => writeInMarked()],
   [HERE, 'w', 'Write', withAgent, () => focusOn('composer')],
   [HERE, 'r', 'Reply to the marked message, or the last one', inTalk, () => onMarked('reply')],
@@ -106,6 +107,7 @@ function pageKey(event) {
   if (name.length === 1 && name !== '?' && !prefs.letters) return false;
   // Held down, a key could act on more than the Human has seen.
   if (event.repeat && !/arrow|page|^[jk]$/.test(name)) return /^[a-z0-9/?]$/.test(name);
+  if (/^[1-9]$/.test(name) && state.view === 'Home' && inboxScript.made && inboxScript.made.chooseMarked(Number(name))) return true;
   const view = TABS[Number(name) - 1];
   if (view) {
     openTab(view[0]);
@@ -166,6 +168,9 @@ function chooseRoom() {
 
 // The place of what was marked last. If it is gone, the next is in its place.
 const lastMark = { area: '', place: 0 };
+
+// Where one card fills the screen, they turn it.
+const stepHere = (by, event) => (state.view === 'Home' && isPhone() && inboxScript.made && inboxScript.made.stepCard(by)) || stepItem(by, event);
 
 const LISTS = ['#conversations', '#messages', '#clips', '#main .scroll'];
 // Where the arrows scroll by themselves, only the letters go from one to another.

@@ -1,4 +1,4 @@
-// Messages that wait for the Human's answer, as Home shows them.
+// Messages that wait for the Human's answer, as the Inbox shows them.
 
 // As in the daemon: from here on agents have talked for long without the Human.
 const MAX_HOPS = 16;
@@ -10,7 +10,7 @@ const markedCard = () => {
 };
 const markedEntry = () => {
   const card = markedCard();
-  return card && blocking().find((entry) => keyOf(entry) === card.getAttribute('data-card'));
+  return card && inboxEntries().find((entry) => keyOf(entry) === card.getAttribute('data-card'));
 };
 // Until then no key answers, because a card was marked for the Human.
 let restUntil = 0;
@@ -47,9 +47,8 @@ function markFirst(kind) {
   return true;
 }
 
-function openWaitingCard() {
-  if (state.view !== 'Home') openView('Home');
-  const [first] = blocking();
+function openWaitingCard(first = blocking()[0]) {
+  showInInbox(first);
   restUntil = Date.now() + SETTLE;
   if (first) wantFocus(`card ${keyOf(first)}`);
 }
@@ -57,6 +56,7 @@ function openWaitingCard() {
 // Goes to what can be written or chosen in the marked card.
 function writeInMarked() {
   const card = markedCard();
+  if (inboxScript.made && inboxScript.made.enterMarked()) return true;
   const found = card && card.querySelector('input:not([disabled]), textarea:not([disabled])');
   if (!found) return false;
   found.focus({ focusVisible: true });

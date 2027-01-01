@@ -164,7 +164,8 @@ fn question(env: &mut Env, item: &Item) -> Result<Request, CliError> {
     Ok(questions::answer(item, to, answer))
 }
 
-fn dialog(env: &mut Env, item: &Item, allow: bool) -> Result<Request, CliError> {
+/// Asks on the terminal for each choice of a dialog of Claude.
+pub fn dialog(env: &mut Env, item: &Item, allow: bool) -> Result<Request, CliError> {
     let Event::Dialog(dialog) = &item.event else {
         return Err(CliError::UnexpectedReply);
     };

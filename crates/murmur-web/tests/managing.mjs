@@ -79,7 +79,7 @@ run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // Modules: their names are their own.
-for (const file of ['more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run("state.phase = 'ready'; state.connection = 'online'");
 const show = (more = {}) => {
   context.more_status = { ...status, ...more };

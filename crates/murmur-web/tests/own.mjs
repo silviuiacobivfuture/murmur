@@ -63,6 +63,7 @@ const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(pag
 const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
+run(listed('src/inbox.rs'));
 for (const file of ['more', 'own']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 30); });
 const show = (more = {}) => {
