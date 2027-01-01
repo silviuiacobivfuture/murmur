@@ -30,7 +30,7 @@ version makes no sounds.
 | Group | When | At first |
 |---|---|---|
 | `needs` | A message needs your yes, or an agent has a question, a permission, a change or a task for you | `call` |
-| `people` | The same from another person in your rooms | `call` |
+| `people` | The same from another person in your rooms, what a person shares with you, and a change of access | `call` |
 | `trouble` | An agent or a task stopped with an error, the lead is away, or a file failed | `problem` |
 | `answers` | An agent answered your message | `message` |
 | `machines` | One of your machines went offline or needs care | `soft` |

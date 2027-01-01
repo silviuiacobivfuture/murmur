@@ -6,10 +6,10 @@
 use murmur_core::{Address, Label};
 use murmur_engine::EngineError;
 use murmur_net::Peer;
-use murmur_proto::{Activity, Danger, GuestAct, GuestAnswer, GuestAsk, ShareVerdict};
+use murmur_proto::{Activity, GuestAct, GuestAnswer, GuestAsk, ShareVerdict};
 
 use crate::{
-    DaemonError,
+    DaemonError, fleet,
     house::House,
     hub::{Hub, now},
     start,
@@ -34,14 +34,17 @@ pub(super) async fn answer(
         }
         GuestAsk::Act(act) => act,
     };
+    // It always starts the way it ran before, which may be without questions. So only the
+    // owner allows that, now or before.
+    let act = match act {
+        GuestAct::Start { agent, .. } => GuestAct::Start {
+            agent,
+            unasked: true,
+        },
+        act => act,
+    };
     let done = hub.update(|engine| {
-        let verdict = match &act {
-            // It may run with rights that the guest does not know, so the Human decides.
-            GuestAct::Start { .. } => engine
-                .guest_verdict(peer.id, &act, now())
-                .map(|_| ShareVerdict::AsksOwner(Danger::StartUnasked)),
-            _ => engine.act_for_guest(peer.id, &act, now())?,
-        };
+        let verdict = engine.act_for_guest(peer.id, &act, now())?;
         if let Ok(ShareVerdict::AsksOwner(_)) = verdict {
             engine.ask_for_guest(peer.id, &act, now())?;
         }
@@ -53,8 +56,16 @@ pub(super) async fn answer(
         Ok(ShareVerdict::AsksOwner(danger)) => return Ok(GuestAnswer::AsksOwner(danger)),
         Ok(ShareVerdict::Allowed) => {}
     }
-    if let GuestAct::Stop { agent } = &act {
-        start::stop(house, hub, &here(hub, agent)?).await?;
+    match &act {
+        GuestAct::Stop { agent } => {
+            start::stop(house, hub, &here(hub, agent)?).await?;
+        }
+        GuestAct::Start { agent, .. } => {
+            if let Some(ended) = fleet::restart_here(hub, agent) {
+                start::wake(hub, ended);
+            }
+        }
+        _ => {}
     }
     Ok(GuestAnswer::Done)
 }

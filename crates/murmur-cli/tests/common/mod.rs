@@ -260,7 +260,9 @@ impl World {
                     )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
-                    | Request::Share(murmur_proto::ShareAsk::Show)
+                    | Request::Share(
+                        murmur_proto::ShareAsk::Show | murmur_proto::ShareAsk::Done { .. }
+                    )
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)
             )
         };

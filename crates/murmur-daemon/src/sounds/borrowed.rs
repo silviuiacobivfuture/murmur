@@ -15,7 +15,7 @@ pub(super) fn of(hub: &Hub, active: &Active) -> Vec<Open> {
         let key = key(&[b"access", &who, &level, &until]);
         open.push(Open::new(NewsKind::Access, key, 0));
     }
-    for view in lock(&hub.borrowed).values() {
+    for view in lock(&hub.borrowed).views.values() {
         let SharedState::Open(view) = &view.state else {
             continue;
         };

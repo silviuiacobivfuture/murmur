@@ -3,11 +3,16 @@
 //!
 //! It is kept in memory only: after the end of the access nothing of it stays here.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+    time::Duration,
+};
 
 use murmur_core::MachineId;
 use murmur_proto::{
-    Activity, GuestAnswer, GuestAsk, PeerAnswer, PeerAsked, SharedState, SharedView,
+    Activity, Attachment, Event, GuestAnswer, GuestAsk, GuestView, PeerAnswer, PeerAsked,
+    SharedState, SharedView,
 };
 use tokio::{task::JoinSet, time::sleep};
 
@@ -20,8 +25,29 @@ use crate::{
 /// Short enough to answer a question of Claude in time, and little work for both.
 const EVERY: Duration = Duration::from_secs(3);
 
-/// By machine, as it was at the last look.
-pub(crate) type Borrowed = BTreeMap<MachineId, SharedView>;
+#[derive(Default)]
+pub(crate) struct Borrowed {
+    /// By machine, as it was at the last look.
+    pub(crate) views: Views,
+    /// Of messages that were shown. The history of this machine does not have them.
+    files: HashMap<[u8; 32], Attachment>,
+}
+
+impl Borrowed {
+    pub(crate) fn note_files(&mut self, view: &GuestView) {
+        let items = view.history.iter().chain(&view.approvals);
+        for item in items {
+            if let Event::Message(message) = &item.event {
+                let files = message.attachments.iter().cloned();
+                self.files.extend(files.map(|file| (file.hash, file)));
+            }
+        }
+    }
+
+    pub(crate) fn file(&self, hash: &[u8; 32]) -> Option<Attachment> {
+        self.files.get(hash).cloned()
+    }
+}
 
 pub(crate) async fn run(house: Arc<House>) {
     loop {
@@ -54,7 +80,7 @@ pub(crate) async fn look(hub: &Arc<Hub>) {
         Ok::<_, crate::DaemonError>(wanted)
     });
     let wanted = wanted.unwrap_or_default();
-    if wanted.is_empty() && lock(&hub.borrowed).is_empty() {
+    if wanted.is_empty() && lock(&hub.borrowed).views.is_empty() {
         return;
     }
     let mut asked = JoinSet::new();
@@ -75,14 +101,22 @@ pub(crate) async fn look(hub: &Arc<Hub>) {
             )
         });
     }
-    let mut found = Borrowed::new();
+    let mut found = BTreeMap::new();
     while let Some(Ok((id, view))) = asked.join_next().await {
         found.insert(id, view);
     }
     let is_news = {
         let mut held = lock(&hub.borrowed);
-        let is_news = !is_same(&held, &found);
-        *held = found;
+        let is_news = !is_same(&held.views, &found);
+        for view in found.values() {
+            if let SharedState::Open(view) = &view.state {
+                held.note_files(view);
+            }
+        }
+        if found.is_empty() {
+            held.files.clear();
+        }
+        held.views = found;
         is_news
     };
     if is_news {
@@ -99,8 +133,10 @@ async fn ask(hub: &Hub, machine: MachineId) -> SharedState {
     }
 }
 
+type Views = BTreeMap<MachineId, SharedView>;
+
 /// The clock of the other machine always differs, and is no news.
-fn is_same(one: &Borrowed, two: &Borrowed) -> bool {
+fn is_same(one: &Views, two: &Views) -> bool {
     let plain = |view: &SharedView| {
         let mut view = view.clone();
         if let SharedState::Open(open) = &mut view.state {

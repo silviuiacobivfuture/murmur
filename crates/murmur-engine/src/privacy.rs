@@ -174,8 +174,9 @@ impl Engine {
     /// brings it to that one. Knowing a hash is not enough, or anybody could ask
     /// whether this machine has a certain file, so mentions that others wrote do
     /// not count.
-    pub fn may_fetch(&self, hash: &Hash, reader: MachineId) -> bool {
+    pub fn may_fetch(&self, hash: &Hash, reader: MachineId, now: u64) -> bool {
         self.members.same_human(reader, self.id())
+            || self.guest_may_have(hash, reader, now)
             || self.history.mentions(hash).any(|id| {
                 let to = self.messages.receiver(id);
                 self.members.same_human(id.author, self.id())

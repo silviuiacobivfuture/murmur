@@ -14,7 +14,7 @@ use super::{STALLED, find, progress::Progress};
 use crate::{
     DaemonError,
     host::{hear, say},
-    hub::{Active, Hub},
+    hub::{Active, Hub, now},
     human, versions, work,
 };
 
@@ -95,7 +95,7 @@ async fn answer_file(
     }
     let blobs = hub.blobs()?;
     let may_fetch = |active: &mut Active| {
-        let may = active.engine.may_fetch(&request.hash, peer.id);
+        let may = active.engine.may_fetch(&request.hash, peer.id, now());
         Ok::<_, DaemonError>(may)
     };
     let is_here = hub.with(may_fetch)? && blobs.contains(&request.hash);

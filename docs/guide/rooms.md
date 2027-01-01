@@ -199,6 +199,57 @@ Ann never sees:
 - what your agents do in Claude Code
 - which of your machines is the main one
 
+## Share your agents with a person
+
+Ann is in your room, but cannot act on your agents. You can give her access to them for some
+time. There are three levels:
+
+| Level | Ann sees | Ann can |
+|---|---|---|
+| `view` | your agents here, their messages, and what they ask you | do nothing |
+| `answer` | the same | allow, deny and answer for you |
+| `full` | the same | also write to your agents, and start, stop, rename or remove them |
+
+Warning: with `answer` or `full`, Ann decides in your place. With `full`, your agents do what
+Ann writes, on your machines and with your files. Give it only to a person you trust fully.
+
+```
+murmur room share ann --level view --room client-work
+murmur room share ann --level full --machines desk --for 8h --room client-work
+```
+
+1. Ann must already be in the room. See "Invite a colleague".
+2. Type the command. murmur shows what Ann can do, and asks for your password.
+3. Without `--level`, Ann can only view. Without `--machines`, it is for all of your machines
+   in the room.
+4. Without `--for`, it ends after 8 hours. Write `30m`, `8h` or `7d`, or `until-ended`.
+
+Three things still wait for your yes, also with `full`: a start of an agent, a policy that asks
+less, and the removal of an agent. To allow some of them before, use `--trust`:
+
+```
+murmur room share ann --level full --trust start,policy --room client-work
+```
+
+An agent that Ann starts runs as it ran before. If it ran without questions, it does so again.
+
+Ann never gets your password or your PIN. She also does not see your clipboard, your other
+rooms or the folders of your agents. She can open the files of messages that she sees.
+
+What Ann does is marked with her name. Your agents also see that Ann wrote, and not you.
+
+## See who has access, and end it
+
+```
+murmur room people --room client-work
+murmur room people ann --room client-work
+murmur room unshare ann --room client-work
+```
+
+- `people` shows who has access to your agents, and whose agents you have access to.
+- `people ann` shows what Ann did with your agents, newest first.
+- `unshare` ends the access at once. Work that Ann began goes on until you stop it.
+
 ## The people in a room
 
 `murmur humans`, or `murmur humans list`, shows who is in the room, and with which machines.

@@ -4,51 +4,21 @@
 //! is who: a guest stays a guest, and all that they do is done by a machine of the
 //! Human who gave the access, after `Engine::guest_verdict`.
 
-use std::collections::BTreeMap;
+mod kept;
 
 use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
 use murmur_proto::{
-    AgentRef, Author, Change, EntryId, Event, GuestAct, GuestAgent, GuestView, GuestWish, HumanId,
-    Item, Packed, Scope, Sender, Share, ShareLevel, ShareRefusal, ShareVerdict,
+    AgentRef, Author, Change, EntryId, Event, GuestAct, GuestAgent, GuestView, GuestWish, Item,
+    Packed, Scope, Sender, Share, ShareLevel, ShareRefusal, ShareVerdict,
 };
 
-use crate::{DialogError, Draft, Engine, EngineError, members::Moment};
+use crate::{DialogError, Draft, Engine, EngineError};
 
 /// Entries of a page of the history.
 const GUEST_PAGE: usize = 50;
 
-/// `None` is the owner of the room.
-type Human = Option<HumanId>;
-/// Who gave it, and who got it.
-type Between = (Human, Human);
-
-#[derive(Debug, Default)]
-pub(crate) struct Shares {
-    given: BTreeMap<Between, (Moment, Option<Share>)>,
-    /// What guests wrote, and who of them.
-    written: BTreeMap<EntryId, Human>,
-}
-
-impl Shares {
-    pub(crate) fn learn(&mut self, at: Moment, between: Between, share: Option<&Packed<Share>>) {
-        if self.given.get(&between).is_none_or(|(held, _)| *held < at) {
-            // Nobody gets more than what this version understands.
-            let share = share.and_then(|share| share.read().ok());
-            self.given.insert(between, (at, share));
-        }
-    }
-
-    /// A machine can say this only of what it wrote itself.
-    pub(crate) fn did(&mut self, said: EntryId, who: Human, entry: Option<EntryId>) {
-        if let Some(entry) = entry.filter(|entry| entry.author == said.author) {
-            self.written.insert(entry, who);
-        }
-    }
-
-    pub(crate) fn forget(&mut self, id: EntryId) {
-        self.written.remove(&id);
-    }
-}
+use kept::Human;
+pub(crate) use kept::Shares;
 
 impl Engine {
     /// Gives a person in this room access to agents of this Human, or changes it.
@@ -88,6 +58,26 @@ impl Engine {
         let who = self.shares.written.get(&id)?;
         let name = self.human_name(*who);
         Some(name.map_or_else(|| "Another person".into(), Into::into))
+    }
+
+    /// What a guest had done by the machines of this Human, newest first. One that this
+    /// version cannot read has no act.
+    pub fn done_by_guest(&self, who: Human) -> Vec<(Timestamp, MachineId, Option<GuestAct>)> {
+        let all = self.shares.done.iter().rev();
+        let own = all.filter(|(_, (by, guest, _))| *guest == who && self.is_same_human(*by));
+        own.map(|(at, (by, _, act))| (*at, *by, act.read().ok()))
+            .collect()
+    }
+
+    /// Whether a guest sees a message here that brings this file.
+    pub(crate) fn guest_may_have(&self, hash: &[u8; 32], reader: MachineId, now: u64) -> bool {
+        self.guest_share(reader, now).is_ok()
+            && self.history.mentions(hash).any(|id| {
+                // Whoever only names a file in a message of their own gets nothing by it.
+                let is_here = self.messages.receiver(id) == Some(self.id());
+                let is_by_agent = id.author == self.id() && self.messages.is_from_agent(id);
+                self.is_same_human(id.author) && (is_here || is_by_agent)
+            })
     }
 
     /// What this Human gave and did not end. Some may have expired.

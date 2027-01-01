@@ -7,9 +7,10 @@ use std::collections::BTreeSet;
 
 use common::{office::*, *};
 use murmur_core::Policy;
-use murmur_engine::{Engine, EngineError};
+use murmur_engine::{Draft, Engine, EngineError};
 use murmur_proto::{
-    Delivery, Event, GuestAct, Packed, Share, ShareLevel, ShareRefusal, ShareVerdict,
+    Attachment, Delivery, Event, GuestAct, Packed, Sender, Share, ShareLevel, ShareRefusal,
+    ShareVerdict,
 };
 
 const NOW: u64 = 1_000;
@@ -263,4 +264,42 @@ fn what_asks_the_owner_first_does_nothing() {
     let asked = try_it(&mut a.engine, &remove).unwrap();
     assert!(matches!(asked, Ok(ShareVerdict::AsksOwner(_))));
     assert_eq!(a.engine.agents().len(), 1);
+}
+
+#[test]
+fn a_guest_gets_the_files_of_messages_that_they_see() {
+    let (mut a, _) = acts(ShareLevel::View);
+    let file = Attachment {
+        hash: [8; 32],
+        size: 1,
+        name: "a.txt".into(),
+        media_type: "text/plain".into(),
+    };
+    let draft = Draft {
+        text: "see this".into(),
+        attachments: vec![file],
+        ..Draft::default()
+    };
+    let to = "one@alpha".parse().unwrap();
+    a.engine.send(Sender::User, &to, draft, NOW).unwrap();
+    let bos = key(2).id();
+    assert!(a.engine.may_fetch(&[8; 32], bos, NOW));
+    assert!(!a.engine.may_fetch(&[9; 32], bos, NOW));
+    assert!(!a.engine.may_fetch(&[8; 32], bos, NOW + 100), "it expired");
+}
+
+#[test]
+fn the_owner_has_a_list_of_what_a_guest_did() {
+    let (mut a, _) = acts(ShareLevel::Full);
+    let write = GuestAct::Write {
+        agent: "one".parse().unwrap(),
+        text: "go on".into(),
+    };
+    try_it(&mut a.engine, &write).unwrap().unwrap();
+    try_it(&mut a.engine, &stop()).unwrap().unwrap();
+    let a = a.restart();
+    let did = a.engine.done_by_guest(Some(bo()));
+    let acts: Vec<_> = did.into_iter().map(|(_, _, act)| act.unwrap()).collect();
+    assert_eq!(acts, [stop(), write]);
+    assert!(a.engine.done_by_guest(None).is_empty());
 }

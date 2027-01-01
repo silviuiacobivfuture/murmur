@@ -1974,6 +1974,16 @@ Claude and those of others go into the editor or count only after the Human pres
 - **Copy and paste** is a tool for the Human, not for agents. It works between all
   machines of one Human, never asks, and never reaches another Human. What agents send,
   files included, goes through the receive policy of the agent that gets it.
+- **Shared agents.** A Human can give another one access to their agents in a room: to look, to
+  answer, or to do nearly all. It is an entry (`Event::Share`) signed by the owner's machine,
+  for named machines and a limited time. The access is not a membership: the guest's machine
+  stays foreign and gets none of the owner's log. Every few seconds it asks each shared
+  machine for a view (`GuestAsk`), and keeps that in memory only. The owner's machine looks at the
+  access for every single request, by its own clock, and does the work itself. It writes
+  down who wanted it (`Event::GuestDid`), so the list survives a restart. A start, a looser
+  policy and a removal become a proposal to the owner (`Change::ForGuest`), unless the owner
+  allowed that kind before. A start always uses the former options of the agent. Files go to
+  a guest only if a message of the owner's own that they can see brings them.
 - **Versions.** Older ones do not know whose machine is whose. An invitation needs every
   machine of the room to be new enough, and afterwards older ones are turned away.
 

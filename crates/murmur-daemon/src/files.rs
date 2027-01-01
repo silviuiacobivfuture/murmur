@@ -360,5 +360,6 @@ async fn read_exact(receive: &mut RecvStream, buffer: &mut [u8]) -> Result<(), D
 
 /// Looks a file up in the shared history.
 pub(crate) fn find(hub: &Hub, hash: &Hash) -> Result<Option<Attachment>, DaemonError> {
-    hub.with(|active| Ok::<_, DaemonError>(active.engine.file(hash)))
+    let own = hub.with(|active| Ok::<_, DaemonError>(active.engine.file(hash)))?;
+    Ok(own.or_else(|| lock(&hub.borrowed).file(hash)))
 }
