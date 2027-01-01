@@ -268,7 +268,7 @@ fn a_limit_is_checked_before_it_is_sent() {
         .unwrap()
         .click();
     stage.wait_for("Limits changed on desk");
-    assert!(stage.shows("the newest 50 clips"));
+    stage.wait_for("the newest 50 clips");
 }
 
 #[test]

@@ -1,6 +1,12 @@
 //! A machine that does not follow the rules.
 
-use std::{fs, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use murmur_core::{Entry, MachineId, Timestamp};
 use murmur_net::{Accepted, Endpoint, MachineKey, Members, NetError, Peer, Port, read_frame};
@@ -49,10 +55,16 @@ pub fn room(machine: &Machine) -> [u8; 16] {
     stored.map_or([0; 16], |stored| stored.room)
 }
 
-/// Makes a machine whose daemon has stopped forget where the others are.
+/// Makes a machine whose daemon has stopped forget where the others are, in its room and
+/// in the group of the Human's machines.
 pub fn forget_addresses(machine: &Machine) {
-    // What cannot be read counts as nothing.
-    store(machine).set_setting("addresses", &[]).unwrap();
+    let data = machine.folder.path().join("data");
+    let own = fs::read_dir(data.join("own")).into_iter().flatten();
+    let places = own.map(|place| place.unwrap().path()).chain([data]);
+    for place in places.filter(|place| place.join("session.json").exists()) {
+        // What cannot be read counts as nothing.
+        store_in(&place).set_setting("addresses", &[]).unwrap();
+    }
 }
 
 /// Changes a setting of a machine whose daemon has stopped.
@@ -79,11 +91,14 @@ pub fn set_unproven(machine: &Machine, password: &str) {
 }
 
 fn store(machine: &Machine) -> murmur_store::Store {
+    store_in(&data(machine))
+}
+
+fn store_in(data: &Path) -> murmur_store::Store {
     #[derive(serde::Deserialize)]
     struct Stored {
         storage_key: [u8; 32],
     }
-    let data = data(machine);
     let json = fs::read(data.join("session.json")).unwrap();
     let stored: Stored = serde_json::from_slice(&json).unwrap();
     murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap()

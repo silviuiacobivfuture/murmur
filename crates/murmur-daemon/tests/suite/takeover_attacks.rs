@@ -281,6 +281,7 @@ async fn after_a_split(restarts: bool) -> (Machine, Machine) {
     b.stop().await;
     if restarts {
         a.stop().await;
+        raw::forget_addresses(&a);
         a.addresses = Addresses::default();
     }
     // `beta` gets a new address, and forgets the one of `alpha`.
