@@ -326,7 +326,11 @@ fn show(house: &Arc<House>, room: &Room, agent: &Address) -> Result<StartReply, 
     begun(begin(house, room, wanted, &folder)?)
 }
 
-async fn stop(house: &House, hub: &Hub, agent: &Address) -> Result<StartReply, DaemonError> {
+pub(crate) async fn stop(
+    house: &House,
+    hub: &Hub,
+    agent: &Address,
+) -> Result<StartReply, DaemonError> {
     let (session, _, is_offline) = find(hub, agent)?;
     if is_offline {
         return Err(StartError::Offline(agent.clone()).into());

@@ -10,6 +10,7 @@
 //! learning them.
 
 mod far;
+mod guests;
 mod password;
 mod yes;
 

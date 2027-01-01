@@ -11,8 +11,8 @@ use murmur_core::{Diagnostic, Label};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ControlReply, EntryId, HelpText, PeerControl, PeerHelp, PeerOwn, PeerOwnAnswer, PeerSsh,
-    PeerSshReply, StartAsk, StartFolders, StartReply,
+    ControlReply, EntryId, GuestAnswer, GuestAsk, HelpText, PeerControl, PeerHelp, PeerOwn,
+    PeerOwnAnswer, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply,
 };
 
 /// Follows `PeerAsk::Proven`. Answered by a `ProofStep`.
@@ -97,6 +97,8 @@ pub enum PeerAsked {
     },
     /// About the machines of the Human, see `own`.
     Own(PeerOwn),
+    /// By another person, for what this Human gave them, see `share`.
+    Guest(GuestAsk),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,6 +110,7 @@ pub enum PeerAnswer {
     Control(ControlReply),
     Help(HelpText),
     Own(PeerOwnAnswer),
+    Guest(GuestAnswer),
     Unproven(ProofProblem),
     Failed(crate::Failure),
 }

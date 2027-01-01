@@ -178,7 +178,10 @@ pub use room::{
 pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
-pub use share::{Danger, GuestAct, SHARE_MILLIS, Share, ShareLevel, ShareRefusal, ShareVerdict};
+pub use share::{
+    Danger, GuestAct, GuestAgent, GuestAnswer, GuestAsk, GuestView, SHARE_MILLIS, Share,
+    ShareLevel, ShareRefusal, ShareVerdict,
+};
 pub use sounds::{
     ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, NewsKind, PeerSounds,
     PeerSoundsReply, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,

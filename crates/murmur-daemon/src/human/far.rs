@@ -208,7 +208,7 @@ pub(crate) async fn answer(
         may_ask(hub, peer, &asked)?;
         let proven = match &opening.proof {
             // Others would learn here if a guess was right, and could use up all of them.
-            Some(proof) if !is_wish(&asked) => {
+            Some(proof) if !is_for_others(&asked) => {
                 prove(hub, peer, &opening.ask, &asked, proof, (send, receive)).await?
             }
             _ => Proven::default(),
@@ -233,9 +233,13 @@ pub(crate) async fn answer(
     told
 }
 
-/// The only thing that machines of other Humans can ask for. It needs no proof.
-fn is_wish(asked: &PeerAsked) -> bool {
-    matches!(asked, PeerAsked::Start(StartAsk::Wish { .. }))
+/// All that machines of other Humans can ask for. It needs no proof, and `guests` looks
+/// for itself at what they were given.
+fn is_for_others(asked: &PeerAsked) -> bool {
+    matches!(
+        asked,
+        PeerAsked::Start(StartAsk::Wish { .. }) | PeerAsked::Guest(_)
+    )
 }
 
 /// Whoever asks from outside learns nothing else.
@@ -246,7 +250,7 @@ fn may_ask(hub: &Hub, peer: &Peer, asked: &PeerAsked) -> Result<(), DaemonError>
         if !engine.is_member(peer.id) || is_removed(engine) {
             return Err(DaemonError::Removed);
         }
-        if engine.is_same_human(peer.id) || is_wish(asked) {
+        if engine.is_same_human(peer.id) || is_for_others(asked) {
             return Ok(());
         }
         let name = engine.last_name(engine.id()).ok_or(EngineError::Internal)?;
@@ -272,6 +276,7 @@ async fn prove(
         | PeerAsked::Help(_)
         | PeerAsked::Lead { .. }
         | PeerAsked::Wake { .. }
+        | PeerAsked::Guest(_)
         | PeerAsked::Own(_) => Area::Starts,
     };
     let verifier = match knows {
@@ -366,6 +371,11 @@ async fn carry_out(
             Area::Ssh => ssh::allow(&house, hub, shown, pin, port).await?,
             Area::Control => super::allow(&house, hub, area, shown, pin).await?,
         },
+        PeerAsked::Guest(ask) => {
+            return super::guests::answer(&house, hub, peer, ask)
+                .await
+                .map(PeerAnswer::Guest);
+        }
         PeerAsked::Own(ask) => {
             let answer = own::answer(hub, peer, ask, proven).await?;
             return Ok(PeerAnswer::Own(answer));

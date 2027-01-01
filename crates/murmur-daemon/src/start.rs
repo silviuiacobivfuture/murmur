@@ -33,7 +33,7 @@ use tokio::time::{Instant, sleep_until};
 pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
 pub(crate) use self::{
     allowing::{allow, forbid},
-    asks::{answer, handle, may_ask, ordered},
+    asks::{answer, handle, may_ask, ordered, stop},
     asleep::hook_ended,
     begin::require_pin,
     claude::letters,

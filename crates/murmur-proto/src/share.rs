@@ -6,10 +6,10 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::{Label, MachineId};
+use murmur_core::{Label, MachineId, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{DialogReply, EntryId};
+use crate::{AgentStatus, DialogReply, EntryId, Item};
 
 /// The preset: eight hours.
 pub const SHARE_MILLIS: u64 = 8 * 60 * 60 * 1000;
@@ -122,6 +122,56 @@ impl GuestAct {
             | Self::Remove { .. } => ShareLevel::Full,
         }
     }
+}
+
+/// What a guest's machine asks one of the owner's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuestAsk {
+    Look {
+        /// Only what is older, for the next page of the history.
+        before: Option<Timestamp>,
+    },
+    Act(GuestAct),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuestAnswer {
+    View(Box<GuestView>),
+    Done,
+    /// Nothing was done. It asks the owner first.
+    AsksOwner(Danger),
+    Refused(ShareRefusal),
+}
+
+/// All that a guest sees of a machine. It is built field by field from what they may
+/// see, and never by leaving things out of a whole status.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestView {
+    pub machine: Label,
+    pub level: ShareLevel,
+    pub until: Option<u64>,
+    /// The clock of the owner's machine, by which it ends.
+    pub now: u64,
+    pub agents: Vec<GuestAgent>,
+    /// What waits for the owner: messages between agents, questions, and what Claude
+    /// Code asks.
+    pub approvals: Vec<Item>,
+    pub questions: Vec<Item>,
+    pub dialogs: Vec<Item>,
+    /// Messages and answers of the agents here, newest first.
+    pub history: Vec<Item>,
+}
+
+/// An agent without its folder, which is none of a guest's business.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuestAgent {
+    pub name: Label,
+    pub title: String,
+    pub status: AgentStatus,
+    pub activity: String,
+    pub since: u64,
 }
 
 /// Why a guest gets nothing.

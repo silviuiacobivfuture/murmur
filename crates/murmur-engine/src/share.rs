@@ -6,12 +6,16 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::{Address, Label, MachineId, Recipient};
+use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
 use murmur_proto::{
-    EntryId, Event, GuestAct, HumanId, Packed, Scope, Sender, Share, ShareRefusal, ShareVerdict,
+    EntryId, Event, GuestAct, GuestAgent, GuestView, HumanId, Item, Packed, Scope, Sender, Share,
+    ShareRefusal, ShareVerdict,
 };
 
 use crate::{DialogError, Draft, Engine, EngineError, members::Moment};
+
+/// Entries of a page of the history.
+const GUEST_PAGE: usize = 50;
 
 /// `None` is the owner of the room.
 type Human = Option<HumanId>;
@@ -94,6 +98,52 @@ impl Engine {
         let share = share.ok_or(ShareRefusal::NoAccess)?;
         share.may_look(self.id(), now)?;
         Ok((guest, share))
+    }
+
+    /// What a guest sees of this machine.
+    pub fn guest_view(
+        &self,
+        asker: MachineId,
+        before: Option<Timestamp>,
+        now: u64,
+    ) -> Result<Result<GuestView, ShareRefusal>, EngineError> {
+        let (_, share) = match self.guest_share(asker, now) {
+            Ok(found) => found,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+        let here = self.id();
+        let agents = self.agents().into_iter().map(|agent| GuestAgent {
+            name: agent.name,
+            title: agent.title,
+            status: agent.status,
+            activity: agent.activity,
+            since: agent.since,
+        });
+        let written_here = |mut items: Vec<Item>| {
+            items.retain(|item| item.id.author == here);
+            items
+        };
+        let mut approvals = self.approvals();
+        approvals.retain(|item| matches!(&item.event, Event::Message(one) if one.machine == here));
+        let is_shown = |item: &Item| match &item.event {
+            Event::Message(message) => {
+                message.machine == here
+                    || item.id.author == here && matches!(message.from, Sender::Agent(_))
+            }
+            Event::Answer(_) | Event::Question(_) => item.id.author == here,
+            _ => false,
+        };
+        Ok(Ok(GuestView {
+            machine: self.members.name(here).ok_or(EngineError::Internal)?,
+            level: share.level,
+            until: share.until,
+            now,
+            agents: agents.collect(),
+            approvals,
+            questions: written_here(self.questions()),
+            dialogs: written_here(self.dialogs()),
+            history: self.history_of(before, GUEST_PAGE, |_| true, is_shown)?,
+        }))
     }
 
     /// Whether a guest may have this done here.

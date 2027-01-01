@@ -114,7 +114,7 @@ impl Engine {
     }
 
     /// A page of the entries that `accept` wants, if they can be shown.
-    fn history_of(
+    pub(crate) fn history_of(
         &self,
         mut before: Option<Timestamp>,
         limit: usize,
