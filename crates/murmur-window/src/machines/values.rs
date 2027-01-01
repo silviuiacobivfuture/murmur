@@ -68,6 +68,9 @@ fn near(heat: &Heat) -> Option<Tone> {
 }
 
 impl Metric {
+    /// How many most machines have.
+    pub const USUAL: usize = 7;
+
     const ALL: [Self; 8] = [
         Self::Cpu,
         Self::Memory,

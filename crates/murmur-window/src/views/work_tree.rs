@@ -8,7 +8,7 @@ use super::work_lines::{At, Fold, Lines, What, secret, speaker, stamp, stamp_of}
 use crate::{
     app::App,
     icons,
-    text::{one_line, plural},
+    text::{plain_line, plural},
     theme::Actor,
     work::{
         track::{Block, Kind, Piece, Step, Track},
@@ -275,7 +275,7 @@ impl Writer<'_> {
             title: "Note of Claude Code".into(),
             about: match entry.sensitive {
                 true => String::new(),
-                false => one_line(&entry.text, 120),
+                false => plain_line(&entry.text, 120),
             },
             failed: String::new(),
             is_running: false,

@@ -276,14 +276,6 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
     });
 }
 
-/// One line, or several where that is too narrow.
-fn line(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    match theme::is_small(ui) {
-        true => ui.horizontal_wrapped(contents).inner,
-        false => kit::controls(ui, contents),
-    }
-}
-
 /// At the right, or in the next line where that is too narrow.
 fn at_end(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
     match theme::is_small(ui) {
@@ -297,7 +289,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     let own = status.machines.iter().find(|machine| machine.is_this);
     let own = own.map_or("this machine", |machine| machine.name.as_str());
     let blocked = app.model.blocked();
-    line(ui, |ui| {
+    kit::several(ui, |ui| {
         kit::text(
             ui,
             "Look for new versions",
@@ -350,7 +342,7 @@ pub fn checked(reply: &Reply) -> String {
 /// Whether tasks are connected, and the way there.
 pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     let plane = status.plane.as_ref();
-    line(ui, |ui| {
+    kit::several(ui, |ui| {
         match plane {
             Some(plane) => {
                 super::plane_now::state(ui, plane);

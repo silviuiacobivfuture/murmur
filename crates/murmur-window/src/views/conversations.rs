@@ -225,7 +225,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                 }
                 Some(author) => format!("{}: ", app.model.words(&author)),
             };
-            let body = match text::one_line(&message.text, 80) {
+            let body = match text::plain_line(&message.text, 80) {
                 body if body.is_empty() => {
                     text::plural(message.attachments.len() as u64, "file", "files")
                 }
@@ -342,7 +342,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                 let name = format!("See the work of {}", app.model.words(agent));
                 let work = Button::new("Its work").named(&name).icon(icons::WRENCH);
                 let mut work = work.tip("What it did (V)");
-                if alone {
+                if alone || theme::is_narrow(ui.ctx()) {
                     work = work.icon_only();
                 }
                 if ui.add(work).clicked() {
@@ -360,7 +360,9 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let named = match with {
                     // Where the list is hidden, the address is in the line below.
-                    Recipient::Agent(who) if alone => app.model.named(who),
+                    Recipient::Agent(who) if alone || theme::is_narrow(ui.ctx()) => {
+                        app.model.named(who)
+                    }
                     Recipient::Agent(who) => app.model.named_fully(who),
                     Recipient::Group(_) => Named {
                         title: with.to_string(),

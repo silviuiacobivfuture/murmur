@@ -233,7 +233,9 @@ fn scroll(
                 rail(ui, area, depth, more, *is_subagent);
             }
             let place = area.with_min_x(area.left() + space(ui, line.rails.len()));
-            let builder = UiBuilder::new().id_salt(&line.key).max_rect(place);
+            let builder = UiBuilder::new().max_rect(place);
+            // Not by its place among the drawn ones, or the keys would lose it.
+            let builder = builder.scope_id(ui.scope_id().with(&line.key));
             let drawn = ui.scope_builder(builder, |ui| draw(app, ui, who, line, wish));
             let actual = drawn.response.rect.height();
             if (actual - tall).abs() > 0.5 {

@@ -1,7 +1,7 @@
 //! Whose a room, a machine or a message is, and what follows from it. Each
 //! Human decides alone about their own machines and agents.
 
-use eframe::egui::{Response, Ui};
+use eframe::egui::{FontId, Response, Ui};
 use murmur_core::Label;
 use murmur_proto::{HumanInfo, Item, Lack, MachineInfo, RoomInfo, Status};
 
@@ -53,6 +53,19 @@ pub fn of(human: Option<&str>) -> String {
 /// Why nothing on a machine can be changed from here.
 pub fn theirs(machine: &MachineInfo) -> Option<String> {
     other(machine).map(|name| format!("It belongs to {name}, who alone decides about it"))
+}
+
+/// The name of a machine and whose it is. A long name is cut, so that there is room
+/// for that and as much again as `rest`.
+pub fn named(ui: &mut Ui, machine: &MachineInfo, font: FontId, rest: f32) {
+    let gap = ui.spacing().item_spacing.x;
+    let whose = other(machine).map_or(0.0, |name| kit::badge_width(ui, icons::USER, name) + gap);
+    let most = (ui.available_width() - whose - rest).max(40.0);
+    ui.scope(|ui| {
+        ui.set_max_width(most);
+        kit::text(ui, machine.name.as_str(), font, None);
+    });
+    badge(ui, machine);
 }
 
 pub fn badge(ui: &mut Ui, machine: &MachineInfo) {

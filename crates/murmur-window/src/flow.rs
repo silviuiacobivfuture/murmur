@@ -56,7 +56,8 @@ impl App {
             return;
         };
         let is_asked = self.board.is_asked(|asked| matches!(asked, Asked::Flows));
-        if !self.model.is_online() || is_asked || !self.board.flows.is_old(&status) {
+        let is_closed = !self.model.is_online() || self.model.is_locked();
+        if is_closed || is_asked || !self.board.flows.is_old(&status) {
             return;
         }
         let ask = TaskAsk::Flow { project: None };

@@ -48,7 +48,11 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         }
     }
     if disks.is_none_or(Vec::is_empty) {
-        kit::note(ui, "Its disks are not known yet.");
+        // As high as one disk, with its button, its bar and the space below.
+        ui.spacing_mut().item_spacing.y = 4.0;
+        kit::held(ui, theme::control(ui) + 13.0, |ui| {
+            kit::note(ui, "Its disks are not known yet.");
+        });
     }
     if let Some(running) = running {
         wish = scanning(ui, running, blocked).or(wish);
@@ -70,7 +74,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     } else if running.is_none() && disk.failure.is_none() {
         kit::note(ui, SCAN);
         let scan = Button::new("Scan the disk with your files");
-        let scan = scan.icon(icons::MAGNIFYING_GLASS).primary();
+        let scan = scan.icon(icons::MAGNIFYING_GLASS);
         if ui.add(scan.blocked(busy)).clicked() {
             wish = Some(Wish::Scan(None));
         }

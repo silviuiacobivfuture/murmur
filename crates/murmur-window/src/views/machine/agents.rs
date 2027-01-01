@@ -23,6 +23,8 @@ const PROGRAMS: usize = 10;
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let known = app.gauges(machine.id);
     let known = known.filter(|_| app.silent(machine).is_none());
+    let is_new = known.is_none_or(|known| known.live.is_none() && known.failure.is_none());
+    let is_awaited = is_new && app.silent(machine).is_none();
     let live = known.and_then(|known| known.live.as_ref());
     let specs = known.and_then(|known| known.specs.as_ref());
     let loads = live.and_then(|live| live.agents.value());
@@ -42,18 +44,25 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if machine.agents.is_empty() {
         kit::note(ui, "No agent of this room is on this machine.");
     }
-    let mut agents: Vec<_> = machine.agents.iter().collect();
-    agents.sort_by_key(|one| std::cmp::Reverse(loads.get(&one.name).map_or(0, |load| load.cpu)));
+    let is_tall = app.silent(machine).is_none() && why.is_none();
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        for agent in agents {
-            line(app, ui, machine, agent, loads.get(&agent.name));
+        // Always in the order of the room: with each new value another one would be under
+        // the pointer.
+        for agent in &machine.agents {
+            line(app, ui, machine, agent, (loads.get(&agent.name), is_tall));
         }
     });
     if let Some(why) = why {
         kit::note(ui, why);
     }
     more(app, ui, machine);
+    if is_awaited {
+        let all = PROGRAMS as f32 * (28.0 + ui.spacing().item_spacing.y);
+        ui.add_space(8.0);
+        super::title(ui, "Largest programs");
+        kit::held(ui, all - ui.spacing().item_spacing.y, |_| {});
+    }
     if let Some(programs) = programs {
         ui.add_space(8.0);
         super::title(ui, "Largest programs");
@@ -126,7 +135,7 @@ fn line(
     ui: &mut Ui,
     machine: &MachineInfo,
     agent: &AgentInfo,
-    load: Option<&AgentLoad>,
+    (load, is_tall): (Option<&AgentLoad>, bool),
 ) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
@@ -145,7 +154,7 @@ fn line(
     let about: Vec<_> = about.chain(uses).collect();
     let row = Row {
         id: Id::unique(("agent of machine", &address)),
-        height: if load.is_some() { 64.0 } else { 56.0 },
+        height: if is_tall { 64.0 } else { 56.0 },
         selected: false,
         bleed: kit::PADDING,
         name: &format!("Open {title}, {address}, {}", about.join(", ")),
@@ -163,7 +172,7 @@ fn line(
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    ui.add_space(8.0);
+                    ui.add_space(if is_tall && load.is_none() { 12.0 } else { 8.0 });
                     kit::text(ui, title, theme::medium(theme::BODY), None);
                     let small = theme::regular(theme::SMALL);
                     kit::text(ui, about.join(" · "), small, Some(Tone::Plain));

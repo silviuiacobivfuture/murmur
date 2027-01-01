@@ -22,6 +22,7 @@ pub mod home_rows;
 pub mod humans;
 pub mod joining;
 pub mod lead;
+pub mod locked;
 pub mod machine;
 pub mod machines;
 pub mod map;

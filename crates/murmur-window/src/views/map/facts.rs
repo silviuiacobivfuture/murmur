@@ -13,7 +13,7 @@ use crate::{
     icons,
     look::{self, Look},
     model, names,
-    text::{self, one_line},
+    text::{self, plain_line},
     theme::Tone,
     threads,
     views::home,
@@ -221,7 +221,7 @@ pub fn fact(
         (_, Tone::Warn) => Is::Stopped,
         _ => Is::of(agent.status, machine.online),
     };
-    let activity = match one_line(&agent.activity, 120) {
+    let activity = match plain_line(&agent.activity, 120) {
         _ if is != Is::Works => word.to_string(),
         activity if activity.is_empty() => "Working".into(),
         activity => activity,

@@ -75,6 +75,9 @@ impl<'a> Field<'a> {
                     );
                     let name = self.name.unwrap_or(self.hint);
                     response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, name));
+                    if response.gained_focus() {
+                        response.scroll_to_me(None);
+                    }
                     response
                 })
                 .inner
@@ -101,5 +104,8 @@ pub fn lines_field(ui: &mut Ui, id: Id, name: &str, typed: &mut String, rows: us
         })
         .inner;
     field.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, name));
+    if field.gained_focus() {
+        field.scroll_to_me(None);
+    }
     field
 }

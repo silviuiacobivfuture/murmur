@@ -1,6 +1,8 @@
 //! What something means, for the pointer and for the keyboard alike.
 
-use eframe::egui::{Context, Event, Id, Popup, Response, Tooltip};
+use eframe::egui::{Context, Event, Id, Popup, Response, Tooltip, Ui};
+
+use crate::theme;
 
 /// Shows a text while the pointer is on something, or while the keyboard is.
 pub fn tip(response: Response, text: &str) -> Response {
@@ -10,11 +12,16 @@ pub fn tip(response: Response, text: &str) -> Response {
         let (layer, id) = (response.layer_id, response.id.with("tip"));
         Tooltip::always_open(ctx, layer, id, &response).show(|ui| {
             ui.set_max_width(ui.spacing().tooltip_width);
-            ui.label(text);
+            words(ui, text);
         });
         return response;
     }
-    response.on_hover_text(text)
+    response.on_hover_ui(|ui| words(ui, text))
+}
+
+fn words(ui: &mut Ui, text: &str) {
+    let (size, color) = (theme::BODY, ui.visuals().text_color());
+    ui.label(super::marked::colored(ui, text, (size, color), None));
 }
 
 /// Whether the Human used the keyboard last, and not the pointer.

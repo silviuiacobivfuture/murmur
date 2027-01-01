@@ -81,11 +81,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             |app, ui| {
                 updates::running(app, ui);
                 asked_first(app, ui, &open);
-                offer::show(app, ui);
+                match open.is_empty() {
+                    true => offer::show(app, ui),
+                    false => kit::later(ui, |ui| offer::show(app, ui)),
+                }
                 needs_look::show(app, ui);
             },
             |app, ui| {
-                updates::part(app, ui);
+                // The main button is for what waits.
+                kit::later(ui, |ui| updates::part(app, ui));
                 new_answers(app, ui, &answers);
             },
         );

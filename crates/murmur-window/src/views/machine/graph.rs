@@ -41,6 +41,25 @@ pub(super) fn exact(millis: u64) -> String {
     time(millis, "%H:%M:%S")
 }
 
+fn high(ui: &Ui) -> f32 {
+    if theme::is_small(ui) { 150.0 } else { 180.0 }
+}
+
+/// The value that is read, the graph and its ends.
+fn field_height(ui: &Ui) -> f32 {
+    24.0 + high(ui) + 18.0 + 2.0 * ui.spacing().item_spacing.y
+}
+
+/// How high all of it is for a value with one line.
+pub(super) fn height(ui: &Ui) -> f32 {
+    let space = ui.spacing().item_spacing.y;
+    let head = match theme::is_small(ui) {
+        true => 18.0 + space + theme::control(ui),
+        false => theme::control(ui),
+    };
+    head + space + field_height(ui)
+}
+
 pub(super) fn show(ui: &mut Ui, (live, known): (&Live, &Gauges), is_old: bool, look: &mut Look) {
     let metric = look.metric;
     let name = metric.name(Some(live));
@@ -84,14 +103,17 @@ pub(super) fn show(ui: &mut Ui, (live, known): (&Live, &Gauges), is_old: bool, l
     let mut seen: Vec<Seen> = told.collect();
     let (Some(first), Some(last)) = (seen.first().copied(), seen.last().copied()) else {
         let now = metric.now(live, known);
-        if now.is_missing {
-            kit::note(ui, &now.about);
-        } else if is_day && known.points.is_none() {
-            kit::loading(ui, "Asking the machine");
-        } else {
-            let words = "There is no history yet. murmur adds a value each minute.";
-            kit::note(ui, words);
-        }
+        let height = field_height(ui);
+        kit::held(ui, height, |ui| {
+            if now.is_missing {
+                kit::note(ui, &now.about);
+            } else if is_day && known.points.is_none() {
+                kit::loading(ui, "Asking the machine");
+            } else {
+                let words = "There is no history yet. murmur adds a value each minute.";
+                kit::note(ui, words);
+            }
+        });
         return;
     };
     let to = last.0;
@@ -137,8 +159,7 @@ pub(super) fn show(ui: &mut Ui, (live, known): (&Live, &Gauges), is_old: bool, l
     if let Some(names) = metric.lines() {
         legend(ui, names);
     }
-    let high = if theme::is_small(ui) { 150.0 } else { 180.0 };
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high(ui)), Sense::hover());
     let id = ui.scope_id().with("graph reader");
     let response = ui.interact(rect, id, Sense::click_and_drag());
     let label = format!("{name} over time");

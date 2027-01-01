@@ -27,10 +27,51 @@ const LINE: f32 = 7.0;
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let is_silent = super::silent(app, ui, machine);
     let known = app.gauges(machine.id);
-    let Some(known) = known.filter(|known| known.live.is_some()) else {
-        if !is_silent {
-            kit::loading(ui, "Asking the machine");
-        }
+    if !is_silent && known.is_none_or(Gauges::is_new) {
+        let height = height(ui);
+        kit::held(ui, height, |ui| kit::loading(ui, "Asking the machine"));
+        return;
+    }
+    if is_silent {
+        values(app, ui, machine, true);
+        return;
+    }
+    let height = height(ui);
+    kit::held(ui, height, |ui| values(app, ui, machine, false));
+}
+
+/// How high the part is with the values of the processor and one warning.
+fn height(ui: &Ui) -> f32 {
+    let (rows, high) = rows(ui, Metric::USUAL);
+    let warning = 21.0;
+    let threads = 18.0 + 48.0 + 28.0;
+    // What is between them, and the two spaces around the graph.
+    let between = 5.0 * ui.spacing().item_spacing.y + 16.0;
+    warning + high * rows + graph::height(ui) + threads + between
+}
+
+/// How many rows of gauges there are, and how high one is with the gap below it.
+fn rows(ui: &Ui, count: usize) -> (f32, f32) {
+    let (gap, _, height) = sizes(ui);
+    (count.div_ceil(columns(ui)) as f32, height + gap)
+}
+
+/// The gap between gauges, how wide one is at least, and how high.
+fn sizes(ui: &Ui) -> (f32, f32, f32) {
+    match theme::is_small(ui) {
+        true => (4.0, 150.0, 80.0),
+        false => (8.0, 198.0, 84.0),
+    }
+}
+
+fn columns(ui: &Ui) -> usize {
+    let (gap, least, _) = sizes(ui);
+    let width = ui.available_width() + 2.0 * kit::PADDING;
+    ((width + gap) / (least + gap)).floor().clamp(1.0, 4.0) as usize
+}
+
+fn values(app: &mut App, ui: &mut Ui, machine: &MachineInfo, is_silent: bool) {
+    let Some(known) = app.gauges(machine.id) else {
         return;
     };
     let Some(live) = &known.live else {
@@ -75,18 +116,16 @@ fn gauges(
     is_old: bool,
     look: &mut graph::Look,
 ) {
-    let is_small = theme::is_small(ui);
-    let (gap, least, height) = match is_small {
-        true => (4.0, 150.0, 80.0),
-        false => (8.0, 198.0, 84.0),
-    };
+    let (gap, _, height) = sizes(ui);
     // They begin where the text does, with their tone beyond it.
     let width = ui.available_width() + 2.0 * kit::PADDING;
-    let columns = ((width + gap) / (least + gap)).floor().clamp(1.0, 4.0) as usize;
+    let columns = columns(ui);
     let each = (width - gap * (columns as f32 - 1.0)) / columns as f32;
     let rows = all.len().div_ceil(columns) as f32;
     let size = vec2(ui.available_width(), rows * (height + gap) - gap);
     let (_, place) = ui.allocate_space(size);
+    let clip = ui.clip_rect();
+    ui.set_clip_rect(clip.expand2(vec2(kit::PADDING, 0.0)));
     let corner = place.min - vec2(kit::PADDING, 0.0);
     for (index, metric) in all.iter().enumerate() {
         let (row, column) = (index / columns, index % columns);
@@ -99,6 +138,7 @@ fn gauges(
             (look.metric, look.chosen) = (*metric, None);
         }
     }
+    ui.set_clip_rect(clip);
 }
 
 fn gauge(

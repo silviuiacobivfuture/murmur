@@ -5,7 +5,7 @@ use murmur_core::Address;
 use murmur_proto::Delivery;
 
 use super::{
-    message,
+    message, painted,
     work_entry::{Wish, title},
     work_lines::{Line, Lines, What, secret, stamp, stamp_of},
 };
@@ -136,9 +136,10 @@ pub fn talk(
         if is_cut {
             body.push('…');
         }
-        if !body.trim().is_empty() {
-            let body = RichText::new(body).color(p.text);
-            ui.add(Label::new(body).wrap().selectable(true));
+        if !body.trim().is_empty()
+            && let Some(goes) = painted::show(app, ui, &body, "")
+        {
+            *wish = Some(Wish::Go(goes));
         }
         if is_cut || is_open {
             let label = if is_open { "Show less" } else { "Show all" };

@@ -81,7 +81,7 @@ fn doing(app: &App, who: &Address) -> (String, Option<String>) {
     let since = text::lasting(&state, agent.since, text::now());
     let task = task_of(app, who);
     let task = task.map(|task| format!("{} {}", task.key, text::plain_line(&task.title, 80)));
-    let activity = one_line(&agent.activity, 120);
+    let activity = text::plain_line(&agent.activity, 120);
     let activity = Some(activity).filter(|activity| !activity.is_empty());
     (since, task.or(activity))
 }
@@ -159,9 +159,17 @@ fn line(app: &mut App, ui: &mut Ui, who: &Address) {
                         super::fleet::lead_badge(ui);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
-                        if let Some(other) = &other {
-                            kit::guest_badge(ui, &format!("of {other}"));
+                        let of = other.as_ref().map(|other| format!("of {other}"));
+                        let gap = ui.spacing().item_spacing.x;
+                        let beside = of
+                            .as_ref()
+                            .map_or(0.0, |of| kit::badge_width(ui, icons::USER, of) + gap);
+                        ui.scope(|ui| {
+                            ui.set_max_width((ui.available_width() - beside).max(0.0));
+                            kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                        });
+                        if let Some(of) = &of {
+                            kit::guest_badge(ui, of);
                         }
                     });
                 });

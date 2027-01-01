@@ -28,6 +28,17 @@ pub fn install(ctx: &egui::Context) {
     });
 }
 
+/// As wide as a tip is at most. On a phone it is narrower than the window.
+const TIP: f32 = 400.0;
+
+/// Runs in each frame, since the window can change.
+pub fn fit(ctx: &egui::Context) {
+    let width = (ctx.content_rect().width() - 40.0).clamp(120.0, TIP);
+    if (ctx.global_style().spacing.tooltip_width - width).abs() > 0.5 {
+        ctx.all_styles_mut(|style| style.spacing.tooltip_width = width);
+    }
+}
+
 pub fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
@@ -81,7 +92,7 @@ pub fn apply(style: &mut egui::Style, p: Palette) {
     // Lines are as high as their text. Controls set their own height.
     spacing.interact_size.y = 21.0;
     spacing.menu_margin = Margin::same(6);
-    spacing.tooltip_width = 400.0;
+    spacing.tooltip_width = TIP;
     spacing.scroll = ScrollStyle {
         bar_width: 8.0,
         ..ScrollStyle::thin()

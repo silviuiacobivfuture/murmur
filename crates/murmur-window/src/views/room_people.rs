@@ -68,12 +68,13 @@ fn machine_line(ui: &mut Ui, machine: &MachineInfo) {
                 false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
             };
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let name = machine.name.as_str();
-                kit::text(ui, name, theme::medium(theme::BODY), None);
-                people::badge(ui, machine);
+                // Its version is on its page, and a phone has no room for it here.
+                let is_small = theme::is_small(ui);
+                let rest = if is_small { 72.0 } else { 190.0 };
+                people::named(ui, machine, theme::medium(theme::BODY), rest);
                 let agents = text::plural(machine.agents.len() as u64, "agent", "agents");
                 kit::faint(ui, agents);
-                if let Some(facts) = &machine.facts {
+                if let Some(facts) = machine.facts.as_ref().filter(|_| !is_small) {
                     let version = text::one_line(&facts.version, 40);
                     kit::faint(ui, format!("murmur {version}"));
                 }

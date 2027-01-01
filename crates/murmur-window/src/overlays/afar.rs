@@ -224,7 +224,7 @@ impl AfarEdit {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, about) = self.title();
-        if super::whole_title(ui, &title) {
+        if super::title(ui, &title) {
             return Next::Close;
         }
         kit::note(ui, about);

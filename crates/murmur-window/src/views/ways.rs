@@ -109,7 +109,7 @@ impl App {
         let id = entry.id();
         match way {
             Way::Reply => {
-                let start = match text::one_line(&message.text, 80) {
+                let start = match text::plain_line(&message.text, 80) {
                     start if start.is_empty() => {
                         text::plural(message.attachments.len() as u64, "file", "files")
                     }

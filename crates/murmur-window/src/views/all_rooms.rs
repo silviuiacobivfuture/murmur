@@ -216,7 +216,16 @@ fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
     });
     let lines: Vec<_> = lines.collect();
     let text: f32 = lines.iter().map(|line| line.size().y + 2.0).sum();
-    let badges = if states.is_empty() { 0.0 } else { 24.0 };
+    let marks = states
+        .iter()
+        .map(|(glyph, word, _)| kit::badge_width(ui, glyph, word) + 12.0);
+    let rows = (marks.sum::<f32>() - 12.0) / width.max(1.0);
+    // A word that does not fit goes to the next line whole.
+    let badges = match states.is_empty() {
+        true => 0.0,
+        false if rows <= 1.0 => 24.0,
+        false => 48.0,
+    };
     let line = kit::CardRow {
         id: Id::unique(("room", &room.id)),
         height: 24.0 + text + badges,
@@ -247,7 +256,8 @@ fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
                 for line in lines {
                     ui.add(Label::new(line));
                 }
-                kit::line(ui, badges, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.set_min_height(badges);
                     for (glyph, word, tone) in &states {
                         kit::badge(ui, glyph, word, *tone);
                     }

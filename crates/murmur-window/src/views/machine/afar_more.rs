@@ -160,7 +160,7 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
     let own = status.into_iter().flat_map(|status| &status.rooms);
     let is_there = |id: &str| now.rooms.iter().any(|room| room.id == id);
     let own: Vec<_> = own.filter(|one| one.is_own && !is_there(&one.id)).collect();
-    kit::controls(ui, |ui| {
+    kit::several(ui, |ui| {
         if ui.add(Button::new("New room").icon(icons::PLUS)).clicked() {
             wish = Some(Wish::Edit(What::NewRoom(now.default_password)));
         }

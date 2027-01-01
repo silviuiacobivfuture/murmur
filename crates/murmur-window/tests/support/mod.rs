@@ -38,6 +38,7 @@ pub mod stage;
 #[path = "../../../murmur-web/tests/common/starts.rs"]
 pub mod starts;
 pub mod talks;
+pub mod tour;
 pub mod twins;
 pub mod work;
 

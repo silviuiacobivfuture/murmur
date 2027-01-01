@@ -105,7 +105,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                 return;
             };
             if agent.status == AgentStatus::Working {
-                let words = match text::one_line(&agent.activity, 120) {
+                let words = match text::plain_line(&agent.activity, 120) {
                     doing if doing.is_empty() => "Works: no details yet".into(),
                     doing => format!("Works: {doing}"),
                 };

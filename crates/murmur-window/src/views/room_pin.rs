@@ -26,7 +26,7 @@ pub fn show(app: &mut App, ui: &mut Ui, is_set: bool) {
     line(ui, "PIN", state, |ui| match is_set {
         true => change = changes(app, ui),
         false => {
-            let set = Button::new("Set a PIN").icon(icons::LOCK).primary();
+            let set = Button::new("Set a PIN").icon(icons::LOCK);
             if ui.add(set.blocked(app.model.blocked())).clicked() {
                 change = Some(PinChange::Set);
             }

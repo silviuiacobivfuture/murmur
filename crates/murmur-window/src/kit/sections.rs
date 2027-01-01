@@ -2,7 +2,8 @@
 
 use eframe::egui::{
     Align, Align2, Context, CornerRadius, Id, Key, Layout, Modifiers, Rect, Response, Role,
-    ScrollArea, Sense, Ui, Vec2, WidgetInfo, scroll_area::ScrollBarVisibility, vec2,
+    ScrollArea, Sense, Ui, Vec2, WidgetInfo, scroll_area::ScrollBarVisibility,
+    style::ScrollAnimation, vec2,
 };
 
 use super::{CardRow, column, focus_ring, icon};
@@ -223,6 +224,9 @@ fn page(
         ui.add_space(4.0);
         let top = ui.cursor().top();
         let mut begun = 0;
+        let held = Id::unique(("heights", name));
+        let before: Vec<f32> = ui.data(|data| data.get_temp(held)).unwrap_or_default();
+        let (mut heights, mut moved) = (Vec::new(), 0.0);
         let jump = read.jump.take();
         for (index, part) in parts.iter().enumerate() {
             let begins = ui.cursor().top();
@@ -240,7 +244,19 @@ fn page(
                 ui.push_id(part.id, |ui| contents(ui, part.id));
                 ui.add_space(12.0);
             }
+            let height = ui.cursor().top() - begins;
+            let was = before.get(index).copied().unwrap_or(height);
+            if begins + was <= seen.top() {
+                moved += height - was;
+            }
+            heights.push(height);
         }
+        // An answer that makes a part above higher does not move what is read.
+        if before.len() == parts.len() && moved.abs() > 0.5 {
+            ui.scroll_with_delta_animation(vec2(0.0, -moved), ScrollAnimation::none());
+            ui.ctx().request_repaint();
+        }
+        ui.data_mut(|data| data.insert_temp(held, heights));
         let is_scrolled = top < seen.top() - 1.0;
         if is_scrolled && ui.cursor().top() + NEAR <= seen.bottom() + 2.0 {
             begun = parts.len().saturating_sub(1);
@@ -276,7 +292,12 @@ fn title(
                 true => ui.allocate_exact_size(Vec2::splat(1.0), Sense::hover()).0,
                 false => super::heading(ui, part.title).rect,
             };
-            let response = ui.interact(place, id, Sense::focusable_noninteractive());
+            // Nothing can be done there, so Tab alone does not stop at it.
+            let sense = match is_reached || ui.memory(|memory| memory.has_focus(id)) {
+                true => Sense::focusable_noninteractive(),
+                false => Sense::hover(),
+            };
+            let response = ui.interact(place, id, sense);
             response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, part.title));
             response
         }

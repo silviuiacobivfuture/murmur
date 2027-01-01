@@ -1,8 +1,12 @@
 //! The messages of one conversation. Only the visible ones are laid out.
 
+mod drawn;
 mod edges;
 
-use self::edges::{jump, none};
+use self::{
+    drawn::measure,
+    edges::{jump, none},
+};
 
 use std::{collections::HashMap, path::Path};
 
@@ -51,6 +55,8 @@ pub struct Heights {
     /// The height of what the agent does now.
     tail: f32,
     pub is_away: bool,
+    /// The message that the keys are in. It is drawn also while it is out of sight.
+    held: Option<usize>,
 }
 
 impl Heights {
@@ -240,7 +246,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         area = area.vertical_scroll_offset(offset);
     }
     let (mut wish, mut scrolled) = (None, offset);
-    let mut is_asked_again = false;
+    let (mut is_asked_again, mut is_sought) = (false, false);
     let output = area.show_viewport(ui, |ui, viewport| {
         kit::marks::follow(ui);
         ui.set_height(height);
@@ -266,7 +272,11 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         let first = places.partition_point(|at| *at <= viewport.min.y);
         let last = places.partition_point(|at| *at < viewport.max.y);
         let range = first.saturating_sub(2)..(last + 1).min(entries.len());
-        for index in range {
+        let held = layout
+            .held
+            .take()
+            .filter(|one| !range.contains(one) && *one < entries.len());
+        for index in range.chain(held) {
             let (entry, at) = (&entries[index], places[index]);
             let tall = layout.of(entry);
             let corner = pos2(origin.x, origin.y + at);
@@ -280,10 +290,14 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
                 );
             }
             let place = Rect::from_min_size(corner, Vec2::new(width, tall));
-            let builder = UiBuilder::new().id_salt(entry.id()).max_rect(place);
+            let builder = drawn::part(ui, entry, place);
             let drawn = ui.scope_builder(builder, |ui| {
                 draw(shown, ui, with, entry, &mut wish);
             });
+            if let Some(is_seen) = drawn::has_keys(ui, drawn.response.rect) {
+                layout.held = Some(index);
+                is_sought |= !is_seen;
+            }
             let actual = drawn.response.rect.height();
             if (actual - tall).abs() > 0.5 {
                 layout.known.insert(entry.id(), actual);
@@ -302,7 +316,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     let offset = scrolled;
     layout.offset = offset;
     let left = height - output.inner_rect.height() - offset;
-    (layout.is_reading, layout.is_away) = (left > 1.0, left > AWAY);
+    (layout.is_reading, layout.is_away) = (left > 1.0 || is_sought, left > AWAY);
     if layout.is_away {
         jump(shown, ui, with, layout, output.inner_rect);
     }
@@ -360,18 +374,6 @@ pub fn load_older(app: &mut App) {
     if let Some(before) = app.model.history.oldest() {
         app.model.history.loading = app.link.older(before);
     }
-}
-
-/// Draws without showing anything, to learn the height.
-fn measure(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, width: f32) -> f32 {
-    let place = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 0.0));
-    let builder = UiBuilder::new()
-        .id_salt(("measure", entry.id()))
-        .max_rect(place)
-        .invisible();
-    let mut child = ui.new_child(builder);
-    draw(app, &mut child, with, entry, &mut None);
-    child.min_rect().height()
 }
 
 /// Asks the daemon to write a file into the Human's folder. The daemon chooses

@@ -165,7 +165,7 @@ fn is_marked(ui: &Ui, id: EntryId) -> bool {
     let focused = ui.memory(|memory| memory.focused());
     let inside = focused.and_then(|id| ui.ctx().read_response(id));
     last.has_focus()
-        || inside.is_some_and(|inside| last.rect.contains_rect(inside.rect))
+        || inside.is_some_and(|inside| last.rect.contains(inside.rect.center()))
         || ui.rect_contains_pointer(last.rect)
 }
 
@@ -257,7 +257,7 @@ fn quote(app: &App, ui: &mut Ui, answered: EntryId, wish: &mut Option<Wish>) {
             Some(author) => app.model.title(&author),
             None => people::author(item).unwrap_or_else(|| "You".into()),
         };
-        let words = match text::one_line(&message.text, 120) {
+        let words = match text::plain_line(&message.text, 120) {
             words if words.is_empty() => {
                 text::plural(message.attachments.len() as u64, "file", "files")
             }

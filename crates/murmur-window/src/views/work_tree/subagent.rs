@@ -7,7 +7,7 @@ use super::{
 use crate::{
     app::App,
     icons,
-    text::one_line,
+    text::{one_line, plain_line},
     theme::Actor,
     work::{
         track::{Block, Step},
@@ -50,7 +50,7 @@ impl Writer<'_> {
             title: format!("Subagent {kind}").trim_end().to_owned(),
             about: match entry.sensitive {
                 true => String::new(),
-                false => one_line(words::field_of(&entry.text, "description"), 160),
+                false => plain_line(words::field_of(&entry.text, "description"), 160),
             },
             failed: if has_failed { "Failed" } else { "" }.into(),
             is_running: runs && step.is_unanswered(),

@@ -279,7 +279,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         name: &name,
     };
     let doing = text::lasting(&state.word, agent.since, text::now());
-    let activity = match text::one_line(&agent.activity, 200) {
+    let activity = match text::plain_line(&agent.activity, 200) {
         activity if activity.is_empty() => match agent.status {
             AgentStatus::Working => "Working".to_owned(),
             _ => "Nothing to report".to_owned(),

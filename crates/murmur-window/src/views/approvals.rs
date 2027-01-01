@@ -176,7 +176,7 @@ fn request(
                 theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
                     <= ui.available_width()
             };
-        let stacked = kit::is_tight(ui) && !parties.iter().all(fits);
+        let stacked = !parties.iter().all(fits);
         for (name, title, place, about, when) in parties {
             if stacked {
                 party(ui, name, title, place.as_ref(), &about);

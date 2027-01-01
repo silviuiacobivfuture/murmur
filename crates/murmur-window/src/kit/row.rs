@@ -24,9 +24,30 @@ pub struct Row<'a> {
 
 /// Shows a row as wide as the list. The contents are laid out from left to right.
 pub fn row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> Response {
+    drawn(ui, row, Sense::click(), contents)
+}
+
+/// The same in a long list, which is one stop of the Tab key: the arrows go from one to
+/// the next, and `is_stop` tells where they are.
+pub fn row_of_many(
+    ui: &mut Ui,
+    row: &Row<'_>,
+    is_stop: bool,
+    contents: impl FnOnce(&mut Ui),
+) -> Response {
+    let is_stop = is_stop || ui.memory(|memory| memory.has_focus(row.id));
+    let sense = if is_stop {
+        Sense::click()
+    } else {
+        Sense::CLICK
+    };
+    drawn(ui, row, sense, contents)
+}
+
+fn drawn(ui: &mut Ui, row: &Row<'_>, sense: Sense, contents: impl FnOnce(&mut Ui)) -> Response {
     let (_, rect) = ui.allocate_space(Vec2::new(ui.available_width(), row.height));
     let rect = rect.expand2(Vec2::new(row.bleed, 0.0));
-    let response = ui.interact(rect, row.id, Sense::click());
+    let response = ui.interact(rect, row.id, sense);
     response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, row.selected, row.name));
     super::marks::note(ui, row.id, rect, row.selected);
     if !ui.is_rect_visible(rect) {

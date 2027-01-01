@@ -69,7 +69,7 @@ fn texts(app: &mut App, ui: &mut Ui, status: &Status) {
 
 /// They can be long, so they have an editor of their own.
 fn rules(app: &mut App, ui: &mut Ui, rules: &str) {
-    let rules = text::clean(rules);
+    let rules = text::unmarked(rules);
     let lines: Vec<_> = rules.lines().filter(|one| !one.trim().is_empty()).collect();
     let mut about = match lines.is_empty() {
         true => "None".into(),
@@ -117,7 +117,7 @@ fn templates(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
     let options: Vec<_> = all
         .iter()
         .map(|one| {
-            let about = text::one_line(&text::clean(&one.template.about), 200);
+            let about = text::plain_line(&one.template.about, 200);
             (one.template.name.to_string(), about)
         })
         .collect();

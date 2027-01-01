@@ -68,7 +68,11 @@ impl Mark {
             Some(_) => format!("@{}", place.machine),
             None => place.machine.clone(),
         };
-        let machine = cut(ui, &machine, font, color, room);
+        // Of two long names, each is cut.
+        let agent = place.agent.as_ref().map_or(0.0, |agent| {
+            cut(ui, agent, font, color, f32::INFINITY).size().x
+        });
+        let machine = cut(ui, &machine, font, color, room - agent.min(room * 0.4));
         let mut parts = vec![icon];
         if let Some(agent) = &place.agent {
             parts.push(cut(ui, agent, font, color, room - machine.size().x));

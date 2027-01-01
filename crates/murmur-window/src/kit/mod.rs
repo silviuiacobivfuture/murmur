@@ -10,6 +10,7 @@ mod edits;
 mod empty;
 mod field;
 mod foot;
+mod holds;
 mod marked;
 pub mod marks;
 mod menu;
@@ -38,7 +39,7 @@ use crate::{
 
 pub use area::{column, rows, space_beside, to_edge};
 pub use ask::{Answer, Ask, Asking, Change, command};
-pub use badge::{badge, count, guest_badge, key_size, key_word, keys};
+pub use badge::{badge, badge_width, count, guest_badge, key_size, key_word, keys};
 pub(crate) use button::warmth;
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
@@ -49,10 +50,11 @@ pub use edits::{Checked, Edited, ValueRow};
 pub use empty::empty;
 pub use field::{Field, lines_field};
 pub use foot::{above_foot, foot};
+pub use holds::{held, several};
 pub use menu::{Select, choice, menu};
 pub use offer::{Area, Offer, check};
 pub use refused::Refused;
-pub use row::{PADDING, Row, leads, row};
+pub use row::{PADDING, Row, leads, row, row_of_many};
 pub use sections::{Part, go_to, sections};
 pub use segments::segmented;
 pub use steps::{Step, Went, role_chips, role_choice, steps};
@@ -121,6 +123,14 @@ pub fn labelled_in(ui: &mut Ui, width: f32, name: &str, about: impl FnOnce(&mut 
 /// An explanation that may take several lines.
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
     let text = marked::marked(ui, &text.into(), theme::BODY, Some(look::LINE));
+    ui.add(Label::new(text).wrap())
+}
+
+/// A sentence that matters as much as what is around it.
+pub fn sentence(ui: &mut Ui, text: &str) -> Response {
+    let color = Palette::of(ui).text;
+    let size = (theme::BODY, color);
+    let text = marked::colored(ui, text, size, Some(look::LINE));
     ui.add(Label::new(text).wrap())
 }
 

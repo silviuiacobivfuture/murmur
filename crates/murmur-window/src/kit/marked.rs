@@ -1,7 +1,7 @@
 //! Sentences that name a command.
 
 use eframe::egui::{
-    FontId, Ui,
+    Color32, FontId, Ui,
     text::{LayoutJob, TextFormat},
 };
 
@@ -11,6 +11,17 @@ use crate::theme::{self, Palette};
 pub(super) fn marked(ui: &Ui, words: &str, size: f32, line: Option<f32>) -> LayoutJob {
     let p = Palette::of(ui);
     let color = if size < theme::BODY { p.faint } else { p.soft };
+    colored(ui, words, (size, color), line)
+}
+
+/// The same in a colour of its own.
+pub(super) fn colored(
+    ui: &Ui,
+    words: &str,
+    (size, color): (f32, Color32),
+    line: Option<f32>,
+) -> LayoutJob {
+    let p = Palette::of(ui);
     let mut job = LayoutJob::default();
     for (part, is_code) in parts(words) {
         let (font, color) = match is_code {

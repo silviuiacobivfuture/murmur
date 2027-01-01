@@ -11,7 +11,7 @@ use murmur_core::Recipient;
 use murmur_proto::{Attachment, Event, Item};
 
 use self::words::{around, has_all};
-use super::{messages, tasks};
+use super::{locked, messages, tasks};
 use crate::{
     app::{App, View},
     icons,
@@ -23,7 +23,7 @@ use crate::{
     },
     people,
     seek::Part,
-    text::{self, one_line},
+    text::{self, one_line, plain_line},
     theme::{self, Tone},
     threads,
 };
@@ -63,8 +63,14 @@ fn find(app: &mut App, ui: &mut Ui) {
     if field.changed() {
         app.seek.typed();
     }
+    if locked::show(app, ui) {
+        return;
+    }
     let is_entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
     if is_entered && !app.seek.is_short() && app.model.is_online() {
+        app.look_for(None);
+    }
+    if app.is_open_again(app.seek.failure.as_ref()) {
         app.look_for(None);
     }
     app.look_when_typed(ui.ctx());
@@ -270,7 +276,7 @@ fn talk_line(app: &mut App, ui: &mut Ui, item: &Arc<Item>, text: &str, words: &s
     };
     let row = Tall {
         id: Id::unique(("found item", item.id)),
-        name: &format!("{}, {about}, {time}", one_line(text, 100)),
+        name: &format!("{}, {about}, {time}", plain_line(text, 100)),
         glyph: Some((glyph, Tone::Plain)),
         leads: true,
     };

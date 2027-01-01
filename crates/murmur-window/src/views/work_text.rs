@@ -8,6 +8,7 @@ use eframe::egui::{
 use murmur_proto::WorkKind;
 
 use super::{
+    painted,
     work_entry::Wish,
     work_lines::{At, secret},
 };
@@ -79,6 +80,11 @@ pub fn entry(
                     long(ui, &entry.text, FontId::monospace(theme::SMALL), color);
                 });
         });
+    } else if entry.kind != WorkKind::Thinking && entry.text.len() <= CHUNK {
+        // As in a conversation: marks for code and lists are drawn, not shown.
+        if let Some(goes) = painted::show(app, ui, &entry.text, "") {
+            *wish = Some(Wish::Go(goes));
+        }
     } else {
         long(ui, &entry.text, theme::regular(theme::BODY), color);
     }

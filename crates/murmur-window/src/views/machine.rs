@@ -133,8 +133,7 @@ fn head(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     kit::line(ui, 28.0, |ui| {
-                        kit::text(ui, machine.name.as_str(), theme::bold(theme::PAGE), None);
-                        people::badge(ui, machine);
+                        people::named(ui, machine, theme::bold(theme::PAGE), 0.0);
                     });
                     let small = theme::regular(theme::SMALL);
                     kit::text(ui, state_words(machine), small, Some(Tone::Plain));

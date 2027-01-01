@@ -100,7 +100,9 @@ fn stricter_is_at_once_and_looser_says_first_what_ends() {
     let mut state = state();
     state.pin = Some("4711".into());
     state.status.pin_set = true;
-    let mut stage = shop_of(state, SIZE);
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Tasks");
+    stage.click("Shop");
     stage.click("Checks");
     stage.click_on("Strict. ");
     let of = |preset| (("SHOP").to_owned(), Some(Level::of(preset)), None);
