@@ -52,30 +52,29 @@ struct Seen {
     role: Role,
     name: String,
     rect: Rect,
-    has_focus: bool,
     /// Whether Tab should stop there.
     is_stop: bool,
     id: String,
 }
 
+fn seen(node: &AccessKitNode<'_>) -> Option<Seen> {
+    let rect = node.bounding_box()?;
+    Some(Seen {
+        role: node.role(),
+        name: node.label().or_else(|| node.value()).unwrap_or_default(),
+        rect: Rect::from_min_max(
+            pos2(rect.x0 as f32, rect.y0 as f32),
+            pos2(rect.x1 as f32, rect.y1 as f32),
+        ),
+        is_stop: !node.is_disabled() && is_focusable(node),
+        id: format!("{:?}", node.id()),
+    })
+}
+
 fn nodes(stage: &Stage) -> Vec<Seen> {
     let all = stage.window.query_all(By::new());
-    let seen = all.filter_map(|node| {
-        let node = node.accesskit_node();
-        let rect = node.bounding_box()?;
-        Some(Seen {
-            role: node.role(),
-            name: node.label().or_else(|| node.value()).unwrap_or_default(),
-            rect: Rect::from_min_max(
-                pos2(rect.x0 as f32, rect.y0 as f32),
-                pos2(rect.x1 as f32, rect.y1 as f32),
-            ),
-            has_focus: node.is_focused(),
-            is_stop: !node.is_disabled() && is_focusable(&node),
-            id: format!("{:?}", node.id()),
-        })
-    });
-    seen.collect()
+    all.filter_map(|node| seen(&node.accesskit_node()))
+        .collect()
 }
 
 /// In a map or a choice only one is a stop, and the arrows lead to the others.
@@ -204,7 +203,9 @@ fn place_of(node: &Seen) -> String {
 }
 
 fn focused(stage: &Stage) -> Option<Seen> {
-    nodes(stage).into_iter().find(|node| node.has_focus)
+    let is_it = |node: &AccessKitNode<'_>| node.is_focused() && node.bounding_box().is_some();
+    let mut all = stage.window.query_all(By::new());
+    all.find_map(|node| is_it(&node.accesskit_node()).then(|| seen(&node.accesskit_node()))?)
 }
 
 /// Presses Tab. Returns the name of what had the focus, and what has it now.

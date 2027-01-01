@@ -55,6 +55,30 @@ opt-level = 3
 [profile.dev.package.murmur-store]
 opt-level = 3
 
+# The tests of the window draw many thousand frames.
+[profile.dev.package.accesskit]
+opt-level = 2
+[profile.dev.package.accesskit_consumer]
+opt-level = 2
+[profile.dev.package.ecolor]
+opt-level = 2
+[profile.dev.package.egui]
+opt-level = 2
+[profile.dev.package.egui_kittest]
+opt-level = 2
+[profile.dev.package.emath]
+opt-level = 2
+[profile.dev.package.epaint]
+opt-level = 2
+[profile.dev.package.harfrust]
+opt-level = 2
+[profile.dev.package.kittest]
+opt-level = 2
+[profile.dev.package.skrifa]
+opt-level = 2
+[profile.dev.package.vello_cpu]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 4
