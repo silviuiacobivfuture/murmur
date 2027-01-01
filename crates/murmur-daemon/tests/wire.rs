@@ -121,9 +121,8 @@ async fn a_small_change_takes_few_packets_and_rest_even_fewer() {
     // One packet for each and one that confirms it. Reports would add two.
     assert!(clips.packets < 20 * 3, "{clips:?}");
 
-    // Every 5 seconds one of them asks and the other one answers. If both ask at the same
-    // moment, they go on so. A busy computer answers late, and then a packet is sent
-    // twice. Needless traffic would be there every time.
+    // Every 5 seconds one asks and the other answers, or both ask at the same moment. A busy
+    // computer sends a packet twice. Needless traffic would be there every time.
     let mut spans = Vec::new();
     while spans.len() < 3 && !spans.iter().any(|idle: &Traffic| idle.packets <= 8) {
         let before = wire.traffic();
