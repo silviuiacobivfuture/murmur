@@ -231,7 +231,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "ui.browser",
-        "Outside i3, murmur is a page in your browser, and the browser did not start.",
+        "Where the window of murmur cannot open, murmur is a page in your browser. The browser did not start.",
         &[
             "Run `murmur web pair`. Open the link that it shows.",
             "Or name a browser in the environment variable MURMUR_BROWSER.",

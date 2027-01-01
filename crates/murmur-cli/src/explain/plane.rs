@@ -57,7 +57,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Plane does not accept the key. It is wrong, expired or was deleted.",
         &[
             "Make a new one in Plane, under Profile settings, Personal access tokens.",
-            "Connect again in the settings of the room.",
+            "Connect again in Settings, \"Tasks and Plane\".",
         ],
     ),
     entry(
@@ -72,7 +72,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "A machine that had the key of Plane was removed from the room. It may still have the key.",
         &[
             "Make a new key in Plane and delete the old one there.",
-            "Connect again in the settings of the room, with the new key.",
+            "Connect again in Settings, \"Tasks and Plane\", with the new key.",
         ],
     ),
     entry(
@@ -95,7 +95,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.not_connected",
         "This room is not connected to Plane.",
         &[
-            "Run `murmur plane connect` in a terminal, or connect it in the settings of the room.",
+            "Run `murmur plane connect` in a terminal, or connect it in Settings, \"Tasks and Plane\".",
             "Both explain each step.",
         ],
     ),
