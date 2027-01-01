@@ -136,6 +136,16 @@ fn first_pin(env: &mut Env, protection: &Protection, set: Set) -> Result<FirstPi
         "it proves that it is you who decides, and not an agent. murmur asks for it before you \
          approve something, send as yourself or change who may do what.",
     );
+    env.concept(
+        "With your password alone",
+        "you send messages, say yes or no to each request, add and remove machines, and change \
+         settings. You type it once after the computer starts, and again for what cannot be undone.",
+    );
+    env.concept(
+        "With a PIN too",
+        "you can start agents and leads, see the work of agents on your other machines, and let \
+         messages pass without your yes. Each of these needs the PIN.",
+    );
     env.weigh(
         &[
             "Agents that run commands cannot simply act as you.",
