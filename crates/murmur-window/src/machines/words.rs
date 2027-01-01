@@ -3,7 +3,6 @@
 
 use murmur_proto::{
     Disk, Family, Heat, Known, Live, Missing, Point, Specs, Speed, Swap, SwapKind, Warning,
-    WarningKind,
 };
 
 use crate::text;
@@ -117,14 +116,11 @@ where
 
 /// What is wrong there. The machine decides it, from its limits.
 pub fn warning_words(warning: &Warning) -> String {
-    let about = text::one_line(&warning.about, 60);
-    let words = match warning.kind {
-        WarningKind::DiskFull => format!("The disk {about} is almost full"),
-        WarningKind::TooHot if about.is_empty() => "A sensor is too hot".into(),
-        WarningKind::TooHot => format!("{about} is too hot"),
-        WarningKind::MemoryShort => "Little memory is left".into(),
-        WarningKind::Other => "Something needs a look".into(),
-    };
+    let words = Warning {
+        about: text::one_line(&warning.about, 60),
+        ..warning.clone()
+    }
+    .words();
     format!("{words}, for {}", text::span(warning.since, text::now()))
 }
 

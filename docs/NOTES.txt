@@ -7,6 +7,7 @@ New
 
 Better
 
+- Messages about a hot machine are clear now: which part, how hot, its limit, and what to do. One hot processor gives one message.
 - If you press the shortcut twice because the window opens slowly, the window stays open.
 
 Update

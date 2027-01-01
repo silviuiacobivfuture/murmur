@@ -2,8 +2,7 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    Charging, DiskKind, Heat, Known, Live, Pressure, Specs, Speed, Warning, WarningKind,
-    WarningLimits,
+    Charging, DiskKind, Heat, Known, Live, Pressure, Specs, Speed, Warning, WarningLimits,
 };
 
 use super::{bar, percent, share, sizes, told};
@@ -213,13 +212,11 @@ fn processes(look: &Look, live: &Live) -> String {
 pub fn warnings(look: &Look, limits: &WarningLimits, now: &[Warning]) -> String {
     let mut text = String::new();
     for warning in now {
-        let about = clean(&warning.about);
-        let words = match warning.kind {
-            WarningKind::DiskFull => format!("The disk {about} is almost full"),
-            WarningKind::TooHot => format!("Too hot at {about}"),
-            WarningKind::MemoryShort => "Almost no memory left".into(),
-            WarningKind::Other => "Something is wrong".into(),
-        };
+        let words = Warning {
+            about: clean(&warning.about),
+            ..warning.clone()
+        }
+        .words();
         let since = look.time(warning.since);
         text += &look.paint(Tone::Bad, &format!("! {words}, since {since}."));
         text.push('\n');

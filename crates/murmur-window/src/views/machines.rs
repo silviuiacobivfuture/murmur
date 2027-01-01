@@ -11,11 +11,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Entry, Row},
-    machines::{
-        Gauges,
-        values::{Metric, Now},
-        words,
-    },
+    machines::values::{Metric, Now},
     outbox::Change,
     overlays::{Overlay, confirm::Confirm, permit, pin::PinPrompt, rename::Rename},
     people, text,
@@ -125,7 +121,7 @@ fn trouble(app: &App, machine: &MachineInfo) -> Option<String> {
     if let Some(known) = known
         && let Some(first) = known.warnings.first()
     {
-        let words = warning(first, known);
+        let words = warning(first);
         return Some(match known.warnings.len() - 1 {
             0 => words,
             more => format!("{words} and {more} more"),
@@ -135,14 +131,11 @@ fn trouble(app: &App, machine: &MachineInfo) -> Option<String> {
     matches!(update, Update::Failed(_)).then(|| "The update failed".into())
 }
 
-fn warning(warning: &Warning, known: &Gauges) -> String {
-    let hot = known.live.as_ref().and_then(words::hottest);
+fn warning(warning: &Warning) -> String {
     match warning.kind {
         WarningKind::DiskFull => "Disk almost full".into(),
-        WarningKind::TooHot => hot.map_or_else(
-            || "Too hot".into(),
-            |hot| format!("Hot, {}", words::degrees(hot.now)),
-        ),
+        WarningKind::TooHot if warning.about.is_empty() => "Too hot".into(),
+        WarningKind::TooHot => format!("{} too hot", text::one_line(&warning.about, 30)),
         WarningKind::MemoryShort => "Little memory left".into(),
         WarningKind::Other => "Needs a look".into(),
     }

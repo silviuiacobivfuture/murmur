@@ -87,7 +87,15 @@ const metricName = (metric, known) => (metric.named && known.live ? metric.named
 const metricsOf = (known) => METRICS.filter(({ hides }) => !hides || !hides(known));
 
 // What is wrong there, with what helps. The machine decides it, from its limits.
-function warningWords({ kind, about, since }) {
-  const text = { disk_full: `The disk ${oneLine(about, 60)} is almost full`, too_hot: `${oneLine(about, 60) || 'A sensor'} is too hot`, memory_short: 'Little memory is left' }[kind] || 'Something needs a look';
+const HOT_PARTS = ['Graphics card', 'Processor', 'Disk', 'Battery', 'Memory'];
+function hotWords({ about, heat, limit }) {
+  const name = oneLine(about, 60);
+  const known = HOT_PARTS.includes(name) ? name.toLowerCase() : name === 'Wi-Fi card' && name;
+  const part = known ? `The ${known}` : `A part${name ? ` (${name})` : ''}`;
+  return `${part} is too hot${heat == null ? '' : `: ${degrees(heat)}${limit == null ? '' : ` (limit ${degrees(limit)})`}`}`;
+}
+function warningWords(warning) {
+  const { kind, about, since } = warning;
+  const text = { disk_full: `The disk ${oneLine(about, 60)} is almost full`, too_hot: hotWords(warning), memory_short: 'Little memory is left' }[kind] || 'Something needs a look';
   return `${text}, for ${span(since)}`;
 }
