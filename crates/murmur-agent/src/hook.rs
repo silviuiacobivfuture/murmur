@@ -19,8 +19,8 @@ use crate::{
     drive, frame, handover, how,
     identity::{Identity, identify},
     instances::{self, Note},
-    overview, permission, question, seen, subagent, task_hook, text, title, told, transcript,
-    typed, wait, woken,
+    overview, permission, question, router_tools, seen, subagent, task_hook, text, title, told,
+    transcript, typed, wait, woken,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -247,6 +247,9 @@ pub(crate) fn greet(input: &Input, context: &Context, identity: &Identity, event
 
 fn greeting(input: &Input, context: &Context, identity: &Identity) -> String {
     let me = &identity.address;
+    if identity.status.router.is_group {
+        return router_tools::intro(me);
+    }
     let work = told::all(context, &input.session_id, &identity.status, me);
     let mut greeting = format!(
         "murmur: you are the agent {me}, one of the Claude agents working together \

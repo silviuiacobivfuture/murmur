@@ -7,7 +7,7 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
-use murmur_proto::{AgentStatus, Area};
+use murmur_proto::AgentStatus;
 use tokio::time::Instant;
 
 use super::{
@@ -19,7 +19,7 @@ use crate::{
     drive::flags,
     house::House,
     hub::{Hub, lock, now},
-    human, tasks,
+    router, tasks,
 };
 
 /// A hook begins to wait only a moment after the turn ended.
@@ -76,7 +76,7 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
     }
     let mut is_open = false;
     let known = hub.with(|active| {
-        is_open = human::is_open(&active.engine, Area::Starts)?;
+        is_open = router::may_start(&hub.fleet.starts, &active.engine)?;
         let mut found = Vec::new();
         for mut one in known::all(&active.engine, Place::Background) {
             let engine = &mut active.engine;

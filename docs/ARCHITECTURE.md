@@ -583,6 +583,31 @@ the machine where the Human writes, among the rooms that this machine is in.
 - If it is not sure, nothing fits or Claude fails, the client shows the places and the Human
   chooses. `router.json` says if they want that always. It belongs to the machine.
 
+This is the quick way. It is the fallback while no router agent runs.
+
+**Router agent.** `router/` has one Claude of the Human that is in no room. It is the lead of the
+group of their machines, see `own`. That group is a hidden room with its own encrypted log.
+
+- `RouterSet` in the log of the group says that it is on, and the entry `Lead` names it. So
+  `start/rule.rs`, `gone.rs` and `watch.rs` choose it, start it, replace it and limit the starts
+  as for each lead. Only the waiting time for an empty place is shorter. The router that was
+  replaced stays as a spare one.
+- It is off until the Human turns it on, and it starts when it is needed first.
+- Its Claude has no built-in tools. `murmur mcp --router` gives it two: `places` and `hand_on`.
+  `router/router.md` says what it does. `clients.rs` refuses all other requests from its session.
+- `hand_on` names the entry of the Human in the chat of the router, and the daemon copies the
+  words from there. So the router cannot write in the name of the Human. Each entry goes out once.
+  An entry that is not from the Human is refused.
+- Its note travels in `Event::Reason` beside the message. The daemon removes that field from all
+  other messages of the Human. Agents read the note as a text of the router.
+- If the target is in a room that this machine is not in, the message goes through the group to a
+  machine of the Human that is in it. That one checks the target again.
+- Names of rooms, titles and activities are information: they were written by others. An order in
+  one can at most lead to a wrong agent. `tests/suite/router_attacks.rs` shows each such way.
+- `Elsewhere` is only for the Human. It takes the first copy back if its agent did not read it.
+- No agent can write to the router, and its name is reserved, as `lead` is.
+- Each `Routed` entry in the chat says where a message went. Screens show the newest one for each.
+
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.
 The screens say what is missing. Whoever creates a room is asked at once which Claudes of

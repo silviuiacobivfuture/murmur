@@ -213,6 +213,11 @@ impl Context {
             "/api/paste" => api::forward::<api::Paste>(daemon, body).await,
             "/api/popups" => api::forward::<api::SetPopups>(daemon, body).await,
             "/api/send" => api::send(daemon, uploads, body, paired).await,
+            "/api/say" => {
+                let status = daemon.status().await?;
+                owners.check_page(daemon, &status, paired).await?;
+                api::say(daemon, uploads, body, paired).await
+            }
             "/api/takeback" => messages::write::<messages::TakeBack>(daemon, body).await,
             "/api/again" => messages::write::<messages::Again>(daemon, body).await,
             "/api/tell" => messages::write::<messages::Tell>(daemon, body).await,

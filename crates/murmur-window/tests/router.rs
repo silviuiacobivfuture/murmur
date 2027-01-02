@@ -277,7 +277,7 @@ fn the_human_can_always_be_asked() {
     stage.setting("Agents");
     shows(
         &stage,
-        &["Off: murmur sends at once when it is sure, and asks when it is not."],
+        &["If none runs, murmur sends at once when it is sure, and asks when it is not."],
     );
     stage.click("Always show me who gets a message first");
     stage.write("4711");

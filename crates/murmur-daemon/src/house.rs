@@ -35,7 +35,7 @@ use crate::{
     own::{self, Own},
     phones, plane, presence,
     profile::Profile,
-    route,
+    route, router,
     serve::Config,
     sounds, start, takeover, tasks, trust, upkeep, vitals, web, work,
 };
@@ -152,6 +152,7 @@ impl House {
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
         house.spawn(start::run(house.clone()));
+        house.spawn(router::run(house.clone()));
         house.spawn(changes::run(house.clone()));
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
@@ -287,7 +288,7 @@ impl House {
                 .with(|active| active.engine.address(claude_session));
             found.is_ok()
         };
-        self.rooms().into_iter().find(is_here)
+        self.rooms_and_group().into_iter().find(is_here)
     }
 
     /// The password that was typed for a room is not compared with that of the room yet.

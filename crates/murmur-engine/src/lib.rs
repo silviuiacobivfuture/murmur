@@ -42,6 +42,7 @@ mod roles;
 mod room;
 mod room_log;
 mod room_state;
+mod router;
 mod send;
 mod share;
 mod signed;

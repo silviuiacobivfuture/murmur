@@ -146,6 +146,9 @@ pub(crate) struct Agents {
     /// coming back must not be a way round a setting.
     #[serde(default)]
     strict: BTreeMap<String, Policy>,
+    /// This is the group of the Human's machines, so who leads is the router.
+    #[serde(default)]
+    pub(crate) routes: bool,
 }
 
 impl Agents {
@@ -165,9 +168,10 @@ impl Agents {
             self.check_name(session, name, leads)?;
         }
         if !self.by_session.contains_key(session) {
+            let kept = self.kept(leads);
             let folder_name = folder.file_name().unwrap_or_default().to_string_lossy();
-            let title = title.and_then(|title| usable(title, leads));
-            let source = title.or_else(|| usable(&folder_name, leads));
+            let title = title.and_then(|title| usable(title, kept));
+            let source = title.or_else(|| usable(&folder_name, kept));
             let agent = Agent {
                 name: self.free_name(source.as_deref().unwrap_or("agent"), session)?,
                 title: String::new(),
@@ -207,6 +211,7 @@ impl Agents {
 
     /// Takes over what is not stored from `before`.
     pub(crate) fn resume(&mut self, before: &Self) {
+        self.routes |= before.routes;
         for (session, agent) in &mut self.by_session {
             if let Some(before) = before.by_session.get(session) {
                 agent.status = before.status;

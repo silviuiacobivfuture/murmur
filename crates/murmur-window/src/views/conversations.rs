@@ -13,7 +13,7 @@ use super::{
     agent_acts, composer, find_here,
     joining::{self, Missing},
     map::WaitingAgents,
-    messages, other_side, shared,
+    messages, other_side, router_talk, shared,
     subagents::One,
     tuning,
 };
@@ -173,6 +173,9 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
             .show(ui, &mut app.talk.filter);
         app.asked
             .searches(ui, &field, app.talk.filter.chars().count());
+    }
+    if app.talk.filter.is_empty() {
+        router_talk::part(app, ui);
     }
     shared::places::rows(app, ui, false);
     let has_removed = all.iter().any(|line| matches!(line, Line::Removed(_)));

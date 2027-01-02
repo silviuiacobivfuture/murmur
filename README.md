@@ -401,7 +401,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur defaults` | Keeps the PIN that new rooms can take |
 | `murmur context` | Writes what your agents must know: all of them, those of a room, or one |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
-| `murmur router` | Chooses if `murmur tell` shows you first who gets the message, and the model that finds the agent |
+| `murmur router` | Turns on a Claude in no room that finds who gets your message, shows its chat, and sets its model |
 | `murmur agents model` | Shows or changes the model and the effort of an agent |
 | `murmur agents run` | Runs a / command in an agent. `murmur agents commands` lists them |
 | `murmur room model` | Chooses the model of new agents in a room |

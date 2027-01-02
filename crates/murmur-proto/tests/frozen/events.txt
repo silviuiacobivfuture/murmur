@@ -174,3 +174,5 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"phase\":\"test\"}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"phase\":\"write\",\"murmur\":true}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"pace\",\"project\":\"p1\",\"key\":\"SHOP\",\"rule\":{\"on\":true,\"auto\":false,\"writers\":5,\"quiet_above\":2,\"testers\":2,\"processor\":50}}"}}
+{"router_set":"{\"on\":true}"}
+{"routed":"{\"handed\":{\"message\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"room\":\"07\",\"room_name\":\"home\",\"to\":{\"agent\":\"api\",\"machine\":\"desk\"},\"note\":\"n\",\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"by_human\":true}}"}

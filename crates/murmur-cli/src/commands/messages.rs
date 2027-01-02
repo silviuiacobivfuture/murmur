@@ -210,6 +210,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::LeadWait { .. }
         | Event::LeadStep(_)
         | Event::LeadNotes(_)
+        | Event::RouterSet(_)
+        | Event::Routed(_)
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)
@@ -291,7 +293,9 @@ fn context(look: &Look, item: &Item) -> String {
             text += &format!("  {name} {}\n", content.trim());
         }
     };
-    if let Some(reason) = &item.reason {
+    if let Some(note) = item.through_router() {
+        line("router", note);
+    } else if let Some(reason) = &item.reason {
         line("why", &reason.why);
         line("then", &reason.next);
     }

@@ -5,7 +5,7 @@
 const DRIVE_PATIENCE = 80000;
 const MODEL_NOTE = 'A new model reads the whole conversation again once. That costs more than a usual step.';
 const FOOTER_NOTE = 'The terminal of the agent can go on showing the old model.';
-const ROUTER_NOTE = 'The router starts anew for each message. So it has no conversation and no / commands.';
+const ROUTER_NOTE = 'The model counts from the next start of the router. It has no / commands.';
 
 // By the key of a seat: { state, failure, isBusy, mark, at }.
 const known = new Map();

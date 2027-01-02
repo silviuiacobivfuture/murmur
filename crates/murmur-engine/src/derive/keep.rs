@@ -1,7 +1,7 @@
 //! Under which limits an entry is kept.
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{EntryId, Event};
+use murmur_proto::{EntryId, Event, RouterStep};
 
 use crate::{
     Engine,
@@ -45,6 +45,13 @@ impl Engine {
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
+            Event::Routed(step) => match step.read() {
+                Ok(RouterStep::Handed(handed)) => {
+                    self.history.add_about(handed.message, id, weight);
+                }
+                Ok(RouterStep::Needed) => self.history.add_useless(id, weight),
+                Err(_) => self.history.add(id, weight, Bucket::Unknown, None, &[]),
+            },
             // It was carried out when it arrived, or newer ones replace it.
             Event::Order { .. } | Event::LeadNotes(_) => self.history.add_useless(id, weight),
             // `Board::kept` says for how long. One that cannot be read may be about

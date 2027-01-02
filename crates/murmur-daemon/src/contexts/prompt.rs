@@ -20,6 +20,8 @@ pub(crate) struct Prompt {
     pub(crate) file: Option<PathBuf>,
     /// For `CONTEXT_MARKS`. Empty if there are none.
     pub(crate) marks: String,
+    /// Only for the router: the file with its tools.
+    pub(crate) router: Option<PathBuf>,
 }
 
 /// For a new session.
@@ -40,5 +42,6 @@ pub(crate) fn write(hub: &Hub) -> Result<Prompt, DaemonError> {
     Ok(Prompt {
         file: Some(hub.profile.path(PROMPT)),
         marks: marks.join(";"),
+        router: None,
     })
 }

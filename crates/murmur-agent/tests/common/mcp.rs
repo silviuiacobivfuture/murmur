@@ -1,6 +1,6 @@
 //! Claude Code's end of the MCP connection.
 
-use murmur_agent::{Context, serve_mcp_on};
+use murmur_agent::{Context, For, serve_mcp_on};
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf, split},
@@ -19,15 +19,24 @@ impl Client {
         Self::with_space(context, 1 << 20)
     }
 
+    /// As the router gets it.
+    pub fn for_router(context: &Context) -> Self {
+        Self::with(context, For::Router, 1 << 20)
+    }
+
     /// As `start`. No more than this much can be written before it is read.
     pub fn with_space(context: &Context, bytes: usize) -> Self {
+        Self::with(context, For::Agents, bytes)
+    }
+
+    fn with(context: &Context, whom: For, bytes: usize) -> Self {
         let (near, far) = tokio::io::duplex(bytes);
         let (far_in, far_out) = split(far);
         let (output, input) = split(near);
         Self {
             output: BufReader::new(output),
             input: Some(input),
-            server: tokio::spawn(serve_mcp_on(context.clone(), far_in, far_out)),
+            server: tokio::spawn(serve_mcp_on(context.clone(), whom, far_in, far_out)),
             next: 0,
         }
     }

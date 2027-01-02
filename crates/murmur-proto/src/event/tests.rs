@@ -123,12 +123,14 @@ fn the_newest_kinds_keep_their_numbers() {
     let leads = [
         Event::LeadStep(Packed::raw(String::new())),
         Event::LeadNotes(Packed::raw(String::new())),
+        Event::RouterSet(Packed::raw(String::new())),
+        Event::Routed(Packed::raw(String::new())),
     ];
     let kinds: Vec<_> = leads
         .iter()
         .map(|event| encode(event).unwrap()[0])
         .collect();
-    assert_eq!(kinds, [51, 52]);
+    assert_eq!(kinds, [51, 52, 53, 54]);
     let start = Order::Start {
         folder: None,
         replaces: None,

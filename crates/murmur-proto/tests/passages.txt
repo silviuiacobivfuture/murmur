@@ -42,6 +42,8 @@ role_asked: refused
 role_closed: passes
 room_renamed: passes
 room_set: passes
+routed: passes
+router_set: passes
 session_home: passes
 session_moved: passes
 settled: passes

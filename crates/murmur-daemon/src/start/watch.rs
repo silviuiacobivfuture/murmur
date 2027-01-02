@@ -180,6 +180,12 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
     }
 }
 
+/// Whether any machine that is there may start one.
+pub(crate) fn can_start(hub: &Hub, engine: &Engine) -> bool {
+    let facts = facts(hub, engine);
+    facts.iter().any(|(_, facts)| facts.start_allowed)
+}
+
 /// Only the look that saw its signs of life knows this.
 fn is_stuck(hub: &Hub, engine: &Engine, lead: &Lead) -> bool {
     gone(hub, engine, lead).is_some_and(|(_, why)| why == LeadGone::Stuck)

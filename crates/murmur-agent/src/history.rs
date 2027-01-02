@@ -96,6 +96,8 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         | Event::LeadWait { .. }
         // The tool `room` shows them to those who need them.
         | Event::LeadNotes(_)
+        | Event::RouterSet(_)
+        | Event::Routed(_)
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)

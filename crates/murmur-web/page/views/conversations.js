@@ -97,7 +97,7 @@ function conversationsView() {
 }
 
 // What a part of the list is called, by the line that stands for it.
-const HEADS = { '#several': 'To several agents', '#agents': 'Agents' };
+const HEADS = { '#router': 'Router', '#several': 'To several agents', '#agents': 'Agents' };
 
 // First the chats that reach several agents at once, then each agent: those with messages
 // before the others. At the end who does not exist any more, behind a line that is their number.
@@ -136,11 +136,25 @@ function conversationList() {
     header('Chats', '', newMessage(isSplit() || isNarrow())),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
+    !talk.filter && routerPart(),
     sharedPart('sharedRows'),
     missing && !isAmongRemoved && explainMissing(missing),
     all.length > 0 && longList('conversations', heightOfTalk, all, conversationRow),
   ];
 }
+
+// The one agent that is in no room, so it stands before all rooms have.
+function routerPart() {
+  const { state: now, is_busy: isBusy, words = '' } = routerNow();
+  if (now === 'off') return null;
+  const [glyph, tone, name] = isBusy ? ['LIGHTNING', 'good', 'Working'] : ROUTER_STATES[now];
+  return h('div', { key: 'router' }, h('h2', { class: 'talks-head small medium soft' }, HEADS['#router']),
+    row({ height: 60, name: `Router, ${name}`, tip: words }, () => openView('Router'), icon('TREE_STRUCTURE', 18, 'accent'),
+      h('span', { class: 'lines grow' }, word('Router', 'medium'), h('span', { class: 'line preview' }, h('span', { class: `small medium state ${tone}` }, icon(glyph, 14, tone), name), faint('Finds who gets your message')))));
+}
+const ROUTER_STATES = {
+  ready: ['CLOCK', 'plain', 'Waits for you'], starting: ['CLOCK', 'warn', 'Starting'], here: ['CHECK_CIRCLE', 'good', 'Ready'], away: ['WARNING', 'warn', 'Cannot run'],
+};
 
 // Opens and closes the list of those who are not in the room any more.
 function removedLine(count, css) {

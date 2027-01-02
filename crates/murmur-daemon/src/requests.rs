@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, log, login, messages, nets, own, phones, preview, route, search,
+    human, invite, join, log, login, messages, nets, own, phones, preview, route, router, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -236,7 +236,7 @@ pub(crate) async fn handle(
                 text,
                 attachments,
                 reply_to,
-                why,
+                why: router::why_of(&from, why),
                 next,
                 together,
                 ..Draft::default()
@@ -375,7 +375,7 @@ pub(crate) async fn handle(
         | Request::Updates(_)
         | Request::Context(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
-        Request::Route(ask) => route::handle(house, ask).await?,
+        Request::Route(ask) => route::handle(house, ask, &by).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),
         Request::Messages(ask) => messages::handle(hub, ask)?,
         Request::Find(ask) => search::handle(hub, ask, &by)?,

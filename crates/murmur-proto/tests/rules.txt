@@ -153,10 +153,16 @@ room save_template: nothing passes
 room templates: nothing passes
 room use_template: nothing passes
 room why: nothing passes
+route chat: nothing passes
+route elsewhere: login waits
 route find: nothing passes
+route hand_on: nothing passes
+route places: nothing passes
+route say: login waits
 route set: login passes
 route show: nothing passes
 route tune: login passes
+route turn: login passes
 save_file: nothing passes
 select: nothing passes
 send  from="user": login waits

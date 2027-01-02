@@ -3,7 +3,7 @@
 use murmur_core::{Address, EVERYBODY, Label, Line, Policy};
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status, Work, group_of};
 
-use crate::{frame, room_text, text};
+use crate::{frame, room_text, router_tools, text};
 
 const MAX_ACTIVITY: usize = 160;
 const MAX_NAMED: usize = 20;
@@ -206,6 +206,9 @@ const KEEPS: &str = "Check the purpose of the room with `room`, and correct it w
 
 /// What a Claude has to know that murmur started to lead.
 pub(crate) fn leader(status: &Status, me: &Address) -> String {
+    if status.router.is_group {
+        return router_tools::intro(me);
+    }
     format!(
         "murmur: you were started as the agent {me}, to lead the Claude agents that \
          work together in this room. The Human is your user, but nobody is at your terminal: \

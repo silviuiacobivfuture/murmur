@@ -90,6 +90,49 @@ setting. It is for this machine. You can also choose the model of that Claude, s
 murmur router --model haiku --effort low
 ```
 
+## The router
+
+The router is a Claude that you can write to when you do not know which agent is right. It is in
+no room, and it knows your agents in all rooms of your machines. It belongs to you and not to a
+room. It is off until you turn it on:
+
+- Window and page: Settings, "Let a router find who gets my messages".
+
+```
+murmur router on
+murmur tell "The search page is slow"
+murmur router chat
+```
+
+- **It hands your words on as they are.** The agent sees that the message is from you, and that it
+  came through the router. It also sees a short note of the router that says why.
+- **It tells you who got the message and why.** If it is not clear, it asks you. Answer in its chat.
+- **It cannot decide anything.** It does not approve, change settings or give out tasks. It can
+  read no files and run no commands. No agent can write to it.
+- It starts when you write the first time. It uses your Claude plan while it runs.
+- There is only one for all your machines. murmur chooses it and replaces it by the same rules as
+  a lead. If its machine is off, or its Claude is closed or out of its limit, another of your
+  machines takes over. No agent can have the name `router`.
+- When you turn it on, you allow it to write to your agents in all your rooms. murmur does not
+  ask for the PIN of a room for each message.
+
+In the window and on the page, "Router" stands above the other chats while it is on. You can also
+search for "Open the router". Its chat shows each message, the agent that got it, and the reason.
+
+**If the wrong agent got a message,** press "Send elsewhere" in the chat, and choose another one.
+The first agent loses the message if it did not read it yet. In a terminal:
+
+```
+murmur router agents
+murmur router move 3f9c2a-7 api@desk
+```
+
+**While no router runs,** murmur finds the agent as in "Without an address". The same happens if you
+turned on "Always show me who gets a message first", or if you use `--ask-each` or `--dry-run`.
+
+**If it says "Cannot run",** its chat says why. Choose "Start it again", or run `murmur router on`.
+`murmur router off` closes it. Its chat stays.
+
 ## What happened to my message?
 
 `murmur send` tells you at once, and `murmur history` tells you later:

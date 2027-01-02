@@ -48,7 +48,7 @@ pub(crate) use self::{
     places::forget as forget_folders,
     run::{run_with, run_within},
     state::State,
-    watch::leading,
+    watch::{can_start, leading},
 };
 use self::{
     begin::{begin_wanted, check},
@@ -60,7 +60,7 @@ use crate::{
     clients::By,
     house::House,
     hub::{Hub, lock, now},
-    human, versions,
+    human, router, versions,
 };
 
 /// Does what was asked for, notices when the lead goes or comes back,
@@ -81,7 +81,8 @@ pub(crate) async fn run(house: Arc<House>) {
             next_folders = Instant::now() + house.timing.look;
         }
         let mut due = Instant::now() + house.timing.look;
-        for room in house.rooms() {
+        router::note_start(&house);
+        for room in house.rooms_and_group() {
             if !room.hub.is_in_room() || room.hub.is_removed() {
                 continue;
             }
@@ -198,7 +199,7 @@ fn note_folders(house: &House, hub: &Hub) {
     let mut found = Vec::new();
     if let Some(starter) = &house.starter
         && hub
-            .with(|active| human::is_open(&active.engine, Area::Starts))
+            .with(|active| router::may_start(&hub.fleet.starts, &active.engine))
             .unwrap_or(false)
         && let Ok(own) = claude::own_folder(&house.folder)
     {

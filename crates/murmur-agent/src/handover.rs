@@ -81,7 +81,11 @@ async fn fetch(
     // With many agents, their names must not push out the summary.
     let space = HOOK_BUDGET.saturating_sub(HEADLINE.len() + text.len());
     intro.truncate(intro.floor_char_boundary(space));
-    let context = intro + HEADLINE + &text;
+    let headline = match identity.status.router.is_group {
+        true => "\n\n",
+        false => HEADLINE,
+    };
+    let context = intro + headline + &text;
     let output = add_context(event, &context);
     Ok(Some(Answer::with_messages(output, handing)))
 }

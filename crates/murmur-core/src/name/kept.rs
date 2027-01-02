@@ -18,6 +18,11 @@ pub fn is_humans(name: &str) -> bool {
     plain(name).replace("rn", "m") == "human"
 }
 
+/// Whether a name is the one of the router, which is in no room, or looks like it.
+pub fn is_routers(name: &str) -> bool {
+    plain(name) == "router"
+}
+
 /// A name as it is read at a glance.
 fn plain(name: &str) -> String {
     name.chars()

@@ -90,6 +90,7 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::Transcript { claude_session, .. } => Some(claude_session),
         Request::Title(ask) => Some(&ask.claude_session),
         Request::Subagents(ask) => ask.claude_session(),
+        Request::Route(ask) => ask.claude_session(),
         Request::Log(LogAsk::ByAgent { claude_session, .. }) => Some(claude_session),
         Request::Drive(ask) => ask.claude_session(),
         _ => None,

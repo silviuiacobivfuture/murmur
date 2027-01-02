@@ -1,6 +1,7 @@
 //! Whose word counts, by what is known until now.
 
 use murmur_core::MachineId;
+use murmur_proto::EntryId;
 
 use crate::Engine;
 
@@ -24,5 +25,13 @@ impl Engine {
         if self.members.human(machine).is_none() {
             self.unsure.insert(machine);
         }
+    }
+
+    /// Whether a message arrived here but is no longer known. While the log is
+    /// read, it may only not have been read yet.
+    pub(super) fn is_gone(&self, message: EntryId) -> bool {
+        self.read.is_none()
+            && !self.messages.is_known(message)
+            && self.versions.seen(message.author) >= message.sequence
     }
 }

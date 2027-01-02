@@ -1,20 +1,24 @@
 //! Finds the agent for a message that the Human wrote without an address.
 //!
+//! This is the quick way. The other one is `router`, an agent that runs and can ask back.
+//!
 //! It only chooses. The client sends the Human's own words with `Request::Send`, in
 //! the room that was chosen and with the PIN of that one, so nothing here can write to
 //! an agent. `candidates` collects who can get a message, and `choice` asks Claude.
 
-mod candidates;
+pub(crate) mod candidates;
 mod choice;
 
 use murmur_proto::{Failure, MAX_PLACES, Reply, RouteAsk, Routed, Tune};
 use serde::{Deserialize, Serialize};
 
-use self::candidates::Candidate;
+pub(crate) use self::candidates::Candidate;
 use crate::{
     DaemonError, RouteError,
+    clients::By,
     house::House,
     profile::ROUTER,
+    router,
     start::{FindClaude, check_model},
 };
 
@@ -29,12 +33,21 @@ struct Kept {
     tune: Tune,
 }
 
-pub(crate) async fn handle(house: &House, ask: RouteAsk) -> Result<Reply, DaemonError> {
+pub(crate) async fn handle(house: &House, ask: RouteAsk, by: &By) -> Result<Reply, DaemonError> {
     match ask {
-        RouteAsk::Find { text, files } => find(house, &text, &files).await.map(Reply::Routed),
+        RouteAsk::Find { text, files } => {
+            let routed = find(house, &text, &files).await?;
+            router::need(house, by.is_agent);
+            Ok(Reply::Routed(routed))
+        }
         RouteAsk::Show => {
-            let Kept { always_ask, tune } = kept(house)?;
-            Ok(Reply::Router { always_ask, tune })
+            let (always_ask, tune) = settings(house)?;
+            let router = router::info(&house.first().hub);
+            Ok(Reply::Router {
+                always_ask,
+                tune,
+                router,
+            })
         }
         RouteAsk::Set { always_ask } => {
             let kept = Kept {
@@ -55,6 +68,7 @@ pub(crate) async fn handle(house: &House, ask: RouteAsk) -> Result<Reply, Daemon
             house.profile()?.save(ROUTER, &kept)?;
             Ok(Reply::Done)
         }
+        ask => router::handle(house, ask, by.is_agent).await,
     }
 }
 

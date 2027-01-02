@@ -274,10 +274,91 @@ run(`(() => { ${listed('src/settings.rs')} })()`);
 run("openSettings('router')");
 await settled();
 view = draw('currentView()');
-has(view, 'Always show me who gets a message first', 'Off: murmur sends at once when it is sure, and asks when it is not.');
+has(view, 'Always show me who gets a message first', 'If none runs, murmur sends at once when it is sure, and asks when it is not.');
 byId(view, 'always-ask').onchange({ target: { checked: true } });
 await settled();
 await settled();
 assert.equal(always, true);
 assert.equal(byId(draw('currentView()'), 'always-ask').attributes.checked, '');
 assert.equal(run('notices.problems.length'), 0);
+
+// The router is an agent of its own. Turned on here, it is above all chats.
+const routerNow = { state: 'off' };
+const message = { id: id(1), machine: 'desk', timestamp: { millis: 1, counter: 0 }, event: { message: { from: 'user', to: 'router@desk', text: 'the search is slow', attachments: [] } } };
+const handedOn = (name, more = {}) => ({ message: id(1), room: HOME, room_name: 'home', to: { agent: name, machine: 'desk' }, note: '', entry: id(2), ...more });
+const step = (sequence, handed) => ({ id: id(sequence), machine: 'desk', timestamp: { millis: sequence, counter: 0 }, event: { routed: JSON.stringify({ handed }) } });
+let talked = [step(2, handedOn('api', { note: 'It works on the web shop' })), message];
+always = false;
+answers.say = () => [200, []];
+answers['asks/route'] = ({ ask, on }) => {
+  if (ask === 'turn') routerNow.state = on ? 'ready' : 'off';
+  if (ask === 'chat') return [200, talked];
+  if (ask === 'places') return [200, { targets: [{ room: OFFICE, room_name: 'office', to: { agent: 'reports', machine: 'desk' }, leads: true, is_open: false, project: null, title: '' }] }];
+  if (ask === 'elsewhere') return [200, { handed: handedOn('reports', { by_human: true }), taken_back: true }];
+  return [200, { reply: 'router', always_ask: always, router: routerNow }];
+};
+byId(draw('currentView()'), 'router-on').onchange({ target: { checked: true } });
+await settled();
+assert.ok(asked.some(([, body]) => body.ask === 'turn' && body.on === true));
+run("talk.filter = ''; openView('Messages')");
+show();
+hasNot(draw('currentView()'), 'Finds who gets your message');
+show({ router: { state: 'here' } });
+has(draw('currentView()'), 'Router', 'Ready', 'Finds who gets your message');
+
+// It gets the words, and no quick Claude is asked.
+const count = (ask) => asked.filter(([name, body]) => name === 'asks/route' && body.ask === ask).length;
+const quick = count('find');
+run('unaddressed.draft = null; routing.always = null');
+await open();
+has(overlay(), 'Your router finds the room and the agent');
+write('the search is slow');
+enter();
+await settled();
+await settled();
+assert.deepEqual(plain(last('say')), { text: 'the search is slow', files: [] });
+assert.equal(count('find'), quick);
+assert.equal(run('unaddressed.draft'), null);
+assert.equal(run('state.view'), 'Router');
+await settled();
+view = draw('currentView()');
+has(view, 'the search is slow', 'Sent to api@desk in home', 'It works on the web shop');
+hasNot(view, 'Send it myself');
+
+// Another agent gets it, and the chat then shows only that one.
+press(view, 'Send elsewhere');
+await settled();
+has(overlay(), 'Who gets it instead?', 'office · lead · closed');
+talked = [step(3, handedOn('reports', { room: OFFICE, room_name: 'office', by_human: true })), ...talked];
+press(overlay(), 'Send to reports@desk');
+await settled();
+await settled();
+assert.deepEqual(plain(asked.findLast(([, body]) => body.ask === 'elsewhere')[1]), { ask: 'elsewhere', message: id(1), room: OFFICE, to: { agent: 'reports', machine: 'desk' } });
+assert.equal(run('state.overlay'), null);
+view = draw('currentView()');
+has(view, 'You sent it to reports@desk in office');
+hasNot(view, 'Sent to api@desk');
+
+// It went away meanwhile: the quick way finds the agent, and nothing is lost.
+answers.say = () => failure('route.away');
+const route = answers['asks/route'];
+answers['asks/route'] = (body) => (body.ask === 'find' ? found(false) : route(body));
+await open();
+write('and the filter');
+enter();
+await settled();
+await settled();
+has(overlay(), 'Who gets it?', 'nothing was sent yet');
+assert.equal(run('unaddressed.draft.text'), 'and the filter');
+
+// Whoever wants to see each address first never gives it to the router.
+run('closeOverlay(); unaddressed.draft = null; routing.always = null');
+always = true;
+const says = asked.filter(([name]) => name === 'say').length;
+await open();
+write('show me first');
+enter();
+await settled();
+await settled();
+assert.equal(asked.filter(([name]) => name === 'say').length, says);
+has(overlay(), 'Who gets it?');

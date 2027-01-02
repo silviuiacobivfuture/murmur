@@ -84,8 +84,9 @@ settings | Defaults for new rooms
 settings | Changing them changes no room that is there.
 settings | It proves that it is you who decides, and not an agent.
 settings | Always show me who gets a message first
-settings | Off: murmur sends at once when it is sure, and asks when it is not.
-settings | The router starts anew for each message.
+settings | If none runs, murmur sends at once when it is sure, and asks when it is not.
+settings | Let a router find who gets my messages
+settings | The model counts from the next start of the router.
 rooms | New room
 rooms | Join a room
 rooms | Not ready

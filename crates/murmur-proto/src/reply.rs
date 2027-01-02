@@ -5,17 +5,7 @@ use std::{net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, MachineId, Popups, Resolved, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
-use crate::{
-    AccountInfo, BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply,
-    DriveReply, EntryId, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem,
-    InvitationInfo, Item, LocalReply, LoginInfo, LoginReply, MachineLog, MachineReply, Nets,
-    NewsKind, NoAnswer, Outcome, Paces, Pass, Past, PasteInfo, Pasted, Picture, PlaneCheck,
-    PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach, ReachRow, Release, RemovedTalk,
-    RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, ShareReply, SoundReply, SshAccess,
-    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply,
-    Transfer, Tune, UpdateNotice, Versions, Visit, WaitingChange, WhyGone, WorkPage,
-    room::is_false,
-};
+use crate::{room::is_false, *};
 
 mod activity;
 
@@ -166,7 +156,14 @@ pub enum Reply {
         /// Empty if the Human chose none.
         #[serde(default, skip_serializing_if = "Tune::is_empty")]
         tune: Tune,
+        #[serde(default, skip_serializing_if = "crate::router::is_off")]
+        router: RouterInfo,
     },
+    /// Answers `RouteAsk::Places`.
+    RouteTargets {
+        targets: Vec<RouteTarget>,
+    },
+    Handed(HandedOn),
     Context(ContextReply),
     Machine(MachineReply),
     /// Answers `TaskAsk::Flow`.
@@ -321,6 +318,9 @@ pub struct Status {
     /// Agents of the Human may not read the log of murmur.
     #[serde(default, skip_serializing_if = "is_false")]
     pub log_closed: bool,
+    /// The one agent of the Human that is in no room.
+    #[serde(default, skip_serializing_if = "crate::router::is_off")]
+    pub router: RouterInfo,
 }
 
 fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {

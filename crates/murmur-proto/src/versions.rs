@@ -70,6 +70,8 @@ impl Event {
             | Self::LeadWait { .. }
             | Self::LeadStep(_)
             | Self::LeadNotes(_)
+            | Self::RouterSet(_)
+            | Self::Routed(_)
             // An end of access must never wait. To use it, a request has to pass first.
             | Self::Shared { .. }
             | Self::GuestDid { .. }

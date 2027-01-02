@@ -41,6 +41,8 @@ pub enum View {
     Text,
     /// A room of somebody else, reached through the rooms and chats.
     Shared,
+    /// The chat with the one agent that is in no room, reached through the chats.
+    Router,
 }
 
 impl View {
@@ -102,6 +104,7 @@ impl View {
             Self::Search => "Search",
             Self::Text => "Text for agents",
             Self::Shared => "Shared room",
+            Self::Router => "Router",
         }
     }
 
@@ -125,6 +128,7 @@ impl View {
         match self {
             Self::Work => Self::Agents,
             Self::Task => Self::Tasks,
+            Self::Router => Self::Messages,
             Self::Machine => Self::Machines,
             Self::Shared => Self::Rooms,
             Self::Transfers => Self::Clipboard,
@@ -159,6 +163,7 @@ impl View {
             Self::Search => icons::MAGNIFYING_GLASS,
             Self::Text => icons::FILE,
             Self::Shared => icons::USER_CHECK,
+            Self::Router => icons::TREE_STRUCTURE,
         }
     }
 }

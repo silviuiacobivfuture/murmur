@@ -48,7 +48,8 @@ pub(crate) fn all(context: &Context, session: &str, status: &Status, me: &Addres
 
 /// What is different since this agent was told last. Empty if nothing is.
 pub(crate) fn news(context: &Context, session: &str, status: &Status, me: &Address) -> String {
-    let Some(path) = path(context) else {
+    // The router has no room, no roles and no tasks.
+    let Some(path) = path(context).filter(|_| !status.router.is_group) else {
         return String::new();
     };
     let told = fs::read(path).ok();

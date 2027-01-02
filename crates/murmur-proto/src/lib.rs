@@ -57,6 +57,7 @@ mod request;
 mod roles;
 mod room;
 mod route;
+mod router;
 mod rules;
 mod scope;
 mod share;
@@ -211,7 +212,11 @@ pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,
     MAX_RULES, ProjectInfo, ProjectRef, RoomPatch, RoomSettings, Work, WorkRole, Written, group_of,
 };
-pub use route::{MAX_PLACES, RouteAsk, RoutePlace, Routed};
+pub use route::{HandedOn, MAX_PLACES, RouteAsk, RoutePlace, Routed};
+pub use router::{
+    HandOn, Handed, MAX_ROUTER_NOTE, ROUTER, RouteTarget, RouterInfo, RouterSet, RouterState,
+    RouterStep,
+};
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
 pub use share::{

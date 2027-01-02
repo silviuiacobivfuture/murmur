@@ -57,6 +57,7 @@ mod reach;
 mod relay;
 mod requests;
 mod route;
+mod router;
 mod search;
 mod serve;
 mod shared;

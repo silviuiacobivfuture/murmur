@@ -122,13 +122,13 @@ async fn the_human_chooses_if_it_is_unclear_or_they_want_to() {
     a.ask(set(true)).await.unwrap();
     assert!(!routed(&a, "fix the login").await.sure);
     let shown = a.ask(Request::Route(RouteAsk::Show)).await.unwrap();
-    assert_eq!(
-        shown,
-        Reply::Router {
-            always_ask: true,
-            tune: Default::default()
-        }
-    );
+    let router = RouterInfo::default();
+    let expected = Reply::Router {
+        always_ask: true,
+        tune: Default::default(),
+        router,
+    };
+    assert_eq!(shown, expected);
     a.ask(set(false)).await.unwrap();
     assert!(routed(&a, "fix the login").await.sure);
 

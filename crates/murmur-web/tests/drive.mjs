@@ -186,6 +186,6 @@ assert.equal(run('conversationLines().filter((one) => one.of && one.one)[0].one.
 assert.ok(run('listedConversations().every((one) => typeof one === "string")'));
 
 // The router has a model, and says why it has no commands.
-assert.match(drawn('driveScript.made.routerTune("router", {}, () => {})').text, /has no conversation and no \/ commands/);
+assert.match(drawn('driveScript.made.routerTune("router", {}, () => {})').text, /has no \/ commands/);
 console.log('Commands and the model of an agent work');
 process.exit(0);

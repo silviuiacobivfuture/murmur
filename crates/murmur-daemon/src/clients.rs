@@ -22,7 +22,7 @@ use crate::{
     inbox::{self, Pile},
     lines::Lines,
     requests::{After, handle},
-    sounds, upkeep,
+    router, sounds, upkeep,
 };
 
 /// Serves a client in a room, as one of the tasks that end with it. `request`
@@ -65,7 +65,12 @@ async fn serve(
                 return;
             }
         };
-        match place_for(&house, &room, &visitor, &request) {
+        let place = place_for(&house, &room, &visitor, &request);
+        let place = place.and_then(|place| {
+            let hub = place.as_ref().map_or(hub, |place| &place.hub);
+            router::check(hub, &request).map(|()| place)
+        });
+        match place {
             Ok(None) => {}
             Ok(Some(other)) => {
                 // What it has shown counts only for the room it was in.

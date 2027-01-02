@@ -25,7 +25,8 @@ use crate::{
     human,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, plane, sounds, ssh, start, tasks, versions, vitals, work,
+    machine, news, no_answer, own, plane, router, sounds, ssh, start, tasks, versions, vitals,
+    work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -87,6 +88,7 @@ pub(crate) struct Fleet {
     pub(crate) human: human::State,
     pub(crate) control: control::State,
     pub(crate) own: own::State,
+    pub(crate) router: router::State,
     pub(crate) vitals: vitals::State,
     pub(crate) no_answers: no_answer::State,
     pub(crate) accounts: plane::Accounts,

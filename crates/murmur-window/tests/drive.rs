@@ -224,7 +224,7 @@ fn an_agent_starts_again_only_after_a_yes() {
 fn the_router_has_a_model_and_no_commands() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.setting("Agents");
-    stage.wait_for("The router starts anew for each message.");
+    stage.wait_for("The model counts from the next start of the router.");
     stage.pick("Model: The usual one", "Haiku");
     stage.settle();
     let set = stage.seen().into_iter().find_map(|request| match request {

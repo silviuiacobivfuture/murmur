@@ -11,8 +11,8 @@ pub use order::Order;
 
 use crate::{
     AgentRef, Altered, Author, Change, Closed, ContextEvent, Dialog, DialogReply, GuestAct,
-    LeadNotes, LeadStep, NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch, Settled,
-    Share, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    LeadNotes, LeadStep, NamedSubagent, NetId, Packed, PhoneId, Role, RoleEnd, RoomPatch,
+    RouterSet, RouterStep, Settled, Share, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -392,6 +392,8 @@ pub enum Event {
     LeadStep(Packed<LeadStep>),
     /// By the machine of an agent that leads, or that led until now.
     LeadNotes(Packed<LeadNotes>),
+    RouterSet(Packed<RouterSet>),
+    Routed(Packed<RouterStep>),
 }
 
 #[cfg(test)]

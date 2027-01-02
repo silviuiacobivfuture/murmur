@@ -79,6 +79,10 @@ mod removal;
 mod rooms;
 #[cfg(unix)]
 mod route;
+#[cfg(unix)]
+mod router;
+#[cfg(unix)]
+mod router_attacks;
 mod secrets;
 mod setup;
 // Its stand-in for Claude Code is a shell script.

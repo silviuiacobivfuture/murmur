@@ -117,6 +117,10 @@ impl Engine {
                 LeadStep::Starts { .. } => said(Agent, "began to start a new lead"),
                 LeadStep::Renamed { .. } => None,
             },
+            Event::RouterSet(set) => match set.read().ok()?.on {
+                true => said(Room, "turned the router on"),
+                false => said(Room, "turned the router off"),
+            },
             Event::PolicySet {
                 machine,
                 agent,

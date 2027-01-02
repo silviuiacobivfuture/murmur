@@ -3,8 +3,6 @@
 use clap::{Args, ValueEnum};
 use murmur_proto::{Effort, Tune};
 
-use super::{AskFirst, On};
-
 pub const MODEL: &str = "\
 Examples:
   murmur agents model api@laptop                     Which one it uses
@@ -114,17 +112,4 @@ pub struct Run {
     /// Do not wait for what it says
     #[arg(long)]
     pub no_wait: bool,
-}
-
-#[derive(Debug, Args)]
-pub struct Router {
-    #[arg(value_enum)]
-    pub when: Option<AskFirst>,
-    /// The model that finds the agent
-    #[arg(long, value_name = "MODEL", conflicts_with = "usual")]
-    pub model: Option<String>,
-    #[command(flatten)]
-    pub wanted: Wanted,
-    #[command(flatten)]
-    pub on: On,
 }

@@ -381,3 +381,20 @@ async fn tools_follow_the_session_of_the_running_claude() {
     let (text, _) = client.call("status", json!({})).await;
     assert!(text.contains("not in the murmur room"), "{text}");
 }
+
+/// Its Claude reads texts of others. So it has no tool that could do harm with them.
+#[tokio::test]
+async fn the_router_has_two_tools_and_cannot_call_others() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "router");
+    let mut client = Client::for_router(&fake.context);
+    let listed = client.modern("tools/list", json!({})).await;
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str()).collect();
+    assert_eq!(names, [Some("places"), Some("hand_on")]);
+    for name in ["send", "ask_change", "task_new", "room_change", "logs"] {
+        let params = json!({"name": name, "arguments": {}});
+        let answer = client.modern("tools/call", params).await;
+        assert!(answer["error"].is_object(), "{name}: {answer}");
+    }
+}

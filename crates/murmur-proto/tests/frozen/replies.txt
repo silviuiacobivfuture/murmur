@@ -54,6 +54,9 @@
 {"reply":"why","policy":"ask","because":{"line":"kept"}}
 {"reply":"routed","places":[{"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"leads":true,"project":"Shop"}],"sure":false,"failure":{"code":"net.lost","message":"m","why":"w","fix":"f"}}
 {"reply":"router","always_ask":true}
+{"reply":"router","always_ask":true,"router":{"state":"here","agent":{"agent":"router","machine":"desk"},"is_busy":true,"words":"w"}}
+{"reply":"route_targets","targets":[{"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"leads":true,"is_open":true,"project":"Shop","purpose":"p","role":"r","title":"t","activity":"a","since":5}]}
+{"reply":"handed","handed":{"message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"room":"07","room_name":"home","to":{"agent":"api","machine":"desk"},"note":"n","entry":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"by_human":true},"taken_back":true,"kept_by":{"agent":"web","machine":"desk"}}
 {"reply":"context","is":"text","of":"global","versions":[{"id":"v","text":"t","by":"human","machine":"desk","at":5,"from":null,"unseen":false}],"most":4000,"may_write":true,"shared":false,"subagents":false,"notes":["n"]}
 {"reply":"context","is":"read","intro":"i","parts":[{"key":"room","text":"t","cut":false,"mark":"m"}],"subagents":false,"notes":[]}
 {"reply":"context","is":"proposals","proposals":[{"id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"of":{"agent":{"agent":"api","machine":"desk"}},"by":"human","machine":"desk","human":"ana","at":5,"way":"add","text":"t","why":"w","is_yours":true,"now":"n","result":"r","over":"v","answer":null}]}

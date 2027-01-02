@@ -18,6 +18,7 @@ const openSeekView = (text = null, part = 'find') => withScript(seekScript, ({ o
 
 const ACTIONS = [
   ['New message', 'write send', 'CHAT_TEXT', 'n alt+n', () => openOverlay(finder('write')), null],
+  ['Open the router', 'chat find agent room who gets', 'TREE_STRUCTURE', '', () => openView('Router'), () => routerNow().state !== 'off'],
   ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],
   ['Search messages, tasks and files', 'find text words look', 'MAGNIFYING_GLASS', 'alt+f', () => openSeekView(), null],
   ['See what was decided', 'history log audit past who allowed', 'CLOCK', '', () => openSeekView(null, 'past'), null],

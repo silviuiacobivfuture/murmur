@@ -22,6 +22,7 @@ use crate::{
     handover::Handed,
     house::House,
     hub::{Active, now},
+    router,
 };
 
 /// Claude Code moves longer text from hooks to a file. The hook adds who the new
@@ -62,7 +63,7 @@ pub(crate) fn handover(
     let Some((id, machine)) = starts.with_key(key).filter(|_| is_id(claude_session)) else {
         return Ok(Joined::default());
     };
-    let mut rooms = house.rooms().into_iter();
+    let mut rooms = house.rooms_and_group().into_iter();
     let Some(room) = rooms.find(|room| room.hub.key.id() == machine) else {
         return Ok(Joined::default());
     };
@@ -214,13 +215,16 @@ fn take_over(
     marks: &str,
     after: Option<(EntryId, LeadGone)>,
 ) -> Result<String, DaemonError> {
-    let text = engine.handover(HANDOVER)?;
+    let (text, title) = match engine.has_router() {
+        true => (router::handover(engine), router::NAME),
+        false => (engine.handover(HANDOVER)?, LEAD),
+    };
     summary::save(engine, session, &text)?;
     match after {
-        None => engine.enable_lead(session, LEAD, folder, now())?,
+        None => engine.enable_lead(session, title, folder, now())?,
         // murmur did it, and the log says why.
         Some((replaces, why)) => {
-            engine.start_lead(session, LEAD, folder, (replaces, why), now())?
+            engine.start_lead(session, title, folder, (replaces, why), now())?
         }
     };
     if let Err(error) = add(engine, session, folder, place, marks) {

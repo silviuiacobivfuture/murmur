@@ -130,8 +130,8 @@ murmur agents model api@laptop haiku --subagent a3f0
   in the terminal of the agent.
 - **New agents:** choose the model when you start one, or set one for all new agents of the room with
   `murmur room model opus --effort high`. `murmur room model` shows it.
-- **The router** has a model too: `murmur router --model haiku --effort low`. It starts anew for each
-  message. So it has no conversation and no / commands.
+- **The router** has a model too: `murmur router --model haiku --effort low`. The model
+  counts from the next start of the router. It has no / commands.
 
 ## The commands of an agent
 

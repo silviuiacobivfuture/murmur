@@ -75,13 +75,20 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 26] = [
+pub const ACTIONS: [Deed; 27] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
         "n alt+n",
         always,
         |app, _| app.overlay = Some(Overlay::Finder(Finder::write())),
+    ),
+    deed(
+        ("Open the router", "chat find agent room who gets"),
+        icons::TREE_STRUCTURE,
+        "",
+        |app| app.router_info().is_on(),
+        |app, _| app.go(View::Router),
     ),
     deed(
         ("New task", "write work"),

@@ -205,6 +205,7 @@ async fn the_room_and_the_router_have_a_model_too() {
         Request::Route(RouteAsk::Show) => Reply::Router {
             always_ask: false,
             tune: Tune::default(),
+            router: Default::default(),
         },
         _ => Reply::Done,
     };

@@ -20,7 +20,7 @@ const SHARED = new Map([['Clipboard', ['Clipboard', 'Transfers']]]);
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it. `Task` and `Plane` are not in it
 // either. `More` lists what a narrow screen has no room for.
-const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Task', 'Tasks'], ['Plane', 'Settings'], ['Text', 'Settings'], ['Guide', 'Home'], ['Search', 'Home'], ['Machine', 'Machines'], ['Terminal', 'Machines'], ['Shared', 'Rooms']]);
+const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Task', 'Tasks'], ['Plane', 'Settings'], ['Text', 'Settings'], ['Guide', 'Home'], ['Search', 'Home'], ['Router', 'Messages'], ['Machine', 'Machines'], ['Terminal', 'Machines'], ['Shared', 'Rooms']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const GUIDE = 'Set up your room';
 // Whether the Inbox shows what the room still needs, and so nothing else has to say it.
@@ -129,6 +129,8 @@ const isOver = (transfer) => transfer.failed || transfer.done >= transfer.total;
 const isOnline = () => state.connection === 'online';
 // One for all rooms and machines of the Human. Somebody who was only invited may have none.
 const hasPassword = () => Boolean(state.status && state.status.login && state.status.login.has_password);
+// The one agent of the Human that is in no room. Older versions say nothing about it.
+const routerNow = () => (state.status && state.status.router) || { state: 'off' };
 const isLocked = () => Boolean(state.status && state.status.pin_set && !state.unlocked);
 
 // Why nothing can be changed right now.

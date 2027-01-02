@@ -56,7 +56,8 @@ fn others() -> Vec<View> {
         | View::Guide
         | View::Search
         | View::Text
-        | View::Shared => false,
+        | View::Shared
+        | View::Router => false,
     };
     assert!(View::ALL.into_iter().all(is_listed));
     // The work and a machine are opened with whom they are about, and a task and a
@@ -67,6 +68,7 @@ fn others() -> Vec<View> {
         View::Guide,
         View::Search,
         View::Text,
+        View::Router,
     ]
 }
 

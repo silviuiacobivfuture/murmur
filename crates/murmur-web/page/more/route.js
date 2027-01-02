@@ -24,6 +24,11 @@ function whyNotRoute(edit, draft) {
 async function findPlace(edit) {
   const { draft } = unaddressed;
   if (whyNotRoute(edit, draft)) return;
+  // Whoever wants to see the address first, or to allow each message, gets the quick way.
+  if (!edit.isQuick && !draft.askEach && routerNow().state === 'here' && !(await asksFirst())) {
+    if (state.overlay === edit && !whyNotRoute(edit, draft)) sayToRouter(edit, draft);
+    return;
+  }
   Object.assign(edit, { failure: null, isLooking: true });
   draw();
   let found = null;
@@ -76,7 +81,7 @@ function routeView(edit) {
   const failure = edit.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(edit.failure));
   return edit.places ? placesView(edit, draft) : [
     overlayTitle('New message'),
-    note('murmur finds the room and the agent for it, and asks you if it is not sure.'),
+    note(routerNow().state === 'here' ? 'Your router finds the room and the agent for it, and asks you if it is not clear.' : 'murmur finds the room and the agent for it, and asks you if it is not sure.'),
     failure,
     ...writeView(edit, draft),
   ];

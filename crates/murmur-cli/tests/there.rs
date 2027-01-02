@@ -66,6 +66,7 @@ fn there(request: &Request) -> Reply {
             Request::Route(RouteAsk::Show) => done(Reply::Router {
                 always_ask: true,
                 tune: Default::default(),
+                router: murmur_proto::RouterInfo::default(),
             }),
             Request::Defaults(DefaultsAsk::Show) => done(Reply::Defaults {
                 password: true,

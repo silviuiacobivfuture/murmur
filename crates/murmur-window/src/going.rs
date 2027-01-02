@@ -107,6 +107,7 @@ impl App {
             | View::Guide
             | View::Text
             | View::Shared
+            | View::Router
             | View::Search => true,
             View::Messages => !self.is_split() && self.talk.selected.is_some(),
             _ => false,

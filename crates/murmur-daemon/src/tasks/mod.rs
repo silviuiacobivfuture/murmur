@@ -59,6 +59,7 @@ use murmur_proto::{
     Facts, Mark, Proposal, RoomSettings, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting,
 };
 
+pub(crate) use self::led::note as note_lead;
 pub(crate) use self::{
     around::asking,
     flow::flows,

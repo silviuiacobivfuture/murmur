@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Area, Failure, StartStep, Tune};
+use murmur_proto::{Failure, StartStep, Tune};
 use tokio::time::{Instant, sleep_until};
 
 use super::{
@@ -20,7 +20,7 @@ use crate::{
     drive, guard,
     house::{House, Room},
     hub::Hub,
-    human,
+    own, route, router,
 };
 
 /// Without a PIN, any program here could allow what the new one asks for.
@@ -36,8 +36,7 @@ pub(crate) fn check_open(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     if house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
-    human::require(hub, Area::Starts)?;
-    hub.with(|active| require_pin(&active.engine))
+    router::require_start(hub)
 }
 
 /// Whether to start it here. An order can come from any machine of the Human, so
@@ -87,7 +86,7 @@ pub(super) fn begin(
 
 /// Does what was ordered in the log, or what follows from something else.
 pub(super) fn begin_wanted(house: &Arc<House>, wanted: Wanted) {
-    let mut rooms = house.rooms().into_iter();
+    let mut rooms = house.rooms_and_group().into_iter();
     let Some(room) = rooms.find(|room| room.hub.key.id() == wanted.machine) else {
         return;
     };
@@ -166,9 +165,11 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
     };
 
     let texts = match &what {
+        What::Lead { .. } if own::is_group(hub) => router::write(hub, &starter.murmur)?,
         What::Lead { .. } | What::New(_) => prompt::write(hub)?,
         What::Again { claude_session, .. } => Prompt {
             file: None,
+            router: None,
             marks: hub.with(|active| {
                 Ok::<_, DaemonError>(known::marks_of(&active.engine, claude_session))
             })?,
@@ -177,6 +178,13 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
     };
     starts.with(id, |one| one.marks = texts.marks.clone());
     let tune = match &what {
+        What::Lead { .. } if texts.router.is_some() => {
+            let (_, tune) = route::settings(house)?;
+            tune.or(&Tune {
+                model: Some(router::MODEL.into()),
+                effort: None,
+            })
+        }
         What::Lead { tune, .. } => drive::with_defaults(hub, tune)?,
         What::New(agent) => drive::with_defaults(hub, &agent.tune())?,
         What::Again { claude_session, .. } => {
