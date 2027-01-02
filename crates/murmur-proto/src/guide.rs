@@ -1,20 +1,22 @@
-//! What is left to do until a room works. It is worked out from the real state, and not
-//! from what somebody pressed. The window, the page and the terminal show the same
-//! words, which are in `guide/words.rs`.
+//! The three steps to the first answer of an agent, and what can be added after them. It is
+//! worked out from the real state, and not from what somebody pressed. The window, the page
+//! and the terminal show the same words, which are in `guide/words.rs` and `guide/states.rs`.
 
+mod states;
 mod words;
 
-use murmur_core::{Address, Policy, PolicySource};
+use murmur_core::{Address, Label, Policy, PolicySource};
 use serde::{Deserialize, Serialize};
 
-use crate::{Lack, MachineInfo, Status};
+use crate::{Lack, MachineInfo, Status, room::is_false};
 
-pub use words::{ASK, AUTO, INSTALL, INSTALL_WINDOWS};
+pub use states::{SetupState, SetupWords};
+pub use words::{ADD_OPEN, ASK, AUTO, CREATE, INSTALL, INSTALL_WINDOWS, JOIN, LOG_IN, START};
 
 /// How the title reads everywhere.
 pub const GUIDE: &str = "Set up your room";
 
-/// The agents that a room needs: one that leads and one that works.
+/// The agents that can share work: one that leads and one that works.
 const ENOUGH: usize = 2;
 
 /// Settings keep its number, so new ones go to the end.
@@ -32,17 +34,19 @@ pub enum Step {
     Pin,
     Tasks,
     Colleague,
+    Net,
 }
 
 impl Step {
     /// In the order in which they are shown.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
+        Self::Net,
         Self::Room,
+        Self::Talk,
         Self::Machines,
         Self::Agents,
         Self::Roles,
         Self::Passing,
-        Self::Talk,
         Self::Keys,
         Self::Phone,
         Self::Pin,
@@ -50,22 +54,25 @@ impl Step {
         Self::Colleague,
     ];
 
-    /// A room does not work without these.
-    fn is_needed(self) -> bool {
-        matches!(self, Self::Room | Self::Agents | Self::Roles | Self::Talk)
-    }
+    /// The numbered ones, which nobody can leave out.
+    pub const FIRST: [Self; 3] = [Self::Net, Self::Room, Self::Talk];
+
+    /// What a person who works with several agents needs, and others do not.
+    const TEAM: [Self; 4] = [Self::Machines, Self::Agents, Self::Roles, Self::Passing];
 
     /// Those below the numbered ones.
     pub fn is_extra(self) -> bool {
-        matches!(
-            self,
-            Self::Keys | Self::Phone | Self::Pin | Self::Tasks | Self::Colleague
-        )
+        !Self::FIRST.contains(&self)
+    }
+
+    /// How it is called everywhere.
+    pub fn title(self) -> &'static str {
+        words::about(self).0
     }
 
     /// Whether the Human can leave it out.
     pub fn can_skip(self) -> bool {
-        !self.is_needed()
+        self.is_extra()
     }
 }
 
@@ -107,6 +114,21 @@ pub struct GuideFacts {
     pub hidden: bool,
     #[serde(deserialize_with = "crate::facts::readable")]
     pub skipped: Vec<Step>,
+    /// How this machine is on its net. `None` from an older version.
+    #[serde(
+        deserialize_with = "crate::facts::readable",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub net: Option<SetupState>,
+    /// What Tailscale calls the net.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub net_name: Option<String>,
+    /// Without a room: machines of the Human that were found, and can let this one in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub elsewhere: Vec<Label>,
+    /// Without a room: whether murmur looked for them already.
+    #[serde(skip_serializing_if = "is_false")]
+    pub looked: bool,
 }
 
 /// What a machine has for agents and for the Human.
@@ -158,7 +180,7 @@ pub struct GuideStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Guide {
     pub steps: Vec<GuideStep>,
-    /// All that a room needs is done.
+    /// The three steps are done.
     pub is_ready: bool,
     pub hidden: bool,
     /// For the Inbox, once the room works and something is left that was not skipped.
@@ -166,9 +188,9 @@ pub struct Guide {
 }
 
 impl Guide {
-    /// `None` without a room, and from a daemon that does not know of it.
+    /// `None` from a daemon that does not know of it. Without a room there are only the
+    /// three steps, since nothing can be added to none.
     pub fn of(status: &Status) -> Option<Self> {
-        status.room.as_ref()?;
         let facts = status.guide.as_ref()?;
         let done = |step| is_done(status, facts, step);
         let skipped = |step: Step| step.can_skip() && facts.skipped.contains(&step);
@@ -183,19 +205,19 @@ impl Guide {
             _ if now == Some(step) => GuideMark::Now,
             _ => GuideMark::Later,
         };
+        let has_room = status.room.is_some();
         let steps: Vec<_> = Step::ALL
             .into_iter()
+            .filter(|step| has_room || !step.is_extra())
             .map(|step| words::step(status, step, mark(step)))
             .collect();
-        let is_ready = Step::ALL
-            .into_iter()
-            .all(|step| !step.is_needed() || done(step));
-        let quiet = steps.iter().find(|step| step.mark == GuideMark::Now);
+        let is_ready = Step::FIRST.into_iter().all(done);
+        let quiet = Step::TEAM.into_iter().find(left);
         let quiet = quiet.filter(|_| is_ready && !facts.hidden);
         Some(Self {
             is_ready,
             hidden: facts.hidden,
-            quiet: quiet.map(|step| format!("Your room works. Not set up yet: {}.", step.title)),
+            quiet: quiet.map(|step| format!("Your room works. Not set up yet: {}.", step.title())),
             steps,
         })
     }
@@ -255,7 +277,9 @@ fn without_keys(status: &Status) -> impl Iterator<Item = &MachineInfo> {
 fn is_done(status: &Status, facts: &GuideFacts, step: Step) -> bool {
     let lacks = &status.settings.lacks;
     match step {
-        Step::Room => true,
+        // Once an agent answered, a net that is away is a problem and no step.
+        Step::Net => facts.talked || facts.net.is_none_or(SetupState::is_on_net),
+        Step::Room => status.room.is_some(),
         Step::Machines => own(status).count() > 1,
         // Agents of colleagues can be the others.
         Step::Agents => {
@@ -266,7 +290,7 @@ fn is_done(status: &Status, facts: &GuideFacts, step: Step) -> bool {
             status.lead.is_some() && !lacks.contains(&Lack::Lead) && !lacks.contains(&Lack::Worker)
         }
         Step::Passing => chosen(status).is_some(),
-        Step::Talk => facts.talked,
+        Step::Talk => facts.talked && status.room.is_some(),
         Step::Keys => {
             let mut tools = own(status).filter_map(|machine| machine.facts.as_ref()?.tools?.keys);
             tools.any(|set| set) && without_keys(status).next().is_none()
