@@ -9,8 +9,8 @@ use murmur_core::{EVERYBODY, NameCheck, NameProblem, Named, Recipient};
 use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
 
 use super::{
-    home, humans, nets, room_about, room_agents, room_people, room_state, room_tasks, storage,
-    who_leads,
+    home, humans, limits, nets, room_about, room_agents, room_people, room_state, room_tasks,
+    storage, who_leads,
 };
 use crate::{
     app::App,
@@ -24,7 +24,7 @@ use crate::{
 
 /// Those that are needed often come first and are open. The others say how things
 /// are while they are closed.
-fn parts(app: &App, status: &Status) -> [Part<'static>; 10] {
+fn parts(app: &App, status: &Status) -> [Part<'static>; 12] {
     let now = &status.settings;
     let purpose = match text::plain_line(&now.purpose.text, 80) {
         empty if empty.is_empty() => "Nothing written yet".into(),
@@ -65,6 +65,18 @@ fn parts(app: &App, status: &Status) -> [Part<'static>; 10] {
             icons::PLUGS,
             "Networks",
             Some(room_state::net_words(status)),
+        ),
+        part(
+            "limits",
+            icons::HAND_PALM,
+            "Limits",
+            Some(limits::in_short(status)),
+        ),
+        part(
+            "used",
+            icons::COINS,
+            "Usage",
+            Some("Tokens, the context and what it cost".into()),
         ),
         part(
             "storage",
@@ -120,6 +132,8 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         "about" => room_about::show(app, ui, status),
         "leads" => who_leads::show(app, ui, status),
         "nets" => kit::block(ui, |ui| nets::show(app, ui, status)),
+        "limits" => limits::show(app, ui, status),
+        "used" => limits::used::show(app, ui),
         "storage" => kit::block(ui, |ui| storage::show(app, ui)),
         _ => {
             name(app, ui, status);
@@ -146,7 +160,7 @@ fn menu(app: &mut App, ui: &mut Ui, room: &str) {
     let entries = [Entry {
         glyph: icons::FILE,
         name: "Save as a template",
-        about: "Its texts and roles, for another room.",
+        about: "Its texts, roles and settings, for another room.",
         blocked: app.model.blocked(),
     }];
     let label = format!("More for {room}");

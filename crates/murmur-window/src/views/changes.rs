@@ -1,6 +1,7 @@
 //! Changes that only the Human can allow: their words, as in `changes.js` of the page,
 //! and a card for each that waits. `overlays::change` shows what would happen.
 
+mod bounded;
 mod paced;
 pub mod run;
 mod typed;
@@ -30,7 +31,6 @@ pub struct Facts {
     pub means: Option<String>,
     /// What stays as it is.
     pub rest: Option<String>,
-    /// Messages then pass without the Human.
     pub is_trust: bool,
     /// What runs, in full.
     pub command: Option<String>,
@@ -231,6 +231,13 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                 "{machine} can then do in Plane all that the key allows. If you did not choose that, say no."
             ))
         }
+        Change::Timed { .. }
+        | Change::TimedOver { .. }
+        | Change::TimedSeen { .. }
+        | Change::FirstLevel { .. }
+        | Change::StartModel { .. }
+        | Change::Limit { .. }
+        | Change::GoOn { .. } => bounded::facts(app, room, change),
         Change::Typed {
             machine, command, ..
         } => typed::facts(machine, command),

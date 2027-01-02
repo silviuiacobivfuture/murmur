@@ -6,7 +6,7 @@ use eframe::egui::{Align, Layout, Ui};
 use murmur_core::Label;
 use murmur_proto::{
     ContextOf, Language, MAX_DONE, MAX_PURPOSE, Request, RoomAsk, RoomPatch, RoomSettings, Sender,
-    Status, Template, TemplateInfo,
+    Status, Template, TemplateInfo, Wishes,
 };
 
 use super::fields::{setting, written};
@@ -205,6 +205,10 @@ fn using(template: &Template, now: &RoomSettings) -> AskFirst {
     });
     AskFirst {
         effects: (!lost.is_empty()).then(|| ("This is replaced:".into(), lost)),
+        also: (template.wishes != Wishes::default()).then_some((
+            "Its settings:",
+            "Each one waits for your yes in the Inbox. Until then it does not count.",
+        )),
         rest: Some("agents, projects and messages."),
         is_danger: false,
         ..AskFirst::new(

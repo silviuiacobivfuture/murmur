@@ -2,7 +2,7 @@
 
 use eframe::egui::{Id, Key, Response, ScrollArea, Ui};
 use murmur_core::{Label, NameCheck, NameProblem, Named};
-use murmur_proto::{Failure, FoundRoom, Request, Secret, Status};
+use murmur_proto::{Failure, FoundRoom, Request, Secret, Status, Template};
 
 use super::{Next, Overlay, accept::Accept, address::through, room_first::First};
 use crate::{
@@ -33,6 +33,8 @@ pub struct RoomEdit {
     repeated: String,
     /// What protects a new room.
     first: First,
+    /// What a new room begins with.
+    template: Option<Template>,
     pub(super) address: String,
     /// `None` while murmur looks for them.
     pub(super) found: Option<Vec<FoundRoom>>,
@@ -89,6 +91,7 @@ impl RoomEdit {
             password: String::new(),
             repeated: String::new(),
             first: First::default(),
+            template: None,
             address: String::new(),
             found: None,
             silent: 0,
@@ -274,6 +277,7 @@ impl RoomEdit {
                 secret.clear();
             }
             self.first.forget();
+            app.managing.begins = self.template.clone().filter(|_| self.what == What::Create);
             self.waiting = app.act(ready.manage.into(), ready.request);
         }
         next
@@ -333,6 +337,7 @@ impl RoomEdit {
         }
         if self.what == What::Create {
             self.first.choose_pin(ui, defaults(app));
+            super::room_first::choose_template(app, ui, &mut self.template);
         }
         if self.what == What::Password {
             kit::note(ui, "It counts for all your machines and rooms.");

@@ -19,7 +19,7 @@ use crate::{
     app::{App, View},
     flow::Flows,
     setup::{Setup, Wish},
-    views::way::Lifted,
+    views::{limits::used::Known, way::Lifted},
 };
 
 /// The parts of the list, in their order.
@@ -90,6 +90,8 @@ pub(crate) enum Asked {
     Flows,
     /// How busy this machine is.
     Load,
+    /// What agents used.
+    Used,
 }
 
 /// What the page of one project shows.
@@ -114,6 +116,7 @@ pub struct Board {
     /// How busy the processor of this machine was, in tenths of a percent, and when that
     /// was asked.
     pub load: (u64, Option<u16>),
+    pub used: Known,
     /// The lists that show all, by the project and their name.
     pub whole: HashSet<(String, &'static str)>,
     pub lifted: Option<Lifted>,
@@ -292,6 +295,11 @@ impl App {
                     board.load.1 = paces.load;
                 }
             }
+            (Asked::Used, Ok(Reply::Used(used))) => {
+                (board.used.found, board.used.failure) = (Some(used), None);
+            }
+            (Asked::Used, Ok(_)) => {}
+            (Asked::Used, Err(failure)) => board.used.failure = Some(failure),
             (Asked::Flows, Ok(_)) => {}
             (Asked::Flows, Err(failure)) => board.flows.failure = Some(failure),
             (Asked::LeadNotes, Ok(Reply::LeadNotes { notes })) => {

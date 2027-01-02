@@ -16,6 +16,7 @@ use crate::{
     overlays::{Overlay, problem::Problem},
     text,
     theme::{self, Tone},
+    views::limits,
     views::{
         changes, dialogs, serving,
         signs::Sign,
@@ -220,6 +221,7 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             format!("{who} asks you for an agent")
         }
         Waiting::Knock { knock } => format!("{} on your net asks you", knock.name),
+        Waiting::Limit { .. } | Waiting::Rule { .. } => limits::title(app, room, entry),
         Waiting::NetAnswer { .. } => "Somebody on your net answered".into(),
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),

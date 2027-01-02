@@ -1,13 +1,15 @@
 //! The PIN of a new room: the default one of this machine, a new one or none.
 
 use eframe::egui::Ui;
-use murmur_proto::{FirstPin, Secret};
+use murmur_proto::{FirstPin, Secret, Template};
 
 use crate::{
-    kit::{self, Checked, Refused},
+    app::App,
+    kit::{self, Checked, Refused, Select},
     loaded::Defaults,
     manage::Kept,
-    theme,
+    text, theme,
+    views::fields::setting,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,6 +84,40 @@ impl First {
                     .show(ui, &mut self.pin_again);
             }
         }
+    }
+}
+
+/// One of the shown room. Without any there is nothing to choose.
+pub fn choose_template(app: &App, ui: &mut Ui, chosen: &mut Option<Template>) {
+    let all = app.loaded.templates();
+    if all.is_empty() {
+        return;
+    }
+    let none = (
+        "No template".to_owned(),
+        "The room begins empty.".to_owned(),
+    );
+    let options = all.iter().map(|one| {
+        let about = text::plain_line(&one.template.about, 200);
+        (one.template.name.to_string(), about)
+    });
+    let options: Vec<_> = std::iter::once(none).chain(options).collect();
+    let name = chosen.as_ref().map(|one| &one.name);
+    let now = name.and_then(|name| all.iter().position(|one| one.template.name == *name));
+    let word = name.map_or("No template".into(), ToString::to_string);
+    let about = "Its texts, roles and settings. Each setting waits for your yes.";
+    let picked = setting(ui, "Template", about, |ui| {
+        let select = Select {
+            id: "room edit template",
+            name: &format!("Template: {word}"),
+            word: &word,
+            blocked: None,
+        };
+        select.show(ui, &options, Some(now.map_or(0, |at| at + 1)))
+    });
+    if let Some(picked) = picked {
+        let one = picked.checked_sub(1).and_then(|at| all.get(at));
+        *chosen = one.map(|one| one.template.clone());
     }
 }
 

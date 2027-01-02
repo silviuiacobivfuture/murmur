@@ -4,7 +4,7 @@ mod net;
 mod sent;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, NetChange, PageAsk, Reply, UpdateAnswer};
+use murmur_proto::{DialogReply, EntryId, LimitAsk, NetChange, PageAsk, Reply, UpdateAnswer};
 
 use crate::{
     driving::Doing,
@@ -151,6 +151,12 @@ pub enum Action {
     Move(Moved),
     /// What is set or run in an agent.
     Driving(Box<Doing>),
+    /// A limit, or a rule that ends, and what is said afterwards.
+    Limiting {
+        ask: LimitAsk,
+        done: String,
+        failed: String,
+    },
     /// A room that two people control.
     Share(Sharing),
     /// To another person, or about them.
@@ -203,6 +209,7 @@ impl Action {
             Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
             Self::Task { .. } => "The task was not created".into(),
             Self::Level { key, .. } => format!("The checks of {key} are unchanged"),
+            Self::Limiting { failed, .. } => failed.clone(),
             Self::RefreshTasks => "murmur did not look in Plane".into(),
             Self::Plane(tied) => tied.failed(),
             Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
@@ -297,7 +304,7 @@ impl Action {
                 key: Some(key),
                 said,
             } => format!("{said} {key}"),
-            Self::Level { said, .. } => said.clone(),
+            Self::Level { said, .. } | Self::Limiting { done: said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
             Self::RefreshTasks => "Looking in Plane".into(),
             Self::Plane(tied) => tied.succeeded(),

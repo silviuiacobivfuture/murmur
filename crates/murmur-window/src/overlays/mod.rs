@@ -8,6 +8,7 @@ pub mod around;
 pub mod ask_first;
 mod back;
 pub mod backup;
+pub mod bounds;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
@@ -48,6 +49,7 @@ mod task_fields;
 pub mod task_plan;
 mod task_times;
 pub mod template_file;
+pub mod timed;
 pub mod tune;
 pub mod wish;
 
@@ -100,6 +102,10 @@ pub enum Overlay {
     AskFirst(Box<ask_first::AskFirst>),
     Afar(Box<afar::AfarEdit>),
     Limits(limits::LimitsEdit),
+    /// How much agents may do.
+    Bounds(Box<bounds::Bounds>),
+    /// A rule that ends by itself.
+    Timed(Box<timed::Timed>),
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
     Net(net::NetEdit),
@@ -349,6 +355,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Afar(sheet) => sheet.show(app, ui),
         Overlay::Tune(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
+        Overlay::Bounds(sheet) => sheet.show(app, ui),
+        Overlay::Timed(sheet) => sheet.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::OnPhone(sheet) => sheet.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),

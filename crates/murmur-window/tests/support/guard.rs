@@ -2,8 +2,8 @@
 
 use murmur_core::Policy;
 use murmur_proto::{
-    ChangeAsk, ControlAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk,
-    Secret, Sender, SoundAsk, SshAsk, StartAsk, TaskAsk, UpdateAsk,
+    ChangeAsk, ControlAsk, LimitAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk,
+    RouteAsk, Secret, Sender, SoundAsk, SshAsk, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// The murmur password. Without one nobody has to log in.
@@ -114,7 +114,10 @@ pub fn protected(request: &Request) -> bool {
             | Request::Sounds(
                 SoundAsk::Set { .. } | SoundAsk::Volume { .. } | SoundAsk::Test { .. }
             )
-            | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
+            | Request::Room(
+                RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. } | RoomAsk::BeginWith { .. }
+            )
+            | Request::Limits(LimitAsk::Set { .. } | LimitAsk::GoOn { .. } | LimitAsk::Seen { .. },)
             | Request::Update { .. }
             | Request::Plane(_)
             | Request::Control(ControlAsk::Permit { allowed: true, .. } | ControlAsk::Do { .. },)
