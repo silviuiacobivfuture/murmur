@@ -62,6 +62,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Meet(Meeting::Near(_)) => {
+                let Some(rest) = self.near_refused(failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Meet(meeting) => self.met(meeting, false, false),
             Action::Reword(to) => {
                 self.talk.sent(to, false);
@@ -204,6 +210,11 @@ impl App {
             Action::Send(to) => self.talk.sent(&to, true),
             Action::Meet(Meeting::Wish(wishing)) => {
                 if !self.wished(&wishing) {
+                    return;
+                }
+            }
+            Action::Meet(Meeting::Near(near)) => {
+                if !self.near_done(&near) {
                     return;
                 }
             }

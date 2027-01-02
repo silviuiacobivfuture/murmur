@@ -5,7 +5,7 @@ mod support;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{PeopleAsk, PersonState, Request};
+use murmur_proto::{AroundAsk, PeopleAsk, PersonState, Request};
 use support::{
     look::{SIZE, hides, shows},
     people, persons,
@@ -139,4 +139,47 @@ fn a_wish_is_shown_and_refused_with_a_reason() {
     let is_no =
         |ask: &PeopleAsk| matches!(ask, PeopleAsk::Refuse { why, .. } if why == "All are busy");
     assert!(asked.iter().any(is_no), "{asked:?}");
+}
+
+fn near(stage: &mut Stage) {
+    stage.view("Rooms");
+    stage.wait_for("People on your net");
+}
+
+#[test]
+fn nobody_is_shown_on_the_net_before_what_they_see_was_said() {
+    let mut stage = Stage::new(Some(people::shared()), SIZE);
+    near(&mut stage);
+    stage.wait_for("Nobody sees you. ");
+    stage.reach("People on my net can find me: it is off. Turn on");
+    shows(
+        &stage,
+        &["They see no agent, no machine name and no message."],
+    );
+    let shown = |ask: &PeopleAsk| {
+        matches!(
+            ask,
+            PeopleAsk::Around(AroundAsk::FindMe { .. } | AroundAsk::ShowRoom { .. })
+        )
+    };
+    assert!(!asked(&stage).iter().any(shown));
+}
+
+#[test]
+fn a_room_on_the_net_is_asked_for_with_a_reason() {
+    let mut state = people::shared();
+    state.persons.near.people.push(persons::near::person());
+    let mut stage = Stage::new(Some(state), SIZE);
+    near(&mut stage);
+    stage.reach("Look for people and rooms");
+    stage.wait_for("cleo@shop.example");
+    shows(
+        &stage,
+        &["Plans for the garden", "1 other computer shows nothing."],
+    );
+    stage.reach("Ask to join garden");
+    shows(&stage, &["Why do you want to join?"]);
+    let joins = |ask: &PeopleAsk| matches!(ask, PeopleAsk::Around(AroundAsk::AskJoin { .. }));
+    // Without a reason nothing is sent.
+    assert!(!asked(&stage).iter().any(joins));
 }

@@ -277,3 +277,20 @@ pub enum AroundReply {
         blocked: Vec<BlockedSource>,
     },
 }
+
+/// For who tells the Human about it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetTimes {
+    /// When somebody on the net last asked for something that still waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<u64>,
+    /// When somebody on the net last answered this Human.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<u64>,
+}
+
+impl NetTimes {
+    pub(crate) fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}

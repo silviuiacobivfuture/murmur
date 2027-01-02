@@ -1,6 +1,6 @@
 // Gives the page what it needs of shared rooms.
 
-shareScript.made = { ownerLine, peoplePart, sharedView, sharedRows, sharedCount, sharedWords, inboxPart, settleShares, answerShared, hasTyped, wishCard, askForAgent };
+shareScript.made = { ownerLine, peoplePart, sharedView, sharedRows, sharedCount, sharedWords, inboxPart, settleShares, answerShared, hasTyped, wishCard, askForAgent, netCard, aroundPart };
 settleShares();
 // Only the shown room tells when something changed.
 setInterval(() => {

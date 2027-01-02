@@ -81,7 +81,7 @@ mod work;
 pub use around::{
     AGENT_KNOCK_MILLIS, ALL_KNOCKS_A_DAY, AroundAsk, AroundReply, BlockedSource, KNOCK_MILLIS,
     KNOCKS_A_DAY, Knock, KnockInfo, KnockWant, MAX_ROOM_ABOUT, NetAnswer, NetAsked, NetPerson,
-    NetQuestion, NetRoom, NetState, OPEN_KNOCKS,
+    NetQuestion, NetRoom, NetState, NetTimes, OPEN_KNOCKS,
 };
 pub use asked::{Asked, READS};
 pub use asks::{

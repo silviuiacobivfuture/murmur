@@ -1,6 +1,7 @@
 //! Chats with other people of the room: what was said, as the daemon tells it, and what
 //! the Human writes. It is apart from the history, which agents can read too.
 
+pub mod around;
 pub mod wishes;
 
 use std::{
@@ -17,7 +18,10 @@ use murmur_proto::{
 };
 use serde::{Deserialize, Serialize};
 
-use self::wishes::{Wishes, Wishing};
+use self::{
+    around::{Near, Nearby},
+    wishes::{Wishes, Wishing},
+};
 use crate::{
     action::Action,
     app::{App, View},
@@ -39,6 +43,8 @@ pub enum Meeting {
     Block(Label, bool),
     /// About an agent that people ask each other for.
     Wish(Wishing),
+    /// About people on the net.
+    Near(Near),
 }
 
 impl Meeting {
@@ -47,6 +53,7 @@ impl Meeting {
             Self::Write(to) => format!("{to} did not get your message. Your text is kept"),
             Self::Block(who, _) => format!("Nothing changed for {who}"),
             Self::Wish(wishing) => wishing.failed(),
+            Self::Near(near) => near.failed(),
         }
     }
 
@@ -56,6 +63,7 @@ impl Meeting {
             Self::Block(who, true) => format!("You get nothing from {who} now"),
             Self::Block(who, false) => format!("You get what {who} writes again"),
             Self::Wish(wishing) => wishing.succeeded(),
+            Self::Near(near) => near.succeeded(),
         }
     }
 }
@@ -89,6 +97,8 @@ enum Read {
     Seen,
     /// Of a room.
     Wishes(String),
+    /// People on the net: who is there, or what was asked.
+    Near(String),
 }
 
 #[derive(Default)]
@@ -99,6 +109,7 @@ pub struct Persons {
     pub drafts: BTreeMap<Who, Draft>,
     reads: HashMap<u64, Read>,
     pub wishes: Wishes,
+    pub near: Nearby,
     /// The newest message that was told to be seen.
     seen: Option<(Who, u64)>,
     /// The field takes the keys in the next frame.
@@ -126,6 +137,7 @@ impl Persons {
     pub fn stale(&mut self) {
         self.said.values_mut().for_each(|said| said.is_stale = true);
         self.wishes.stale();
+        self.near.stale();
     }
 
     pub fn older(&mut self, who: &Who) {
@@ -294,6 +306,10 @@ impl App {
                 self.persons.wishes.came(room, result);
                 return None;
             }
+            Read::Near(room) => {
+                self.persons.near.came(room, result);
+                return None;
+            }
             Read::Seen => {
                 if result.is_err() {
                     self.persons.seen = None;
@@ -377,19 +393,4 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unsent_text_to_a_person_is_there_again_once() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("window.json");
-        let who: Who = ("abc".into(), "ann".parse().unwrap());
-        let mut persons = Persons::default();
-        let draft = persons.drafts.entry(who.clone()).or_default();
-        draft.text = "half a sent".into();
-        persons.keep(&path);
-        assert_eq!(Persons::take(&path).drafts[&who].text, "half a sent");
-        assert!(Persons::take(&path).drafts.is_empty());
-    }
-}
+mod tests;

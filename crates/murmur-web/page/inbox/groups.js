@@ -13,7 +13,7 @@ const SECTIONS = [
 
 function sectionOf({ what: { kind, item } }) {
   if (kind === 'dialog') return askOf(item).permission ? 'permission' : 'claude';
-  return { question: 'claude', approval: 'between', versions: 'murmur', leaderless: 'murmur', wish: 'people' }[kind] || 'change';
+  return { question: 'claude', approval: 'between', versions: 'murmur', leaderless: 'murmur', wish: 'people', knock: 'people', net_answer: 'people' }[kind] || 'change';
 }
 
 // On which machine it is, or null if it is about the whole room.

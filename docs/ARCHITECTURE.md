@@ -2064,6 +2064,34 @@ A wish for an agent, its answer and its end are `Event::Bond` too: `PersonBond::
   no reason.
 - **Block and remove.** Blocking a person ends all loans with them. Who left the room has none.
 
+### People on the same net
+
+`murmur-proto/src/around.rs` has the questions, `murmur-daemon/src/around/` both sides, and
+`murmur-engine/src/knock.rs` what an owner got. Two people who share no room have no log together.
+So the question goes over the connection that `murmur login` uses, before anybody is in a room
+(`JoinerMessage::Net`, `HostMessage::Net`).
+
+- **What is shown.** Nothing at first. The name is a setting of the machine (`around.json`), and the
+  room has one of its own (`PersonBond::RoomShown`). A machine that shows nothing answers as one that
+  does not know the question.
+- **Who asks.** The name in a request is what somebody typed. So the card also shows the source: the
+  account that the net names for the address, or the address. Limits and blocks count by source.
+- **A request.** `Knocked` is a bond to the own person, so only the own machines have it, on all of
+  them. It holds the key of the machine that asked. The first yes counts, and a no wins over it.
+- **The yes to join.** The machine that was asked makes one invitation, once, and gives it only to the
+  key that asked. It is bound to the name that was on the card, and ends after 1 day. The asker asks
+  again every 20 seconds while a request waits, and then enters the room only when the person says so.
+- **The wish for an agent.** It carries an invitation to the room of the asker. On a yes, the machine
+  of the owner enters that room, and the wish of the section above is written there. The agent and the
+  access are chosen there, so a yes alone gives nothing.
+- **What is refused.** An invitation that would make a machine one of the other person's (`is_own`) is
+  refused on both sides. An answer counts only for a request in `around.json`, from the machine that
+  was asked. A name that is in the room already is refused, so nobody can look like somebody else.
+- **Limits.** 3 open requests and 10 a day for one source, 30 a day for a room. A request to join ends
+  after 7 days, and one for an agent after 1 day. Who is blocked hears the same as at the limit.
+- **Agents.** `AroundAsk` is for people only (`rules.rs`). The yes needs the password each time, and so
+  does the wish for an agent, since both give out an invitation.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or

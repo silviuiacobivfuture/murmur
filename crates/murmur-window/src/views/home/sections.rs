@@ -51,7 +51,9 @@ impl Section {
                 Waiting::Versions { .. } | Waiting::Update { .. } | Waiting::Leaderless { .. } => {
                     Self::Murmur
                 }
-                Waiting::Wish { .. } => Self::People,
+                Waiting::Wish { .. } | Waiting::Knock { .. } | Waiting::NetAnswer { .. } => {
+                    Self::People
+                }
                 _ => Self::Change,
             },
         }

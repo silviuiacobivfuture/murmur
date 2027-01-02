@@ -5,9 +5,9 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PeopleAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk,
-    SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    AroundAsk, ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS,
+    LoginAsk, PeopleAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk,
+    SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -155,10 +155,20 @@ pub(crate) async fn handle(
         checked.await?;
     }
     if matches!(request, Request::Share(ShareAsk::Give { .. })) {
-        return owners.with_password::<Given<ShareAsk>>(daemon, body).await;
+        return owners
+            .with_password::<Given<ShareAsk>>(daemon, body, AFAR)
+            .await;
     }
-    if matches!(request, Request::People(PeopleAsk::Lend { .. })) {
-        return owners.with_password::<Given<PeopleAsk>>(daemon, body).await;
+    if matches!(
+        request,
+        Request::People(
+            PeopleAsk::Lend { .. }
+                | PeopleAsk::Around(AroundAsk::Yes { .. } | AroundAsk::AskAgent { .. })
+        )
+    ) {
+        return owners
+            .with_password::<Given<PeopleAsk>>(daemon, body, AFAR)
+            .await;
     }
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
@@ -179,6 +189,7 @@ pub(crate) async fn handle(
         | Request::Start(_)
         | Request::Ssh(_)
         | Request::Subagents(_)
+        | Request::People(PeopleAsk::Around(_))
         | Request::Share(ShareAsk::Guest { .. }) => {
             owners.ask_within(daemon, &request, AFAR).await?
         }

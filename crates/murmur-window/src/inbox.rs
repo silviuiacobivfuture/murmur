@@ -78,6 +78,8 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
         Waiting::Change { change } => Some(change.id),
         Waiting::Context { proposal } => Some(proposal.id),
         Waiting::Wish { wish } => Some(wish.id),
+        Waiting::Knock { knock } => Some(knock.id),
+        Waiting::NetAnswer { asked } => Some(made_up(&asked.id)),
         // Not an entry, but it tells the tasks of a room apart.
         Waiting::Task { task, .. } => Some(made_up(&task.key)),
         Waiting::Versions { .. } => Some(made_up("versions")),

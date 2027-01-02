@@ -9,11 +9,16 @@ use murmur_proto::{
     WishInfo, WishState,
 };
 
+// Said in full, since tests of the window take this file by its path.
+#[path = "near.rs"]
+pub mod near;
+
 #[derive(Default)]
 pub struct Talks {
     /// With each person, newest first.
     pub lines: BTreeMap<Label, Vec<PersonLine>>,
     pub wishes: Vec<WishInfo>,
+    pub near: near::Near,
 }
 
 /// Somebody asks the Human for an agent.
@@ -123,6 +128,9 @@ pub fn is_now(talks: &mut Talks, who: &str, state: PersonState) {
 pub fn answer(talks: &mut Talks, status: &mut Status, ask: &PeopleAsk) -> Reply {
     if let Some(reply) = answer_wish(talks, ask) {
         return reply;
+    }
+    if let PeopleAsk::Around(ask) = ask {
+        return near::answer(&mut talks.near, ask);
     }
     let (PeopleAsk::Talk { with: name, .. }
     | PeopleAsk::Write { to: name, .. }

@@ -27,7 +27,7 @@ use crate::{
 };
 
 const HOUR: u64 = 3_600_000;
-const TIMES: [(Option<u64>, &str); 4] = [
+pub(super) const TIMES: [(Option<u64>, &str); 4] = [
     (Some(HOUR), "1 hour"),
     (Some(8 * HOUR), "8 hours"),
     (Some(7 * 24 * HOUR), "7 days"),

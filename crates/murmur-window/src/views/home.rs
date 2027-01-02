@@ -14,8 +14,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, map, overview, places, questions, shared,
-    takeovers, task_card, tasks, texts, updates, wishes,
+    approvals, around, changes, dialogs, guide, home_rows, lead, map, overview, places, questions,
+    shared, takeovers, task_card, tasks, texts, updates, wishes,
 };
 use crate::{
     app::{App, View},
@@ -275,6 +275,8 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
         Waiting::Context { proposal } => texts::card(app, ui, entry, proposal),
         Waiting::Wish { wish } => wishes::card(app, ui, room, wish),
+        Waiting::Knock { knock } => around::knock(app, ui, room, knock),
+        Waiting::NetAnswer { asked } => around::answered(app, ui, asked),
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
         Waiting::Role { request } => takeovers::show(app, ui, request.id),
         Waiting::Answer { .. } | Waiting::Update { .. } => {}

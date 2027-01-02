@@ -229,6 +229,8 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             let who = crate::share::words::person(wish.person.as_ref());
             format!("{who} asks you for an agent")
         }
+        Waiting::Knock { knock } => format!("{} on your net asks you", knock.name),
+        Waiting::NetAnswer { .. } => "Somebody on your net answered".into(),
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Role { request } => takeovers::title(request, &entry.room_name),

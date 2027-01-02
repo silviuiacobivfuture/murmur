@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
     Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
-    LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
+    LocalReply, LoginInfo, LoginReply, MachineReply, NetTimes, Nets, NewsKind, Outcome, Pass, Past,
     PasteInfo, Pasted, PeopleReply, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels,
     Ran, Reach, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed,
     Secret, ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows,
@@ -290,6 +290,8 @@ pub struct Status {
     /// About the password and the machines of the Human. `None` from an older version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login: Option<LoginInfo>,
+    #[serde(default, skip_serializing_if = "NetTimes::is_empty")]
+    pub near: NetTimes,
 }
 
 fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {

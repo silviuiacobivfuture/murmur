@@ -14,7 +14,14 @@ type Times = [u64; 3];
 /// By room, and there by person: when the newest of each came. What is there at the first
 /// look is no news.
 #[derive(Default)]
-pub(super) struct Told(HashMap<String, HashMap<Option<Label>, Times>>);
+pub(super) struct Told(HashMap<String, Known>);
+
+#[derive(Default)]
+struct Known {
+    people: HashMap<Option<Label>, Times>,
+    /// When somebody on the net asked, and answered.
+    net: [u64; 2],
+}
 
 struct News {
     kind: NewsKind,
@@ -30,7 +37,7 @@ impl Told {
         for human in &status.humans {
             let Some(chat) = &human.chat else { continue };
             // What was told stays, or reading it here and there would tell it again.
-            let before = held.and_then(|held| held.get(&human.name)).copied();
+            let before = held.and_then(|held| held.people.get(&human.name)).copied();
             let before = before.unwrap_or_default();
             let found = [chat.wrote_at, chat.asked_at, chat.answered_at];
             let mut times = before;
@@ -65,7 +72,29 @@ impl Told {
                 }
             }
         }
-        self.0.insert(room.to_owned(), now);
+        let before = held.map(|held| held.net);
+        let mut net = before.unwrap_or_default();
+        for (time, found) in net
+            .iter_mut()
+            .zip([status.near.asked, status.near.answered])
+        {
+            *time = (*time).max(found.unwrap_or(0));
+        }
+        let all = [
+            (NewsKind::RoomWish, "Somebody on your net asks you"),
+            (NewsKind::RoomAnswer, "Somebody on your net answered"),
+        ];
+        for (index, (kind, title)) in all.into_iter().enumerate() {
+            if before.is_some_and(|before| net[index] > before[index]) {
+                // A name that nobody checked is no title of a pop-up.
+                news.push(News {
+                    kind,
+                    title: title.into(),
+                    body: "See it in murmur, in the Inbox.".into(),
+                });
+            }
+        }
+        self.0.insert(room.to_owned(), Known { people: now, net });
         news
     }
 }
@@ -162,5 +191,32 @@ mod tests {
             }]
         ));
         assert!(told.note("shop", &chat(None, Some(6))).is_empty());
+    }
+
+    #[test]
+    fn what_comes_over_the_net_is_told_once_and_without_a_name() {
+        let mut told = Told::default();
+        let mut status = Status::default();
+        assert!(told.note("shop", &status).is_empty());
+        status.near.asked = Some(5);
+        let news = told.note("shop", &status);
+        assert!(matches!(
+            news[..],
+            [News {
+                kind: NewsKind::RoomWish,
+                ..
+            }]
+        ));
+        assert_eq!(news[0].title, "Somebody on your net asks you");
+        assert!(told.note("shop", &status).is_empty());
+        status.near.answered = Some(6);
+        let news = told.note("shop", &status);
+        assert!(matches!(
+            news[..],
+            [News {
+                kind: NewsKind::RoomAnswer,
+                ..
+            }]
+        ));
     }
 }

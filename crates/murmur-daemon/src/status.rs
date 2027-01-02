@@ -8,7 +8,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, clipboard, control, guard, guide,
+    DaemonError, around, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
     human, invite, main_role, nets, news, own, phones, plane, reach,
@@ -138,6 +138,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             })
             .collect();
         status.invitations = invite::list(active);
+        status.near = around::times(house, active);
         status.lead = engine.lead();
         status.versions = versions::table(hub, engine);
         status.update = news::notice(hub, engine);

@@ -1026,6 +1026,33 @@ murmur person agent 3f9a2c-5 "Please look at plan.md"
 murmur person end 3f9a2c-5
 ```
 
+### Join the room of a colleague on my net
+
+My colleague shows their room on our net. I find it and ask to join:
+
+```
+murmur around
+murmur around ask-join garden --why "I do the tests" --as ann
+```
+
+They read my reason in the Inbox and say yes. Then I enter the room, without a code:
+
+```
+murmur around requests
+murmur around enter 3f9a2c
+```
+
+### Let people on my net ask me
+
+I choose what others see. Each request comes to my Inbox, and I decide:
+
+```
+murmur around find-me on --as ann
+murmur around show-room on --room client-work
+murmur around accept 3f9a2c
+murmur around refuse 7b21d0 --block
+```
+
 ### Remove a person
 
 I want to end the work with somebody, so that they get nothing new.

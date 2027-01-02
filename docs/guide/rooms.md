@@ -400,6 +400,85 @@ You get no message from Ann any more. murmur does not tell Ann. For Ann, a new m
 "Not there yet". Ann stays in the room, and your agents and Ann's agents work as before. To remove
 Ann from the room, use `murmur humans remove`. After `unblock`, you get what Ann wrote in between.
 
+## Find people and rooms on your net
+
+People on the same Tailscale or Headscale net can find each other, even if they share no room.
+Nobody can see you until you turn it on. Without such a net, this does not work.
+
+```
+murmur around
+murmur around find-me on --as ann
+murmur around show-room on --room client-work
+```
+
+- `murmur around` shows who is there, and which rooms you can ask for. `murmur around list` is the
+  same.
+- `find-me on` shows the name that you choose, and nothing else. Others can then ask you for an
+  agent. It counts for this machine. `find-me off` hides the name.
+- `show-room on` shows the name of a room, its description and its owner. Only the owner can do
+  this, for each room. Others can then ask to join. `show-room off` hides the room.
+
+A computer that shows nothing looks the same as a computer without murmur.
+
+In the window and on the page, open "Rooms". The part "People on your net" has all of this.
+
+### Ask to join a room
+
+```
+murmur around ask-join garden --why "I do the tests" --as ann
+murmur around requests
+```
+
+- `--why` is required, because the owner decides by it.
+- `--as` is your name in that room. The owner sees it, and you get no other name there.
+- `--owner` says whose room you mean, if two rooms have the same name.
+
+The owner has 7 days to answer. If their computer is offline, your request waits and arrives later.
+After a yes, enter the room. You type no code:
+
+```
+murmur around enter 3f9a2c --machine desk
+```
+
+You have 1 day to enter it. `murmur around take-back 3f9a2c` takes a request back, or puts an answer
+away.
+
+### Ask somebody on your net for an agent
+
+```
+murmur around ask-agent bo --why "Check my plan" --for 2h
+```
+
+The person gets an invitation to your room, so this needs your murmur password. They have 1 day to
+answer. If they say yes, their machine enters your room, and your request is in their Inbox there.
+Then they choose the agent and what you can do with it, as in
+[Ask a person for an agent](#ask-a-person-for-an-agent).
+
+### Answer a request from your net
+
+Each request is in your Inbox, with the reason. murmur did not check the name. So it also shows who
+the net says it is: an account, or an address. Compare the two before you say yes.
+
+```
+murmur around accept 3f9a2c
+murmur around refuse 3f9a2c --why "We are full" --block
+```
+
+- A yes needs your murmur password. It lets in one machine, one time, under the name that you saw.
+  The person gets no access to your agents by it.
+- A no can have a reason, which the person reads.
+- `--block` takes no more requests from that account, under any name and for any of your rooms. The
+  person is not told.
+
+`murmur around blocked` shows whom you blocked, and `murmur around unblock ann@shop.example` takes
+their requests again.
+
+One account can have 3 open requests, and can ask 10 times in a day. A room takes 30 requests in a
+day. After that, others hear that you take no more requests now.
+
+Agents cannot look around, ask, answer or read these requests. Sounds and notifications have two
+types for this: `room_wish` and `room_answer`.
+
 ## The people in a room
 
 `murmur humans`, or `murmur humans list`, shows who is in the room, and with which machines.

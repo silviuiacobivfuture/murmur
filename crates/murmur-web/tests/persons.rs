@@ -5,7 +5,7 @@
 mod common;
 
 use common::{people, persons, setup};
-use murmur_proto::{PeopleAsk, Request};
+use murmur_proto::{AroundAsk, PeopleAsk, Request};
 use serde_json::{Value, json};
 
 #[tokio::test]
@@ -82,4 +82,32 @@ async fn an_agent_is_lent_only_with_what_was_typed_for_it() {
         .iter()
         .position(|one| matches!(one, Request::People(PeopleAsk::Lend { .. })));
     assert!(typed.unwrap() < lent.unwrap(), "{asked:?}");
+}
+
+#[tokio::test]
+async fn a_yes_to_somebody_on_the_net_needs_what_was_typed_for_it() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let knock = {
+        let world = &mut *setup.daemon.world.lock().unwrap();
+        persons::near::knock(&mut world.persons.near, "cleo", None).id
+    };
+    let yes = json!({
+        "ask": "around", "around": "yes", "knock": knock, "password": common::nets::PASSWORD,
+    });
+    let answer = setup
+        .post("/api/asks/people", &cookie, &yes.to_string())
+        .await;
+    assert_eq!(answer.status, 204, "{}", answer.text());
+    let asked = setup.daemon.asked();
+    let typed = asked
+        .iter()
+        .position(|one| matches!(one, Request::Login(_)));
+    let agreed = asked.iter().position(|one| {
+        matches!(
+            one,
+            Request::People(PeopleAsk::Around(AroundAsk::Yes { .. }))
+        )
+    });
+    assert!(typed.unwrap() < agreed.unwrap(), "{asked:?}");
 }

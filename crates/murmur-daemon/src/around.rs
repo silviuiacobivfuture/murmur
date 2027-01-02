@@ -20,7 +20,7 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError, KnockState};
 use murmur_proto::{
     Activity, AroundAsk, AroundReply, BlockedSource, EntryId, Invitation, KnockWant, NetAsked,
-    PeopleReply, Reply, Secret, Waiting,
+    NetTimes, PeopleReply, Reply, Secret, Waiting,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
@@ -33,7 +33,7 @@ use crate::{
     clients::By,
     entering,
     house::{House, Room},
-    hub::{Hub, lock, now},
+    hub::{Active, Hub, lock, now},
     invite,
     profile::{AROUND, Profile},
     requests::After,
@@ -113,6 +113,16 @@ pub(crate) fn answers(house: &House, room: &[u8; 16]) -> Vec<(u64, Waiting)> {
     answered
         .map(|asked| (asked.since, Waiting::NetAnswer { asked }))
         .collect()
+}
+
+/// When somebody last asked, and when somebody last answered, for who tells the Human.
+pub(crate) fn times(house: &House, active: &Active) -> NetTimes {
+    let knocks = active.engine.knocks_waiting(now()).into_iter();
+    let answers = answers(house, &active.enrolment.room).into_iter();
+    NetTimes {
+        asked: knocks.map(|knock| knock.at).max(),
+        answered: answers.map(|(since, _)| since).max(),
+    }
 }
 
 /// The first room that this machine is in.

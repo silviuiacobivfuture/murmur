@@ -31,8 +31,8 @@ function forgetInbox() {
 }
 
 const keyOf = ({ room, what }) => {
-  const it = what.item || what.request || what.change || what.wish;
-  return it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
+  const it = what.item || what.request || what.change || what.wish || what.knock;
+  return what.asked ? what.asked.id : it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
 };
 
 async function loadInbox() {
@@ -119,7 +119,7 @@ function ownItems() {
 const isKnown = ({ what: { kind, item } }) => ({
   approval: () => messageOf(item), question: () => item.event.question, answer: () => item.event.answer,
   dialog: () => item.event.dialog, role: () => true, change: () => true, leaderless: () => true,
-  task: () => true, versions: () => true, update: () => true, context: () => true, wish: () => true,
+  task: () => true, versions: () => true, update: () => true, context: () => true, wish: () => true, knock: () => true, net_answer: () => true,
 }[kind] || (() => false))();
 
 // With a single room the status names none, so the page does not know its ID.
