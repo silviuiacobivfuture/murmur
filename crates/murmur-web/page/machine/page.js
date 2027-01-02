@@ -38,7 +38,7 @@ function machinePage() {
       // First while something waits, and else among the last ones.
       movedInShort(machine) && ['moved', 'WARNING', 'After the update', () => movedPart(machine)],
       ['load', 'LIGHTNING', 'Load', () => loadPart(machine, known, warned)],
-      ['disk', 'STACK', 'Disk', () => gated(machine, () => diskPart(machine))],
+      ['disk', 'STACK', 'Disk', () => gated(machine, () => lateView(diskScript, 'diskPart', machine))],
       ['agents', 'ROBOT', 'Agents and programs', () => agentsOn(machine, known)],
       ['terminal', 'KEYBOARD', 'Terminal', () => gated(machine, () => terminalPart(machine))],
       ['about', 'DESKTOP', 'What it is', () => specsPart(machine, known)],
@@ -208,4 +208,4 @@ function settingsPart(machine, known) {
 Object.assign(CARD_TEXTS, { 'gauge-limits': [({ machine }) => `The warnings of ${machine} are unchanged`, ({ machine }) => `The warnings of ${machine} are changed`] });
 
 // What the page needs of these screens.
-machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, toldPart, tendMachines, restartAgent, dismissAgent, ownPart };
+machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, toldPart, tendMachines, restartAgent, dismissAgent, ownPart, askMachine, gaugesOf, gauges, fullShare, sumOf, ASKING, sampleLive, percent };

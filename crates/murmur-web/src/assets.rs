@@ -9,8 +9,8 @@ use hyper::{
 };
 
 use crate::{
-    agents, backup, chat, context, drive, extra, flow, herdr, inbox, inside, log, machines, map,
-    more, nets, own, parts, persons, plane,
+    agents, backup, chat, context, disk, drive, extra, flow, herdr, inbox, inside, log, machines,
+    map, more, nets, own, parts, persons, plane,
     respond::{Response, bytes, cached},
     seek, settings, share, sheets,
     short::{short_style, without_comments},
@@ -137,6 +137,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &inside::SERVED,
         &machines::SERVED,
         &machines::SERVED_TERMINAL,
+        &disk::SERVED,
         &machines::SERVED_STYLE,
         &extra::SERVED,
         &agents::SERVED,
@@ -205,7 +206,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 49] = [
+static LASTING: [(&str, Part); 50] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -251,6 +252,7 @@ static LASTING: [(&str, Part); 49] = [
     ("/machines.js", text!(machines::SERVED)),
     ("/machines.css", text!(machines::SERVED_STYLE)),
     ("/terminal.js", text!(machines::SERVED_TERMINAL)),
+    ("/disk.js", text!(disk::SERVED)),
     ("/page.css", text!(SERVED_STYLE)),
     ("/sans.woff", Part::new(|| Lasting::packed(FONT))),
     (
@@ -301,6 +303,7 @@ fn whole(path: &str) -> Option<Response> {
         "/machines.js" => script(&machines::SERVED),
         "/machines.css" => style(&machines::SERVED_STYLE),
         "/terminal.js" => script(&machines::SERVED_TERMINAL),
+        "/disk.js" => script(&disk::SERVED),
         "/tasks.js" => script(&extra::SERVED),
         "/flow.js" => script(&flow::SERVED),
         "/flow.css" => style(&flow::SERVED_STYLE),

@@ -261,6 +261,7 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
         assert!(start.contains(part), "{part}");
     }
     assert!(!start.contains("As a reviewer") && !start.contains("You lead"));
+    assert!(start.contains(" UTC. SHOP-1, last news "), "the time");
 
     let prompt = || {
         hook(
@@ -269,6 +270,12 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
             json!({"prompt": "go on"}),
         )
     };
+    assert_eq!(prompt().await, Output::default(), "nothing is new");
+
+    // The time alone is no news, but that a task is late now is. It is said once.
+    fake.state().work.tasks[0].place.time.due = Some(1);
+    let late = said(&prompt().await);
+    assert!(late.contains("LATE since"), "{late}");
     assert_eq!(prompt().await, Output::default(), "nothing is new");
 
     // Another name, the lead, a new role and no task any more, all with a message.

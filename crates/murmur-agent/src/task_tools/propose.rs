@@ -120,7 +120,12 @@ impl Caller<'_> {
                 "name in `task` with which one it is joined".into(),
             ));
         }
-        if let Err(Fault::Never(refused)) = check_note("text", &note, None, false) {
+        // Only a refusal needs a text.
+        let checked = match note.is_empty() {
+            true => Ok(()),
+            false => check_note("text", &note, None, false),
+        };
+        if let Err(Fault::Never(refused)) = checked {
             let language = Some(me.status.settings.language);
             return Err(AgentError::Form { refused, language });
         }

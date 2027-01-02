@@ -72,6 +72,7 @@ const sheets = laterScript('/sheets.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js', '/flow.css');
 const machinesScript = laterScript('/machines.js', '/machines.css');
+const diskScript = laterScript('/disk.js');
 const terminalScript = laterScript('/terminal.js', '/machines.css');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');

@@ -325,8 +325,8 @@ fn an_agent_at_its_limit_is_not_reminded() {
             }),
             ..LimitFacts::default()
         };
-        let mut machines = status.machines.iter_mut();
-        let machine = machines.find(|one| one.name == me.machine).unwrap();
+        let machine = &mut status.machines[0];
+        machine.name = me.machine.clone();
         let all = &mut machine.facts.get_or_insert_default().limits;
         all.insert(me.agent.clone(), facts);
         let reminder = crate::task_hook::reminder(&status, &me);

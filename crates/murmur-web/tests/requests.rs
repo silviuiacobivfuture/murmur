@@ -148,7 +148,7 @@ async fn agents_can_be_steered_from_the_page() {
             ..
         }
     ));
-    assert_eq!(asked[10], Request::Clip(murmur_proto::ClipAsk::Clear));
+    assert_eq!(asked[9], Request::Clip(murmur_proto::ClipAsk::Clear));
 }
 
 #[tokio::test]
