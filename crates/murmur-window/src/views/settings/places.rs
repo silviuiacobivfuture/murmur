@@ -151,7 +151,7 @@ const PLACES: [(&str, &str, &str); 49] = [
     ("plane", "Tasks and Plane", "checks gates asdlc"),
     ("plane", "Plane", "connect project address key account"),
     ("hotkeys", "Hotkeys", "keyboard shortcuts copy paste keys"),
-    ("hotkeys", "Second set of keys", "Moonlight stream hotkeys"),
+    ("hotkeys", "Keys in a stream", "Moonlight hotkeys"),
     (
         "sending",
         "Faster sending",
