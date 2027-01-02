@@ -327,6 +327,7 @@ Asked on 2026-12-26.
 | 291 | After an update, each machine has all of the new version: keys, services, the plugin, settings and rooms are changed by murmur itself, and each machine says what was done and what waits for the Human | Agreed | Asked for on 2027-01-02. What the Human chose stays. Machines that are off do it when they come back. For 0.9 |
 | 292 | A checkbox in the settings says if new agents show a terminal window or run in the background. One agent can still differ | Agreed | Asked for on 2027-01-02. The choice was only in "New agent" until now. For 0.9 |
 | 293 | A plus next to each room starts a new agent in it: machine, folder, name, role, model, window or background | Agreed | Asked for on 2027-01-02. The form exists. It is opened from "Agents", a machine or an empty list, and only for the room that is open. For 0.9 |
+| 294 | "Synced Files": the Human picks a file or a whole folder, and for each one the machines that have it too. murmur keeps them the same, sends only what changed, and remembers the structure, names, times and permissions | Agreed | Asked for on 2027-01-02. A change on two machines at once keeps both versions. A deleted file can be brought back. After 0.9 |
 
 ## Waiting for a look on real machines
 
