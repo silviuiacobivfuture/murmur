@@ -127,6 +127,17 @@ fn of_waiting(what: &Waiting, foreign: &[String], since: u64) -> Option<Open> {
                 since,
             )
         }
+        Waiting::Limit { notice } => {
+            let (agent, at) = (notice.agent.to_string(), &notice.reached);
+            let parts = [b"limit", agent.as_bytes(), at.limit.word().as_bytes()];
+            let key = key(&[&parts.concat(), &at.since.to_le_bytes()]);
+            Open::new(NewsKind::Limit, key, since)
+        }
+        Waiting::Rule { notice } => {
+            let (id, ended) = (&notice.rule.id, [u8::from(notice.ended.is_some())]);
+            let key = key(&[b"rule", &id.author.0, &id.sequence.to_le_bytes(), &ended]);
+            Open::new(NewsKind::Limit, key, since)
+        }
         Waiting::Wish { wish } => Open::entry(NewsKind::AgentWish, &wish.id, since),
         Waiting::Knock { knock } => Open::entry(NewsKind::RoomWish, &knock.id, since),
         Waiting::NetAnswer { asked } => {

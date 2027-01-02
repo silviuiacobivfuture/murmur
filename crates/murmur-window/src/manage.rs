@@ -6,7 +6,7 @@ mod acts;
 use std::collections::{HashMap, VecDeque};
 
 use murmur_core::{Address, Label, Recipient, Verdict};
-use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply, Request};
+use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply, Request, Template};
 
 use crate::{
     action::{Action, PinChange},
@@ -213,6 +213,8 @@ pub struct Managing {
     left: Option<String>,
     /// A room was just created, so its agents are to be chosen.
     pub(crate) is_new: bool,
+    /// What the room that is being created begins with.
+    pub(crate) begins: Option<Template>,
     /// Claudes that join next, by name.
     pub(crate) adding: VecDeque<(String, Request)>,
     pub undo: Option<(Undo, Taken)>,

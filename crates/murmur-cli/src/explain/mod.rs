@@ -10,6 +10,7 @@ mod control;
 mod drive;
 mod humans;
 mod keys;
+mod limits;
 mod local;
 mod login;
 mod machines;
@@ -74,6 +75,7 @@ pub fn all() -> Vec<Explanation> {
         drive::ENTRIES,
         humans::ENTRIES,
         keys::ENTRIES,
+        limits::ENTRIES,
         local::ENTRIES,
         login::ENTRIES,
         machines::ENTRIES,

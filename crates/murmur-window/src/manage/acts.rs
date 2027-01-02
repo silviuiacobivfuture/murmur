@@ -262,6 +262,12 @@ impl App {
                 if let Reply::Status(status) = &reply {
                     self.entered = people::shown(status).map(|shown| shown.id.clone());
                 }
+                let begins = self.managing.begins.take();
+                if let Some((template, room)) = begins.zip(self.entered.clone()) {
+                    let action = Manage::UseTemplate(template.name.clone());
+                    let ask = RoomAsk::BeginWith { template };
+                    self.act_in(&room, action.into(), Request::Room(ask));
+                }
             }
             (Manage::Password, _) => self.close_room_edit(),
             (Manage::Leave(name), reply) => {

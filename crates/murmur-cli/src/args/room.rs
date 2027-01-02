@@ -158,6 +158,10 @@ pub enum Room {
     /// Create one more room on this machine
     New {
         name: String,
+        /// Begin with the texts, roles and settings of this template, see
+        /// `murmur room template`
+        #[arg(long, value_name = "TEMPLATE", conflicts_with = "on_machine")]
+        template: Option<String>,
         #[command(flatten)]
         entry: Entry,
         #[command(flatten)]

@@ -70,6 +70,7 @@ impl Sign {
                 _ => Self::Claude,
             },
             Waiting::Change { change } => Self::of_change(change.change.as_ref()),
+            Waiting::Limit { .. } | Waiting::Rule { .. } => Self::Change,
             Waiting::Task { task, wish } => Self::of_task(task, *wish),
             Waiting::Leaderless { .. } => Self::Lead,
             // Nothing asks for a role of a machine any more.

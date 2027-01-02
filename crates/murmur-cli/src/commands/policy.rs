@@ -1,5 +1,10 @@
 //! `murmur policy`: for agents and machines anywhere in the room.
 
+use jiff::{
+    Timestamp,
+    civil::{DateTime, Time},
+    tz::TimeZone,
+};
 use murmur_core::{Address, EVERYBODY, Line, Policy, Verdict};
 use murmur_proto::{
     AgentInfo, ApprovalOf, Change, MachineInfo, Reply, Request, RoomAsk, Scope, Status,
@@ -8,11 +13,11 @@ use murmur_proto::{
 use super::{
     NO_ROOM, Outcome,
     agents::{no_agents, policy_name, reach, title},
-    changes, finish, when_back,
+    changes, finish, limits, when_back,
 };
 use crate::{
     CliError, Env,
-    args::{self, Asker, Target},
+    args::{self, Asker, End, Target},
     daemon::{Daemon, this_machine},
     error::exit,
     look::{Look, Tone},
@@ -26,18 +31,55 @@ pub async fn run(env: &mut Env, command: Option<args::Policy>) -> Outcome {
         args::Policy::Set {
             policy,
             target,
+            end,
             asker,
-        } => set(env, &target, Some(policy.parse()?), &asker).await,
-        args::Policy::Clear { target, asker } => set(env, &target, None, &asker).await,
+        } => set(env, &target, Some(policy.parse()?), &end, &asker).await,
+        args::Policy::Clear { target, asker } => {
+            set(env, &target, None, &End::default(), &asker).await
+        }
         args::Policy::Include { agent, asker } => include(env, &agent, &asker).await,
         args::Policy::Why { agent, from } => why(env, &agent, &from).await,
     }
 }
 
-async fn set(env: &mut Env, target: &Target, policy: Option<Policy>, asker: &Asker) -> Outcome {
+/// Such as "18:30", which is the next one, or "2027-01-05 18:30".
+fn moment(typed: &str, now: u64, zone: &TimeZone) -> Result<u64, CliError> {
+    let wrong = || CliError::Usage {
+        message: format!("{} is not a time", clean(typed)),
+        fix: "write it as 18:30, or as \"2027-01-05 18:30\"".into(),
+    };
+    let now = i64::try_from(now)
+        .ok()
+        .and_then(|now| Timestamp::from_millisecond(now).ok());
+    let now = now.ok_or_else(wrong)?.to_zoned_datetime(zone.clone());
+    let typed = typed.trim();
+    let time = match typed.parse::<Time>() {
+        // Today, or tomorrow if that is over.
+        Ok(time) if typed.len() <= "18:30:00".len() => {
+            let days = [Ok(now.date()), now.date().tomorrow()];
+            let mut times = days.into_iter().flatten().map(|day| day.to_datetime(time));
+            times
+                .find(|time| *time > now.datetime())
+                .ok_or_else(wrong)?
+        }
+        _ => typed.parse::<DateTime>().map_err(|_| wrong())?,
+    };
+    let time = time.to_zoned_datetime(zone.clone()).map_err(|_| wrong())?;
+    u64::try_from(time.timestamp().as_millisecond()).map_err(|_| wrong())
+}
+
+async fn set(
+    env: &mut Env,
+    target: &Target,
+    policy: Option<Policy>,
+    end: &End,
+    asker: &Asker,
+) -> Outcome {
+    let look = env.look();
+    let ends = end.ends(|typed| moment(typed, look.now(), &env.zone))?;
     let given = target.target.as_deref();
     let group = given.and_then(|given| given.strip_prefix('@'));
-    if group.is_none() && asker.by.is_none() {
+    if group.is_none() && asker.by.is_none() && ends.is_none() {
         return change(env, target, policy).await;
     }
     if let Some(other) = group.filter(|name| *name != EVERYBODY) {
@@ -64,7 +106,7 @@ async fn set(env: &mut Env, target: &Target, policy: Option<Policy>, asker: &Ask
         ApprovalOf::Agent(agent) => format!("for {agent}"),
         ApprovalOf::Room => "between the agents of the room".into(),
     };
-    let done = match policy {
+    let mut done = match policy {
         Some(policy) => format!(
             "Messages {whom} are now set to {}: {}.",
             policy_name(policy),
@@ -72,7 +114,19 @@ async fn set(env: &mut Env, target: &Target, policy: Option<Policy>, asker: &Ask
         ),
         None => format!("Messages {whom} have no setting of their own any more."),
     };
-    let change = Change::Approval { of, policy };
+    let change = match (policy, ends) {
+        (Some(policy), Some(ends)) => {
+            let when = ends.words(|at| look.time(at));
+            done += &format!(" This {when}. Then the setting from before counts again.");
+            Change::Timed {
+                of,
+                policy,
+                ends,
+                before: None,
+            }
+        }
+        _ => Change::Approval { of, policy },
+    };
     changes::propose(env, &mut daemon, &status, change, asker, &done).await
 }
 
@@ -190,8 +244,9 @@ async fn list(env: &mut Env) -> Outcome {
                     "counts": reach(&status, machine, agent) })
             })
             .collect();
-        let room = status.settings.approval;
-        env.print_json(&serde_json::json!({ "policies": policies, "room": room }))?;
+        let (room, timed) = (status.settings.approval, &status.settings.timed);
+        let all = serde_json::json!({ "policies": policies, "room": room, "timed": timed });
+        env.print_json(&all)?;
         return Ok(exit::OK);
     }
     let look = env.look();
@@ -241,6 +296,7 @@ fn view(look: &Look, status: &Status) -> String {
     ];
     let mut text = table(look, &columns, &rows);
     text += &room_line(look, status);
+    text += &limits::rules(look, &status.settings.timed);
     text + &look.hint(
         "Change it with `murmur policy set <policy> <machine, agent@machine or @all>`. \
          `murmur policy why <agent@machine> --from <agent@machine>` shows which one counts.",

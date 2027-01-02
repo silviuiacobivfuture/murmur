@@ -28,7 +28,7 @@ use crate::{
     fleet::Fleet,
     guide,
     hub::{Hub, Net, lock, now},
-    human,
+    human, limits,
     log::{self, Journal},
     login::Logins,
     machine, nets,
@@ -175,6 +175,7 @@ impl House {
         house.spawn(vitals::run(house.clone()));
         house.spawn(human::follow_borrowed(house.clone()));
         house.spawn(around::run(house.clone()));
+        house.spawn(limits::run(house.clone()));
         Ok(house)
     }
 

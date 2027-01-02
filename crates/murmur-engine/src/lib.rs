@@ -29,6 +29,7 @@ mod kinds;
 mod knock;
 mod leads;
 mod lend;
+mod limits;
 mod log;
 mod members;
 mod messages;

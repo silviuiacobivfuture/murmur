@@ -22,7 +22,7 @@ use crate::{
     control, drive,
     house::House,
     hub::{Hub, lock, now},
-    human,
+    human, limits,
     lines::Lines,
     log::{self, Journal},
     machine, news, no_answer, own, page, plane,
@@ -90,6 +90,8 @@ pub(crate) struct Fleet {
     pub(crate) no_answers: no_answer::State,
     pub(crate) accounts: plane::Accounts,
     pub(crate) drive: drive::State,
+    /// How many agents work in each room of this machine.
+    pub(crate) at_work: limits::AtWork,
 }
 
 impl Fleet {
@@ -198,6 +200,8 @@ impl Fleet {
             page: page::facts(engine, own.as_ref().map(|own| own.group)),
             own,
             tunes: drive::tuned(&self.drive, engine),
+            limits: limits::facts(engine),
+            used: Some(limits::used_facts(engine)),
             start_tune: drive::start_tune(engine).ok().filter(|(at, _)| *at > 0),
         }
     }

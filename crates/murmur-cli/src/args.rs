@@ -10,6 +10,7 @@ mod groups;
 mod history;
 mod humans;
 mod levels;
+mod limits;
 mod login;
 mod logs;
 mod machines;
@@ -40,6 +41,7 @@ pub use groups::*;
 pub use history::*;
 pub use humans::*;
 pub use levels::{CheckWord, GateWord, LevelWord, PaceWords, PhaseWord, TaskGate};
+pub use limits::*;
 pub use login::*;
 pub use logs::*;
 pub use machines::*;
@@ -216,6 +218,14 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Policy>,
     },
+    /// Limit how much your agents do without you. Nothing is limited until you set it
+    #[command(after_help = LIMITS)]
+    Limit {
+        #[command(subcommand)]
+        command: Option<Limits>,
+    },
+    /// See what agents, tasks and projects used, and how full each context is
+    Used,
     /// See the tasks of your agents, and decide about them
     #[command(after_help = TASKS)]
     Tasks {

@@ -87,6 +87,25 @@ async fn apply(env: &mut Env, name: &str, writer: &Writer) -> Outcome {
     finish(env, &Reply::Done, &done)
 }
 
+/// The same for a room that was just created.
+pub(super) async fn begin(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    template: Template,
+) -> Result<(), CliError> {
+    let name = template.name.clone();
+    let request = Request::Room(RoomAsk::BeginWith { template });
+    let waits = daemon.perform(env, &request).await? != Reply::Done;
+    env.note(&format!("The room has the texts of {name}."));
+    if waits {
+        env.note(
+            "The template also wishes for settings that only you can allow. They wait in \
+             `murmur requests`, and nothing of them counts yet.",
+        );
+    }
+    Ok(())
+}
+
 async fn all(env: &mut Env) -> Result<Vec<TemplateInfo>, CliError> {
     let request = Request::Room(RoomAsk::Templates);
     match Daemon::connect(env).await?.request(env, &request).await? {
@@ -95,7 +114,7 @@ async fn all(env: &mut Env) -> Result<Vec<TemplateInfo>, CliError> {
     }
 }
 
-async fn find(env: &mut Env, name: &str) -> Result<TemplateInfo, CliError> {
+pub(super) async fn find(env: &mut Env, name: &str) -> Result<TemplateInfo, CliError> {
     let mut all = all(env).await?.into_iter();
     let found = all.find(|info| info.template.name.as_str() == name.trim());
     found.ok_or_else(|| refused(Refused::TemplateUnknown(clean(name))))

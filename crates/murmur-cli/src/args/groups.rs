@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, Limit, Model, On, POLICIES, Places, Resume, Run, Start, Stop,
-    Yes,
+    ALLOW_START, AllowStart, Asker, End, Limit, Model, On, POLICIES, Places, Resume, Run, Start,
+    Stop, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -190,6 +190,8 @@ pub enum Policy {
         policy: String,
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        end: End,
         #[command(flatten)]
         asker: Asker,
     },

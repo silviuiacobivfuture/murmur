@@ -22,6 +22,7 @@ mod history;
 mod humans;
 mod keys;
 mod leading;
+mod limits;
 mod live;
 mod login;
 mod logs;
@@ -61,6 +62,7 @@ mod subagents;
 mod tasks;
 mod templates;
 pub(crate) mod there;
+mod used;
 mod versions;
 mod watch;
 mod watch_log;
@@ -154,6 +156,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Requests { command } => apart(move || requests::run(env, command)).await,
         Command::Main { rest } => Err(web::no_main(&rest)),
         Command::Policy { command } => apart(move || policy::run(env, command)).await,
+        Command::Limit { command } => apart(move || limits::run(env, command)).await,
+        Command::Used => apart(move || used::run(env)).await,
         Command::Tasks { command } => apart(move || tasks::run(env, command)).await,
         Command::Plane { command } => apart(move || plane::run(env, command)).await,
         Command::Machines { command } => apart(move || machines::run(env, command)).await,

@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, NameError, Named, command_problem, is_hidden};
-use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROGRAM, MAX_PROJECTS, ProjectRef, Refused};
+use murmur_proto::{
+    AgentRef, ApprovalOf, Change, Level, MAX_PROGRAM, MAX_PROJECTS, Preset, ProjectRef, Refused,
+};
 
 use crate::{Engine, EngineError};
 
@@ -54,6 +56,7 @@ pub(crate) fn tidy(mut change: Change) -> Change {
             tidy(key);
             *level = level.clone().tidy();
         }
+        Change::FirstLevel { level } => *level = level.clone().tidy(),
         Change::Pace { project, key, .. } => {
             tidy(&mut project.0);
             tidy(key);
@@ -110,6 +113,11 @@ impl Engine {
         let is_personal = matches!(
             change,
             Change::Approval { .. }
+                | Change::Timed { .. }
+                | Change::TimedOver { .. }
+                | Change::TimedSeen { .. }
+                | Change::Limit { .. }
+                | Change::GoOn { .. }
                 | Change::MoveAgent { .. }
                 | Change::Leave { .. }
                 | Change::Run { .. }
@@ -127,6 +135,11 @@ impl Engine {
                 ApprovalOf::Room if !self.is_owners() => Err(Refused::NotRoomOwner.into()),
                 ApprovalOf::Room => Ok(()),
             },
+            Change::Timed { .. }
+            | Change::TimedOver { .. }
+            | Change::TimedSeen { .. }
+            | Change::Limit { .. }
+            | Change::GoOn { .. } => self.check_bound(change),
             // It speaks for the owner, so it is one of theirs.
             Change::Lead { agent }
             | Change::MoveAgent { agent, .. }
@@ -284,6 +297,10 @@ impl Engine {
             }
             Change::Include { agent, .. } => state.counts(agent),
             Change::Work { agent, project } => state.work.get(agent) == project.as_ref(),
+            Change::FirstLevel { level } => {
+                let set = state.bounds.first_level.clone();
+                set.unwrap_or_else(|| Level::of(Preset::Normal)) == *level
+            }
             Change::RoomTasks { on } => state.tasks == *on,
             Change::RoomFinisher { finisher } => state.finisher == *finisher,
             Change::RoomLeadBegins { allowed } => state.lead_begins == *allowed,
@@ -312,7 +329,15 @@ impl Engine {
             Change::Projects { projects } => state.projects == *projects,
             Change::You { person } => state.you == *person,
             Change::RenameRoom { name } => self.room_name().as_ref() == Some(name),
-            Change::StartLead { .. }
+            Change::TimedOver { .. }
+            | Change::TimedSeen { .. }
+            | Change::Limit { .. }
+            | Change::GoOn { .. } => self.is_bound_already(change),
+            // The end is new, even if the policy is not.
+            Change::Timed { .. }
+            // The daemon keeps the one of now.
+            | Change::StartModel { .. }
+            | Change::StartLead { .. }
             | Change::MoveAgent { .. }
             | Change::Leave { .. }
             | Change::PlaneKey { .. }

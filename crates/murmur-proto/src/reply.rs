@@ -174,6 +174,8 @@ pub enum Reply {
     Levels(ProjectLevels),
     /// Answers `TaskAsk::Pace`.
     Paces(Paces),
+    /// Answers `LimitAsk::Used`.
+    Used(Used),
     /// Answers `StartAsk`.
     Start(StartReply),
     Ssh(SshInfo),

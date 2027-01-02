@@ -106,7 +106,9 @@ impl Rename {
                     now: None,
                     taken: known.map(|one| one.template.name.clone()).collect(),
                     leads: false,
-                    help: "No agent, project or approval is kept in it.".into(),
+                    help: "It has the texts, roles, limits and settings. No agent, project, PIN, \
+                           password or message is in it."
+                        .into(),
                 }
             }
         })

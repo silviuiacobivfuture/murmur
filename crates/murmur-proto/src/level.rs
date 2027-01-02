@@ -148,6 +148,19 @@ impl Level {
         all.filter(|check| on.contains(check)).collect()
     }
 
+    /// Such as "Strict", or the checks of an own choice.
+    pub fn words(&self) -> String {
+        let on = self.on();
+        match self.preset {
+            Preset::Own if on.is_empty() => "none".into(),
+            Preset::Own => {
+                let words: Vec<_> = on.into_iter().map(Check::word).collect();
+                words.join(", ")
+            }
+            preset => preset.word().into(),
+        }
+    }
+
     /// In the one form that entries hold.
     #[must_use]
     pub fn tidy(self) -> Self {

@@ -322,3 +322,38 @@ To open a terminal on another machine, run `murmur ssh laptop`. An agent can ask
 command there. See `murmur docs ssh`.
 
 To remove a machine, see `murmur docs security`.
+
+## Limits, and what an agent used
+
+Nothing is limited until you set a limit. You can limit:
+
+- how many agents work at once
+- how many minutes an agent works without a word from you
+- how many subagents it starts without a word from you
+- how much of your Claude plan is used, in percent, in 5 hours and in a week
+
+```
+murmur limit
+murmur limit list
+murmur limit set --agents 3 --minutes 60
+murmur limit set api@desk --minutes off
+murmur limit clear api@desk
+murmur limit go-on api@desk
+```
+
+- A limit of the agent counts before that of the room. That of the room counts before that of all rooms
+  (`--all-rooms`). `off` means no limit there, and `usual` takes it from the next place.
+- At a limit nothing is ended. The agent stops after its turn, and its messages wait. You and the lead
+  hear which limit it is.
+- What you write always arrives. It also starts the count of minutes and subagents again.
+- `go-on` lets the agent go on once. The limit stays.
+- Only you can set limits, never an agent.
+- If Claude Code does not say how much of your plan is used, that limit does not count.
+
+`murmur used` shows what each agent, task and project of the room used, and how full the context of each
+agent is. The numbers are those that Claude reported. Where there is none, murmur says "Not known".
+
+The cost is an estimate of Claude Code, and not a bill. On a plan you do not pay this amount. murmur
+has no prices of its own. What a conversation cost before murmur saw it is not in the sum.
+
+On the screens, open the room, then "Limits" or "Usage". For one agent, open "Its settings".

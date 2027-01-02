@@ -51,7 +51,8 @@ impl View {
     }
 
     fn make(&mut self, change: &Change, members: &[AgentRef]) {
-        match change {
+        self.room.bound(NEW, change, 0);
+        match &change.plain() {
             Change::Approval {
                 of: ApprovalOf::Machine(machine),
                 policy,
@@ -104,6 +105,15 @@ impl Engine {
             machine: lead.machine,
             agent: lead.agent,
         })
+    }
+
+    /// What is set for an agent, or for the agents of a machine.
+    pub(crate) fn held_by(&self, of: &ApprovalOf<AgentRef, MachineId>) -> Known {
+        match of {
+            ApprovalOf::Agent(agent) => self.view().agent(agent),
+            ApprovalOf::Machine(machine) => self.view().machine(*machine),
+            ApprovalOf::Room => Some(self.room_state().present()),
+        }
     }
 
     fn view(&self) -> View {
@@ -169,7 +179,7 @@ impl Engine {
 
     /// For whom a yes to this change counts.
     pub(crate) fn named_in(&self, change: &Change) -> Vec<AgentRef> {
-        match change {
+        match &change.plain() {
             Change::Include { agent, .. } => vec![agent.clone()],
             Change::Approval {
                 of: ApprovalOf::Room,
@@ -182,7 +192,7 @@ impl Engine {
     /// The agents that can get messages in another way after the change.
     fn receivers(&self, change: &Change, after: &View) -> BTreeSet<AgentRef> {
         let all = || after.agents.keys().cloned();
-        let mut found: BTreeSet<_> = match change {
+        let mut found: BTreeSet<_> = match &change.plain() {
             Change::Approval {
                 of: ApprovalOf::Machine(machine),
                 ..
@@ -263,7 +273,7 @@ impl Engine {
     /// For what agents that come later would meet, and what else they could then do
     /// without the Human.
     fn lets_more_pass(&self, change: &Change, before: &View) -> bool {
-        match change {
+        match &change.plain() {
             Change::Approval {
                 of,
                 policy: Some(policy),
@@ -290,7 +300,10 @@ impl Engine {
                 ),
                 _ => true,
             },
-            Change::StartLead { .. }
+            // Nobody but the Human says how much agents do.
+            Change::Limit { .. }
+            | Change::GoOn { .. }
+            | Change::StartLead { .. }
             | Change::Plane { .. }
             | Change::MoveAgent { .. }
             | Change::ForGuest { .. }
@@ -302,6 +315,7 @@ impl Engine {
             Change::Work { project, .. } => project.is_some(),
             Change::Projects { projects } => !projects.is_empty(),
             Change::RoomLeadBegins { allowed } => *allowed,
+            Change::FirstLevel { level } => level.is_looser_than(&self.first_level()),
             Change::Level { project, level, .. } => {
                 level.is_looser_than(&before.room.level_of(project))
             }

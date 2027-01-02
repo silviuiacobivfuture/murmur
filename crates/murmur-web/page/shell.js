@@ -65,7 +65,7 @@ function loadFor(view) {
 // with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
 // search with the history in `seek.rs`. The password and the machines of the Human are in
 // `own.rs`, sounds in `sounds.rs`, the tabs of the settings in `settings.rs`, and the viewer for files in `viewer.rs`. Each puts its parts into `made`, by their names.
-// The Inbox is in `inbox.rs`, and rooms shared with others are in `share.rs`, the log in `log.rs`, and chats with people in `persons.rs`. Short ways, such as a text for the clipboard, are in `ways.rs`. `style` is there before the parts are shown.
+// The Inbox is in `inbox.rs`, and rooms shared with others are in `share.rs`, the log in `log.rs`, limits and usage in `limits.rs`, and chats with people in `persons.rs`. Short ways, such as a text for the clipboard, are in `ways.rs`. `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const sheets = laterScript('/sheets.js');
@@ -88,6 +88,7 @@ const ownScript = laterScript('/own.js');
 const backupScript = laterScript('/backup.js');
 const netScript = laterScript('/nets.js');
 const settingsScript = laterScript('/settings.js');
+const limitsScript = laterScript('/limits.js');
 const logScript = laterScript('/log.js', '/log.css');
 const shareScript = laterScript('/share.js', '/share.css');
 const personScript = laterScript('/persons.js', '/persons.css');

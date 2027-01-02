@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    EndedSubagent, EntryId, Failure, OwnFacts, PageFacts, Release, RoleFacts, Starts, Subagent,
-    TaskId, Tools, Tune, TurnEnd, Warning,
+    EndedSubagent, EntryId, Failure, LimitFacts, OwnFacts, PageFacts, Release, RoleFacts, Starts,
+    Subagent, TaskId, Tools, Tune, TurnEnd, UsedFacts, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
@@ -90,6 +90,16 @@ pub struct Facts {
     /// With what new agents of the room start, and when that was set.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub start_tune: Option<(u64, Tune)>,
+    /// What agents with a limit did since the last word of the Human, and which of them
+    /// stopped. Only for own machines.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "readable_values"
+    )]
+    pub limits: BTreeMap<Label, LimitFacts>,
+    /// What was counted here. `None` for a machine that does not count. Only for own ones.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub used: Option<UsedFacts>,
     /// It shows what people write to each other. `false` for 0.8.0 and older.
     #[serde(skip_serializing_if = "crate::room::is_false")]
     pub people: bool,

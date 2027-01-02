@@ -78,6 +78,7 @@ impl Screen {
                 self.notifier.set_dialogs(&room, Some(&status));
                 self.notifier.set_roles(&room, Some(&status));
                 self.notifier.set_people(&room, Some(&status));
+                self.notifier.set_limits(&room, Some(&status));
                 self.statuses.insert(room, *status);
             }
             News::Shared(got, views) => {
@@ -90,6 +91,7 @@ impl Screen {
                 self.notifier.set_dialogs(&room, None);
                 self.notifier.set_roles(&room, None);
                 self.notifier.set_people(&room, None);
+                self.notifier.set_limits(&room, None);
                 self.statuses.remove(&room);
             }
             News::Lost => self.notifier.lost(),

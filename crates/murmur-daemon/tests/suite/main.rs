@@ -68,6 +68,7 @@ mod net_move;
 mod news;
 // Its stand-in for Tailscale is a shell script.
 mod lend;
+mod limits;
 #[cfg(unix)]
 mod nets;
 mod old_clients;

@@ -20,6 +20,7 @@ pub enum NewsKind {
     Change,
     Task,
     SignIn,
+    Limit,
     Person,
     PersonWrote,
     AgentWish,
@@ -50,13 +51,14 @@ pub enum NewsKind {
 }
 
 impl NewsKind {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Message,
         Self::Question,
         Self::Permission,
         Self::Change,
         Self::Task,
         Self::SignIn,
+        Self::Limit,
         Self::Person,
         Self::PersonWrote,
         Self::AgentWish,
@@ -125,6 +127,12 @@ impl NewsKind {
                 Needs,
                 "A device signed in on the page",
                 "Somebody typed the password of murmur there.",
+            ),
+            Self::Limit => (
+                "limit",
+                Needs,
+                "A limit is reached, or a rule ends",
+                "You set both. An agent waits, or asks you again.",
             ),
             Self::Person => (
                 "person",

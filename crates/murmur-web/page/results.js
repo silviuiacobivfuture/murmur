@@ -112,6 +112,7 @@ function succeeded(action, reply) {
   }
   if (state.overlay && state.overlay.sent === action) state.overlay = null;
   if (action.kind === 'create' || action.kind === 'join') Object.assign(here, { entered: reply.room, isNew: action.kind === 'create' });
+  if (action.begin) action.begin(reply.room);
   if (action.kind === 'change' && action.info) {
     inbox.given.set(idOf(action.info.id), action);
     talk.notes.delete(idOf(action.info.id));

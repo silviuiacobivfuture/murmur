@@ -1253,6 +1253,51 @@ never get it. In the code this is `drive`.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 
+## Limits of agents, and what agents used
+
+`murmur-proto/src/limit.rs` has the words of all screens. The daemon part is `limits`.
+
+- **Off is off.** Without a limit, nothing is measured against one. Tokens are counted in any case.
+- **Who sets one.** Only the Human, with the login and the PIN. `LimitAsk` has no sender, and the
+  daemon refuses a connection of an agent (`limit.by_hand`). As a request of an agent,
+  `Change::Limit` and `Change::GoOn` are refused in the engine too.
+- **Which one counts.** The nearest place that says something: the agent, the room, all rooms. 0 means
+  "no limit", whatever is set further away. A limit for all rooms is in the log of each room, and
+  the newest one goes to the others (`limits/spread.rs`).
+- **At a limit nothing is killed.** The turn goes on to its end. Then murmur wakes the agent for no
+  message of another agent, no task and no reminder. What the Human writes always arrives, and
+  begins the count of minutes and subagents again. "Go on once" does the same without a message.
+- **Who is told.** The Human in the Inbox, by sound and in a notification, the lead as news of the room,
+  and the agent once in its turn. It is also told when it can go on.
+- **A restart is no way around.** The counts are in the settings of the room, by conversation.
+- **Agents at once** is counted for the room and for all rooms on each machine, from what the others
+  say. Two machines can begin one agent each in the same moment. Then it is one agent too many until
+  one of them ends its turn.
+- **Subagents** are counted when they start. murmur does not stop the start itself, so the agent stops
+  after the turn in which it went over the number.
+
+Where each number comes from. murmur makes up none of them:
+
+| Number | Source |
+|---|---|
+| Minutes of work | The clock of the daemon, while the hooks of the agent say that it works |
+| Subagents | The hook of Claude Code at the start of each one |
+| Percent of the plan | `$.session.usage().rateLimits` in `hooks/drive.js`. Not known: the limit does not count |
+| Tokens of a turn | `usage` at the end of a turn in `hooks/drive.js`, as Claude's API reported it |
+| How full the context is | `usage` of the last request: input, cache read and cache write |
+| How much fits into it | `$.session.usage().context.window`, and never the name of the model |
+| Cost | `$.session.usage().cost.usd`, which Claude Code estimates |
+
+- **Money.** murmur has no prices. The amount is Claude Code's own estimate, and each screen says
+  so. On a plan nobody pays it. murmur counts the difference to the amount before. The first
+  amount of a conversation is only the start, so what it cost earlier is not in the sum.
+- **Not known is not 0.** A turn without a number is counted as one. A machine that is away, or has an
+  older murmur, is named as missing.
+- **For a task** counts what its worker or reviewer used while the task was in its hands. The newest 100
+  tasks have a number of their own. What older ones used stays with their project.
+- **A limit of the numbers.** They come from a program of the same user, as with the commands above.
+- Agents of other Humans give no numbers, and get no limit.
+
 ## Messages that the Human takes back or changes
 
 - `Event::TakenBack` names one message. It counts only if a machine of the same Human wrote it.
@@ -2041,6 +2086,15 @@ What a setting is about, and for whom it counts, is worked out from the log alon
 - An answer that is older than its request does not count, or a machine could say yes in
   advance before it is removed.
 - The entries `PolicySet` and `Lead` of 0.3 count as before.
+- **A rule with an end** is `Change::Timed`. It needs the same yes as one without an end. It ends after
+  a time, at a moment, or when a task is done or cancelled. Each machine ends it by itself
+  (`Change::TimedOver`), before it decides about the next message. So nothing passes because
+  another machine is off. What was set before then counts again. If the Human sets something else meanwhile,
+  that stays.
+- The end is a moment in Unix time. So a change of the clock for summer does not move it. A clock that
+  was wrong and is set right ends the rule at the right time.
+- The Human hears of the end 10 minutes before, and for a day afterwards. A rule of up to
+  20 minutes only says that it ended.
 
 ### Names
 
@@ -2425,6 +2479,11 @@ Claude and those of others go into the editor or count only after the Human pres
 - `Template { body: None }` deletes one. A template only wishes for settings that need
   the Human: `Engine::use_template` writes the texts of the room and asks for the rest
   with `ask_change`, also if the Human uses it.
+- A template also wishes for limits, the way of checks, who finishes tasks and the model of new agents. Such
+  a file has form 2. One without them has form 1, which an older murmur reads too. It has no agent,
+  machine, person, project, key, password, PIN, message, or command of a project.
+- A new room knows no template of another one. So `RoomAsk::BeginWith` brings the whole template and keeps
+  it there. `by_human` stays as it was: texts that an agent saved do not become the Human's.
 - Three templates are part of the program (`docs/templates`). A body in the log is checked
   like a file from elsewhere (`Template::read`), and left out if that refuses it.
 - One answer about a new version counts for all machines. "Later" asks again after a day.

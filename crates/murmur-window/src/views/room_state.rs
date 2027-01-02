@@ -2,9 +2,9 @@
 //! about one thing, and changes it or leads to it.
 
 use eframe::egui::{Align, Id, Layout, Ui, vec2};
-use murmur_proto::{Lack, Status};
+use murmur_proto::{ApprovalOf, Lack, Status};
 
-use super::{all_rooms, room_page, room_pin, room_ready, room_tasks};
+use super::{all_rooms, limits, room_page, room_pin, room_ready, room_tasks};
 use crate::{
     app::App,
     icons,
@@ -62,6 +62,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         machines(ui, status);
         room_pin::show(app, ui, status.pin_set);
         room_tasks::approvals(app, ui, &status.settings);
+        limits::rules::lines(app, ui, &ApprovalOf::Room);
         tasks(ui, status);
         net(ui, status);
         ui.add_space(12.0);

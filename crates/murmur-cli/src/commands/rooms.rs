@@ -36,12 +36,18 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         }
         Room::New {
             name,
+            template,
             mut entry,
             protection,
             on,
         } => {
             there::set(env, on.on).await?;
             let name = check_name(Named::Room, &name)?;
+            // The new room knows none of those of this one, so it is read first.
+            let template = match template {
+                Some(template) => Some(templates::find(env, &template).await?.template),
+                None => None,
+            };
             let mut daemon = Daemon::connect(env).await?;
             if let Some(machine) = env.on.clone() {
                 entry.machine = entry.machine.or(Some(machine.to_string()));
@@ -54,6 +60,9 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
                 return finish(env, &Reply::Done, &done);
             }
             create::room(env, &mut daemon, &name, (&entry, &protection), true, true).await?;
+            if let Some(template) = template {
+                templates::begin(env, &mut daemon, template).await?;
+            }
             members::after_creating(env, &mut daemon).await?;
             let status = daemon.status().await?;
             welcome::show(env, status)

@@ -5,7 +5,7 @@ mod sent;
 mod words;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, NetChange, PageAsk, UpdateAnswer};
+use murmur_proto::{DialogReply, EntryId, LimitAsk, NetChange, PageAsk, UpdateAnswer};
 
 use crate::{
     driving::Doing, manage::Manage, moving::request::Moved, outbox::Change, own::Own,
@@ -149,6 +149,12 @@ pub enum Action {
     Move(Moved),
     /// What is set or run in an agent.
     Driving(Box<Doing>),
+    /// A limit, or a rule that ends, and what is said afterwards.
+    Limiting {
+        ask: LimitAsk,
+        done: String,
+        failed: String,
+    },
     /// A room that two people control.
     Share(Sharing),
     Meet(Meeting),

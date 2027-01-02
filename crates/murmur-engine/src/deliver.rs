@@ -229,6 +229,8 @@ impl Engine {
             return Ok(());
         }
         self.free_lead_names(now)?;
+        // Before a message arrives that only a rule from before lets pass.
+        self.end_rules(now)?;
         let mut answered = Vec::new();
         let mut arrived = Vec::new();
         for (id, message, state) in self.messages.open() {

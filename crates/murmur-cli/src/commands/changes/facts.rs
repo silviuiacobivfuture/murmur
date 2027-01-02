@@ -1,7 +1,9 @@
 //! What a change is about, in the same words as in the window and on the page.
 
 use murmur_core::{Address, Label, Policy, PolicySource};
-use murmur_proto::{ApprovalOf, Finisher, NamedChange, Outcome, RoomSettings, Status, Work};
+use murmur_proto::{
+    ApprovalOf, Finisher, NamedChange, Outcome, RoomSettings, Status, Work, WorkLimits,
+};
 
 use crate::{
     commands::agents::policy_name,
@@ -64,12 +66,48 @@ pub fn finisher(who: Finisher) -> &'static str {
     }
 }
 
-/// `status` is that of the room of the change, if it is known.
-pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
+/// `status` is that of the room of the change, if it is known. Without a `look` no time is
+/// written.
+pub fn facts(look: Option<&Look>, change: &NamedChange, status: Option<&Status>) -> Facts {
     use murmur_proto::Change;
     let now = status.map(|status| &status.settings);
     match change {
         Change::Approval { of, policy } => approval(of, *policy, status),
+        Change::Timed {
+            of, policy, ends, ..
+        } => {
+            let facts = approval(of, Some(*policy), status);
+            let date = |at| look.map_or("at a time".into(), |look| look.time(at));
+            let when = ends.words(date);
+            Facts {
+                after: format!("{}, {when}", facts.after),
+                ..facts
+            }
+            .means("Then the setting from before counts again. murmur tells you before the end.")
+        }
+        Change::TimedOver { .. } | Change::TimedSeen { .. } => {
+            Facts::new("A rule with an end", None, "is over")
+        }
+        Change::FirstLevel { level } => {
+            Facts::new("How murmur checks new projects", None, level.words())
+                .means("It counts for projects that come into the room from now on.")
+        }
+        Change::StartModel { tune } => {
+            Facts::new("Model of new agents", None, clean(&tune.words()))
+                .means("Agents that run now keep their model.")
+        }
+        Change::Limit { of, limits, .. } => {
+            let before = now.map(|now| {
+                let row = now.limits.iter().find(|row| row.of == *of);
+                limit_words(row.map(|row| &row.limits))
+            });
+            let what = format!("Limits for {}", of.words());
+            Facts::new(what, before.as_deref(), limit_words(Some(limits)))
+                .means("At a limit an agent stops after its turn. Nothing is ended.")
+        }
+        Change::GoOn { agent, limit, .. } => {
+            Facts::new(agent.to_string(), None, "goes on once").means(limit.title())
+        }
         Change::Lead { agent } => {
             let before = status.and_then(|status| status.lead.as_ref());
             let before = before.map(ToString::to_string);
@@ -236,6 +274,14 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
             Facts::new(machine.as_str(), None, "runs one command for an agent")
         }
         Change::Typed { command, .. } => Facts::new("murmur then does", None, clean(command)),
+    }
+}
+
+fn limit_words(limits: Option<&WorkLimits>) -> String {
+    let lines = limits.map(WorkLimits::lines).unwrap_or_default();
+    match lines.is_empty() {
+        true => "nothing is set".into(),
+        false => lines.join(", "),
     }
 }
 

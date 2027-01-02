@@ -61,6 +61,11 @@ fn what_people_ask_each_other_for_is_text_and_a_yes_needs_the_password() {
 }
 
 #[test]
+fn limits_say_what_stops_and_money_is_an_estimate() {
+    run("tests/limits.mjs");
+}
+
+#[test]
 fn the_chats_say_where_each_agent_is_and_the_removed_ones_can_only_be_read() {
     run("tests/talks.mjs");
 }

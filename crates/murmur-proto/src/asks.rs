@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AccountId, Check, EntryId, GateSet, Level, NamedAct, NamedChange, PaceSet, PlanePerson,
-    Planned, RoomPatch, Secret, Sender, Step, TaskPlan, TemplateFrom, UpdateAnswer, room::is_false,
+    Planned, RoomPatch, Secret, Sender, Step, TaskPlan, Template, TemplateFrom, UpdateAnswer,
+    room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +36,11 @@ pub enum RoomAsk {
     UseTemplate {
         from: Sender,
         template: Label,
+    },
+    /// The same for a new room, which does not know the templates of the others. It keeps
+    /// this one.
+    BeginWith {
+        template: Template,
     },
     /// `Reply::Templates`.
     Templates,

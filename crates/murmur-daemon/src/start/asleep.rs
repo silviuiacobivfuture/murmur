@@ -19,7 +19,7 @@ use crate::{
     drive::flags,
     house::House,
     hub::{Hub, lock, now},
-    router, tasks,
+    limits, router, tasks,
 };
 
 /// A hook begins to wait only a moment after the turn ended.
@@ -93,8 +93,12 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
                 known::set_ended(engine, &session, false)?;
                 one.ended = false;
             }
-            let has_message = !engine.ready(&session, true)?.is_empty();
+            let ready = engine.ready(&session, true)?;
+            let has_word = ready.iter().any(limits::is_word);
+            let has_message = !ready.is_empty();
             let has_message = has_message || tasks::has_news(hub, active, &session);
+            // What the Human wrote wakes it, whatever its limits say.
+            let has_message = has_message && (has_word || limits::may_wake(hub, active, &session));
             found.push((one, agent, has_message));
         }
         Ok::<_, DaemonError>(found)

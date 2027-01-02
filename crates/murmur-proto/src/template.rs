@@ -4,12 +4,15 @@
 use murmur_core::{Label, Policy, is_hidden, quote};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Refused, RoomPatch, WorkRole, room::is_false};
+use crate::{
+    AgentRef, Finisher, Level, Refused, RoomPatch, Tune, WorkLimits, WorkRole, room::is_false,
+};
 
 pub const MAX_TEMPLATES: usize = 30;
 /// Of the file, in bytes.
 pub const MAX_TEMPLATE: usize = 16 * 1024;
-const VERSION: u16 = 1;
+/// Files that say nothing new are still written as 1, so that an older murmur reads them.
+const VERSION: u16 = 2;
 /// Of what it is about, and of a hint, in characters.
 const MAX_LINE: usize = 300;
 /// Agents with one role.
@@ -36,17 +39,25 @@ fn shown(error: &serde_json::Error) -> String {
 
 fn check_version(version: Option<u16>) -> Result<(), Refused> {
     match version {
-        Some(VERSION) => Ok(()),
+        Some(1..=VERSION) => Ok(()),
         Some(version) if version > VERSION => refuse("it was made for a later version of murmur"),
-        _ => refuse("\"murmur_template\" is not 1, so it is no template"),
+        _ => refuse("\"murmur_template\" is not 1 or 2, so it is no template"),
     }
+}
+
+/// As `murmur start` takes it. It must not look like an option.
+fn is_model(model: &str) -> bool {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "-._:/[]@".contains(c);
+    model.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && model.len() <= 100
+        && model.chars().all(is_plain)
 }
 
 /// The file, and what is kept. A field that is not known is refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Template {
-    /// The form of the file, which is 1.
+    /// The form of the file. It is 2 with one of the wishes that came later.
     pub murmur_template: u16,
     pub name: Label,
     #[serde(default)]
@@ -97,6 +108,64 @@ pub struct Wishes {
     pub approval: Option<Policy>,
     #[serde(default)]
     pub tasks: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finisher: Option<Finisher>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub lead_begins: bool,
+    /// For each project of the room.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<Level>,
+    /// For each agent of the room. None for one agent, since a template names nobody.
+    #[serde(default, skip_serializing_if = "WorkLimits::is_empty")]
+    pub limits: WorkLimits,
+    /// The model and the effort with which agents start.
+    #[serde(default, skip_serializing_if = "Tune::is_empty")]
+    pub start: Tune,
+}
+
+impl Wishes {
+    fn is_new(&self) -> bool {
+        let old = Self {
+            approval: self.approval,
+            tasks: self.tasks,
+            ..Self::default()
+        };
+        *self != old
+    }
+
+    /// One line for each.
+    fn lines(&self) -> Vec<String> {
+        let mut wishes = Vec::new();
+        if let Some(policy) = self.approval {
+            let policy = match policy {
+                Policy::Ask => "ask",
+                Policy::Auto => "auto",
+                Policy::Inbox => "inbox",
+                Policy::Block => "block",
+            };
+            wishes.push(format!("Messages between all agents: {policy}"));
+        }
+        if self.tasks {
+            wishes.push("Tasks".into());
+        }
+        match self.finisher {
+            Some(Finisher::Human) => wishes.push("Only you finish tasks".into()),
+            Some(Finisher::Reviewer) => wishes.push("A reviewer can finish tasks".into()),
+            None => {}
+        }
+        if self.lead_begins {
+            wishes.push("The lead may begin tasks of others".into());
+        }
+        if let Some(level) = &self.level {
+            wishes.push(format!("Checks of its projects: {}", level.words()));
+        }
+        let limits = self.limits.lines().into_iter();
+        wishes.extend(limits.map(|line| format!("Limit for each agent. {line}")));
+        if !self.start.is_empty() {
+            wishes.push(format!("Agents start with: {}", self.start.words()));
+        }
+        wishes
+    }
 }
 
 /// Where a template that is saved comes from.
@@ -154,12 +223,19 @@ impl Template {
         }
     }
 
+    /// With the number that an older murmur needs to know whether it can read it.
+    #[must_use]
+    pub fn formed(mut self) -> Self {
+        self.murmur_template = if self.wishes.is_new() { 2 } else { 1 };
+        self
+    }
+
     /// The text of the file to give away.
     pub fn to_file(&self) -> Result<String, serde_json::Error> {
         let shared = Self {
             // True only here.
             by_human: false,
-            ..self.clone()
+            ..self.clone().formed()
         };
         serde_json::to_string_pretty(&shared).map(|text| text + "\n")
     }
@@ -170,26 +246,13 @@ impl Template {
         let lines = |text: &str| text.lines().map(String::from).collect::<Vec<_>>();
         let places = self.roles.iter();
         let places = places.map(|place| format!("{}. {}", place.words(), place.hint));
-        let mut wishes = Vec::new();
-        if let Some(policy) = self.wishes.approval {
-            let policy = match policy {
-                Policy::Ask => "ask",
-                Policy::Auto => "auto",
-                Policy::Inbox => "inbox",
-                Policy::Block => "block",
-            };
-            wishes.push(format!("Messages between all agents: {policy}"));
-        }
-        if self.wishes.tasks {
-            wishes.push("Tasks".into());
-        }
         let parts = [
             ("About", lines(&self.about)),
             ("Purpose", lines(&self.purpose)),
             ("Done means", lines(&self.done)),
             ("Rules", lines(&self.rules)),
             ("Made for", places.collect()),
-            ("Asks the Human for", wishes),
+            ("Asks the Human for", self.wishes.lines()),
         ];
         let is_said = |line: &String| !line.trim().is_empty();
         let parts = parts.into_iter();
@@ -210,6 +273,14 @@ impl Template {
                     "\"{field}\" has {count} characters, and {MAX_LINE} are allowed"
                 ));
             }
+        }
+        if let Err(problem) = self.wishes.limits.check(false) {
+            return refuse(problem.message());
+        }
+        if let Some(model) = &self.wishes.start.model
+            && !is_model(model)
+        {
+            return refuse("the name of its model has letters that no model has");
         }
         let texts = [&self.about, &self.purpose, &self.done, &self.rules];
         let hints = self.roles.iter().map(|place| &place.hint);

@@ -33,6 +33,7 @@ pub mod home_rows;
 pub mod humans;
 pub mod joining;
 pub mod lead;
+pub mod limits;
 mod log;
 pub mod log_reading;
 mod machine;

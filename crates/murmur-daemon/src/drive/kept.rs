@@ -8,7 +8,8 @@ use std::{
 
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentCommand, CommandRun, DriveOrder, Failure, KEPT_RUNS, RunState, Tune, Tuned, Tunes,
+    AgentCommand, CommandRun, DriveOrder, Failure, KEPT_RUNS, PlanWindow, RunState, Tune, Tuned,
+    Tunes,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
@@ -148,6 +149,7 @@ pub(super) struct Known {
     pub(super) own: Tune,
     pub(super) commands: Vec<AgentCommand>,
     pub(super) subagents: BTreeMap<String, Tune>,
+    pub(super) plan: Vec<PlanWindow>,
     mark: u64,
 }
 
@@ -204,6 +206,15 @@ impl State {
 
     pub(super) fn known(&self, session: &str) -> Known {
         lock(&self.known).get(session).cloned().unwrap_or_default()
+    }
+
+    /// How much of the plan is used, as the module of this Claude said it last.
+    pub(crate) fn plan(&self, session: &str) -> Vec<PlanWindow> {
+        let known = lock(&self.known);
+        known
+            .get(session)
+            .map(|known| known.plan.clone())
+            .unwrap_or_default()
     }
 
     pub(super) fn learn(&self, session: &str, learn: impl FnOnce(&mut Known)) {

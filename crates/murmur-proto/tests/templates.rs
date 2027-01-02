@@ -56,8 +56,8 @@ fn a_strange_or_hostile_file_is_refused_with_a_reason() {
         ("{".into(), "EOF"),
         ("{}".into(), "is not 1"),
         (r#"{"name":"docs"}"#.into(), "is not 1"),
-        (with("/murmur_template", json!(0)), "is not 1"),
-        (with("/murmur_template", json!(2)), "later version"),
+        (with("/murmur_template", json!(0)), "is not 1 or 2"),
+        (with("/murmur_template", json!(3)), "later version"),
         (with("/murmur_template", json!(70_000)), "invalid value"),
         (with("/name", json!("../../etc")), "name"),
         (with("/name", json!("")), "name"),
@@ -153,5 +153,50 @@ fn a_file_of_bytes_is_checked_and_shown_in_full() {
             Err(Refused::Template(problem)) => assert!(problem.contains(reason), "{problem}"),
             other => panic!("{other:?}"),
         }
+    }
+}
+
+/// What is new in a file makes it one of form 2, and nothing else does.
+#[test]
+fn an_older_murmur_can_tell_whether_it_can_read_a_file() {
+    let old = Template::read(&good().to_string()).unwrap();
+    assert_eq!(old.clone().formed().murmur_template, 1);
+    for (wish, value, line) in [
+        ("finisher", json!("reviewer"), "A reviewer can finish tasks"),
+        ("lead_begins", json!(true), "The lead may begin"),
+        ("level", json!({"preset": "strict"}), "Strict"),
+        (
+            "limits",
+            json!({"minutes": 60}),
+            "Minutes without a word from you: 60",
+        ),
+        (
+            "start",
+            json!({"model": "opus", "effort": "high"}),
+            "opus, high",
+        ),
+    ] {
+        let template = Template::read(&with(&format!("/wishes/{wish}"), value)).unwrap();
+        let file = template.to_file().unwrap();
+        assert!(file.contains("\"murmur_template\": 2"), "{wish}: {file}");
+        let again = Template::read(&file).unwrap();
+        assert_eq!(again.wishes, template.wishes);
+        // Whoever uses it sees it first.
+        let parts = again.parts();
+        let (_, asks) = parts.last().unwrap();
+        assert!(asks.iter().any(|one| one.contains(line)), "{asks:?}");
+    }
+}
+
+#[test]
+fn a_file_cannot_bring_odd_limits_or_an_option_as_a_model() {
+    for (path, value, reason) in [
+        ("/wishes/limits", json!({"week": 101}), "at most"),
+        ("/wishes/limits", json!({"hours": 1}), "unknown field"),
+        ("/wishes/start", json!({"model": "--dangerous"}), "model"),
+        ("/wishes/start", json!({"model": "a b"}), "model"),
+    ] {
+        let problem = refused(&with(path, value));
+        assert!(problem.contains(reason), "{problem}");
     }
 }

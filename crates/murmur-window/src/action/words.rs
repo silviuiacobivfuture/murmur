@@ -97,6 +97,7 @@ impl Action {
             Self::Move(moved) => moved.failed(),
             Self::Driving(doing) => doing.failed(),
             Self::Share(sharing) => sharing.failed(),
+            Self::Limiting { failed, .. } => failed.clone(),
             Self::Meet(meeting) => meeting.failed(),
             Self::Way(way) => way.failed(),
         }
@@ -146,7 +147,7 @@ impl Action {
                 key: Some(key),
                 said,
             } => format!("{said} {key}"),
-            Self::Level { said, .. } => said.clone(),
+            Self::Level { said, .. } | Self::Limiting { done: said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
             Self::NewTask { .. } => "Created the task".into(),
             Self::GiveNew { key, to } => format!("Created {key} and gave it to {to}"),

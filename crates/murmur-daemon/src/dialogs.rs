@@ -19,6 +19,7 @@ use crate::{
     handover::Waiting,
     house::House,
     hub::{Hub, lock, now},
+    limits,
     lines::Lines,
     permission,
 };
@@ -258,6 +259,8 @@ pub(crate) fn done(
     let Some((one, is_ours)) = found else {
         return Ok(());
     };
+    // The Human answered, here or on another screen.
+    hub.with(|active| limits::word(&active.engine, claude_session))?;
     if !is_ours {
         close(hub, one.dialog, Closed::Terminal)?;
     }

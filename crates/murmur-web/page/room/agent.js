@@ -55,6 +55,8 @@ function aboutView(who) {
     !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who)),
     part('How it works', textOf(who, machine)),
     latePart(driveScript, 'tunePart', who),
+    !machine.is_foreign && latePart(limitsScript, 'agentUsed', who),
+    !machine.is_foreign && latePart(limitsScript, 'agentLimits', who),
     part('Where it runs', facts(['Machine', `${machine.name}, ${machine.online ? 'online' : 'offline'}`], agent.folder && ['Folder', oneLine(agent.folder, 200)]), latePart(agentScript, 'runsPart', who) || (!agentScript.made && !agentScript.failure && !machine.is_foreign && machine.online && ghost('runs', '', setting('Claude', 'It runs', button('Stop', () => {}))))),
     part('Who reaches it', machine.is_foreign ? note(`Only ${otherOf(machine)} decides about it.`) : reachedBy(machine, agent)));
 }
@@ -114,5 +116,6 @@ function reachedBy(machine, agent) {
     h('div', { key: 'reach', class: 'line top' }, icon(look('policy', policy).icon, 18), h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, REACHES[policy]), note(why))),
     setting('Its own setting', 'Counts before what is set for the room and the machine.', [policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, isOwn ? agent.policy.policy : null, isOwn ? look('policy', agent.policy.policy).word : 'Inherit')]),
+    latePart(limitsScript, 'timedLines', { agent: { agent: agent.name, machine: machine.name } }),
   ];
 }

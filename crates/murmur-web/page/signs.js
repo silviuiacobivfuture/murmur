@@ -35,7 +35,7 @@ function signOf(what) {
   if (kind === 'dialog') return signOfAsk(askOf(item));
   if (kind === 'change') return signOfChange(what.change);
   if (kind === 'task') return signOfTask(what);
-  return { approval: 'message', answer: 'message', leaderless: 'lead', update: 'versions', context: 'text', wish: 'person', knock: 'person', net_answer: 'person' }[kind] || kind;
+  return { approval: 'message', answer: 'message', leaderless: 'lead', update: 'versions', context: 'text', wish: 'person', knock: 'person', net_answer: 'person', limit: 'change', rule: 'change' }[kind] || kind;
 }
 
 // An icon on a field in its colour. The words beside it say the same.

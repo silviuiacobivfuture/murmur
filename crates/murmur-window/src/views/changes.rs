@@ -1,18 +1,19 @@
 //! Changes that only the Human can allow: their words, as in `changes.js` of the page,
 //! and a card for each that waits. `overlays::change` shows what would happen.
 
+mod bounded;
 mod note;
 mod paced;
 pub mod run;
 mod typed;
+mod wisher;
 
 use eframe::egui::Ui;
 use murmur_core::{Address, Label, Policy, PolicySource};
-use murmur_proto::{
-    ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
-};
+use murmur_proto::{ApprovalOf, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings};
 
 use self::note::note_field;
+pub use self::wisher::{wisher_in, wisher_of};
 use super::{plane_accounts, short_flows, signs, waiting};
 use crate::{
     app::App,
@@ -32,7 +33,6 @@ pub struct Facts {
     pub means: Option<String>,
     /// What stays as it is.
     pub rest: Option<String>,
-    /// Messages then pass without the Human.
     pub is_trust: bool,
     /// What runs, in full.
     pub command: Option<String>,
@@ -60,28 +60,6 @@ impl Facts {
             means: Some(means.into()),
             ..self
         }
-    }
-}
-
-/// The agent that asks, if one does.
-pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
-    match &info.by {
-        Author::Agent(agent) => Some(Address {
-            agent: agent.clone(),
-            machine: info.machine.clone(),
-        }),
-        _ => None,
-    }
-}
-
-/// Such as "api on desk asks for a change".
-pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
-    match (wisher_of(info), &info.by) {
-        (Some(who), _) if typed::is_typed(info) => format!("Typed in {}", app.words_in(room, &who)),
-        _ if typed::is_typed(info) => format!("Typed in a Claude on {}", info.machine),
-        (Some(who), _) => format!("{} {}", app.words_in(room, &who), run::wish(info)),
-        (_, Author::Human) => "You asked for a change".into(),
-        _ => format!("Somebody on {} asks for a change", info.machine),
     }
 }
 
@@ -233,6 +211,13 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                 "{machine} can then do in Plane all that the key allows. If you did not choose that, say no."
             ))
         }
+        Change::Timed { .. }
+        | Change::TimedOver { .. }
+        | Change::TimedSeen { .. }
+        | Change::FirstLevel { .. }
+        | Change::StartModel { .. }
+        | Change::Limit { .. }
+        | Change::GoOn { .. } => bounded::facts(app, room, change),
         Change::Typed {
             machine, command, ..
         } => typed::facts(machine, command),

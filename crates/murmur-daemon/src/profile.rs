@@ -31,6 +31,8 @@ pub(crate) const AROUND: &str = "around.json";
 pub(crate) const ROUTER: &str = "router.json";
 /// The text for all agents, see `contexts::spread`. As `DEFAULTS`.
 pub(crate) const CONTEXTS: &str = "contexts.json";
+/// Limits for all rooms, see `limits::spread`.
+pub(crate) const LIMITS: &str = "limits.json";
 /// The texts that Claudes which murmur starts have in their system prompt.
 pub(crate) const PROMPT: &str = "start_context.md";
 /// As `DEFAULTS`: when this machine warns, and of what it does now.

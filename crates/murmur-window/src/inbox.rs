@@ -79,6 +79,8 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
         Waiting::NetAnswer { asked } => Some(made_up(&asked.id)),
         // Not an entry, but it tells the tasks of a room apart.
         Waiting::Task { task, .. } => Some(made_up(&task.key)),
+        Waiting::Limit { notice } => Some(made_up(&format!("limit {}", notice.agent))),
+        Waiting::Rule { notice } => Some(notice.rule.id),
         Waiting::Versions { .. } => Some(made_up("versions")),
         Waiting::Update { .. } => Some(made_up("update")),
         Waiting::Leaderless { .. } | Waiting::Role { .. } => None,

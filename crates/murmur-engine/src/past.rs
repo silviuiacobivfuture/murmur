@@ -1,6 +1,7 @@
 //! What was decided and changed in the room, by whom and where. From the log, so that
 //! all machines say the same.
 
+mod bounds;
 mod say;
 mod tasks;
 mod words;

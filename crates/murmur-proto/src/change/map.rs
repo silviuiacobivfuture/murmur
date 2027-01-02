@@ -3,7 +3,7 @@
 use super::{ApprovalOf, Change};
 
 impl<A, M> ApprovalOf<A, M> {
-    fn map<B, N, E>(
+    pub fn map<B, N, E>(
         self,
         agent: &mut impl FnMut(A) -> Result<B, E>,
         machine: &mut impl FnMut(M) -> Result<N, E>,
@@ -27,6 +27,35 @@ impl<A, M> Change<A, M> {
             Self::Approval { of, policy } => Change::Approval {
                 of: of.map(&mut agent, &mut machine)?,
                 policy,
+            },
+            Self::Timed {
+                of,
+                policy,
+                ends,
+                before,
+            } => Change::Timed {
+                of: of.map(&mut agent, &mut machine)?,
+                policy,
+                ends,
+                before,
+            },
+            Self::TimedOver { rule } => Change::TimedOver { rule },
+            Self::TimedSeen { rule } => Change::TimedSeen { rule },
+            Self::FirstLevel { level } => Change::FirstLevel { level },
+            Self::StartModel { tune } => Change::StartModel { tune },
+            Self::Limit { of, limits, at } => Change::Limit {
+                of: of.map(&mut agent)?,
+                limits,
+                at,
+            },
+            Self::GoOn {
+                agent: one,
+                limit,
+                since,
+            } => Change::GoOn {
+                agent: agent(one)?,
+                limit,
+                since,
             },
             Self::Lead { agent: one } => Change::Lead { agent: agent(one)? },
             Self::StartLead {

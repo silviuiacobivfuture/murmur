@@ -11,6 +11,7 @@ use crate::{
     Engine, EngineError,
     change_check::{is_shown, tidy},
     granted::{is_by_its_machine, is_over},
+    limits::check_bounds,
     room_log::Asked,
 };
 
@@ -64,6 +65,7 @@ impl Engine {
         if let Change::Include { settings, .. } = &mut change {
             *settings = state.in_force().map(|one| one.id).into_iter().collect();
         }
+        self.complete_end(&mut change);
         change
     }
 
@@ -108,9 +110,22 @@ impl Engine {
         why: &str,
         now: u64,
     ) -> Result<EntryId, EngineError> {
+        self.ask_one(by, change, (why, MAX_OPEN_CHANGES), now)
+    }
+
+    /// The same for one of many that come together, as the wishes of a template. `most`:
+    /// how many requests of one agent can wait.
+    pub(crate) fn ask_one(
+        &mut self,
+        by: Author,
+        change: Change,
+        (why, most): (&str, usize),
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
         self.require_author(&by)?;
         let change = self.as_of_now(tidy(change));
         self.check_change(&change)?;
+        check_bounds(&by, &change, now)?;
         if self.is_nothing(&change) {
             return Err(Refused::ChangeNothing.into());
         }
@@ -131,8 +146,8 @@ impl Engine {
             let own = self.id();
             let is_agent = matches!(by, Author::Agent(_));
             let same = |(id, asked): &&(&EntryId, &Asked)| id.author == own && asked.by == by;
-            if is_agent && open.iter().filter(same).count() >= MAX_OPEN_CHANGES {
-                return Err(Refused::ChangesFull(MAX_OPEN_CHANGES).into());
+            if is_agent && open.iter().filter(same).count() >= most {
+                return Err(Refused::ChangesFull(most).into());
             }
             if open.len() >= MAX_ROOM_CHANGES {
                 return Err(Refused::ChangesFull(MAX_ROOM_CHANGES).into());
@@ -167,6 +182,7 @@ impl Engine {
     pub fn make_change(&mut self, by: Author, change: Change, now: u64) -> Result<(), EngineError> {
         let change = self.as_of_now(change);
         self.check_change(&change)?;
+        check_bounds(&by, &change, now)?;
         let seen = self.outcome(&change)?.seen;
         let waits = self
             .open_changes()
@@ -294,6 +310,7 @@ impl Engine {
         let original = asked.change.change().cloned();
         let change = self.change_asked(id)?;
         self.check_change(&change)?;
+        check_bounds(&by, &change, now)?;
         if self.outcome(&change)?.seen != seen {
             return Err(Refused::ChangeOutdated.into());
         }
@@ -317,7 +334,10 @@ impl Engine {
     /// What a yes leads to that is not read from the answer itself. Older machines
     /// understand it too.
     fn follow_yes(&mut self, change: Change, now: u64) -> Result<(), EngineError> {
-        match change {
+        if let Change::TimedOver { rule } = &change {
+            return self.restore(*rule, now);
+        }
+        match change.plain() {
             Change::Approval {
                 of: ApprovalOf::Machine(machine),
                 policy,

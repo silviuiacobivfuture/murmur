@@ -14,8 +14,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Waiting};
 
 use super::{
-    approvals, around, changes, dialogs, guide, home_rows, lead, map, overview, places, questions,
-    shared, task_card, tasks, texts, updates, wishes,
+    approvals, around, changes, dialogs, guide, home_rows, lead, limits, map, overview, places,
+    questions, shared, task_card, tasks, texts, updates, wishes,
 };
 use crate::{
     app::{App, View},
@@ -277,6 +277,7 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         Waiting::Wish { wish } => wishes::card(app, ui, room, wish),
         Waiting::Knock { knock } => around::knock(app, ui, room, knock),
         Waiting::NetAnswer { asked } => around::answered(app, ui, asked),
+        Waiting::Limit { .. } | Waiting::Rule { .. } => limits::card(app, ui, room, entry),
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
         // `Role` is of a murmur before 0.9. Nothing asks for it any more.
         Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}

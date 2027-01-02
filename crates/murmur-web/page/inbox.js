@@ -32,6 +32,7 @@ function forgetInbox() {
 
 const keyOf = ({ room, what }) => {
   const it = what.item || what.change || what.wish || what.knock;
+  if (what.notice) return `${what.kind} ${room} ${what.notice.agent ? at(what.notice.agent) : idOf(what.notice.rule.id)}`;
   return what.asked ? what.asked.id : it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
 };
 
@@ -72,7 +73,7 @@ function fillInbox(items, more) {
 
 // Keeps what left the list. What murmur needed itself is no answer of anybody.
 function noteAnswered(isGone) {
-  const gone = waitingItems().filter((entry) => !['answer', 'update', 'versions', 'leaderless'].includes(entry.what.kind) && isGone(entry))
+  const gone = waitingItems().filter((entry) => !['answer', 'update', 'versions', 'leaderless', 'limit', 'rule'].includes(entry.what.kind) && isGone(entry))
     .map((entry) => ({ entry, at: Date.now(), said: inbox.mine.get(keyOf(entry)) || null }));
   for (const { entry } of gone) inbox.mine.delete(keyOf(entry));
   if (inbox.items && gone.length) inbox.answered = [...gone.reverse(), ...inbox.answered].slice(0, 20);
@@ -117,7 +118,7 @@ function ownItems() {
 const isKnown = ({ what: { kind, item } }) => ({
   approval: () => messageOf(item), question: () => item.event.question, answer: () => item.event.answer,
   dialog: () => item.event.dialog, role: () => true, change: () => true, leaderless: () => true,
-  task: () => true, versions: () => true, update: () => true, context: () => true, wish: () => true, knock: () => true, net_answer: () => true,
+  task: () => true, versions: () => true, update: () => true, context: () => true, wish: () => true, knock: () => true, net_answer: () => true, limit: () => true, rule: () => true,
 }[kind] || (() => false))();
 
 // With a single room the status names none, so the page does not know its ID.

@@ -354,6 +354,7 @@ impl State {
             Request::People(ask) => {
                 return persons::answer(&mut self.persons, &mut self.status, ask);
             }
+            Request::Limits(ask) => return board::bounds::answer(&mut self.status, ask),
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Log(ask) => return self.logs.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),

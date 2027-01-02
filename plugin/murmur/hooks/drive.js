@@ -32,6 +32,49 @@ let turns = 0
 let told = ''
 let beats = 0
 let commands = []
+/** Turns that ended and that murmur does not know yet. */
+let finished = []
+const MOST_FINISHED = 100
+/** What the last request of this conversation was answered over. */
+let lastRequest
+
+/** The numbers of Claude's API, under murmur's names. */
+const tokensOf = (usage) => ({
+  input: usage.input_tokens,
+  output: usage.output_tokens,
+  cache_read: usage.cache_read_input_tokens,
+  cache_write: usage.cache_creation_input_tokens,
+})
+
+/** How much of the plan and of the context is used, and what Claude Code estimates that
+ * the conversation cost. Nothing is worked out here, and what is not known is left out. */
+async function used($) {
+  let usage
+  try {
+    usage = await $.session.usage()
+  } catch {
+    // A version that does not know it.
+    return {}
+  }
+  const plan = (usage.rateLimits ?? []).map(({ kind, percentUsed, resetsAt }) => {
+    const resets = Date.parse(resetsAt ?? '')
+    return {
+      kind,
+      percent: Math.max(0, Math.floor(percentUsed)),
+      ...(resets > 0 ? { resets } : {}),
+    }
+  })
+  const window = usage.context?.window
+  // After the context was made smaller, nobody knows it until the next answer.
+  const isKnown = usage.context?.tokens !== undefined && lastRequest
+  const context = {
+    ...(isKnown ? lastRequest : {}),
+    ...(window > 0 ? { window: Math.floor(window) } : {}),
+  }
+  const { usd, hasUnknownPrice } = usage.cost ?? {}
+  const cost = { micros: Math.round(usd * 1_000_000), unsure: hasUnknownPrice === true }
+  return { plan, context, ...(usd >= 0 ? { cost } : {}) }
+}
 
 const tuneOf = (model, effort) => ({
   ...(model ? { model } : {}),
@@ -62,7 +105,7 @@ async function state($) {
     }))
   }
   beats += 1
-  return { own, commands, subagents: others }
+  return { own, commands, subagents: others, ...(await used($)) }
 }
 
 function drop() {
@@ -71,7 +114,8 @@ function drop() {
   isDropped = true
 }
 
-/** Tells murmur, which then shows it. Nothing of this Claude depends on it. */
+/** Tells murmur, which then shows it. Nothing of this Claude depends on it. Returns whether
+ * murmur has it. */
 async function say($, what) {
   const stdin = JSON.stringify(what)
   const env = await $.process.hookEnv()
@@ -82,12 +126,13 @@ async function say($, what) {
         env,
         timeoutMs: 10_000,
       })
-      if (exitCode === 0) return
+      if (exitCode === 0) return true
     } catch {
       // The same as another code.
     }
     await $.clock.sleep(BEAT)
   }
+  return false
 }
 
 const ran = ($, session, id, how) => say($, { session_id: session, ran: { id, ...how } })
@@ -208,11 +253,15 @@ async function beat($) {
   }
   const now = await state($)
   const text = JSON.stringify(now)
-  if (text === told && !isDropped) return
+  if (text === told && !isDropped && finished.length === 0) return
   told = text
   const dropped = isDropped
   isDropped = false
-  await say($, { session_id: session, tell: { ...now, dropped } })
+  const turnsNow = finished
+  finished = []
+  const isHeard = await say($, { session_id: session, tell: { ...now, dropped, turns: turnsNow } })
+  // murmur counts each turn once, so it may hear of one again.
+  if (!isHeard) finished = [...turnsNow, ...finished].slice(-MOST_FINISHED)
 }
 
 export function register(on) {
@@ -235,11 +284,22 @@ export function register(on) {
     } else {
       others = { ...others, [e.agentId]: tuneOf(tune.model ?? e.model, tune.effort ?? e.effort) }
     }
-    return yield* next(isSet(tune) ? { ...e, ...tune } : e)
+    const step = yield* next(isSet(tune) ? { ...e, ...tune } : e)
+    if (e.agentId === undefined && step?.usage) {
+      // What it wrote is not in this request.
+      lastRequest = { tokens: { ...tokensOf(step.usage), output: 0 }, model: step.usage.model }
+    }
+    return step
   })
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    const turn = {
+      id: e.agentId === undefined ? e.turnId : `${e.turnId} ${e.agentId}`,
+      subagent: e.agentId !== undefined,
+      ...(e.usage ? { model: e.usage.model, tokens: tokensOf(e.usage) } : {}),
+    }
+    finished = [...finished, turn].slice(-MOST_FINISHED)
     if (e.agentId !== undefined) {
       const { [e.agentId]: _, ...rest } = others
       others = rest

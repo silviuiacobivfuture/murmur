@@ -16,7 +16,7 @@ use crate::{
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
-    viewer, ways, work,
+    viewer, ways, work, work_limits,
 };
 
 /// One script, so that the page needs few round trips. Its files have the same
@@ -160,6 +160,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &viewer::SERVED_STYLE,
         &share::SERVED,
         &share::SERVED_STYLE,
+        &work_limits::SERVED,
         &log::SERVED,
         &log::SERVED_STYLE,
         &persons::SERVED,
@@ -201,8 +202,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 45] = [
-static LASTING: [(&str, Part); 44] = [
+static LASTING: [(&str, Part); 47] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -222,6 +222,7 @@ static LASTING: [(&str, Part); 44] = [
     ("/viewer.css", text!(viewer::SERVED_STYLE)),
     ("/share.js", text!(share::SERVED)),
     ("/share.css", text!(share::SERVED_STYLE)),
+    ("/limits.js", text!(work_limits::SERVED)),
     ("/log.js", text!(log::SERVED)),
     ("/log.css", text!(log::SERVED_STYLE)),
     ("/persons.js", text!(persons::SERVED)),
@@ -309,6 +310,7 @@ fn whole(path: &str) -> Option<Response> {
         "/viewer.css" => style(&viewer::SERVED_STYLE),
         "/share.js" => script(&share::SERVED),
         "/share.css" => style(&share::SERVED_STYLE),
+        "/limits.js" => script(&work_limits::SERVED),
         "/log.js" => script(&log::SERVED),
         "/log.css" => style(&log::SERVED_STYLE),
         "/persons.js" => script(&persons::SERVED),

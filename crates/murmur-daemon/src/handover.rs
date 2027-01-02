@@ -12,6 +12,7 @@ use tokio::time::sleep;
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
+    limits,
     lines::Lines,
     presence, start, tasks,
 };
@@ -26,6 +27,8 @@ pub(crate) struct Handed {
     news: Option<Box<tasks::News>>,
     /// What a new lead has to know, instead of messages.
     is_summary: bool,
+    /// The Human wrote one of them, and limits count from there.
+    is_word: bool,
 }
 
 impl Handed {
@@ -36,6 +39,7 @@ impl Handed {
             ids: vec![],
             news: None,
             is_summary: true,
+            is_word: false,
         }
     }
 
@@ -54,6 +58,9 @@ impl Handed {
             return;
         }
         let delivered = |engine: &mut murmur_engine::Engine| {
+            if self.is_word {
+                limits::word(engine, &self.claude_session)?;
+            }
             engine.delivered(&self.claude_session, &self.ids, now())
         };
         let news = self.news.take();
@@ -88,7 +95,12 @@ pub(crate) fn take(
     // handed over twice.
     let (items, news) = hub.with(|active| {
         let mut items = active.engine.ready(claude_session, waking)?;
-        let mut news = tasks::news(hub, active, claude_session, waking);
+        let stops = limits::stops(hub, active, claude_session, waking, &mut items);
+        let mut news = tasks::news(hub, active, claude_session, (waking, stops));
+        // News alone begins a turn too, which one agent too many must not do.
+        if waking && !stops && items.is_empty() && news.is_some() {
+            news = news.filter(|_| limits::may_wake(hub, active, claude_session));
+        }
         items.extend(news.as_ref().map(|news| news.item.clone()));
         let mut handing = lock(&hub.handing);
         items.retain(|item| handing.insert(item.id));
@@ -101,6 +113,7 @@ pub(crate) fn take(
         ids: items.iter().map(|item| item.id).collect(),
         news: news.map(Box::new),
         is_summary: false,
+        is_word: items.iter().any(limits::is_word),
     };
     Ok((items, handed))
 }
@@ -123,6 +136,7 @@ pub(crate) fn take_for_subagent(
         ids: items.iter().map(|item| item.id).collect(),
         news: None,
         is_summary: false,
+        is_word: false,
     };
     Ok((items, handed))
 }

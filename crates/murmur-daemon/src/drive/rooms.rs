@@ -21,7 +21,7 @@ pub(crate) fn stored(engine: &Engine) -> Result<Stamped<Tune>, DaemonError> {
     Ok(shared::load(engine, START_TUNE)?.unwrap_or_default())
 }
 
-pub(super) fn set(hub: &Hub, tune: Tune) -> Result<(), DaemonError> {
+pub(crate) fn set(hub: &Hub, tune: Tune) -> Result<(), DaemonError> {
     check(&tune)?;
     shared::change_here(hub, START_TUNE, tune)?;
     hub.changed();

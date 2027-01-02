@@ -5,7 +5,7 @@ use murmur_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Level, PlaneId, PlanePart, ProjectPace, Refused, TaskState};
+use crate::{Level, LimitRow, NamedRule, PlaneId, PlanePart, ProjectPace, Refused, TaskState};
 
 /// That the agents of a room have, all together.
 pub const MAX_PROJECTS: usize = 10;
@@ -234,6 +234,12 @@ pub struct RoomSettings {
     /// When agents write and when they test, for each project with checks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub paces: Vec<ProjectPace>,
+    /// What the Human limits, where something is set.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<LimitRow>,
+    /// Approval settings that end by themselves, the next one first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub timed: Vec<NamedRule>,
 }
 
 /// The name of the group of a project: its key, as names are written.

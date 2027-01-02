@@ -101,7 +101,7 @@ murmur room project api@desk none
 
 ## Templates
 
-A template brings a purpose, rules and roles. Three come with murmur:
+A template brings a purpose, rules, roles and settings. Three come with murmur:
 
 - **build** makes features
 - **find-out** answers questions with sources
@@ -124,7 +124,8 @@ murmur room template import books.json
 murmur room template delete books
 ```
 
-- A template holds texts and roles. It holds no agent, machine, project or key. But it holds
+- A template holds texts, roles and settings: approvals, tasks, limits, checks, and the model of new
+  agents. It holds no agent, machine, project, key, password, PIN or message. But it holds
   what you wrote into the texts, so read them before you share the file.
 - On the screens, open the room, then "What it is for". "Save as a file" puts the file where saved
   files go. "Add from a file" reads one.
@@ -132,8 +133,10 @@ murmur room template delete books
 - An import shows everything first, because the agents of a room follow these texts.
 - Agents take the texts as your words only if murmur brought the template, or if you saved it.
   If an agent saved it, the texts are a proposal until you write them yourself.
-- A template can only ask for an approval setting or for tasks. That becomes a request to
-  you, and nothing of it counts before your yes.
+- A template can only ask for its settings. Each one becomes a request to you, and does not count
+  before your yes.
+- A new room can begin with a template: choose it in "New room", or add `--template build` to
+  `murmur room new`.
 - Changing or deleting a template changes no room.
 
 ## The lead

@@ -1,4 +1,4 @@
-// Templates for rooms: texts and roles, to use, to keep, and to give away as a file.
+// Templates for rooms: texts, roles and settings, to use, to keep, and to give away as a file.
 
 // Those of the room and those that come with murmur, once they were read.
 async function loadTemplates() {
@@ -83,16 +83,19 @@ function keepTemplate({ template, parts }) {
   });
 }
 
+const hasWishes = (name) => (state.templates || []).some(({ template }) => template.name === name && Object.values(template.wishes || {}).some(Boolean));
+
 function useTemplate(name, now) {
   const lost = [...ROOM_TEXTS, ['rules', 'Rules']].filter(([key]) => (now[key] || {}).text).map(([, title]) => title);
   return askChange({
-    title: `Use the template ${name}?`, yes: 'Use it', rest: 'agents, projects and messages.', effects: lost.length > 0 && { title: 'This is replaced:', lines: lost },
+    title: `Use the template ${name}?`, yes: 'Use it', rest: 'agents, projects and messages.',
+    effects: [lost.length > 0 && { title: 'This is replaced:', lines: lost }, hasWishes(name) && { title: 'Its settings:', lines: ['Each one waits for your yes in the Inbox. Until then it does not count.'] }].filter(Boolean),
     run: () => act({ kind: 'use', name, path: 'asks/room', body: { ask: 'use_template', from: 'user', template: name } }),
   });
 }
 
 const saveTemplate = () => nameEdit({
-  title: 'Save as a template', what: 'template', now: null, label: 'Save', taken: (state.templates || []).map(({ template }) => template.name), help: () => 'No agent, project or approval is kept in it.',
+  title: 'Save as a template', what: 'template', now: null, label: 'Save', taken: (state.templates || []).map(({ template }) => template.name), help: () => 'It has the texts, roles, limits and settings. No agent, project, PIN, password or message is in it.',
   save: (name) => act({ kind: 'template', name, isNew: true, path: 'asks/room', body: { ask: 'save_template', from: { room: { name, about: `Like ${state.status.room}` } }, replace: false } }).then(loadTemplates),
 });
 

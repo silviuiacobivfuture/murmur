@@ -27,7 +27,7 @@ pub fn wisher(info: &ChangeInfo) -> String {
 pub fn title(info: &ChangeInfo, status: Option<&Status>) -> String {
     let what = match &info.change {
         Some(murmur_proto::Change::Typed { command, .. }) => clean(command),
-        Some(change) => facts(change, status).line(),
+        Some(change) => facts(None, change, status).line(),
         None => "only a newer murmur can show it".into(),
     };
     format!("{}: {what}", wisher(info))
@@ -43,7 +43,11 @@ pub fn card(look: &Look, info: &ChangeInfo, status: Option<&Status>, id: &str) -
     text += &format!("  At {}\n", look.time(info.at));
     match &info.change {
         Some(change) => {
-            text += &effects(look, &facts(change, status), info.outcome.as_ref());
+            text += &effects(
+                look,
+                &facts(Some(look), change, status),
+                info.outcome.as_ref(),
+            );
         }
         None => {
             let words = "This machine cannot show it. Update murmur here, or say no.";

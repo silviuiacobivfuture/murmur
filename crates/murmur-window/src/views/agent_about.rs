@@ -4,10 +4,12 @@
 use eframe::egui::Ui;
 use murmur_core::{Address, Recipient};
 use murmur_proto::{
-    AgentInfo, Change, ContextOf, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole,
+    AgentInfo, ApprovalOf, Change, ContextOf, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole,
 };
 
-use super::{fields::setting, fleet, home, policies, reach, room_agents, starts, subagents, tasks};
+use super::{
+    fields::setting, fleet, home, limits, policies, reach, room_agents, starts, subagents, tasks,
+};
 use crate::{
     app::{App, View},
     icons,
@@ -39,6 +41,10 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
             part(ui, "Model and commands", |ui| {
                 super::tuning::part(app, ui, &seat)
             });
+        }
+        if other.is_none() {
+            part(ui, "Usage", |ui| limits::used::of_agent(app, ui, who));
+            part(ui, "Limits", |ui| limits::of_agent(app, ui, &machine, who));
         }
         part(ui, "Where it runs", |ui| {
             place(ui, &machine, &agent);
@@ -280,4 +286,5 @@ fn reached(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo,
         policies::own(app, ui, machine, agent);
         policies::waiting(app, ui, machine, Some(&agent.name));
     });
+    limits::rules::lines(app, ui, &ApprovalOf::Agent(who.clone()));
 }

@@ -132,6 +132,7 @@
 {"request":"room","ask":"why","from":{"agent":"api","machine":"desk"},"to":{"agent":"api","machine":"desk"}}
 {"request":"room","ask":"use_template","from":"user","template":"build"}
 {"request":"room","ask":"templates"}
+{"request":"room","ask":"begin_with","template":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","by_human":true}}
 {"request":"room","ask":"save_template","from":{"room":{"name":"build","about":"a"}},"replace":false}
 {"request":"room","ask":"save_template","from":{"file":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","roles":[{"role":"worker","count":2,"hint":"h"}],"wishes":{"approval":"auto","tasks":true}}},"replace":true}
 {"request":"room","ask":"delete_template","name":"build"}
@@ -401,3 +402,9 @@
 {"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","mark":"m"},"password":"p"}
 {"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","stay":["desk"],"mark":"m"},"password":"p"}
 {"request":"change_nets","change":{"change":"move_back"},"password":"p"}
+{"request":"limits","ask":"set","of":{"agent":{"agent":"api","machine":"desk"}},"limits":{"minutes":60}}
+{"request":"limits","ask":"set","of":"all","limits":{"at_once":3}}
+{"request":"limits","ask":"go_on","agent":{"agent":"api","machine":"desk"},"limit":"at_once"}
+{"request":"limits","ask":"seen","rule":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"limits","ask":"used"}
+{"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}

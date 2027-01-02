@@ -154,6 +154,9 @@ fn is_about_room(change: &Change) -> bool {
         Change::Approval {
             of: ApprovalOf::Room,
             ..
+        } | Change::Timed {
+            of: ApprovalOf::Room,
+            ..
         } | Change::Include { .. }
             | Change::Work { .. }
             | Change::RoomTasks { .. }
@@ -246,17 +249,26 @@ impl Folded {
                 };
                 if asked.answer.is_none() {
                     asked.answer = Some((*allow, shown));
+                    if let (true, Some(change)) = (*allow, asked.change.change()) {
+                        state.bound(*request, change, shown);
+                    }
                     match &asked.change {
                         // What a team said about a member counted before what the
                         // Human set for the agent itself. An entry about
                         // the room comes before a later one, see `leave_teams`.
-                        Wish::Now(Change::Approval {
-                            of: ApprovalOf::Agent(_),
-                            ..
-                        }) if *allow && !self.is_new => {}
+                        Wish::Now(
+                            Change::Approval {
+                                of: ApprovalOf::Agent(_),
+                                ..
+                            }
+                            | Change::Timed {
+                                of: ApprovalOf::Agent(_),
+                                ..
+                            },
+                        ) if *allow && !self.is_new => {}
                         Wish::Now(change) if *allow => {
                             self.is_new |= is_about_room(change);
-                            state.grant(*request, change, members);
+                            state.grant(*request, &change.plain(), members);
                             state.phase_began(change, shown);
                         }
                         Wish::Old(change) if *allow => {

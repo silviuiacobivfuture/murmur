@@ -4,7 +4,7 @@ use murmur_proto::{Ask, ChangeInfo, Event, Item, Leading, Status, TaskInfo, Task
 
 use super::{Rows, SHOWN, Target};
 use crate::{
-    commands::{changes, messages, tasks, versions},
+    commands::{changes, limits, messages, tasks, versions},
     ids::short,
     look::Tone,
     text::{clean, count},
@@ -159,7 +159,10 @@ pub fn show(rows: &mut Rows, status: &Status) {
     let elsewhere = status.rooms.iter().filter(|room| !room.is_shown);
     let elsewhere: Vec<_> = elsewhere.filter(|room| room.waiting > 0).collect();
     let updates = versions::blocks(rows.look, status);
-    let total = all.len() + usize::from(is_leaderless) + updates.len();
+    let reached = limits::reached(status);
+    let soon = status.settings.timed.iter();
+    let soon: Vec<_> = soon.filter(|rule| rule.is_soon(rows.look.now())).collect();
+    let total = all.len() + usize::from(is_leaderless) + updates.len() + reached.len() + soon.len();
     if total == 0 && elsewhere.is_empty() {
         rows.blank();
         let line = rows.line().put(Tone::Good, "✓ Nothing waits for you.");
@@ -193,6 +196,22 @@ pub fn show(rows: &mut Rows, status: &Status) {
             all.len() - shown
         );
         rows.text(Tone::Quiet, 2, &more);
+    }
+    if !reached.is_empty() || !soon.is_empty() {
+        rows.text(Tone::Title, 0, "Limits and rules");
+    }
+    for (agent, at) in reached {
+        rows.text(Tone::Warn, 0, &format!("? {}", at.what(&agent.to_string())));
+        rows.text(Tone::Quiet, 2, &format!("`murmur limit go-on {agent}`"));
+    }
+    for rule in soon {
+        let at = rule.at.map_or(String::new(), |at| rows.look.time(at));
+        rows.text(Tone::Warn, 0, &format!("? {} It ends {at}.", rule.what()));
+        rows.text(
+            Tone::Quiet,
+            2,
+            "To keep it, run `murmur policy set` again without an end.",
+        );
     }
     if is_leaderless || !updates.is_empty() {
         rows.text(Tone::Title, 0, "From murmur");

@@ -69,6 +69,7 @@ impl LogIn {
 
     pub fn accepted(self, app: &mut App) {
         app.overlay = self.under.map(|under| *under);
+        app.logged_in();
         for (room, action, request) in self.held {
             app.act_again(room, action, request);
         }
