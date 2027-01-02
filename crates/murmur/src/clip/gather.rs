@@ -8,7 +8,7 @@ use std::{
 use murmur_desktop::{
     DesktopError,
     clipboard::{self, Clip, Source},
-    press::{self, Act, Unpressed},
+    press::{self, Act, Focus, Unpressed},
 };
 
 use super::{after::After, one_press::logged, passing::Passing};
@@ -46,9 +46,16 @@ impl Found {
 /// `keys`, for the log, is there also with an error.
 pub(super) fn gather(keys: &mut String) -> Result<Found, DesktopError> {
     let mut why = None;
-    if let Ok(focus) = press::focus(None)
-        && focus.can_press_copy()
+    let focus = press::focus(None).ok();
+    if focus.as_ref().is_some_and(Focus::hides_marks)
+        && let Ok((clip, Source::Marked)) = clipboard::latest(None)
     {
+        return Ok(Found {
+            source: Source::Marked,
+            ..Found::plain(clip)
+        });
+    }
+    if let Some(focus) = focus.filter(|it| it.can_press_copy() || it.hides_marks()) {
         // Kept before the key is pressed. The copy works without it too.
         let passing = Passing::begin(&focus).and_then(|passing| {
             let saved = passing.saved()?;

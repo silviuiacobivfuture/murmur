@@ -19,6 +19,7 @@ jobs:
         include:
           - { name: Linux, os: ubuntu-24.04, script: linux }
           - { name: sway, os: ubuntu-24.04, script: sway }
+          - { name: Moonlight, os: ubuntu-24.04, script: moonlight }
           - { name: macOS, os: macos-15, script: macos }
           - { name: Windows, os: windows-2025, script: windows }
     runs-on: ${{ matrix.os }}
@@ -44,8 +45,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             alacritty caja copyq dbus-x11 gir1.2-gtk-3.0 gir1.2-gtk-4.0 gnome-terminal i3-wm kitty mousepad \
-            foot konsole libxkbcommon-x11-0 nautilus nemo pcmanfm python3-gi python3-pyqt5 sway thunar wl-clipboard wtype \
+            foot grim konsole libxkbcommon-x11-0 nautilus nemo pcmanfm python3-gi python3-pyqt5 sway thunar wl-clipboard wtype \
             xclip xdotool xfce4-terminal xterm xvfb
+      - name: Install Sunshine and Moonlight
+        if: matrix.script == 'moonlight'
+        run: |
+          mkdir stream-tools && cd stream-tools
+          get() { curl --fail --silent --show-error --location --retry 3 --output "$2" "https://github.com/$1" && echo "$3  $2" | sha256sum --check; }
+          get SunshineStream/Sunshine/releases/download/v2026.914.233613/sunshine_2026.914.233613-1%2Bubuntu24.04_amd64.deb sunshine.deb c38e9c705f650f8705f61702717e99bec34044c5028fcb8f23a08fe041292c21
+          get moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0-x86_64.AppImage moonlight 787b0dcbd42ae90620e76fb8d77d7c441ba6473a91c2d7fc3a0fc2466f992437
+          sudo apt-get install --yes --no-install-recommends ./sunshine.deb libegl1 libgl1 libgl1-mesa-dri x11-utils
+          chmod +x moonlight && ./moonlight --appimage-extract > /dev/null
+          echo "STREAM_TOOLS=$PWD" >> "$GITHUB_ENV"
       - run: python3 scripts/desktops/${{ matrix.script }}.py
         if: runner.os != 'Windows'
       - run: python scripts/desktops/windows.py

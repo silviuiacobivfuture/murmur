@@ -9,10 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_desktop::{
-    clipboard,
-    press::{Act, Focus, Kind},
-};
+use murmur_desktop::press::{Act, Focus, Kind};
 use murmur_proto::{Failure, Pasted};
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +18,6 @@ use super::{
     hold::{self, PASSING},
     io, unexpected,
 };
-use crate::failure;
 
 /// How long a program may take to read after its key was pressed.
 const READING: Duration = Duration::from_secs(3);
@@ -31,14 +27,16 @@ const QUIET: Duration = Duration::from_millis(200);
 const LATE: Duration = Duration::from_millis(700);
 /// Where nobody can tell whether it was read, as on macOS and Windows. Too early would paste
 /// the wrong thing.
-const BLIND: Duration = Duration::from_millis(1500);
+pub(super) const BLIND: Duration = Duration::from_millis(1500);
+/// On Wayland, others can read again and again, and nobody can tell who it is.
+const ENOUGH: Duration = Duration::from_secs(4);
 /// The helper needs no longer for anything.
 const PATIENCE: Duration = Duration::from_secs(15);
 
 /// What the helper is asked, a line each.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Ask {
+pub(super) enum Ask {
     Begin {
         /// The window of the program whose reading counts.
         window: u64,
@@ -52,6 +50,10 @@ enum Ask {
     Back {
         seen: Option<u64>,
     },
+    /// The same after this many milliseconds, when nobody listens any more.
+    Later {
+        after: u64,
+    },
     /// What is offered stays.
     Keep,
     /// Nothing was offered, or another program has the clipboard.
@@ -61,7 +63,7 @@ enum Ask {
 /// What it answers, a line each.
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Say {
+pub(super) enum Say {
     /// Whether it can be put back. If that should work and did not, why.
     Saved {
         can: bool,
@@ -182,7 +184,7 @@ impl Passing {
     }
 
     /// After the last press: waits until the program has read, and puts back what was there.
-    pub(super) fn finish(self, pressed: Instant, saved: Option<After>) -> After {
+    pub(super) fn finish(mut self, pressed: Instant, saved: Option<After>) -> After {
         let program = &self.program;
         let new = if let Some(after) = saved {
             after
@@ -194,11 +196,15 @@ impl Passing {
                 program: program.clone(),
                 keys: self.keys.clone(),
             }
-        } else {
-            if !self.tells {
-                thread::sleep(BLIND);
-            }
+        } else if self.tells {
             return self.back(None);
+        } else {
+            // The notice does not have to wait for it.
+            let after = u64::try_from(BLIND.as_millis()).unwrap_or(u64::MAX);
+            return match self.ask(&Ask::Later { after }) {
+                Ok(()) => After::Same,
+                Err(failure) => After::New(failure.message),
+            };
         };
         self.keep();
         new
@@ -238,7 +244,8 @@ fn is_read(reads: &Receiver<Instant>, pressed: Instant, quiet: Duration) -> bool
             Err(_) => return false,
         }
     }
-    loop {
+    let begun = Instant::now();
+    while begun.elapsed() < ENOUGH {
         match reads.recv_timeout(quiet) {
             Ok(_) => {}
             Err(RecvTimeoutError::Timeout) => return true,
@@ -246,71 +253,7 @@ fn is_read(reads: &Receiver<Instant>, pressed: Instant, quiet: Duration) -> bool
             Err(RecvTimeoutError::Disconnected) => return false,
         }
     }
-}
-
-/// The helper itself.
-pub(super) fn serve() {
-    let asks = std::io::stdin().lines().map_while(Result::ok);
-    let mut asks = asks.filter_map(|line| serde_json::from_str(&line).ok());
-    let Some(Ask::Begin { window, and_marked }) = asks.next() else {
-        return;
-    };
-    let mut board = match clipboard::Passing::new(None, and_marked) {
-        Ok(board) => board,
-        Err(error) => return say(&Say::Failed(failure(&error))),
-    };
-    let saved = board.save();
-    let can = matches!(saved, Ok(true));
-    let why = saved.as_ref().err().map(failure);
-    say(&Say::Saved { can, why });
-    let reads = board.reads(Some(window));
-    let tells = reads.is_some();
-    if let Some(reads) = reads {
-        thread::spawn(move || {
-            while reads.recv().is_ok() {
-                say(&Say::Read);
-            }
-        });
-    }
-    let mut offers = false;
-    for ask in asks {
-        match ask {
-            Ask::Begin { .. } => {}
-            Ask::Offer {
-                content,
-                as_picture,
-            } => match board.offer(hold::clip(content, as_picture)) {
-                Ok(()) => {
-                    offers = true;
-                    say(&Say::Ready { tells });
-                }
-                Err(error) => say(&Say::Failed(failure(&error))),
-            },
-            Ask::Back { seen } => {
-                match board.put_back(seen) {
-                    Ok(done) => say(&Say::Back { done }),
-                    Err(error) => say(&Say::Failed(failure(&error))),
-                }
-                return board.wait(true);
-            }
-            Ask::Keep => return board.wait(false),
-            Ask::End => return,
-        }
-    }
-    // The other one ended without a word. What it offered may be on its way to a program.
-    if offers {
-        thread::sleep(BLIND);
-        let is_back = can && board.put_back(None).is_ok();
-        board.wait(is_back);
-    }
-}
-
-/// Nobody may listen any more.
-fn say(say: &Say) {
-    let mut line = serde_json::to_vec(say).unwrap_or_default();
-    line.push(b'\n');
-    let mut output = std::io::stdout().lock();
-    let _ = output.write_all(&line).and_then(|()| output.flush());
+    true
 }
 
 #[cfg(test)]

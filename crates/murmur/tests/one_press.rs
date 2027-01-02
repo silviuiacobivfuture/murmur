@@ -9,10 +9,12 @@ mod sealed;
 use std::{
     fs,
     io::Write,
+    net::UdpSocket,
     process::{Command, Stdio},
 };
 
-use sealed::{Home, Running, wait_for};
+use murmur_proto::{KeyAct, LocalAsk};
+use sealed::{Home, PROGRAM, Running, wait_for};
 
 const COPY: &str = "ctrl+alt+super+c";
 const PASTE: &str = "ctrl+alt+super+v";
@@ -80,7 +82,8 @@ fn window(home: &Home, class: &str, file: &str) -> Running {
     // Without a language, xterm itself drops a part of each letter such as "č".
     xterm.env("LANG", "C.UTF-8");
     if class != "XTerm" {
-        xterm.args(["-xrm", usual]);
+        // Its name would say that it is an xterm.
+        xterm.args(["-xrm", usual, "-name", &class.to_lowercase()]);
     }
     let xterm = xterm.args(["-e", "sh", "-c", &script]).spawn().unwrap();
     wait_for("no window opened", || {
@@ -241,4 +244,51 @@ fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
     // murmur only read its settings.
     let now = fs::read_to_string(&settings).unwrap();
     assert_eq!(now, "[General]\ncapturesyskeys=0\n");
+}
+
+/// What the daemon asks of this machine when the key arrived at the one in front of the Human.
+fn asked(home: &Home, act: Option<KeyAct>) -> String {
+    let mut program = home.seal(PROGRAM, &["local"]);
+    let program = program.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let mut program = program.spawn().unwrap();
+    let ask = serde_json::to_vec(&LocalAsk::InStream { act }).unwrap();
+    program.stdin.take().unwrap().write_all(&ask).unwrap();
+    String::from_utf8(program.wait_with_output().unwrap().stdout).unwrap()
+}
+
+#[test]
+fn the_computer_in_the_stream_copies_and_pastes_in_its_own_window() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 4100) else {
+        return;
+    };
+    // The test has no network of its own, so this could be a real stream.
+    if home.murmur(&["hotkeys"]).1.contains("is streamed now") {
+        eprintln!("somebody streams this computer, so this was not tested");
+        return;
+    }
+    take(&home, "primary", "abc");
+    assert!(asked(&home, Some(KeyAct::Copy)).contains("stream.none"));
+    // As Sunshine has it during a stream.
+    let Ok(_stream) = UdpSocket::bind(("127.0.0.1", 47998)) else {
+        return;
+    };
+    assert!(!asked(&home, None).contains("stream."));
+    let copy = asked(&home, Some(KeyAct::Copy));
+    assert!(copy.contains("text, 3 characters"), "{copy}");
+    assert!(!copy.contains("abc"), "{copy}");
+    take(&home, "clipboard", "their own");
+    let _window = window(&home, "Field", "field");
+    let paste = asked(&home, Some(KeyAct::Paste));
+    assert!(paste.contains("text, 3 characters"), "{paste}");
+    press(&home, "Return");
+    wait_for("the text did not arrive", || {
+        fs::read(home.path("field")).unwrap() == b"abc\n"
+    });
+    assert_eq!(on_clipboard(&home, "UTF8_STRING"), b"their own");
+    home.ok(&["config", "set", "stream-keys", "off"]);
+    assert!(asked(&home, Some(KeyAct::Paste)).contains("stream.off"));
 }

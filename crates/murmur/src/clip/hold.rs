@@ -12,7 +12,7 @@ use murmur_desktop::clipboard::{self, Clip, Content};
 use murmur_proto::{Failure, Pasted};
 use tokio::task::block_in_place;
 
-use super::{io, passing, unexpected};
+use super::{helper, io, unexpected};
 use crate::{Outcome, failure, start_again};
 
 const READY: &str = "ready";
@@ -83,7 +83,7 @@ pub(super) fn clip(content: Pasted, as_picture: bool) -> Clip {
 /// The helper itself.
 pub async fn run(matches: ArgMatches) -> Outcome {
     if matches.get_flag(PASSING) {
-        block_in_place(passing::serve);
+        block_in_place(helper::serve);
         return Ok(exit::OK);
     }
     let mut json = Vec::new();

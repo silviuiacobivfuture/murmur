@@ -79,16 +79,12 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Copy, Kind::Terminal) => &[Control, Shift, C],
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
+        // A terminal in a web page would stop its program at Ctrl+C.
+        (Act::Copy, Kind::OneFile) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (
-            Act::Copy,
-            Kind::Files
-            | Kind::TextOnly
-            | Kind::OneFile
-            | Kind::Remote
-            | Kind::Stream
-            | Kind::Other,
-        ) => &[Control, C],
+        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::Remote | Kind::Stream | Kind::Other) => {
+            &[Control, C]
+        }
         (
             Act::Paste,
             Kind::Files
@@ -196,6 +192,12 @@ impl Focus {
             Kind::Stream => false,
             _ => cfg!(any(target_os = "macos", windows)),
         }
+    }
+
+    /// Firefox on Linux does not tell what is marked in a field with one line. So if nothing
+    /// else is marked, its key for copy has to show it.
+    pub fn hides_marks(&self) -> bool {
+        self.kind == Kind::OneFile
     }
 }
 
@@ -307,6 +309,7 @@ mod tests {
             assert_eq!(focus(Kind::Terminal).keys(Act::Paste), "Ctrl+Shift+V");
             assert_eq!(focus(Kind::OldTerminal).keys(Act::Paste), "Shift+Insert");
             assert_eq!(focus(Kind::Other).keys(Act::Copy), "Ctrl+C");
+            assert_eq!(focus(Kind::OneFile).keys(Act::Copy), "Ctrl+Insert");
         }
     }
 

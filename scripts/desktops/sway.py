@@ -8,6 +8,7 @@ import subprocess
 import time
 
 import common
+import look
 from common import TEXT, WORK, check, start, until
 
 runtime = os.path.join(WORK, "run")
@@ -100,6 +101,7 @@ def files(folder, name):
 
 allowed = murmur.run("hotkeys").stdout
 check("murmur may press keys on sway", "does not let" not in allowed, allowed)
+look.go(murmur.env)
 field = common.Field(common.chrome())
 common.text_and_files(murmur, field, lambda: hotkey("c"), lambda: hotkey("v"), files, mark,
                       common.Board(["wl-copy", "their own ž"], ["wl-paste"], murmur.env))

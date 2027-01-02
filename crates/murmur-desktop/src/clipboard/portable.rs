@@ -29,6 +29,11 @@ impl Owner {
     }
 
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
+        // arboard only adds files there. Beside what an older program left, the Explorer does
+        // not see them, and others paste the old text as well.
+        if cfg!(windows) && matches!(clip.content, Content::Files(_)) {
+            self.clipboard.clear()?;
+        }
         let set = self.clipboard.set();
         #[cfg(target_os = "macos")]
         let set = match clip.sensitive {
@@ -91,9 +96,10 @@ impl Passing {
     }
 
     pub fn offer(&mut self, clip: Clip) -> Result<(), DesktopError> {
-        self.owner.write(clip)?;
+        let written = self.owner.write(clip);
+        // Also if it failed, since the old contents can be gone by then.
         self.ours = stamp();
-        Ok(())
+        written
     }
 
     /// The system keeps it from then on, also when this program ends.
