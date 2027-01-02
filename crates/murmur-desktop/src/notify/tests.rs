@@ -352,16 +352,8 @@ fn doctor_learns_what_works_and_why_not() {
     s.fake.log().badge_fails = true;
     let report = s.notifier.report();
     let works: Vec<_> = report.iter().map(|r| (r.works, r.active)).collect();
-    assert_eq!(
-        works,
-        [
-            (false, false),
-            (false, false),
-            (true, true),
-            (false, false),
-            (true, false)
-        ]
-    );
+    let (no, yes, idle) = ((false, false), (true, true), (true, false));
+    assert_eq!(works, [no, no, yes, no, idle]);
     assert_eq!((&*report[0].why, &*report[0].fix), ("broken", "repair it"));
     assert!(report.iter().all(|r| r.works == r.why.is_empty()));
     s.fake.log().dunst_paused = true;

@@ -55,16 +55,15 @@ impl Desk {
         let folder = tempfile::tempdir().unwrap();
         let status = json!({
             "BackendState": "Running",
-            "CurrentTailnet": {"Name": "home.example"},
+            "CurrentTailnet": {"Name": "home.example"}, "ControlURL": "https://head.example",
             "Self": {
                 "HostName": "desk", "OS": "linux", "UserID": 1, "Online": true,
                 "TailscaleIPs": [address::own()]
             }
         });
         install_tailscale(folder.path(), &status.to_string());
-        let free = UdpSocket::bind("0.0.0.0:0").unwrap();
-        let port = free.local_addr().unwrap().port();
-        drop(free);
+        let port = UdpSocket::bind("0.0.0.0:0").unwrap().local_addr();
+        let port = port.unwrap().port();
         let beside = if cfg!(windows) { "data/murmur" } else { "run" };
         let beside = folder.path().join(beside);
         fs::create_dir_all(&beside).unwrap();
@@ -232,7 +231,6 @@ fn claude() -> Process {
 #[cfg(unix)]
 fn install_tailscale(home: &Path, status: &str) {
     use std::os::unix::fs::PermissionsExt;
-
     let program = home.join("tailscale");
     fs::write(&program, format!("#!/bin/sh\necho '{status}'\n")).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
@@ -244,11 +242,8 @@ fn install_tailscale(home: &Path, status: &str) {
     let folder = home.join("Tailscale");
     fs::create_dir(&folder).unwrap();
     let source = folder.join("tailscale.rs");
-    fs::write(
-        &source,
-        format!("fn main() {{ println!(\"{{}}\", {status:?}); }}"),
-    )
-    .unwrap();
+    let code = format!("fn main() {{ println!(\"{{}}\", {status:?}); }}");
+    fs::write(&source, code).unwrap();
     let mut compiler = Command::new("rustc");
     compiler
         .arg(&source)
