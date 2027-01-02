@@ -363,7 +363,7 @@ fn is_known(path: &str) -> bool {
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "passes", "create", "join", "find", "leave", "password", "key", "takeback", "again",
-        "tell", "transfer", "template", "person", "clip", "explain",
+        "tell", "transfer", "template", "person", "clip", "explain", "say",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

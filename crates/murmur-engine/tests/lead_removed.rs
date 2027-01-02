@@ -82,7 +82,9 @@ fn another_one_leads_in_the_same_step() {
 fn nobody_is_removed_if_the_next_one_cannot_lead() {
     let (mut a, mut b) = pair();
     sync(&mut a.engine, &mut b.engine);
-    let a = &mut a.engine;
+    let of_b = b.engine.agents();
+    let (beta, a) = (b.engine.id(), &mut a.engine);
+    a.set_remote_agents(beta, of_b);
     let next = NamedChange::Lead {
         agent: at("gone@beta"),
     };

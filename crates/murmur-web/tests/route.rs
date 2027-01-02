@@ -102,6 +102,7 @@ async fn the_router_needs_the_pin_of_the_page_and_is_never_played_by_it() {
     let setup = setup(0).await;
     {
         let mut world = setup.daemon.world.lock().unwrap();
+        people::share(&mut world);
         world.pin = Some("1234".into());
         world.status.pin_set = true;
     }
@@ -117,12 +118,20 @@ async fn the_router_needs_the_pin_of_the_page_and_is_never_played_by_it() {
     for ask in &asks {
         let path = format!("/api/{HOME}/asks/route");
         let locked = setup.post(&path, &cookie, &ask.to_string()).await;
-        assert!(locked.text().contains("control.locked"), "{ask}");
+        assert!(
+            locked.text().contains("control.locked"),
+            "{ask}: {}",
+            locked.text()
+        );
     }
     let say = json!({"text": "fix the search"}).to_string();
-    let path = format!("/api/{HOME}/say");
+    let path = "/api/say".to_owned();
     let locked = setup.post(&path, &cookie, &say).await;
-    assert!(locked.text().contains("control.locked"));
+    assert!(
+        locked.text().contains("control.locked"),
+        "{}",
+        locked.text()
+    );
     assert!(setup.daemon.asked().is_empty());
 
     let unlock = json!({"pin": "1234"}).to_string();
