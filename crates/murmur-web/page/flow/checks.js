@@ -77,6 +77,7 @@ function checksView(key) {
     h('div', { class: 'checks' }, ALL_CHECKS.map((check) => checkLine(key, check, on.includes(check), check === 'you_finish' && isForced, reason, project)))),
     section('program', 'Check command', null, note('One command that shows whether the project still works, such as its tests. It counts while “Program check” is on.'),
       h('div', { class: 'check-command' }, valueRow(`program-${key}`, 'Command', project.program || '', { save: (text) => saveProgram(key, text), none: 'None yet', hint: 'scripts/check.sh', help: 'Leave it empty to take it away. A change needs your PIN.', blocked: reason, check: (text) => (text.length > 400 ? { what: 'This is too long. Put it into a file, and write its name here.' } : null) }))),
+    level.preset !== 'off' && pacePart(key, reason),
   );
 }
 

@@ -45,6 +45,10 @@ pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
         each(app, ui, &project, blocked);
         ui.add_space(APART);
         program(app, ui, &project, blocked);
+        if project.level.preset != Preset::Off {
+            ui.add_space(APART);
+            super::pace::show(app, ui, &project, blocked);
+        }
     });
 }
 

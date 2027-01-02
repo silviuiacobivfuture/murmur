@@ -86,7 +86,7 @@ pub use change::{
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
-    TaskTime, day_end, day_of, is_commit, long, still_valid,
+    TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
 };
 pub use codes::Codes;
 pub use context::{

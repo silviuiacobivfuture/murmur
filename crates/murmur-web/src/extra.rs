@@ -11,6 +11,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/views/task-list.js"),
     include_str!("../page/views/task-sheet.js"),
     include_str!("../page/views/task-proof.js"),
+    include_str!("../page/views/task-time.js"),
     include_str!("../page/views/task.js"),
 );
 
@@ -22,6 +23,6 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 40_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 48_000, "{} bytes", SERVED.len());
     }
 }

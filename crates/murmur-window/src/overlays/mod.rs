@@ -43,6 +43,7 @@ pub mod router;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
+mod task_times;
 pub mod template_file;
 
 use eframe::egui::{

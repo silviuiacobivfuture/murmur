@@ -1,7 +1,7 @@
 //! Tasks, and what the Human can do with them.
 
 use clap::{Args, Subcommand, ValueEnum};
-use murmur_proto::{Risk, TaskState, day_end};
+use murmur_proto::{Risk, TaskState, day_end, length_of};
 
 pub const TASKS: &str = "\
 Examples:
@@ -130,17 +130,7 @@ fn expect(typed: &str) -> Result<u64, String> {
     if typed == "none" {
         return Ok(0);
     }
-    let time = typed.char_indices().next_back().and_then(|(end, unit)| {
-        let minutes = match unit {
-            'm' => 1,
-            'h' => 60,
-            'd' => 24 * 60,
-            _ => return None,
-        };
-        let count: u64 = typed.get(..end)?.parse().ok()?;
-        count.checked_mul(minutes * 60_000).filter(|time| *time > 0)
-    });
-    time.ok_or_else(|| "write a time such as 90m, 2h or 1d, or none".into())
+    length_of(typed).ok_or_else(|| "write a time such as 90m, 2h or 1d, or none".into())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

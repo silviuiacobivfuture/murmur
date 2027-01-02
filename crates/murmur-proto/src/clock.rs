@@ -274,6 +274,30 @@ pub fn long(millis: u64) -> String {
     }
 }
 
+/// What somebody typed: "90m", "2h" or "1d". `None` if it is something else.
+pub fn length_of(typed: &str) -> Option<u64> {
+    let typed = typed.trim();
+    let (end, unit) = typed.char_indices().next_back()?;
+    let minutes = match unit {
+        'm' => 1,
+        'h' => 60,
+        'd' => 24 * 60,
+        _ => return None,
+    };
+    let count: u64 = typed.get(..end)?.trim_end().parse().ok()?;
+    let length = count.checked_mul(minutes * MINUTE)?;
+    (1..=MAX_EXPECT_MILLIS).contains(&length).then_some(length)
+}
+
+/// As somebody types it, the other way of `length_of`.
+pub fn length_typed(millis: u64) -> String {
+    match millis / MINUTE {
+        minutes if minutes > 0 && minutes % (24 * 60) == 0 => format!("{}d", minutes / (24 * 60)),
+        minutes if minutes > 0 && minutes % 60 == 0 => format!("{}h", minutes / 60),
+        minutes => format!("{}m", minutes.max(1)),
+    }
+}
+
 /// Such as 2027-01-05, by UTC. A day has no time zone, so it is the same on all machines.
 pub fn day_of(millis: u64) -> String {
     // By Howard Hinnant's algorithm for the civil calendar.

@@ -7,7 +7,7 @@ use murmur_proto::{
     TriedPoint, Update, UpdateAnswer, UpdateAsk,
 };
 
-use super::{ADDRESS, KEY, OWN_KEY, agent, ago, connect, failure, info, person, way};
+use super::{ADDRESS, KEY, OWN_KEY, agent, ago, connect, failure, info, pace, person, way};
 
 /// Answers as the daemon does, and changes what is shown.
 pub fn answer(status: &mut Status, request: &Request) -> Reply {
@@ -58,6 +58,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
             set,
             program,
         } => return way::set(status, project.as_ref(), set.as_ref(), program.as_ref()),
+        TaskAsk::Pace { project, set } => return pace::set(status, project.as_ref(), *set),
         TaskAsk::Act { act, sure, .. } => (act, *sure),
         TaskAsk::Plan {
             task: murmur_proto::Planned::New(act),

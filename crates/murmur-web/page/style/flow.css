@@ -127,3 +127,11 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .guide-links { list-style: none; margin: 4px 0 8px; padding: 0; }
 .guide-links .button { white-space: normal; text-align: left; justify-content: flex-start; }
 .guide-links .button + .small { margin-left: 16px; }
+
+/* Where the time of a project went. */
+.spent-parts { margin: 0; display: grid; gap: 6px; max-width: 560px; }
+.spent-parts dd { margin: 0; }
+.spent-name { flex: 0 0 120px; }
+.spent-bar { flex: 0 1 0; min-width: 2px; height: 10px; border-radius: 3px; background: var(--faint); }
+.spent-bar.is-work { background: var(--accent); }
+.spent-time { flex: 0 0 110px; }

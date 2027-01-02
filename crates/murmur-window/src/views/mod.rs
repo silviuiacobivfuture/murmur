@@ -86,6 +86,7 @@ pub mod task_acts;
 pub mod task_buttons;
 pub mod task_card;
 pub mod task_proof;
+pub mod task_time;
 pub mod tasks;
 pub mod texts;
 pub mod transfers;

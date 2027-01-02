@@ -4,6 +4,8 @@
 
 #[path = "board/found.rs"]
 pub mod found;
+#[path = "board/pace.rs"]
+pub mod pace;
 #[path = "board/replies.rs"]
 mod replies;
 #[path = "board/way.rs"]

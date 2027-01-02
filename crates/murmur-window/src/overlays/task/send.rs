@@ -10,7 +10,7 @@ impl TaskSheet {
         }
         let is_empty = |text: &str| text.trim().is_empty();
         if let About::Write(Writes::Place, _) = &self.about {
-            return None;
+            return self.plan.lacks().map(Into::into);
         }
         if let About::Act(act, _) = &self.about {
             if act.needs_agent() && self.who.is_none() {
@@ -31,8 +31,10 @@ impl TaskSheet {
             return Some("Say why, and when it is done".into());
         }
         let is_new = matches!(self.about, About::New);
-        let is_open = is_new && self.project_for(app).is_none();
-        is_open.then(|| "Choose a project first".into())
+        if is_new && self.project_for(app).is_none() {
+            return Some("Choose a project first".into());
+        }
+        self.plan.lacks().filter(|_| is_new).map(Into::into)
     }
 
     fn draft(&self) -> TaskDraft {

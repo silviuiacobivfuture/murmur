@@ -111,9 +111,20 @@ const LEVELS = { off: 'Off', light: 'Light', normal: 'Normal', strict: 'Strict',
 const levelName = ({ level }) => LEVELS[(level || { preset: 'light' }).preset] || 'Unknown';
 
 // A line for a task, wherever one is listed. It opens the task.
+// A day has no time zone, so it is the same on all machines.
+const dayByUtc = (millis) => new Date(millis).toISOString().slice(0, 10);
+const WRITTEN = 'Written, not tested';
+// The state of a task in a list, with what its time says.
+function timedState({ state: how, place }, word_) {
+  const { due, written } = (place || {}).time || {};
+  if (['done', 'cancelled'].includes(how)) return word_;
+  return [written ? WRITTEN : word_, due && `${due <= now() ? 'late, ' : ''}due ${dayByUtc(due)}`].filter(Boolean).join(', ');
+}
+
 function taskLine(task, room = here.id) {
   const { key, title, project, state: how, worker, reviewer, since } = task;
-  const [glyph, name, tone] = taskState(how);
+  const [glyph, state_, tone] = taskState(how);
+  const name = timedState(task, state_);
   const mark = markOfTask(task);
   const who = how === 'review' ? reviewer || worker : worker;
   const about = [key, project, name, who && at(who), mark && mark.word].filter(Boolean).join(', ');

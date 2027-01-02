@@ -8,7 +8,7 @@ use murmur_proto::{ProjectInfo, Request, Status, TaskAsk, TaskInfo, TaskState, T
 mod plane;
 
 use self::plane::{age, plane_problem};
-use super::{home, home_rows, no_tasks, way};
+use super::{home, home_rows, no_tasks, task_time, way};
 use crate::{
     action::Action,
     app::{App, View},
@@ -249,6 +249,8 @@ pub fn line(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo) {
     ];
     about.extend(who.as_ref().map(Address::to_string));
     about.extend(mark.as_ref().map(|mark| mark.word.clone()));
+    let timed = task_time::short(task);
+    about.extend(timed.clone());
     // What fits on one line on a computer has a line for each on a phone.
     let tight = kit::is_tight(ui);
     let taken = theme::ICON_LIST + 10.0 + 80.0;
@@ -300,7 +302,8 @@ pub fn line(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo) {
                 ui.add(Label::new(job).selectable(false));
                 kit::line(ui, LINE, |ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    kit::faint(ui, format!("{} · {}", task.key, look.word));
+                    let state = timed.as_deref().unwrap_or(&look.word);
+                    kit::faint(ui, format!("{} · {state}", task.key));
                     if !tight {
                         agent(app, ui);
                         sign(ui);

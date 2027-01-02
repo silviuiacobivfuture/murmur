@@ -2,6 +2,7 @@
 //! each that waits. `overlays::change` shows what would happen. The page has the
 //! same words in `changes.js`.
 
+mod paced;
 pub mod run;
 mod typed;
 
@@ -183,22 +184,17 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
             key,
             command,
         } => {
-            let now = settings(app, room);
-            let mut projects = now.into_iter().flat_map(|now| &now.projects);
+            let mut projects = settings(app, room)
+                .into_iter()
+                .flat_map(|now| &now.projects);
             let before = projects.find(|one| one.id == *project);
-            let word = |command: &Option<String>| match command {
-                Some(command) => text::clean(command).to_string(),
-                None => "nothing".to_owned(),
-            };
-            let before = before.map(|one| word(&one.program));
-            let what = format!(
-                "What agents run before they finish a task of {}",
-                text::clean(key)
-            );
-            Facts::new(what, before, word(command)).means(match command {
-                Some(_) => "murmur looks whether it ended well, and does not run it itself.",
-                None => "Agents then finish tasks without it.",
-            })
+            paced::program(before, key, command.as_deref())
+        }
+        Change::Pace {
+            key, phase, rule, ..
+        } => {
+            let now = settings(app, room).and_then(|now| now.pace_of(key));
+            paced::facts(now, key, *phase, *rule)
         }
         Change::Plane { address, workspace } => {
             Facts::new("Plane", None, format!("{address}, {workspace}"))

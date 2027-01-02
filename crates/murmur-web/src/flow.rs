@@ -13,6 +13,8 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/flow/way.js"),
     include_str!("../page/flow/stages.js"),
     include_str!("../page/flow/trend.js"),
+    include_str!("../page/flow/time.js"),
+    include_str!("../page/flow/pace.js"),
     include_str!("../page/flow/checks.js"),
     include_str!("../page/flow/goals.js"),
     include_str!("../page/flow/move.js"),
@@ -32,7 +34,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 40_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 52_000, "{} bytes", SERVED.len());
         assert!(SERVED_STYLE.len() < 12_000, "{} bytes", SERVED_STYLE.len());
     }
 }

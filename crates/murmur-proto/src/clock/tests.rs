@@ -120,3 +120,23 @@ fn lengths_are_readable() {
         assert_eq!(long(millis), words);
     }
 }
+
+#[test]
+fn a_length_is_typed_as_people_write_it() {
+    for (typed, length) in [
+        ("90m", Some(90 * MINUTE)),
+        (" 2h ", Some(2 * HOUR)),
+        ("1 d", Some(DAY)),
+        ("0m", None),
+        ("61d", None),
+        ("2", None),
+        ("h", None),
+        ("-1h", None),
+        ("", None),
+    ] {
+        assert_eq!(length_of(typed), length, "{typed}");
+    }
+    for typed in ["90m", "2h", "1d", "5d"] {
+        assert_eq!(length_of(typed).map(length_typed).as_deref(), Some(typed));
+    }
+}
