@@ -16,10 +16,11 @@ pub const BACKUP_LATE_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
 pub const BACKUP_PART: usize = 384 * 1024;
 
 /// What no backup has. Each screen says it.
-pub const NOT_IN_BACKUP: [&str; 5] = [
+pub const NOT_IN_BACKUP: [&str; 6] = [
     "The key of this machine. A computer with the backup gets a new one, so nobody can pretend \
      to be this machine.",
     "Paired phones, and what other machines may do here. You allow that again.",
+    "Hotkeys, notifications, and the look of the window. Set them again.",
     "Automatic backups. Turn them on again.",
     "The log of murmur itself, which `murmur logs` shows.",
     "Your Claude Code conversations. They are files of Claude Code.",

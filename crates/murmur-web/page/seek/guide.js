@@ -4,7 +4,7 @@
 const GUIDE_PAGES = [
   ['start', 'Getting started', ['Guide']], ['flows', 'What you can do with murmur', ['Home']], ['tasks', 'Tasks, goals and checks', ['Tasks', 'Task']], ['plane', 'Plane', ['Plane']],
   ['work', 'How a room works', ['Agents', 'Work']], ['messages', 'Messages and files', ['Messages', 'Transfers']], ['approvals', 'Approvals', []], ['rooms', 'Rooms and other people', ['Rooms']],
-  ['screens', 'The window, the page and your phone', ['Settings', 'More', 'Search']], ['afar', 'Your other machines', ['Machines']], ['clipboard', 'The shared clipboard', ['Clipboard']], ['security', 'Security and the PIN', []], ['trouble', 'When something does not work', []],
+  ['screens', 'The window, the page and your phone', ['Settings', 'More', 'Search']], ['afar', 'Your other machines', ['Machines']], ['clipboard', 'The shared clipboard', ['Clipboard']], ['security', 'Security and the PIN', []], ['backup', 'Backup, restore, and a lost machine', []], ['trouble', 'When something does not work', []],
 ];
 function guidePart() {
   const at_ = document.querySelector('meta[name="guide"]');

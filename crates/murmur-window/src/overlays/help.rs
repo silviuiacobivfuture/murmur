@@ -81,7 +81,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
 }
 
 /// The pages of the guide, by what each is about, and the views that they explain.
-const PAGES: [(&str, &str, &[View]); 13] = [
+const PAGES: [(&str, &str, &[View]); 14] = [
     ("start", "Getting started", &[View::Guide]),
     ("flows", "What you can do with murmur", &[View::Home]),
     (
@@ -106,6 +106,7 @@ const PAGES: [(&str, &str, &[View]); 13] = [
     ("afar", "Your other machines", &[View::Machines]),
     ("clipboard", "The shared clipboard", &[View::Clipboard]),
     ("security", "Security and the PIN", &[]),
+    ("backup", "Backup, restore, and a lost machine", &[]),
     ("trouble", "When something does not work", &[]),
 ];
 

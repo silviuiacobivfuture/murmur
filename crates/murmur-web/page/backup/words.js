@@ -4,6 +4,7 @@
 const NOT_IN_BACKUP = [
   'The key of this machine. A computer with the backup gets a new one, so nobody can pretend to be this machine.',
   'Paired phones, and what other machines may do here. You allow that again.',
+  'Hotkeys, notifications, and the look of the window. Set them again.',
   'Automatic backups. Turn them on again.',
   'The log of murmur itself, which `murmur logs` shows.',
   'Your Claude Code conversations. They are files of Claude Code.',

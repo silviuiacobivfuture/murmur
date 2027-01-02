@@ -1271,11 +1271,14 @@ The password is for you and all rooms. The PIN protects one room.
 
 I want to lock out a stolen laptop, so that it gets nothing new.
 
+- Screen: open the machine, "This machine is lost".
+
 ```
-murmur machines remove laptop --everywhere --stolen
+murmur machines lost laptop
 ```
 
-murmur asks for your password, and then for a new one.
+murmur shows what only that machine has. Then it asks for your password, and for a new one. Details:
+`murmur docs backup`.
 
 ### Log in
 
@@ -1343,6 +1346,34 @@ I want to limit the storage, so that my disk does not fill up.
 murmur storage
 murmur storage keep --files 50GB --largest 200MB
 ```
+
+### Save everything in a backup
+
+I want a copy of my rooms and settings, so that a broken disk takes nothing from me.
+
+- Screen: "Settings", "This machine", "Backup".
+
+```
+murmur backup
+murmur backup auto on --folder /media/disk --copies on
+murmur backup list
+```
+
+Each backup is encrypted with a password of its own. With `auto on`, murmur makes one each day. Details:
+`murmur docs backup`.
+
+### Bring everything back on a new computer
+
+My computer broke, and I want my rooms on the new one.
+
+1. Install murmur, and copy the backup to the new computer.
+2. Run the command, read what it shows, and say yes.
+
+```
+murmur restore desk.murmur-backup
+```
+
+If another machine of mine runs, the rooms come from there, with everything newer.
 
 ## Repair and removal
 
