@@ -31,7 +31,8 @@ function forgetInbox() {
 }
 
 const keyOf = ({ room, what }) => {
-  const it = what.item || what.change || what.wish || what.knock;
+  // The wish of a task is a word, and no entry of its own.
+  const it = what.item || what.change || (!what.task && what.wish) || what.knock;
   if (what.notice) return `${what.kind} ${room} ${what.notice.agent ? at(what.notice.agent) : idOf(what.notice.rule.id)}`;
   return what.asked ? what.asked.id : it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
 };

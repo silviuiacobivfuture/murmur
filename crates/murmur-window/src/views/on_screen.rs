@@ -159,7 +159,8 @@ pub fn badge(ui: &mut Ui, now: &LocalPlace) -> Asked {
     let name = "Badge beside the pointer";
     let about = "Shows what you copied on another machine.";
     let shows = choice(ui, name, about, &options, now.cursor.as_str())?.to_owned();
-    (shows != now.cursor).then(|| (Request::Local(LocalAsk::Cursor { shows }), "Badge changed"))
+    let is_new = shows != now.cursor;
+    is_new.then_some((Request::Local(LocalAsk::Cursor { shows }), "Badge changed"))
 }
 
 /// Both places, the sample, and the way back to the first places.

@@ -149,8 +149,8 @@ function thenGive(overlay) {
   const to = getsIt(overlay);
   const { room } = overlay;
   return to && ((reply) => act({
-    kind: 'task-give', path: 'asks/task', room, key: reply.info.key, to,
-    body: { ask: 'act', from: 'user', act: { act: 'give', task: reply.info.key, to: address(to), note: '' }, sure: false },
+    kind: 'task-give', path: 'asks/task', room, key: reply.key, to,
+    body: { ask: 'act', from: 'user', act: { act: 'give', task: reply.key, to: address(to), note: '' }, sure: false },
   }));
 }
 
