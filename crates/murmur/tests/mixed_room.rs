@@ -8,23 +8,68 @@ mod sealed;
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
-    net::UdpSocket,
     os::unix::{fs::PermissionsExt, net::UnixStream},
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Command, Stdio},
+    time::Duration,
 };
 
-use sealed::{Home, PROGRAM, Running, address, wait_for};
+use sealed::{Home, PROGRAM, Running, wait_for};
 use serde_json::Value;
+
+/// Programs of before listen on a fixed port at every address, so each machine needs a
+/// network of its own. They exist only while this runs, and need no rights.
+struct Net(Running);
+
+impl Net {
+    const AT: [&str; 2] = ["100.64.0.1", "100.64.0.2"];
+
+    /// Runs the test named `test` again, as the first machine in a closed network.
+    fn is_inside(test: &str) -> bool {
+        if std::env::var_os("MURMUR_IN_NET").is_some() {
+            return true;
+        }
+        let own = std::env::current_exe().unwrap();
+        let mut again = Command::new("unshare");
+        again.args(["--user", "--map-root-user", "--net"]);
+        again.arg(own).args(["--exact", "--nocapture", test]);
+        let ended = again.env("MURMUR_IN_NET", "1").status().unwrap();
+        assert!(ended.success(), "see above");
+        false
+    }
+
+    fn second() -> Self {
+        let mut keeper = Command::new("unshare");
+        keeper.args(["--net", "sleep", "3600"]);
+        let net = Self(Running(keeper.spawn().unwrap()));
+        let id = net.0.0.id();
+        let own = fs::read_link("/proc/self/ns/net").unwrap();
+        wait_for("the second network is not there", || {
+            fs::read_link(format!("/proc/{id}/ns/net")).is_ok_and(|its| its != own)
+        });
+        let [one, two] = Self::AT;
+        let inside =
+            format!("ip link set lo up; ip addr add {two}/24 dev there; ip link set there up");
+        let all = format!(
+            "set -e; ip link set lo up; ip link add here type veth peer name there netns {id}; \
+             ip addr add {one}/24 dev here; ip link set here up; \
+             nsenter -t {id} -n sh -ec '{inside}'"
+        );
+        let made = Command::new("sh").args(["-c", &all]).status().unwrap();
+        assert!(made.success());
+        net
+    }
+}
 
 struct Desk {
     home: Home,
+    /// Whose network it is in, if it is not the one of this test.
+    net: Option<u32>,
     program: PathBuf,
-    port: String,
 }
 
 impl Desk {
-    fn new(name: &str, at: [&str; 2], port: &str, program: &Path) -> Self {
+    fn new(name: &str, at: [&str; 2], net: Option<u32>, program: &Path) -> Self {
         let home = Home::new();
         let node = |name: &str, at: &str| {
             format!(
@@ -42,7 +87,7 @@ impl Desk {
         fs::write(home.path("password"), "correct horse battery\n").unwrap();
         let desk = Self {
             program: home.path("place/murmur"),
-            port: port.into(),
+            net,
             home,
         };
         fs::create_dir(desk.home.path("place")).unwrap();
@@ -60,10 +105,17 @@ impl Desk {
         fs::write(self.home.path("place/.cargo-lock"), "").unwrap();
     }
 
+    fn seal(&self, arguments: &[&str]) -> Command {
+        let Some(net) = self.net else {
+            return self.home.seal(&self.program, arguments);
+        };
+        let (net, program) = (net.to_string(), self.program.to_str().unwrap());
+        let before = ["-t", &net, "-n", "--", program];
+        self.home.seal("nsenter", &[&before, arguments].concat())
+    }
+
     fn starts(&self) -> Running {
-        let mut daemon = self
-            .home
-            .seal(&self.program, &["daemon", "--port", &self.port]);
+        let mut daemon = self.seal(&["daemon"]);
         let daemon = Running(daemon.stderr(Stdio::null()).spawn().unwrap());
         wait_for("the daemon did not start", || {
             self.says(&["status"]).is_some()
@@ -72,14 +124,14 @@ impl Desk {
     }
 
     fn says(&self, arguments: &[&str]) -> Option<String> {
-        let output = self.home.seal(&self.program, arguments).output().unwrap();
+        let output = self.seal(arguments).output().unwrap();
         let said = String::from_utf8(output.stdout).unwrap();
         output.status.success().then_some(said)
     }
 
     fn human(&self, line: &str) {
         let arguments: Vec<_> = line.split(' ').collect();
-        let mut command = self.home.seal(&self.program, &arguments);
+        let mut command = self.seal(&arguments);
         command.stdin(fs::File::open(self.home.path("password")).unwrap());
         let output = command.output().unwrap();
         assert!(output.status.success(), "{line}: {output:?}");
@@ -121,18 +173,20 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
     let released = std::env::var("MURMUR_RELEASED").unwrap_or_default();
     if released.is_empty() {
         eprintln!("MURMUR_RELEASED names no older program, so this was not tested");
+        return;
     }
+    if !Net::is_inside("a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while") {
+        return;
+    }
+    let net = Net::second();
+    let [one, two] = Net::AT;
     for old in released
         .split(':')
         .filter(|it| !it.is_empty())
         .map(Path::new)
     {
-        let free = UdpSocket::bind("0.0.0.0:0").unwrap();
-        let port = free.local_addr().unwrap().port().to_string();
-        drop(free);
-        let (one, two) = (address::own(), address::own());
-        let desk = Desk::new("desk", [&one, &two], &port, old);
-        let laptop = Desk::new("laptop", [&two, &one], &port, old);
+        let desk = Desk::new("desk", [one, two], None, old);
+        let laptop = Desk::new("laptop", [two, one], Some(net.0.0.id()), old);
         let first = desk.starts();
         let second = laptop.starts();
         let end = "--password-stdin --no-autostart --yes";
@@ -159,17 +213,19 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
         });
         assert!(!desk.status()["versions"].is_null(), "{old:?}");
 
-        // What the machines tell each other about agents must stay as the old one reads it.
+        // What they tell each other about agents must stay as the old one reads it, or the
+        // connection ends each time. News of the room itself waits for the same version.
         desk.enable("new");
         laptop.enable("old");
-        wait_for("new agents are not known", || {
-            desk.sees_agent("laptop", "old") && laptop.sees_agent("desk", "new")
-        });
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            assert_eq!(desk.sees("laptop")["online"], true, "{old:?}");
+            assert_eq!(laptop.sees("desk")["online"], true, "{old:?}");
+        }
         assert!(laptop.sees_agent("desk", "api") && desk.sees_agent("laptop", "web"));
 
         // The order passes, and the old one tries. What it says comes back.
-        let asked = desk.says(&["update", "--machine", "laptop"]);
-        assert!(asked.is_some(), "{old:?}");
+        desk.human("update --machine laptop --password-stdin");
         wait_for("the order did not arrive", || {
             let update = &desk.sees("laptop")["facts"]["update"];
             update["failed"]["code"] == "update.build_folder"
@@ -187,6 +243,9 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
         let _second = laptop.starts();
         wait_for("the versions still differ", || {
             desk.sees("laptop")["online"] == true && desk.status()["versions"].is_null()
+        });
+        wait_for("the new agents are not known", || {
+            desk.sees_agent("laptop", "old") && laptop.sees_agent("desk", "new")
         });
         let version = &laptop.status()["version"];
         assert_eq!(version, env!("CARGO_PKG_VERSION"));
