@@ -24,7 +24,8 @@ check_lines() {
 }
 
 check_fmt() {
-  cargo fmt --all -- --check
+  # One crate for each process: a single one would use one core for all of them.
+  printf '%s\n' crates/* | xargs -P 6 -I{} cargo fmt --manifest-path {}/Cargo.toml -- --check
 }
 
 # Clippy and tests use separate target directories so neither waits for the
