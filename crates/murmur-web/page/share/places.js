@@ -36,7 +36,7 @@ function inboxPart() {
       h('div', { class: 'line' }, h('h2', { class: 'cut heading shared' }, 'In shared rooms'), entries.length > 0 && h('span', { class: 'count' }, entries.length)),
       about && h('p', { class: 'small soft' }, isOne ? `${roomTitleOf(entries[0][0])}. ${about}` : about))),
     ended.map((one) => h('div', { key: `ended ${one.key}`, class: 'line wraps' }, icon('LOCK', 18, 'shared'), h('div', { class: 'lines grow' }, word(`Access to the room of ${personOf(one.human)} ended`, 'medium wrapped'), h('span', { class: 'small soft' }, `room ${one.room_name}`)),
-      button('Look at it', () => openShared(one.key)), button('OK', () => leaveShare(one), { 'aria-label': `OK, access to the room of ${personOf(one.human)} ended`, blocked: textsOf(one).length ? 'Copy or discard your text first' : null }))),
+      button('Look at it', () => openShared(one.key)), button('OK', () => leaveShare(one), { 'aria-label': `OK, access to the room of ${personOf(one.human)} ended`, blocked: textsOf(one).length ? 'Discard your text first. You can copy it before' : null }))),
     kept, yes,
     shown.length > 0 && h('div', { key: 'cards', class: 'home-cards' }, shown.map(([one, entry]) => sharedCard(one, entry))),
     entries.length > shown.length && button(`Show ${entries.length - shown.length} more`, () => {

@@ -16,6 +16,7 @@ Better
 - A click on an agent opens its settings. Its chat and its work are beside that.
 - The steps of the setup are easy to tell apart, and it says what a PIN gives you beside the password.
 - If a file stops, murmur says why and what to do.
+- After "murmur password forgot", the new password counts on every machine. Before, a machine that heard of it later could refuse it.
 - The guide, the README and the help texts are checked against the program.
 
 Update

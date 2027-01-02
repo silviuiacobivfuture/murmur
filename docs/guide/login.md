@@ -109,6 +109,9 @@ your machines:
 murmur password stop
 ```
 
+Each machine counts its own 24 hours, from the time when it hears of the new password. So a machine that
+was off takes it later. Until then, use the old password there.
+
 Nobody can take murmur from you in a minute at your open computer. Until the new password counts,
 everything works as before.
 

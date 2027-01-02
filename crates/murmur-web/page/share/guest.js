@@ -46,7 +46,7 @@ function endedView(one) {
       note(isOver ? `The time that ${owner} gave you is over. You do not see the agents of ${owner} any more.` : `${owner} ended your access to the room ${one.room_name}. You do not see the agents of ${owner} any more.`),
       note(`Your own agents in this room stay. If you still need access, ask ${owner}.`)),
     kept,
-    line(button('OK', () => leaveShare(one), { look: 'primary', blocked: kept.length ? 'Copy or discard your text first' : null }))),
+    line(button('OK', () => leaveShare(one), { look: 'primary', blocked: kept.length ? 'Discard your text first. You can copy it before' : null }))),
   ];
 }
 

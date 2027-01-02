@@ -25,6 +25,7 @@ mod machine_page;
 pub mod machines;
 #[path = "../../../murmur-web/tests/common/managed.rs"]
 pub mod managed;
+pub mod offers;
 #[path = "../../../murmur-web/tests/common/own.rs"]
 pub mod own;
 pub mod past;

@@ -21,7 +21,7 @@ const GROUND: f32 = 0.09;
 /// Why the end cannot be put away yet.
 pub fn blocks_leaving(app: &App, one: &Borrowed) -> Option<&'static str> {
     let has_text = app.shares.texts(one).next().is_some();
-    has_text.then_some("Copy or discard your text first")
+    has_text.then_some("Discard your text first. You can copy it before")
 }
 
 /// It is shown in full, until the Human has copied it or does not want it any more.

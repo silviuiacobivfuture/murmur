@@ -24,8 +24,11 @@ use crate::{
 
 /// New passwords that wait.
 const FORGOTTEN: &str = "password_forgotten";
-/// Those that somebody stopped, or that count by now.
+/// Those that somebody stopped. All machines tell each other.
 const STOPPED: &str = "password_stopped";
+/// Those whose day is over on this machine. Nobody else is told, because each machine waits
+/// its own day: else the first one would end it on all others, which then never take it.
+const COUNTED: &str = "password_counted";
 /// More than anybody needs. A program could begin them without end.
 const MAX_WAITING: usize = 4;
 const MAX_STOPPED: usize = 256;
@@ -79,20 +82,21 @@ pub(super) async fn stop(house: &House) -> Result<(), DaemonError> {
     group.with(|active| {
         let engine = &active.engine;
         let ids: Vec<_> = waiting(engine)?.iter().map(|one| one.what.id).collect();
-        end(engine, ids)
+        end(engine, STOPPED, ids)
     })?;
     told::refresh(house)
 }
 
-fn end(engine: &Engine, ids: Vec<[u8; 16]>) -> Result<(), DaemonError> {
-    let mut over = stopped(engine)?;
+/// `kind` is `STOPPED` or `COUNTED`.
+fn end(engine: &Engine, kind: &str, ids: Vec<[u8; 16]>) -> Result<(), DaemonError> {
+    let mut over: Vec<[u8; 16]> = load(engine, kind)?;
     over.extend(ids);
     over.dedup();
     let extra = over.len().saturating_sub(MAX_STOPPED);
     over.drain(..extra);
     let mut all = waiting(engine)?;
     all.retain(|one| !over.contains(&one.what.id));
-    save(engine, STOPPED, &over)?;
+    save(engine, kind, &over)?;
     save(engine, FORGOTTEN, &all)
 }
 
@@ -105,10 +109,13 @@ pub(super) fn settle(house: &House) -> Result<(), DaemonError> {
     let due = group.with(|active| {
         let engine = &active.engine;
         let (mut over, mut all) = (stopped(engine)?, waiting(engine)?);
+        let counted: Vec<[u8; 16]> = load(engine, COUNTED)?;
         let before = (over.clone(), all.clone());
         for facts in &heard {
             for what in facts.forgotten.iter().cloned() {
-                let is_new = all.iter().all(|one| one.what.id != what.id);
+                let is_known = all.iter().any(|one| one.what.id == what.id);
+                // It still waits there, and its day is over here.
+                let is_new = !is_known && !counted.contains(&what.id);
                 if is_new && all.len() < MAX_WAITING {
                     all.push(Waiting { what, heard: now() });
                 }
@@ -165,6 +172,7 @@ fn count(house: &House, group: &Hub, what: Forgotten) -> Result<(), DaemonError>
         keep(engine, &what.verifier, Some(what.key))?;
         end(
             engine,
+            COUNTED,
             waiting(engine)?
                 .into_iter()
                 .map(|one| one.what.id)

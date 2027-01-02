@@ -3,18 +3,17 @@
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_daemon::Timing;
 use murmur_proto::*;
 
 use crate::common::{thief::Thief, *};
 
-const NEW: &str = "completely new words";
+pub(super) const NEW: &str = "completely new words";
 
-fn label(name: &str) -> Label {
+pub(super) fn label(name: &str) -> Label {
     name.parse().unwrap()
 }
 
-fn secret(text: &str) -> Secret {
+pub(super) fn secret(text: &str) -> Secret {
     Secret(text.into())
 }
 
@@ -25,12 +24,12 @@ pub(super) async fn login(machine: &Machine, ask: LoginAsk) -> LoginReply {
     }
 }
 
-async fn info(machine: &Machine) -> LoginInfo {
+pub(super) async fn info(machine: &Machine) -> LoginInfo {
     machine.status().await.login.unwrap()
 }
 
 /// Until all of them know each other as machines of one Human.
-async fn together(machines: &[&Machine]) {
+pub(super) async fn together(machines: &[&Machine]) {
     let count = machines.len();
     for machine in machines {
         let is_there = |status: &Status| {
@@ -102,7 +101,7 @@ fn enter(rooms: &[RoomThere], password: &str) -> Request {
 }
 
 /// Shows that somebody knows the password.
-async fn accepts(machine: &Machine, password: &str) -> Result<(), String> {
+pub(super) async fn accepts(machine: &Machine, password: &str) -> Result<(), String> {
     let ask = Request::Login(LoginAsk::Enter {
         rooms: Vec::new(),
         password: secret(password),
@@ -303,47 +302,6 @@ async fn a_lost_machine_leaves_every_room_at_once() {
         tokio::time::timeout(PATIENCE, gone)
             .await
             .unwrap_or_else(|_| panic!("still in {room}"));
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_forgotten_password_waits_and_any_machine_stops_it() {
-    let addresses = Addresses::default();
-    let timing = Timing {
-        forgotten: Duration::from_secs(6),
-        ..Timing::default()
-    };
-    let a = Machine::start_timed(&addresses, timing).await;
-    let b = Machine::start_timed(&addresses, timing).await;
-    a.create("alpha").await;
-    let LoginReply::Found { humans, .. } = login(&b, LoginAsk::Find).await else {
-        panic!("nothing found");
-    };
-    b.join_at(humans[0].address, "beta", PASSWORD)
-        .await
-        .unwrap();
-    together(&[&a, &b]).await;
-    let forgot = |new: &str| LoginAsk::Forgot { new: secret(new) };
-    login(&a, forgot(NEW)).await;
-    let waits = |status: &Status| !status.login.as_ref().unwrap().forgotten.is_empty();
-    let told = b.until("it is told", waits).await.login.unwrap();
-    assert_eq!(told.forgotten[0].machine, label("alpha"));
-    assert!(accepts(&a, NEW).await.is_err());
-    login(&b, LoginAsk::Stop).await;
-    a.until("it is over", |status| !waits(status)).await;
-    tokio::time::sleep(Duration::from_secs(8)).await;
-    assert!(accepts(&a, NEW).await.is_err());
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    accepts(&a, PASSWORD).await.unwrap();
-    // Nobody stops the next one.
-    login(&a, forgot(NEW)).await;
-    b.until("it is told", waits).await;
-    for machine in [&a, &b] {
-        machine
-            .until("its time is over", |status| !waits(status))
-            .await;
-        accepts(machine, NEW).await.unwrap();
-        assert!(!info(machine).await.is_behind);
     }
 }
 
