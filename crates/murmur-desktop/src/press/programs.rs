@@ -5,7 +5,8 @@
 pub enum Kind {
     /// Ctrl+C would stop the program in it. It takes only text.
     Terminal,
-    /// As [`Kind::Terminal`], but it pastes only with Shift+Insert, and what was marked.
+    /// As [`Kind::Terminal`], but with Ctrl+Insert and Shift+Insert. On X11 that pastes what
+    /// was marked. On Windows, the usual terminals are of this kind.
     OldTerminal,
     /// An editor where Ctrl+V does something else, and Shift+Insert pastes.
     Editor,
@@ -28,6 +29,10 @@ impl Kind {
 const TERMINALS: &[&str] = &[
     "alacritty",
     "blackbox",
+    "co.zeit.hyper",
+    "com.apple.terminal",
+    "com.github.wez.wezterm",
+    "com.googlecode.iterm2",
     "com.mitchellh.ghostty",
     "com.raggesilver.blackbox",
     "com.system76.cosmicterm",
@@ -36,6 +41,7 @@ const TERMINALS: &[&str] = &[
     "cosmic-term",
     "deepin-terminal",
     "dev.warp.warp",
+    "dev.warp.warp-stable",
     "foot",
     "footclient",
     "ghostty",
@@ -49,12 +55,15 @@ const TERMINALS: &[&str] = &[
     "konsole",
     "lxterminal",
     "mate-terminal",
+    "net.kovidgoyal.kitty",
+    "org.alacritty",
     "org.contourterminal.contour",
     "org.gnome.console",
     "org.gnome.ptyxis",
     "org.gnome.terminal",
     "org.kde.konsole",
     "org.kde.yakuake",
+    "org.tabby",
     "org.wezfurlong.wezterm",
     "ptyxis",
     "qterminal",
@@ -69,21 +78,39 @@ const TERMINALS: &[&str] = &[
     "tilix",
     "warp",
     "wezterm",
+    "wezterm-gui",
     "xfce4-terminal",
     "yakuake",
 ];
 
 const OLD_TERMINALS: &[&str] = &[
-    "aterm", "eterm", "mlterm", "rxvt", "urxvt", "uxterm", "xterm",
+    "aterm",
+    "eterm",
+    "mlterm",
+    "rxvt",
+    "urxvt",
+    "uxterm",
+    "xterm",
+    // Windows: the classes of their windows, and the names of the programs.
+    "cascadia_hosting_window_class",
+    "conemu",
+    "conemu64",
+    "consolewindowclass",
+    "mintty",
+    "putty",
+    "virtualconsoleclass",
+    "windowsterminal",
 ];
 
 const EDITORS: &[&str] = &["emacs", "gvim"];
 
 const FILES: &[&str] = &[
     "caja",
+    "com.apple.finder",
     "com.system76.cosmicfiles",
     "cosmic-files",
     "dolphin",
+    "explorer",
     "io.elementary.files",
     "nautilus",
     "nemo",
@@ -130,6 +157,11 @@ mod tests {
             (["nautilus", "XTerm"], Kind::OldTerminal),
             (["emacs", "Emacs"], Kind::Editor),
             (["Navigator", "firefox"], Kind::Other),
+            (["com.apple.Terminal", "Terminal"], Kind::Terminal),
+            (["com.apple.finder", "Finder"], Kind::Files),
+            (["ConsoleWindowClass", "cmd"], Kind::OldTerminal),
+            (["CabinetWClass", "explorer"], Kind::Files),
+            (["Notepad", "Notepad"], Kind::Other),
             (["", ""], Kind::Other),
         ] {
             assert_eq!(kind(names), expected, "{names:?}");

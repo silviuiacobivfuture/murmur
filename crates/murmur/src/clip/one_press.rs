@@ -3,6 +3,7 @@
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
+    path::PathBuf,
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -12,9 +13,12 @@ use murmur_core::Label;
 use murmur_desktop::{
     DesktopError,
     clipboard::{self, Clip, Source},
-    press::{self, Act, Focus, Unpressed},
+    press::{self, Act, Focus, Kind, Unpressed},
 };
 use murmur_proto::Pasted;
+
+use super::PICTURE;
+use crate::settings::Settings;
 
 /// How long a program may take to copy after its key was pressed.
 const COPYING: Duration = Duration::from_secs(1);
@@ -81,20 +85,69 @@ pub(crate) fn watch() {
     }
 }
 
-/// What the Human marked or copied last. Files that are only marked in a file manager are
-/// copied there first.
-pub(super) fn gather(only_files: bool) -> Result<(Clip, Source), DesktopError> {
+/// What the copy key takes.
+pub(super) struct Found {
+    pub(super) clip: Clip,
+    pub(super) source: Source,
+    /// For the log.
+    pub(super) keys: String,
+    /// Why murmur could not copy what is marked, if it had to try.
+    pub(super) why: Option<Unpressed>,
+}
+
+impl Found {
+    pub(super) fn plain(clip: Clip) -> Self {
+        Self {
+            clip,
+            source: Source::Copied,
+            keys: String::new(),
+            why: None,
+        }
+    }
+}
+
+/// What the Human marked or copied last. Where marks cannot be read, murmur presses the keys
+/// for copy first.
+pub(super) fn gather(only_files: bool) -> Result<Found, DesktopError> {
+    let (mut keys, mut why) = (String::new(), None);
     if let Ok(focus) = press::focus(None)
         && focus.can_press_copy()
     {
         let before = clipboard::stamp(None);
-        if press::press(None, &focus, Act::Copy).is_ok() && is_copied(before) {
-            return clipboard::read(None).map(|clip| (clip, Source::Copied));
+        let pressed = press::press(None, &focus, Act::Copy);
+        keys = logged(&focus, Act::Copy, &pressed);
+        match pressed {
+            Ok(()) if is_copied(before) => {
+                let clip = clipboard::read(None)?;
+                return Ok(Found {
+                    clip,
+                    source: Source::Copied,
+                    keys,
+                    why,
+                });
+            }
+            Ok(()) => keys += ", which copied nothing",
+            Err(reason) => why = Some(reason),
         }
     }
-    match only_files {
-        true => clipboard::read(None).map(|clip| (clip, Source::Copied)),
-        false => clipboard::latest(None),
+    let (clip, source) = match only_files {
+        true => (clipboard::read(None)?, Source::Copied),
+        false => clipboard::latest(None)?,
+    };
+    Ok(Found {
+        clip,
+        source,
+        keys,
+        why,
+    })
+}
+
+/// For the log: what was pressed in which program, or why nothing was.
+fn logged(focus: &Focus, act: Act, pressed: &Result<(), Unpressed>) -> String {
+    match pressed {
+        Ok(()) => format!("pressed {} in {}", focus.keys(act), focus.program),
+        Err(Unpressed::Failed(detail)) => format!("press.failed in {}: {detail}", focus.program),
+        Err(why) => format!("{} in {}", why.code(), focus.program),
     }
 }
 
@@ -114,7 +167,10 @@ fn is_copied(before: Option<u64>) -> bool {
 pub(super) type Aim = Result<Focus, Unpressed>;
 
 pub(super) fn aim() -> Aim {
-    press::focus(None)
+    match Settings::load().paste_by_hand {
+        true => Err(Unpressed::Off),
+        false => press::focus(None),
+    }
 }
 
 /// Whether the program there pastes only what was marked.
@@ -122,46 +178,94 @@ pub(super) fn wants_marked(aim: &Aim) -> bool {
     aim.as_ref().is_ok_and(|focus| focus.kind.pastes_marked())
 }
 
-/// Pastes what is on the clipboard now. Returns the title and the text of the notice.
-pub(super) fn paste(aim: Aim, content: &Pasted, what: &str) -> (String, String) {
-    let pressed = aim.and_then(|focus| {
-        let no_files = focus.kind.is_terminal() && matches!(content, Pasted::Files(_));
-        let pressed = match no_files {
-            true => None,
-            false => Some(press::press(None, &focus, Act::Paste)),
-        };
-        Ok((focus, pressed))
-    });
-    words(pressed, what)
+/// What a pasted thing is, as far as programs differ in what they take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum What {
+    Text,
+    /// It was copied as a picture, not as a file.
+    Picture,
+    Files,
 }
 
-fn words(
-    pressed: Result<(Focus, Option<Result<(), Unpressed>>), Unpressed>,
-    what: &str,
-) -> (String, String) {
-    let ready = format!("Ready to paste: {what}");
-    match pressed {
-        Ok((focus, Some(Ok(())))) => {
-            let body = format!(
-                "murmur pressed {} in {}.",
-                focus.paste_keys(),
-                focus.program
-            );
-            (format!("Pasted: {what}"), body)
+/// A picture travels as a file with a name of murmur's own. A file manager takes the file,
+/// all others the picture.
+pub(super) fn what(aim: &Aim, content: &Pasted) -> What {
+    match content {
+        Pasted::Text(_) => What::Text,
+        Pasted::Files(files) => {
+            let named = |file: &PathBuf| file.file_name().is_some_and(|name| name == PICTURE);
+            let in_files = aim.as_ref().is_ok_and(|focus| focus.kind == Kind::Files);
+            match files.as_slice() {
+                [file] if named(file) && !in_files => What::Picture,
+                _ => What::Files,
+            }
         }
-        Ok((_, None)) => {
-            let body = "A terminal takes no files. In the folder where you want them, run \
-                        `murmur paste --here`.";
-            (ready, body.into())
+    }
+}
+
+/// What came of a paste.
+pub(super) struct Told {
+    pub(super) title: String,
+    pub(super) body: String,
+    /// For the log.
+    pub(super) keys: String,
+}
+
+/// Pastes what is on the clipboard now. `about` is such as "1 file from laptop".
+pub(super) fn paste(aim: Aim, what: What, about: &str) -> Told {
+    let focus = match aim {
+        Ok(focus) => focus,
+        Err(why) => {
+            return Told {
+                title: ready(about),
+                body: format!("{why} Paste it as usual."),
+                keys: why.code().into(),
+            };
         }
-        // The window in front is another one, so its keys are not known.
-        Ok((_, Some(Err(why @ Unpressed::Moved)))) => (ready, format!("{why} Paste it as usual.")),
-        Ok((focus, Some(Err(why)))) => (
-            ready,
-            format!("{why} Press {} to paste.", focus.paste_keys()),
+    };
+    if focus.kind.is_terminal() && what != What::Text {
+        return Told {
+            title: ready(about),
+            body: in_terminal(what).into(),
+            keys: format!("none in {}, a terminal", focus.program),
+        };
+    }
+    let pressed = press::press(None, &focus, Act::Paste);
+    told(&focus, &pressed, about)
+}
+
+fn ready(about: &str) -> String {
+    format!("Ready to paste: {about}")
+}
+
+fn in_terminal(what: What) -> &'static str {
+    match what {
+        What::Picture => {
+            "A terminal takes no pictures. If the program in it does, press its own keys for that. \
+             To save the picture in a folder, run `murmur paste --here` there."
+        }
+        _ => {
+            "A terminal takes no files. In the folder where you want them, run `murmur paste \
+             --here`."
+        }
+    }
+}
+
+fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) -> Told {
+    let keys = focus.keys(Act::Paste);
+    let (title, body) = match pressed {
+        Ok(()) => (
+            format!("Pasted: {about}"),
+            format!("murmur pressed {keys} in {}.", focus.program),
         ),
-        Err(Unpressed::Impossible) => (ready, "Paste it here as usual.".into()),
-        Err(why) => (ready, format!("{why} Paste it as usual.")),
+        // The window in front is another one, so its keys are not known.
+        Err(why @ Unpressed::Moved) => (ready(about), format!("{why} Paste it as usual.")),
+        Err(why) => (ready(about), format!("{why} Press {keys} to paste.")),
+    };
+    Told {
+        title,
+        body,
+        keys: logged(focus, Act::Paste, pressed),
     }
 }
 
@@ -218,15 +322,27 @@ mod tests {
     #[test]
     fn whatever_stops_the_keys_has_its_words() {
         for why in [
+            Unpressed::Off,
+            Unpressed::Impossible,
             Unpressed::NoFocus,
-            Unpressed::Moved,
-            Unpressed::Held,
             Unpressed::Failed("x".into()),
         ] {
-            let (title, body) = words(Err(why.clone()), "1 file from laptop");
-            assert_eq!(title, "Ready to paste: 1 file from laptop");
-            assert!(body.starts_with(&why.to_string()), "{body}");
-            assert!(body.ends_with("Paste it as usual."), "{body}");
+            let told = paste(Err(why.clone()), What::Text, "1 file from laptop");
+            assert_eq!(told.title, "Ready to paste: 1 file from laptop");
+            assert_eq!(told.body, format!("{why} Paste it as usual."));
+            assert_eq!(told.keys, why.code());
         }
+    }
+
+    #[test]
+    fn a_picture_is_a_file_only_where_files_are_wanted() {
+        let files = |names: &[&str]| Pasted::Files(names.iter().map(PathBuf::from).collect());
+        let nowhere = Err(Unpressed::Impossible);
+        let picture = files(&["/p/clipboard-image.png"]);
+        assert_eq!(what(&nowhere, &picture), What::Picture);
+        assert_eq!(what(&nowhere, &files(&["/p/holiday.png"])), What::Files);
+        let two = files(&["/p/clipboard-image.png", "/p/a"]);
+        assert_eq!(what(&nowhere, &two), What::Files);
+        assert_eq!(what(&nowhere, &Pasted::Text("x".into())), What::Text);
     }
 }

@@ -220,7 +220,10 @@ fn extras() -> Vec<Extra> {
         ),
         extra(local::command(), local::run),
         extra(hidden(cards::NAME), cards::run),
-        extra(hidden("hold").arg(flag(clip::MARKED)), clip::hold),
+        extra(
+            hidden("hold").args([clip::MARKED, clip::AS_PICTURE].map(flag)),
+            clip::hold,
+        ),
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),

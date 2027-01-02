@@ -2,10 +2,14 @@
 //! murmur is enough. It never presses anything while the Human still holds a key, and it
 //! never leaves a key pressed.
 
-// Only X11 can press keys so far.
-#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
-
+#[cfg(any(target_os = "macos", test))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+mod front;
+#[cfg(target_os = "macos")]
+mod mac;
 mod programs;
+#[cfg(windows)]
+mod windows;
 #[cfg(target_os = "linux")]
 mod x11;
 
@@ -37,11 +41,57 @@ pub enum Act {
     Paste,
 }
 
+/// A key, whatever its place on the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Key {
+    Control,
+    Shift,
+    Command,
+    Insert,
+    C,
+    V,
+}
+
+impl Key {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Control => "Ctrl",
+            Self::Shift => "Shift",
+            Self::Command => "Cmd",
+            Self::Insert => "Insert",
+            Self::C => "C",
+            Self::V => "V",
+        }
+    }
+}
+
+/// What to press together, in this order. Ctrl+C is never among them for a terminal, since
+/// it stops the program there.
+fn keys(act: Act, kind: Kind) -> &'static [Key] {
+    use Key::{C, Command, Control, Insert, Shift, V};
+    match (act, kind) {
+        (Act::Copy, _) if cfg!(target_os = "macos") => &[Command, C],
+        (Act::Paste, _) if cfg!(target_os = "macos") => &[Command, V],
+        (Act::Copy, Kind::Terminal) => &[Control, Shift, C],
+        (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
+        (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
+        (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
+        (Act::Copy, Kind::Files | Kind::Other) => &[Control, C],
+        (Act::Paste, Kind::Files | Kind::Other) => &[Control, V],
+    }
+}
+
 /// Why no key was pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unpressed {
+    /// The Human wants to paste by hand.
+    Off,
     /// This desktop lets no program press keys.
     Impossible,
+    /// macOS asks the Human first.
+    NotAllowed,
+    /// The window belongs to a program with more rights than murmur.
+    Elevated,
     /// No window has the focus.
     NoFocus,
     /// Another window has the focus now.
@@ -54,7 +104,10 @@ pub enum Unpressed {
 impl Unpressed {
     pub fn code(&self) -> &'static str {
         match self {
+            Self::Off => "press.off",
             Self::Impossible => "press.impossible",
+            Self::NotAllowed => "press.not_allowed",
+            Self::Elevated => "press.elevated",
             Self::NoFocus => "press.no_focus",
             Self::Moved => "press.moved",
             Self::Held => "press.held",
@@ -67,7 +120,15 @@ impl Unpressed {
 impl fmt::Display for Unpressed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::Off => "\"Paste where the cursor is\" is off.",
             Self::Impossible => "This desktop does not let murmur press keys.",
+            Self::NotAllowed => {
+                "macOS does not let murmur press keys. Allow it in System Settings, Privacy & \
+                 Security, Accessibility."
+            }
+            Self::Elevated => {
+                "The window in front runs as administrator, so murmur cannot press keys."
+            }
             Self::NoFocus => "No window was in front.",
             Self::Moved => "Another window is in front now.",
             Self::Held => "You held the keys for too long.",
@@ -77,41 +138,51 @@ impl fmt::Display for Unpressed {
 }
 
 impl Focus {
-    /// The keys that paste in this window.
-    pub fn paste_keys(&self) -> &'static str {
-        match self.kind {
-            _ if cfg!(target_os = "macos") => "Cmd+V",
-            Kind::Terminal => "Ctrl+Shift+V",
-            Kind::OldTerminal | Kind::Editor => "Shift+Insert",
-            Kind::Files | Kind::Other => "Ctrl+V",
-        }
+    /// The keys that do this in this window, such as "Ctrl+V".
+    pub fn keys(&self, act: Act) -> String {
+        let names: Vec<_> = keys(act, self.kind).iter().map(|key| key.name()).collect();
+        names.join("+")
     }
 
-    /// Whether the keys for copy do nothing else there. On Linux, Ctrl+C stops programs, and
-    /// what is marked can be read without a key.
+    /// Whether the keys for copy do nothing else there. On Linux, text that is marked can be
+    /// read without a key, and an unknown window can be a terminal.
     pub fn can_press_copy(&self) -> bool {
-        self.kind == Kind::Files
+        self.kind == Kind::Files || cfg!(any(target_os = "macos", windows))
     }
 }
 
 /// `display` selects an X display; `None` uses the desktop's own one.
 pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
     #[cfg(target_os = "linux")]
-    if display.is_some() || !is_on_wayland() {
-        return x11::focus(display);
+    return match display.is_some() || !is_on_wayland() {
+        true => x11::focus(display),
+        false => Err(Unpressed::Impossible),
+    };
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = display;
+        #[cfg(target_os = "macos")]
+        return mac::focus();
+        #[cfg(windows)]
+        return windows::focus();
     }
-    let _ = display;
-    Err(Unpressed::Impossible)
 }
 
 /// Waits until no key is held, then presses the keys if `focus` still has the focus.
 pub fn press(display: Option<&str>, focus: &Focus, act: Act) -> Result<(), Unpressed> {
     #[cfg(target_os = "linux")]
-    if display.is_some() || !is_on_wayland() {
-        return x11::press(display, focus, act);
+    return match display.is_some() || !is_on_wayland() {
+        true => x11::press(display, focus, act),
+        false => Err(Unpressed::Impossible),
+    };
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = display;
+        #[cfg(target_os = "macos")]
+        return mac::press(focus, act);
+        #[cfg(windows)]
+        return windows::press(focus, act);
     }
-    let _ = (display, focus, act);
-    Err(Unpressed::Impossible)
 }
 
 #[cfg(target_os = "linux")]
@@ -146,6 +217,25 @@ fn wait_for_release(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_terminal_never_gets_the_keys_that_stop_programs() {
+        for kind in [Kind::Terminal, Kind::OldTerminal] {
+            assert_ne!(keys(Act::Copy, kind), [Key::Control, Key::C]);
+        }
+        let focus = |kind| Focus {
+            id: 1,
+            program: "x".into(),
+            kind,
+        };
+        if cfg!(target_os = "macos") {
+            assert_eq!(focus(Kind::Terminal).keys(Act::Paste), "Cmd+V");
+        } else {
+            assert_eq!(focus(Kind::Terminal).keys(Act::Paste), "Ctrl+Shift+V");
+            assert_eq!(focus(Kind::OldTerminal).keys(Act::Paste), "Shift+Insert");
+            assert_eq!(focus(Kind::Other).keys(Act::Copy), "Ctrl+C");
+        }
+    }
 
     #[test]
     fn nothing_is_pressed_while_a_modifier_is_held() {

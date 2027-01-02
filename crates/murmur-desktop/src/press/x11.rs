@@ -15,14 +15,24 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{Act, Down, Focus, Kind, RELEASE, Unpressed, programs, wait_for_release};
+use super::{Act, Down, Focus, Key, RELEASE, Unpressed, keys, programs, wait_for_release};
 use crate::x11::{self, XError};
 
-const CONTROL: Keysym = 0xffe3;
-const SHIFT: Keysym = 0xffe1;
 const INSERT: Keysym = 0xff63;
 const C: Keysym = 0x63;
 const V: Keysym = 0x76;
+
+fn symbol(key: Key) -> Keysym {
+    match key {
+        Key::Control => 0xffe3,
+        Key::Shift => 0xffe1,
+        Key::Command => 0xffeb,
+        Key::Insert => INSERT,
+        Key::C => C,
+        Key::V => V,
+    }
+}
+
 /// Shift, Control, Alt, Super and AltGr. Caps Lock and Num Lock do not matter.
 const MODIFIERS: u16 = 1 | 4 | 8 | 64 | 128;
 /// Some programs lose keys that come all at once.
@@ -98,13 +108,11 @@ pub(super) fn press(display: Option<&str>, focus: &Focus, act: Act) -> Result<()
     if find(&connection, root)?.is_none_or(|now| now.id != focus.id) {
         return Err(Unpressed::Moved);
     }
-    let keys: &[Keysym] = match (act, focus.kind) {
-        (Act::Copy, _) => &[CONTROL, C],
-        (Act::Paste, Kind::Terminal) => &[CONTROL, SHIFT, V],
-        (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[SHIFT, INSERT],
-        (Act::Paste, Kind::Files | Kind::Other) => &[CONTROL, V],
-    };
-    let codes = codes(&connection, root, keys)?;
+    let keys: Vec<_> = keys(act, focus.kind)
+        .iter()
+        .map(|key| symbol(*key))
+        .collect();
+    let codes = codes(&connection, root, &keys)?;
     let codes = codes.ok_or_else(|| Unpressed::Failed("the keyboard has no such key".into()))?;
     Ok(strike(&connection, root, &codes)?)
 }

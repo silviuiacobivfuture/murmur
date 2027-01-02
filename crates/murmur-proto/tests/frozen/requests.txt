@@ -393,6 +393,7 @@
 {"request":"start","ask":"keep"}
 {"request":"log","ask":"clipboard","act":"paste"}
 {"request":"log","ask":"clipboard","act":"copy","found":"text, 1 character","through":"Wayland","offered":["text/plain"],"failure":{"code":"c","message":"m","why":"w","fix":"f"}}
+{"request":"log","ask":"clipboard","act":"paste","found":"1 file","keys":"pressed Ctrl+V in firefox"}
 {"request":"login","ask":"nets"}
 {"request":"login","ask":"net_preview","room":"07","net":"n"}
 {"request":"login","ask":"net_preview","room":"07","net":"n","stay":["desk"]}

@@ -48,14 +48,13 @@ pub enum Reply {
         #[serde(default, skip_serializing_if = "Tune::is_empty")]
         tune: Tune,
     },
-    /// Answers `Paste`.
+    /// Answers `Paste`. `from` is the machine where it was copied, if that was another one,
+    /// and `at` is when, in Unix milliseconds.
     Pasted {
         #[serde(flatten)]
         content: Pasted,
-        /// The machine where it was copied. `None` if that was this one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<Label>,
-        /// When it was copied, in Unix milliseconds.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
     },

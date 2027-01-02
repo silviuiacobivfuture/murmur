@@ -195,6 +195,7 @@ async fn a_copy_says_what_was_offered_and_stays_one_line() {
             act: "copy".into(),
             found: found.into(),
             through: "Wayland".into(),
+            keys: "pressed Ctrl+C in thunar".into(),
             offered: offered.iter().map(|name| (*name).to_owned()).collect(),
             failure,
         }))

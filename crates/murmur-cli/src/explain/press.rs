@@ -20,6 +20,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "press.elevated",
+        "The window in front runs as administrator. Windows lets murmur press no keys there.",
+        &["Press Ctrl+V yourself. The clipboard is ready."],
+    ),
+    entry(
         "press.failed",
         "murmur could not press the keys for copy or paste.",
         &[
@@ -43,8 +48,25 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Go to the window where you want it. Then press the keys for paste."],
     ),
     entry(
+        "press.not_allowed",
+        "macOS lets a program press keys only after you allow it. Until then you must copy and \
+         paste as usual beside the keys of murmur.",
+        &[
+            "Open System Settings, Privacy & Security, Accessibility. Switch murmur on.",
+            "If murmur is on already, for example after an update, switch it off and on again.",
+        ],
+    ),
+    entry(
         "press.no_focus",
         "No window had the focus, so there was no place to paste.",
         &["Click in the window where you want it. Then press the keys for paste."],
+    ),
+    entry(
+        "press.off",
+        "\"Paste where the cursor is\" is off on this machine, so murmur only fills the clipboard.",
+        &[
+            "Press the keys for paste yourself.",
+            "To switch it on, run `murmur config set paste-at-cursor on`.",
+        ],
     ),
 ];

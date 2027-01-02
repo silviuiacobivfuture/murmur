@@ -21,8 +21,15 @@ pub struct Settings {
     /// The terminal for the windows of new agents. Without one, murmur finds it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub terminal: Option<String>,
+    /// The paste key only fills the clipboard. Off, so that one press pastes.
+    #[serde(skip_serializing_if = "is_false")]
+    pub paste_by_hand: bool,
     /// murmur's own boxes and the card with the files: whether, and where.
     pub screen: ScreenSettings,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 pub(crate) fn path() -> PathBuf {
