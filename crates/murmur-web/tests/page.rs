@@ -178,6 +178,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
     };
     vec![
         (
+            "comment",
+            TaskAct::Comment {
+                task: task(),
+                text: text(),
+            },
+        ),
+        (
             "edit",
             TaskAct::Edit {
                 task: task(),

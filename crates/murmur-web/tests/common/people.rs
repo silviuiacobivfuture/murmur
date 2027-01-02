@@ -303,7 +303,9 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
         {
             return failure("pair.rejected", "that is not the password");
         }
-        Request::Leave
+        // A text that the page copied, for the other machines.
+        Request::CopyText { .. }
+        | Request::Leave
         | Request::ChangePassword { .. }
         | Request::Context(_)
         | Request::Messages(_)

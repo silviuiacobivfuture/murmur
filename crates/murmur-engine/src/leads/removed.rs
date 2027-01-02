@@ -68,7 +68,9 @@ impl Engine {
             let named = self.address_of(agent).ok_or(EngineError::RequestEnded)?;
             self.require_agent(&named)?;
             // Of a machine that was not heard since the start, only the log knows them.
-            if !self.all_agents().contains(agent) {
+            let known = self.all_agents();
+            let is_heard = known.iter().any(|one| one.machine == agent.machine);
+            if is_heard && !known.contains(agent) {
                 return Err(EngineError::UnknownAgent(named));
             }
         }
