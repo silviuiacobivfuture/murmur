@@ -34,6 +34,7 @@ function waitingCard({ room, what }, first) {
   if (kind === 'context') return latePart(contextScript, 'proposalCard', what.proposal, room);
   if (kind === 'wish') return latePart(shareScript, 'wishCard', what.wish, room);
   if (what.knock || what.asked) return latePart(shareScript, 'netCard', what, room);
+  if (what.notice) return latePart(limitsScript, 'noticeCard', what, room);
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
@@ -51,6 +52,8 @@ function titleOfWaiting({ room, what }) {
     case 'context': return contextTitle(what.proposal);
     case 'knock': return `${clean(what.knock.name)} on your net asks you`;
     case 'net_answer': return 'Somebody on your net answered';
+    case 'limit': return `${nameIn(at(what.notice.agent), room)} waits at a limit`;
+    case 'rule': return what.notice.ended ? 'A rule ended' : 'A rule ends soon';
     case 'wish': return `${clean(what.wish.person)} asks you for an agent`;
     default: return `The lead ${nameIn(at(agent), room)} is away`;
   }

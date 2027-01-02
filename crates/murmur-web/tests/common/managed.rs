@@ -265,6 +265,10 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
             let used = template(name.as_str(), "Makes something new and tries it.", 2);
             change_room(&mut status.settings, used.template.patch());
         }
+        Request::Room(RoomAsk::BeginWith { template }) => {
+            assert!(template.check().is_ok());
+            change_room(&mut status.settings, template.patch());
+        }
         Request::Room(RoomAsk::SaveTemplate { from, .. }) => {
             if let TemplateFrom::File(template) = from {
                 assert!(!template.by_human && template.check().is_ok());

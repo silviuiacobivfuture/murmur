@@ -22,6 +22,7 @@ const NEWS = [
   ['change', 'needs', 'An agent wants to change something', 'Roles, settings, texts or a typed command.', 'both'],
   ['task', 'needs', 'A task needs you', 'It waits for your yes or your answer.', 'sound'],
   ['sign_in', 'needs', 'A device signed in on the page', 'Somebody typed the password of murmur there.', 'both'],
+  ['limit', 'needs', 'A limit is reached, or a rule ends', 'You set both. An agent waits, or asks you again.', 'both'],
   ['person', 'people', 'Another person needs you', 'Messages, wishes and questions of other people in your rooms.', 'both'],
   ['shared_message', 'people', 'A message waits in a shared room', 'Somebody gave you access to their agents. It waits for a yes there.', 'both'],
   ['shared_question', 'people', 'An agent asks in a shared room', 'It is an agent of the person who gave you access.', 'both'],

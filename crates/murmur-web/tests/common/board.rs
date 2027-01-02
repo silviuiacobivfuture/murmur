@@ -2,6 +2,8 @@
 //! tests of the page and, by its path, for those of the window.
 #![allow(dead_code)]
 
+#[path = "board/bounds.rs"]
+pub mod bounds;
 #[path = "board/found.rs"]
 pub mod found;
 #[path = "board/pace.rs"]
@@ -271,6 +273,7 @@ pub fn waiting(status: &Status) -> Vec<(u64, Waiting)> {
     if let Some(notice) = open.filter(|_| status.versions.is_none()) {
         all.push((u64::MAX, Waiting::Update { notice }));
     }
+    all.extend(bounds::waiting(status));
     for task in &status.tasks {
         let wish = match task.marks.first() {
             Some(Mark::Refused { yours: true, .. }) => TaskWish::Refused,

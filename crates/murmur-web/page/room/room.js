@@ -13,7 +13,7 @@ function roomPage() {
   const message = button('Message all', () => openConversation(EVERYBODY), { icon: 'CHAT_TEXT', bareIcon: isPhone(), blocked: allAgents().length ? null : 'No agent is in the room yet' });
   return [
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'All rooms', goBack), grow(h('h1', { class: 'cut title' }, room), mark && word(mark, 'small guest')),
-      message, actionMenu('room-menu', `More for ${room}`, [{ name: 'Save as a template', about: 'Its texts and roles, for another room.', icon: 'FILE', blocked: blocked(), run: () => openOverlay(saveTemplate()) }])),
+      message, actionMenu('room-menu', `More for ${room}`, [{ name: 'Save as a template', about: 'Its texts, roles and settings, for another room.', icon: 'FILE', blocked: blocked(), run: () => openOverlay(saveTemplate()) }])),
     sections('room', room, [
       ['state', 'CROWN', 'Overview', statePart],
       ['agents', 'ROBOT', 'Agents', agentsPart],
@@ -23,6 +23,8 @@ function roomPage() {
       ['about', 'FILE', 'What it is for', textsPart, oneLine((roomNow().purpose || {}).text || '', 80) || 'Nothing written yet'],
       ['leads', 'CROWN', 'The lead', leadSettings, state.status.lead ? `${at(state.status.lead)} leads` : 'Nobody leads'],
       ['nets', 'PLUGS', 'Networks', netSettings, netWords()],
+      ['limits', 'HAND_PALM', 'Limits', () => lateView(limitsScript, 'limitsPart'), latePart(limitsScript, 'limitWords')],
+      ['used', 'COINS', 'Usage', () => lateView(limitsScript, 'usedPart'), 'Tokens, the context and what it cost'],
       ['storage', 'FILES', 'Storage', storagePart, storageWords()],
       ['name', 'STACK', 'Name and leaving', namePart, `Its name is ${room}`],
     ]),
@@ -60,6 +62,7 @@ function statePart() {
     stateLine('Machines', word(onlineOf({ machines: machines().length, online: machines().filter(({ online }) => online).length })), leadsTo('machines', 'Show the machines and phones')),
     pinLines(state.status.pin_set),
     approvalLines(),
+    latePart(limitsScript, 'timedLines', 'room'),
     stateLine('Tasks', word(!plane() ? 'Off, Plane is not connected' : (tasks ? `On, ${plural(projects.length, 'project', 'projects')}` : 'Off')), leadsTo('tasks', 'Show the tasks and projects')),
     stateLine('Network', word(netWords()), leadsTo('nets', 'Show the networks'))),
   whatIsThis()];

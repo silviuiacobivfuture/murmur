@@ -174,6 +174,16 @@ byId(overlay(), 'PIN-none').onclick();
 press(overlay(), 'Create');
 assert.equal(last('create').pin, 'none');
 await settled();
+// It can begin with a template of this room, which goes to the new one in full.
+run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'garden'");
+await settled();
+has(overlay(), 'No template', 'Each setting waits for your yes.');
+run("state.overlay.template = state.overlay.templates.find(({ name }) => name === 'coffee')");
+press(overlay(), 'Create');
+await settled();
+await settled();
+const begun = asked.filter(([path, body]) => path === 'asks/room' && body.ask === 'begin_with').at(-1)[1];
+assert.deepEqual([begun.template.name, begun.template.rules, begun.template.by_human], ['coffee', 'Be kind', true]);
 
 // The defaults themselves: set, changed and removed, always typed anew.
 run("closeOverlay(); openView('Settings')");

@@ -59,8 +59,33 @@ function roomEdit(what) {
     kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, silent: 0, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
   };
   if (what === 'join') findRooms(edit);
-  if (what === 'create') loadDefaults();
+  if (what === 'create') {
+    loadDefaults();
+    findTemplates(edit);
+  }
   return edit;
+}
+
+// A new room can begin with one of this room. Without any there is nothing to choose.
+async function findTemplates(edit) {
+  try {
+    edit.templates = (await call('asks/room', { ask: 'templates' })).templates.map(({ template }) => template);
+  } catch {
+    edit.templates = [];
+  }
+  draw();
+}
+
+const beginWith = (template) => (room) => act({ kind: 'begin', name: template.name, room, path: 'asks/room', body: { ask: 'begin_with', template } });
+
+function templateChoice(edit) {
+  const { templates = [], template } = edit;
+  const options = [[null, 'No template', 'The room begins empty.'], ...templates.map((one) => [one, one.name, oneLine(one.about, 200)])];
+  const name = template ? template.name : 'No template';
+  return templates.length > 0 && setting('Template', 'Its texts, roles and settings. Each setting waits for your yes.', menuButton('room-edit-template', `Template: ${name}`, name, options, template || null, (one) => {
+    edit.template = one;
+    draw();
+  }));
 }
 
 async function findRooms(edit) {
@@ -110,7 +135,7 @@ function roomEditView(edit) {
       password: { new: password, current: current || null },
     }[what];
     Object.assign(edit, { failure: null, waiting: true, current: '', password: '', repeated: '', fresh: '', again: '' });
-    edit.sent = { kind: what, name: name.trim(), path: what, patience: 90000, body };
+    edit.sent = { kind: what, name: name.trim(), path: what, patience: 90000, body, begin: isCreate && edit.template && beginWith(edit.template) };
     act(edit.sent);
   };
   const text = (key, name, options) => checkedField(`room-edit-${key}`, name, edit[key], (value) => { edit[key] = value; }, { wrong: (edit[key].trim() && wrong[key]) || null, ...options });
@@ -126,6 +151,7 @@ function roomEditView(edit) {
       what !== 'password' && text('machine', `Name of ${thisMachine()} in that room`),
       isCreate ? [isNew && newPassword, firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
         : what === 'join' ? secret('password', 'Murmur password there') : newPassword,
+      isCreate && templateChoice(edit),
       what === 'password' && note('It counts for all your machines and rooms.'),
       edit.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(edit.failure))),
     h('p', { key: 'on', class: 'line soft' }, icon('DESKTOP'), h('span', null, edit.waiting ? 'Working on it. This can take half a minute.' : `This is done on ${thisMachine()}.`)),
@@ -145,6 +171,7 @@ const foundRooms = (edit, found, chosen, typed) => h('div', { key: 'found', clas
   found && line(button('Look again', () => { findRooms(edit); draw(); }, { icon: 'ARROWS_CLOCKWISE', look: 'bare', small: true })));
 
 Object.assign(CARD_TEXTS, {
+  begin: [() => 'The room is there, but without the template', ({ name }) => `The room has the texts of ${name} now`],
   create: [({ name }) => `The room ${name} was not created`, ({ name }) => `The room ${name} is there. Your other machines find it when you join a room there`],
   join: [() => `${thisMachine()} did not join the room`, (_, reply) => `${thisMachine()} is in the room ${reply.name} now`],
   password: [() => 'The password is unchanged', () => 'Your murmur password is changed, for all your machines'],
