@@ -11,6 +11,7 @@ mod attachment;
 mod backup;
 mod backup_words;
 mod change;
+mod claude;
 mod claudes;
 mod clock;
 mod codes;
@@ -118,6 +119,13 @@ pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, GuestWish, MAX_OPEN_CHANGES, MAX_PROGRAM,
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
+pub use claude::{
+    ClaudeChange, ClaudeHook, ClaudeParts, ClaudePlugin, ClaudeRefused, ClaudeRule, ClaudeScope,
+    ClaudeScreen, HOOKS_NOTE, KEY_MASK, LOGIN_NOTE, LivePart, LiveParts, MAX_LISTED, MAX_MEMORY,
+    MAX_SERVER_PARTS, McpDraft, McpKind, McpServer, McpShown, McpState, McpValue, MemoryFile,
+    MemoryInfo, NEXT_START, PluginState, RuleKind, SAVED_KEY, SERVERS_NOTE, hide_keys, read_server,
+    tools_key,
+};
 pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
@@ -144,9 +152,9 @@ pub use disk::{
 };
 pub use drive::{
     AgentCommand, AgentState, CommandRun, CommandSource, DriveAsk, DriveOrder, DriveReply,
-    DriveWay, Effort, FOOTER_NOTE, FoundCommand, KEPT_RUNS, MAX_COMMANDS, MAX_RUN_TEXT,
+    DriveWay, Effort, FOOTER_NOTE, FoundCommand, FreshAsk, KEPT_RUNS, MAX_COMMANDS, MAX_RUN_TEXT,
     MAX_RUN_WORDS, MODEL_NOTE, MODELS, ROUTER_NOTE, RunAsk, RunEnd, RunState, SetAsk, Told, Tune,
-    TuneOf, Tunes, Typed, Usable, typed, usable,
+    TuneOf, Tunes, Typed, Usable, main_name, typed, usable,
 };
 pub use ends::{
     Ends, MAX_RULE_MILLIS, NamedRule, RULE_ENDED_MILLIS, RULE_SOON_MILLIS, RuleNotice, TimedRule,
@@ -314,8 +322,8 @@ pub use updates::{
     UpdateNotice,
 };
 pub use used::{
-    AgentUsed, ContextUse, CostTold, MONEY_NOTE, NO_MONEY, Spending, Tokens, TurnUsed, USED_SOURCE,
-    Used, UsedFacts, dollars, short,
+    AgentSpent, AgentUsed, ContextUse, CostTold, MONEY_NOTE, NO_MONEY, Spending, Tokens, TurnUsed,
+    USED_SOURCE, Used, UsedFacts, dollars, short,
 };
 pub use verdict::{Altered, AlteredRequest, Settled, Verdict};
 pub use versions::{MachineVersion, Passage, Versions, is_same_version};

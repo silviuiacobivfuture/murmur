@@ -120,6 +120,16 @@ impl Engine {
         Ok(new)
     }
 
+    /// The Human began a new conversation in the Claude of an agent. It stays the same agent:
+    /// its name, its roles, its tasks, its settings and the messages for it go with it.
+    pub fn carry_agent(&mut self, from: &str, to: &str, now: u64) -> Result<(), EngineError> {
+        self.transact(now, |engine| {
+            engine.agents.carry(from, to, now)?;
+            engine.carry_tasks(from, to)?;
+            engine.save_agents()
+        })
+    }
+
     /// Its unfinished messages are rejected, since no one is left to read them.
     pub fn disable_agent(&mut self, claude_session: &str, now: u64) -> Result<(), EngineError> {
         self.transact(now, |engine| {

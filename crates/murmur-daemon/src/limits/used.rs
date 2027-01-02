@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 
 use murmur_core::Label;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{ContextUse, CostTold, Spending, TaskState, Told, TurnUsed, UsedFacts};
+use jiff::{Timestamp, tz::TimeZone};
+use murmur_proto::{AgentSpent, ContextUse, CostTold, Spending, TaskState, Told, TurnUsed, UsedFacts};
 use serde::{Deserialize, Serialize};
 
 use crate::hub::now;
@@ -35,6 +36,16 @@ struct Book {
     /// By Claude session. What was there before the first number is not murmur's to count.
     costs: BTreeMap<String, u64>,
     context: BTreeMap<String, ContextUse>,
+    /// By Claude session: what its conversation used.
+    talks: BTreeMap<String, Spending>,
+    /// By Claude session: what it used on the last day on which it worked, with that day.
+    days: BTreeMap<String, (String, Spending)>,
+}
+
+/// The day on this machine, such as 2026-05-31.
+fn today() -> String {
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::system());
+    now.date().to_string()
 }
 
 fn load(engine: &Engine) -> Book {
@@ -79,6 +90,32 @@ fn checked_context(mut context: ContextUse) -> Option<ContextUse> {
 }
 
 impl Book {
+    /// What counts only for its conversation, and only for this day.
+    fn lately(&mut self, session: &str) -> [&mut Spending; 2] {
+        let today = today();
+        let day = self.days.entry(session.to_owned()).or_default();
+        if day.0 != today {
+            *day = (today, Spending::default());
+        }
+        let talk = self.talks.entry(session.to_owned()).or_default();
+        [talk, &mut day.1]
+    }
+
+    /// The same agent in a new conversation, which used nothing yet.
+    fn carry(&mut self, from: &str, to: &str) {
+        fn moved<T>(all: &mut BTreeMap<String, T>, from: &str, to: &str) {
+            if let Some(one) = all.remove(from) {
+                all.insert(to.to_owned(), one);
+            }
+        }
+        moved(&mut self.agents, from, to);
+        moved(&mut self.days, from, to);
+        // Claude Code can go on with the sum of before, and that is not new.
+        moved(&mut self.costs, from, to);
+        self.talks.remove(from);
+        self.context.remove(from);
+    }
+
     /// Returns whether it is a new turn.
     fn count(
         &mut self,
@@ -98,6 +135,9 @@ impl Book {
         let agent = agent.or_insert_with(|| (name.clone(), Spending::default()));
         agent.0 = name.clone();
         agent.1.count(turn, now);
+        for more in self.lately(session) {
+            more.count(turn, now);
+        }
         if let Some(task) = task {
             let task = self.tasks.entry(task.to_owned()).or_default();
             task.count(turn, now);
@@ -124,6 +164,9 @@ impl Book {
             ..told
         };
         agent.1.pay(more);
+        for lately in self.lately(session) {
+            lately.pay(more);
+        }
         if let Some(task) = task.filter(|_| more.micros > 0) {
             self.tasks.entry(task.to_owned()).or_default().pay(more);
         }
@@ -141,6 +184,8 @@ impl Book {
         }
         self.costs.retain(|session, _| is_here(session));
         self.context.retain(|session, _| is_here(session));
+        self.talks.retain(|session, _| is_here(session));
+        self.days.retain(|session, _| is_here(session));
         while self.tasks.keys().filter(|key| key.contains('-')).count() > MAX_TASKS {
             let of_tasks = self.tasks.iter().filter(|(key, _)| key.contains('-'));
             let oldest = of_tasks.min_by_key(|(_, spending)| spending.since);
@@ -216,6 +261,35 @@ pub(crate) fn count(engine: &Engine, session: &str, told: &Told) -> Result<bool,
     Ok(true)
 }
 
+/// See `murmur_engine::Engine::carry_agent`.
+pub(crate) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
+    let mut book = load(engine);
+    let before = book.clone();
+    book.carry(from, to);
+    if book == before {
+        return Ok(());
+    }
+    let json = serde_json::to_vec(&book).unwrap_or_default();
+    engine.set_setting(USED, &json)
+}
+
+/// For the chat with one agent and its settings.
+pub(crate) fn spent(engine: &Engine, session: &str) -> AgentSpent {
+    let mut book = load(engine);
+    let day = book.days.remove(session);
+    AgentSpent {
+        context: book.context.remove(session),
+        talk: book.talks.remove(session).unwrap_or_default(),
+        today: day
+            .filter(|(day, _)| *day == today())
+            .map_or_else(Spending::default, |(_, spending)| spending),
+        all: book
+            .agents
+            .remove(session)
+            .map_or_else(Spending::default, |(_, spending)| spending),
+    }
+}
+
 /// What this machine counted in a room.
 pub(crate) fn facts(engine: &Engine) -> UsedFacts {
     let book = load(engine);
@@ -227,6 +301,12 @@ pub(crate) fn facts(engine: &Engine) -> UsedFacts {
     for (session, context) in book.context {
         if let Some(name) = engine.agents_where(|one| *one == session).pop() {
             facts.context.insert(name, context);
+        }
+    }
+    for (session, talk) in book.talks {
+        let name = engine.agents_where(|one| *one == session).pop();
+        if let Some((name, cost)) = name.zip(talk.cost) {
+            facts.talks.insert(name, cost);
         }
     }
     for (session, (_, spending)) in book.agents {

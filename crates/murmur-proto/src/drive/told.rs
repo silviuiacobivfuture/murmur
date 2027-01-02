@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ContextUse, CostTold, FoundCommand, PlanWindow, Tune, TurnUsed, room::is_false};
+use crate::{
+    ContextUse, CostTold, FoundCommand, LiveParts, PlanWindow, Tune, TurnUsed, room::is_false,
+};
 
 /// What a Claude says about itself. Only what is there changes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,4 +35,7 @@ pub struct Told {
     /// What the whole conversation cost, as Claude Code estimates it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cost: Option<CostTold>,
+    /// Its MCP servers and plugins, and how they stand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parts: Option<LiveParts>,
 }

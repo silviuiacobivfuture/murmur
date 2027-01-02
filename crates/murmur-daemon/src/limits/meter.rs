@@ -283,6 +283,17 @@ pub(crate) fn word(engine: &Engine, session: &str) -> Result<(), EngineError> {
     }
 }
 
+/// The Human began a new conversation in the Claude of an agent, which is a word of theirs.
+pub(crate) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
+    let mut all = load(engine);
+    let Some(mut meter) = all.remove(from) else {
+        return Ok(());
+    };
+    meter.word();
+    all.insert(to.to_owned(), meter);
+    save(engine, &all)
+}
+
 /// It started a subagent. That one goes on, also beyond the limit.
 pub(crate) fn starts_subagent(engine: &Engine, session: &str) -> Result<(), EngineError> {
     let Some(name) = engine.agents_where(|one| one == session).into_iter().next() else {

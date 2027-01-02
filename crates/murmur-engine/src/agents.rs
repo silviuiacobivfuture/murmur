@@ -252,6 +252,35 @@ impl Agents {
         }
     }
 
+    /// The same agent in another Claude session. What belonged to the conversation before
+    /// does not come along.
+    pub(crate) fn carry(&mut self, from: &str, to: &str, now: u64) -> Result<(), EngineError> {
+        if from == to || self.by_session.contains_key(to) {
+            return Err(EngineError::Internal);
+        }
+        let mut agent = self
+            .by_session
+            .remove(from)
+            .ok_or(EngineError::NotEnabled)?;
+        agent.set_status(AgentStatus::Idle, now);
+        agent.set_activity("");
+        agent.hops = 0;
+        agent.answering = None;
+        agent.answered = false;
+        agent.subagents.clear();
+        agent.ended.clear();
+        self.by_session.insert(to.to_owned(), agent);
+        if let Some(policy) = self.strict.remove(from) {
+            self.strict.insert(to.to_owned(), policy);
+        }
+        if let Some((_, session)) = &mut self.reserved
+            && session == from
+        {
+            to.clone_into(session);
+        }
+        Ok(())
+    }
+
     /// The setting that an agent had when it left, if it is stricter than what
     /// counts for new ones.
     fn recall(&mut self, session: &str) -> Option<Policy> {

@@ -30,9 +30,9 @@ use murmur_proto::{Event, Item, LimitNotice, Sender, Waiting};
 pub(crate) use self::{
     ask::handle,
     hold::{may_wake, stops},
-    meter::{facts, starts_subagent, word},
+    meter::{carry as carry_meter, facts, starts_subagent, word},
     spread::run,
-    used::{count, facts as used_facts},
+    used::{carry as carry_used, count, facts as used_facts, spent},
     words::{Told, confirm, news},
 };
 use crate::hub::{Active, Hub, now};

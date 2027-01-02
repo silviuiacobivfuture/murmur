@@ -232,7 +232,11 @@ impl Request {
             | Self::EnableAgent { .. }
             | Self::Sounds(SoundAsk::Test { .. })
             // For a conversation as it is now, so it is never done later.
-            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. })
+            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. } | DriveAsk::Fresh { .. })
+            // They name programs, addresses and texts of the Human, so they are more than a look.
+            | Self::Drive(
+                DriveAsk::Parts { .. } | DriveAsk::Memory { .. } | DriveAsk::Change { .. },
+            )
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
             | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects { .. })
@@ -339,6 +343,11 @@ impl Request {
             Self::Defaults(DefaultsAsk::Pin { new, current }) => {
                 *current = None;
                 (None, new.take())
+            }
+            // The proof stands in for it. A key of a server goes to the machine that gets it.
+            Self::Drive(DriveAsk::Change { password, .. }) => {
+                *password = None;
+                (None, None)
             }
             Self::ChangeNets { password, .. } => {
                 *password = Secret::default();
