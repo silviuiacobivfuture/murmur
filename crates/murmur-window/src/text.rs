@@ -165,7 +165,7 @@ pub fn exact(millis: u64) -> String {
     local(millis, "%a %-d %b %Y, %H:%M:%S")
 }
 
-fn local(millis: u64, format: &str) -> String {
+pub fn local(millis: u64, format: &str) -> String {
     i64::try_from(millis)
         .ok()
         .and_then(|millis| Timestamp::from_millisecond(millis).ok())

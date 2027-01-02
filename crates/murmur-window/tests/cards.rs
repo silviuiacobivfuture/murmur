@@ -187,7 +187,7 @@ fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     let request = cards::takeover(Role::Main);
     let id = request.id;
     let mut stage = stage(cards::moving(vec![request]), Key::Num4);
-    stage.click_on("Make laptop the main machine? Look at it");
+    stage.click_on("Make laptop the main machine? Answer");
     shows(
         &stage,
         &[
@@ -234,7 +234,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     request.receiver_accepted = true;
     let id = request.id;
     let mut stage = listed(cards::moving(vec![request.clone()]));
-    hides(&stage, &["Look at it"]);
+    hides(&stage, &["? Answer"]);
     shows(
         &stage,
         &[
@@ -276,8 +276,8 @@ fn what_waits_is_above_every_other_view() {
     let mut stage = stage(state, Key::Num2);
     shows(
         &stage,
-        // The other is that desk stands in for build-box.
-        &["is away. Look at it. 2 in all"],
+        // That desk stands in for build-box needs no answer.
+        &["is away. Answer"],
     );
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| {
@@ -287,7 +287,8 @@ fn what_waits_is_above_every_other_view() {
     stage.wait_for("wants to run a command");
     hides(&stage, &["asks you a question"]);
     stage.settle();
-    stage.click_on("Look at it. 4 in all");
+    shows(&stage, &["2 more in the Inbox"]);
+    stage.click_on("run a command. Answer");
     shows(
         &stage,
         &["asks you a question", "The lead is away", "3 waiting"],

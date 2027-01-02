@@ -253,11 +253,16 @@ fn groups_are_everybody_and_the_projects() {
     stage.write("@");
     shows(
         &stage,
-        &["@all", "Every agent of the room", "@web", "Agents of WEB"],
+        &[
+            "@all",
+            "Every agent of the room",
+            "@web",
+            "Agents that work on the Plane project WEB",
+        ],
     );
     stage.write("all");
     stage.key(eframe::egui::Key::Enter);
-    shows(&stage, &["Write to @all", "6 agents"]);
+    shows(&stage, &["Whole room: home", "Write to 6 agents"]);
     stage.write("Good morning");
     stage.key(eframe::egui::Key::Enter);
     let sent = stage.seen().into_iter().any(|one| {

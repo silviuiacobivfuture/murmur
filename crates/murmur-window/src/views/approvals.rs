@@ -12,7 +12,9 @@ use crate::{
     app::App,
     icons, inbox,
     kit::{self, Button, Field},
-    look, people, text,
+    look,
+    looks::Who,
+    people, text,
     theme::{self, Palette, Tone},
     threads,
     whose::Place,
@@ -43,12 +45,22 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item, first: bool) {
     }
 }
 
+/// One of the two that a message is between.
+struct Side {
+    who: Who,
+    title: String,
+    place: Option<Place>,
+}
+
 /// Who asks, and for whom, must be readable in full before it is allowed.
-fn party(ui: &mut Ui, name: &str, title: String, place: Option<&Place>, about: &str) {
+fn party(ui: &mut Ui, name: &str, side: &Side, about: &str) {
+    let (title, place) = (&side.title, side.place.as_ref());
     kit::labelled(ui, name, |ui| {
+        kit::who_icon(ui, side.who.whose, theme::ICON);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            let title = RichText::new(title).font(kit::strong(ui));
+            let color = side.who.whose.color(&Palette::of(ui));
+            let title = RichText::new(title).font(kit::strong(ui)).color(color);
             ui.add(Label::new(title).wrap());
             if let Some(place) = place {
                 kit::place_mark(ui, place);
@@ -133,43 +145,51 @@ fn request(
         let through = through.map_or_else(String::new, |group| format!("through @{group}"));
         let time = item.timestamp.millis;
         let when = text::when(time, now);
+        let person = people::author(item);
+        let asks = match &from {
+            Some(author) => Side {
+                who: app.look_in(room, author, person.clone()),
+                title: format!(
+                    "{}{}",
+                    app.title_in(room, author),
+                    people::of(person.as_deref())
+                ),
+                place: Some(place(author)),
+            },
+            None => Side {
+                who: app.model.look_of_writer(item, None),
+                title: writer(app, room, item, message),
+                place: None,
+            },
+        };
+        let gets = Side {
+            who: app.look_in(room, &to, None),
+            title: app.title_in(room, &to),
+            place: Some(place(&to)),
+        };
         let parties = [
-            (
-                "From",
-                match &from {
-                    Some(author) => format!(
-                        "{}{}",
-                        app.title_in(room, author),
-                        people::of(people::author(item).as_deref())
-                    ),
-                    None => writer(app, room, item, message),
-                },
-                from.as_ref().map(place),
-                String::new(),
-                when.as_str(),
-            ),
-            ("To", app.title_in(room, &to), Some(place(&to)), through, ""),
+            ("From", asks, String::new(), when.as_str()),
+            ("To", gets, through, ""),
         ];
-        let fits =
-            |(_, title, place, about, when): &(&str, String, Option<Place>, String, &str)| {
-                let width = |text: &str, font| {
-                    let text = text.to_owned();
-                    let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
-                    galley.size().x
-                };
-                let place = place.as_ref().map_or(0.0, |place| {
-                    width(&place.words(), theme::medium(theme::SMALL)) + theme::ICON_SMALL + GAPS
-                });
-                let about = place
-                    + width(about, theme::regular(theme::SMALL))
-                    + width(when, theme::regular(theme::SMALL));
-                theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
-                    <= ui.available_width()
+        let fits = |(_, side, about, when): &(&str, Side, String, &str)| {
+            let width = |text: &str, font| {
+                let text = text.to_owned();
+                let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
+                galley.size().x
             };
+            let place = side.place.as_ref().map_or(0.0, |place| {
+                width(&place.words(), theme::medium(theme::SMALL)) + theme::ICON_SMALL + GAPS
+            });
+            let about = place
+                + width(about, theme::regular(theme::SMALL))
+                + width(when, theme::regular(theme::SMALL));
+            theme::LABEL + theme::ICON + width(&side.title, theme::bold(theme::BODY)) + about + GAPS
+                <= ui.available_width()
+        };
         let stacked = !parties.iter().all(fits);
-        for (name, title, place, about, when) in parties {
+        for (name, side, about, when) in parties {
             if stacked {
-                party(ui, name, title, place.as_ref(), &about);
+                party(ui, name, &side, &about);
                 continue;
             }
             ui.horizontal(|ui| {
@@ -180,8 +200,11 @@ fn request(
                         kit::faint(ui, when).on_hover_text(text::exact(time));
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, title, kit::strong(ui), None);
-                        if let Some(place) = &place {
+                        let whose = side.who.whose;
+                        kit::who_icon(ui, whose, theme::ICON);
+                        let color = whose.color(&Palette::of(ui));
+                        kit::text_in(ui, side.title, kit::strong(ui), color);
+                        if let Some(place) = &side.place {
                             kit::place_mark(ui, place);
                         }
                         kit::faint(ui, about);

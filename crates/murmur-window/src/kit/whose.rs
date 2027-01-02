@@ -113,11 +113,23 @@ pub fn place_mark(ui: &mut Ui, place: &Place) -> Response {
 /// The title of an agent with its machine beside it, or below it where a small
 /// window has no room. `after` goes on after the title, such as "asks you".
 pub fn agent_name(ui: &mut Ui, named: &Named, font: FontId, after: &str) -> Response {
+    let color = Palette::of(ui).text;
+    name_in(ui, named, font, after, color)
+}
+
+/// The same with the title in a colour.
+pub(super) fn name_in(
+    ui: &mut Ui,
+    named: &Named,
+    font: FontId,
+    after: &str,
+    color: Color32,
+) -> Response {
     let p = Palette::of(ui);
     let most = ui.available_width();
     let rest = (!after.is_empty()).then(|| cut(ui, after, &font, p.text, most));
     let taken = rest.as_ref().map_or(0.0, |rest| rest.size().x + NEAR);
-    let title = |ui: &Ui, width: f32| cut(ui, &named.title, &font, p.text, width - taken);
+    let title = |ui: &Ui, width: f32| cut(ui, &named.title, &font, color, width - taken);
     let Some(place) = &named.place else {
         let title = title(ui, most);
         let size = vec2(title.size().x + taken, title.size().y);
@@ -128,7 +140,7 @@ pub fn agent_name(ui: &mut Ui, named: &Named, font: FontId, after: &str) -> Resp
     };
     if named.is_address() {
         // Without a title of its own, the name is not written twice.
-        let mark = Mark::new(ui, place, &font, p.text, most - taken);
+        let mark = Mark::new(ui, place, &font, color, most - taken);
         let (rect, response) =
             ui.allocate_exact_size(vec2(mark.width + taken, TITLE_LINE), Sense::hover());
         let after = pos2(rect.left() + mark.width + NEAR, rect.top());

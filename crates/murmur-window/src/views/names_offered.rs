@@ -1,14 +1,15 @@
 //! Names while the Human writes: `@` offers agents and groups, `#` the open tasks.
 
 use eframe::egui::{Id, Key, Modifiers, Ui};
-use murmur_core::{Address, Recipient};
+use murmur_core::Recipient;
 
 use crate::{
     app::App,
     icons,
     kit::{self, Row, row},
-    text,
-    theme::{self, Tone},
+    looks::Whose,
+    people, text,
+    theme::{self, Palette},
 };
 
 const MOST: usize = 6;
@@ -20,6 +21,8 @@ struct One {
     /// What goes into the text.
     put: String,
     icon: &'static str,
+    /// Whose an agent is. A task has no colour.
+    whose: Option<Whose>,
 }
 
 /// What is offered for the word before the cursor.
@@ -61,6 +64,7 @@ fn offered(app: &App, sign: char, letters: &str) -> Vec<One> {
             about: text::plain_line(&task.title, 80),
             put: format!("#{}", task.key),
             icon: icons::CHECK_SQUARE,
+            whose: None,
         };
         return tasks.take(MOST).map(one).collect();
     }
@@ -70,12 +74,13 @@ fn offered(app: &App, sign: char, letters: &str) -> Vec<One> {
         name: app.model.title_of(&who),
         about: match &who {
             Recipient::Group(name) => app.model.about_group(name),
-            Recipient::Agent(who) => Address::to_string(who),
+            Recipient::Agent(address) => {
+                let person = app.model.look_with(&who).person;
+                format!("{address}{}", people::of(person.as_deref()))
+            }
         },
-        icon: match &who {
-            Recipient::Group(_) => icons::USERS_THREE,
-            Recipient::Agent(_) => icons::ROBOT,
-        },
+        icon: app.model.look_with(&who).whose.icon(),
+        whose: Some(app.model.look_with(&who).whose),
         put: who.to_string(),
     };
     all.take(MOST).map(one).collect()
@@ -142,8 +147,13 @@ pub fn show(ui: &mut Ui, names: &mut Option<Names>, text: &mut String) -> Option
             name: &one.name,
         };
         let drawn = row(ui, &line, |ui| {
-            kit::icon(ui, one.icon, theme::ICON_LIST, Tone::Plain);
-            kit::text(ui, &one.name, theme::medium(theme::BODY), None);
+            let p = Palette::of(ui);
+            let [sign, name] = match one.whose {
+                Some(whose) => [whose.color(&p); 2],
+                None => [p.soft, p.text],
+            };
+            kit::icon_in(ui, one.icon, 18.0, sign);
+            kit::text_in(ui, &one.name, theme::medium(theme::BODY), name);
             if one.about != one.name {
                 kit::faint(ui, &one.about);
             }
@@ -179,6 +189,7 @@ mod tests {
                 about: String::new(),
                 put: "docs@desk".into(),
                 icon: icons::ROBOT,
+                whose: None,
             }],
             chosen: 0,
             at: 4..7,

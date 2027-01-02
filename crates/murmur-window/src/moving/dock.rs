@@ -132,7 +132,8 @@ fn contents(ui: &mut Ui, title: &str, targets: &[Target], draw: &mut Places<'_>,
     if rooms.is_empty() {
         kit::note(
             ui,
-            "This machine is in no other room. Make one under Rooms, and then you can move agents.",
+            "This machine serves no other room yet. Choose “Move to a room” in the menu of the \
+             agent to see all your rooms.",
         );
     } else {
         group(ui, &format!("Move {title} to"), &rooms, draw);

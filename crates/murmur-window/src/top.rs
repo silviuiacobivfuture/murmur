@@ -1,9 +1,9 @@
 //! The one line above every view: what is wrong or waits, the most urgent first,
-//! and how much there is in all. Everything about it is where the line leads.
+//! and how much more waits for an answer. Everything about it is where the line leads.
 
 mod problem_line;
 
-use eframe::egui::{Align, Id, Layout, Ui};
+use eframe::egui::{Align, Id, Layout, Ui, Vec2};
 use murmur_proto::{Ask, Event, InboxItem, Waiting};
 
 use crate::{
@@ -11,16 +11,18 @@ use crate::{
     icons,
     inbox::{self, key_of},
     keys,
-    kit::{self, Row},
+    kit::{self, Button, Row},
     model::Connection,
     overlays::{Overlay, problem::Problem},
     text,
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
     views::{
         changes, dialogs, roles, takeovers, tasks, updates,
         waiting::{is_answering, writer},
     },
 };
+
+const HEIGHT: f32 = 40.0;
 
 enum Leads {
     Offline,
@@ -85,33 +87,61 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let all = things(app);
     let problems = app.notices.problems.len();
     let is_offline = matches!(all.first(), Some(first) if matches!(first.leads, Leads::Offline));
-    let count = all.len() + problems;
+    let waiting = all
+        .iter()
+        .filter(|one| matches!(one.leads, Leads::Waiting(_)));
+    let waiting = waiting.count();
     // Without the daemon nothing else can be right.
     match problems > 0 && !is_offline {
-        true => problem_line::fault(app, ui, count),
-        false => most_urgent(app, ui, &all, count),
+        true => {
+            let rest = rest(app, ui, waiting, false);
+            problem_line::fault(app, ui, rest);
+        }
+        false => most_urgent(app, ui, &all, waiting),
     }
     // They can last for days, so they are beside what waits and hide nothing.
     problem_line::warnings(app, ui);
 }
 
-fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], count: usize) {
+/// What else waits. On a phone the words need the room, and the tab below has the number.
+/// Beside the panes of herdr there is no Inbox.
+fn rest(app: &App, ui: &Ui, count: usize, is_more: bool) -> Option<String> {
+    let has_place = !theme::is_small(ui) && !app.herdr.is_open;
+    let more = if is_more { "more " } else { "" };
+    (count > 0 && has_place).then(|| format!("{} {more}in the Inbox", app.inbox.at_least(count)))
+}
+
+fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], waiting: usize) {
     let Some(first) = all.first() else {
         return;
     };
-    let count = (count > 1).then(|| app.inbox.at_least(count));
+    let is_answer = matches!(first.leads, Leads::Waiting(_));
+    let Some(rest) = rest(app, ui, waiting - usize::from(is_answer), is_answer) else {
+        return line(app, ui, first);
+    };
+    let size = Vec2::new(ui.available_width(), theme::pressable(ui, HEIGHT));
+    let beside = Layout::right_to_left(Align::Center);
+    ui.allocate_ui_with_layout(size, beside, |ui| {
+        if ui.add(Button::new(&rest).small()).clicked() {
+            app.view = View::Home;
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            line(app, ui, first)
+        });
+    });
+}
+
+fn line(app: &mut App, ui: &mut Ui, first: &Thing) {
     let label = match first.leads {
         Leads::Offline => "Why",
-        _ => "Look at it",
+        Leads::Waiting(_) => "Answer",
+        Leads::Machines => "Look at it",
     };
     let end = if first.text.ends_with('?') { "" } else { "." };
-    let mut name = format!("{}{end} {label}", first.text);
-    if let Some(count) = &count {
-        name = format!("{name}. {count} in all");
-    }
+    let name = format!("{}{end} {label}", first.text);
     let line = Row {
         id: Id::unique("top line"),
-        height: theme::pressable(ui, 40.0),
+        height: theme::pressable(ui, HEIGHT),
         selected: false,
         bleed: kit::PADDING,
         name: &name,
@@ -122,10 +152,6 @@ fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], count: usize) {
         let font = theme::medium(theme::BODY);
         kit::right(ui, |ui| {
             kit::text(ui, label, font.clone(), Some(Tone::Accent));
-            if let Some(count) = &count {
-                let color = Palette::of(ui).tone(first.tone);
-                kit::text_in(ui, count, theme::bold(theme::SMALL), color);
-            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, text::one_line(&first.text, 300), font, None);
             });

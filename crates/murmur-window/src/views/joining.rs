@@ -57,7 +57,7 @@ pub fn command(model: &Model) -> String {
 pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
     let (title, place) = match missing {
         Missing::Name => {
-            kit::note(ui, "No agent or group has this name.");
+            kit::note(ui, "Nobody here has this name.");
             return;
         }
         Missing::Agents => (

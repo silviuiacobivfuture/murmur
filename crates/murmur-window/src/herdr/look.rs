@@ -40,6 +40,8 @@ const DARK: Palette = Palette {
     human: rgb(0x7aa8e6),
     agent: rgb(0xc3c8d4),
     guest: rgb(0xf09ac8),
+    lead: rgb(0xf7ec5a),
+    shared: rgb(0xc4a5f7),
     tool: rgb(0xa9afbd),
 };
 
@@ -64,6 +66,8 @@ const LIGHT: Palette = Palette {
     human: rgb(0x2459c4),
     agent: rgb(0x30333f),
     guest: rgb(0xa32a6d),
+    lead: rgb(0x504600),
+    shared: rgb(0x6b2fc0),
     tool: rgb(0x4b4f5e),
 };
 

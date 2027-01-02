@@ -235,7 +235,7 @@ impl Members {
                         if is_taken && !has_lead {
                             match leads {
                                 true => {
-                                    kit::badge(ui, icons::CROWN, "Lead", Tone::Good);
+                                    kit::lead_badge(ui, "Lead");
                                 }
                                 false => {
                                     let label = format!("Let {name} lead");

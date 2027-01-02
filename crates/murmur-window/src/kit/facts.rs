@@ -3,10 +3,14 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{Galley, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
+use eframe::egui::{Color32, Galley, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::whose::cut;
-use crate::theme::{self, Palette};
+use crate::{
+    icons,
+    looks::{Who, Whose},
+    theme::{self, Palette},
+};
 
 /// Between an icon and its word.
 const NEAR: f32 = 4.0;
@@ -18,6 +22,8 @@ const HEIGHT: f32 = 18.0;
 pub struct Fact {
     pub icon: Option<&'static str>,
     pub word: String,
+    /// The one fact with a colour: whose it is.
+    whose: Option<Whose>,
 }
 
 impl Fact {
@@ -25,19 +31,35 @@ impl Fact {
         Self {
             icon: Some(icon),
             word: word.into(),
+            whose: None,
         }
+    }
+
+    /// The other person that an agent belongs to.
+    pub fn owner(who: &Who) -> Option<Self> {
+        let person = who.person.as_ref()?;
+        Some(Self {
+            whose: Some(Whose::Guest),
+            ..Self::new(icons::USER, person)
+        })
+    }
+
+    fn color(&self, ui: &Ui) -> Color32 {
+        let p = Palette::of(ui);
+        self.whose.map_or(p.soft, |whose| whose.color(&p))
     }
 
     pub fn word(word: impl Into<String>) -> Self {
         Self {
             icon: None,
             word: word.into(),
+            whose: None,
         }
     }
 }
 
 fn icon(ui: &Ui, fact: &Fact) -> Option<Arc<Galley>> {
-    let color = Palette::of(ui).soft;
+    let color = fact.color(ui);
     let font = theme::icon(theme::ICON_SMALL);
     fact.icon
         .map(|icon| cut(ui, icon, &font, color, f32::INFINITY))
@@ -45,7 +67,7 @@ fn icon(ui: &Ui, fact: &Fact) -> Option<Arc<Galley>> {
 
 fn word(ui: &Ui, fact: &Fact, width: f32) -> Arc<Galley> {
     let font = theme::regular(theme::SMALL);
-    cut(ui, &fact.word, &font, Palette::of(ui).soft, width)
+    cut(ui, &fact.word, &font, fact.color(ui), width)
 }
 
 fn icon_width(ui: &Ui, fact: &Fact) -> f32 {

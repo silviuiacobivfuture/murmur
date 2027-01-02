@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Id, Label, Layout, RichText, ScrollArea, Ui};
 
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, icon_button},
     overlays::{Overlay, problem::Problem},
@@ -16,9 +16,9 @@ struct Notice<'a> {
     tone: Tone,
     title: &'a str,
     fix: &'a str,
-    /// What its button does, and how many there are if it is one of many.
+    /// What its button does, and what waits in the Inbox beside it.
     button: Option<&'a str>,
-    count: Option<String>,
+    rest: Option<String>,
     has_close: bool,
 }
 
@@ -26,6 +26,7 @@ struct Notice<'a> {
 enum Pressed {
     Button,
     Close,
+    Inbox,
 }
 
 fn words(ui: &mut Ui, words: &str, font: eframe::egui::FontId, tone: Option<Tone>) {
@@ -38,9 +39,10 @@ fn notice(ui: &mut Ui, id: Id, one: &Notice<'_>) -> Option<Pressed> {
     // Beside long words in a narrow window, the button gets a line of its own.
     let is_narrow = theme::is_narrow(ui.ctx()) && !one.fix.is_empty();
     let button = |ui: &mut Ui, pressed: &mut Option<Pressed>| {
-        if let Some(count) = &one.count {
-            let color = Palette::of(ui).tone(one.tone);
-            kit::text_in(ui, count, theme::bold(theme::SMALL), color);
+        if let Some(rest) = &one.rest
+            && ui.add(Button::new(rest).small()).clicked()
+        {
+            *pressed = Some(Pressed::Inbox);
         }
         if let Some(word) = one.button {
             let name = format!("{word}: {}", one.title);
@@ -86,7 +88,7 @@ fn notice(ui: &mut Ui, id: Id, one: &Notice<'_>) -> Option<Pressed> {
                         let small = theme::regular(theme::SMALL);
                         words(ui, one.fix, small, Some(Tone::Plain));
                     }
-                    if is_narrow && (one.button.is_some() || one.count.is_some()) {
+                    if is_narrow && (one.button.is_some() || one.rest.is_some()) {
                         ui.add_space(2.0);
                         ui.horizontal(|ui| button(ui, &mut pressed));
                     }
@@ -99,24 +101,24 @@ fn notice(ui: &mut Ui, id: Id, one: &Notice<'_>) -> Option<Pressed> {
     pressed
 }
 
-/// The newest thing that failed. `all` is how much there is above the view.
-pub fn fault(app: &mut App, ui: &mut Ui, all: usize) {
+/// The newest thing that failed. `rest` is what waits for an answer.
+pub fn fault(app: &mut App, ui: &mut Ui, rest: Option<String>) {
     let Some(problem) = app.notices.problems.first().cloned() else {
         return;
     };
-    let count = (all > 1).then(|| app.inbox.at_least(all));
     let fix = text::sentence(text::one_line(&problem.failure.fix, 300), &[]);
     let one = Notice {
         tone: Tone::Bad,
         title: &problem.title,
         fix: if problem.says_message { &fix } else { "" },
         button: problem.has_details().then_some("Show details"),
-        count,
+        rest,
         has_close: true,
     };
     match notice(ui, Id::unique("top line"), &one) {
         Some(Pressed::Button) => app.overlay = Some(Overlay::Problem(Problem::Shown)),
         Some(Pressed::Close) => drop(app.notices.problems.remove(0)),
+        Some(Pressed::Inbox) => app.view = View::Home,
         None => {}
     }
 }
@@ -133,7 +135,7 @@ pub fn warnings(app: &mut App, ui: &mut Ui) {
             title: &title,
             fix: "",
             button: Some(if is_open { "Hide them" } else { "Show them" }),
-            count: None,
+            rest: None,
             has_close: false,
         };
         if notice(ui, Id::unique("warnings"), &one) == Some(Pressed::Button) {
@@ -154,7 +156,7 @@ pub fn warnings(app: &mut App, ui: &mut Ui) {
                 title: &warned.title,
                 fix: &fix,
                 button: warned.machine.as_ref().map(|_| "Show the machine"),
-                count: None,
+                rest: None,
                 has_close: true,
             };
             match notice(ui, Id::unique(("warning", index)), &one) {
@@ -164,7 +166,7 @@ pub fn warnings(app: &mut App, ui: &mut Ui) {
                         app.open_machine(machine);
                     }
                 }
-                None => {}
+                Some(Pressed::Inbox) | None => {}
             }
         }
     });

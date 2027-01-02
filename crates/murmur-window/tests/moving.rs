@@ -293,8 +293,11 @@ fn a_move_that_failed_says_why_and_can_be_tried_again() {
 
 /// In the sheet, which lies above the map.
 fn choose_shop(stage: &mut Stage) {
-    let row = stage.window.get_all_by_role_and_label(Role::Button, "shop");
-    row.last().unwrap().click();
+    // For an agent of desk, another room with this name follows, which desk does not serve
+    // yet. `garden` is there then as well.
+    let further = |name| stage.window.query_all_by_role_and_label(Role::Button, name);
+    let place = usize::from(further("garden").next().is_some());
+    further("shop").rev().nth(place).unwrap().click();
     stage.settle();
 }
 

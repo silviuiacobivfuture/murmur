@@ -39,7 +39,7 @@ pub(super) fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
         kit::loading(ui, "Looking for earlier messages");
         return;
     }
-    let title = format!("No messages with {} yet", app.model.words_of(with));
+    let title = format!("No messages with {} yet", app.model.readers(with));
     kit::empty(
         ui,
         icons::CHAT_TEXT,

@@ -132,7 +132,7 @@ fn a_takeover_of_another_room_is_a_card_of_the_inbox() {
             "1 waiting",
         ],
     );
-    hides(&stage, &["Nothing waits for you", "Look at it"]);
+    hides(&stage, &["Nothing waits for you", "office? Answer"]);
     stage.click("Accept for desk");
     let allow = true;
     assert_eq!(seen_in(&stage, OFFICE), [Request::AnswerRole { id, allow }]);
@@ -221,6 +221,8 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     // From the row of an agent, which opens its settings, and from its conversation.
     stage.ctrl(Key::Num4);
     stage.click_on("API refactor, api-refactor@desk");
+    // Its settings come first there, and its work is beside them.
+    shows(&stage, &["With others", "Its settings"]);
     hides(&stage, &["Write to API refactor"]);
     stage.click("With others");
     shows(&stage, &["Write to API refactor"]);
@@ -268,9 +270,11 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
         let mut all = stage.window.get_all_by_label_contains(tab);
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
-    hides(&stage, &["Look at it"]);
+    hides(&stage, &["? Answer"]);
     stage.ctrl(Key::Num4);
-    stage.click_on("Look at it");
+    // The tab below has the number.
+    hides(&stage, &["in the Inbox"]);
+    stage.click_on("? Answer");
     shows(&stage, &["Between agents"]);
 }
 

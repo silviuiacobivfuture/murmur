@@ -301,11 +301,6 @@ impl App {
         self.open_move(who, None);
     }
 
-    /// Why no agent of this machine can go anywhere.
-    pub(crate) fn has_one_room(&self) -> Option<&'static str> {
-        (self.rooms().len() < 2).then_some("This machine is in no other room")
-    }
-
     /// Where an agent can go. What is not possible stays in the list and says why.
     fn targets(&self, who: &Address) -> Vec<Target> {
         let Some((machine, _)) = self.model.agent(who) else {

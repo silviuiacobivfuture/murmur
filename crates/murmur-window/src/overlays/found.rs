@@ -133,7 +133,13 @@ pub fn line(
         name: &label,
     };
     row(ui, &line, |ui| {
-        kit::icon(ui, glyph, theme::ICON_LIST, tone);
+        match target {
+            Found::Recipient(with) => {
+                let whose = app.model.look_with(with).whose;
+                kit::who_icon(ui, whose, theme::ICON_LIST)
+            }
+            _ => kit::icon(ui, glyph, theme::ICON_LIST, tone),
+        };
         let font = theme::medium(theme::BODY);
         // What is said about it stays in the line, and the title gives way.
         let after = ui.painter().layout_no_wrap(

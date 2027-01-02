@@ -11,6 +11,7 @@ use crate::{
     icons,
     keys::{self, Group},
     kit,
+    looks::Whose,
     theme::{self, Palette},
 };
 
@@ -37,6 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 0.0;
         guide(app, ui);
+        colours(ui);
         if width < TWO {
             for (title, lines) in &parts {
                 sets_up |= part(ui, title, lines);
@@ -138,6 +140,46 @@ fn guide(app: &App, ui: &mut Ui) {
     });
     let words = "Without a network, run murmur docs in a terminal.";
     kit::small(ui, words);
+    ui.add_space(20.0);
+}
+
+/// Whose something is, by its colour and sign.
+const COLOURS: [(Whose, &str, &str); 5] = [
+    (
+        Whose::Lead,
+        "The lead",
+        "It always has the crown. The lead of another person has the sign of that person too.",
+    ),
+    (Whose::Own, "Your agents", "All others that belong to you."),
+    (
+        Whose::Guest,
+        "Agents of other people",
+        "The name of the person is beside the name of the agent.",
+    ),
+    (Whose::Me, "You", "Your own messages are at the right."),
+    (
+        Whose::Shared,
+        "A shared room",
+        "A room of somebody else that you may use for a time.",
+    ),
+];
+
+fn colours(ui: &mut Ui) {
+    kit::heading(ui, "What the colours mean");
+    ui.add_space(6.0);
+    for (whose, name, about) in COLOURS {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            kit::who_icon(ui, whose, theme::ICON_LIST);
+            ui.vertical(|ui| {
+                let color = whose.color(&Palette::of(ui));
+                kit::text_in(ui, name, theme::medium(theme::BODY), color);
+                kit::small(ui, about);
+            });
+        });
+        ui.add_space(8.0);
+    }
+    kit::small(ui, "Green, amber and red only say how something is going.");
     ui.add_space(20.0);
 }
 

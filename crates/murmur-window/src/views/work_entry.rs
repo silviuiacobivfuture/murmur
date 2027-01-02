@@ -20,7 +20,8 @@ use crate::{
     herdr::{entry as herdr_entry, look as look_of_herdr},
     icons,
     kit::{self, Button},
-    look, text,
+    looks::Whose,
+    text,
     theme::{self, Actor, Palette, Tone},
     work::track::{Id, Piece},
 };
@@ -83,16 +84,19 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
         }
         What::Said {
             actor,
+            who: said_by,
             name,
             about,
             at,
         } => {
             let Some(piece) = piece(app, at) else { return };
             let is_inside = !line.rails.is_empty();
-            let mine = (*actor == Actor::Human && !is_inside).then_some(piece.entry.text.as_str());
+            let mine = (*actor == Actor::Human && !is_inside)
+                .then_some((Whose::Me, piece.entry.text.as_str()));
             message::said(ui, mine, |ui| {
                 let time = piece.entry.at;
-                title(ui, *actor, name, time, |ui| {
+                title(ui, said_by.whose, name, time, |ui| {
+                    kit::owner_mark(ui, said_by);
                     if !about.is_empty() {
                         kit::faint(ui, about);
                     }
@@ -175,8 +179,8 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
                 piece: *place,
             };
             let Some(piece) = piece(app, &at) else { return };
-            message::said(ui, Some(&piece.entry.text), |ui| {
-                title(ui, Actor::Human, "You", piece.entry.at, |ui| {
+            message::said(ui, Some((Whose::Me, &piece.entry.text)), |ui| {
+                title(ui, Whose::Me, "You", piece.entry.at, |ui| {
                     kit::faint(ui, "in the terminal");
                 });
                 entry(app, ui, &at, piece, p.text, wish);
@@ -190,10 +194,10 @@ pub fn piece<'a>(app: &'a App, at: &At) -> Option<&'a Piece> {
 }
 
 /// Who said it and when, with more about it between the two.
-pub fn title(ui: &mut Ui, actor: Actor, name: &str, at: Option<u64>, more: impl FnOnce(&mut Ui)) {
+pub fn title(ui: &mut Ui, whose: Whose, name: &str, at: Option<u64>, more: impl FnOnce(&mut Ui)) {
     kit::line(ui, 22.0, |ui| {
-        let color = Palette::of(ui).actor(actor);
-        kit::icon_in(ui, look::actor(actor), theme::ICON, color);
+        let color = whose.color(&Palette::of(ui));
+        kit::who_icon(ui, whose, theme::ICON);
         kit::right(ui, |ui| {
             when(ui, at);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {

@@ -10,7 +10,7 @@ use super::{
 
 const SIZES: [(f32, f32); 3] = [(360.0, 780.0), (760.0, 820.0), (1280.0, 860.0)];
 
-fn right_click(stage: &mut Stage, name: &str) {
+pub fn right_click(stage: &mut Stage, name: &str) {
     let mut all = stage.window.get_all_by_label_contains(name);
     let pos = all.next().unwrap().rect().center();
     drop(all);

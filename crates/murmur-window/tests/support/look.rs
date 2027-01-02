@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::{NodeT, Queryable};
-use murmur_proto::{DefaultsAsk, PlaneAsk, Request, RoomAsk, RouteAsk, SoundAsk, SshAsk};
+use murmur_proto::{DefaultsAsk, LoginAsk, PlaneAsk, Request, RoomAsk, RouteAsk, SoundAsk, SshAsk};
 
 use super::{State, stage::Stage};
 
@@ -53,6 +53,7 @@ pub fn reads(request: &Request) -> bool {
             | Request::Room(RoomAsk::Templates)
             | Request::Route(RouteAsk::Show)
             | Request::Plane(PlaneAsk::Projects)
+            | Request::Login(LoginAsk::Rooms)
     )
 }
 

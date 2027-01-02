@@ -159,7 +159,7 @@ fn what_belongs_to_no_pane_has_a_bar_and_a_takeover_only_that() {
     assert!(stage.shows("Make laptop the main machine?"));
     assert!(!stage.shows("Accept for desk"), "only a bar");
     // It is looked at where all of murmur is.
-    stage.click("Look at it");
+    stage.click("Answer");
     assert!(stage.shows("Accept for desk"));
 }
 

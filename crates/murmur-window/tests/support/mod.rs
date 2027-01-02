@@ -44,6 +44,7 @@ pub mod talks;
 pub mod tour;
 pub mod twins;
 pub mod warns;
+pub mod whose;
 pub mod work;
 
 use std::{

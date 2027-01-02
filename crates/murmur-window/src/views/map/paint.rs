@@ -55,7 +55,7 @@ pub fn agent(ui: &Ui, one: &Fact, rect: Rect) {
     let mut end = write(ui, Pos2::new(x, upper), title);
     let glyph = |glyph, color| cut(ui, glyph, theme::icon(14.0), color, 20.0);
     if one.is_lead {
-        end = write(ui, Pos2::new(end + 5.0, upper), glyph(icons::CROWN, p.soft));
+        end = write(ui, Pos2::new(end + 5.0, upper), glyph(icons::CROWN, p.lead));
     }
     if one.subagents > 0 {
         let at = Pos2::new(end + 8.0, upper);

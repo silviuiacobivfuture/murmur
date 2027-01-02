@@ -2,8 +2,8 @@
 
 use murmur_core::{Address, Label, MachineId};
 use murmur_proto::{
-    ArrangeAsk, ControlAsk, ControlReply, Failure, MachineInfo, Reply, Request, RoomInfo, Secret,
-    WaitingChange,
+    ArrangeAsk, ControlAsk, ControlReply, Failure, LoginAsk, LoginReply, MachineInfo, Reply,
+    Request, RoomInfo, RoomState, RoomThere, Secret, WaitingChange,
 };
 
 use crate::{action::Action, app::App, kit::Undo, manage::Taken, model, names, overlays::Overlay};
@@ -39,6 +39,13 @@ pub enum Moved {
     Go(Box<Move>),
     /// A move that waited does not happen.
     TakeBack(String),
+    /// Looks for the rooms that only other machines of the Human serve.
+    Look,
+    /// This machine gets into a room first.
+    Enter {
+        room: String,
+        name: Label,
+    },
 }
 
 impl From<Moved> for Action {
@@ -52,6 +59,8 @@ impl Moved {
         match self {
             Self::Go(it) => format!("{} was not moved", it.title),
             Self::TakeBack(title) => format!("The move of {title} was not taken back"),
+            Self::Look => "Your other rooms are not known".into(),
+            Self::Enter { name, .. } => format!("This machine did not come into {name}"),
         }
     }
 
@@ -71,6 +80,8 @@ impl Moved {
                 format!("{} is in {} now{lost}", it.title, it.to)
             }
             (Self::TakeBack(title), _) => format!("{title} stays here"),
+            (Self::Look, _) => String::new(),
+            (Self::Enter { name, .. }, _) => format!("This machine is in {name} now"),
         }
     }
 }
@@ -101,6 +112,10 @@ fn request(
 impl App {
     /// Moves an agent of the shown room, after the yes.
     pub(crate) fn move_agent(&mut self, who: &Address, room: &RoomInfo, password: Option<Secret>) {
+        self.move_to(who, (room.id.clone(), room.name.clone()), password);
+    }
+
+    fn move_to(&mut self, who: &Address, (to, name): (String, Label), password: Option<Secret>) {
         let Some((machine, agent)) = self.model.agent(who) else {
             return;
         };
@@ -112,24 +127,53 @@ impl App {
             title: title.clone(),
             name: agent.name.clone(),
             machine: machine.id,
-            room: room.id.clone(),
+            room: to.clone(),
             from: (here.clone(), self.room_called(&here)),
             had,
         };
         let action = Move {
             title,
-            to: room.name.to_string(),
+            to: name.to_string(),
             machine: machine.name.clone(),
             back: Some(back),
             had: false,
         };
-        let request = request(
-            (&machine.name, machine.is_this),
-            &agent.name,
-            &room.id,
-            password,
-        );
+        let request = request((&machine.name, machine.is_this), &agent.name, &to, password);
         self.act(Moved::Go(Box::new(action)).into(), request);
+    }
+
+    pub(crate) fn look_further(&mut self) {
+        self.act(Moved::Look.into(), Request::Login(LoginAsk::Rooms));
+    }
+
+    /// If nobody of the room is on, murmur tries it for 24 hours, and the agent stays.
+    pub(crate) fn enter_first(&mut self, room: &RoomInfo, password: Secret) {
+        let id = &room.id;
+        let bytes =
+            (0..id.len() / 2).map(|at| u8::from_str_radix(id.get(2 * at..2 * at + 2)?, 16).ok());
+        let Some(Ok(bytes)) = bytes.collect::<Option<Vec<_>>>().map(TryInto::try_into) else {
+            return;
+        };
+        let rooms = vec![bytes];
+        let entering = Moved::Enter {
+            room: id.clone(),
+            name: room.name.clone(),
+        };
+        let ask = LoginAsk::Enter { rooms, password };
+        self.act(entering.into(), Request::Login(ask));
+    }
+
+    /// The machine is in, or not yet. Returns whether to say so.
+    fn entered(&mut self, room: String, name: Label, rooms: Vec<RoomThere>) -> bool {
+        // Whoever closed the sheet in the meantime did not say yes to the move.
+        let Some(Overlay::Move(sheet)) = &mut self.overlay else {
+            let mut all = rooms.iter();
+            return all.any(|one| one.name == name && one.state == RoomState::Here);
+        };
+        if let Some(who) = sheet.entered(&room, rooms) {
+            self.move_to(&who, (room, name), None);
+        }
+        false
     }
 
     /// It can have another name there, and so can its machine.
@@ -204,7 +248,13 @@ impl App {
 
     /// Returns the failure if the sheet does not show it.
     pub(crate) fn move_refused(&mut self, moved: &Moved, failure: Failure) -> Option<Failure> {
-        if let Moved::Go(_) = moved
+        if *moved == Moved::Look {
+            if let Some(Overlay::Move(sheet)) = &mut self.overlay {
+                sheet.missed_further(&failure);
+            }
+            return None;
+        }
+        if matches!(moved, Moved::Go(_) | Moved::Enter { .. })
             && let Some(Overlay::Move(sheet)) = &mut self.overlay
             && sheet.is_waiting()
         {
@@ -216,7 +266,19 @@ impl App {
 
     /// Returns whether to say that it worked.
     pub(crate) fn moved(&mut self, moved: Moved, reply: &Reply) -> bool {
-        let Moved::Go(it) = moved else { return true };
+        let it = match (moved, reply) {
+            (Moved::Go(it), _) => it,
+            (Moved::Look, Reply::Login(LoginReply::Rooms { rooms })) => {
+                if let Some(Overlay::Move(sheet)) = &mut self.overlay {
+                    sheet.learn_further(rooms.clone());
+                }
+                return false;
+            }
+            (Moved::Enter { room, name }, Reply::Login(LoginReply::Rooms { rooms })) => {
+                return self.entered(room, name, rooms.clone());
+            }
+            (other, _) => return other != Moved::Look,
+        };
         self.overlay
             .take_if(|open| matches!(open, Overlay::Move(sheet) if sheet.is_waiting()));
         if let Reply::Control(ControlReply::Waits { .. }) = reply {

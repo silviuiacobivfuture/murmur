@@ -25,9 +25,9 @@ fn a_question_is_shown_on_every_view_once_no_message_waits() {
     let mut stage = Stage::new(Some(state), SIZE);
     stage.ctrl(Key::Num4);
     assert!(stage.shows("Design tokens on laptop asks you"));
-    stage.click_on("Look at it");
+    stage.click_on("asks you. Answer");
     assert!(stage.shows("Claude asks you"));
-    assert!(!stage.shows("Look at it") && stage.shows("Which blue is the brand colour?"));
+    assert!(!stage.shows("asks you. Answer") && stage.shows("Which blue is the brand colour?"));
 }
 
 #[test]

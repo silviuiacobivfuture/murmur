@@ -12,7 +12,7 @@ use crate::{
     kit::{self, Row},
     place::{MAX_RECENT, Spot},
     text::{self, plain_line},
-    theme::{self, Actor, Palette, Tone},
+    theme::{self, Palette, Tone},
     whose::Named,
 };
 
@@ -183,6 +183,7 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
         return false;
     };
     let named = app.named_in(&entry.room, &who);
+    let whose = app.look_in(&entry.room, &who, None);
     let title = format!("{} answered you", named.words());
     let (said, name) = (plain_line(&answer.text, 240), &entry.room_name);
     let p = Palette::of(ui);
@@ -196,7 +197,7 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
         name: &format!("{title}, {name}: {}", plain_line(&answer.text, 200)),
     };
     row(app, ui, &entry.room, &line, |ui| {
-        kit::icon_in(ui, icons::ROBOT, theme::ICON_LIST, p.actor(Actor::Agent));
+        kit::who_icon(ui, whose.whose, theme::ICON_LIST);
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space(PADDING);

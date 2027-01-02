@@ -231,8 +231,7 @@ fn a_proposal_of_an_agent_waits_for_the_human() {
     let mut stage = wide(&["text proposal"]);
     its_own(&mut stage, AGENT);
     stage.wait_for("proposes a change");
-    // The line for what waits has one too.
-    look::nth(&mut stage, "Look at it", 1);
+    look::nth(&mut stage, "Look at it", 0);
     // Words of others are only text.
     assert!(stage.shows("It finds <b>most</b> of what I would write anyway."));
     assert!(stage.shows("An agent wrote this. Say yes only if you want it yourself."));

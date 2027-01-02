@@ -81,13 +81,8 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         let words = [icons::PENCIL_SIMPLE, "Rename", about];
         add(words, own.clone(), Does::Open(Box::new(rename)));
         let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
-        let only_room = app.has_one_room().map(str::to_owned);
         let words = [icons::STACK, moving::MOVE, moving::MOVE_ABOUT];
-        add(
-            words,
-            own.clone().or(only_room),
-            Does::Open(Box::new(moves)),
-        );
+        add(words, own.clone(), Does::Open(Box::new(moves)));
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
             let restart = Overlay::Confirm(fleet::restart(who));
@@ -196,7 +191,16 @@ pub fn at_pointer(app: &mut App, ctx: &Context, mut menu: Menu) -> Option<Menu> 
     all.extend(acts(app, &menu.with));
     let mut is_open = true;
     let takes_focus = menu.from.is_some() && !menu.is_shown;
-    let chosen = kit::actions_at(ctx, menu.at, &mut is_open, takes_focus, &entries(&all));
+    let entries = entries(&all);
+    let chosen = kit::actions_at(ctx, menu.at, &mut is_open, takes_focus, &entries, |ui| {
+        let who = app.model.look_with(&menu.with);
+        kit::indented(ui, 12.0, |ui| {
+            kit::line(ui, 30.0, |ui| {
+                kit::who_mark(ui, who.whose, &app.model.title_of(&menu.with));
+                kit::owner_mark(ui, &who);
+            });
+        });
+    });
     menu.is_shown = true;
     if let Some(chosen) = chosen {
         carry_out(app, &menu.with, all.swap_remove(chosen).does);

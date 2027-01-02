@@ -59,6 +59,7 @@ pub fn draw(app: &App, ui: &mut Ui, line: &Line, wish: &mut Option<Wish>) -> boo
             name,
             about,
             at,
+            ..
         } => {
             let Some(piece) = piece(app, at) else {
                 return true;

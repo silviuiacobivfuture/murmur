@@ -40,6 +40,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let with = Recipient::Agent(who.clone());
     let title = app.model.title(&who);
     let named = app.model.named(&who);
+    let whose = app.model.look_of(&who, None);
     let filter = app.work.talks.filter;
     // The choice is beside the title where there is room.
     let beside = !theme::is_narrow(ui.ctx());
@@ -57,7 +58,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let name = |ui: &mut Ui| {
-                    kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
+                    kit::who_name(ui, &whose, &named, theme::bold(theme::PAGE), "")
+                        .on_hover_text(&title);
                 };
                 if !beside {
                     return name(ui);

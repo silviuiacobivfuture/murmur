@@ -189,6 +189,33 @@ impl Model {
         }
     }
 
+    /// What a chat is called where there is room for it. `@all` is for typing.
+    pub fn talk_title(&self, with: &Recipient) -> String {
+        let Recipient::Group(name) = with else {
+            return self.title_of(with);
+        };
+        if name.as_str() == EVERYBODY {
+            let room = self.status.as_ref().and_then(|status| status.room.as_ref());
+            return room.map_or_else(|| "Whole room".into(), |room| format!("Whole room: {room}"));
+        }
+        let project = self.project_of(name);
+        project.map_or_else(|| with.to_string(), |key| format!("Project: {key}"))
+    }
+
+    /// Who reads what is written there, inside a sentence.
+    pub fn readers(&self, with: &Recipient) -> String {
+        match with {
+            Recipient::Agent(who) => self.words(who),
+            Recipient::Group(name) => text::plural(self.count_in(name) as u64, "agent", "agents"),
+        }
+    }
+
+    fn project_of(&self, group: &Label) -> Option<&str> {
+        let mut projects = self.settings().into_iter().flat_map(|now| &now.projects);
+        let found = projects.find(|one| group_of(&one.key) == group.as_str());
+        found.map(|one| one.key.as_str())
+    }
+
     /// How far a message to an agent got, and what that means.
     pub fn delivery(&self, state: Delivery, to: &Address) -> (Look, &'static str) {
         let status = self.status.as_ref();
@@ -286,11 +313,9 @@ impl Model {
         if group.as_str() == EVERYBODY {
             return "Every agent of the room".into();
         }
-        let mut projects = self.settings().into_iter().flat_map(|now| &now.projects);
-        let project = projects.find(|one| group_of(&one.key) == group.as_str());
-        project.map_or_else(
+        self.project_of(group).map_or_else(
             || "Not there any more".into(),
-            |one| format!("Agents of {}", one.key),
+            |key| format!("Agents that work on the Plane project {key}"),
         )
     }
 

@@ -322,7 +322,7 @@ fn the_line_above_other_views_leads_to_the_card_itself() {
         let mut stage = Stage::new(Some(cards::with(dialogs.clone())), size);
         stage.wait_for("waiting");
         stage.view("Agents");
-        stage.click_on("Look at it");
+        stage.click_on("run a command. Answer");
         // The permission is the most urgent, and not the first in the Inbox.
         shows(&stage, &["Allow once"]);
         assert!(marked(&stage).contains("wants to run a command"));

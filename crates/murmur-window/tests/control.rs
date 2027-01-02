@@ -129,7 +129,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
     ] {
         stage.view(page);
         assert!(stage.shows("to message"), "{page:?}");
-        stage.click_on("Look at it");
+        stage.click_on("? Answer");
         assert!(stage.shows("Between agents"), "{page:?}");
     }
     look::wait_until_steady(&mut stage);
@@ -140,7 +140,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
     stage.click("Deny");
     assert_eq!(answers(&stage), [(902, true), (901, false)]);
     stage.view("Agents");
-    assert!(!stage.shows("Look at it"));
+    assert!(!stage.shows("in the Inbox"));
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn a_decision_can_carry_a_note() {
         ..murmur_proto::Reason::default()
     });
     let mut stage = look::stage(state, Key::Num4);
-    stage.click_on("Look at it");
+    stage.click_on("? Answer");
     assert!(stage.shows("The tests are red") && stage.shows("Two more messages follow"));
     stage.click("Add a note (optional): why not, or what to do instead");
     stage.write("Wait for me");

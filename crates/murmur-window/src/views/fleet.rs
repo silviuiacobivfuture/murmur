@@ -19,7 +19,7 @@ use crate::{
 pub fn lead_badge(ui: &mut Ui) {
     let name = "Lead";
     let word = if theme::is_small(ui) { "" } else { name };
-    let badge = kit::badge(ui, icons::CROWN, word, Tone::Accent);
+    let badge = kit::lead_badge(ui, word);
     badge.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
     let tip = match word {
         "" => format!("{name}. {}", look::LEAD),

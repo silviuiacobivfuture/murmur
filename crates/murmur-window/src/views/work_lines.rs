@@ -8,6 +8,7 @@ use murmur_proto::Actor as Author;
 
 use crate::{
     app::App,
+    looks::{Who, Whose},
     people,
     text::one_line,
     theme::Actor,
@@ -40,6 +41,7 @@ pub enum What {
     /// Who said something, and that.
     Said {
         actor: Actor,
+        who: Who,
         name: String,
         about: String,
         at: At,
@@ -132,17 +134,46 @@ pub fn stamp_of(piece: &Piece, is_shown: bool) -> u64 {
     stamp((piece.parts, &piece.broken, piece.is_busy, is_shown))
 }
 
-/// Who an entry is from, and more about them. `agent` is whose transcript it is in.
-pub fn speaker(app: &App, agent: &str, piece: &Piece) -> (Actor, String, String) {
+/// Who an entry is from.
+pub struct Speaker {
+    pub actor: Actor,
+    pub who: Who,
+    pub name: String,
+    /// More about them.
+    pub about: String,
+}
+
+impl Speaker {
+    fn new(actor: Actor, who: impl Into<Who>, name: impl Into<String>) -> Self {
+        Self {
+            actor,
+            who: who.into(),
+            name: name.into(),
+            about: String::new(),
+        }
+    }
+
+    /// The agent whose work is shown.
+    pub fn agent(app: &App, name: &str) -> Self {
+        let who = app.work.who.as_ref();
+        let who = who.map(|who| app.model.look_of(who, None));
+        let whose = who.map_or(Whose::Gone, |who| who.whose);
+        // The title above says whose it is.
+        Self::new(Actor::Agent, whose, name)
+    }
+}
+
+/// `agent` is whose transcript it is in.
+pub fn speaker(app: &App, agent: &str, piece: &Piece) -> Speaker {
     match piece.entry.actor {
-        Author::Human => return (Actor::Human, "You".into(), String::new()),
-        Author::Agent => return (Actor::Agent, agent.into(), String::new()),
+        Author::Human => return Speaker::new(Actor::Human, Whose::Me, "You"),
+        Author::Agent => return Speaker::agent(app, agent),
         Author::Teammate | Author::System => {}
     }
     let from = one_line(&piece.entry.name, 130);
     // As murmur names another Human to Claude.
     if let Some((person, _)) = from.split_once(", who is not your Human") {
-        return (Actor::Guest, person.into(), String::new());
+        return Speaker::new(Actor::Guest, Whose::Guest, person);
     }
     let model = &app.model;
     let address = from.parse::<Address>().ok();
@@ -157,10 +188,14 @@ pub fn speaker(app: &App, agent: &str, piece: &Piece) -> (Actor, String, String)
     };
     match address {
         Some(address) => {
-            let about = format!("{from}{}", people::of(human));
-            (actor, model.words(&address), about)
+            let who = model.look_of(&address, human.map(Into::into));
+            let name = model.words(&address);
+            Speaker {
+                about: from,
+                ..Speaker::new(actor, who, name)
+            }
         }
-        None if from.is_empty() => (actor, "Another agent".into(), String::new()),
-        None => (actor, from, String::new()),
+        None if from.is_empty() => Speaker::new(actor, Whose::Gone, "Another agent"),
+        None => Speaker::new(actor, Whose::Gone, from),
     }
 }

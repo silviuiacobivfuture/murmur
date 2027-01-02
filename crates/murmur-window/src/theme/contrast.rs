@@ -90,6 +90,24 @@ fn everybody_has_a_readable_colour_and_other_humans_one_of_their_own() {
     }
 }
 
+#[test]
+fn whose_something_is_can_be_read_and_told_apart() {
+    use crate::looks::Whose;
+    for p in [DARK, LIGHT] {
+        let all = Whose::ALL.map(|whose| whose.color(&p));
+        for (index, color) in all.iter().enumerate() {
+            let own_ground = p.page.lerp_to_gamma(*color, 0.07);
+            for background in p.grounds().into_iter().chain([own_ground]) {
+                let ratio = contrast(*color, background);
+                assert!(ratio >= 4.5, "{color:?} on {background:?}: {ratio}");
+            }
+            assert!(!all[..index].contains(color), "{color:?} is used twice");
+            // Amber says that something needs the Human.
+            assert_ne!(*color, p.warn);
+        }
+    }
+}
+
 /// The meaning is always given as an icon or a word as well.
 #[test]
 fn tones_differ() {

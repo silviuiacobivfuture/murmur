@@ -143,7 +143,7 @@ pub const ACTIONS: [Deed; 26] = [
         ("Move an agent to a room", "drag another"),
         icons::ARROWS_LEFT_RIGHT,
         "m",
-        |app| may_work(app) && app.rooms().len() > 1,
+        may_work,
         |app, ctx| app.move_near(ctx),
     ),
     deed(

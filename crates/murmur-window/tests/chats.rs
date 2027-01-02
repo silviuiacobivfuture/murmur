@@ -16,7 +16,7 @@ use support::{
 };
 
 const WIDE: (f32, f32) = (1280.0, 1_100.0);
-const NARROW: (f32, f32) = (360.0, 900.0);
+const NARROW: (f32, f32) = (360.0, 980.0);
 const REVIEWER: &str = "Code reviewer, reviewer@desk";
 const A1: &str = "a1-lp, a1-lp@desk";
 const REASON: &str = "a1-lp was removed from this room. You can read the chat, but you cannot \
@@ -90,7 +90,7 @@ fn a_line_tells_where_an_agent_is_and_what_it_does() {
             "Ready",
             "Offline since",
             "laptop, home",
-            "home, 6 agents",
+            "@all, 6 agents",
         ],
     );
     hides(&stage, &["No messages yet"]);
@@ -254,7 +254,7 @@ fn a_removed_agent_and_everybody_have_only_what_works() {
     let only = ["Open the chat", "Copy its address", "Remove chat"];
     assert_eq!(menu(&stage), only);
     stage.key(Key::Escape);
-    let pos = at(&stage, "@all, @all").center();
+    let pos = at(&stage, "Whole room: home, @all").center();
     right_click(&mut stage, pos);
     assert_eq!(menu(&stage), ["Open the chat", "Copy its address"]);
 }

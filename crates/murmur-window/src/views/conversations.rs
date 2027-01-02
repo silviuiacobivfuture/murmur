@@ -28,6 +28,7 @@ pub const SPLIT: f32 = 620.0;
 
 /// A list with more entries than this has a field to search in it.
 const SHORT: usize = 12;
+const HEAD: f32 = 34.0;
 /// The space below a line of the list.
 const BETWEEN: f32 = 4.0;
 
@@ -79,14 +80,15 @@ fn nothing(app: &App, ui: &mut Ui) {
     let help = if app.model.agents().next().is_none() {
         "You can write the first one as soon as an agent has joined."
     } else {
-        "To write the first one, choose an agent or group. Messages between agents appear here \
-         too."
+        "To write the first one, choose an agent. Messages between agents appear here too."
     };
     kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }
 
 /// A line in the list.
 enum Line {
+    /// What the lines below it are.
+    Head(&'static str),
     With(Recipient),
     /// Opens and closes what follows it: those of whom only messages are left.
     Removed(usize),
@@ -98,13 +100,13 @@ pub fn listed(app: &App) -> Vec<Recipient> {
     let lines = lines(app).into_iter();
     let with = lines.filter_map(|line| match line {
         Line::With(with) | Line::Gone(with) => Some(with),
-        Line::Removed(_) => None,
+        Line::Head(_) | Line::Removed(_) => None,
     });
     with.collect()
 }
 
-/// Conversations with messages first, then everybody else. At the end those
-/// whose agent or group does not exist any more.
+/// First the chats that reach several agents at once, then each agent: those with messages
+/// before the others. At the end who does not exist any more.
 fn lines(app: &App) -> Vec<Line> {
     let model = &app.model;
     let mut all: Vec<_> = model.sorted.threads.iter().map(|t| &t.with).collect();
@@ -116,13 +118,24 @@ fn lines(app: &App) -> Vec<Line> {
     if !filter.is_empty() {
         all.retain(|with| {
             with.to_string().contains(&filter)
-                || model.title_of(with).to_lowercase().contains(&filter)
+                || model.talk_title(with).to_lowercase().contains(&filter)
         });
     }
     let (removed, present): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|with| model.is_removed(with));
-    let present = present.into_iter().cloned();
-    let mut lines: Vec<_> = present.map(Line::With).collect();
+    let (several, single): (Vec<_>, Vec<_>) = present
+        .into_iter()
+        .cloned()
+        .partition(|with| matches!(with, Recipient::Group(_)));
+    let mut lines = Vec::new();
+    if !several.is_empty() {
+        lines.push(Line::Head("To several agents"));
+        lines.extend(several.into_iter().map(Line::With));
+        if !single.is_empty() {
+            lines.push(Line::Head("Agents"));
+        }
+    }
+    lines.extend(single.into_iter().map(Line::With));
     if !removed.is_empty() {
         lines.push(Line::Removed(removed.len()));
         if app.talk.with_removed {
@@ -172,6 +185,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         ui.spacing_mut().item_spacing.y = BETWEEN;
         let waiting = WaitingAgents::of(app);
         let heights = all.iter().map(|line| match line {
+            Line::Head(_) => HEAD,
             Line::With(_) => entry::HEIGHT,
             Line::Removed(_) => theme::pressable(ui, removed::SWITCH),
             Line::Gone(_) => theme::pressable(ui, removed::HEIGHT),
@@ -179,6 +193,11 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         let heights: Vec<_> = heights.collect();
         kit::uneven(ui, "conversations", &heights, reveal, |ui, index| {
             let (with, response) = match &all[index] {
+                Line::Head(words) => {
+                    ui.add_space(HEAD - 22.0);
+                    kit::text(ui, *words, theme::medium(theme::SMALL), Some(Tone::Plain));
+                    return;
+                }
                 Line::With(with) => (with, entry::show(app, ui, with, &waiting)),
                 Line::Gone(with) => (with, removed::show(app, ui, with)),
                 Line::Removed(count) => {
@@ -250,7 +269,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     }
                     Recipient::Agent(who) => app.model.named_fully(who),
                     Recipient::Group(_) => Named {
-                        title: with.to_string(),
+                        title: app.model.talk_title(with),
                         place: None,
                     },
                 };
@@ -259,16 +278,18 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     other_side::title(app, ui, with, &named);
                     return;
                 }
-                let room = [other_side::room(app)];
+                let room = other_side::place(app, with);
                 let whole = ui.available_width();
                 let gap = ui.spacing().item_spacing.x;
                 let beside = kit::facts_width(ui, &room).min(whole * 0.4) + gap;
                 ui.scope(|ui| {
                     ui.set_max_width((whole - beside).max(0.0));
-                    kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
+                    let who = app.model.look_with(with);
+                    kit::who_name(ui, &who, &named, theme::bold(theme::TITLE), "")
                         .on_hover_text(&named.title);
                 });
-                kit::facts(ui, &room, 1).on_hover_text(format!("In the room {}", room[0].word));
+                let words: Vec<_> = room.iter().map(|fact| fact.word.as_str()).collect();
+                kit::facts(ui, &room, room.len()).on_hover_text(words.join(" · "));
             });
         });
     });

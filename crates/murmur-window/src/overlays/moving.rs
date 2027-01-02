@@ -2,10 +2,11 @@
 //! happens without its yes. A move for a machine that is off waits until it is back.
 
 mod changes;
+mod further;
 
 use eframe::egui::{Id, Key, ScrollArea, Ui};
 use murmur_core::Address;
-use murmur_proto::{Area, Failure, MachineInfo, RoomInfo, Secret};
+use murmur_proto::{Area, Failure, MachineInfo, RoomInfo, RoomState, RoomThere, Secret};
 
 use super::{Next, failure_lines, focus_once, permit};
 use crate::{
@@ -16,7 +17,6 @@ use crate::{
     names::Renames,
     people,
     theme::{self, Palette, Tone},
-    views::all_rooms,
 };
 
 /// Its machine wants a yes of its own first, see `permit`.
@@ -37,6 +37,12 @@ pub struct MoveSheet {
     pub allowed: bool,
     /// Messages that did not reach it yet, for this state of the history.
     open: Option<(u64, usize)>,
+    asked: bool,
+    /// The rooms of the Human that this machine does not serve yet. `None` while murmur
+    /// looks for them.
+    further: Option<Vec<RoomThere>>,
+    /// Why some of them may be missing.
+    missed: Option<String>,
 }
 
 /// Why an agent of this machine cannot go to a room.
@@ -49,7 +55,32 @@ pub fn why_not(machine: &MachineInfo, room: &RoomInfo) -> Option<String> {
     }
     let is_there = room.members.iter().any(|one| one.id == machine.id);
     let is_unknown = machine.is_this || room.members.is_empty();
-    (!is_unknown && !is_there).then(|| format!("{} is not in this room", machine.name))
+    (!is_unknown && !is_there).then(|| not_served(machine))
+}
+
+fn not_served(machine: &MachineInfo) -> String {
+    format!(
+        "{} does not serve this room yet. Log in there and choose it",
+        machine.name
+    )
+}
+
+/// A room where the agent can go.
+struct Target {
+    room: RoomInfo,
+    /// For one that this machine does not serve yet: how it can get in.
+    further: Option<RoomState>,
+    /// The machines of such a room.
+    on: String,
+}
+
+impl Target {
+    fn why(&self, machine: &MachineInfo) -> Option<String> {
+        match self.further {
+            Some(_) => (!machine.is_this).then(|| not_served(machine)),
+            None => why_not(machine, &self.room),
+        }
+    }
 }
 
 impl MoveSheet {
@@ -64,6 +95,9 @@ impl MoveSheet {
             focused: false,
             allowed: false,
             open: None,
+            asked: false,
+            further: None,
+            missed: None,
         }
     }
 
@@ -89,10 +123,15 @@ impl MoveSheet {
     }
 
     fn choose(&mut self, who: Option<Address>, room: Option<String>) {
+        let (further, missed) = (self.further.take(), self.missed.take());
         *self = Self::new(who, room);
+        (self.asked, self.further, self.missed) = (true, further, missed);
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
+        if !std::mem::replace(&mut self.asked, true) {
+            app.look_further();
+        }
         let Some(who) = self.who.clone() else {
             return self.choose_agent(app, ui);
         };
@@ -104,11 +143,12 @@ impl MoveSheet {
         if let Some(owner) = people::other(&machine) {
             return not_yours(ui, &app.model.title(&who), owner);
         }
+        let targets = self.targets(app);
         let room = self.room.as_ref();
-        let room = room.and_then(|id| app.rooms().iter().find(|room| room.id == *id));
-        match room.cloned() {
-            Some(room) => self.ask(app, ui, &who, &machine, &room),
-            None => self.choose_room(app, ui, &who, &machine),
+        let room = room.and_then(|id| targets.iter().find(|target| target.room.id == *id));
+        match room {
+            Some(room) => self.ask(app, ui, (&who, &machine), room, targets.len()),
+            None => self.choose_room(app, ui, (&who, &machine), &targets),
         }
     }
 
@@ -148,58 +188,16 @@ impl MoveSheet {
         cancel(ui)
     }
 
-    fn choose_room(
-        &mut self,
-        app: &App,
-        ui: &mut Ui,
-        who: &Address,
-        machine: &MachineInfo,
-    ) -> Next {
-        let title = format!("Move {} to which room?", app.model.title(who));
-        if super::title(ui, &title) {
-            return Next::Close;
-        }
-        let others = app.rooms().iter().filter(|room| !room.is_shown);
-        let others: Vec<_> = others.collect();
-        let mut chosen = None;
-        scroll(ui, |ui| {
-            if others.is_empty() {
-                let words =
-                    "This machine is in no other room. Make or join one first, under Rooms.";
-                kit::note(ui, words);
-            }
-            ui.spacing_mut().item_spacing.y = 0.0;
-            for room in &others {
-                let why = why_not(machine, room);
-                let mark = people::mark(room);
-                let name = [Some(room.name.to_string()), mark.clone(), why.clone()];
-                let name = name.into_iter().flatten().collect::<Vec<_>>().join(", ");
-                let why = why.as_deref();
-                let pressed = choice(ui, ("room", &room.id), &name, why, |ui| {
-                    room_line(ui, room, mark.as_deref(), why);
-                });
-                if why.is_none() {
-                    focus_once(&mut self.focused, &pressed);
-                }
-                if pressed.clicked() && why.is_none() {
-                    chosen = Some(room.id.clone());
-                }
-            }
-        });
-        if chosen.is_some() {
-            self.choose(Some(who.clone()), chosen);
-        }
-        cancel(ui)
-    }
-
     fn ask(
         &mut self,
         app: &mut App,
         ui: &mut Ui,
-        who: &Address,
-        machine: &MachineInfo,
-        room: &RoomInfo,
+        (who, machine): (&Address, &MachineInfo),
+        target: &Target,
+        count: usize,
     ) -> Next {
+        let room = &target.room;
+        let needs_password = self.needs_password || target.further.is_some();
         let title = format!("Move {} to {}?", app.model.title(who), room.name);
         if super::title(ui, &title) {
             return Next::Close;
@@ -230,7 +228,10 @@ impl MoveSheet {
                 ui,
                 "Its Claude session, its folder and the work in that session stay as they are.",
             );
-            if self.needs_password {
+            if let Some(state) = &target.further {
+                kit::note(ui, further::before(machine, room, state));
+            }
+            if needs_password {
                 let field = Field::new(("move", "password"), "Murmur password").secret();
                 let field = field.show(ui, &mut self.password);
                 focus_once(&mut self.focused, &field);
@@ -245,16 +246,15 @@ impl MoveSheet {
                 kit::note(ui, format!("This is done on {}.", machine.name));
             });
         }
-        let why = why_not(machine, room);
+        let why = target.why(machine);
         let blocked = app.model.blocked().or(why.as_deref());
         let blocked = blocked.or(self.waiting.then_some("Working on it"));
-        let missing = self.needs_password && self.password.is_empty();
+        let missing = needs_password && self.password.is_empty();
         let blocked = blocked.or(missing.then_some("Enter your murmur password first"));
         let word = match self.failure.is_some() && !is_closed {
             true => "Try again",
             false => "Move",
         };
-        let has_others = app.rooms().len() > 2;
         let mut next = Next::Stay;
         let mut yes = entered || std::mem::take(&mut self.allowed);
         kit::controls(ui, |ui| {
@@ -262,7 +262,7 @@ impl MoveSheet {
                 yes |= ui
                     .add(Button::new(word).primary().blocked(blocked))
                     .clicked();
-                if has_others && ui.add(Button::new("Another room")).clicked() {
+                if count > 1 && ui.add(Button::new("Another room")).clicked() {
                     self.choose(Some(who.clone()), None);
                 }
                 let later = ui.add(Button::new("Not now"));
@@ -277,7 +277,13 @@ impl MoveSheet {
             let password = Some(password).filter(|typed| !typed.is_empty());
             self.failure = None;
             self.waiting = true;
-            app.move_agent(who, room, password.map(Secret));
+            match (&target.further, password) {
+                (Some(_), Some(password)) => {
+                    self.needs_password = true;
+                    app.enter_first(room, Secret(password));
+                }
+                (_, password) => app.move_agent(who, room, password.map(Secret)),
+            }
         }
         next
     }
@@ -309,8 +315,16 @@ fn not_yours(ui: &mut Ui, title: &str, owner: &str) -> Next {
 }
 
 fn cancel(ui: &mut Ui) -> Next {
+    cancel_beside(ui, |_| {})
+}
+
+fn cancel_beside(ui: &mut Ui, others: impl FnOnce(&mut Ui)) -> Next {
     let pressed = kit::controls(ui, |ui| {
-        kit::right(ui, |ui| ui.add(Button::new("Cancel")).clicked())
+        kit::right(ui, |ui| {
+            let pressed = ui.add(Button::new("Cancel")).clicked();
+            others(ui);
+            pressed
+        })
     });
     match pressed {
         true => Next::Close,
@@ -353,26 +367,6 @@ fn choice(
             ui.with_layout(across, contents);
         });
     })
-}
-
-fn room_line(ui: &mut Ui, room: &RoomInfo, mark: Option<&str>, why: Option<&str>) {
-    let p = Palette::of(ui);
-    let color = if mark.is_some() { p.guest } else { p.soft };
-    kit::icon_in(ui, icons::STACK, theme::ICON_LIST, color);
-    ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        ui.add_space(((ui.available_height() - 38.0) / 2.0).max(0.0));
-        kit::line(ui, 20.0, |ui| {
-            kit::text(ui, room.name.as_str(), theme::medium(theme::BODY), None);
-            if let Some(mark) = mark {
-                kit::text_in(ui, mark, theme::regular(theme::SMALL), p.guest);
-            }
-        });
-        let online = all_rooms::machines(room.machines, room.online);
-        let about = why.map_or(online, ToOwned::to_owned);
-        let small = theme::regular(theme::SMALL);
-        kit::text_in(ui, about, small, p.soft);
-    });
 }
 
 /// From which room to which one.
