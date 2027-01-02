@@ -5,7 +5,7 @@ import subprocess
 import time
 
 import common
-from common import WORK, check, say
+from common import WORK, check, say, until
 
 murmur = common.Murmur()
 murmur.keys()
@@ -59,8 +59,13 @@ common.text_and_files(murmur, field, lambda: press(8), paste, finder,
 
 murmur.run("clip", "copy", "for the terminal")
 out = os.path.join(WORK, "typed")
-script(f'tell application "Terminal" to do script "cat > {out}"')
-script('tell application "Terminal" to activate')
+# A file, since not every computer of GitHub lets a script give orders to Terminal.
+command = os.path.join(WORK, "typed.command")
+with open(command, "w", encoding="utf-8") as file:
+    file.write(f"#!/bin/sh\ncat > '{out}'\n")
+os.chmod(command, 0o755)
+subprocess.run(["open", "-a", "Terminal", command], check=True)
+until("Terminal", lambda: os.path.exists(out))
 time.sleep(3)
 paste()
 time.sleep(4)
