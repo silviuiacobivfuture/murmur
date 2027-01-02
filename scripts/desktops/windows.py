@@ -106,7 +106,9 @@ def page_to_front():
 
 field = common.Field(common.chrome())
 field.front = page_to_front
-common.text_and_files(murmur, field, lambda: press("C"), lambda: press("V"), explorer)
+common.text_and_files(murmur, field, lambda: press("C"), lambda: press("V"), explorer,
+                      board=common.Board(["powershell", "-command", "Set-Clipboard 'their own'"],
+                                         ["powershell", "-command", "Get-Clipboard -Raw"]))
 
 murmur.run("clip", "copy", "for the terminal")
 out = os.path.join(WORK, "typed")

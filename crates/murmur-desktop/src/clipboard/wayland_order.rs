@@ -12,7 +12,9 @@ use std::{
 };
 
 use wayland_client::{
-    Connection, Dispatch, QueueHandle, delegate_noop, event_created_child,
+    Connection, Dispatch, Proxy, QueueHandle,
+    backend::ObjectId,
+    delegate_noop, event_created_child,
     globals::{GlobalListContents, registry_queue_init},
     protocol::{
         wl_registry::{self, WlRegistry},
@@ -22,9 +24,10 @@ use wayland_client::{
 use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_device_v1::{self as device, EVT_DATA_OFFER_OPCODE, ZwlrDataControlDeviceV1},
     zwlr_data_control_manager_v1::ZwlrDataControlManagerV1,
-    zwlr_data_control_offer_v1::ZwlrDataControlOfferV1,
+    zwlr_data_control_offer_v1::{self as offer, ZwlrDataControlOfferV1},
 };
 
+use super::wayland_pass::MARK;
 use crate::DesktopError;
 
 fn failed(error: impl std::fmt::Display) -> DesktopError {
@@ -80,6 +83,8 @@ pub(super) fn seen() -> Option<Order> {
 struct Watcher {
     file: File,
     order: Order,
+    /// The newest offer that murmur made for one press of a key. It is no copy of the Human.
+    passing: Option<ObjectId>,
     /// The desktop first tells what is there already.
     is_new: bool,
     ended: bool,
@@ -121,6 +126,7 @@ pub(super) fn watch() -> Result<(), DesktopError> {
     let mut watcher = Watcher {
         file,
         order: Order::default(),
+        passing: None,
         is_new: false,
         ended: false,
     };
@@ -145,12 +151,16 @@ impl Dispatch<ZwlrDataControlDeviceV1, ()> for Watcher {
     ) {
         match event {
             device::Event::Selection { id: Some(offer) } => {
-                watcher.note(false);
+                if watcher.passing != Some(offer.id()) {
+                    watcher.note(false);
+                }
                 offer.destroy();
             }
             device::Event::PrimarySelection { id } => match id {
                 Some(offer) => {
-                    watcher.note(true);
+                    if watcher.passing != Some(offer.id()) {
+                        watcher.note(true);
+                    }
                     offer.destroy();
                 }
                 // Nothing is marked any more, so the last copy counts again.
@@ -184,7 +194,22 @@ impl Dispatch<WlRegistry, GlobalListContents> for Watcher {
 
 delegate_noop!(Watcher: ignore WlSeat);
 delegate_noop!(Watcher: ZwlrDataControlManagerV1);
-delegate_noop!(Watcher: ignore ZwlrDataControlOfferV1);
+
+/// An offer first names its formats, and only then becomes what is copied or marked.
+impl Dispatch<ZwlrDataControlOfferV1, ()> for Watcher {
+    fn event(
+        watcher: &mut Self,
+        offer: &ZwlrDataControlOfferV1,
+        event: offer::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, offer::Event::Offer { mime_type } if mime_type == MARK) {
+            watcher.passing = Some(offer.id());
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -195,6 +220,7 @@ mod tests {
         let mut watcher = Watcher {
             file: tempfile::tempfile().unwrap(),
             order: Order::default(),
+            passing: None,
             is_new: false,
             ended: false,
         };

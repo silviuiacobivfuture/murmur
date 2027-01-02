@@ -80,8 +80,19 @@ def go(murmur, press, window, files_in):
 
     say("\nThe clipboard is as before: copy")
     for name, field in fields.items():
+        # A field with many lines first, to see if the browser marks in both kinds.
+        page = field.open("source")
+        owner, _ = own("text")
+        press("End")
+        press("ctrl+a")
+        time.sleep(0.5)
+        primary()
+        common.close(owner)
+        common.close(page)
         page = field.open("source-input")
         press("ctrl+a")
+        time.sleep(0.5)
+        primary()
         for kind in KINDS:
             owner, before = own(kind)
             # Marked again after it, since the newest counts.
