@@ -38,7 +38,6 @@ mod link;
 mod log;
 mod login;
 mod machine;
-mod main_role;
 mod members;
 mod messages;
 mod nets;
@@ -46,6 +45,7 @@ mod network;
 mod news;
 mod no_answer;
 mod own;
+mod page;
 mod permission;
 mod phones;
 mod plane;
@@ -57,6 +57,7 @@ mod relay;
 mod requests;
 mod route;
 mod search;
+mod seen;
 mod serve;
 mod shared;
 mod slots;
@@ -65,7 +66,6 @@ mod ssh;
 mod start;
 mod status;
 mod subagents;
-mod takeover;
 mod tasks;
 mod timing;
 mod trust;
@@ -78,8 +78,8 @@ mod work;
 pub use clipboard::ClipboardError;
 pub use control::Program;
 pub use error::{
-    ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError, RoleError,
-    RouteError, SoundError, StartError, WorkError,
+    ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError, PageError,
+    RoleError, RouteError, SoundError, StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;

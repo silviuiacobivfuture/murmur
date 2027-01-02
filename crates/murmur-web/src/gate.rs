@@ -88,7 +88,7 @@ impl Gate {
     }
 
     /// Over https a browser can have two cookies, since it also sends that of http.
-    /// So a phone that was paired there is known here as well.
+    /// So a phone that signed in there is known here as well.
     pub fn token<'a>(&self, request: &'a Parts) -> Option<&'a str> {
         let find = |wanted: &str| {
             let cookies = request.headers.get_all(COOKIE).iter();

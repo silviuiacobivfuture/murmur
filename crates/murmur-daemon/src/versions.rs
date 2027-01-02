@@ -6,7 +6,7 @@
 //! away does its update when it is back, one that cannot be updated can be
 //! removed, or the others go back to its version.
 
-use std::{cmp::Ordering, collections::BTreeSet, sync::Arc, time::Duration};
+use std::{cmp::Ordering, sync::Arc, time::Duration};
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
@@ -198,19 +198,6 @@ pub(crate) fn target(engine: &Engine) -> String {
     let all = others.chain([engine.own_version()]);
     let newest = all.max_by(|one, other| compare(one, other));
     newest.unwrap_or_default().to_owned()
-}
-
-/// Machines that do not have the newest version, as far as that is known.
-pub(crate) fn behind(engine: &Engine) -> Result<BTreeSet<MachineId>, DaemonError> {
-    let target = target(engine);
-    let machines = engine.machines().into_iter().map(|(id, _)| id);
-    let is_behind = |id: &MachineId| match *id == engine.id() {
-        true => engine.own_version() != target,
-        false => engine
-            .version_of(*id)
-            .is_some_and(|version| version != target),
-    };
-    Ok(machines.filter(is_behind).collect())
 }
 
 /// The entry about versions, while some machine is known to have another one.

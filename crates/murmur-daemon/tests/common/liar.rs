@@ -4,7 +4,7 @@
 use murmur_core::{Entry, Timestamp};
 use murmur_net::MachineKey;
 use murmur_proto::{
-    EntryId, Event, Facts, Greeting, PeerMessage, RoleFacts, encode, signing_bytes,
+    EntryId, Event, Facts, Greeting, PageFacts, PeerMessage, RoleFacts, encode, signing_bytes,
 };
 use quinn::{RecvStream, SendStream};
 
@@ -61,6 +61,18 @@ impl Liar {
         let facts = Facts {
             version: murmur_daemon::VERSION.into(),
             roles: Some(roles),
+            ..Facts::default()
+        };
+        let text = serde_json::to_string(&facts).unwrap();
+        say(&mut self.send, &PeerMessage::Facts(text)).await;
+    }
+
+    /// The same in the group of the own machines, where the page is.
+    pub async fn pretend_page(&mut self, roles: RoleFacts, page: PageFacts) {
+        let facts = Facts {
+            version: murmur_daemon::VERSION.into(),
+            roles: Some(roles),
+            page: Some(page),
             ..Facts::default()
         };
         let text = serde_json::to_string(&facts).unwrap();

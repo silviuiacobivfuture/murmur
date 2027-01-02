@@ -69,9 +69,22 @@ async fn it_allows_nothing_that_is_asked_later() {
     }
 }
 
+/// In the group of the own machines, where the devices are known.
+fn own_id(machine: &Machine) -> MachineId {
+    let text = std::fs::read_dir(machine.folder.path().join("data/own")).unwrap();
+    let places = text.map(|place| place.unwrap().path());
+    let place = places
+        .filter(|place| place.join("session.json").exists())
+        .max()
+        .unwrap();
+    let seed = std::fs::read(place.join("machine.key")).unwrap();
+    let seed: [u8; 32] = seed.try_into().unwrap();
+    murmur_net::MachineKey::from_seed(&seed).unwrap().id()
+}
+
 /// It makes a pass for a phone of the thief, which comes to the page of `there`.
 async fn let_in(liar: &mut Liar, there: &Machine, page: &str) -> Browser {
-    let machine: MachineId = Raw::id_of(there);
+    let machine = own_id(there);
     let phone = PhoneId([9; 16]);
     let name = Some("tablet".parse().unwrap());
     let code = "ab".repeat(32);
@@ -105,6 +118,7 @@ async fn it_leaves_no_phone_behind() {
     let honest = Browser::pair(&a, "pixel").await;
     b.until("the phone", |s| s.phones.len() == 1).await;
     b.stop().await;
+    b.as_own = true;
     let mut liar = Liar::instead_of(&b, &a).await;
     let thief = let_in(&mut liar, &a, &page).await;
     assert_eq!(thief.status().await, 200);
@@ -135,6 +149,7 @@ async fn nor_one_that_went_on_to_another_page() {
     c.until("the phone", |s| s.phones.len() == 1).await;
     let good = honest.until_pass_for("gamma").await;
     b.stop().await;
+    b.as_own = true;
     let mut liar = Liar::instead_of(&b, &a).await;
     let thief = let_in(&mut liar, &a, &page).await;
     let pass = thief.until_pass_for("gamma").await;

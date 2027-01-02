@@ -1,7 +1,7 @@
 # Sounds
 
 murmur makes a sound when an agent needs you. **It plays on one machine: the one that you used
-last.** If you used none in the last 5 minutes, it plays on your main machine.
+last.** It does not matter how long ago that was.
 
 Your phone and each page count as machines here. So if you look at murmur on your phone, the phone
 plays.

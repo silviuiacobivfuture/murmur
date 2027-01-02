@@ -10,7 +10,7 @@ use murmur_core::Policy::{Auto, Block};
 use murmur_engine::Engine;
 use murmur_proto::{
     ApprovalOf, Author, Change, ContextOf, ContextWay, ContextWish, Delivery, EntryId, Event,
-    Packed, Role, Verdict, decode,
+    Packed, Verdict, decode,
 };
 
 /// Both get what `seed` signed for them, under the same ID.
@@ -115,23 +115,6 @@ fn a_change_is_not_swapped_after_the_yes() {
     let (a, _c) = is_told(a, c, "beta");
     assert_eq!(approval(&a.engine), None);
     assert_eq!(a.engine.changes().len(), 1);
-}
-
-#[test]
-fn a_role_does_not_go_to_another_machine_than_the_human_saw() {
-    let (mut a, _b, mut c) = trio();
-    let asks = |to: u8| Event::RoleAsked {
-        role: Role::Main,
-        holder: key(1).id(),
-        to: key(to).id(),
-    };
-    let id = split(2, (&mut c.engine, &asks(3)), (&mut a.engine, &asks(2)));
-    c.engine.answer_role(id, true, true, 1_000).unwrap();
-    talk(&mut a.engine, &mut c.engine);
-    let is_answered = |engine: &Engine| !engine.roles_asked()[0].by_page.is_empty();
-    assert!(is_answered(&c.engine) && !is_answered(&a.engine));
-    let (a, _c) = is_told(a, c, "beta");
-    assert!(!is_answered(&a.engine));
 }
 
 #[test]

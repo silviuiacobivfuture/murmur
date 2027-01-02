@@ -123,9 +123,9 @@ fn state(status: &Status, step: Step, is_done: bool) -> String {
         Step::Keys => "The shortcuts are not set on all machines.".into(),
         Step::Phone if is_done => {
             let names: Vec<_> = status.phones.iter().map(Label::as_str).collect();
-            format!("Paired: {}.", names.join(", "))
+            format!("Signed in: {}.", names.join(", "))
         }
-        Step::Phone => "No phone is paired.".into(),
+        Step::Phone => "No phone is signed in.".into(),
         Step::Pin if is_done => "The PIN is set.".into(),
         Step::Pin => "No PIN is set.".into(),
         Step::Tasks if is_done => "Plane is connected.".into(),
@@ -256,8 +256,10 @@ fn action(status: &Status, step: Step, is_open: bool) -> Option<&'static str> {
         Step::Talk if agents(status) == 0 => return None,
         Step::Talk => "Write a message",
         Step::Keys => "Copy the command",
-        Step::Phone if status.web.is_none() => "Turn on the web page",
-        Step::Phone => "Pair a phone",
+        Step::Phone if status.web.is_none() && status.roles.page_url.is_none() => {
+            "Turn on the web page"
+        }
+        Step::Phone => "Open the page on a phone",
         Step::Pin => "Set a PIN",
         Step::Tasks => "Connect Plane",
         Step::Colleague => "Invite a colleague",

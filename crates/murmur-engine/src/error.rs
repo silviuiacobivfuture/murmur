@@ -51,12 +51,8 @@ pub enum EngineError {
     /// Access is for somebody else who is in the room.
     NoSuchGuest,
     UnknownHuman(Label),
-    /// A request to move a role that is not open, or not any more.
+    /// A request that is not open, or not any more.
     RequestEnded,
-    /// Neither side of that request is this machine.
-    NotInRequest,
-    /// The machine that should get a role has it.
-    RoleHeld(Label),
     PhoneRemoved,
     Internal,
 }
@@ -136,8 +132,6 @@ impl fmt::Display for EngineError {
             }
             Self::TooManyHumans => f.write_str("there are too many Humans in this room"),
             Self::RequestEnded => f.write_str("this request is not open any more"),
-            Self::NotInRequest => f.write_str("this machine has no part in this request"),
-            Self::RoleHeld(name) => write!(f, "{name} already has this role"),
             Self::PhoneRemoved => f.write_str("this phone was removed"),
             Self::Internal => f.write_str("murmur could not encode an event"),
         }
@@ -180,9 +174,7 @@ impl Diagnostic for EngineError {
             Self::NoSuchGuest => "share.no_such_guest",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
-            Self::RequestEnded => "role.unknown",
-            Self::NotInRequest => "role.not_here",
-            Self::RoleHeld(_) => "role.held",
+            Self::RequestEnded => "request.ended",
             Self::PhoneRemoved => "phone.removed",
             Self::Internal => "engine.internal",
         }
@@ -222,10 +214,6 @@ impl Diagnostic for EngineError {
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
-            Self::NotInRequest => {
-                "only the machine that has the role and the one that gets it can accept"
-            }
-            Self::RoleHeld(_) => "there is nothing to move",
             Self::PhoneRemoved => "removing a phone is final",
             Self::Internal => "this is a bug in murmur",
         }
@@ -267,9 +255,7 @@ impl Diagnostic for EngineError {
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
             Self::NoSuchGuest => "invite them first: `murmur invite NAME`",
             Self::TooManyHumans => "create another room for the others",
-            Self::RequestEnded => "if the role still has to move, ask again",
-            Self::NotInRequest => "answer it there, or on the page or phone",
-            Self::RoleHeld(_) => "choose another machine",
+            Self::RequestEnded => "look at what is open now",
             Self::PhoneRemoved => "pair it again with a new code",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }

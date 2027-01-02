@@ -1,4 +1,4 @@
-//! What a paired phone can and cannot ask for.
+//! What a signed-in phone can and cannot ask for.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -157,6 +157,12 @@ async fn everything_else_is_refused_even_when_paired() {
         "change_password",
         "create_room",
         "pair_phone",
+        "pair",
+        "pairing",
+        "role",
+        "answer",
+        "order",
+        "page_sign_in",
         "revoke_phone",
         "set_web",
         "save_file",
@@ -189,7 +195,7 @@ async fn everything_else_is_refused_even_when_paired() {
     ];
     for path in [
         "decide", "policy", "send", "machine", "dismiss", "share", "discard", "remove", "revoke",
-        "page", "limits", "space", "sending", "pairing", "unlock", "lock", "pin",
+        "page", "limits", "space", "sending", "web", "unlock", "lock", "pin",
     ] {
         for body in &smuggled {
             let answer = setup

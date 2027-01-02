@@ -24,7 +24,6 @@ use self::{
 use super::{
     Outcome,
     overview::{self, Target, Waits},
-    requests::Can,
     watch::{News, RECENT, subscribe},
 };
 use crate::{CliError, Env, daemon::Daemon, error::exit, interrupt::Interrupt, text::clean};
@@ -212,10 +211,6 @@ impl View {
             return Next::Stay;
         };
         let allow = match (waits.is_yes_or_no(), key) {
-            (_, Press::Char('a' | 'd')) if cannot_be(key, waits) => {
-                model.done = Some("That cannot be done here. The text above says why.".into());
-                return Next::Stay;
-            }
             (true, Press::Char('a')) | (false, Press::Enter | Press::Char('r')) => true,
             (true, Press::Char('d')) => false,
             _ => return Next::Stay,
@@ -228,18 +223,6 @@ impl View {
             at: open.at.clone(),
             allow,
         }
-    }
-}
-
-/// Whether this answer to a request to move a role would not count here.
-fn cannot_be(key: Press, waits: Waits) -> bool {
-    let Waits::Role(request) = waits else {
-        return false;
-    };
-    match Can::of(request) {
-        Can::Answer => false,
-        Can::Withdraw => key == Press::Char('a'),
-        Can::Wait => true,
     }
 }
 

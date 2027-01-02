@@ -8,11 +8,12 @@ use common::setup;
 use murmur_core::Diagnostic;
 use murmur_web::{Config, Https, Server, Signpost};
 
-fn to(machine: &str, url: Option<&str>) -> Signpost {
+fn to(machine: Option<&str>, url: Option<&str>) -> Signpost {
     Signpost {
-        machine: machine.parse().unwrap(),
+        machine: machine.map(|machine| machine.parse().unwrap()),
         url: url.map(Into::into),
         secure_url: None,
+        waits: "No machine that may serve the page is on.",
     }
 }
 
@@ -42,12 +43,12 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
     };
     let parked = Server::start(free, phones.clone()).await.unwrap();
     std::mem::replace(old, parked).stop().await;
-    let start = Server::start_signpost(config, phones, to("laptop", Some(url)));
+    let start = Server::start_signpost(config, phones, to(Some("laptop"), Some(url)));
     let post = start.await.unwrap();
 
     let page = setup.get("/", "").await;
     assert_eq!(page.status, 200);
-    assert!(page.text().contains("The page is on laptop now"));
+    assert!(page.text().contains("laptop serves the page"));
     assert!(page.text().contains(&format!("href=\"{url}\"")));
     let policy = page.header("content-security-policy").unwrap();
     assert!(policy.contains("default-src 'none'"));
@@ -55,7 +56,7 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
     assert_eq!(setup.get("/page.css", "").await.status, 200);
     assert_eq!(page.header("set-cookie"), None);
 
-    // A paired phone gets its own page, which knows how to go on, and a pass.
+    // A signed-in phone gets its own page, which knows how to go on, and a pass.
     let own = setup.get("/", &cookie).await.text();
     assert!(own.contains("/page.js") && !own.contains("refresh"));
     let passes = setup.post("/api/passes", &cookie, r#"{"held":[]}"#).await;
@@ -67,26 +68,33 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
         assert!(!refused.text().contains("ccc"));
     }
 
-    // A page that is still open learns it from any request, paired or not.
+    // A page that is still open learns it from any request, signed in or not.
     for cookie in [cookie.as_str(), ""] {
         let status = setup.get("/api/status", cookie).await;
         assert_eq!(status.status, 409);
-        assert!(status.header("set-cookie").is_none(), "it stays paired");
+        assert!(status.header("set-cookie").is_none(), "it stays signed in");
         let failure: serde_json::Value = serde_json::from_str(&status.text()).unwrap();
-        assert_eq!(failure["code"], "main.elsewhere");
+        assert_eq!(failure["code"], "page.elsewhere");
         assert_eq!(failure["machine"], "laptop");
         assert_eq!(failure["url"], url);
         assert_eq!(setup.post("/api/policy", cookie, "{}").await.status, 409);
     }
-    let elsewhere = setup.post_from("evil.example", None, "/api/pair", "", "{}");
+    let elsewhere = setup.post_from("evil.example", None, "/api/signin", "", "{}");
     assert_eq!(elsewhere.await.status, 403);
-    let refused = post.pair_phone().unwrap_err();
-    assert_eq!(refused.code(), "main.elsewhere");
+    // Nobody can type the password at a machine that does not serve the page.
+    let typed = setup.type_in(common::nets::PASSWORD).await;
+    assert_eq!(typed.status, 409);
+    assert!(typed.header("set-cookie").is_none());
 
-    post.point(to("server", None));
+    // While nobody serves it, the page says why and looks again.
+    post.point(to(None, None));
     let page = setup.get("/", "").await.text();
-    assert!(page.contains("server cannot be reached"), "{page}");
-    assert!(!page.contains("refresh"));
+    assert!(page.contains("No machine serves the page"), "{page}");
+    assert!(page.contains("No machine that may serve the page is on."));
+    assert!(
+        page.contains("http-equiv=\"refresh\" content=\"3\""),
+        "{page}"
+    );
 }
 
 fn clone(config: &Config) -> Config {

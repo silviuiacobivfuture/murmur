@@ -28,8 +28,7 @@ const here = {
 };
 const MAX_RECENT = 3;
 
-// Pairing is for the whole page.
-const apiPath = (path, id = here.id) => (id && path !== 'pair' ? `/api/${id}/${path}` : `/api/${path}`);
+const apiPath = (path, id = here.id) => (id ? `/api/${id}/${path}` : `/api/${path}`);
 
 // What was on screen. Loading the page again in the same tab changes nothing, so
 // each tab has its own place and two tabs can show two rooms. A new one starts

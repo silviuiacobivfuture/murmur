@@ -25,7 +25,7 @@ use crate::{
     human,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, plane, sounds, ssh, start, tasks, versions, vitals, work,
+    machine, news, no_answer, own, page, plane, sounds, ssh, start, tasks, versions, vitals, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -72,13 +72,10 @@ pub(crate) struct Fleet {
     /// Changes with every room of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,
-    /// This machine's part in the roles, kept by `main_role` and `start`.
+    /// What this machine says about the page and the lead, kept by `page` and `start`.
     pub(crate) roles: Mutex<RoleFacts>,
     /// `None` until somebody looked, see `guide.rs`.
     pub(crate) tools: Mutex<Option<murmur_proto::Tools>>,
-    /// Where new leads of each room start, as far as this machine knows, by its
-    /// key there.
-    pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
     pub(crate) helps: help::State,
@@ -170,7 +167,6 @@ impl Fleet {
         let mut roles = lock(&self.roles).clone();
         self.starts.describe(engine, &mut roles);
         let own = own::facts(&self.own, engine);
-        roles.lead_on = lock(&self.places).get(&engine.id()).copied();
         Facts {
             version: self.version.clone(),
             update: self.update(),
@@ -188,6 +184,7 @@ impl Fleet {
             starts: Some(self.starts.starts(engine)),
             sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
             log_closed: log::closed(engine, own.as_ref().map(|own| own.group)),
+            page: page::facts(engine, own.as_ref().map(|own| own.group)),
             own,
         }
     }

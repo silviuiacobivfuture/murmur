@@ -261,7 +261,7 @@ pub enum Event {
     LeadWait {
         chosen: EntryId,
     },
-    /// A paired phone. `None` removes it for good, whatever else arrives.
+    /// A phone that is signed in on the page. `None` removes it for good, whatever else arrives.
     Phone {
         phone: PhoneId,
         name: Option<Label>,

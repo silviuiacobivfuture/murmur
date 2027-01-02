@@ -26,7 +26,7 @@ async function loadShare(room) {
   shares.asked.set(room, Date.now());
   try {
     const { state: told } = await call('asks/share', { ask: 'show' }, 25000, room);
-    if (!told || state.phase === 'unpaired') return;
+    if (!told || state.phase === 'outside') return;
     shares.rooms.set(room, { ...told, at: Date.now() });
     shareScript.made?.settleShares();
     draw();

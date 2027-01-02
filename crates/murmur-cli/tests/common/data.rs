@@ -2,9 +2,9 @@
 
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Holder, Holding, Item,
-    MachineInfo, Message, PlaneId, ProjectInfo, Reply, Request, Roles, RoomSettings, Sender,
-    Status, Work, WorkRole,
+    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Item, MachineInfo,
+    Message, PageInfo, PageMachine, PlaneId, ProjectInfo, Reply, Request, Roles, RoomSettings,
+    Sender, Status, Work, WorkRole,
 };
 
 pub const NOW: u64 = 1_798_034_400_000;
@@ -141,24 +141,37 @@ pub fn status() -> Status {
     }
 }
 
-pub fn holder(name: &str) -> Holder {
-    Holder {
-        machine: label(name),
-        is_chosen: true,
-        state: Holding::Here,
-        standing_in: None,
+/// The page is served by this one of desk, which is this machine, and laptop.
+pub fn page(name: &str) -> PageInfo {
+    let machine = |name: &str, url: &str| PageMachine {
+        name: label(name),
+        is_this: name == "desk",
+        online: true,
+        url: Some(url.into()),
+        able: true,
+        never: false,
+    };
+    PageInfo {
+        on: true,
+        machine: Some(label(name)),
+        is_here: name == "desk",
+        since: Some(NOW - 3_600_000),
+        picked: None,
+        machines: vec![
+            machine("desk", "http://100.64.0.1:47801/"),
+            machine("laptop", "http://100.64.0.2:47801/"),
+        ],
+        new: Vec::new(),
     }
 }
 
-/// Both machines are there, and desk is the main one and the home.
+/// Both machines are there, and desk serves the page.
 pub fn with_roles() -> Status {
     let mut state = status();
     state.machines[1].online = true;
     state.web = Some("https://desk.example.ts.net:47801".into());
     state.roles = Roles {
-        main: Some(holder("desk")),
-        lead_on: Some(holder("desk")),
-        order: vec![label("desk"), label("laptop")],
+        page: Some(page("desk")),
         ..Roles::default()
     };
     state

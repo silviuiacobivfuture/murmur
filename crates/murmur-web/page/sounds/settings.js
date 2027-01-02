@@ -36,7 +36,6 @@ const VOLUMES = [[0, 'None'], [30, 'Low'], [60, 'Medium'], [100, 'High']];
 const WHY_THERE = {
   chosen: 'you chose it',
   used: 'you used it last',
-  main: 'it is your main machine, and you used none in the last 5 minutes',
   left: 'no better one can play now',
 };
 
@@ -46,7 +45,7 @@ function whatPlays({ settings, silence, plays }) {
   if (silence === 'quiet_hours') return ['MOON', 'plain', `It is quiet until ${atTime(settings.quiet.to)}.`];
   if (!plays) return ['WARNING', 'warn', 'None of your machines can play a sound now.'];
   const on = plays.page ? `the page on ${oneLine(plays.page, 40)}` : plays.machine;
-  return ['CHECK_CIRCLE', 'good', `The next sound plays on ${on}: ${WHY_THERE[plays.why]}.`];
+  return ['CHECK_CIRCLE', 'good', `The next sound plays on ${on}: ${WHY_THERE[plays.why] || WHY_THERE.left}.`];
 }
 
 const volumeWord = (volume) => (VOLUMES.find(([value]) => value === volume) || [0, `${volume} %`])[1];
@@ -91,7 +90,7 @@ function thisPage() {
 }
 
 function machineChoice({ chosen, machines: all }) {
-  const options = [[null, 'The one I used last', 'If you used none in the last 5 minutes, it is your main machine.'],
+  const options = [[null, 'The one I used last', 'However long ago that was. If it is off or has no volume, another one plays.'],
     ...all.map(({ name }) => [name, name, 'Always this one. If it is off or muted, another one plays.'])];
   const choose = (machine) => setSounds({ set: 'machine', machine }, machine ? `${machine} plays, if it is on` : 'The machine that you used last plays');
   const word = chosen || options[0][1];

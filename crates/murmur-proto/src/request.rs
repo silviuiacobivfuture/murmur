@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
     EntryId, Failure, FileLimits, FindAsk, FirstPin, Limits, LocalAsk, LogAsk, LoginAsk,
-    MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret,
-    Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk, TransferAsk,
-    TurnEnd, UpdateAsk, WorkAsk,
+    MachineAsk, MessageAsk, NetChange, PageAsk, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope,
+    Secret, Sender, ShareAsk, SoundAsk, SshAsk, StartAsk, SubagentAsk, TaskAsk, TitleAsk,
+    TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -269,8 +269,9 @@ pub enum Request {
     SetWeb {
         enabled: bool,
     },
-    /// Creates a single-use code that pairs one phone.
+    /// Of versions before 0.9. Nobody needs a code any more: the page asks for the password.
     PairPhone,
+    /// Signs a device out of the page.
     RevokePhone {
         phone: Label,
     },
@@ -298,12 +299,11 @@ pub enum Request {
         #[serde(default)]
         with: Option<Address>,
     },
-    /// Asks the Human to move a role, on the holder and on the receiver.
+    /// Of versions before 0.9, as the next three. `PageAsk` is in their place.
     AskRole {
         role: Role,
         to: Label,
     },
-    /// The Human's answer. Whether the page gives it says for which side it counts.
     AnswerRole {
         id: EntryId,
         allow: bool,
@@ -311,7 +311,6 @@ pub enum Request {
     CancelRole {
         id: EntryId,
     },
-    /// Who stands in for the main machine, first choice first.
     SetMainOrder {
         order: Vec<Label>,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Share(ShareAsk),
     Title(TitleAsk),
     Log(LogAsk),
+    Page(PageAsk),
 }

@@ -80,14 +80,6 @@ pub const ENTRIES: &[Explanation] = &[
         &["Choose that room. Enter its PIN. Then do it again."],
     ),
     entry(
-        "web.pair_there",
-        "Without a PIN, only the machine that serves the page makes codes for phones. Otherwise a program on any of your machines could let a phone in.",
-        &[
-            "Run `murmur web pair` on the machine that is named.",
-            "Or set a PIN with `murmur pin set`. Then every machine can make a code.",
-        ],
-    ),
-    entry(
         "web.first_pin",
         "In a room that you were invited to, the first PIN cannot be set on the page. A lost phone could otherwise bring machines into the room in your name.",
         &["On the machine, run `murmur pin set`. With several rooms, add --room and the name."],

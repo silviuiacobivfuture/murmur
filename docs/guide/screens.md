@@ -221,7 +221,7 @@ Ctrl+K opens the search. On a phone, press the magnifying glass. Type a part of 
 Enter. It finds:
 
 - views, agents, @groups, rooms and machines
-- actions, for example "New room", "Join a room", "Pair a phone", "Look for new versions" or
+- actions, for example "New room", "Join a room", "Open the page on a phone", "Look for new versions" or
   "Use the light theme".
 
 If the word is not a name, choose "Look for" at the end of the list. See the next part.
@@ -443,52 +443,55 @@ The phone must be on your tailnet:
 
 1. Install the Tailscale app on the phone.
 2. Sign in with the same user, and switch it on.
-3. On the machine that serves the page, run the command below. If you have a PIN, you can run it on
-   any machine.
-4. Scan the code with the camera and confirm.
-5. Add the page to your home screen, to open it like an app.
+3. Run the command below on any machine. It shows the address as a picture.
+4. Scan the picture with the camera.
+5. Type the password of murmur on the phone, and give the phone a name.
+6. Add the page to your home screen, to open it like an app.
 
 ```
-murmur web pair
+murmur web phone
 ```
 
-murmur waits, and tells you when the phone arrives or what stops it. The code works once, for five
-minutes.
+The address is not a secret. Each device must sign in with the password.
 
 Before you scan, murmur tells you if the phone can come. It reads from the tailnet which of your
 phones are connected. If yours is not, it says "is not connected to your tailnet": open the
 Tailscale app on the phone and switch it on. The line changes by itself when the phone is there.
-The window and the page show the same above the code, and in the settings below "Web page".
+The window and the page show the same above the picture, and in the settings below "Web page".
 If the page stays blank on the phone, see `murmur docs trouble`.
 
 ### When the machine of the page is off
 
-One of your machines, the main one, serves the page for all of your rooms. If it is off for two
-minutes, another machine takes over. The phone finds that machine, and does not need a new code. This
-also works when you open the page while its machine is off, if the browser still has the page.
+One of your machines serves the page for all of your rooms. If it is off, another machine serves the
+page after approximately 10 seconds. An open page goes there by itself. It takes your place and the
+text that you typed along.
 
-If the browser shows only its own error, open the address of another machine. The settings show the
-addresses under "If this machine is off". Put one of them on your home screen beside the first.
-`murmur docs main` tells you more.
+If the browser shows only its own error, open the address of another machine. The settings show them
+below "Addresses of the page". Put one of them on your home screen beside the first.
+`murmur docs web` tells you more.
 
 ### See your phones, or remove one
 
 ```
 murmur web status
 murmur web devices
-murmur web revoke my-phone
+murmur web end my-phone
 murmur web disable
 murmur web enable
 ```
 
 - `status` shows if the page is on, and why a phone cannot open it. `murmur web` alone shows the same.
-- `devices` shows the phones and browsers that you paired.
-- `revoke` removes one of them.
+- `devices` shows the phones and browsers that are signed in.
+- `end` signs one of them out. `murmur web end --all` signs out all.
 - `disable` turns the page off on all of your machines. `enable` turns it on again.
 
-**If you lose a phone, remove it immediately with `revoke`.** A paired phone can write to your agents
-and approve messages. The settings show through which machine a phone was let in. If you remove that
-machine, you must pair the phone again. If the page does not open, see `murmur docs trouble`.
+**If you lose a phone, sign it out immediately with `end`.** A phone that is signed in can write to
+your agents and approve messages. The settings show on which machine a device signed in, and when you
+used it last. If you remove that machine, the device must sign in again. If the page does not open, see
+`murmur docs trouble`.
+
+When a device signs in, murmur tells you on all of your machines. The type of this notification is
+"A device signed in on the page". See `murmur docs web`.
 
 ## Settings
 

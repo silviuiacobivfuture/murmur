@@ -24,32 +24,6 @@ pub const ENTRIES: &[Explanation] = &[
         &["Answer it in the terminal where that Claude runs."],
     ),
     entry(
-        "main.away",
-        "The main machine cannot be reached, and no other one stands in yet.",
-        &[
-            "Wait two minutes. Another machine then takes over by itself.",
-            "If none does, run `murmur status` on another machine to see why.",
-        ],
-    ),
-    entry(
-        "main.elsewhere",
-        "The page belongs to the main machine, and this is another one.",
-        &[
-            "Open the page at the address that `murmur status` shows.",
-            "If you want the page here, run `murmur main <this machine>` and accept it.",
-        ],
-    ),
-    entry(
-        "main.not_in_room",
-        "The main machine serves the page, but it is not part of this room.",
-        &["Run `murmur join` on the main machine."],
-    ),
-    entry(
-        "main.standing_in",
-        "The main machine was away for two minutes, so another one serves the page.",
-        &["There is nothing to do. When the main machine is back, it asks for the role."],
-    ),
-    entry(
         "lead.no_tasks",
         "The lead plans the work and holds no task, so that another agent can lead at any moment.",
         &[
@@ -73,102 +47,78 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "phone.removed",
-        "Somebody removed this phone, on this or another of your machines. That cannot be undone.",
-        &["Run `murmur web pair` on a machine. Then scan the new code."],
-    ),
-    entry(
-        "role.denied",
-        "Somebody refused a request to move a role. Nothing changed.",
-        &["If that was a mistake, ask again."],
-    ),
-    entry(
-        "role.expired",
-        "A request to move a role ended, because nobody accepted it within 10 minutes.",
-        &["Ask again. Then accept it on both machines, or once on the page or phone."],
-    ),
-    entry(
-        "role.failed",
-        "You accepted, but the new machine did not take the role within a minute. The old one keeps it.",
-        &[
-            "Try again.",
-            "Run `murmur status` on the new machine to see what is wrong there.",
-        ],
-    ),
-    entry(
-        "role.held",
-        "The machine you chose has the role already.",
-        &["Choose another machine, or leave it as it is."],
-    ),
-    entry(
-        "role.holder_away",
-        "The machine that has the role cannot be reached, so it cannot give the role up.",
+        "page.away",
+        "The machine that you chose for the page is off, asleep, or not on the network.",
         &[
             "Switch it on. Then check with `murmur status` that it is connected.",
-            "If it never comes back, wait until another machine stands in. Then move the role to that machine. Accept it on its page.",
+            "Or choose another machine.",
         ],
     ),
     entry(
-        "role.not_here",
-        "You accept a request to move a role on the two machines that it is about.",
-        &["Run `murmur requests` on each of them. Or accept it once on the page or phone."],
+        "page.elsewhere",
+        "One of your machines serves the page, and the others lead there. This one does not serve it now.",
+        &[
+            "Load the page again. It opens on the right machine. `murmur web` shows which one that is.",
+        ],
     ),
     entry(
-        "role.not_yours",
-        "A role can only move between machines of the same Human.",
-        &["Choose one of your own machines. `murmur status` lists them."],
+        "page.last_one",
+        "One of your machines must be able to serve the page. This was the last one that may.",
+        &[
+            "Let another machine serve it first: `murmur web never <machine> --off`.",
+            "Or turn the page off with `murmur web disable`.",
+        ],
+    ),
+    entry(
+        "page.no_password",
+        "The page asks for the password of murmur, and there is none yet on this machine.",
+        &["Run `murmur password` on the computer. Then sign in on the page."],
+    ),
+    entry(
+        "page.pause",
+        "There were several wrong passwords from this device. Each one makes the pause longer, on all of your machines together.",
+        &[
+            "Wait for the time shown. Then type the password again.",
+            "If you forgot the password, run `murmur password` on one of your machines.",
+        ],
+    ),
+    entry(
+        "page.unable",
+        "The machine that you chose cannot start the page, for example because another program uses its port.",
+        &[
+            "Run `murmur fix` on that machine.",
+            "Or choose another machine.",
+        ],
+    ),
+    entry(
+        "phone.removed",
+        "Somebody removed this phone, on this or another of your machines. That cannot be undone.",
+        &["Open the page on it again. Then type the password of murmur."],
+    ),
+    entry(
+        "request.ended",
+        "Somebody answered this request already, or it ended by itself.",
+        &["Run `murmur requests` to see what is still open."],
+    ),
+    entry(
+        "role.gone",
+        "Before murmur 0.9, one machine had the page, and you moved it with a request. Now each of your machines answers for the page, and one of them serves it. An open request from before is closed. Nothing else changed.",
+        &[
+            "Run `murmur web` to see which machine serves the page.",
+            "Run `murmur web move <machine>` to choose another one. It needs no second yes.",
+        ],
     ),
     entry(
         "role.outdated",
-        "The other machine has a version of murmur without roles.",
+        "The other machine has a version of murmur that is too old for this.",
         &["Run `murmur update --everywhere`. Then try again."],
     ),
     entry(
-        "role.page_only",
-        "The machine that has the role is away, so nobody can confirm that you want to move it. A program could answer in a terminal or window, so only an answer on the page counts.",
-        &[
-            "Open the page of the machine that stands in, on your phone or with `murmur ui --page` there. Accept it there.",
-            "Or wait until the other machine is back. Then ask again.",
-        ],
-    ),
-    entry(
         "role.receiver_away",
-        "The machine that should get the role cannot be reached.",
+        "The machine that should start the lead cannot be reached.",
         &[
             "Switch it on. Then check with `murmur status` that it is connected.",
             "Choose another machine.",
-        ],
-    ),
-    entry(
-        "role.taken",
-        "Another of your machines gave away a role that this one has, and you did not accept that here. This machine took it back.",
-        &[
-            "If you did this while the two were not connected, ask for the role again.",
-            "If you did not, somebody else may control that machine. Remove it with `murmur machines remove <machine>`.",
-        ],
-    ),
-    entry(
-        "role.unable",
-        "The machine that should become the main one cannot serve the page.",
-        &[
-            "Run `murmur status` on that machine to see why its page does not start.",
-            "Choose another machine.",
-        ],
-    ),
-    entry(
-        "role.unknown",
-        "The request to move a role that you answered has ended already.",
-        &[
-            "Look at `murmur status` to see who has the role now.",
-            "If it still has to move, ask again.",
-        ],
-    ),
-    entry(
-        "role.waiting",
-        "A request to move this role is still open, and there can be only one.",
-        &[
-            "Look at it with `murmur requests`. Then accept or refuse it.",
-            "It ends by itself after 10 minutes.",
         ],
     ),
     entry(

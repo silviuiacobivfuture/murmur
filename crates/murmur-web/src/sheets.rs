@@ -1,5 +1,5 @@
 //! What few people open, and nobody at the start: the settings of the web page with
-//! the pairing code and whether a phone can come, and the sheets for an invitation.
+//! its address and whether a phone can come, and the sheets for an invitation.
 //! Compiled into the binary. The page loads them once one of them is opened.
 
 use std::sync::LazyLock;
@@ -11,7 +11,7 @@ use crate::short::without_comments;
 const SCRIPT: &str = concat!(
     include_str!("../page/sheets/reach.js"),
     include_str!("../page/sheets/mobile.js"),
-    include_str!("../page/sheets/pair.js"),
+    include_str!("../page/sheets/address.js"),
     include_str!("../page/sheets/invite.js"),
     include_str!("../page/sheets/accept.js"),
     include_str!("../page/sheets/start.js"),

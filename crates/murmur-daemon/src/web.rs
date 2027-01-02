@@ -1,5 +1,5 @@
-//! The web page of this machine, or the signpost in its place, and its paired
-//! phones. `main_role` decides which of them is shown.
+//! The web page of this machine, or the signpost in its place, and the devices that are
+//! signed in. `page` decides which of them is shown.
 
 mod room;
 
@@ -9,22 +9,21 @@ use std::{
 };
 
 use murmur_core::Label;
-use murmur_proto::{Activity, PhoneId, Reply, Secret, Visit};
+use murmur_proto::{Activity, PhoneId, Secret, Visit};
 use murmur_web::{Config, Https, Phone, PhoneStore, Phones, Server, Signpost, WebError};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::Mutex;
 
 use crate::{
     DaemonError, Network,
     fleet::Fleet,
     guard::stored_pin,
-    house::House,
     hub::{Active, Hub, lock},
-    main_role, phones,
+    phones,
     profile::{DOWNLOADS, PHONES, Profile, random},
     reach,
 };
 
-pub(crate) use self::room::{Kept, claim, home, note, room};
+pub(crate) use self::room::{Kept, claim, home, room};
 
 pub(crate) const PORT: u16 = 47_801;
 
@@ -42,8 +41,8 @@ pub(crate) struct Web {
     address: std::sync::Mutex<Option<String>>,
     /// Tests leave the port open. A signpost must be where the page was.
     port: std::sync::Mutex<u16>,
-    /// Marks requests from the page. Pairing a phone needed the PIN, so its
-    /// requests do not. Never stored, and the page cannot be made to reveal it.
+    /// Marks requests from the page. Its devices signed in with the password of murmur, so
+    /// their requests need no PIN. Never stored, and the page cannot be made to reveal it.
     pass: Secret,
 }
 
@@ -61,12 +60,8 @@ pub(crate) enum Show {
 }
 
 impl Web {
-    pub(crate) fn open(
-        profile: &Profile,
-        activity: broadcast::Sender<Activity>,
-        fleet: Arc<Fleet>,
-    ) -> Result<Self, DaemonError> {
-        let store = Stored(profile.clone(), activity, fleet);
+    pub(crate) fn open(profile: &Profile, fleet: Arc<Fleet>) -> Result<Self, DaemonError> {
+        let store = Stored(profile.clone(), fleet);
         let pass = random::<32>()?.map(|byte| format!("{byte:02x}")).concat();
         Ok(Self {
             phones: Phones::open(Box::new(store))?,
@@ -109,8 +104,7 @@ impl Web {
         phones.any(|known| known.id == Some(phone))
     }
 
-    /// Takes over the phones of another room, unless this one has a PIN:
-    /// they did not show it.
+    /// Takes over the devices of another room or group. Their cookies go on.
     pub(crate) fn adopt(&self, other: &Self) -> Result<(), DaemonError> {
         let phones = other.phones.list();
         if phones.is_empty() {
@@ -124,7 +118,16 @@ impl Web {
     }
 }
 
-struct Stored(Profile, broadcast::Sender<Activity>, Arc<Fleet>);
+struct Stored(Profile, Arc<Fleet>);
+
+impl Stored {
+    /// On the screens of all rooms, since the page belongs to none of them.
+    fn tell(&self) {
+        if let Some(house) = self.1.house() {
+            house.tell_all(&Activity::StatusChanged);
+        }
+    }
+}
 
 impl PhoneStore for Stored {
     fn load(&self) -> Result<Vec<Phone>, String> {
@@ -134,14 +137,14 @@ impl PhoneStore for Stored {
 
     fn save(&self, phones: &[Phone]) -> Result<(), String> {
         let saved = self.0.save(PHONES, &phones);
-        let _ = self.1.send(Activity::StatusChanged);
+        self.tell();
         // `phones::run` tells the other machines.
-        self.2.changes.send_modify(|count| *count += 1);
+        self.1.changes.send_modify(|count| *count += 1);
         saved.map_err(|error| error.to_string())
     }
 
     fn visited(&self) {
-        let _ = self.1.send(Activity::StatusChanged);
+        self.tell();
     }
 }
 
@@ -233,27 +236,4 @@ pub(crate) async fn try_out(hub: &Hub) -> Result<Option<String>, DaemonError> {
 
 pub(crate) fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
     hub.with(|active: &mut Active| Ok::<_, DaemonError>(stored_pin(&active.engine)?.1.is_some()))
-}
-
-pub(crate) async fn pair(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
-    let made = make_code(house, hub).await?;
-    if let Reply::PairCode { expires, .. } = &made {
-        // The screens here show whether the phone can come.
-        reach::watch(&room(house).hub, *expires);
-    }
-    Ok(made)
-}
-
-async fn make_code(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
-    let home = home(house, hub)?;
-    let server = home.web.server.lock().await;
-    let Some(server) = server.as_ref().filter(|running| running.is_page) else {
-        let made = phones::pair_there(house, &home)?;
-        return made.ok_or_else(|| main_role::page_elsewhere(house));
-    };
-    let code = server.server.pair_phone()?;
-    Ok(Reply::PairCode {
-        url: code.url,
-        expires: code.expires,
-    })
 }

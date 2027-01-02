@@ -21,7 +21,7 @@ async function saveFile(file) {
   draw();
   try {
     const response = await fetch(link.href, { cache: 'no-store' }).catch(() => { throw OFFLINE; });
-    if (response.status === 401) unpair();
+    if (response.status === 401) signOut();
     if (!response.ok) throw await response.json().catch(() => OFFLINE);
     const blob = await response.blob().catch(() => { throw OFFLINE; });
     link.href = URL.createObjectURL(blob);

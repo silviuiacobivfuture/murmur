@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use murmur_core::Policy;
 use murmur_proto::{
-    At, Delivery, EntryId, Event, Item, Reply, Request, Role, Scope, Sender, Status, Versions,
-    Waiting, WorkAsk,
+    At, Delivery, EntryId, Event, Item, Reply, Request, Scope, Sender, Status, Versions, Waiting,
+    WorkAsk,
 };
 
 use crate::common::{Addresses, Machine, all_online, items, pair};
@@ -221,10 +221,6 @@ async fn what_cannot_wait_is_refused_at_once() {
     let refused = [
         Request::Paste { resume: false },
         Request::RestartAgent { agent: agent() },
-        Request::AskRole {
-            role: Role::Lead,
-            to: "beta".parse().unwrap(),
-        },
         Request::Work(WorkAsk {
             agent: agent(),
             subagent: None,

@@ -44,7 +44,7 @@ function reachLines(status) {
   const { reach } = status;
   if (!reach) return [];
   const machine = pageMachine(status);
-  const lines = reach.page ? [pageLine(reach.page, machine ? machine.name : 'the main machine')] : [];
+  const lines = reach.page ? [pageLine(reach.page, machine ? machine.name : 'the machine that serves it')] : [];
   if (!reach.phones) return [...lines, { tone: 'plain', text: CANNOT_TELL, fix: CANNOT_TELL_FIX }];
   if (!reach.phones.length) lines.push({ tone: 'warn', text: NO_PHONE, fix: NO_PHONE_FIX });
   return [...lines, ...reach.phones.map(phoneLine)];

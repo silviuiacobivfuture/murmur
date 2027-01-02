@@ -1,14 +1,10 @@
-//! Roles, dialogs, the inbox, and what agents did. As everywhere, each request
+//! Starting a lead, dialogs, the inbox, and what agents did. As everywhere, each request
 //! has its own type, so the page can never pass on anything else.
-//!
-//! What the Human accepts here counts for both sides of a role. The daemon
-//! believes that only of a connection that showed the page's pass, so those
-//! that gave a PIN show it as well.
 
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_proto::{BlockAsk, DialogReply, EntryId, MachineAsk, Reply, Request, Role, WorkAsk};
+use murmur_proto::{BlockAsk, DialogReply, EntryId, MachineAsk, Reply, Request, WorkAsk};
 use serde::Deserialize;
 
 use crate::{
@@ -31,32 +27,6 @@ pub(crate) struct AddClaude {
     folder: std::path::PathBuf,
     /// Out of the room that it is in.
     switch: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct AskRole {
-    role: Role,
-    to: Label,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AnswerRole {
-    id: EntryId,
-    allow: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct CancelRole {
-    id: EntryId,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct SetOrder {
-    order: Vec<Label>,
 }
 
 #[derive(Deserialize)]
@@ -88,24 +58,6 @@ struct AnswerDialog {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MarkRead {
     answers: Vec<EntryId>,
-}
-
-impl From<AskRole> for Request {
-    fn from(AskRole { role, to }: AskRole) -> Self {
-        Self::AskRole { role, to }
-    }
-}
-
-impl From<CancelRole> for Request {
-    fn from(CancelRole { id }: CancelRole) -> Self {
-        Self::CancelRole { id }
-    }
-}
-
-impl From<SetOrder> for Request {
-    fn from(SetOrder { order }: SetOrder) -> Self {
-        Self::SetMainOrder { order }
-    }
 }
 
 impl From<AddClaude> for Request {
@@ -144,28 +96,8 @@ impl From<MarkRead> for Request {
     }
 }
 
-/// Needs the PIN to accept, if there is one, but not to refuse.
-pub(crate) async fn answer_role(
-    owners: &Owners,
-    daemon: &Daemon,
-    body: &[u8],
-) -> Result<Response, WebError> {
-    let AnswerRole { id, allow } = parse(body)?;
-    let request = Request::AnswerRole { id, allow };
-    let reply = match &daemon.open {
-        Some(_) => owners.ask(daemon, &request).await?,
-        // The page's pass would stand for the PIN.
-        None if allow && daemon.status().await?.pin_set => return Err(WebError::Locked),
-        None => daemon.ask(&request).await?,
-    };
-    match reply {
-        Reply::Done => Ok(done()),
-        _ => Err(unexpected()),
-    }
-}
-
 /// Allowing a tool runs something, so it needs the PIN, if there is one. Answers
-/// to questions are like messages, which a paired phone writes without it.
+/// to questions are like messages, which a signed-in phone writes without it.
 pub(crate) async fn answer_dialog(
     owners: &Owners,
     daemon: &Daemon,

@@ -1,8 +1,8 @@
 //! Sounds for what the Human should know, on exactly one of their machines.
 //!
-//! The rule: it plays where the Human used a machine or a page of murmur last. If they
-//! used none in the last 5 minutes, it is the main machine. One that is off, muted or
-//! without sound is passed over. The Human can also choose a machine.
+//! The rule: it plays where the Human used a machine or a page of murmur last, however
+//! long ago that was. One that is off, muted or without sound is passed over. The Human
+//! can also choose a machine.
 //!
 //! `calls` says what wants a sound, `places` where one can play here, `floor` who may
 //! play, and `group` is the way to the other machines and to the settings, which are the

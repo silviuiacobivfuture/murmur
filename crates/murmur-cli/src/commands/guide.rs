@@ -60,7 +60,7 @@ pub fn next(status: &Status) -> Option<&'static str> {
 fn command(step: Step) -> &'static str {
     match step {
         Step::Keys => "murmur hotkeys install",
-        Step::Phone => "murmur web pair",
+        Step::Phone => "murmur web phone",
         Step::Pin => "murmur pin set",
         Step::Tasks => "murmur plane connect",
         Step::Colleague => "murmur invite <name>",

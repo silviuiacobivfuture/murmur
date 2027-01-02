@@ -37,7 +37,7 @@ let lastPlaces = '';
 function notePlaces() {
   if (!state.status) return;
   const cards = visiblePanes().map((pane) => [pane.id, askedIn(pane).map(keyOf)]);
-  const places = JSON.stringify([here.id, tabNow().root, tabNow().zoom, isPhone(), cards, takeovers().length, strays().length]);
+  const places = JSON.stringify([here.id, tabNow().root, tabNow().zoom, isPhone(), cards, newDevices().length, strays().length]);
   if (places !== lastPlaces) {
     cardsMoved = Date.now();
     setTimeout(draw, SETTLE + 20);

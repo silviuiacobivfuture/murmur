@@ -24,7 +24,6 @@ use super::address_of;
 use crate::{
     DaemonError, Network,
     hub::{Hub, lock},
-    main_role::may_serve,
     plane::may_share,
 };
 
@@ -149,7 +148,7 @@ fn others(hub: &Hub) -> Result<BTreeMap<MachineId, Asked>, DaemonError> {
             .into_iter()
             .filter(|(id, _)| may_share(hub, engine, *id));
         let asks = |(id, from): (MachineId, IpAddr)| {
-            let facts = hub.fleet.of(id)?.roles.filter(may_serve)?;
+            let facts = hub.fleet.of(id)?.roles.filter(|facts| facts.able)?;
             let key = facts.trust?.asks?;
             let says = address_of(facts.page_url.as_deref()?)?.ip();
             let from = from.to_canonical();

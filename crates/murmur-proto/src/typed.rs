@@ -6,7 +6,9 @@
 
 use murmur_core::{Label, show_command};
 
-use crate::{ArrangeAsk, Change, NamedChange, Needs, Request, RouteAsk, Sender, SubagentAsk};
+use crate::{
+    ArrangeAsk, Change, NamedChange, Needs, PageAsk, Request, RouteAsk, Sender, SubagentAsk,
+};
 
 /// A yes counts for this long after it was typed.
 pub const TYPED_MILLIS: u64 = 60 * 60 * 1000;
@@ -24,8 +26,21 @@ fn quoted(text: &str) -> String {
     )
 }
 
-fn listed(machines: &[Label]) -> String {
-    machines.iter().map(|name| format!(" {name}")).collect()
+impl PageAsk {
+    fn command(&self) -> Option<String> {
+        Some(match self {
+            Self::Move { to: Some(machine) } => format!("web move {machine}"),
+            Self::Move { to: None } => "web move --auto".into(),
+            Self::Never { machine, never } => {
+                format!("web never {machine}{}", if *never { "" } else { " --off" })
+            }
+            Self::EndAll { keep: None } => "web end --all".into(),
+            // Only a notice on a screen leads to the first.
+            Self::Known { .. } | Self::EndAll { keep: Some(_) } | Self::SignIn { .. } => {
+                return None;
+            }
+        })
+    }
 }
 
 impl Request {
@@ -91,8 +106,8 @@ impl Request {
             Self::SetWeb { enabled } => {
                 format!("web {}", if *enabled { "enable" } else { "disable" })
             }
-            Self::RevokePhone { phone } => format!("web revoke {phone}"),
-            Self::SetMainOrder { order } => format!("main order{}", listed(order)),
+            Self::RevokePhone { phone } => format!("web end {phone}"),
+            Self::Page(ask) => return ask.command(),
             Self::WaitForLead => "lead --wait".into(),
             Self::Update { machines } if machines.is_empty() => "update --everywhere".into(),
             Self::Update { machines } => {

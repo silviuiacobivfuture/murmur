@@ -61,8 +61,8 @@ function failedText(action) {
     case 'resume': return 'The paste did not continue';
     case 'forget': return 'The interrupted paste is still kept';
     case 'page': return `The web page was not turned ${action.on ? 'on' : 'off'}`;
-    case 'pair': return 'No pairing code was created';
-    case 'revoke': return `${action.phone} was not removed`;
+    case 'web': return action.failed;
+    case 'revoke': return `${action.phone} is still signed in`;
     case 'remove': return `${action.machine} was not removed`;
     case 'net': return action.net.change === 'use' ? `${thisMachine()} did not switch to ${action.net.net}` : 'The trusted nets are unchanged';
     case 'space':
@@ -101,7 +101,8 @@ function doneText(action, reply) {
     case 'resume': return 'The paste continues';
     case 'forget': return 'Gave up the interrupted paste';
     case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
-    case 'revoke': return `Removed the device ${action.phone}`;
+    case 'web': return action.done;
+    case 'revoke': return `${action.phone} is signed out`;
     case 'remove': return `Removed ${action.machine} from the room`;
     case 'net': return netDone(action.net);
     case 'space':

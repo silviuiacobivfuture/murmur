@@ -1,5 +1,5 @@
 // Uses murmur's page in Safari on the iPhone simulator of a Mac, as a Human would:
-// opens the pairing link, pairs and visits every view. Takes a picture of each step.
+// opens the address, signs in and visits every view. Takes a picture of each step.
 // Needs Xcode and `safaridriver --enable`.
 //
 //   node scripts/test-iphone.mjs PROGRAM FOLDER
@@ -78,11 +78,11 @@ async function message(server, lines) {
   if (!asked.includes(text)) faults.push('the message did not reach the daemon');
 }
 
-// The pairing sheet says whether the phone of the Human is in the tailnet, and the
+// The sheet with the address says whether the phone of the Human is in the tailnet, and the
 // line follows the phone without a reload.
 async function phones(server) {
   server.stdin.write('phone-away\n');
-  await run('withScript(sheets, ({ pairPhone }) => pairPhone())');
+  await run('withScript(sheets, ({ openOnPhone }) => openOnPhone())');
   await until('the sheet says that the phone is away',
     'return /pocket is not connected to your tailnet/.test(document.body.innerText) && /VPN On Demand/.test(document.body.innerText)');
   await look('phone-away');
@@ -137,7 +137,8 @@ const server = spawn(program, ['0'], { stdio: ['pipe', 'pipe', 'inherit'] });
 const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
 try {
   const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
-  const link = (await lines.next()).value;
+  // The address and the password.
+  const [, link, password] = /^(\S+) (.+)$/.exec((await lines.next()).value);
   await wait(2000);
   const wanted = {
     browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone',
@@ -159,8 +160,11 @@ try {
   await call('POST', `/session/${session}/url`, { url: link });
   await until('the page opens', 'return document.body.innerText.trim().length > 20');
   await look('open');
-  await run(`const pair = [...document.querySelectorAll('button')].find((one) => /pair|continue/i.test(one.innerText));
-    if (pair) pair.click();`);
+  await until('the sign-in is there', "return Boolean(document.getElementById('murmur-password'))");
+  await run(`const field = document.getElementById('murmur-password');
+    field.value = ${JSON.stringify(password)};
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    [...document.querySelectorAll('button')].find((one) => one.innerText.trim() === 'Sign in').click();`);
   await until('the views come', "return document.querySelectorAll('.views button, nav button').length > 3");
   await look('first');
   const views = await run("return document.querySelectorAll('.views button, nav button').length");

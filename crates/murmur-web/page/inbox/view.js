@@ -10,7 +10,7 @@ const FIRST_ANSWERS = 3;
 const MORE = 10;
 
 function inboxView() {
-  const open = inSections(inboxEntries());
+  const open = inSections(blocking());
   const answers = newAnswers();
   const waits = open.length + (sharedPart('sharedCount') || 0);
   const about = [waits && `${atLeast(waits)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
@@ -103,7 +103,7 @@ function nothingWaits() {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...passwordProblems(), ...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')], ...endedLines()].filter(Boolean);
+  const lines = [...deviceLines(), ...passwordProblems(), ...stoppedLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -131,16 +131,8 @@ function passwordProblems() {
 const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))
   .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who)]);
 
-const ROLE_ENDS = {
-  failed: 'You accepted it, but that machine did not take over. Ask again.',
-  expired: 'Nobody answered the request in time. Ask again if you want it.',
-  withdrawn: 'The request was withdrawn, or a machine went away.',
-  overtaken: 'It was moved in another way.',
-};
-
-// Requests to move a role that ended, until they were seen.
-const endedLines = () => ((state.status.roles || {}).ended || []).filter(({ id, how }) => ROLE_ENDS[how] && !isEndSeen(idOf(id))).map(({ id, role, to, how }) =>
-  ['ARROWS_LEFT_RIGHT', role === 'main' ? `${to} is not the main machine` : `New leads do not start on ${to}`, ROLE_ENDS[how], () => seeEnd(idOf(id)), 'Mark as read']);
+// Devices that signed in on the page, until the Human says something about them.
+const deviceLines = () => newDevices().map((one) => ['DEVICE_MOBILE', deviceTitle(one), `${when(one.at)}, from ${oneLine(one.from, 60)}. If that was not you, end it.`, () => openDevice(one)]);
 
 // Somebody else asks for an agent on a machine of this Human. The answer is in Agents.
 const wishLines = () => machines().flatMap((machine) => startsOf(machine).now.filter(({ step }) => step === 'wished').map(({ wish }) =>

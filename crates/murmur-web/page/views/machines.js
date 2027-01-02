@@ -33,12 +33,11 @@ function troubleOf(machine) {
 const troubleWords = ({ kind, about }) => (
   { disk_full: 'Disk almost full', too_hot: about ? `${oneLine(about, 30)} too hot` : 'Too hot', memory_short: 'Little memory left' }[kind] || 'Needs a look');
 
-// What needs a look comes first, then the main machine, and the others by name. The order
+// What needs a look comes first, then the machine of this page, and the others by name. The order
 // stays while the list is open: a row that moves under a finger opens the wrong machine.
 function inOrder(list) {
   if (gauges.order && list.every((machine) => gauges.order.includes(hex(machine.id)))) return [...list].sort((a, b) => gauges.order.indexOf(hex(a.id)) - gauges.order.indexOf(hex(b.id)));
-  const { main } = rolesNow();
-  const rank = (machine) => (troubleOf(machine) ? 0 : main && main.machine === machine.name ? 1 : machine.online ? 2 : 3);
+  const rank = (machine) => (troubleOf(machine) ? 0 : machine.is_this ? 1 : machine.online ? 2 : 3);
   const sorted = [...list].sort((a, b) => rank(a) - rank(b) || (a.name < b.name ? -1 : 1));
   gauges.order = sorted.map((machine) => hex(machine.id));
   return sorted;
@@ -49,9 +48,8 @@ const LISTED_METRICS = ['cpu', 'memory', 'full'];
 function machineRow(machine) {
   const known = gaugesOf(hex(machine.id));
   const trouble = troubleOf(machine);
-  const isMain = rolesNow().main && rolesNow().main.machine === machine.name;
   const { name, agents } = machine;
-  const about = [machine.online ? 'Online' : 'Offline', isMain && 'main machine', machine.is_this && 'serves this page', agents.length ? plural(agents.length, 'agent', 'agents') : 'no agents'].filter(Boolean).join(' · ');
+  const about = [machine.online ? 'Online' : 'Offline', machine.is_this && 'serves this page', agents.length ? plural(agents.length, 'agent', 'agents') : 'no agents'].filter(Boolean).join(' · ');
   const isShown = isMine(machine) && machine.online && !isLocked() && state.status.pin_set;
   const isComing = isShown && !known.live && !known.failure;
   const values = isShown && (known.live || isComing) ? METRICS.filter(({ id }) => LISTED_METRICS.includes(id)).map((metric) => [{ cpu: 'CPU', memory: 'Memory', full: 'Disk' }[metric.id], isComing ? { text: '–' } : metric.now(known)]) : [];

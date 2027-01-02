@@ -65,7 +65,7 @@ function drawScreen({ screen, ended }) {
 
 // Called after every drawing: gives the lines their place and their size.
 function tendTerminal() {
-  if (state.phase === 'unpaired') {
+  if (state.phase === 'outside') {
     for (const shell of [...terminals.values()]) closeTerminal(shell);
     return;
   }

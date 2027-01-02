@@ -26,7 +26,7 @@ const asked = [];
 const sound = { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 };
 const ROOM = 'a'.repeat(32);
 const status = {
-  version: '0.8.0', room: 'home', pin_set: false, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], role_requests: [], changes: [], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', tasks: [],
+  version: '0.8.0', room: 'home', pin_set: false, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], changes: [], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', tasks: [],
   machines: [{ id: [1], name: 'desk', is_this: true, online: true, facts: null, round_trip_micros: null, queued: 0, agents: [] }],
   rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 1, online: 1, waiting: 0, agents: [], pin_set: false }],
   login: { has_password: true, machines: [{ name: 'desk', is_this: true, online: true }] },

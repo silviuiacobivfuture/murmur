@@ -124,7 +124,7 @@ impl Views {
         };
         let found = tokio::select! {
             found = look => found?,
-            _ = revoked.changed() => return Err(WebError::NotPaired),
+            _ = revoked.changed() => return Err(WebError::SignedOut),
         };
         match found {
             Found::View(view) => respond::json(&view),

@@ -316,3 +316,10 @@
 {"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"judge","proposal":"1a2b3c4d","verdict":"refused","note":"n"},"sure":false}
 {"request":"room","ask":"lead_notes","from":{"agent":"api"},"text":"x"}
 {"request":"room","ask":"lead_notes","from":"user","text":null}
+{"request":"page","ask":"sign_in","password":"p","name":"pixel","from":"100.64.0.9"}
+{"request":"page","ask":"move","to":"desk"}
+{"request":"page","ask":"move","to":null}
+{"request":"page","ask":"never","machine":"desk","never":true}
+{"request":"page","ask":"known","device":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7]}
+{"request":"page","ask":"end_all"}
+{"request":"page","ask":"end_all","keep":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7]}

@@ -1,51 +1,34 @@
 //! `murmur requests`: everything that needs the Human's yes, apart from messages and
-//! questions. That is a role that moves, a change that somebody asks for, and a
-//! task.
+//! questions. That is a change that somebody asks for, and a task.
 //! Asking is not accepting, since agents can ask as well.
-
-mod role;
 
 use murmur_core::Label;
 use murmur_proto::{
-    ChangeInfo, ContextProposal, Reply, Request, RoleRequest, Status, TaskInfo, TaskWish, Waiting,
+    ChangeInfo, ContextProposal, Reply, Request, Status, TaskInfo, TaskWish, Waiting,
 };
-pub use role::*;
 
 use super::{Outcome, changes, contexts, finish, tasks, versions};
 use crate::{
     CliError, Env,
     args::Requests,
-    daemon::{Daemon, this_machine},
+    daemon::Daemon,
     error::exit,
     ids::{matches, short},
     look::Look,
-    text::indent,
 };
 
 const LIST: &str = "murmur requests";
 
 /// What waits, and the room it belongs to if that is not the one shown.
-pub struct Open<T = RoleRequest> {
+struct Open {
     /// Its ID and name.
     room: Option<(String, Label)>,
-    pub request: T,
-}
-
-impl<T> Open<T> {
-    pub fn is_here(&self) -> bool {
-        self.room.is_none()
-    }
-
-    /// This machine's name in that room, as far as it is known.
-    pub fn own<'a>(&self, status: &'a Status) -> Option<&'a Label> {
-        this_machine(status).filter(|_| self.is_here())
-    }
+    request: Asked,
 }
 
 // There are never many of these.
 #[allow(clippy::large_enum_variant)]
 enum Asked {
-    Role(RoleRequest),
     Change(ChangeInfo),
     Task(TaskInfo, TaskWish),
     Context(ContextProposal),
@@ -54,7 +37,6 @@ enum Asked {
 impl Asked {
     fn is(&self, typed: &str) -> bool {
         match self {
-            Self::Role(request) => matches(typed, request.id),
             Self::Change(change) => matches(typed, change.id),
             Self::Context(one) => matches(typed, one.id),
             Self::Task(task, _) => task.key.eq_ignore_ascii_case(typed.trim()),
@@ -63,7 +45,6 @@ impl Asked {
 
     fn is_same(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Role(one), Self::Role(other)) => one.id == other.id,
             (Self::Change(one), Self::Change(other)) => one.id == other.id,
             (Self::Context(one), Self::Context(other)) => one.id == other.id,
             // Keys are only the same within a room.
@@ -73,20 +54,15 @@ impl Asked {
 }
 
 /// Those of the room shown, and of all others if none was named.
-async fn all(
-    daemon: &mut Daemon,
-    env: &mut Env,
-    status: &Status,
-) -> Result<Vec<Open<Asked>>, CliError> {
+async fn all(daemon: &mut Daemon, env: &mut Env, status: &Status) -> Result<Vec<Open>, CliError> {
     let changes = status.changes.iter().cloned().map(Asked::Change);
-    let roles = status.role_requests.iter().cloned().map(Asked::Role);
     let tasks = status.tasks.iter().filter_map(|task| {
         let wish = tasks::wish(task)?;
         Some(Asked::Task(task.clone(), wish))
     });
     let texts = contexts::open(env, daemon).await?.into_iter();
     let texts = texts.map(Asked::Context);
-    let here = roles.chain(changes).chain(tasks).chain(texts);
+    let here = changes.chain(tasks).chain(texts);
     let mut all: Vec<_> = here
         .map(|request| Open {
             room: None,
@@ -103,7 +79,6 @@ async fn all(
     };
     for item in items {
         let request = match item.what {
-            Waiting::Role { request } => Asked::Role(request),
             Waiting::Change { change } => Asked::Change(change),
             Waiting::Context { proposal } => Asked::Context(proposal),
             Waiting::Task { task, wish } if Some(&item.room) != shown.as_ref() => {
@@ -119,23 +94,6 @@ async fn all(
         }
     }
     Ok(all)
-}
-
-/// Only those about a role that moves.
-pub async fn roles(
-    daemon: &mut Daemon,
-    env: &mut Env,
-    status: &Status,
-) -> Result<Vec<Open>, CliError> {
-    let all = all(daemon, env, status).await?.into_iter();
-    let role = |open: Open<Asked>| match open.request {
-        Asked::Role(request) => Some(Open {
-            room: open.room,
-            request,
-        }),
-        _ => None,
-    };
-    Ok(all.filter_map(role).collect())
 }
 
 pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
@@ -201,38 +159,20 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
         (Asked::Change(change), Some(Requests::Deny { .. })) => {
             changes::deny(env, daemon, &change).await
         }
-        (Asked::Role(request), Some(Requests::Accept { .. })) => {
-            accept(env, daemon, &status, &request).await
-        }
-        (Asked::Role(request), Some(Requests::Deny { .. })) => {
-            let (id, name) = (request.id, short(request.id));
-            let answer = Request::AnswerRole { id, allow: false };
-            let reply = daemon.perform(env, &answer).await?;
-            finish(env, &reply, &format!("Refused {name}. Nothing moves."))
-        }
-        (Asked::Role(request), _) => {
-            let (id, name) = (request.id, short(request.id));
-            let reply = daemon.perform(env, &Request::CancelRole { id }).await?;
-            finish(env, &reply, &format!("Withdrew {name}. Nothing moves."))
-        }
         (Asked::Change(_) | Asked::Task(..) | Asked::Context(_), _) => Err(CliError::Usage {
-            message: "only a request to move a role, or a proposal for a text, can be withdrawn"
-                .into(),
+            message: "only a proposal for a text can be withdrawn".into(),
             fix: format!("run `murmur requests deny {id}` to say no"),
         }),
     }
 }
 
-fn as_json(status: &Status, open: &[Open<Asked>]) -> serde_json::Value {
-    let (mut roles, mut changes, mut tasks) = (Vec::new(), Vec::new(), Vec::new());
+fn as_json(status: &Status, open: &[Open]) -> serde_json::Value {
+    let (mut changes, mut tasks) = (Vec::new(), Vec::new());
     let mut texts = Vec::new();
     for open in open {
         let room = open.room.as_ref().map(|(_, name)| name);
         let room = room.or(status.room.as_ref());
         match &open.request {
-            Asked::Role(request) => {
-                roles.push(serde_json::json!({ "room": room, "request": request }));
-            }
             Asked::Change(change) => {
                 changes.push(serde_json::json!({ "room": room, "change": change }));
             }
@@ -244,11 +184,11 @@ fn as_json(status: &Status, open: &[Open<Asked>]) -> serde_json::Value {
             }
         }
     }
-    serde_json::json!({ "requests": roles, "changes": changes, "tasks": tasks, "contexts": texts,
+    serde_json::json!({ "changes": changes, "tasks": tasks, "contexts": texts,
         "versions": status.versions, "update": versions::open_notice(status) })
 }
 
-fn list(env: &mut Env, status: &Status, open: &[Open<Asked>]) -> Outcome {
+fn list(env: &mut Env, status: &Status, open: &[Open]) -> Outcome {
     if env.json {
         env.print_json(&as_json(status, open))?;
         return Ok(exit::OK);
@@ -261,8 +201,8 @@ fn list(env: &mut Env, status: &Status, open: &[Open<Asked>]) -> Outcome {
     }
     if open.is_empty() {
         env.print(
-            "Nothing waits for your yes. Changes that agents ask for, tasks that are ready for \
-             you, and roles that are to move are listed here.",
+            "Nothing waits for your yes. Changes that agents ask for, and tasks that are ready \
+             for you, are listed here.",
         )?;
         return Ok(exit::OK);
     }
@@ -277,12 +217,6 @@ fn list(env: &mut Env, status: &Status, open: &[Open<Asked>]) -> Outcome {
             changes::CARE
         ));
     }
-    if has(|asked| matches!(asked, Asked::Role(_))) {
-        hints.push(format!(
-            "{CARE} `murmur requests deny <id>` refuses it, and `murmur requests withdraw <id>` \
-             takes it back."
-        ));
-    }
     if has(|asked| matches!(asked, Asked::Context(_))) {
         hints.push(
             "`murmur requests accept <id> --edit` changes a proposed text first, and `murmur \
@@ -295,17 +229,13 @@ fn list(env: &mut Env, status: &Status, open: &[Open<Asked>]) -> Outcome {
     Ok(exit::OK)
 }
 
-fn block(look: &Look, status: &Status, open: &Open<Asked>) -> String {
+fn block(look: &Look, status: &Status, open: &Open) -> String {
     let room = open.room.as_ref().map(|(_, name)| name);
     let place = match room {
         Some(name) => format!("  In your room {name}\n"),
         None => String::new(),
     };
     match &open.request {
-        Asked::Role(request) => {
-            let next = indent(&what_next(request, open.own(status)), 2, look.width);
-            format!("{}\n{next}", role::card(look, request, room))
-        }
         Asked::Change(change) => {
             let here = room.is_none().then_some(status);
             changes::card(look, change, here, &short(change.id)) + &place

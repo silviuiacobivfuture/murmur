@@ -20,7 +20,6 @@ use tokio::{
 
 use crate::{
     Https, Phones, WebError,
-    codes::Codes,
     daemon::Daemon,
     download::Downloads,
     gate::Gate,
@@ -55,21 +54,12 @@ pub struct Config {
     pub daemon: PathBuf,
     /// A private folder for copies of files while a phone downloads or sends them.
     pub downloads: PathBuf,
-    /// Unlocks the daemon's protected actions, since the Human paired each phone.
+    /// Unlocks the daemon's protected actions, since the Human signed in on each phone.
     pub pass: Option<Secret>,
     /// The phones of the Human's other machines. Without it none of them get in.
     pub book: Option<Arc<dyn Book>>,
     /// Turns https on beside http, once it has a certificate.
     pub https: Https,
-}
-
-/// A link that pairs one phone, to be shown as a QR code.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PairCode {
-    /// Holds a secret: show it to the Human, and never log it.
-    pub url: String,
-    /// Unix milliseconds.
-    pub expires: u64,
 }
 
 /// The running web page. Dropping it closes every connection.
@@ -118,7 +108,6 @@ impl Server {
             gate: Gate::new(address, &config.names),
             phones,
             book: config.book,
-            codes: Codes::default(),
             signatures: Signatures::default(),
             attempts: Attempts::default(),
             visits: Visits::default(),
@@ -150,27 +139,12 @@ impl Server {
         self.address.port()
     }
 
-    /// The page's address, without a pairing code.
+    /// The page's address.
     pub fn url(&self) -> String {
         format!("http://{}/", self.address)
     }
 
-    /// Makes a code that pairs one phone within 5 minutes. It replaces any
-    /// earlier code.
-    pub fn pair_phone(&self) -> Result<PairCode, WebError> {
-        let context = match &self.site {
-            Site::Page(context) => context,
-            Site::Post(post) => return Err(WebError::Moved(post.to().machine)),
-        };
-        let (code, expires) = context.codes.issue()?;
-        // Browsers never send the part after '#', so it cannot be logged.
-        Ok(PairCode {
-            url: format!("{}#pair={code}", self.url()),
-            expires,
-        })
-    }
-
-    /// Other devices that got here, paired or not.
+    /// Other devices that got here, signed in or not.
     pub fn visits(&self) -> Vec<Visit> {
         let own = self.address.ip().to_canonical();
         let mut visits = self.site.seen().0.list();

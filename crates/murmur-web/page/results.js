@@ -10,8 +10,8 @@ const NEEDS_PIN = 'change.needs_pin';
 const isPending = (matches) => [...pending.values()].some(matches);
 // Whether an action is about a room that is not shown.
 const isAway = ({ room }) => isElsewhere(room);
-// Says so where the result is told. A takeover names its room itself.
-const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') && action.kind !== 'move' ? ` in ${roomCalled(action.room)}` : '');
+// Says so where the result is told.
+const whereDone = (action) => (isAway(action) && action.kind !== 'move' ? ` in ${roomCalled(action.room)}` : '');
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.
@@ -67,11 +67,10 @@ function refused(action, failure) {
     if (failure.code === 'web.unknown_upload') uploadAgain(draftFor(action.to).files);
   }
   // A sheet that is still open tells it itself, with all that was typed.
-  if (['pair', 'task'].includes(action.kind) && overlay && (overlay.kind === 'pair' || overlay === action.sheet)) {
+  if (action.kind === 'task' && overlay && overlay === action.sheet) {
     Object.assign(overlay, { failure, waiting: false });
     return;
   }
-  if (action.kind === 'pair') return;
   if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
     sheets.made.refuseInvite(overlay, failure);
     return;
@@ -102,11 +101,6 @@ function refused(action, failure) {
 
 function succeeded(action, reply) {
   const { change } = action;
-  if (action.kind === 'pair') {
-    const { overlay } = state;
-    if (overlay && overlay.kind === 'pair') Object.assign(overlay, reply, { failure: null, waiting: false });
-    return;
-  }
   if (reply && reply.change) {
     changeWaits(action, reply);
     return;

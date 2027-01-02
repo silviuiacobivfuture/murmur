@@ -4,6 +4,7 @@ mod files;
 mod help;
 mod machine;
 mod own;
+mod page;
 mod role;
 mod route;
 mod sound;
@@ -25,8 +26,8 @@ use murmur_web::WebError;
 
 pub use self::{
     control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
-    own::OwnError, role::RoleError, route::RouteError, sound::SoundError, start::StartError,
-    work::WorkError,
+    own::OwnError, page::PageError, role::RoleError, route::RouteError, sound::SoundError,
+    start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -59,6 +60,7 @@ pub enum DaemonError {
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Page(PageError),
     Defaults(DefaultsError),
     Control(ControlError),
     Own(OwnError),
@@ -144,6 +146,7 @@ wrap!(
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Page(PageError),
     Defaults(DefaultsError),
     Own(OwnError),
     Login(LoginError),
@@ -338,7 +341,7 @@ impl DaemonError {
             Self::PageOff => (
                 "web.off",
                 "the web page is off",
-                "a phone can only be paired while the page is on",
+                "a device can only open it while it is on",
                 "run `murmur web enable`",
             ),
             Self::Io(detail) => {

@@ -38,25 +38,27 @@ async fn the_machine_that_the_human_used_last_plays_and_no_other() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn nobody_there_means_the_main_machine_and_then_the_next_one() {
+async fn the_last_one_counts_however_long_ago_and_then_the_next_one() {
     let (_wire, mut fleet, ears) = fleet(3).await;
-    let volume = SoundAsk::Volume { volume: 30 };
-    fleet[0].ask(Request::Sounds(volume)).await.unwrap();
-    needs(&fleet[0], "to the main machine").await;
+    for (machine, hours) in [(0, 1), (2, 5), (1, 48)] {
+        touch(&fleet[machine], hours * 60 * 60).await;
+    }
+    let volume = Request::Sounds(SoundAsk::Volume { volume: 30 });
+    fleet[0].ask(volume).await.unwrap();
+    needs(&fleet[0], "to the one that was used last").await;
     assert_eq!(ears.next(0).await, (0, Sound::Call, 30));
     sleep(APART).await;
-
     // It has no sound, the next one has no volume.
     ears.muted[0].store(true, Relaxed);
-    let volume = SoundAsk::Volume { volume: 0 };
-    fleet[1].ask(Request::Sounds(volume)).await.unwrap();
+    let volume = Request::Sounds(SoundAsk::Volume { volume: 0 });
+    fleet[1].ask(volume).await.unwrap();
     needs(&fleet[0], "to the only one left").await;
     assert_eq!(ears.next(1).await.0, 2);
     sleep(APART).await;
 
     // That one is off.
-    let volume = SoundAsk::Volume { volume: 60 };
-    fleet[1].ask(Request::Sounds(volume)).await.unwrap();
+    let volume = Request::Sounds(SoundAsk::Volume { volume: 60 });
+    fleet[1].ask(volume).await.unwrap();
     fleet[2].stop().await;
     needs(&fleet[0], "to the last one").await;
     assert_eq!(ears.next(2).await.0, 1);

@@ -1,5 +1,6 @@
-//! The password and the machines of the Human, compiled into the binary. The page loads
-//! them once somebody opens the settings, see `laterScript` in `page/shell.js`.
+//! The password and the machines of the Human, and which of them serves the page, compiled
+//! into the binary. The page loads them once somebody opens the settings, see
+//! `laterScript` in `page/shell.js`.
 
 use std::sync::LazyLock;
 
@@ -11,6 +12,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/own/settings.js"),
     include_str!("../page/own/sheets.js"),
     include_str!("../page/own/find.js"),
+    include_str!("../page/own/serving.js"),
     include_str!("../page/own/start.js"),
 );
 

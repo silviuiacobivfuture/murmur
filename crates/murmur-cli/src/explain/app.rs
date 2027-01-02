@@ -2,15 +2,16 @@
 
 use super::{Explanation, entry};
 
-const AGAIN: &str = "If this repeats, pair the device again with `murmur web pair`.";
+const AGAIN: &str =
+    "If this repeats, sign the device out with `murmur web end <device>`. Then sign in again.";
 
 pub const ENTRIES: &[Explanation] = &[
     entry(
         "web.key_known",
         "The device wants to use a new key, but this machine knows another key for it. A device gets its key only once.",
         &[
-            "Pair the device again with `murmur web pair`.",
-            "Remove the old entry with `murmur web revoke <device>`.",
+            "Sign in on the page again with the password of murmur.",
+            "Remove the old entry with `murmur web end <device>`.",
         ],
     ),
     entry(

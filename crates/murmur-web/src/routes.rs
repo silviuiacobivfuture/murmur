@@ -10,11 +10,10 @@ use hyper::{
     http::request::Parts,
 };
 use murmur_core::Label;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::{
     WebError, api, asks, assets,
-    codes::Codes,
     daemon::Daemon,
     download::Downloads,
     files,
@@ -33,6 +32,7 @@ use crate::{
     respond::{self, Response},
     roles, rooms,
     signature::Signatures,
+    signin,
     squeeze::squeeze,
     upload::Uploads,
     view::Views,
@@ -49,7 +49,6 @@ pub(crate) struct Context {
     pub gate: Gate,
     pub phones: Arc<Phones>,
     pub book: Option<Arc<dyn Book>>,
-    pub codes: Codes,
     pub signatures: Signatures,
     pub attempts: Attempts,
     pub visits: Visits,
@@ -68,7 +67,7 @@ impl Context {
         let scheme = Scheme::of(request.extensions());
         let mut response = self.route(from, request).await.unwrap_or_else(|error| {
             let mut response = respond::error(&error);
-            if error == WebError::NotPaired {
+            if error == WebError::SignedOut {
                 self.add_cookies(&mut response, &self.gate.clear_cookies(scheme));
             }
             response
@@ -93,12 +92,11 @@ impl Context {
             return Ok(asset);
         }
         let writes = parts.method == Method::POST;
-        if writes && path == "/api/pair" {
+        if writes && path == "/api/signin" {
             self.attempts.check(from)?;
             require(&parts.headers, JSON)?;
-            return self
-                .pair((from, scheme), &read(body, MAX_BODY).await?)
-                .await;
+            let body = read(body, MAX_BODY).await?;
+            return self.sign_in((from, scheme), &body).await;
         }
         if writes && path == "/api/enter" {
             self.attempts.check(from)?;
@@ -115,7 +113,7 @@ impl Context {
             return self.signatures.fresh();
         }
         let paired = self.signatures.admit(&self.phones, &mut parts, &token)?;
-        let paired = paired.ok_or(WebError::NotPaired)?;
+        let paired = paired.ok_or(WebError::SignedOut)?;
         let (room, path) = room_of(parts.uri.path());
         let mut daemon = Daemon {
             room,
@@ -134,6 +132,7 @@ impl Context {
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,
                 "/api/storage" => owner::storage(daemon).await,
                 "/api/nets" => owner::nets(daemon).await,
+                "/api/address" => owner::address(scheme, &self.gate.check_host(&parts)?),
                 "/api/inbox" => roles::inbox(daemon).await,
                 "/api/events" => {
                     let hub = self.hubs.of(daemon).await?;
@@ -223,8 +222,11 @@ impl Context {
             "/api/lock" => owners.lock(daemon, body, paired),
             "/api/pin" => owners.set_pin(daemon, body, paired).await,
             "/api/remove" => owners.with_password::<owner::Remove>(daemon, body).await,
-            "/api/pairing" => owners.pair(daemon, body).await,
             "/api/revoke" => owners.forward::<owner::Revoke>(daemon, body).await,
+            "/api/web" => {
+                let wish = signin::Wish::of(body, paired)?;
+                owners.done(daemon, &wish).await
+            }
             "/api/page" => owners.forward::<owner::SetPage>(daemon, body).await,
             "/api/nets" => owners.change_nets(daemon, body).await,
             "/api/space" => owners.forward::<owner::SetSpace>(daemon, body).await,
@@ -250,43 +252,31 @@ impl Context {
             "/api/claude" => owners.forward::<roles::AddClaude>(daemon, body).await,
             "/api/start" => owners.forward::<roles::Start>(daemon, body).await,
             "/api/allow" => owners.forward::<roles::AllowStart>(daemon, body).await,
-            "/api/role" => owners.forward::<roles::AskRole>(daemon, body).await,
-            "/api/answer" => roles::answer_role(owners, daemon, body).await,
-            "/api/cancel" => owners.forward::<roles::CancelRole>(daemon, body).await,
-            "/api/order" => owners.forward::<roles::SetOrder>(daemon, body).await,
             _ => Err(WebError::NotOffered),
         }
     }
 
-    /// The cookie of a paired phone. A wrong one counts as a failed attempt; a
-    /// missing one is just a phone that is not paired yet.
+    /// The cookie of a device. A wrong one counts as a failed attempt; a
+    /// missing one is just a device that is not signed in yet.
     fn cookie(&self, from: IpAddr, parts: &Parts) -> Result<String, WebError> {
-        let token = self.gate.token(parts).ok_or(WebError::NotPaired)?;
+        let token = self.gate.token(parts).ok_or(WebError::SignedOut)?;
         if self.phones.authenticate(token).is_some() {
             return Ok(token.to_owned());
         }
         self.attempts.check(from)?;
         self.attempts.failed(from);
-        Err(WebError::NotPaired)
+        Err(WebError::SignedOut)
     }
 
-    async fn pair(
+    async fn sign_in(
         &self,
         (from, scheme): (IpAddr, Scheme),
         body: &[u8],
     ) -> Result<Response, WebError> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Pair {
-            code: String,
-            name: Label,
-        }
-        let Pair { code, name } = api::parse(body)?;
-        // Another machine may have made it.
-        let code = self.codes.redeem(&code).is_err().then_some(code);
         let (book, phones) = (self.book.clone(), self.phones.clone());
-        let paired = passes::pair(book, phones, code, name).await;
-        let (name, token) = paired.inspect_err(|error| self.note(from, error))?;
+        let signed = signin::sign_in(&self.daemon, book, phones, body, from).await;
+        // The daemon has a longer pause. This keeps it from being asked too often.
+        let (name, token) = signed.inspect_err(|_| self.attempts.failed(from))?;
         self.welcome(name, scheme, Some(&token))
     }
 
@@ -304,7 +294,7 @@ impl Context {
 
     /// Counts a wrong guess.
     fn note(&self, from: IpAddr, error: &WebError) {
-        if matches!(error, WebError::BadCode | WebError::BadPass) {
+        if matches!(error, WebError::BadPass) {
             self.attempts.failed(from);
         }
     }
@@ -356,11 +346,11 @@ fn room_of(path: &str) -> (Option<String>, String) {
 fn is_known(path: &str) -> bool {
     const CHANGES: &[&str] = &[
         "decide", "policy", "machine", "dismiss", "send", "share", "upload", "discard", "unlock",
-        "lock", "pin", "remove", "pairing", "revoke", "page", "limits", "space", "nets", "lead",
+        "lock", "pin", "remove", "web", "revoke", "page", "limits", "space", "nets", "lead",
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
-        "role", "answer", "cancel", "order", "passes", "create", "join", "find", "leave",
-        "password", "key", "takeback", "again", "tell", "transfer", "template",
+        "passes", "create", "join", "find", "leave", "password", "key", "takeback", "again",
+        "tell", "transfer", "template",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

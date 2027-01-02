@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use murmur_client::Client;
-use murmur_proto::{Event, Reply, Request, Secret, Sender, Status};
+use murmur_proto::{Event, PageAsk, Reply, Request, Secret, Sender, Status};
 
 use crate::common::{Machine, PASSWORD, all_online, items, pair, raw::Raw};
 
@@ -289,7 +289,10 @@ async fn a_room_without_a_pin_is_no_way_around_the_page() {
     };
     with(&a, "home").await.request(&pin).await.unwrap();
     let mut office = with(&a, "office").await;
-    for request in [Request::SetWeb { enabled: true }, Request::PairPhone] {
+    let to = Some("alpha".parse().unwrap());
+    let end_all = || Request::Page(PageAsk::EndAll { keep: None });
+    let move_it = Request::Page(PageAsk::Move { to });
+    for request in [Request::SetWeb { enabled: true }, move_it, end_all()] {
         let refused = office.request(&request).await.unwrap_err();
         assert_eq!(refused.failure().code, "web.elsewhere");
     }
@@ -307,7 +310,7 @@ async fn a_room_without_a_pin_is_no_way_around_the_page() {
         let room = room.into();
         client.request(&Request::Select { room }).await.unwrap();
     }
-    let refused = client.request(&Request::PairPhone).await.unwrap_err();
+    let refused = client.request(&end_all()).await.unwrap_err();
     assert_eq!(refused.failure().code, "control.locked");
 }
 

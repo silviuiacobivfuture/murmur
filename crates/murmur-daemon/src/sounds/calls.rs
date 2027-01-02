@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use murmur_core::MachineId;
 use murmur_proto::{
     Activity, AgentStatus, Author, DIALOG_MILLIS, Direction, EntryId, LastTurn, Mark, Moving,
-    NewsKind, ProblemKind, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
+    NewsKind, ProblemKind, SignIn, SoundCall, TaskState, TurnEnd, Waiting, WarningKind,
 };
 
 use super::{borrowed, floor::At};
@@ -15,7 +15,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Active, Hub, lock, now},
-    inbox, tasks,
+    inbox, page, tasks,
 };
 
 /// What is older than this when it is heard of is from a time of absence.
@@ -98,7 +98,6 @@ fn of_waiting(what: &Waiting, foreign: &[String], since: u64) -> Option<Open> {
                 since,
             )
         },
-        Waiting::Role { request } => Open::entry(NewsKind::Role, &request.id, since),
         Waiting::Leaderless { agent, .. } => {
             let key = key(&[b"lead", agent.to_string().as_bytes()]);
             Open::new(NewsKind::Leaderless, key, since).again()
@@ -132,8 +131,8 @@ fn of_waiting(what: &Waiting, foreign: &[String], since: u64) -> Option<Open> {
             let key = key(&[b"release", notice.release.version.as_bytes()]);
             Open::new(NewsKind::Version, key, 0)
         }
-        // It follows an update, which the Human began.
-        Waiting::Versions { .. } => return None,
+        // It follows an update, which the Human began. Roles are from before 0.9.
+        Waiting::Versions { .. } | Waiting::Role { .. } => return None,
     })
 }
 
@@ -185,6 +184,12 @@ pub(super) fn of_activity(activity: &Activity) -> Option<SoundCall> {
         | Activity::OpenSsh { .. }
         | Activity::Sound { .. } => None,
     }
+}
+
+/// Somebody signed in on the page, which all machines hear of.
+fn of_page(house: &House) -> Vec<(u64, u64)> {
+    let of = |one: &SignIn| (key(&[b"sign in", &one.device.0]), one.at);
+    page::sign_ins(house).iter().map(of).collect()
 }
 
 /// Tasks, agents and machines of one room, as the lists show them.
@@ -295,6 +300,7 @@ impl Watch {
     pub(super) fn look(&mut self, house: &House, at: At) -> News {
         let mut news = News::default();
         let mut there = HashSet::new();
+        let signed_in = of_page(house);
         for place in house.rooms() {
             let hub = &place.hub;
             let Some(id) = hub.room_id() else { continue };
@@ -314,6 +320,8 @@ impl Watch {
                     .collect();
                 open.extend(of_room(hub, active, &mut room.agents));
                 open.extend(borrowed::of(hub, active));
+                let signed_in = signed_in.iter();
+                open.extend(signed_in.map(|(key, at)| Open::new(NewsKind::SignIn, *key, *at)));
                 Ok::<_, DaemonError>(open)
             });
             // Damage in one room must not silence the others.

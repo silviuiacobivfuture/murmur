@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, Limit, On, POLICIES, Places, Resume, Start, Stop, Switch, Yes,
+    ALLOW_START, AllowStart, Asker, Limit, On, POLICIES, Places, Resume, Start, Stop, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -233,33 +233,6 @@ pub enum Net {
     /// Switch this machine to a net
     Use {
         net: String,
-        #[command(flatten)]
-        yes: Yes,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum Web {
-    /// Show whether the web page is on, and why a phone cannot open it
-    Status,
-    /// Turn the web page on
-    Enable,
-    /// Turn the web page off
-    Disable,
-    /// Pair a phone with a QR code
-    Pair,
-    /// List paired devices
-    Devices,
-    /// Let phones open the page over https. Not ready yet, so no help shows it
-    #[command(hide = true)]
-    App {
-        #[arg(value_enum)]
-        state: Switch,
-    },
-    /// Remove a device's access
-    Revoke {
-        #[arg(value_name = "DEVICE")]
-        phone: String,
         #[command(flatten)]
         yes: Yes,
     },

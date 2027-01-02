@@ -1,7 +1,8 @@
 //! Records about logging in, updates and Plane, each in one place.
 
-use std::time::Duration;
+use std::{net::IpAddr, time::Duration};
 
+use murmur_core::Label;
 use murmur_proto::{Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, Update};
 
 use super::{fault, record, span};
@@ -117,15 +118,36 @@ pub(crate) fn not_shown(house: &House, what: &str, why: &Failure) {
     });
 }
 
-/// Which machine has the web page, as far as it is about this one.
-pub(crate) fn page(house: &House, serves: bool, stands_in_for: Option<String>) {
-    let text = match (serves, stands_in_for) {
-        (true, Some(main)) => {
-            format!("This machine serves the web page now, because {main} is away")
-        }
-        (true, None) => "This machine serves the web page now".into(),
-        (false, _) => "This machine does not serve the web page any more".into(),
+/// Which machine has the web page, as far as it is about this one, and why.
+pub(crate) fn page(house: &House, serves: bool, why: &str) {
+    let text = match serves {
+        true => format!("This machine serves the web page now, because {why}"),
+        false => "This machine does not serve the web page any more".into(),
     };
     let record = record(LogLevel::Info, LogPart::Screens, text);
     house.first().hub.fleet.journal.write(record);
+}
+
+pub(crate) fn signed_in(hub: &Hub, name: &Label, from: IpAddr) {
+    let text = format!("The device {name} signed in on the web page, from {from}");
+    hub.log(record(LogLevel::Info, LogPart::Login, text));
+}
+
+/// Also if nothing was compared. What was typed never comes here.
+pub(crate) fn sign_in_failed(hub: &Hub, name: &Label, from: IpAddr, error: &DaemonError) {
+    let fault = fault(&Failure::from(error));
+    hub.log(LogRecord {
+        level: LogLevel::Warning,
+        part: LogPart::Login,
+        text: format!(
+            "The device {name} at {from} did not get into the web page. {}",
+            fault.text
+        ),
+        ..fault
+    });
+}
+
+pub(crate) fn ended_all(hub: &Hub, count: usize) {
+    let text = format!("The Human ended {count} signed-in devices of the web page");
+    hub.log(record(LogLevel::Info, LogPart::Login, text));
 }

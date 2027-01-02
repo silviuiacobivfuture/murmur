@@ -22,15 +22,21 @@ pub fn close(request: EntryId, how: RoleEnd) -> Event {
     Event::RoleClosed { request, how }
 }
 
+pub fn old_main(seed: u8, page: bool) -> Event {
+    Event::Main {
+        page,
+        main: id(seed),
+        order: Vec::new(),
+    }
+}
+
 /// What must be the same on all machines of a Human. When something arrived is
 /// not.
 pub fn view(engine: &Engine) -> String {
-    let mut asked = engine.roles_asked();
-    asked.iter_mut().for_each(|asked| asked.since = 0);
     format!(
-        "{:?} {:?} {asked:?} {:?} {:?}",
-        engine.main_choice(),
-        engine.lead_place(),
+        "{:?} {:?} {:?} {:?}",
+        engine.old_page(),
+        engine.asked_for_role(0),
         engine.last_lead(),
         engine.waits_since().is_some()
     )

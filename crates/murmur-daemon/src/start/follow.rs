@@ -21,7 +21,7 @@ use crate::{
     DaemonError, guard,
     house::House,
     hub::{Active, Hub, lock, now},
-    main_role::{Reach, reach},
+    seen::{Reach, reach},
     tasks,
 };
 
@@ -120,7 +120,7 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
         let all = all.filter(|(id, _)| *id != own && engine.is_own_member(*id));
         Ok::<_, DaemonError>(all.map(|(id, _)| id).collect::<Vec<_>>())
     });
-    // Not while the engine is held, see `main_role::reach`.
+    // Not while the engine is held, see `seen::reach`.
     let others = others.unwrap_or_default().into_iter();
     let others: Others = others.map(|id| (id, reach(hub, id))).collect();
     let steady = {

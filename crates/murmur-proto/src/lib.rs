@@ -37,6 +37,7 @@ mod old;
 mod on_screen;
 mod own;
 mod packed;
+mod page;
 mod paste;
 mod people;
 mod permit;
@@ -160,6 +161,10 @@ pub use own::{
     PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
 };
 pub use packed::{NotUnderstood, Packed};
+pub use page::{
+    MAX_SIGN_INS, MAX_TRIES, NEW_SIGN_IN_MILLIS, PageAsk, PageChoice, PageFacts, PageInfo,
+    PageMachine, PageRank, PageTry, SIGNED_IN_MILLIS, SignIn,
+};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
 pub use permit::{Permit, Permits, Permitted, permit_terms};
@@ -186,7 +191,7 @@ pub use reply::{Activity, AgentInfo, AgentStatus, FoundRoom, MachineInfo, Reply,
 pub use request::Request;
 pub use roles::{
     CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
-    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, SeenGone, Start,
+    Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, SeenGone, Start,
 };
 pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,

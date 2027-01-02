@@ -164,5 +164,5 @@ async fn a_key_is_given_once_and_only_over_https() {
     // Its removal counts as before.
     setup.phones.revoke(&"pixel".parse().unwrap()).unwrap();
     let gone = phone.send("GET", "/api/status", "", b"").await;
-    assert_eq!(code(&gone), "web.not_paired");
+    assert_eq!(code(&gone), "web.signed_out");
 }

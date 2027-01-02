@@ -18,9 +18,7 @@ use tokio::{
 };
 
 use super::{Kept, State};
-use crate::{
-    DaemonError, house::House, hub::lock, lines::Lines, main_role, profile::Profile, shared, web,
-};
+use crate::{DaemonError, house::House, hub::lock, lines::Lines, profile::Profile, shared};
 
 /// The desktop part answers within milliseconds. Nobody waits for a slow one.
 const MEASURE: Duration = Duration::from_millis(400);
@@ -151,19 +149,6 @@ pub(super) fn set_volume(house: &House, volume: u8) -> Result<(), DaemonError> {
     })
 }
 
-/// Whether the Human calls this one their main machine.
-fn is_main(house: &House) -> bool {
-    let room = web::room(house);
-    let is_main = room.hub.with(|active| {
-        let main = main_role::roles(house, &room.hub, active).main;
-        let own = active.engine.machines().into_iter();
-        let mut own = own.filter(|(id, _)| *id == active.engine.id());
-        let own = own.next().map(|(_, name)| name);
-        Ok::<_, DaemonError>(main.is_some_and(|main| Some(main.machine) == own))
-    });
-    is_main.unwrap_or(false)
-}
-
 /// All places here that can play, the best first. If there is none, one that says so.
 pub(super) async fn all(house: &House) -> Vec<Place> {
     let state = &house.sounds;
@@ -178,11 +163,11 @@ pub(super) async fn all(house: &House) -> Vec<Place> {
     };
     let mut all = Vec::new();
     let is_loud = can.is_ok() && volume(house) > 0;
-    let why = match is_active(used) {
+    // However long ago. The one that was used last is before the others.
+    let why = match used {
         _ if is_chosen => SoundWhy::Chosen,
-        true => SoundWhy::Used,
-        false if is_main(house) => SoundWhy::Main,
-        false => SoundWhy::Left,
+        Some(_) => SoundWhy::Used,
+        None => SoundWhy::Left,
     };
     let places = lock(&state.places);
     if is_loud {
@@ -198,12 +183,8 @@ pub(super) async fn all(house: &House) -> Vec<Place> {
         .filter(|(id, screen)| !id.is_empty() && screen.ready && screen.is_front());
     for (id, screen) in pages {
         let used = Some(millis(screen.used));
-        let why = match is_active(used) {
-            true => SoundWhy::Used,
-            false => SoundWhy::Left,
-        };
         all.push(Place {
-            rank: rank(why, used),
+            rank: rank(SoundWhy::Used, used),
             page: Some((id.clone(), screen.name.clone())),
             front: is_active(used),
         });
@@ -251,7 +232,10 @@ pub(super) fn here(state: &State, here: Here) {
     };
     let mut places = lock(&state.places);
     let screens = &mut places.screens;
-    screens.retain(|_, screen| screen.is_front() || millis(screen.used) < ACTIVE_MILLIS);
+    // The window counts however long ago it was used. A page counts only in front.
+    screens.retain(|id, screen| {
+        id.is_empty() || screen.is_front() || millis(screen.used) < ACTIVE_MILLIS
+    });
     if screens.len() < MOST_PAGES || screens.contains_key(&here.place) {
         screens.insert(here.place.chars().take(40).collect(), screen);
     }

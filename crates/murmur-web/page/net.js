@@ -57,8 +57,8 @@ async function call(path, body, patience = 25000, room = null, stop = null) {
     throw OFFLINE;
   }
   // Not yet for these two: the page may have to say what became of them.
-  if (path !== 'pair' && path !== 'enter') checkVersion(response);
-  if (response.status === 401) unpair();
+  if (path !== 'signin' && path !== 'enter') checkVersion(response);
+  if (response.status === 401) signOut();
   if (isLate()) return never();
   if (id && id === here.id && reply && reply.code === GONE) {
     roomGone(reply);
@@ -68,12 +68,18 @@ async function call(path, body, patience = 25000, room = null, stop = null) {
   throw reply && reply.message ? reply : OFFLINE;
 }
 
+const SIGNED_OUT = {
+  code: 'web.signed_out', message: 'this device was signed out',
+  why: 'somebody ended it, or it was not used for 30 days', fix: 'sign in again with the password of murmur',
+};
+
 const never = () => new Promise(() => {});
 
 // Nothing of the rooms stays on a device that has no access any more.
-function unpair() {
+function signOut() {
   disconnect();
-  state.phase = 'unpaired';
+  if (state.status) welcome.failure = SIGNED_OUT;
+  state.phase = 'outside';
   Object.assign(notices, { done: null, problems: [] });
   Object.assign(talk, newTalk());
   unaddressed.draft = null;
@@ -116,7 +122,7 @@ async function load() {
     // Not needed for the first look, but to say that somebody is here.
     if (!soundScript.made) loadScript(soundScript);
   } catch (failure) {
-    if (state.phase !== 'unpaired') {
+    if (state.phase !== 'outside') {
       state.connection = 'offline';
       state.offline = failure;
       if (failure === OFFLINE || failure.code === MOVED) lost();
@@ -166,7 +172,7 @@ function disconnect() {
 }
 
 function lost() {
-  if (state.phase === 'unpaired') return;
+  if (state.phase === 'outside') return;
   if (source) source.close();
   source = null;
   state.connection = 'offline';
@@ -175,7 +181,8 @@ function lost() {
   seek();
   if (retry) return;
   retry = setTimeout(reconnect, delay);
-  delay = Math.min(delay * 2, 15000);
+  // Another machine takes over within seconds.
+  delay = Math.min(delay * 2, places.list.length ? 4000 : 15000);
 }
 
 // Asks for the status first, because an event stream does not say why it was
@@ -185,14 +192,14 @@ async function reconnect() {
   retry = null;
   await arrive();
   await load();
-  if (state.phase !== 'unpaired' && state.offline !== OFFLINE && !places.moved) connect();
+  if (state.phase !== 'outside' && state.offline !== OFFLINE && !places.moved) connect();
 }
 
 function retryNow() {
   delay = 1000;
   // After an error it is up to the Human to load the history again.
   log.failure = null;
-  if (state.phase !== 'unpaired') reconnect();
+  if (state.phase !== 'outside') reconnect();
 }
 
 function heard(update) {

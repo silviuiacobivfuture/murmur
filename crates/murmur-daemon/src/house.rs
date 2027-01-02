@@ -30,14 +30,14 @@ use crate::{
     human,
     log::{self, Journal},
     login::Logins,
-    machine, main_role, nets,
+    machine, nets,
     news::{self, Checker},
     own::{self, Own},
-    phones, plane, presence,
+    page, phones, plane, presence,
     profile::Profile,
     route,
     serve::Config,
-    sounds, start, takeover, tasks, trust, upkeep, vitals, web, work,
+    sounds, start, tasks, trust, upkeep, vitals, web, work,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -79,10 +79,9 @@ pub(crate) struct House {
     pub(crate) find_tools: Option<guide::FindTools>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
-    pub(crate) main_role: main_role::State,
-    /// The room that has the page, see `web::room`.
+    pub(crate) page_state: page::State,
+    /// The room whose PIN protects the page, see `web::room`.
     pub(crate) page: web::Kept,
-    pub(crate) takeover: takeover::State,
     pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
     pub(crate) reopen: Notify,
@@ -124,9 +123,8 @@ impl House {
             find_claude: config.find_claude.clone(),
             find_tools: config.find_tools.clone(),
             news: config.news.clone(),
-            main_role: main_role::State::default(),
+            page_state: page::State::default(),
             page: web::Kept::default(),
-            takeover: takeover::State::default(),
             dialogs: dialogs::State::default(),
             reopen: Notify::new(),
             own: Own::default(),
@@ -149,8 +147,7 @@ impl House {
         house.page.restore(&house);
         own::open(&house).await?;
         upkeep::apply_sending(&house)?;
-        house.spawn(main_role::run(house.clone()));
-        house.spawn(takeover::run(house.clone()));
+        house.spawn(page::run(house.clone()));
         house.spawn(start::run(house.clone()));
         house.spawn(changes::run(house.clone()));
         house.spawn(presence::run(house.clone()));

@@ -1,7 +1,7 @@
-//! How a phone that is paired with one machine gets into the page of another.
+//! How a device that is signed in on one machine gets into the page of another.
 //!
-//! While its page is open, a phone gets a pass for each machine that may serve
-//! it (`give`). When its machine is gone, the page asks the others whether they
+//! While its page is open, it gets a pass for each other machine of the Human
+//! (`give`). When its machine is gone, the page asks the others whether they
 //! serve now (`here`), and goes to one that does. There the code of the pass
 //! buys a cookie, once (`enter`).
 //!
@@ -14,7 +14,7 @@
 //!   own, so asking them on somebody's behalf is of no use. No code is sent for this.
 //! - **Which phone it is** comes from its cookie, never from the page.
 
-use std::sync::Arc;
+use std::{net::IpAddr, sync::Arc};
 
 use hyper::{
     header::{ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue},
@@ -29,8 +29,9 @@ use crate::{
     api::parse,
     codes::{hash, random_hex, unhex},
     daemon::{Daemon, unexpected},
+    device::Given,
     https::Scheme,
-    phones::{Given, Paired, Phones},
+    phones::{Paired, Phones},
     respond::{Response, json},
 };
 
@@ -41,8 +42,7 @@ const MAX_HELD: usize = 32;
 /// from the log. Calls may block.
 pub trait Book: Send + Sync {
     /// Uses up a pass for this machine. `None` if it is not good any more.
-    /// `pairs`: whether it is one that pairs a new phone.
-    fn redeem(&self, hash: [u8; 32], pairs: bool) -> Result<Option<Ticket>, String>;
+    fn redeem(&self, hash: [u8; 32]) -> Result<Option<Ticket>, String>;
     /// The pass for this machine whose hash begins like this, also one that was
     /// used.
     fn find(&self, beginning: [u8; 16]) -> Option<Found>;
@@ -51,13 +51,15 @@ pub trait Book: Send + Sync {
     /// Gives a phone the name of another one, since they are the same device.
     /// Removing one then removes both.
     fn join(&self, phone: PhoneId, name: &Label) -> Result<(), String>;
+    /// A new device gave the password. All machines hear of it, and so does the Human.
+    fn signed_in(&self, phone: PhoneId, name: &Label, from: IpAddr) -> Result<(), String>;
 }
 
 /// Whom a pass lets in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ticket {
     pub phone: PhoneId,
-    /// `None` if it was not paired yet.
+    /// `None` if nobody knows it.
     pub name: Option<Label>,
     pub given: Given,
 }
@@ -69,13 +71,9 @@ pub struct Found {
     pub is_good: bool,
 }
 
-/// A new code and its hash. One that pairs is shown as a picture, so it is as
-/// short as others of that kind.
-pub fn new_code(pairs: bool) -> Result<(Secret, [u8; 32]), WebError> {
-    let code = match pairs {
-        true => random_hex::<16>()?,
-        false => random_hex::<32>()?,
-    };
+/// A new code and its hash.
+pub fn new_code() -> Result<(Secret, [u8; 32]), WebError> {
+    let code = random_hex::<32>()?;
     let hash = *hash(&code).as_bytes();
     Ok((Secret(code), hash))
 }
@@ -188,9 +186,9 @@ pub(crate) async fn enter(
     let Enter { pass } = parse(body)?;
     let book = book.ok_or(WebError::BadPass)?;
     let enter = move || {
-        let ticket = redeem(&*book, &pass.0, false)?;
+        let ticket = redeem(&*book, &pass.0)?;
         let name = ticket.name.ok_or(WebError::BadPass)?;
-        // It was paired here on its own before phones were known everywhere. It
+        // It got in here on its own before phones were known everywhere. It
         // showed both, so it is the same device.
         if let Some(id) = had.and_then(|had| had.id) {
             if id != ticket.phone {
@@ -205,38 +203,12 @@ pub(crate) async fn enter(
     blocking(enter).await
 }
 
-/// Pairs a new phone with a code that another machine made, and returns its name
-/// and token.
-pub(crate) async fn pair(
-    book: Option<Arc<dyn Book>>,
-    phones: Arc<Phones>,
-    code: Option<String>,
-    wanted: Label,
-) -> Result<(Label, String), WebError> {
-    let pair = move || {
-        let names = book.as_ref().map(|book| book.names()).unwrap_or_default();
-        let pass = match (code, &book) {
-            (None, _) => None,
-            (Some(code), Some(book)) => {
-                let ticket = redeem(&**book, &code, true).map_err(|error| match error {
-                    WebError::BadPass => WebError::BadCode,
-                    error => error,
-                })?;
-                Some((ticket.phone, ticket.given))
-            }
-            (Some(_), None) => return Err(WebError::BadCode),
-        };
-        phones.add(&wanted, pass, &names)
-    };
-    blocking(pair).await
-}
-
-fn redeem(book: &dyn Book, code: &str, pairs: bool) -> Result<Ticket, WebError> {
-    let found = book.redeem(*hash(code).as_bytes(), pairs);
+fn redeem(book: &dyn Book, code: &str) -> Result<Ticket, WebError> {
+    let found = book.redeem(*hash(code).as_bytes());
     found.map_err(WebError::Store)?.ok_or(WebError::BadPass)
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     action: impl FnOnce() -> Result<T, WebError> + Send + 'static,
 ) -> Result<T, WebError> {
     let done = tokio::task::spawn_blocking(action).await;

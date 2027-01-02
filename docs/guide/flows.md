@@ -43,7 +43,7 @@ I want to install murmur, so that my machine has a room.
 murmur setup
 ```
 
-The room is there. This machine is now its main machine.
+The room is there. This machine serves the page.
 
 ### Add another machine
 
@@ -465,7 +465,7 @@ murmur requests deny 3f9c2a-7
 murmur requests withdraw 3f9c2a-7
 ```
 
-`withdraw` takes back a request to move a role that you made yourself.
+`withdraw` puts away an answer to a text that you proposed.
 
 ### Allow a tool for a lead without a terminal
 
@@ -907,10 +907,11 @@ I want to use only the keyboard, so that I am faster.
 I want to answer from my phone, so that agents do not wait while I am away.
 
 1. Install Tailscale on the phone, and sign in with the same user.
-2. Run the command, and scan the code.
+2. Run the command, and scan the picture with the camera.
+3. Type the password of murmur on the phone.
 
 ```
-murmur web pair
+murmur web phone
 ```
 
 If the page does not open, run `murmur web`. It says why. `murmur web disable` turns the page off on
@@ -922,7 +923,20 @@ I want to block a lost phone, so that nobody uses murmur with it.
 
 ```
 murmur web devices
-murmur web revoke my-phone
+murmur web end my-phone
+```
+
+`murmur web end --all` signs out all devices. If somebody knows your password, change it too.
+
+### Answer a notice about a new device
+
+A device signed in on the page, and I want to say if it was me.
+
+- Screen: press the line "signed in on the page" in the Inbox. Choose "That was me" or "That was not
+  me".
+
+```
+murmur web known my-phone
 ```
 
 ### Choose the notifications
@@ -1122,21 +1136,34 @@ murmur net use work
 `murmur net deny` takes a machine off a network. `murmur net rename` gives it another name, and
 `murmur net remove` ends your trust in it.
 
-## The main machine
+## The page on all your machines
 
-Details: `murmur docs main`.
+Details: `murmur docs web`.
 
 ### Move the page to another machine
 
-I want to switch my main machine off, so that my phone still works.
+I want to switch a machine off, so that my phone still works.
+
+You do not have to do anything. If the machine that serves the page is off, another one serves it
+after approximately 10 seconds. To choose the machine yourself:
 
 ```
-murmur main laptop
-murmur main order laptop
+murmur web move laptop
+murmur web move --auto
 ```
 
-The first command asks for the move, and you accept it with `murmur requests`. The second one says
-who takes over if the main machine is away for 2 minutes.
+The second command lets murmur pick the machine again.
+
+### Keep the page away from a machine
+
+I want that one machine never serves the page.
+
+- Screen: in Settings, "Web page", turn off the switch of the machine.
+
+```
+murmur web never laptop
+murmur web never laptop --off
+```
 
 ## Other machines
 

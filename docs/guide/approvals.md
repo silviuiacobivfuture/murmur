@@ -175,8 +175,3 @@ A lead that murmur started has no terminal. If it wants to use a tool, it asks y
 You see the whole command. Your yes counts for this one time, and needs the PIN. If you do not
 answer in 10 minutes, murmur denies it. All other Claude sessions ask in their own terminal,
 as always.
-
-## Requests to move a role
-
-A request to move the main machine is not a message. No policy accepts it for you. See
-`murmur requests` and `murmur docs main`.

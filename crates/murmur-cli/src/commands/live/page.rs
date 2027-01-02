@@ -7,7 +7,6 @@ use crate::{
     commands::{
         messages::{Names, is_visible, preview, summary},
         overview::{self, Target, Waits},
-        requests::Can,
     },
     look::{Look, Tone},
     text::{fit, width},
@@ -169,11 +168,6 @@ fn recent(look: &Look, model: &Model, free: usize, lines: &mut Vec<String>) {
 fn keys_for(model: &Model, at: &Target, more: bool) -> String {
     let answer = match model.waits(at) {
         None => "",
-        Some(Waits::Role(request)) => match Can::of(request) {
-            Can::Answer => "a accepts   d refuses   ",
-            Can::Withdraw => "d withdraws it   ",
-            Can::Wait => "",
-        },
         Some(Waits::Task(_, TaskWish::Finish)) => "a finishes it   d gives it back   ",
         Some(Waits::Task(_, TaskWish::Refused)) => "a puts it away   ",
         Some(Waits::Task(_, TaskWish::Allow)) => "a allows   d cancels it   ",

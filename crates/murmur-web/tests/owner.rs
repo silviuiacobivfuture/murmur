@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Setup, nets::PASSWORD, setup};
-use murmur_proto::{Limits, LoginAsk, Request, Secret};
+use murmur_proto::{Limits, LoginAsk, PhoneId, Request, Secret};
 use serde_json::{Value, json};
 
 async fn post(setup: &Setup, cookie: &str, path: &str, body: Value) -> (u16, String) {
@@ -59,10 +59,9 @@ async fn without_a_pin_everything_offered_works() {
     let storage: Value = serde_json::from_slice(&storage.body).unwrap();
     assert_eq!(storage["limits"]["messages"], 10);
 
-    let (status, text) = post(&setup, &cookie, "pairing", json!({})).await;
-    assert_eq!(status, 200);
-    let code: Value = serde_json::from_str(&text).unwrap();
-    assert!(code["url"].as_str().unwrap().contains("#pair="));
+    let address = setup.get("/api/address", &cookie).await;
+    let code: Value = serde_json::from_slice(&address.body).unwrap();
+    assert_eq!(code["url"], format!("http://{}/", setup.host));
     let lines = code["code"].as_array().unwrap();
     assert!(
         lines
@@ -95,7 +94,13 @@ async fn a_pin_protects_access_but_not_everyday_answers() {
         ("revoke", json!({"phone": "pixel"})),
         ("page", json!({"enabled": false})),
         ("limits", serde_json::from_str(LIMITS).unwrap()),
-        ("pairing", json!({})),
+        ("web", json!({"ask": "move", "to": "laptop"})),
+        (
+            "web",
+            json!({"ask": "never", "machine": "laptop", "never": true}),
+        ),
+        ("web", json!({"ask": "known", "device": PhoneId([9; 16])})),
+        ("web", json!({"ask": "end_all"})),
     ] {
         let (status, text) = post(&setup, &cookie, path, body).await;
         assert_eq!(status, 409, "{path}");
@@ -164,16 +169,16 @@ async fn unlocking_is_for_one_phone_until_it_is_revoked() {
     let unlock = json!({"pin": "1234"});
     assert_eq!(post(&setup, &cookie, "unlock", unlock).await.0, 204);
     assert!(!unlocked(&setup, &other).await);
-    let pairing = |cookie| post(&setup, cookie, "pairing", json!({}));
-    assert_eq!(pairing(&other).await.0, 409);
-    assert_eq!(pairing(&cookie).await.0, 200);
+    let move_it = |cookie| post(&setup, cookie, "web", json!({"ask": "move", "to": null}));
+    assert_eq!(move_it(&other).await.0, 409);
+    assert_eq!(move_it(&cookie).await.0, 204);
 
     // The next phone with this name has not given the PIN.
     setup.phones.revoke(&"pixel".parse().unwrap()).unwrap();
-    assert_eq!(pairing(&cookie).await.0, 401);
+    assert_eq!(move_it(&cookie).await.0, 401);
     let next = setup.pair().await;
     assert!(!unlocked(&setup, &next).await);
-    assert_eq!(pairing(&next).await.0, 409);
+    assert_eq!(move_it(&next).await.0, 409);
 }
 
 #[tokio::test]

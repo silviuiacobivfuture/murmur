@@ -1,53 +1,74 @@
-//! `murmur web`: the page for phones and browsers.
+//! `murmur web`: which machine serves the page, moving it, and the devices that are signed
+//! in there.
+
+mod devices;
+mod picture;
 
 use std::time::Duration;
 
 use murmur_core::Label;
-use murmur_proto::{AppAsk, Reply, Request, Status};
-use qrcode::{Color, EcLevel, QrCode};
-
+use murmur_proto::{AppAsk, PageAsk, PageInfo, PageMachine, Request, Status};
 use tokio::time::sleep;
 
-use super::{Outcome, finish, success};
+use self::{
+    devices::{devices, new},
+    picture::qr,
+};
+use super::{NO_ROOM, Outcome, finish};
 use crate::{
     CliError, Env,
     args::{Switch, Web},
     check::{self, Check},
     daemon::Daemon,
     error::exit,
-    look::duration,
+    look::{Look, Tone},
     text::clean,
 };
 
-/// The standard asks for four empty modules around a code.
-const MARGIN: usize = 4;
-const LOOK_AGAIN: Duration = Duration::from_millis(500);
-
 pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
+    let command = command.unwrap_or(Web::Status);
+    match command {
+        // Before the daemon is asked, since it has nothing to say about it.
+        Web::Pair => {
+            return Err(gone(
+                "a device needs no code any more",
+                "open the page on the device and type the password of murmur there; `murmur web \
+                 phone` shows the address"
+                    .into(),
+            ));
+        }
+        Web::Revoke { rest } => {
+            let device = rest.first().map_or("<device>", String::as_str);
+            return Err(gone(
+                "this command has another name",
+                format!("run `murmur web end {device}`"),
+            ));
+        }
+        _ => {}
+    }
     let mut daemon = Daemon::connect(env).await?;
-    match command.unwrap_or(Web::Status) {
-        Web::Status => {
+    match command {
+        Web::Status | Web::Pair | Web::Revoke { .. } => {
             let status = daemon.status().await?;
             let status = Box::pin(settled(&mut daemon, status)).await;
             show(env, &status).await
         }
         Web::Enable => {
-            let reply = turn(env, &mut daemon, true).await?;
+            let request = Request::SetWeb { enabled: true };
+            let reply = daemon.perform(env, &request).await?;
             let status = daemon.status().await?;
             let address = page(&status).cloned().unwrap_or_default();
             let done = format!(
-                "The web page is on: {}\n  Pair a phone with `murmur web pair`.",
+                "The web page is on: {}\n  `murmur web phone` shows the address to a phone.",
                 clean(&address)
             );
             finish(env, &reply, &done)
         }
         Web::Disable => {
-            let reply = turn(env, &mut daemon, false).await?;
-            finish(
-                env,
-                &reply,
-                "The web page is off. Paired devices stay paired.",
-            )
+            let request = Request::SetWeb { enabled: false };
+            let reply = daemon.perform(env, &request).await?;
+            let done = "The web page is off. Devices stay signed in until it is on again.";
+            finish(env, &reply, done)
         }
         Web::App { state } => {
             let enabled = state == Switch::On;
@@ -59,54 +80,93 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
             };
             finish(env, &reply, done)
         }
-        Web::Pair => pair(env, &mut daemon).await,
-        Web::Devices => {
-            let Status {
-                phones, devices, ..
-            } = daemon.status().await?;
-            if env.json {
-                env.print_json(&serde_json::json!({ "phones": phones, "devices": devices }))?;
-            } else if phones.is_empty() {
-                env.print("No devices are paired. Pair a phone with `murmur web pair`.")?;
-            } else {
-                let look = env.look();
-                let line = |phone: &Label| {
-                    let Some(device) = devices.iter().find(|one| one.name == *phone) else {
-                        return phone.to_string();
-                    };
-                    let ago = look.since(device.since);
-                    // Shows one that somebody let in without the Human.
-                    let through = device.through.as_ref();
-                    let through = through.map_or_else(String::new, |by| format!(" through {by}"));
-                    format!("{phone}  paired {ago} ago{through}")
-                };
-                let names: Vec<_> = phones.iter().map(line).collect();
-                let hint = env
-                    .look()
-                    .hint("Remove one with `murmur web revoke <device>`.");
-                env.print(&format!("{}\n{hint}", names.join("\n")))?;
-            }
-            Ok(exit::OK)
-        }
-        Web::Revoke { phone, yes } => {
-            let phone: Label = phone.parse()?;
-            env.confirm(&format!("Remove the access of {phone}?"), yes.yes)?;
-            let request = Request::RevokePhone {
-                phone: phone.clone(),
+        Web::Phone => phone(env, &mut daemon).await,
+        Web::Move { machine, .. } => move_to(env, &mut daemon, machine).await,
+        Web::Never { machine, off } => {
+            let machine: Label = machine.parse()?;
+            let done = match off {
+                true => format!("{machine} may serve the page again."),
+                false => format!("{machine} never serves the page now. It still leads there."),
             };
+            let never = !off;
+            let request = Request::Page(PageAsk::Never { machine, never });
             let reply = daemon.perform(env, &request).await?;
-            finish(env, &reply, &format!("{phone} no longer has access."))
+            finish(env, &reply, &done)
+        }
+        Web::Devices => devices(env, &daemon.status().await?),
+        Web::Known { device } => {
+            let status = daemon.status().await?;
+            let new = status.roles.page.iter().flat_map(|page| &page.new);
+            let found = new.clone().find(|one| one.name.as_str() == device);
+            let device = found.map(|one| one.device).ok_or(CliError::Usage {
+                message: format!("there is no new sign-in of a device {}", clean(&device)),
+                fix: "run `murmur web devices` to see them".into(),
+            })?;
+            let request = Request::Page(PageAsk::Known { device });
+            let reply = daemon.perform(env, &request).await?;
+            finish(env, &reply, "murmur says no more about this sign-in.")
+        }
+        Web::End { device, yes, .. } => {
+            let (question, request, done) = match device {
+                Some(device) => {
+                    let phone: Label = device.parse()?;
+                    (
+                        format!("Sign out {phone}?"),
+                        Request::RevokePhone {
+                            phone: phone.clone(),
+                        },
+                        format!("{phone} is signed out on all machines."),
+                    )
+                }
+                None => (
+                    "Sign out all devices?".into(),
+                    Request::Page(PageAsk::EndAll { keep: None }),
+                    "All devices are signed out. Each of them needs the password again.".into(),
+                ),
+            };
+            env.confirm(&question, yes.yes)?;
+            let reply = daemon.perform(env, &request).await?;
+            let hint = "If somebody else was signed in, change the password: `murmur password`.";
+            finish(env, &reply, &format!("{done}\n  {hint}"))
         }
     }
 }
 
-async fn turn(env: &mut Env, daemon: &mut Daemon, enabled: bool) -> Result<Reply, CliError> {
-    daemon.perform(env, &Request::SetWeb { enabled }).await
+fn gone(message: &str, fix: String) -> CliError {
+    CliError::Usage {
+        message: message.into(),
+        fix,
+    }
 }
 
-/// Where the page is. Only the main machine serves it.
+/// For `murmur main`, which was a command before 0.9.
+pub fn no_main(typed: &[String]) -> CliError {
+    let fix = match typed {
+        [machine] if machine != "order" => format!("run `murmur web move {machine}`"),
+        [] => "run `murmur web` to see which machine serves the page".into(),
+        _ => "murmur finds the next machine by itself; `murmur web never <machine>` leaves one out"
+            .into(),
+    };
+    gone("there is no main machine any more", fix)
+}
+
+/// Where the page is.
 fn page(status: &Status) -> Option<&String> {
     status.web.as_ref().or(status.roles.page_url.as_ref())
+}
+
+async fn move_to(env: &mut Env, daemon: &mut Daemon, machine: Option<String>) -> Outcome {
+    let to: Option<Label> = machine.map(|name| name.parse()).transpose()?;
+    let request = Request::Page(PageAsk::Move { to: to.clone() });
+    let reply = daemon.perform(env, &request).await?;
+    let done = match to {
+        Some(to) => format!(
+            "{to} serves the page from now on. Open pages go there by themselves within seconds. \
+             If {to} is away, another machine serves it until {to} is back."
+        ),
+        None => "murmur picks the machine for the page again.".into(),
+    };
+    finish(env, &reply, &done)
 }
 
 /// How often to ask again: the tailnet answers in a moment, and a page behind a
@@ -136,14 +196,6 @@ pub(super) async fn settled(daemon: &mut Daemon, status: Status) -> Status {
     latest
 }
 
-/// What stands in the way now, and the state of each phone. Called in a box: a
-/// status is large, and the futures of all commands lie in one another.
-async fn found(env: &mut Env, daemon: &mut Daemon) -> Result<(Vec<Check>, Vec<String>), CliError> {
-    let status = daemon.status().await?;
-    let status = settled(daemon, status).await;
-    Ok((diagnose(env, &status), states(&status)))
-}
-
 /// What stands between a phone and the page.
 fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
     let shields_up = check::shields_up(env);
@@ -157,74 +209,130 @@ async fn show(env: &mut Env, status: &Status) -> Outcome {
     };
     if env.json {
         env.print_json(&serde_json::json!({
-            "web": status.web, "page_url": status.roles.page_url, "phones": status.phones,
-            "visits": status.visits, "checks": checks,
+            "web": status.web, "page_url": status.roles.page_url, "page": status.roles.page,
+            "devices": status.devices, "visits": status.visits, "checks": checks,
         }))?;
         return Ok(exit::OK);
     }
-    let found = match checks.is_empty() {
-        true => String::new(),
-        false => format!("\n\n{}", check::view(&env.look(), &checks)),
-    };
-    let text = match (&status.web, page(status)) {
+    if status.room.is_none() {
+        env.print(NO_ROOM)?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let info = status.roles.page.clone().unwrap_or_default();
+    if !info.on && page(status).is_none() {
+        env.print("The web page is off. Turn it on with `murmur web enable`.")?;
+        return Ok(exit::OK);
+    }
+    let mut text = match (page(status), info.nobody()) {
         (Some(address), _) => {
-            let names: Vec<_> = status.phones.iter().map(Label::as_str).collect();
-            let paired = match names.as_slice() {
-                [] => "none. Pair a phone with `murmur web pair`.".into(),
-                names => names.join(", "),
-            };
-            let address = clean(address);
-            format!("The web page is on: {address}\nPaired devices: {paired}{found}")
-        }
-        (None, Some(address)) => {
-            let machine = status.page_machine();
-            let on = machine.map_or_else(|| "another machine".into(), |it| it.name.to_string());
+            let machine = info
+                .machine
+                .as_ref()
+                .map_or("another machine", Label::as_str);
             format!(
-                "The web page is on {on}: {}\nOnly your main machine serves it. Pair a phone \
-                 with `murmur web pair`.{found}",
-                clean(address)
+                "{}\n{}",
+                look.paint(Tone::Code, &clean(address)),
+                serves(&look, &info, machine)
             )
         }
-        (None, None) => "The web page is off. Turn it on with `murmur web enable`.".into(),
+        (None, why) => why.unwrap_or("The page starts.").to_owned(),
     };
+    text += "\n\n";
+    text += &look.heading("Your machines");
+    for machine in &info.machines {
+        text += &row(&look, machine, &info);
+    }
+    text += &format!("\n{}", signed_in(&look, status));
+    if !checks.is_empty() {
+        text += &format!("\n{}\n", check::view(&look, &checks));
+    }
+    text += "\n";
+    text += &look.hint(
+        "Each address works: it leads to the machine that serves the page. `murmur web move \
+         <machine>` moves the page, and `murmur web phone` shows the address to a phone.",
+    );
     env.print(&text)?;
     Ok(exit::OK)
 }
 
-/// Pairing needs the page, so a person is asked instead of sent away.
+fn serves(look: &Look, info: &PageInfo, machine: &str) -> String {
+    let since = info.since.map(|at| format!(" for {}", look.since(at)));
+    let why = match &info.picked {
+        Some(picked) if picked.as_str() == machine => "You picked it.".into(),
+        Some(picked) => format!("You picked {picked}, which is not there. It gets the page back."),
+        None => "murmur picked it.".into(),
+    };
+    format!("{machine} serves it{}. {why}", since.unwrap_or_default())
+}
+
+fn row(look: &Look, machine: &PageMachine, info: &PageInfo) -> String {
+    let (tone, state) = if info.machine.as_ref() == Some(&machine.name) {
+        (Tone::Good, "serves the page")
+    } else if !machine.online {
+        (Tone::Quiet, "is away")
+    } else if machine.never {
+        (Tone::Quiet, "leads there, and never serves it")
+    } else if !machine.able {
+        (Tone::Warn, "cannot start the page")
+    } else {
+        (Tone::Quiet, "leads there")
+    };
+    let name = look.paint(Tone::Strong, &format!("{:<14}", machine.name.as_str()));
+    let url = machine.url.as_deref().map(clean).unwrap_or_default();
+    let url = look.paint(Tone::Code, &url);
+    format!("  {name} {}  {url}\n", look.paint(tone, state))
+}
+
+fn signed_in(look: &Look, status: &Status) -> String {
+    let count = status.phones.len();
+    let mut text = match count {
+        0 => {
+            "No device is signed in. Open the address on one, and type the password there.\n".into()
+        }
+        1 => "1 device is signed in. `murmur web devices` shows it.\n".into(),
+        count => format!("{count} devices are signed in. `murmur web devices` lists them.\n"),
+    };
+    for one in status.roles.page.iter().flat_map(|page| &page.new) {
+        text += &format!("{}\n", look.paint(Tone::Warn, &new(look, one)));
+    }
+    text
+}
+
+/// A page that is off is offered, so a person is asked instead of sent away.
 async fn offer_page(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    if !env.can_ask() || page(&daemon.status().await?).is_some() {
+    let status = daemon.status().await?;
+    if !env.can_ask() || status.roles.page.as_ref().is_some_and(|page| page.on) {
         return Ok(());
     }
-    env.note("The web page is off, and a phone can only be paired while it is on.");
+    env.note("The web page is off.");
     env.weigh(
         &["You see your agents and answer them from your phone."],
-        &["Your other devices on the tailnet can reach the page. Each must be paired first."],
+        &["Your other devices on the tailnet can reach the page. It asks each for your password."],
         "yes. `murmur web disable` turns it off again.",
     );
     if !env.agree("Turn it on now?", true, "`murmur web enable` first")? {
         return Err(CliError::Declined);
     }
-    turn(env, daemon, true).await.map(|_| ())
+    let on = Request::SetWeb { enabled: true };
+    daemon.perform(env, &on).await.map(|_| ())
 }
 
-async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
+async fn phone(env: &mut Env, daemon: &mut Daemon) -> Outcome {
     offer_page(env, daemon).await?;
-    let reply = daemon.request(env, &Request::PairPhone).await?;
+    let status = daemon.status().await?;
+    let status = Box::pin(settled(daemon, status)).await;
+    let Some(url) = page(&status).cloned() else {
+        return show(env, &status).await;
+    };
     if env.json {
-        env.print_json(&reply)?;
+        env.print_json(&serde_json::json!({ "url": url }))?;
         return Ok(exit::OK);
     }
-    let Reply::PairCode { url, expires } = reply else {
-        return Err(CliError::UnexpectedReply);
-    };
     let mut text = String::new();
     // Before the phone tries: a phone outside the tailnet shows only a blank page.
-    let (checks, before) = Box::pin(found(env, daemon)).await?;
-    let in_the_way: Vec<_> = checks
-        .into_iter()
-        .filter(|check| check.lost.is_some())
-        .collect();
+    let checks = diagnose(env, &status).into_iter();
+    let in_the_way: Vec<_> = checks.filter(|check| check.lost.is_some()).collect();
     if !in_the_way.is_empty() {
         text += &format!("{}\n", check::view(&env.look(), &in_the_way));
     }
@@ -232,121 +340,16 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
     if let Some(width) = env.width {
         match qr(&url, env.out_color) {
             Some((code, size)) if size <= width => {
-                text += "Scan this with the phone's camera. The phone must be on your tailnet.\n\n";
+                text +=
+                    "Point the camera of the phone at this. The phone must be on your tailnet.\n\n";
                 text += &code;
             }
-            _ => text += "This terminal is too narrow for the QR code. Open this on the phone:\n",
+            _ => text += "This terminal is too narrow for the picture. Open this on the phone:\n",
         }
         text.push('\n');
     }
     text += &format!("{}\n", clean(&url));
-    // Rounded up, since a moment has passed already.
-    let left = expires.saturating_sub((env.now)()).div_ceil(60_000) * 60;
-    text += &format!(
-        "It works once and expires in {}. Do not share it.\n",
-        duration(left)
-    );
+    text += "Type the password of murmur there. The phone then stays signed in.\n";
     env.print(&text)?;
-    if env.can_ask() && env.width.is_some() {
-        Box::pin(wait(env, daemon, expires, before)).await?;
-    }
     Ok(exit::OK)
-}
-
-/// Says what becomes of the code, and why nothing happens if nothing does.
-async fn wait(
-    env: &mut Env,
-    daemon: &mut Daemon,
-    expires: u64,
-    mut told: Vec<String>,
-) -> Result<(), CliError> {
-    env.note("Waiting for the phone. Ctrl+C stops waiting; the code keeps working.");
-    let start = (env.now)();
-    let known = daemon.status().await?.phones;
-    let mut arrived = false;
-    while (env.now)() < expires {
-        let status = daemon.status().await?;
-        if let Some(phone) = status.phones.iter().find(|phone| !known.contains(phone)) {
-            let line = success(env, &format!("{phone} is paired."));
-            return env.print(&line);
-        }
-        if !arrived && let Some(visit) = status.visits.iter().find(|visit| visit.at >= start) {
-            arrived = true;
-            let address = visit.address;
-            env.note(&format!(
-                "A device ({address}) opened the page. Confirm on it to pair it."
-            ));
-        }
-        // Each change once: a phone came into the tailnet, or left it.
-        let now = states(&status);
-        if !arrived && status.reach.is_some() && now != told {
-            let checks = check::phones(&status, None, &env.host, &env.err_look());
-            env.note(&check::view(&env.err_look(), &checks));
-            told = now;
-        }
-        sleep(LOOK_AGAIN).await;
-    }
-    env.note("The code has expired. Run `murmur web pair` for a new one.");
-    Ok(())
-}
-
-/// What changes when a phone comes or goes, without the times.
-fn states(status: &Status) -> Vec<String> {
-    let Some(reach) = &status.reach else {
-        return Vec::new();
-    };
-    let phones = reach.phones.iter().flatten();
-    let mut all: Vec<_> = phones
-        .map(|one| format!("{} {:?}", one.name, one.state))
-        .collect();
-    all.push(format!("{:?}", reach.page));
-    all
-}
-
-/// A QR code with two rows of modules per line, and its width in columns.
-fn qr(url: &str, color: bool) -> Option<(String, usize)> {
-    let code = QrCode::with_error_correction_level(url, EcLevel::L).ok()?;
-    let size = code.width() + 2 * MARGIN;
-    let dark = |x: usize, y: usize| {
-        let inside = MARGIN..MARGIN + code.width();
-        inside.contains(&x) && inside.contains(&y) && code[(x - MARGIN, y - MARGIN)] == Color::Dark
-    };
-    let mut text = String::new();
-    for y in (0..size).step_by(2) {
-        let row = (0..size).map(|x| match (dark(x, y), dark(x, y + 1)) {
-            // Drawn in the light colour, as most terminals are dark.
-            (false, false) => '█',
-            (false, true) => '▀',
-            (true, false) => '▄',
-            (true, true) => ' ',
-        });
-        let row: String = row.collect();
-        if color {
-            // Fixed colours, so the code is dark on light under any theme.
-            text += &format!("\x1b[97;40m{row}\x1b[0m\n");
-        } else {
-            text += &format!("{row}\n");
-        }
-    }
-    Some((text, size))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_code_is_square_and_has_a_margin() {
-        let (text, size) = qr("https://desk.example.ts.net:8443/pair#abcdef", false).unwrap();
-        let lines: Vec<Vec<char>> = text.lines().map(|line| line.chars().collect()).collect();
-        assert!(lines.iter().all(|line| line.len() == size));
-        assert_eq!(lines.len(), size.div_ceil(2));
-        for line in &lines[..2] {
-            assert!(line.iter().all(|c| *c == '█'));
-        }
-        assert!(lines.iter().all(|line| line[..4] == ['█'; 4]));
-        // The top left finder pattern: seven dark modules, then a light one.
-        let top: String = lines[2][4..12].iter().collect();
-        assert_eq!(top, " ▄▄▄▄▄ █");
-    }
 }

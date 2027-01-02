@@ -85,7 +85,7 @@ function layoutReady(mode) {
   layout.mode = mode;
 }
 
-// Draws the other layout, if it is open. `inside` is whether this device is paired.
+// Draws the other layout, if it is open. `inside` is whether this device is signed in.
 function drawLayout(inside) {
   if (!layout.isOpen || !inside) return false;
   const { mode, loading, failure } = layout;

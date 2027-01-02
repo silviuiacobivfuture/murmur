@@ -75,7 +75,7 @@ function keepPlace(shown) {
 
 // Goes to the next card, or to the one before. Returns whether there is one.
 function stepCard(by) {
-  const shown = sifted(inSections(inboxEntries())).left;
+  const shown = sifted(inSections(blocking())).left;
   const marked = markedEntry();
   const from = isPhone() ? placeIn(shown) : marked ? shown.findIndex((entry) => keyOf(entry) === keyOf(marked)) : by > 0 ? -1 : shown.length;
   const next = shown[from + by];

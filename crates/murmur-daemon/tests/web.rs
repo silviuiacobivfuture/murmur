@@ -5,7 +5,7 @@ mod common;
 
 use common::{Addresses, Machine, PASSWORD};
 use murmur_core::{Policy, PolicySource};
-use murmur_proto::{Reply, Request, Scope, Secret};
+use murmur_proto::{PageAsk, Request, Scope, Secret};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -35,13 +35,17 @@ fn port(host: &str) -> &str {
     host.rsplit(':').next().unwrap()
 }
 
+fn signs_in() -> String {
+    format!(r#"{{"password":"{PASSWORD}","name":"pixel"}}"#)
+}
+
 async fn page(machine: &Machine) -> String {
     let status = machine.until("page on", |s| s.web.is_some()).await;
     host(&status.web.unwrap())
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_paired_phone_controls_the_room_until_revoked() {
+async fn a_signed_in_phone_controls_the_room_until_revoked() {
     let mut machine = Machine::start(&Addresses::default()).await;
     let turn_on = || Request::SetWeb { enabled: true };
     assert_eq!(machine.code(turn_on()).await, "room.none");
@@ -52,20 +56,17 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
         .ask(Request::SetWeb { enabled: false })
         .await
         .unwrap();
-    assert_eq!(machine.code(Request::PairPhone).await, "web.off");
+    assert!(machine.status().await.web.is_none());
     machine.ask(turn_on()).await.unwrap();
     machine
         .ask(turn_on())
         .await
         .expect("harmless when it is on");
-    let Reply::PairCode { url, .. } = machine.ask(Request::PairPhone).await.unwrap() else {
-        panic!("no code");
-    };
     let first = page(&machine).await;
-    assert_eq!(host(&url), first);
-    let code = url.split_once("#pair=").unwrap().1;
-    let body = format!(r#"{{"code":"{code}","name":"pixel"}}"#);
-    let (status, answer) = http(&first, "POST", "/api/pair", "", &body).await;
+    let wrong = r#"{"password":"a wrong password","name":"pixel"}"#;
+    let (status, answer) = http(&first, "POST", "/api/signin", "", wrong).await;
+    assert_ne!(status, 200, "{answer}");
+    let (status, answer) = http(&first, "POST", "/api/signin", "", &signs_in()).await;
     assert_eq!(status, 200, "{answer}");
     let cookie = answer
         .lines()
@@ -74,7 +75,7 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
         .unwrap()
         .to_owned();
 
-    // The PIN stops local programs. A phone that the Human paired needs it only to
+    // The PIN stops local programs. A phone that is signed in needs it only to
     // let more pass, since whoever holds the phone could do that.
     let pin = Request::SetPin {
         current: None,
@@ -88,7 +89,8 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
         policy: Some(Policy::Auto),
     };
     assert_eq!(machine.code(auto).await, "control.locked");
-    assert_eq!(machine.code(Request::PairPhone).await, "control.locked");
+    let end_all = Request::Page(PageAsk::EndAll { keep: None });
+    assert_eq!(machine.code(end_all).await, "control.locked");
     let change = r#"{"scope":{"agent":{"agent":"one","machine":"alpha"}},"policy":"auto"}"#;
     let (status, answer) = http(&first, "POST", "/api/policy", "", change).await;
     assert_eq!(status, 401, "{answer}");
@@ -155,7 +157,7 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
     assert!(TcpStream::connect(&second).await.is_err());
 }
 
-/// Pairing a phone needed the PIN of the first room, and of no other.
+/// Signing in takes the password, and no PIN of any room.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
     let machine = Machine::start(&Addresses::default()).await;
@@ -185,13 +187,8 @@ async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
         .ask(Request::SetWeb { enabled: true })
         .await
         .unwrap();
-    let Reply::PairCode { url, .. } = machine.ask(Request::PairPhone).await.unwrap() else {
-        panic!("no code");
-    };
     let host = page(&machine).await;
-    let code = url.split_once("#pair=").unwrap().1;
-    let body = format!(r#"{{"code":"{code}","name":"pixel"}}"#);
-    let (_, answer) = http(&host, "POST", "/api/pair", "", &body).await;
+    let (_, answer) = http(&host, "POST", "/api/signin", "", &signs_in()).await;
     let cookie = answer
         .lines()
         .find_map(|line| line.strip_prefix("set-cookie: "))

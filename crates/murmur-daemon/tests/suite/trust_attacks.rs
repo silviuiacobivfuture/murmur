@@ -78,7 +78,7 @@ async fn a_machine_is_signed_for_only_where_it_really_is() {
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_else_can_hand_out_certificates() {
     let [mut a, b, mut c] = with_page().await;
-    // Nobody signs while the main machine is away and nobody stands in yet.
+    // Nobody signs while the machine with the page is away and no other one serves yet.
     switch(&b, true).await;
     a.stop().await;
     c.stop().await;

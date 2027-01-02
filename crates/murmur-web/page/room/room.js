@@ -91,7 +91,7 @@ const whatIsThis = () => block({ key: 'what' },
 const PASSWORD_OR_PIN = ['The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with your murmur password.',
   'The PIN is only for this room. Your murmur password is another thing: it is one for all your rooms and machines, and it is in Settings.'];
 const PIN_AWAY = 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.';
-const PIN_HOME = 'This page asks for it once before you change who has access, storage limits or the main machine. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.';
+const PIN_HOME = 'This page asks for it once before you change who has access, storage limits or the machine that serves this page. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Signed-in devices write messages and answer approvals without it.';
 
 const storagePart = () => [storageSettings(), note(`This is about ${thisMachine()} only. Each machine keeps its own messages and files. To change another one, open murmur there.`)];
 
@@ -145,7 +145,6 @@ function machinesPart() {
       machine.is_this && rooms().length > 0 && note(inRooms())]),
     h('div', { key: 'phones', class: 'line' }, icon('DEVICE_MOBILE', 18), grow(word('Phones', 'medium'), faint(phones.join(', ') || 'None'))),
     line(button('Machines', () => openView('Machines'), { 'aria-label': 'Show the machines' })), machines().length === 1 && note(ALONE)),
-    mainSettings(),
   ];
 }
 

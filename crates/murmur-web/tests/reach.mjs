@@ -108,11 +108,11 @@ test('the name of a phone is shown as text', () => {
   assert.match(drawn.text, /<b>x<\/b> is connected to your tailnet/);
 });
 
-test('the pairing sheet says it above the code, until a device opened the page', () => {
-  run(`state.status = ${JSON.stringify({ ...here([phone('away', ago(HOUR))]), visits: [], phones: [] })}`);
-  const sheet = (seen) => run(`h('div', null, sheets.made.pairBody({ kind: 'pair', known: [], seen: ${JSON.stringify(seen)}, waiting: false, failure: null, url: 'http://100.64.0.1:47801/#pair=x', expires: Date.now() + 60000, code: null }))`).text;
-  assert.match(sheet([]), /^Scan this[^]*pocket is not connected to your tailnet.*Open the Tailscale app on it and switch it on[^]*Valid for/, 'above the code, where a phone shows it without scrolling');
-  run(`state.status.visits = [{ address: '100.64.0.9', at: Date.now() }]`);
-  assert.match(sheet([]), /A device opened the page\. Confirm on it to pair it\./);
-  assert.doesNotMatch(sheet([]), /not connected/);
+test('the sheet with the address says it above the picture, until a device signed in', () => {
+  run(`state.status = ${JSON.stringify({ ...here([phone('away', ago(HOUR))]), visits: [], phones: ['tablet'] })}`);
+  const sheet = () => run(`h('div', null, sheets.made.addressBody({ kind: 'address', known: ['tablet'], failure: null, url: 'http://100.64.0.1:47801/', code: ['10', '01'] }))`).text;
+  assert.match(sheet(), /^Scan this[^]*password of murmur[^]*pocket is not connected to your tailnet.*Open the Tailscale app on it and switch it on[^]*Copy address/, 'above the picture, where a phone shows it without scrolling');
+  run(`state.status.phones = ['tablet', 'pocket']`);
+  assert.match(sheet(), /pocket signed in/);
+  assert.doesNotMatch(sheet(), /not connected/);
 });

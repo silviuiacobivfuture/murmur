@@ -66,7 +66,7 @@ async fn all_pages_get_https_from_one_authority_that_is_gone() {
 
     // A phone that trusts it goes on after a restart.
     a.resume().await;
-    until_serving(&a, "alpha").await;
+    until_served(&[&a], "alpha").await;
     let again = until_secure(&a, "alpha").await;
     assert_eq!(again.authority, all[0].authority);
     again.send("GET /", "", "").await.unwrap();
@@ -135,10 +135,10 @@ async fn a_phone_stays_on_https_when_another_machine_takes_over() {
         "{answer}"
     );
 
-    // It trusts the one that stands in. The first one then leads there, over
+    // It trusts the next one. The first one then leads there, over
     // https whoever came over https.
     a.stop().await;
-    let page = stands_in(&b, "beta").await;
+    let page = page_of(&b).await;
     let there = second.at(&page);
     there.send("GET /", "", "").await.unwrap();
     a.resume().await;

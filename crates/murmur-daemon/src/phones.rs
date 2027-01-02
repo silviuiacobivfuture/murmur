@@ -1,9 +1,10 @@
-//! Phones that every page of this Human lets in, and the passes with which a
-//! phone gets into the page of another machine (`murmur_web::passes`).
+//! Devices that are signed in on the page, and the passes with which one gets into the
+//! page of another machine (`murmur_web::passes`).
 //!
-//! The log knows each phone by an ID, and who was removed. A cookie works only
-//! on the machine that gave it, whose list (`murmur_web::Phones`) has the same
-//! IDs.
+//! The log of the group knows each device by an ID, and who was removed. So does the log
+//! of the room that had the page before there was a group: what it says still counts. A
+//! cookie works only on the machine that gave it, whose list (`murmur_web::Phones`) has
+//! the same IDs.
 
 mod book;
 
@@ -15,26 +16,22 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
-use murmur_proto::{Device, Pass, PhoneId, Reply, Secret};
-use murmur_web::{Given as GivenBy, WebError, hash_of, mark_of, new_code, seal_of};
+use murmur_proto::{Device, Pass, PhoneId, SIGNED_IN_MILLIS, Secret};
+use murmur_web::{Given as GivenBy, Phone, WebError, hash_of, mark_of, new_code, seal_of};
 use tokio::task::block_in_place;
 
 pub(crate) use self::book::Known;
 use crate::{
-    DaemonError, RoleError,
+    DaemonError,
     house::House,
     hub::{Hub, lock, now},
-    main_role::{holder, may_serve},
-    profile::random,
-    web,
+    page, web,
 };
 
-/// A pass is as good as a paired phone, so a forgotten one must end.
-const PASS_MILLIS: u64 = 90 * DAY_MILLIS;
-/// A phone gets a new one in time, whenever its page is open.
-const RENEW_MILLIS: u64 = 30 * DAY_MILLIS;
-/// As long as a code of the machine that serves the page.
-const PAIR_MILLIS: u64 = 5 * 60 * 1000;
+/// A pass is as good as a sign-in, so one that nobody uses ends after the same time.
+const PASS_MILLIS: u64 = SIGNED_IN_MILLIS;
+/// A device gets a new one in time, whenever its page is open.
+const RENEW_MILLIS: u64 = 10 * DAY_MILLIS;
 /// A clock may be set back a little. If it is far behind, nothing can be said
 /// about the age of a pass.
 const CLOCK_MILLIS: u64 = 60 * 1000;
@@ -79,32 +76,43 @@ fn age(since: u64) -> Option<u64> {
     }
 }
 
-/// Where a phone of this Human can go, and the address of the page there: first
-/// the machine that serves it, then those that stand in.
+/// The logs that know the devices: the one of the group first, and then that of the room
+/// that had the page before.
+fn logs(house: &House, home: &Arc<Hub>) -> Vec<Arc<Hub>> {
+    let room = web::room(house).hub.clone();
+    let before = Some(room).filter(|room| !Arc::ptr_eq(room, home) && room.is_in_room());
+    [home.clone()].into_iter().chain(before).collect()
+}
+
+/// Devices of the room that had the page go on in the group, with the same cookies.
+pub(crate) fn bring(house: &House, home: &Arc<Hub>) -> Result<(), DaemonError> {
+    block_in_place(|| {
+        for before in logs(house, home).iter().skip(1) {
+            home.web.adopt(&before.web)?;
+        }
+        Ok(home.web.phones.tidy()?)
+    })
+}
+
+/// Where a device of this Human can go, and the address of the page there: first
+/// the machine that serves it, then all others.
 fn places(house: &House, engine: &Engine, hub: &Hub) -> Vec<(MachineId, Label, Urls)> {
-    let holder = holder(house);
-    let order = engine.main_choice().map_or_else(Vec::new, |choice| {
-        [choice.main].into_iter().chain(choice.order).collect()
-    });
-    let rank = |id: &MachineId| {
-        let place = order.iter().position(|other| other == id);
-        (Some(*id) != holder, place.unwrap_or(usize::MAX), *id)
-    };
+    let holder = page::holder(house);
     let machines = engine.machines().into_iter();
     let mut places: Vec<_> = machines
         .filter(|(id, _)| *id != engine.id() && engine.is_same_human(*id))
         .filter_map(|(id, name)| {
             // Also of one that is away, with what it said last.
             let facts = hub.fleet.of(id)?.roles?;
-            let url = facts.page_url.clone().filter(|_| may_serve(&facts))?;
+            let url = facts.page_url.clone().filter(|_| facts.able)?;
             Some((id, name, (url, facts.secure_url)))
         })
         .collect();
-    places.sort_by_key(|(id, ..)| rank(id));
+    places.sort_by_key(|(id, ..)| (Some(*id) != holder, *id));
     places
 }
 
-/// Makes a pass for each machine that may stand in, for a phone that is paired
+/// Makes a pass for each other machine, for a device that is signed in
 /// here, except those that it `held` already. Only the phone gets the codes;
 /// the log has their hashes.
 pub(crate) fn passes(
@@ -112,10 +120,10 @@ pub(crate) fn passes(
     phone: PhoneId,
     held: &[String],
 ) -> Result<Vec<Pass>, DaemonError> {
-    let room = web::room(house);
-    let hub = &*room.hub;
+    let home = page::home(house);
+    let hub = &*home;
     if !hub.web.knows(phone) {
-        return Err(WebError::NotPaired.into());
+        return Err(WebError::SignedOut.into());
     }
     let held: Vec<_> = held.iter().filter_map(|mark| hash_of(mark)).collect();
     let mut passes = Vec::new();
@@ -130,7 +138,7 @@ pub(crate) fn passes(
             let (code, hash) = match held.iter().find(is_good) {
                 Some(hash) => (Secret(String::new()), *hash),
                 None if hub.web.given.may_give(phone, id) => {
-                    let (code, hash) = new_code(false)?;
+                    let (code, hash) = new_code()?;
                     new.push((id, hash));
                     (code, hash)
                 }
@@ -150,34 +158,10 @@ pub(crate) fn passes(
     if !new.is_empty() {
         hub.update(|engine| {
             let mut new = new.into_iter();
-            new.try_for_each(|(id, hash)| engine.give_pass(phone, id, hash, false, now()))
+            new.try_for_each(|(id, hash)| engine.give_pass(phone, id, hash, now()))
         })?;
     }
     Ok(passes)
-}
-
-/// Makes a code that pairs a new phone with the machine that serves the page,
-/// from any other one. `None` if none can be reached. Needs a PIN, or a program on
-/// any machine could let in a phone, and `good` would not take the code either.
-pub(crate) fn pair_there(house: &House, hub: &Hub) -> Result<Option<Reply>, DaemonError> {
-    let Some(there) = holder(house) else {
-        return Ok(None);
-    };
-    let facts = hub.fleet.of(there).and_then(|facts| facts.roles);
-    let Some(url) = facts.and_then(|facts| facts.page_url) else {
-        return Ok(None);
-    };
-    if !web::has_pin(hub)? {
-        let name = hub.machine_name(there).ok_or(DaemonError::PageOff)?;
-        return Err(RoleError::PairElsewhere(name).into());
-    }
-    let (code, hash) = new_code(true)?;
-    let phone = PhoneId(random()?);
-    hub.update(|engine| engine.give_pass(phone, there, hash, true, now()))?;
-    Ok(Some(Reply::PairCode {
-        url: format!("{url}#pair={}", code.0),
-        expires: now() + PAIR_MILLIS,
-    }))
 }
 
 /// All phones that a page lets in, or could: those that are paired here first.
@@ -189,19 +173,35 @@ pub(crate) fn names(hub: &Hub) -> Vec<Label> {
     all.filter(|name| seen.insert(name.clone())).collect()
 }
 
-/// Since when each phone gets into the page here, and through which machine.
+/// Since when each device gets into the page, and through which machine. One that signed
+/// in on another machine and was never here has no time of its own yet.
 pub(crate) fn devices(house: &House, hub: &Hub) -> Vec<Device> {
     let name_of = |given: GivenBy| {
-        let mut rooms = house.rooms().into_iter();
-        rooms.find_map(|room| room.hub.machine_name(given.by))
+        let places = house.rooms().into_iter().chain(house.own.places());
+        let mut names = places.filter_map(|room| room.hub.machine_name(given.by));
+        names.next()
     };
-    let phones = hub.web.phones.list().into_iter();
-    let device = |phone: murmur_web::Phone| Device {
+    let here = hub.web.phones.list();
+    let known = hub.with(|active| Ok::<_, DaemonError>(active.engine.phones_since()));
+    let known = known.unwrap_or_default().into_iter();
+    let elsewhere = known.filter(|(id, ..)| here.iter().all(|phone| phone.id != Some(*id)));
+    let elsewhere: Vec<_> = elsewhere
+        .map(|(id, name, since)| Device {
+            name,
+            since,
+            through: None,
+            id: Some(id),
+            used: None,
+        })
+        .collect();
+    let device = |phone: Phone| Device {
         through: phone.given.and_then(name_of),
         name: phone.name,
         since: phone.paired,
+        id: phone.id,
+        used: Some(phone.used),
     };
-    phones.map(device).collect()
+    here.into_iter().map(device).chain(elsewhere).collect()
 }
 
 /// Whether a phone was let in by a machine that is not one of the Human's any
@@ -209,7 +209,7 @@ pub(crate) fn devices(house: &House, hub: &Hub) -> Vec<Device> {
 /// that time, where the machines have other keys.
 fn is_over(house: &House, phone: PhoneId, given: GivenBy) -> Result<bool, DaemonError> {
     let mut is_known = false;
-    for room in house.rooms() {
+    for room in house.rooms().into_iter().chain(house.own.places()) {
         if !room.hub.is_in_room() {
             continue;
         }
@@ -226,25 +226,39 @@ fn is_over(house: &House, phone: PhoneId, given: GivenBy) -> Result<bool, Daemon
     Ok(!is_known)
 }
 
-/// Removes a phone everywhere. What has the same name is the same device: it was
-/// paired on several machines before they knew each other's phones.
-pub(crate) fn remove(hub: &Hub, name: &Label) -> Result<(), DaemonError> {
-    block_in_place(|| hub.web.phones.identify())?;
-    let here = hub.web.phones.list().into_iter();
+/// Removes a device everywhere. What has the same name is the same device: it signed in
+/// on several machines before they knew each other's devices.
+pub(crate) fn remove(house: &House, name: &Label) -> Result<(), DaemonError> {
+    let home = page::home(house);
+    block_in_place(|| home.web.phones.identify())?;
+    let here = home.web.phones.list().into_iter();
     let here = here.filter(|phone| phone.name == *name);
     let mut ids: BTreeSet<_> = here.filter_map(|phone| phone.id).collect();
-    hub.update(|engine| {
-        let known = engine.phones().into_iter();
-        ids.extend(known.filter(|(_, known)| known == name).map(|(id, _)| id));
-        let mut all = ids.iter();
-        all.try_for_each(|id| engine.set_phone(*id, None, now()))
-    })?;
+    for log in logs(house, &home) {
+        let known = log.with(|active| Ok::<_, DaemonError>(active.engine.phones()))?;
+        let known = known.into_iter().filter(|(_, known)| known == name);
+        ids.extend(known.map(|(id, _)| id));
+    }
     if ids.is_empty() {
         return Err(WebError::UnknownPhone(name.clone()).into());
     }
-    let is_out = |phone: &murmur_web::Phone| phone.id.is_some_and(|id| ids.contains(&id));
-    let done = block_in_place(|| hub.web.phones.shut_out(is_out));
-    hub.changed();
+    end(house, &ids.into_iter().collect::<Vec<_>>())
+}
+
+/// Ends these on all machines. The older log hears of those that it knows, since a
+/// machine that was not updated yet reads only that one.
+pub(crate) fn end(house: &House, ids: &[PhoneId]) -> Result<(), DaemonError> {
+    let home = page::home(house);
+    for (place, log) in logs(house, &home).iter().enumerate() {
+        log.update(|engine| {
+            let known: BTreeSet<_> = engine.phones().into_iter().map(|(id, _)| id).collect();
+            let mut ids = ids.iter().filter(|id| place == 0 || known.contains(id));
+            ids.try_for_each(|id| engine.set_phone(*id, None, now()))
+        })?;
+    }
+    let is_out = |phone: &Phone| phone.id.is_some_and(|id| ids.contains(&id));
+    let done = block_in_place(|| home.web.phones.shut_out(is_out));
+    home.changed();
     done?;
     Ok(())
 }
@@ -256,7 +270,7 @@ pub(crate) async fn run(house: Arc<House>) {
     let mut changes = house.first().hub.fleet.changes.subscribe();
     loop {
         changes.borrow_and_update();
-        let hub = web::room(&house).hub.clone();
+        let hub = page::home(&house);
         if hub.is_in_room() && !hub.is_removed() {
             // The next change tries again.
             let _ = tend(&house, &hub);
@@ -268,7 +282,7 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
-fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
+fn tend(house: &House, hub: &Arc<Hub>) -> Result<(), DaemonError> {
     let phones = &hub.web.phones;
     block_in_place(|| phones.identify())?;
     let mut over = Vec::new();
@@ -290,13 +304,22 @@ fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
                 .into_iter();
             unaware.try_for_each(|id| engine.set_phone(id, None, now()))
         })?;
-        let is_out = |phone: &murmur_web::Phone| {
-            phone.given.is_some() && phone.id.is_some_and(|id| over.contains(&id))
-        };
+        let is_out =
+            |phone: &Phone| phone.given.is_some() && phone.id.is_some_and(|id| over.contains(&id));
         block_in_place(|| phones.shut_out(is_out))?;
         hub.changed();
     }
     let here = phones.list();
+    // Also those that a machine removed that was not updated yet.
+    let logs = logs(house, hub);
+    let was_removed = |id: PhoneId| {
+        logs.iter().skip(1).any(|log| {
+            let removed = log.with(|a| Ok::<_, DaemonError>(a.engine.is_phone_removed(id)));
+            removed.unwrap_or(false)
+        })
+    };
+    let before: BTreeSet<_> = here.iter().filter_map(|phone| phone.id).collect();
+    let before: BTreeSet<_> = before.into_iter().filter(|id| was_removed(*id)).collect();
     let (removed, unnamed) = hub.with(|active| {
         let engine = &active.engine;
         let known: BTreeSet<_> = engine.phones().into_iter().map(|(id, _)| id).collect();
@@ -304,13 +327,12 @@ fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
             .iter()
             .filter_map(|phone| Some((phone.id?, &phone.name)));
         let (removed, others): (Vec<_>, Vec<_>) =
-            ids.partition(|(id, _)| engine.is_phone_removed(*id));
+            ids.partition(|(id, _)| before.contains(id) || engine.is_phone_removed(*id));
         let unnamed = others.into_iter().filter(|(id, _)| !known.contains(id));
         Ok::<_, DaemonError>((removed, unnamed.collect::<Vec<_>>()))
     })?;
     if !removed.is_empty() {
-        let is_out =
-            |phone: &murmur_web::Phone| removed.iter().any(|(id, _)| Some(*id) == phone.id);
+        let is_out = |phone: &Phone| removed.iter().any(|(id, _)| Some(*id) == phone.id);
         block_in_place(|| phones.shut_out(is_out))?;
     }
     if !unnamed.is_empty() {

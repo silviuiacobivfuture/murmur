@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::*;
 
 #[derive(Default)]
@@ -40,9 +42,9 @@ fn tokens_survive_a_restart_but_are_stored_only_as_hashes() {
             broken: false,
         })
     };
-    let (_, token) = Phones::open(store())
+    let (_, _, token) = Phones::open(store())
         .unwrap()
-        .add(&label("pixel"), None, &[])
+        .add(&label("pixel"), &[])
         .unwrap();
     assert!(
         !serde_json::to_string(&*lock(&saved))
@@ -63,8 +65,8 @@ fn tokens_survive_a_restart_but_are_stored_only_as_hashes() {
 #[test]
 fn phones_of_another_room_keep_their_cookies() {
     let [old, new] = [(); 2].map(|()| Phones::open(Box::<Memory>::default()).unwrap());
-    let (_, first) = old.add(&label("pixel"), None, &[]).unwrap();
-    let (_, second) = new.add(&label("pixel"), None, &[]).unwrap();
+    let (_, _, first) = old.add(&label("pixel"), &[]).unwrap();
+    let (_, _, second) = new.add(&label("pixel"), &[]).unwrap();
     for _ in 0..2 {
         new.adopt(old.list()).unwrap();
         let named = |token: &str| new.authenticate(token).unwrap().name;
@@ -79,24 +81,24 @@ fn names_stay_unique_and_the_number_of_phones_is_limited() {
     let phones = Phones::open(Box::<Memory>::default()).unwrap();
     let long = label(&"a".repeat(63));
     for _ in 0..MAX_PHONES {
-        phones.add(&long, None, &[]).unwrap();
+        phones.add(&long, &[]).unwrap();
     }
     let mut names: Vec<_> = phones.list().into_iter().map(|p| p.name).collect();
     names.sort();
     names.dedup();
     assert_eq!(names.len(), MAX_PHONES);
-    assert_eq!(phones.add(&long, None, &[]), Err(WebError::TooManyPhones));
+    assert_eq!(phones.add(&long, &[]), Err(WebError::TooManyPhones));
 }
 
 #[test]
-fn a_phone_that_cannot_be_saved_is_not_paired() {
+fn a_phone_that_cannot_be_saved_is_not_let_in() {
     let phones = Phones::open(Box::new(Memory {
         broken: true,
         ..Memory::default()
     }))
     .unwrap();
     assert!(matches!(
-        phones.add(&label("pixel"), None, &[]),
+        phones.add(&label("pixel"), &[]),
         Err(WebError::Store(_))
     ));
     assert!(phones.list().is_empty());
@@ -105,7 +107,7 @@ fn a_phone_that_cannot_be_saved_is_not_paired() {
 #[test]
 fn the_oldest_stream_gives_way() {
     let phones = Phones::open(Box::<Memory>::default()).unwrap();
-    let (name, _) = phones.add(&label("pixel"), None, &[]).unwrap();
+    let (_, name, _) = phones.add(&label("pixel"), &[]).unwrap();
     let mut open: Vec<_> = (0..=MAX_STREAMS)
         .map(|_| phones.open_stream(&name).unwrap())
         .collect();
@@ -128,7 +130,7 @@ fn a_phone_from_another_machine_has_one_cookie_here() {
     assert_eq!(phones.list().len(), 1);
     assert_eq!(phones.list()[0].given, Some(GIVEN));
     // Nobody else gets the name of a phone that is known elsewhere.
-    let (name, _) = phones.add(&label("tab"), None, &[label("tab")]).unwrap();
+    let (_, name, _) = phones.add(&label("tab"), &[label("tab")]).unwrap();
     assert_eq!(name, label("tab-2"));
     assert!(phones.shut_out(|phone| phone.id == Some(id)).unwrap());
     assert!(!phones.shut_out(|phone| phone.id == Some(id)).unwrap());
@@ -143,8 +145,9 @@ fn phones_of_an_older_version_get_an_id_and_keep_their_cookie() {
         broken: false,
     };
     let old = format!(
-        r#"[{{"name":"pixel","token_hash":{:?},"paired":1}}]"#,
-        hash("token").as_bytes()
+        r#"[{{"name":"pixel","token_hash":{:?},"paired":{}}}]"#,
+        hash("token").as_bytes(),
+        unix_millis(SystemTime::now())
     );
     *lock(&saved) = serde_json::from_str(&old).unwrap();
     let phones = Phones::open(Box::new(store)).unwrap();
@@ -174,7 +177,7 @@ fn an_older_version_reads_a_phone_that_has_a_key() {
         given: Option<Given>,
     }
     let phones = Phones::open(Box::new(Memory::default())).unwrap();
-    let (name, token) = phones.add(&label("pixel"), None, &[]).unwrap();
+    let (_, name, token) = phones.add(&label("pixel"), &[]).unwrap();
     let plain = serde_json::to_string(&phones.list()).unwrap();
     assert!(!plain.contains("key"), "as before without one");
     let key =

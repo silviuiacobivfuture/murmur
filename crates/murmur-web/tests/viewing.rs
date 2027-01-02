@@ -86,7 +86,7 @@ mod tests {
             for cookie in ["", "murmur=1"] {
                 let answer = setup.get(&path, cookie).await;
                 assert_eq!(answer.status, 401, "{path}");
-                assert!(answer.text().contains("web.not_paired"));
+                assert!(answer.text().contains("web.signed_out"));
             }
         }
         // The daemon was not even asked for the file.

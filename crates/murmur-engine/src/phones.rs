@@ -1,5 +1,5 @@
-//! The phones of this Human, which every machine of theirs that serves the page
-//! has to know.
+//! The devices that are signed in on the page of this Human, which all of their machines
+//! have to know.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,7 +30,7 @@ struct Pass {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownPass {
     pub phone: PhoneId,
-    /// It pairs a new phone, which may have no name yet.
+    /// It was to pair a new phone, before 0.9. Nobody makes such a one any more.
     pub pairs: bool,
     /// When it arrived here, for its own clock.
     pub since: u64,
@@ -99,6 +99,16 @@ impl Engine {
         phones
     }
 
+    /// The same with the time when each got its name.
+    pub fn phones_since(&self) -> Vec<(PhoneId, Label, u64)> {
+        let phones = self.phones().into_iter();
+        let since = |(id, name)| {
+            let ((at, ..), _) = self.phones.names.get(&id)?;
+            Some((id, name, at.millis))
+        };
+        phones.filter_map(since).collect()
+    }
+
     pub fn is_phone_removed(&self, phone: PhoneId) -> bool {
         self.phones.removed.contains(&phone)
     }
@@ -130,7 +140,6 @@ impl Engine {
         phone: PhoneId,
         machine: MachineId,
         hash: [u8; 32],
-        pairs: bool,
         now: u64,
     ) -> Result<(), EngineError> {
         if self.is_phone_removed(phone) {
@@ -141,7 +150,7 @@ impl Engine {
             phone,
             machine,
             hash,
-            pairs,
+            pairs: false,
         };
         self.record(event, now)?;
         Ok(())

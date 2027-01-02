@@ -42,13 +42,13 @@ pub(crate) const LATER: &str = "later.json";
 /// The Human was asked what their other machines may do on this one.
 pub(crate) const OFFERED: &str = "offered.json";
 pub(crate) const PHONES: &str = "phones.json";
-/// Whether the web page is on here. Since there are main machines, the log says
-/// where it is (`main_role`), and this is for older versions.
+/// Whether the web page is on here, as versions long ago noted it. Now the group of the
+/// Human's machines knows that (`page::choice`).
 pub(crate) const PAGE: &str = "page.json";
 /// The Human wants no page. It belongs to the machine and stays when a room is
 /// left, so that a new one does not turn the page on again.
 pub(crate) const PAGE_OFF: &str = "page_off.json";
-/// Files on their way to a paired phone.
+/// Files on their way to a signed-in phone.
 pub(crate) const DOWNLOADS: &str = "downloads";
 /// What belongs to one room, apart from its own file and the key.
 const CONTENTS: [&str; 6] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS, PROMPT];

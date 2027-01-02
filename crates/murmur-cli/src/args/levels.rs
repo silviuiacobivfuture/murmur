@@ -84,3 +84,12 @@ impl CheckWord {
         }
     }
 }
+
+/// When the Human sees who gets a message before it is sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AskFirst {
+    /// Before every message
+    Always,
+    /// Only if murmur is not sure
+    Unsure,
+}

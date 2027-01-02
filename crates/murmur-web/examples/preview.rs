@@ -1,5 +1,5 @@
-//! Serves the page against a fake daemon, to work on its design. Prints a
-//! pairing link, then reads commands such as `approval` or `pause`. `load <file>`
+//! Serves the page against a fake daemon, to work on its design. Prints its
+//! address and the password, then reads commands such as `approval` or `pause`. `load <file>`
 //! shows a status and history from a file.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -25,7 +25,7 @@ async fn serve() {
         .nth(1)
         .map_or(0, |port| port.parse().unwrap());
     let mut setup = common::setup(port).await;
-    println!("{}", setup.server.pair_phone().unwrap().url);
+    println!("{} {}", setup.server.url(), common::nets::PASSWORD);
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     while let Some(line) = lines.next_line().await.unwrap() {
         let mut activity = Activity::StatusChanged;
@@ -33,7 +33,6 @@ async fn serve() {
         match line.as_str() {
             "pause" => setup.daemon.pause().await,
             "resume" => setup.daemon.resume().await,
-            "code" => println!("{}", setup.server.pair_phone().unwrap().url),
             "revoke" => {
                 for phone in setup.phones.list() {
                     setup.phones.revoke(&phone.name).unwrap();

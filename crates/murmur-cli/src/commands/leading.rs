@@ -1,15 +1,13 @@
-//! `murmur lead`: who leads, choosing, starting or waiting for one, and where
-//! new ones start. Also which machines may start one.
+//! `murmur lead`: who leads, choosing, starting or waiting for one. Also which machines
+//! may start one.
 
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label};
-use murmur_proto::{
-    Holding, Leading, NewAgent, Reply, Request, Role, RoleFacts, RoomAsk, Sender, Status,
-};
+use murmur_proto::{Leading, NewAgent, Reply, Request, RoleFacts, RoomAsk, Sender, Status};
 use serde_json::json;
 
-use super::{Outcome, finish, roles, starting};
+use super::{NO_ROOM, Outcome, finish, overview::who_leads, starting, welcome::foreign_owner};
 use crate::{
     CliError, Env,
     args::{Lead, Switch},
@@ -24,11 +22,14 @@ pub async fn run(env: &mut Env, args: Lead) -> Outcome {
     if args.notes {
         return notes(env).await;
     }
-    if args.on.is_some() {
-        return place(env, args.on).await;
+    if let Some(machine) = args.on {
+        return Err(CliError::Usage {
+            message: "new leads have no machine of their own any more".into(),
+            fix: format!("run `murmur lead --start {machine}` to start one there now"),
+        });
     }
     if args.agent.is_none() && args.start.is_none() && !args.wait {
-        return place(env, None).await;
+        return shown(env).await;
     }
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
@@ -66,12 +67,46 @@ async fn notes(env: &mut Env) -> Outcome {
     Ok(exit::OK)
 }
 
-/// Asks that new leads start on a machine, or shows where they do.
-pub async fn place(env: &mut Env, machine: Option<String>) -> Outcome {
-    match machine {
-        Some(machine) => roles::ask(env, Role::Lead, &machine).await,
-        None => roles::show(env, Role::Lead).await,
+/// Who leads, and how it is doing.
+pub async fn shown(env: &mut Env) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let (roles, look) = (&status.roles, env.look());
+    if env.json {
+        env.print_json(&json!({
+            "lead": status.lead, "change": roles.lead_change, "leading": roles.leading,
+        }))?;
+        return Ok(exit::OK);
     }
+    if status.room.is_none() {
+        env.print(NO_ROOM)?;
+        return Ok(exit::OK);
+    }
+    if let Some(owner) = foreign_owner(&status) {
+        let text = format!("This room belongs to {owner}, who alone decides who leads there.");
+        env.print(&text)?;
+        return Ok(exit::OK);
+    }
+    let words = who_leads(&status).map(|(tone, text)| look.paint(tone, &text));
+    let title = look.paint(Tone::Quiet, &format!("{:<14}", "Lead"));
+    let why = match (&roles.lead_change, &roles.leading) {
+        (
+            _,
+            Leading::Away {
+                missing: Some(missing),
+                ..
+            },
+        ) => format!("{}\n", clean(missing)),
+        (Some(change), _) => format!("{}\n", clean(&change.words)),
+        (None, _) => String::new(),
+    };
+    let hint = look.hint(
+        "`murmur lead <agent@machine>` chooses another one, `murmur lead --start` starts a new \
+         one, and `murmur lead --notes` shows what leads wrote down. If the lead is gone, \
+         another one takes over by itself.",
+    );
+    env.print(&format!("{title}{}\n{why}\n{hint}", words.concat()))?;
+    Ok(exit::OK)
 }
 
 async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead) -> Outcome {
@@ -99,17 +134,13 @@ async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead)
     wait(env, daemon, status).await
 }
 
-/// Where new leads start, or on the machine that stands in for that one.
 fn usual(status: &Status) -> Result<Label, CliError> {
-    let place = status.roles.lead_on.as_ref();
-    let place = place.map(|place| match (place.state, &place.standing_in) {
-        (Holding::Replaced, Some(other)) => other.clone(),
-        _ => place.machine.clone(),
-    });
-    place.ok_or_else(|| CliError::Usage {
-        message: "this machine does not know where new leads start".into(),
-        fix: "name a machine, such as `murmur lead --start desk`".into(),
-    })
+    this_machine(status)
+        .cloned()
+        .ok_or_else(|| CliError::Usage {
+            message: "this machine is in no room".into(),
+            fix: "run `murmur setup`".into(),
+        })
 }
 
 async fn start(

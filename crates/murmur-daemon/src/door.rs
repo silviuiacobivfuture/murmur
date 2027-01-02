@@ -82,7 +82,7 @@ impl Door {
         slots.take(guest.ip)
     }
 
-    async fn is_own(&self, network: &Network, address: SocketAddr) -> bool {
+    pub(crate) async fn is_own(&self, network: &Network, address: SocketAddr) -> bool {
         let arrived = Instant::now();
         let mut known = self.machines.lock().await;
         if let Some((asked, own)) = &*known {
@@ -138,11 +138,15 @@ impl Tried {
         let begun = attempts.begin(now_secs);
         self.limits.push((key, attempts.state()));
         if begun.is_ok() {
-            self.wrong.push((guest.ip, now_secs));
-            let extra = self.wrong.len().saturating_sub(MANY);
-            self.wrong.drain(..extra);
+            self.note_wrong(guest.ip, now_secs);
         }
         begun
+    }
+
+    fn note_wrong(&mut self, from: IpAddr, now_secs: u64) {
+        self.wrong.push((from, now_secs));
+        let extra = self.wrong.len().saturating_sub(MANY);
+        self.wrong.drain(..extra);
     }
 
     fn succeeded(&mut self, guest: Guest) {
@@ -196,6 +200,18 @@ pub(crate) fn succeeded(hub: &Hub, guest: Guest) -> Result<(), DaemonError> {
         tried.succeeded(guest);
         save(&active.engine, &tried)
     })
+}
+
+/// Notes a wrong password on the page, so that the Human hears of many. The page has a
+/// pause of its own.
+pub(crate) fn note_wrong(hub: &Hub, from: IpAddr) -> Result<(), DaemonError> {
+    hub.with(|active| {
+        let mut tried = load(&active.engine)?;
+        tried.note_wrong(from, now() / 1000);
+        save(&active.engine, &tried)
+    })?;
+    hub.changed();
+    Ok(())
 }
 
 /// From where, and when, in Unix milliseconds.

@@ -26,6 +26,7 @@ pub mod share;
 pub mod starts;
 pub mod steering;
 pub mod twins;
+pub mod web;
 pub mod work;
 
 use std::path::PathBuf;
@@ -188,6 +189,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             }
             return people::defaults(&mut world.defaults, ask);
         }
+        Request::Page(ask) => return web::answer(ask, world),
         Request::Route(ask) => {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
@@ -324,7 +326,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetWeb { enabled } => {
             status.web = enabled.then(|| "http://station.example.ts.net:47801/".into());
         }
-        Request::PairPhone => return people::code(),
         Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
             world.pin = new.as_ref().map(|pin| pin.0.clone());
@@ -332,11 +333,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
         Request::Preview { hash, .. } => return chat::preview(hash),
-        Request::AskRole { .. }
-        | Request::AnswerRole { .. }
-        | Request::CancelRole { .. }
-        | Request::SetMainOrder { .. }
-        | Request::StartLead { .. }
+        Request::StartLead { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::AnswerDialog { .. } => cards::answer(request, status),

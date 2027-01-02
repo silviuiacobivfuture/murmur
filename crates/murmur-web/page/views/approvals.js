@@ -10,7 +10,7 @@ const markedCard = () => {
 };
 const markedEntry = () => {
   const card = markedCard();
-  return card && inboxEntries().find((entry) => keyOf(entry) === card.getAttribute('data-card'));
+  return card && blocking().find((entry) => keyOf(entry) === card.getAttribute('data-card'));
 };
 // Until then no key answers, because a card was marked for the Human.
 let restUntil = 0;

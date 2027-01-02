@@ -91,7 +91,7 @@ impl Ears {
     }
 }
 
-/// `m0`, which is the main machine, and others, with the agents `one` on `m0` and `two`
+/// `m0` and others, with the agents `one` on `m0` and `two`
 /// on `m1`.
 pub async fn fleet(count: usize) -> (Arc<Wire>, Vec<Machine>, Ears) {
     let wire = Wire::new(Line::default());
@@ -105,8 +105,6 @@ pub async fn fleet(count: usize) -> (Arc<Wire>, Vec<Machine>, Ears) {
     };
     for machine in &fleet {
         machine.until("both agents", agents).await;
-        let main = |status: &Status| status.roles.main.is_some();
-        machine.until("a main machine", main).await;
     }
     // The group of the own machines comes together a moment after the room.
     for machine in &fleet {

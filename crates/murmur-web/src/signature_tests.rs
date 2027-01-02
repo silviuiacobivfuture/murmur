@@ -6,7 +6,7 @@ use aws_lc_rs::{
 };
 use hyper::Request;
 
-use crate::phones::{Phone, PhoneStore};
+use crate::{Phone, PhoneStore};
 
 struct Nothing;
 
@@ -34,7 +34,7 @@ struct World {
 
 fn world() -> World {
     let phones = Phones::open(Box::new(Nothing)).unwrap();
-    let (_, token) = phones.add(&"phone".parse().unwrap(), None, &[]).unwrap();
+    let (_, _, token) = phones.add(&"phone".parse().unwrap(), &[]).unwrap();
     let pair = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap();
     let key = URL_SAFE_NO_PAD.encode(pair.public_key().as_ref());
     let paired = phones.authenticate(&token).unwrap();

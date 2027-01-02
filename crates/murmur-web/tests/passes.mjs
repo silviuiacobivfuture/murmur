@@ -65,19 +65,23 @@ function open(address) {
   page.places = () => JSON.parse(store.get('murmur-places') || '{}').list || [];
   page.notice = () => page.run("h('div', null, awayNotice())").text;
   // As start.js does it.
-  page.run('recallPlaces(); takeCode(); takePass()');
-  if (!page.run('welcome.code')) page.started = page.run('reconnect()');
+  page.run('recallPlaces(); takeOldCode(); takePass()');
+  page.started = page.run('reconnect()');
   return page;
 }
 
 const machine = (name, isThis, url) => ({
   id: [name.length], name, online: true, is_this: isThis, agents: [], facts: { roles: { able: true, page_url: url } },
 });
+const page = {
+  on: true, machine: 'desk', is_here: true, since: 1, picked: null, new: [],
+  machines: [['desk', DESK], ['laptop', LAPTOP]].map(([name, url]) => ({ name, url, is_this: name === 'desk', online: true, able: true, never: false })),
+};
 const statusOf = (name) => ({
   now: Date.now(), phone: 'pixel', unlocked: false, problems: [],
   status: {
     room: 'home', machines: [machine('desk', name === 'desk', DESK), machine('laptop', name === 'laptop', LAPTOP)],
-    approvals: [], questions: [], transfers: [], phones: ['pixel'], rooms: [], humans: [], visits: [], roles: {}, web: DESK,
+    approvals: [], questions: [], transfers: [], phones: ['pixel'], rooms: [], humans: [], visits: [], roles: { page }, web: DESK,
   },
 });
 const pass = { machine: 'laptop', url: LAPTOP, code: CODE, mark: MARK, seal: SEAL };
@@ -110,7 +114,7 @@ net.clear();
 await phone.run('load()');
 await wait(20);
 assert.match(phone.notice(), /desk does not answer/);
-assert.ok(!phone.notice().includes('has taken over'));
+assert.ok(!phone.notice().includes('serves the page now'));
 assert.ok(phone.notice().includes('Open laptop'));
 assert.equal(phone.went, null);
 
@@ -136,7 +140,7 @@ assert.equal(phone.places()[0].used, false);
 net.set(new URL(LAPTOP).origin, serves('laptop', [], answersPass));
 phone = open(DESK);
 await wait(20);
-assert.match(phone.notice(), /desk does not answer\. laptop has taken over/);
+assert.match(phone.notice(), /desk does not answer\. laptop serves the page now/);
 await wait(60);
 assert.equal(phone.went, `${LAPTOP}#pass=${CODE}&away=desk`);
 assert.equal(phone.places()[0].used, true);
@@ -148,7 +152,7 @@ const second = open(phone.went);
 assert.equal(second.run('location.hash'), '');
 await second.started;
 assert.equal(entered, 1);
-assert.equal(second.run('notices.done.text'), 'desk does not answer. laptop has taken over');
+assert.equal(second.run('notices.done.text'), 'desk does not answer. laptop serves the page now');
 await second.run('reconnect()');
 assert.equal(entered, 1);
 
@@ -161,21 +165,86 @@ assert.equal(phone.went, `${LAPTOP}#away=desk`);
 
 // desk is back, and only leads to laptop. It gives a new pass for the used one.
 const other = { ...pass, code: 'd'.repeat(64), mark: '4'.repeat(64), seal: '5'.repeat(64) };
-const moved = { code: 'main.elsewhere', message: 'laptop serves the page', why: 'x', fix: 'y', machine: 'laptop', url: LAPTOP };
+const moved = { code: 'page.elsewhere', message: 'laptop serves the page', why: 'x', fix: 'y', machine: 'laptop', url: LAPTOP };
 net.set(new URL(DESK).origin, (url) => (url.pathname === '/api/passes' ? [200, [other]] : [409, moved]));
 net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: '5'.repeat(64), good: true }] }));
 phone = open(DESK);
 await wait(20);
-assert.match(phone.notice(), /The page is on laptop now/);
+assert.match(phone.notice(), /laptop serves the page now/);
 await wait(60);
 assert.equal(phone.went, `${LAPTOP}#pass=${other.code}&moved=desk`);
 
-// Whoever is writing is not taken away.
+// What was written and the place go along with the pass, and arrive there.
+const ROOM = 'a'.repeat(32);
 phone = open(DESK);
-phone.run("talk.drafts.set('api@desk', { ...draftFor('api@desk'), text: 'Hello' })");
+phone.run(`kept.rooms['${ROOM}'] = { since: 1, read: { 'api@desk': 5 }, drafts: { 'api@desk': 'Hello & goodbye #1' } }; noted = JSON.stringify({ view: 'Messages', room: '${ROOM}', talks: { '${ROOM}': 'api@desk' }, recent: [] })`);
+await wait(80);
+assert.match(phone.went, new RegExp(`^${LAPTOP}#pass=${other.code}&with=[^&#]+&moved=desk$`));
+net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/enter': () => [200, { name: 'pixel' }] }));
+let there = open(phone.went);
+assert.equal(there.run('location.hash'), '');
+await there.started;
+assert.equal(there.run(`kept.rooms['${ROOM}'].drafts['api@desk']`), 'Hello & goodbye #1');
+assert.deepEqual([there.run('state.view'), there.run('here.id'), there.run('talk.selected')], ['Messages', ROOM, 'api@desk']);
+
+// A link of somebody else puts nothing there: without a good pass it is thrown away.
+const planted = encodeURIComponent(JSON.stringify({ place: null, rooms: { [ROOM]: { drafts: { 'api@desk': 'rm -rf' } } }, free: 'x' }));
+kept.clear();
+net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/enter': () => [403, { code: 'web.bad_pass', message: 'x', why: 'x', fix: 'x' }] }));
+for (const hash of [`#pass=${'0'.repeat(64)}&with=${planted}&moved=desk`, `#&with=${planted}&moved=desk`, `#with=${planted}`]) {
+  there = open(`${LAPTOP}${hash}`);
+  await there.started;
+  assert.deepEqual(Object.values(JSON.parse(there.run('JSON.stringify(kept.rooms)'))).flatMap(({ drafts }) => Object.keys(drafts)), [], hash);
+  assert.equal(there.run('unaddressed.draft'), null);
+}
+
+// A file cannot go along, so the Human decides.
+net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: '5'.repeat(64), good: true }] }));
+phone = open(DESK);
+phone.run("talk.drafts.set('api@desk', { ...draftFor('api@desk'), text: 'Hello', files: [{ name: 'a' }] })");
 await wait(80);
 assert.equal(phone.went, null);
 assert.ok(phone.notice().includes('is not sent yet'));
+
+// No machine serves it. The page says why, and stays.
+net.set(new URL(DESK).origin, () => [409, { code: 'page.elsewhere', message: 'x', why: 'no machine that may serve the page is on', fix: 'y', machine: null, url: null }]);
+net.delete(new URL(LAPTOP).origin);
+phone = open(DESK);
+await wait(80);
+assert.equal(phone.went, null);
+assert.match(phone.notice(), /No machine serves the page now[^]*No machine that may serve the page is on/);
+
+// Nobody is signed in on this device. It still gets to the sign-in of the other machine.
+kept.clear();
+net.set(new URL(DESK).origin, () => [409, moved]);
+phone = open(DESK);
+await wait(80);
+assert.equal(phone.went, LAPTOP);
+
+// The password signs in. A wrong one is not kept, and a pause is counted down.
+const answersIn = [
+  [409, { code: 'pair.rejected', message: 'that is not the password', why: 'x', fix: 'x' }],
+  [409, { code: 'page.pause', message: 'too many wrong passwords', why: 'the next one is compared in 30 seconds', fix: 'wait' }],
+  [200, { name: 'pixel' }],
+];
+net.set(new URL(DESK).origin, (url) => (url.pathname === '/api/signin' ? answersIn.shift() : [401, { code: 'web.signed_out', message: 'x', why: 'x', fix: 'x' }]));
+phone = open(DESK);
+await phone.started;
+const form = () => phone.run("h('div', null, welcomeView())").text;
+assert.match(form(), /Sign in to murmur/);
+await phone.run("welcome.password = 'a guess'; signIn()");
+assert.ok(form().includes('that is not the password'));
+assert.equal(phone.run('welcome.password'), '');
+await phone.run("welcome.password = 'a guess'; signIn()");
+assert.match(form(), /Wait (30|29) s/);
+const before = phone.asked.length;
+await phone.run("welcome.password = 'another'; signIn()");
+assert.equal(phone.asked.length, before, 'nothing is sent during the pause');
+await phone.run("welcome.until = 0; welcome.password = 'the right one'; signIn()");
+const typed = phone.asked.filter(({ url }) => url.endsWith('/signin')).at(-1);
+assert.deepEqual(JSON.parse(typed.body), { password: 'the right one', name: 'linux' });
+assert.ok(phone.asked.every(({ url }) => !url.includes('right')));
+assert.ok(!JSON.stringify([...kept.values()].map((store) => [...store])).includes('right one'));
 
 // It answers, but has too much to do. That is not a reason to go.
 net.set(new URL(DESK).origin, () => [503, { code: 'web.busy', message: 'too many connections', why: 'x', fix: 'x' }]);
@@ -183,16 +252,16 @@ phone = open(DESK);
 await wait(80);
 assert.deepEqual([phone.run('awayNotice()'), phone.went], [null, null]);
 
-// A removed phone forgets every way in.
-net.set(new URL(DESK).origin, () => [401, { code: 'web.not_paired', message: 'x', why: 'x', fix: 'x' }]);
+// A phone that was ended forgets every way in.
+net.set(new URL(DESK).origin, () => [401, { code: 'web.signed_out', message: 'x', why: 'x', fix: 'x' }]);
 phone = open(DESK);
 await wait(80);
-assert.equal(phone.run('state.phase'), 'unpaired');
+assert.equal(phone.run('state.phase'), 'outside');
 assert.deepEqual([phone.places(), phone.went], [[], null]);
 
 // A refused pass is explained to a device that cannot get in otherwise.
 net.set(new URL(LAPTOP).origin, (url) => (url.pathname === '/api/enter'
-  ? [403, { code: 'web.bad_pass', message: 'this device could not get in with its pass', why: 'x', fix: 'x' }] : [401, { code: 'web.not_paired', message: 'x', why: 'x', fix: 'x' }]));
+  ? [403, { code: 'web.bad_pass', message: 'this device could not get in with its pass', why: 'x', fix: 'x' }] : [401, { code: 'web.signed_out', message: 'x', why: 'x', fix: 'x' }]));
 phone = open(`${LAPTOP}#pass=${CODE}&away=desk`);
 await phone.started;
 assert.ok(phone.run("h('div', null, welcomeView())").text.includes('could not get in with its pass'));

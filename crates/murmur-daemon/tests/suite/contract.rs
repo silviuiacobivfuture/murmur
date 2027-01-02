@@ -6,8 +6,8 @@ use std::time::Duration;
 use murmur_client::Client;
 use murmur_proto::{
     ArrangeAsk, At, ChangeAsk, DialogReply, EntryId, Event, FileAnswer, FileLimits, FileRequest,
-    Greeting, PeerAsk, PeerWork, PhoneId, PlaneAsk, Reply, Request, Role, RoomAsk, Secret, TaskAsk,
-    UpdateAnswer, UpdateAsk, WORK_PROTOCOL, WorkAnswer, WorkAsk, WorkRefusal,
+    Greeting, PageAsk, PeerAsk, PeerWork, PhoneId, PlaneAsk, Reply, Request, RoomAsk, Secret,
+    TaskAsk, UpdateAnswer, UpdateAsk, WORK_PROTOCOL, WorkAnswer, WorkAsk, WorkRefusal,
 };
 use tokio::time::timeout;
 
@@ -90,19 +90,19 @@ async fn only_the_human_may_do_what_matters() {
         sequence: 1,
     };
     let to: murmur_core::Label = "alpha".parse().unwrap();
-    let role = Role::Main;
     let answer = |allow| Request::AnswerDialog {
         dialog: id,
         reply: DialogReply::Allow(allow),
     };
     let protected = [
-        Request::AskRole {
-            role,
-            to: to.clone(),
-        },
-        Request::AnswerRole { id, allow: true },
-        Request::CancelRole { id },
-        Request::SetMainOrder { order: vec![] },
+        Request::Page(PageAsk::Move {
+            to: Some(to.clone()),
+        }),
+        Request::Page(PageAsk::Never {
+            machine: to.clone(),
+            never: true,
+        }),
+        Request::Page(PageAsk::EndAll { keep: None }),
         Request::StartLead {
             machine: to,
             folder: None,
@@ -134,7 +134,7 @@ async fn only_the_human_may_do_what_matters() {
         allow: false,
         seen: String::new(),
     });
-    for request in [Request::AnswerRole { id, allow: false }, answer(false), no] {
+    for request in [answer(false), no] {
         let said = code(&mut client, request.clone()).await;
         assert_ne!(said, "control.locked", "{request:?}");
     }
