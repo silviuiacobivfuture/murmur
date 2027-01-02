@@ -326,6 +326,7 @@ Asked on 2026-12-26.
 | 290 | Write a script and run it on several chosen machines. It always has a part that does it and a part that takes it back. Agents can ask for it, and the Human answers each time | Agreed | Asked for on 2027-01-02. First on one machine, then on the others. murmur can check that the second part runs, but not that it takes everything back. After 0.9 |
 | 291 | After an update, each machine has all of the new version: keys, services, the plugin, settings and rooms are changed by murmur itself, and each machine says what was done and what waits for the Human | Agreed | Asked for on 2027-01-02. What the Human chose stays. Machines that are off do it when they come back. For 0.9 |
 | 292 | A checkbox in the settings says if new agents show a terminal window or run in the background. One agent can still differ | Agreed | Asked for on 2027-01-02. The choice was only in "New agent" until now. For 0.9 |
+| 293 | A plus next to each room starts a new agent in it: machine, folder, name, role, model, window or background | Agreed | Asked for on 2027-01-02. The form exists. It is opened from "Agents", a machine or an empty list, and only for the room that is open. For 0.9 |
 
 ## Waiting for a look on real machines
 
