@@ -86,7 +86,16 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
              reach each other.",
         ),
     );
-    if let Some(edit) = edit {
+    if app.has_one_list() && ui.add(Button::new("All your nets")).clicked() {
+        app.open_nets(ui.ctx());
+    }
+    // The machines move with the room if there is one list for all rooms.
+    if let Some(Edit::Move(net)) = &edit
+        && app.has_one_list()
+        && let Some(room) = status.rooms.iter().find(|room| room.is_shown)
+    {
+        app.move_to_net(room.id.clone(), net.clone());
+    } else if let Some(edit) = edit {
         app.overlay = Some(Overlay::Net(NetEdit::new(edit)));
     }
 }

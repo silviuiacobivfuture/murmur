@@ -16,6 +16,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/share/guest.js"),
     include_str!("../page/share/places.js"),
     include_str!("../page/share/owner.js"),
+    include_str!("../page/share/name.js"),
     include_str!("../page/share/people.js"),
     include_str!("../page/share/give.js"),
     include_str!("../page/share/wishes.js"),

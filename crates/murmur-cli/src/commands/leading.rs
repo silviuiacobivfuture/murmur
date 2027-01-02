@@ -4,12 +4,14 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label};
-use murmur_proto::{Leading, NewAgent, Reply, Request, RoleFacts, RoomAsk, Sender, Status};
+use murmur_proto::{
+    Leading, NewAgent, Reply, Request, RoleFacts, RoomAsk, Sender, StartAsk, Status,
+};
 use serde_json::json;
 
 use super::{NO_ROOM, Outcome, finish, overview::who_leads, starting, welcome::foreign_owner};
 use crate::{
-    CliError, Env,
+    CliError, Env, Offer,
     args::{Lead, Switch},
     daemon::{Daemon, this_machine},
     error::exit,
@@ -97,6 +99,9 @@ pub async fn shown(env: &mut Env) -> Outcome {
                 ..
             },
         ) => format!("{}\n", clean(missing)),
+        (_, Leading::Away { removed: true, .. }) => {
+            "Nobody gives out work in this room now.\n".into()
+        }
         (Some(change), _) => format!("{}\n", clean(&change.words)),
         (None, _) => String::new(),
     };
@@ -167,7 +172,12 @@ async fn start(
 async fn wait(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
     let reply = daemon.perform(env, &Request::WaitForLead).await?;
     let done = match &status.roles.leading {
-        Leading::Away { agent, .. } | Leading::Waiting { agent } => format!(
+        Leading::Away { removed: true, .. } | Leading::Waiting { removed: true, .. } => {
+            "Nobody leads this room for now, and murmur asks no more. `murmur lead --start` \
+             starts a new lead."
+                .into()
+        }
+        Leading::Away { agent, .. } | Leading::Waiting { agent, .. } => format!(
             "murmur asks no more about {agent} until it was back. As soon as it is, it leads \
              again."
         ),
@@ -202,6 +212,53 @@ pub async fn allow_start(
         false => format!("Your other machines cannot start a Claude on {this} any more."),
     };
     finish(env, &reply, &done)
+}
+
+/// Once after an update: the yes for this machine does more than before.
+pub async fn tell_starts(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    status: &Status,
+) -> Result<(), CliError> {
+    if !status.roles.tells_starts || !env.can_ask() || env.json || env.inside_claude {
+        return Ok(());
+    }
+    let this = this_machine(status).map_or("this machine", Label::as_str);
+    env.part(
+        "New leads",
+        &format!(
+            "You allowed that a Claude may start on {this}. With this version, the permission does \
+             more: if a room has no lead, murmur also starts one on {this} by itself. It uses your \
+             Claude plan."
+        ),
+    );
+    let offers = [
+        Offer::new("Keep", "murmur starts a lead if a room has none."),
+        Offer::new(
+            "Turn off",
+            "No Claude starts here, also not from your other machines or your phone.",
+        ),
+    ];
+    let hint = "murmur agents allow-start off";
+    let (request, done) = match env.choose("Keep this permission?", &offers, hint)? {
+        0 => (
+            Request::Start(StartAsk::Keep),
+            format!("The permission stays. To take it back, run `{hint}`."),
+        ),
+        _ => (
+            Request::AllowStart { allowed: false },
+            format!(
+                "No Claude starts on {this} any more. To allow it again, run `murmur agents allow-start on`."
+            ),
+        ),
+    };
+    match daemon.perform(env, &request).await {
+        Ok(_) => env.note(&done),
+        Err(error @ (CliError::Interrupted | CliError::Declined)) => return Err(error),
+        // What was done before is fine without this. murmur asks again the next time.
+        Err(error) => env.warn(&error.failure()),
+    }
+    Ok(())
 }
 
 /// What each machine of this Human said about it.

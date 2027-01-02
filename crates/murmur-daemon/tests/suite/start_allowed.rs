@@ -61,3 +61,42 @@ async fn each_room_with_a_pin_has_to_agree() {
     own.request(&allow(true)).await.unwrap();
     a.until("allowed", is_allowed(true)).await;
 }
+
+/// As after an update from a murmur that did not start leads by itself.
+async fn updated(machine: &mut Machine) {
+    machine.stop().await;
+    std::fs::remove_file(machine.folder.path().join("data/starts_told.json")).unwrap();
+    machine.resume().await;
+}
+
+async fn is_told(machine: &Machine) -> bool {
+    machine.status().await.roles.tells_starts
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_allowed_starts_before_is_told_once_that_leads_start_too() {
+    let (a, mut b, _claude) = leaderless().await;
+    // A new yes says it itself, and a machine without a yes has nothing to tell.
+    assert!(!is_told(&b).await && !is_told(&a).await);
+    updated(&mut b).await;
+    assert!(is_told(&b).await && !is_told(&a).await);
+
+    // Only the Human can put it away. An agent knows no PIN.
+    let keep = Request::Start(StartAsk::Keep);
+    assert_eq!(b.code(keep.clone()).await, "control.locked");
+    assert!(is_told(&b).await);
+    human(&b, keep).await.unwrap();
+    assert!(!is_told(&b).await);
+    a.until("still allowed", is_allowed(true)).await;
+    b.stop().await;
+    b.resume().await;
+    assert!(!is_told(&b).await);
+
+    // To turn it off answers as well, and a later yes does not bring it back.
+    updated(&mut b).await;
+    human(&b, allow(false)).await.unwrap();
+    assert!(!is_told(&b).await);
+    a.until("not allowed", is_allowed(false)).await;
+    human(&b, allow(true)).await.unwrap();
+    assert!(!is_told(&b).await);
+}

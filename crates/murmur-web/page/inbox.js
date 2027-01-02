@@ -31,8 +31,10 @@ function forgetInbox() {
 }
 
 const keyOf = ({ room, what }) => {
-  const it = what.item || what.change || what.wish || what.knock;
-  if (what.notice) return `${what.kind} ${room} ${what.notice.agent ? at(what.notice.agent) : idOf(what.notice.rule.id)}`;
+  // The wish of a task is a word, and no entry of its own.
+  const it = what.item || what.change || (!what.task && what.wish) || what.knock;
+  const { agent, rule } = what.notice || {};
+  if (agent || rule) return `${what.kind} ${room} ${agent ? at(agent) : idOf(rule.id)}`;
   return what.asked ? what.asked.id : it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
 };
 
@@ -110,7 +112,7 @@ function ownItems() {
     ...(state.status.changes || []).map((change) => entry({ kind: 'change', change })),
     ...questions.map((item) => entry({ kind: 'question', item })),
     ...openDialogs().map((item) => entry({ kind: 'dialog', item })),
-    ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since })] : []),
+    ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since, removed: leading.removed })] : []),
   ];
 }
 
@@ -123,7 +125,8 @@ const isKnown = ({ what: { kind, item } }) => ({
 
 // With a single room the status names none, so the page does not know its ID.
 const isOnlyOne = () => Boolean(state.status) && !rooms().length;
-const ofThisRoom = (entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry);
+// An answer of the router is in no room.
+const ofThisRoom = (entry) => (entry.room && isOnlyOne() ? { ...entry, room: here.id } : entry);
 const waitingItems = () => (inbox.items || ownItems()).filter(isKnown).map(ofThisRoom);
 
 // The status of the shown room can be newer than the list.

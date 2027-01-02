@@ -78,6 +78,8 @@ pub struct Project {
     pub is_archived: bool,
     pub has_modules: bool,
     pub has_cycles: bool,
+    /// The scale for the size of work items, if the project uses one.
+    pub estimate: Option<Id>,
 }
 
 /// What a state means. Every project names its states itself.
@@ -123,6 +125,25 @@ pub struct Module {
     pub lead: Option<Id>,
     pub start: Option<Date>,
     pub target: Option<Date>,
+    pub external: Option<External>,
+}
+
+impl Module {
+    /// The words that Plane has for where a module is.
+    pub const PLANNED: &str = "planned";
+    pub const IN_PROGRESS: &str = "in-progress";
+    pub const COMPLETED: &str = "completed";
+    pub const CANCELLED: &str = "cancelled";
+}
+
+/// One step of the scale that a project has for the size of its work items.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EstimatePoint {
+    pub id: Id,
+    /// The place in the scale, the smallest first.
+    pub order: i64,
+    /// What people see, such as `5` or `XL`.
+    pub value: String,
 }
 
 /// A time in which chosen work items are to be done.
@@ -172,6 +193,8 @@ pub struct WorkItem {
     pub parent: Option<Id>,
     pub start: Option<Date>,
     pub target: Option<Date>,
+    /// A step of the scale of its project.
+    pub estimate: Option<Id>,
     pub external: Option<External>,
     pub is_archived: bool,
     pub created_by: Option<Id>,

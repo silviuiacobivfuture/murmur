@@ -170,7 +170,7 @@ fn names_are_offered_while_one_writes() {
 fn an_agent_that_stopped_says_why_at_every_place() {
     let mut stage = talk(chat::stopped(), SIZE);
     assert!(stage.shows("limit reached"));
-    assert!(stage.shows("write to it to go on"));
+    assert!(stage.shows("Go on"));
     stage.view("Inbox");
     assert!(stage.shows("limit reached"));
     // Beside the lead of the room, and not only in the list of its agents.
@@ -216,4 +216,33 @@ fn a_file_on_its_way_is_stopped_and_fetched_again() {
     let [Request::Transfers(TransferAsk::Cancel { id: 81 })] = first[..] else {
         panic!("{first:?}");
     };
+}
+
+#[test]
+fn an_agent_goes_on_with_one_press_and_the_draft_stays() {
+    let mut stage = talk(chat::stopped(), SIZE);
+    stage.write("Later: look at the tests");
+    stage.click_on("Go on: ");
+    stage.wait_for("Asked it to go on");
+    let sent = |request| match request {
+        Request::Send { text, files, .. } => Some((text, files.len())),
+        _ => None,
+    };
+    let all: Vec<_> = stage.seen().into_iter().filter_map(sent).collect();
+    assert_eq!(all, [("Go on where you stopped.".to_owned(), 0)]);
+    assert!(stage.holds("Later: look at the tests"));
+}
+
+#[test]
+fn a_text_goes_to_the_clipboard_without_its_keys() {
+    let mut stage = Stage::new(Some(chat::chat()), SIZE);
+    stage.view("Clipboard");
+    stage.click("Share a text");
+    stage.wait_for("It goes to the clipboard of all your machines");
+    stage.write("https://shop.example");
+    stage.ctrl(Key::Enter);
+    stage.wait_for("Shared. ");
+    let text = "https://shop.example".into();
+    assert!(stage.seen().contains(&Request::CopyText { text }));
+    assert!(!stage.shows("It goes to the clipboard of all your machines"));
 }

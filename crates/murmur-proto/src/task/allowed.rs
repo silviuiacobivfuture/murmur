@@ -49,6 +49,7 @@ impl<A, T> TaskAct<A, T> {
             (Self::Written { .. }, InWork) => (&[Worker], from),
             (Self::Ran { .. }, InWork | Review) => (&[Worker, Reviewer], from),
             (Self::Time { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
+            (Self::Priority { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
             (Self::Gate { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
             (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
             (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),

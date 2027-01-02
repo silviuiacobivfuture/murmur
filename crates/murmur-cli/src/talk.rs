@@ -102,6 +102,11 @@ impl Env {
         !self.talk.steps.is_empty()
     }
 
+    /// Leaves out steps that were done another time.
+    pub fn past(&mut self, steps: usize) {
+        self.talk.begun = steps;
+    }
+
     /// Begins the next step.
     pub fn step(&mut self) {
         let look = self.err_look();

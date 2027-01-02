@@ -36,6 +36,8 @@ What to do:
   1. Run `tailscale set --shields-up=false`, or `murmur doctor --fix`.
 ```
 
+In the window and on the page, "More about this" below an error shows the same.
+
 ## There are no agents, or Claude does not know /murmur
 
 A machine shows no agent until you type `/murmur` in Claude Code on it.
@@ -88,7 +90,11 @@ alone in its room. Keep one room, here with the name `home`. On the computer tha
 ## Tailscale is missing or not logged in
 
 Run `murmur setup`. If the machine is in a room already, run `murmur fix`. Both offer to install
-Tailscale and to log in.
+Tailscale, to start it and to log in. They show each command and ask first. If you say no, run the
+command yourself. `murmur setup` waits for that, and goes on by itself.
+
+**To see what setup met,** open the log and look for "Setup:". It names each state with its cause and
+what to do, also from before murmur ran.
 
 - **The private server does not answer:** open its address in a browser on this machine. If the
   browser shows a warning, the certificate of the server is wrong.
@@ -207,9 +213,11 @@ murmur says "Probably" if it is not sure. If nothing says why, the line is "Give
 
 The Inbox shows it at "Needs a look", and the chat shows the reason. It does not say "Idle".
 
-- **The limit of the plan is reached:** wait until the limit ends, then write "Go on" to the agent.
-  murmur shows the end of the limit only if Claude Code says it.
-- **Another error of Claude Code:** look at the terminal of the agent, or write to it again.
+- **The limit of the plan is reached:** wait until the limit ends, then press "Go on". murmur
+  shows the end of the limit only if Claude Code says it.
+- **Claude is signed out:** type `/login` in the window of the agent. Then write to it.
+- **Another error of Claude Code:** press "Go on". If nothing happens after 30 seconds, murmur tells
+  you to look at the window of the agent.
 
 ## A machine is gone
 

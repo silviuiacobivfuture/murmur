@@ -22,6 +22,10 @@ pub struct Hotkeys {
     pub no_desktop_part: bool,
     /// The system or the desktop refused them.
     pub refused: Option<Failure>,
+    /// murmur can press no keys on this desktop, so copy and paste take two steps.
+    pub two_steps: bool,
+    /// macOS would allow it, if the Human said so.
+    pub not_allowed: bool,
 }
 
 pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
@@ -37,6 +41,15 @@ pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
             )
             .repaired_by(Repair::RestartService),
         );
+    }
+    if hotkeys.installed && hotkeys.not_allowed {
+        checks.push(Check::warning(
+            "Keys of other programs",
+            "press.not_allowed",
+            "macOS does not let murmur press keys",
+            "one press for copy and one for paste; copy and paste as usual beside them",
+            "switch murmur on in System Settings, Privacy & Security, Accessibility",
+        ));
     }
     checks
 }
@@ -79,6 +92,9 @@ fn keys(hotkeys: &Hotkeys) -> Check {
     let mut found = format!("{copy} copies and {paste} pastes, in {place}");
     if hotkeys.usual.is_some() {
         found += "; these are not the usual keys, and `murmur hotkeys` tells you more";
+    }
+    if hotkeys.two_steps {
+        found += "; this desktop lets no program press keys, so paste as usual after the key";
     }
     Check::ok(NAME, false, found)
 }

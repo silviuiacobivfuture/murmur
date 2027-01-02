@@ -4,10 +4,13 @@
 //! this machine, so no PIN is needed. To answer, a client goes to that room
 //! and gives the PIN of that one, as `guard` demands.
 
-use murmur_core::MachineId;
-use murmur_engine::Engine;
+use std::sync::{Arc, Mutex};
+
+use murmur_core::{Label, MachineId};
+use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, Reply, Waiting,
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, ROUTER, Reply, RoomInfo,
+    Waiting,
 };
 
 use crate::{
@@ -15,8 +18,8 @@ use crate::{
     clients::By,
     contexts,
     house::{House, hex},
-    hub::{Active, Hub, is_removed, now},
-    limits, news, start, tasks, versions,
+    hub::{Active, Hub, is_removed, lock, now},
+    limits, news, router, start, tasks, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -25,6 +28,9 @@ const MAX_ANSWER: usize = 4 * 1024;
 /// A list ends early at this size. Nobody could look at more, and a client reads
 /// no more than 64 MiB.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// From this `READS` on, a client knows answers that are in no room.
+const READS_ROUTER: u16 = 7;
 
 /// Something that waits, and since when.
 type Since = (u64, Waiting);
@@ -126,7 +132,19 @@ fn is_repeated(what: &Waiting, before: &[(u64, InboxItem)]) -> bool {
 
 fn leaderless(leading: Leading) -> Option<Since> {
     match leading {
-        Leading::Away { agent, since, .. } => Some((since, Waiting::Leaderless { agent, since })),
+        Leading::Away {
+            agent,
+            since,
+            removed,
+            ..
+        } => Some((
+            since,
+            Waiting::Leaderless {
+                agent,
+                since,
+                removed,
+            },
+        )),
         // Somebody leads, or the Human has decided already.
         Leading::None | Leading::Here | Leading::Waiting { .. } | Leading::Starting { .. } => None,
     }
@@ -139,8 +157,34 @@ pub(crate) fn waiting(house: &House, hub: &Hub, active: &Active) -> usize {
     open.iter().filter(|(_, what)| is_pressing(what)).count()
 }
 
-/// What waits in the other rooms, to notice when that changes.
-pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
+/// The rooms that are not shown, and what waits there.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Others(Vec<RoomInfo>, Vec<Pile>);
+
+/// As it was after so many changes in all rooms.
+pub(crate) type Seen = Mutex<Option<(u64, Arc<Others>)>>;
+
+/// To notice when something changes in another room. All who look at the same room share
+/// one answer, since each change makes all of them ask.
+pub(crate) fn others(house: &House, hub: &Hub) -> Arc<Others> {
+    if house.rooms().len() < 2 {
+        return Arc::default();
+    }
+    // The others wait here until the first one has it.
+    let mut seen = lock(&hub.others);
+    // Before the look, so that a change meanwhile is not missed.
+    let count = *hub.fleet.changes.borrow();
+    if let Some((_, known)) = seen.as_ref().filter(|(at, _)| *at == count) {
+        return known.clone();
+    }
+    let mut rooms = house.room_infos(hub);
+    rooms.retain(|room| !room.is_shown);
+    let now = Arc::new(Others(rooms, elsewhere(house, hub)));
+    *seen = Some((count, now.clone()));
+    now
+}
+
+fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
     let mut rooms = house.rooms();
     rooms.retain(|room| !std::ptr::eq(&*room.hub, hub));
     let pile = |hub: &Hub| {
@@ -202,6 +246,19 @@ pub(crate) fn list(house: &House, by: &By) -> Result<Reply, DaemonError> {
             answers.extend(unread.map(place));
             Ok::<_, DaemonError>(())
         });
+    }
+    if by.reads >= READS_ROUTER {
+        let name: Label = ROUTER.parse().map_err(|_| EngineError::Internal)?;
+        let of_router = |item: Item| {
+            let item = shorten(item);
+            let entry = InboxItem {
+                room: String::new(),
+                room_name: name.clone(),
+                what: Waiting::Answer { item: item.clone() },
+            };
+            (item.timestamp.millis, entry)
+        };
+        answers.extend(router::unread(house).into_iter().map(of_router));
     }
     blocking.sort_by_key(|(since, _)| *since);
     answers.sort_by_key(|(since, _)| *since);
@@ -273,7 +330,11 @@ mod tests {
         InboxItem {
             room: "00".into(),
             room_name: "home".parse().unwrap(),
-            what: Waiting::Leaderless { agent, since },
+            what: Waiting::Leaderless {
+                agent,
+                since,
+                removed: false,
+            },
         }
     }
 
@@ -286,12 +347,20 @@ mod tests {
             restartable: false,
             failure: None,
             missing: None,
+            removed: false,
         };
         assert_eq!(leaderless(away), Some((7, waits(7).what)));
         for leading in [
             Leading::None,
             Leading::Here,
-            Leading::Waiting { agent },
+            Leading::Waiting {
+                agent: agent.clone(),
+                removed: false,
+            },
+            Leading::Waiting {
+                agent,
+                removed: true,
+            },
             Leading::Starting {
                 machine: "alpha".parse().unwrap(),
             },

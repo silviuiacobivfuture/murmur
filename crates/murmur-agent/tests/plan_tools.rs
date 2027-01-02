@@ -70,6 +70,10 @@ async fn a_plan_is_changed_by_key_and_never_empty() {
     let (text, failed) = client.call("task_plan", json!({"task": "SHOP-1"})).await;
     assert!(failed && text.contains("it says nothing"), "{text}");
     // An empty list takes the order away. Without the word, it stays.
+    let none = json!({"task": "SHOP-1", "priority": "none"});
+    assert!(!client.call("task_plan", none).await.1);
+    let plan = plans(&work(&fake)).pop().unwrap().0;
+    assert_eq!(plan.priority, Some(murmur_proto::Priority::None));
     for (arguments, after) in [
         (json!({"task": "SHOP-1", "after": []}), Some(vec![])),
         (json!({"task": "SHOP-1", "can_go_wrong": "access"}), None),

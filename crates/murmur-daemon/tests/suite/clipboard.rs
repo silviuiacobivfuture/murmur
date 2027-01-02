@@ -39,7 +39,10 @@ async fn add(machine: &Machine, file: PathBuf) -> usize {
 
 async fn paste(machine: &Machine, request: Request) -> Vec<PathBuf> {
     match machine.ask(request).await.unwrap() {
-        Reply::Pasted(Pasted::Files(files)) => files,
+        Reply::Pasted {
+            content: Pasted::Files(files),
+            ..
+        } => files,
         other => panic!("unexpected {other:?}"),
     }
 }

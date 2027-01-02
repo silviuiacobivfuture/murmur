@@ -28,7 +28,7 @@ Use murmur each day:
 Look after it:
 
 - [The page on all your machines](web.md): sign in, see your devices, move the page
-- [Trusted nets](nets.md): several Tailscale or Headscale networks
+- [Your nets](nets.md): several Tailscale or Headscale networks
 - [Set one machine from another](afar.md): settings, hotkeys, rooms and repairs with `--on`
 - [Your other machines by SSH](ssh.md): open a terminal there, and commands for agents
 - [Your password, and logging in](login.md): also a forgotten one, and a new machine

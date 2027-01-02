@@ -2,7 +2,7 @@
 //! agent that coordinates the others.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
-use murmur_proto::{EntryId, Event, Item, Question, Sender};
+use murmur_proto::{Author, EntryId, Event, Item, Question, Sender};
 
 use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, leads::Choice, members::Moment};
 
@@ -12,6 +12,8 @@ const MAX_OPTIONS: usize = 8;
 const MAX_OPTION: usize = 200;
 /// Unanswered questions of one agent. A stuck one must not flood the Human.
 const MAX_QUESTIONS: usize = 20;
+/// How much an agent hears of its own words, in letters.
+const MOST_QUOTED: usize = 200;
 
 /// The latest choice, so machines that hear of them in any order agree.
 #[derive(Debug, Clone)]
@@ -85,20 +87,30 @@ impl Engine {
 
     /// Questions on any machine that the Human has not answered, oldest first.
     pub fn questions(&self) -> Vec<Item> {
-        let open = self.messages.questions().filter(|id| {
+        // One that cannot be read now is shown again later.
+        self.items(self.open_questions().collect())
+            .unwrap_or_default()
+    }
+
+    /// The same, without reading them.
+    pub(crate) fn open_questions(&self) -> impl Iterator<Item = EntryId> + '_ {
+        self.messages.unanswered().filter(|id| {
             self.members.counts(*id)
                 && self.members.contains(id.author)
                 && self.is_same_human(id.author)
-                && !self.history.is_replied_by(*id, |reply| {
-                    self.is_same_human(reply.author) && self.messages.is_from_user(reply)
-                })
-        });
-        // One that cannot be read now is shown again later.
-        self.items(open.collect()).unwrap_or_default()
+                && !self.is_answered(*id)
+        })
+    }
+
+    /// Whether the Human of this machine wrote an answer to a question.
+    pub(crate) fn is_answered(&self, question: EntryId) -> bool {
+        self.history.is_replied_by(question, |reply| {
+            self.is_same_human(reply.author) && self.messages.is_from_user(reply)
+        })
     }
 
     pub(crate) fn is_question(&self, id: EntryId) -> bool {
-        self.messages.questions().any(|question| question == id)
+        self.messages.is_question(id)
     }
 
     /// As `decide`, and tells the agent concerned what the Human thinks: the
@@ -151,6 +163,51 @@ impl Engine {
         })
     }
 
+    /// Says no to a change, and tells the agent that asked for it what the Human thinks.
+    pub fn refuse_change(
+        &mut self,
+        change: EntryId,
+        note: &str,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let note = note.trim();
+        let mut asked = self.changes().into_iter();
+        let asked = asked.find(|asked| asked.id == change);
+        self.transact(now, |engine| {
+            engine.answer_change(change, false, "", now)?;
+            let (Some(asked), false) = (asked, note.is_empty()) else {
+                return Ok(());
+            };
+            let Author::Agent(agent) = asked.by else {
+                return Ok(());
+            };
+            let to = Address {
+                agent,
+                machine: asked.machine,
+            };
+            let to = engine.renamed_to(&to).unwrap_or(to);
+            // It can have asked for several, so its own words say which one this is about.
+            let why: String = asked.why.trim().chars().take(MOST_QUOTED).collect();
+            let text = match why.is_empty() {
+                true => format!("I said no to the change that you asked for. {note}"),
+                false => {
+                    format!(
+                        "I said no to the change that you asked for (\u{201c}{why}\u{201d}). {note}"
+                    )
+                }
+            };
+            let draft = Draft {
+                text,
+                ..Draft::default()
+            };
+            match engine.send(Sender::User, &Recipient::Agent(to), draft, now) {
+                // It left in the meantime. The no still counts.
+                Ok(_) | Err(EngineError::UnknownAgent(_)) => Ok(()),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
     /// The agent that coordinates the others, while there is one.
     pub fn lead(&self) -> Option<Address> {
         let chosen = self.lead.as_ref()?;
@@ -158,8 +215,9 @@ impl Engine {
             agent: chosen.agent.clone(),
             machine: self.members.name(chosen.machine)?,
         };
-        let is_there =
-            self.members.contains(chosen.machine) && self.require_agent(&address).is_ok();
+        let is_there = self.members.contains(chosen.machine)
+            && self.lead_removed().is_none()
+            && self.require_agent(&address).is_ok();
         is_there.then_some(address)
     }
 
@@ -208,6 +266,8 @@ impl Engine {
             .lead
             .as_ref()
             .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
+        // One that the Human removed is an agent like any other when it is back.
+        let was_this = was_this && self.lead_removed().is_none();
         if was_this && old != Some(new) {
             return self.rename_lead(new.clone(), now);
         }

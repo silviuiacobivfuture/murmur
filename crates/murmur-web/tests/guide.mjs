@@ -1,5 +1,5 @@
-// The list of what a new room still needs: every word of it comes from the server, and
-// each button leads to what is there for it anyway. `guide.rs` keeps `guide.json` true.
+// The three steps to the first answer, and what can be added later: every word of them
+// comes from the server, and each button leads to what is there for it anyway. `guide.rs` keeps `guide.json` true.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,9 +30,10 @@ const status = {
   settings: { purpose: null, done: null, rules: null, language: null, approval: null, tasks: false, projects: [], agents: [], lacks: ['lead', 'worker'] },
 };
 let guide = GUIDES.empty;
+let isHere = false;
 const asked = [];
 const answers = {
-  status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status, guide }],
+  status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: isHere, problems: [], status, guide }],
   history: () => [200, []], inbox: () => [200, { items: [], more: false }],
   'asks/defaults': () => [200, { reply: 'defaults', password: false, pin: false }], 'asks/route': () => [200, { reply: 'router', always_ask: false }],
   'asks/change': () => [200, { flows: [], members: [], loosens: false, notes: [], guarded: false, seen: 's' }],
@@ -62,7 +63,7 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'settings', 'share']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'agents', 'own', 'sheets', 'chat', 'extra', 'settings', 'share']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 const settled = () => new Promise((ok) => { setTimeout(ok, 40); });
 const drawn = async () => {
   run("h('div', null, currentView())");
@@ -72,8 +73,9 @@ const drawn = async () => {
 const at = async (name, view = 'Home') => {
   guide = typeof name === 'string' ? GUIDES[name] : name;
   // Whom the choices of a lead and a worker offer.
-  status.machines[0].agents = ['agents', 'talk', 'works'].includes(name) ? [agent('api'), agent('web')] : [];
-  status.settings.agents = status.machines[0].agents.map((one) => ({ agent: { agent: one.name, machine: 'desk' }, roles: [], project: null, counts: true }));
+  const own = status.machines[0] || {};
+  own.agents = ['agents', 'talk', 'works'].includes(name) ? [agent('api'), agent('web')] : [];
+  status.settings.agents = own.agents.map((one) => ({ agent: { agent: one.name, machine: 'desk' }, roles: [], project: null, counts: true }));
   context.given = answers.status()[1];
   run(`applyStatus(given); state.phase = 'ready'; state.connection = 'online'; state.overlay = null; state.view = '${view}'`);
   return drawn();
@@ -88,32 +90,61 @@ const press = async (node, name) => {
 };
 const guided = () => asked.filter(([name]) => name === 'asks/arrange').map(([, sent]) => sent);
 
+// In no room, there are the same three steps as in the terminal and the window.
+const inRoom = { room: status.room, rooms: status.rooms, machines: status.machines };
+// Such a machine has its page only on itself.
+isHere = true;
+Object.assign(status, { room: null, rooms: [], machines: [] });
+// Code in a text is a part of its own on the page.
+const flat = (one) => one.replaceAll('`', '').replace(/\s+/g, ' ');
+for (const name of ['first', 'another', 'no net']) {
+  const shown = (await at(name)).text;
+  assert.equal(GUIDES[name].steps.length, 3);
+  for (const { title, mark, why, state, lines, action, other } of GUIDES[name].steps) {
+    const now = mark === 'now' ? [why, state, action, other, ...lines.flatMap((line) => [line.text, line.copy])] : [];
+    for (const text of [title, ...now]) if (text) assert.ok(flat(shown).includes(flat(text)), `${name}: ${text} in ${shown}`);
+  }
+  assert.ok(shown.includes('Accept an invitation'));
+}
+await press(await at('another'), 'Log in there');
+assert.equal(run('state.overlay.what'), 'find');
+await press(await at('first'), 'Create a room');
+assert.equal(run('state.overlay && state.overlay.kind'), 'room');
+// One that does not know the steps still offers a room.
+assert.ok((await at(null)).text.includes('Create a room'));
+Object.assign(status, inRoom);
+isHere = false;
+
 // The Inbox has the list, and only what is next has its controls.
 let node = await at('empty');
-assert.ok(node.text.includes('Set up your room') && node.text.includes('1 of 6 done'), node.text);
+assert.ok(node.text.includes('Set up your room') && node.text.includes('2 of 3 done'), node.text);
 for (const gone of ['Nothing waits for you', 'is not ready', 'No agent has joined yet']) assert.ok(!node.text.includes(gone), gone);
 const [next] = GUIDES.empty.steps.filter(({ mark }) => mark === 'now');
-assert.equal(next.step, 'machines');
+assert.equal(next.step, 'talk');
 for (const line of next.lines) assert.ok(node.text.includes(line.text) && (!line.copy || node.text.includes(line.copy)), line.text);
 assert.ok(!node.text.includes(GUIDES.empty.steps.find(({ step }) => step === 'roles').why));
-
-// What was skipped before stays skipped.
-await press(node, `Skip: ${next.title}`);
-assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: false, skipped: ['machines'] });
 await press(node, 'Hide');
 assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: true, skipped: [] });
 
+// What was skipped before stays skipped.
+const { title: machinesTitle } = GUIDES.empty.steps.find(({ step }) => step === 'machines');
+await press(await at('empty', 'Guide'), `Skip: ${machinesTitle}`);
+assert.deepEqual(guided().pop(), { ask: 'set_guide', hidden: false, skipped: ['machines'] });
+
 // Every word of every step is in the whole list.
 for (const [name, { steps }] of Object.entries(GUIDES)) {
+  if (steps.length === 3) continue;
   node = await at(name, 'Guide');
   for (const { title, why, state, lines, mark, action } of steps) {
-    for (const text of [title, state, mark !== 'done' && why, action, ...lines.flatMap((line) => [line.text, line.copy])]) if (text) assert.ok(node.text.includes(text), `${name}: ${text}`);
+    for (const text of [title, state, mark !== 'done' && why, action, ...lines.flatMap((line) => [line.text, line.copy])]) if (text) assert.ok(flat(node.text).includes(flat(text)), `${name}: ${text}`);
   }
 }
 
 // The buttons.
-await press(await at('machines'), 'Add agents');
+await press(await at('machines'), 'Add a Claude that is open');
 assert.equal(run('state.overlay && state.overlay.kind'), 'members');
+await press(await at('machines'), 'New agent');
+assert.equal(run('state.overlay && state.overlay.kind'), 'new-agent');
 await press(await at('empty', 'Guide'), 'Set a PIN');
 assert.equal(run('state.overlay.purpose'), 'set');
 await press(await at('machines', 'Guide'), 'Use Auto');

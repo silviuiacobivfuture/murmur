@@ -586,7 +586,9 @@ it. After that the Human chooses, or a machine of the owner puts another one in 
 
 | Lead | Becomes | When |
 |---|---|---|
-| Here | Away | it ended, was removed, or its machine is away for 2 minutes |
+| Here | Away | it ended or left, or its machine is away for 2 minutes |
+| Here | Away, `removed` | the Human removed it. At once, since nobody waits for it |
+| Away, `removed` | Waiting, `removed` | the Human wants nobody to lead for now |
 | Away | Here | it is back. The question disappears |
 | Away | Waiting | the Human waits |
 | Away, Waiting | Starting | the Human starts it again, or a new one on any machine that allows that |
@@ -595,7 +597,16 @@ it. After that the Human chooses, or a machine of the owner puts another one in 
 | Starting | Here | the new one reports in, and gets a handover |
 | Starting | Away | 90 seconds of silence. The reason is shown |
 
-That it is away is not an event. Every screen works it out, so an answer removes
+**A lead that the Human removed** is not away. `DismissAgent` writes `LeadStep::Removed` with the
+choice that it ends, next to the removal itself (`engine/leads/removed.rs`). Only a machine of the
+owner can. From then on that choice gives nobody the lead, also not an agent of the same name that
+joins later. The next choice ends it. `/murmur off` and a move to another room write no such step.
+In the log and between machines the cause stays `LeadGone::Left`, since older versions cannot read
+`Removed`. `DismissAgent` can name who leads next (`NextLead`). That needs the same yes as `SetLead`,
+and both happen or none of it. For a new lead, the window and the page send the removal once the
+start began, and the terminal once the new one leads.
+
+That a lead is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
 **Starting one.** A new lead is one kind of start, see "Starting agents". The machine also
@@ -664,6 +675,9 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - It is off until the Human turns it on, and it starts when it is needed first.
 - Its Claude has no built-in tools. `murmur mcp --router` gives it two: `places` and `hand_on`.
   `router/router.md` says what it does. `clients.rs` refuses all other requests from its session.
+- A new model or effort reaches the one that runs as an order for its plugin, see `drive`. Each
+  machine keeps its own choice in `router.json`, and it counts where the router runs. Commands never
+  reach it. murmur does not wake a router in its conversation, as it would get the tools of an agent.
 - `hand_on` names the entry of the Human in the chat of the router, and the daemon copies the
   words from there. So the router cannot write in the name of the Human. Each entry goes out once.
   An entry that is not from the Human is refused.
@@ -676,6 +690,10 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - `Elsewhere` is only for the Human. It takes the first copy back if its agent did not read it.
 - No agent can write to the router, and its name is reserved, as `lead` is.
 - Each `Routed` entry in the chat says where a message went. Screens show the newest one for each.
+- `RouterStep::Quick` is a copy of what took the quick way while the router is on. No client reports
+  it: `router/quick.rs` remembers what `Find` was asked, and knows the message again in `Send`.
+- What the router answers is in the inbox with no room (`InboxItem::is_of_router`), for clients that
+  read 7. An answer to a message that was handed on is left out. `MarkRead` looks in the group first.
 
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.
@@ -686,13 +704,15 @@ agents of other rooms of the machine. It needs the PIN, since it also names Clau
 never had to do with murmur. One that comes from another room follows the rules of
 `/murmur move`.
 
-**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` what a room
-still needs, and holds all texts. The window and the terminal call it, and the page gets it
-finished from its server, so all three say the same. Two facts are new: each machine tells
-the others whether Claude Code, the plugin and the shortcuts are there (`Facts::tools`),
-and `Status::guide` says if an agent ever answered. What the Human skipped or hid is kept
-on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so it needs no PIN. Every step
-opens the dialog or runs the request that exists for it, with the same rules.
+**The list "Set up your room".** `murmur_proto::Guide` works out from `Status` which of the
+three steps are done and what can be added, and holds all texts. The window and the terminal
+call it, and the page gets it finished from its server, so all three say the same. See "Setup
+in three steps". Each machine tells the others whether Claude Code, the plugin and the
+shortcuts are there (`Facts::tools`), and `Status::guide` says if an agent ever answered. What
+the Human skipped or hid is kept on the machine (`ArrangeAsk::SetGuide`). It passes nothing, so
+it needs no PIN. Every step opens the dialog or runs the request that exists for it, with the
+same rules.
+
 ## Starting agents
 
 The Human starts an agent on any own machine from any other one, in a terminal window there. A
@@ -707,6 +727,10 @@ new lead, an agent that comes back, and a window for one in the background go th
                              | runs Claude with the key in its environment
                              its SessionStart hook -- Handover{key} --> it is an agent
 
+- Every place without an agent has the same button. `views/joining.*` shows it in the window and on
+  the page: first "New agent", then "Add a Claude that is open", and behind "Other ways" what can be
+  typed. `StartLack` says why a machine cannot start one, the same everywhere. What needs only a yes
+  is no lack: the sheet asks for it.
 - A request goes over the link to that machine and never into the log. So nothing starts later,
   when nobody expects it. If the machine is off, the Human learns that at once.
 - `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.
@@ -1351,6 +1375,11 @@ is open on each machine. It does not tell the folders, since no proof was given.
 answer yet. The answer is in `offered.json`. A yes to `Permit` or `NotNow` writes it. Any program can say
 `NotNow`, which opens nothing.
 
+`Roles::tells_starts` is true once as well: a yes for starts counts here, and the Human did not read yet
+that it also starts a lead (`start/told.rs`). `starts_told.json` holds that they did. `StartAsk::Keep`, a
+new yes and a no write it, so a new machine never tells it. `Keep` needs the login, because an agent must
+not put this away. Each machine tells it only on its own screens.
+
 **Agents.** A Claude is added from afar only if the machine finds it itself. The title and the folder come
 from there, and not from the request. If not, somebody could name a folder and start agents in it later. If
 an agent changes its room, both rooms must have a yes.
@@ -1437,13 +1466,47 @@ of the Human's own, and keeps the same hash in any case.
 - If the tailnet is down at startup, the daemon stays up, serves local history
   and connects when the tailnet returns.
 
-## Tailscale and the first network
+### Rooms with many entries
 
-`murmur setup`, and `murmur doctor --fix`, bring a machine into a network. The install
-scripts only start setup, so all of this is in `commands/network`.
+The state in memory has the texts of what is open, and not those of the history. What a request shows
+of that is read from the disk, and only that. These lists say where it is, all of them derived from the
+log in `take` and corrected in `clean`, and nowhere else:
 
-- **Installing.** Setup shows each command, then asks. It never does this with `--yes`,
-  `--json` or without a terminal. Commands get their arguments directly, not through a
+- `index.rs` is for the search and the history of decisions. Each entry with a text has a few bits for
+  the letters that follow each other in it. A search compares these bits, and then decrypts only the
+  entries that can have all of the words. The bits are only in memory, since they tell something
+  about the text. Of an English text of 300 letters they are about 128 bytes, and never more than 4 KiB.
+- `Talks` has the entries of each agent, `History` the entries that mention a file, and `Messages` the
+  questions without an answer and the messages of a task.
+- `Store::places` and `Store::shown_at` read a few known entries in the order of the history. With more
+  than 4,096 of them (`LOOKED_UP`), murmur goes through the time index instead and stops when the page
+  is full.
+- Clients that look at one room share one look at the other rooms (`inbox::others`), which counts
+  until the next change in any room.
+
+`Engine::entries_read` counts the entries that were decrypted. So a test can say what a request costs
+without a clock, see `tests/lookups.rs`.
+
+### Budgets
+
+`budgets.json` has the limits for what murmur may cost: a room with 100,000 messages and 50 agents, the
+size of the program and the first load of the page. `murmur-daemon/tests/budgets.rs` builds that room
+and measures, and `scripts/budgets.py` prints a table with the value, the limit and the value of the
+last release. The workflow `budgets.yml` does this before each release, and nothing is published if a
+value is over its limit. You can also start it by hand. The values are a file of the release,
+`budgets-values.json`. Where it is possible, a value is a count of work, such as entries read. Times
+have a wide limit, since computers differ.
+
+## Setup in three steps
+
+1. This machine is on the net. 2. Your room and your password. 3. The first agent answers.
+`Step::FIRST` has them, and all screens count them. The rest of `Step` is optional and is
+offered only after the answer. Without a room, `Status::guide` is there too, with only the three.
+
+**Offers for the net.** `commands/network` shows the exact command of each state and asks. Enter
+means no. It offers each state once:
+
+- **Install** (`install.rs`, `check/plan.rs`). Commands get their arguments directly, not through a
   shell. The download goes to a new private folder.
 
   | System | Way |
@@ -1454,16 +1517,51 @@ scripts only start setup, so all of this is in `commands/network`.
   | macOS | Homebrew's `tailscale-app`, or Tailscale's package if its signature is right |
   | Windows | winget, or Tailscale's MSI |
 
-- **Address.** It must be https, without a user name, password or path. Plain http needs a
-  person who confirms it after a warning. Setup asks the server for its public key first
-  (`/key`), which every such server answers, and waits at most 8 seconds.
-- **Login.** `tailscale login` adds a network and leaves the current one first. If it
-  fails, ends after 10 minutes or is stopped, setup switches back.
-- **Rights on Linux.** The login always runs through sudo. Tailscale's operator is a
-  setting of each network, so even an operator loses it in the middle of a new login.
-  Setup asks whether you should be the operator of the new network. Without it, the
-  daemon can neither list nor switch networks; reading the status, the control server
-  and the network's name works for every account.
+- **Start the service, or turn it on** (`offer.rs`). Windows starts services only for an
+  administrator, so there murmur only shows the command.
+- **Choose the net** (`offer.rs`, `server.rs`): Tailscale's own servers or a private one. An address
+  must be https, without a user name, password or path. Plain http needs a yes after a warning.
+  murmur first asks the server for its public key (`/key`), and waits at most 8 seconds.
+- **Sign in** (`login.rs`). `tailscale login` adds a net and leaves the current one first. If it
+  fails, ends after 10 minutes or is stopped, murmur switches back.
+
+A machine that is on a net gets no question about it. `--login-server` names another one.
+
+**After a no,** murmur shows the command and looks again each second, for 10 minutes at most.
+Without a person (`--yes`, `--json`, no terminal) it changes nothing and ends with
+`setup.requirements`. `murmur fix` and `murmur doctor --fix` make the same offers, and do not wait.
+The window and the page only give the command to copy.
+
+**What needs a yes:** all that changes Tailscale, starting murmur, starting it again after an update, the plugin, hotkeys,
+opening this machine, and starting agents in a folder. **What is not asked:** the net if
+there is one, and the name of the machine.
+
+**States.** `SetupState` has the words (what, why, what to do) and the level for the log:
+
+| Step | States |
+|---|---|
+| 1 | no Tailscale, installation failed, its service is down, signed out, sign-in failed, turned off, waits for the administrator, no Internet, another net, on the net, no rights, an old version, runs already |
+| 2 | a room on another machine, none found, in a room |
+| 3 | no Claude Code, no plugin, no agent, no answer yet, answered |
+| any | stopped |
+
+- The daemon finds them in `guide/net.rs`: every 3 seconds during setup, and each minute once
+  an agent answered or nothing was new for 15 minutes. It asks the other machines every tenth
+  time, and only without a room and a password.
+- Once an agent answered, a net that is away is a problem and no step. Otherwise a room that works
+  would fall back to setup.
+- **The log.** The terminal can meet a state before the daemon runs. It writes only the name of the
+  state into `setup-log` in the data folder. The daemon takes the file when it starts, and each time
+  it looks. A name that it does not know is dropped, so no other text gets into the log.
+- **Going on.** The state of the room says which step is next, so nothing else is kept.
+
+**The budget.** `murmur/tests/first.rs` measures from the command to the first answer, in
+namespaces of its own with a stand-in for Claude Code. It also counts the questions.
+
+**Rights on Linux.** The login always runs through sudo. Tailscale's operator is a setting of each
+network, so even an operator loses it in the middle of a new login. Setup asks whether you should be
+the operator of the new network. Without it, the daemon can neither list nor switch networks. Reading the status, the control server and the name of the network
+works for every account.
 
 ## Errors and guidance
 
@@ -1481,7 +1579,7 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   hooks, hotkeys) and prints one fix per problem. It changes nothing unless
   run with `--fix`, which asks before each change.
 - Empty states say what to do next, for example how to enable a first agent.
-- Setup can be interrupted and rerun safely. It starts again from nothing.
+- Setup can be interrupted and rerun safely. It goes on at the step where it stopped.
 
 ## Updates
 
@@ -1528,7 +1626,9 @@ seconds is one that counts.
 `murmur-daemon/src/log.rs` makes the records: starts and stops, connections, nets, files, and every
 `Hub::problem`. `log/follow.rs` writes who wrote to whom and what became of it, from the own entries
 of each room, so each event is written by one machine only. `log/events.rs` has logins, updates, Plane,
-the web page, and sounds and pop-ups that nobody got. If the last record about a run is not a stop, the next start says so. A record of a file
+the web page, and sounds and pop-ups that nobody got. `murmur copy` and `murmur paste` tell it what
+they found on the clipboard of the system and which formats the other program offered
+(`LogAsk::Clipboard`), so the log says why a copied file did not arrive, and never what it was. If the last record about a run is not a stop, the next start says so. A record of a file
 has the start of its hash in `about`, the same on both machines.
 
 **What is never in it:** the text of messages, what was copied, prompts, passwords, PINs, keys, codes
@@ -1656,6 +1756,23 @@ stop its side, but only the receiver can try again.
 Files of one clip or message are one set. `Transfer.set` says how many files and bytes belong to it and
 what came before this file, so a window, the page and the card show the same progress.
 
+A file of 8 MiB or more comes from up to four machines at once (`files/receive.rs`), if more of them
+have it. The request is the one for a download that goes on: the file from some place on. So there
+is no other message for this, and the receiver says when it has enough (`ENOUGH`), which is no failure
+on any screen. `files/plan.rs` decides who sends what:
+
+- The first machine that has the file begins with all that is missing. Each other one that says it has
+  it takes the later half of the part that would take longest. A part that is over in less than a
+  second is not shared.
+- A machine that sends nothing for 5 seconds loses its part to another one. If there is no other one,
+  the limit is two minutes, as for a small file.
+- What was not sent goes back and comes first.
+
+Chunks are written where they belong, so an unfinished file can have holes. A hole is known by its
+zeros, where a chunk has a random nonce. So a restart asks only for what is missing. The hash is over
+the whole file and is checked at the end. If it is wrong, all of it is deleted and each machine is
+tried alone.
+
 ## Storage limits
 
 Every machine cleans up by itself, at start and every hour, oldest first.
@@ -1685,6 +1802,13 @@ them.
 - A paste of files is written to `paste.json` until it ends. If it was cut off, the status
   says how much is here and whether the machine that has the rest is online. The desktop
   part asks the Human as soon as it can continue.
+- `--notify` means that a hotkey ran the command (`clip/one_press.rs`). On X11, copy then takes
+  PRIMARY if it is newer than CLIPBOARD. An owner that does not say when counts as old, so the
+  desktop part watches both (`clipboard/x11_times.rs`). Ctrl+C is pressed only in file managers,
+  since it stops programs in a terminal. macOS and Windows have no PRIMARY, so
+  the keys for copy are pressed there, and never Ctrl+C in a terminal. Paste presses the keys of the window with the focus
+  (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
+- A held key starts its command again and again. A lock lets only the first one work.
 - What is pasted is the copy that was made when it was copied, so later changes to the
   original do not matter.
 
@@ -1706,11 +1830,16 @@ in the browser.
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
-- The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
+- The first load is about 120 kB, and must stay below 128. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
+  `/own.js`, `/nets.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
+  `/machines.js`, `/agents.js`, `/work.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
+  Sharing a text, "Go on" for an agent that stopped and the long explanation of an error are in
+  `/ways.js`, and in `ways.rs` of the window. The entries of `murmur explain` belong to the command
+  line: `main` gives them to both with `murmur_proto::explain_with`.
   `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. Each machine answers, and one serves it. It listens only on
@@ -1766,11 +1895,13 @@ took 0.8 instead of 24.5 seconds.
 
 ## Trusted nets
 
-A *net* is one Tailscale or Headscale network that the Human has registered.
+A *net* is one Tailscale or Headscale network that the Human has registered. Without a password for
+all rooms, and in a room of somebody else, each room has a list of its own, as before. Else the group
+of the Human's machines has the one list, see below.
 
 - **Identity.** A net is the address of its control server plus the tailnet's name, both
   as the local Tailscale client reports them. Its label is only for people.
-- **One list for the room.** Every machine knows the trusted nets and which machines
+- **The list of a room.** Every machine knows the trusted nets and which machines
   may work on each. The list travels in the room's signed log and is encrypted on
   disk like all of it. murmur finds the networks this machine's Tailscale client is
   logged in to and suggests them, but trusts none by itself: adding one needs the
@@ -1779,7 +1910,8 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   Logins and keys stay with Tailscale; murmur only remembers which profile is which net.
 - **A room belongs to one net,** chosen when it is created. The Human can move the
   whole room to another trusted net. The other machines then say that it moved and
-  how to follow; murmur never switches a machine's network without being told there. One
+  how to follow. Without the one list, murmur never switches a machine's network without being
+  told there. One
   that was off during the move is told with `murmur net move` and the password, or hears
   of it when it switches to the new net: a machine on any trusted net may dial, but only
   one on the room's net answers.
@@ -1800,6 +1932,56 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   and can use Tailscale directly; murmur cannot prevent this, and the guide says so.
 - **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and
   the page on the phone. murmur says so first.
+
+### One list for all rooms
+
+`crates/murmur-daemon/src/own/nets` keeps the list in the log of the group. The Human's rooms keep a
+copy (`step.rs`), since a room decides with its own log who may connect, and since older versions read
+only that.
+
+- **From the list to a room,** the newer entry wins. The machine where the Human changed something
+  writes it at once. The others write only what is still missing after 10 seconds, so the log does not
+  get one entry from each machine.
+- **From a room to the list** goes only a net that the list never had, or the one that the room is on.
+  So the first start takes over the lists of all rooms, and a net that was removed does not come back.
+  If two nets have one name, the second gets a number. If two rooms say different things about a
+  machine, nothing is decided.
+- **What each machine is signed in to** (`told.rs`) travels as `OwnFacts.nets`, only inside the group:
+  the active net, the profiles of Tailscale, the nets of its rooms, and what the Human ignores.
+  Tailscale does not tell the server of a profile that was never active. Such a net is shown and cannot
+  be added. A net that nobody saw is refused (`net.not_seen`).
+- **Ready for several active nets.** `OwnNets.active` is a list. Today it has at most one.
+
+### Moving a room
+
+`LoginAsk::NetPreview` (`plan.rs`) changes nothing. It says for each machine what becomes of it
+(`MoveFate`), its agents, and the other rooms that it loses. Its `mark` is a hash of all that.
+`NetChange::MoveRoom` brings the mark back with the password. If something changed meanwhile, it is
+refused (`net.preview_old`). So the second yes is for what was on the screen.
+
+1. This machine writes the move into the room, and asks each other machine that can come, all at the
+   same time (`PeerNet::Switch`).
+2. Each of them switches as a trial (`control/trial.rs`): without a `Keep` it goes back after 120
+   seconds.
+3. This machine switches last, after the answer to the screen. If that fails, the room goes back, and
+   nobody confirms the others.
+4. On the new net it sends `PeerNet::Keep` to each machine that it reaches.
+
+How far it is stays on disk (`kept.rs`), since the daemon opens everything again at each switch.
+`NetChange::MoveBack` is the same way back, once, with the machines that moved. The machine where it
+starts has to come along (`net.start_elsewhere`), since nobody else could confirm.
+
+| Who | What they can do |
+|---|---|
+| A machine of the group that was stolen | `Switch` needs a proof of the password each time, and counts wrong ones as everywhere. Without it nothing happens. It can keep a trial only if it started that one |
+| A machine with the password | It switches the others, also those that take no other change from afar (`control`). The Human who types the password is the one who owns them all, and a move that leaves one behind would cut it off |
+| A machine of somebody else | It is not in the group. The preview names it, and murmur never switches it |
+| A program on this machine | It sees the preview. To move needs the password, which no command takes as an option |
+
+The words are in `murmur-proto/src/net_list.rs` and `net_move.rs`, for the terminal and the window. The
+page has them in `page/nets/words.js`, and a test compares them. The window is
+`murmur-window/src/net_list.rs` with `views/all_nets.rs` and `overlays/net_move.rs`. The page loads
+`/nets.js` with the settings, or when a net is changed on the page of a room.
 
 ## Names from before 0.4.0
 
@@ -2144,7 +2326,23 @@ entries of one task in the order of their time, so every machine comes to the sa
 - **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
   function gives the words for the Human and for agents, so nobody waits for a state that is off.
 - **What each part of a task in Plane means** is one table (`plane_rules.rs`), for agents and the guide.
-  murmur writes no module, priority or start date of a task that exists.
+  murmur writes all of them (`plane/fields.rs`, `goals.rs`, `order.rs` in the daemon), and what Plane
+  says counts (`Paced::meet`). Each act writes its fields in the same request as the state. What
+  follows a new task at once goes into the request that makes it (`Desk::said_with`).
+  - **Goal and module**: the machine that reads keeps them the same, whoever made the goal. The
+    module has an external ID from the goal, so two machines make only one. An item goes into the
+    module once, so that what the Human takes out stays out as long as that daemon runs.
+  - **Order**: Plane tells relations only with one request for each task. So the reader asks for one
+    at a time, when nothing else is due, for tasks that changed and that nobody began
+    (`PlaneTiming::order`). A difference becomes an act of the Human (`Engine::ordered_in_plane`).
+    `Plan::ever` holds all that ever came before a task: version 1 of the API cannot remove a
+    relation, so one that the lead took back is still there and is not new.
+  - **Estimate**: a step of the scale stands for a range of time (`Estimate`). The expected time in
+    the log stays if it fits into the range, and else the time of the step counts.
+  - **What a project has turned off** is in `PlaneLack::off`. A refusal about modules or relations
+    never refuses the act itself (`softly`).
+- **Which task goes first** (`TaskInfo::turn`): the priority, then the due date. The message with a
+  task waits while the same worker has one that goes before it and that nothing holds back.
 - **A check of one task** (`murmur_proto::gate`, `board/gates.rs`, `tasks/gate.rs`): `TaskAct::Gate` is on,
   off or once, and wins over the project (`RoomSettings::rules_at`). Only the Human writes it. It comes
   only through `TaskAsk::Gate`, which asks for the PIN if less is checked, and `TaskAsk::Act` refuses
@@ -2161,7 +2359,7 @@ entries of one task in the order of their time, so every machine comes to the sa
   only the message with a new task. It cannot hold back a command, and no text may say so.
 - **Time** (`murmur_proto::clock`, `board/spent.rs`, `tasks/clock.rs`): `TaskTime` has the due date, the
   expected time, and where the time went (`SpentOn`). A day ends by UTC, so it ends at the same moment
-  on all machines. The due date is the target date in Plane. The expected time is only in the log.
+  on all machines. The due date is the target date in Plane. The expected time is exact only in the log.
   Each reminder about time has a token that is kept in `tasks_told`, so it is told once.
   `FlowTime` adds the times up for a project, and `Loss` names the largest one besides the work.
 - **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
@@ -2298,7 +2496,7 @@ Claude and those of others go into the editor or count only after the Human pres
 
 ### Removed conversations, templates and updates
 
-- A removed conversation is left out of lists on all machines of the Human, and comes
+- A removed conversation ("Hide chat" on the screens) is left out of lists on all machines of the Human, and comes
   back with a newer message. Nothing is deleted.
 - `Template { body: None }` deletes one. A template only wishes for settings that need
   the Human: `Engine::use_template` writes the texts of the room and asks for the rest
@@ -2573,8 +2771,8 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 
 ## Window
 
-- Eight views: Inbox, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
-  Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
+- Nine views in three groups: Inbox, Chats, Tasks; then Machines, Rooms, Agents; then Clipboard with
+  the transfers, Log, Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
   Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
   that is wrong or waits, and says how many there are. Nothing else may add a banner. Only what
@@ -2603,7 +2801,9 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 - A task goes to another stage by drag, menu or keys. All three use the same list
   (`way/moves::of`, `movesOf`), and end in the acts of the page of the task.
 - Search and history are `views/seek` and `page/seek`. `Request::Find` looks in the log of the shown
-  room, from new to old and in parts, so that a long log does not stop the daemon.
+  room, from new to old and in parts, so that a long log does not stop the daemon. It reads only
+  entries that can have the words (`index.rs`). On the page a new search ends the request of the one
+  before. The window does not show the answer of an older one.
 - What an agent wrote is shown through `text::unmarked` (`unmarked`) where it is plain text, so that no
   marks such as backticks are seen.
 - What is seldom done with an agent, a machine or a room is in its menu (`kit::action_menu`,
@@ -2644,6 +2844,16 @@ A press of the shortcut while the window still opens does not hide it.
 
 On Wayland the clipboard is used through the data-control protocol. GNOME has none, and
 shares it with X11 programs instead, which murmur then is.
+
+Keys on Wayland are pressed through the virtual keyboard of wlroots, and the list of windows of
+wlroots says which one is in front (`press/wayland.rs`). Both are needed, since the keys depend on
+the program. The RemoteDesktop portal of GNOME and KDE can press keys, but it does not say in which
+window, and then a file could go into a terminal. So murmur does not use it. Wayland tells no
+times: the desktop part watches whether something was marked or copied last, and writes that into a
+locked file in `XDG_RUNTIME_DIR` (`clipboard/wayland_order.rs`). If nobody watched, the copy counts.
+
+Lines of a text end with one character between machines. On Windows murmur changes that at the
+clipboard (`clipboard/portable.rs`).
 
 | | Linux + i3 | Linux other | macOS | Windows |
 |---|---|---|---|---|

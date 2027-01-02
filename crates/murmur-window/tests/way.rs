@@ -1,16 +1,14 @@
-//! The way of work of a project: its picture, its checks, goals, moving tasks, and the
-//! search over everything with what was decided.
+//! The way of work of a project: its picture, its checks, goals, and moving tasks.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
 
 use eframe::egui::{
-    Event, Key, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase,
-    accesskit::Role, vec2,
+    Event, Key, Modifiers, PointerButton, Pos2, TouchDeviceId, TouchId, TouchPhase, vec2,
 };
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{
-    Check, FindAsk, Level, PastKind, Planned, Preset, Request, Risk, TaskAct, TaskAsk, TaskPlan,
+    Check, Level, Planned, Preset, Priority, Request, Risk, TaskAct, TaskAsk, TaskPlan,
 };
 use support::{
     State, board, data,
@@ -297,12 +295,13 @@ fn goal_order_and_risk_are_sent_as_they_are_chosen() {
     stage.click_on(WORK);
     stage.wait_for("What it says");
     stage.click("More");
-    stage.click_on("Goal, order, time and risk");
+    stage.click_on("Goal, order, priority, time and risk");
     choose(
         &mut stage,
         "What can go wrong? Nothing bad",
         "Money can be lost",
     );
+    choose(&mut stage, "How important is it? No priority", "Urgent");
     stage.click("Save");
     stage.wait_for("Planned SHOP-14");
     let Some(Request::Task(TaskAsk::Plan { task, plan, .. })) = last(&stage) else {
@@ -311,88 +310,8 @@ fn goal_order_and_risk_are_sent_as_they_are_chosen() {
     assert_eq!(task, Planned::Known("SHOP-14".to_owned()));
     let only = TaskPlan {
         risk: Some(Risk::Money),
+        priority: Some(Priority::Urgent),
         ..TaskPlan::default()
     };
     assert_eq!(plan, only);
-}
-
-/// What was looked for.
-fn finds(stage: &Stage) -> Vec<FindAsk> {
-    let all = stage
-        .seen()
-        .into_iter()
-        .filter_map(|request| match request {
-            Request::Find(ask) => Some(ask),
-            _ => None,
-        });
-    all.collect()
-}
-
-#[test]
-fn words_are_looked_for_from_the_palette_and_lead_to_the_message() {
-    let mut stage = Stage::new(Some(state()), SIZE);
-    stage.ctrl(Key::K);
-    stage.write("settings page");
-    stage.click_on("Look for “settings page”");
-    stage.wait_for("Messages and texts (");
-    let asked = finds(&stage);
-    let words = |ask: &FindAsk| matches!(ask, FindAsk::Words { text, before: None, .. } if text == "settings page");
-    assert!(asked.len() == 1 && words(&asked[0]), "{asked:?}");
-    stage.click_on("The changelog for 0.9.2");
-    hides(&stage, &["Messages and texts ("]);
-    shows(&stage, &["Release builds"]);
-}
-
-#[test]
-fn nothing_found_says_so_and_one_letter_asks_for_nothing() {
-    let mut stage = Stage::new(Some(state()), SIZE);
-    stage.press(Modifiers::ALT, Key::F);
-    stage.write("z");
-    stage.wait_for("Type at least two letters");
-    std::thread::sleep(std::time::Duration::from_millis(300));
-    stage.settle();
-    assert_eq!(finds(&stage), []);
-    stage.write("zzz");
-    stage.wait_for("Nothing was found");
-}
-
-#[test]
-fn what_was_decided_is_listed_and_filtered() {
-    let mut stage = Stage::new(Some(state()), SIZE);
-    stage.ctrl(Key::K);
-    stage.write("what was decided");
-    stage.key(Key::Enter);
-    stage.wait_for("allowed a message from");
-    choose(&mut stage, "Show: All", "Tasks");
-    stage.wait_for("Show: Tasks");
-    let kinds = finds(&stage).into_iter().map(|ask| match ask {
-        FindAsk::Past { kind, .. } => kind,
-        other => panic!("{other:?}"),
-    });
-    assert_eq!(kinds.collect::<Vec<_>>(), [None, Some(PastKind::Task)]);
-}
-
-#[test]
-fn the_checks_are_reached_from_the_settings_and_from_the_room() {
-    let mut stage = Stage::new(Some(state()), SIZE);
-    stage.setting("Tasks");
-    stage.reach("Change the checks of WEB");
-    shows(&stage, &["How much murmur checks", "Light, chosen"]);
-    let tabs = stage.window.query_all_by_role(Role::Button);
-    assert!(tabs.count() > 0);
-}
-
-#[test]
-fn help_leads_to_the_guide_for_the_open_view() {
-    let mut stage = Stage::new(Some(state()), SIZE);
-    stage.view("Tasks");
-    stage.key(Key::F1);
-    shows(
-        &stage,
-        &["Tasks, goals and checks, about this view", "Plane"],
-    );
-    let first = stage.window.query_all_by_label_contains("about this view");
-    for one in first {
-        assert!(!one.accesskit_node().is_disabled());
-    }
 }

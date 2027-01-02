@@ -14,7 +14,8 @@ async function loadWishes(room = here.id || '') {
   const before = JSON.stringify([known.list, known.failure]);
   try {
     const { wishes: list } = await call('asks/people', { ask: 'wishes' }, 25000, room);
-    Object.assign(known, { list: list || [], failure: null });
+    const named = (wish) => (wish.agent ? { ...wish, agent: at(wish.agent) } : wish);
+    Object.assign(known, { list: (list || []).map(named), failure: null });
   } catch (failure) {
     // What was known stays.
     known.failure = failure;

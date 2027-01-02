@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentRef, Check, EntryId, Event, FlowRules, Held, Mark, Risk, TaskAct, TaskAnswer, TaskId,
-    TaskPlace, TaskState,
+    AgentRef, Check, Delivery, EntryId, Event, FlowRules, Held, Mark, Risk, TaskAct, TaskAnswer,
+    TaskId, TaskPlace, TaskState,
 };
 
 use super::{state::Fold, view::View};
@@ -19,6 +19,8 @@ pub(super) struct Plan {
     pub(super) is_goal: bool,
     pub(super) part_of: Option<TaskId>,
     pub(super) after: Vec<TaskId>,
+    /// All that ever came before it. An order that somebody took back stays in Plane.
+    pub(super) ever: BTreeSet<TaskId>,
     pub(super) risk: Option<Risk>,
     /// Entries of questions to the Human.
     pub(super) asks: BTreeSet<EntryId>,
@@ -41,6 +43,7 @@ impl Plan {
                 }
                 if let Some(after) = after {
                     self.after.clone_from(after);
+                    self.ever.extend(after.iter().cloned());
                 }
                 self.asks.extend(asks);
             }
@@ -159,11 +162,20 @@ impl Engine {
         !rules.is_off() && (view.fold.plan.is_goal || self.risk_of(view, rules).is_some())
     }
 
+    /// Whether a message about the task waits for the Human.
+    pub(super) fn needs_yes(&self, fold: &Fold) -> bool {
+        let mut about = fold.last_told().flat_map(|act| self.history.replies(act));
+        about.any(|id| {
+            self.messages.open_message(id).is_some()
+                && self.messages.state(id) == Some(Delivery::AwaitingApproval)
+        })
+    }
+
     fn open_asks(&self, view: &View<'_>) -> Vec<EntryId> {
         if view.fold.plan.asks.is_empty() || !view.state.is_open() {
             return Vec::new();
         }
-        let open = self.questions().into_iter().map(|item| item.id);
+        let open = self.open_questions();
         open.filter(|id| view.fold.plan.asks.contains(id)).collect()
     }
 
@@ -203,7 +215,10 @@ impl Engine {
         let plan = &view.fold.plan;
         let rules = self.rules_of(view);
         if rules.is_off() {
-            return TaskPlace::default();
+            return TaskPlace {
+                priority: view.fold.paced.priority,
+                ..TaskPlace::default()
+            };
         }
         let risk = self.risk_of(view, &rules);
         let is_to_begin = view.state == TaskState::ToDo && !plan.is_goal;
@@ -226,6 +241,7 @@ impl Engine {
             questions: self.open_asks(view),
             not_ready: not_ready.map(|held| held.to_string()),
             parts,
+            priority: view.fold.paced.priority,
             time: self.time_of(view),
             gates: view.fold.gates.all(),
         }

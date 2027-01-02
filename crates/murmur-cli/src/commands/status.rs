@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, changes, files, guide, limits, machines, overview,
-    password, permits, questions, rooms, setup, tasks, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, guide, leading, limits, machines,
+    overview, password, permits, questions, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -49,6 +49,7 @@ pub async fn begin(env: &mut Env) -> Outcome {
     let offer = match status {
         Ok((mut daemon, status)) if status.room.is_some() => {
             let code = show(env, &status)?;
+            leading::tell_starts(env, &mut daemon, &status).await?;
             permits::offer(env, &mut daemon, &status).await?;
             return Ok(code);
         }

@@ -53,6 +53,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     let program = std::env::current_exe().ok();
     tokio::spawn(hotkeys::listener::keep());
     hotkeys::refresh::when_new();
+    crate::clip::watch();
     tokio::spawn(terminal::keep());
     tokio::spawn(sensing::keep());
     tokio::spawn(windows::keep(news.clone()));
@@ -175,6 +176,14 @@ pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> Strin
     let is_off = |status: &Status| status.popups == Popups::Off;
     if !status.as_ref().is_some_and(is_off) {
         tell(title, &body(status.as_ref()));
+    }
+}
+
+/// Says that the program in front takes no files, with buttons that save them. Only the
+/// companion stays to hear the answer.
+pub async fn offer_files(title: &str, body: &str) {
+    if !windows::offer(title, body).await {
+        tell_if_wanted(title, |_| body.to_owned()).await;
     }
 }
 

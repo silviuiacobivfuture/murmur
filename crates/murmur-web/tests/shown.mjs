@@ -37,6 +37,7 @@ const status = {
   version: '0.5.0', room: 'home', pin_set: true, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], changes: [change], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', plane, tasks,
   machines: [machine(1, 'desk', ['api', 'web', 'tests']), machine(2, 'laptop', ['texts'], { online: false, queued: 2 })],
   rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: [], pin_set: true }],
+  roles: { order: [], leading: { state: 'here' } },
   login: { has_password: true, logged_in: true, is_behind: true, others: ['tablet'], forgotten: [{ machine: 'laptop', counts_at: 1900000000000 }], guessed: { machine: 'laptop', from: '192.0.2.7', at: 1899913600000 }, machines: [{ name: 'desk', is_this: true, online: true }, { name: 'laptop', is_this: false, online: true }] },
   settings: {
     purpose: text('Sell coffee'), done: text('It works', 'It runs'), rules: text(''), language: 'en', approval: 'ask', tasks: true, finisher: 'reviewer', lead_begins: false, projects: [SHOP, WEB], lacks: ['lead'],
@@ -81,7 +82,7 @@ run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // The map waits for its style, which nobody loads here.
 const WAITS = /^await [^]*?^\}\);$/m;
-for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'map', 'own', 'sounds', 'settings', 'viewer', 'share', 'drive']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
+for (const file of ['inbox', 'more', 'inside', 'machines', 'chat', 'extra', 'plane', 'flow', 'seek', 'agents', 'work', 'map', 'own', 'sounds', 'settings', 'viewer', 'share', 'drive']) run(`(() => { ${listed(`src/${file}.rs`).replace(WAITS, '')} })()`);
 context.given = answers.status();
 context.given.status.pin_set = false;
 for (const room of context.given.status.rooms) Object.assign(room, { is_ready: false, pin_set: false, brief: { lead: { agent: 'api', machine: 'desk' }, approval: null, tasks: false, net: null } });

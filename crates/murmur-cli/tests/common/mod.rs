@@ -184,9 +184,11 @@ impl World {
             editor: "false".into(),
             has_plugin: true,
             hotkeys: |_| None,
+            program: None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(3),
+            net_patience: Duration::from_secs(3),
             talk: Talk::default(),
         };
         Self {
@@ -258,7 +260,12 @@ impl World {
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
                     | Request::Login(
                         // It only says who sits there.
-                        LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
+                        LoginAsk::In { .. }
+                            | LoginAsk::Show
+                            | LoginAsk::Find
+                            | LoginAsk::Rooms
+                            | LoginAsk::Nets
+                            | LoginAsk::NetPreview { .. }
                     )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Plane(murmur_proto::PlaneAsk::Accounts)

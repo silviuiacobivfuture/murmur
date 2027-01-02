@@ -140,3 +140,16 @@ impl Machine {
         self.ask(request).await.unwrap_err().failure().code
     }
 }
+
+/// As the hooks of a Claude that begins or ends to work.
+pub fn turn(session: &str, working: bool) -> Request {
+    Request::Turn {
+        claude_session: session.into(),
+        working,
+        by_user: false,
+        activity: Some("x".into()),
+        title: None,
+        answer: None,
+        end: None,
+    }
+}

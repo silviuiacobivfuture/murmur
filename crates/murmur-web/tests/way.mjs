@@ -25,17 +25,20 @@ const asked = [];
 const answers = {};
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
-const fetch = async (path, { body }) => {
+const searches = [];
+const fetch = async (path, { body, signal }) => {
   const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
   const read = body && JSON.parse(body);
   if (!['status', 'inbox', 'history'].includes(name)) asked.push([name, read]);
+  if (read && read.ask === 'words') searches.push([read.text, signal]);
   await later();
+  if (signal && signal.aborted) throw new Error('aborted');
   const [status, reply] = (answers[name] || (() => [204]))(read);
   return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
 const context = vm.createContext({
-  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, console, fetch: counted(fetch), AbortController, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
     createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),
@@ -87,7 +90,7 @@ answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state
 answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
-for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
+for (const part of ['extra', 'flow', 'seek']) vm.runInContext(`(() => {\n${text(listed(`src/${part}.rs`))}\n;Object.assign(globalThis.inside = globalThis.inside || {}, { ${{ extra: 'TASK_WRITES, taskTimes: { long, lengthOf, dayEnd, saidTimes, priorityBadge, hasPlan }', flow: 'movesOf, stepStage, isLooser, ALL_CHECKS, wayWords, gatesPart, isPastGate, setGate, passOnce', seek: 'aroundWords' }[part]} }); })()`, context);
 const { inside } = context;
 // Later parts of a room that are only named here.
 context.toggleMenu = (menu) => { context.menu = menu; };
@@ -188,7 +191,37 @@ await settled();
 assert.ok(search().text.includes('The search did not work'));
 assert.ok(search().text.includes('Messages and texts'), 'what was found stays');
 
+// The other rooms are asked once for the same words, and one that is locked says so.
+run(`var before = state.status.rooms; state.status.rooms = [{ id: here.id, name: 'home' }, { id: 'b'.repeat(32), name: 'garden' }]`);
+sent();
+press(search(), 'All rooms');
+answers['asks/find'] = () => [409, { code: 'control.locked', message: 'this needs the PIN', why: 'w', fix: 'f' }];
+search();
+await settled();
+assert.match(search().text, /In your other rooms.*garden.*It is locked\. Open it to enter its PIN/);
+search();
+assert.equal(sent().filter(([path]) => path === 'asks/find').length, 1);
+press(search(), 'This room');
+assert.ok(!search().text.includes('In your other rooms'));
+run('state.status.rooms = before');
+
+// A new search ends the one before, which then shows nothing and no failure.
+answers['asks/find'] = () => [200, { reply: 'found', items: [message], tasks: [basket], next: null }];
+searches.length = 0;
+run("openSeekView('bask')");
+search();
+run("openSeekView('basket')");
+search();
+run("seekScript.made.view()");
+byId(search(), 'seek').onkeydown({ key: 'Enter' });
+await settled();
+assert.deepEqual(searches.map(([text, signal]) => [text, signal.aborted]), [['bask', true], ['basket', false]]);
+assert.ok(!search().text.includes('The search did not work'));
+assert.ok(search().text.includes('The basket keeps'));
+sent();
+
 // What was decided, with who might have been a program.
+answers['asks/find'] = () => [200, { reply: 'past', next: null, lines: [{ id: { author: [1], sequence: 9 }, at: { millis: at }, kind: 'decision', by: { by: 'you' }, machine: 'desk', what: 'allowed a task', note: 'It is `fine`', task: 'SHOP-43', unproven: true }] }];
 run("openSeekView(null, 'past')");
 search();
 await settled();
@@ -250,6 +283,14 @@ for (const [typed, length] of [['90m', 90 * 60_000], ['2h', 7_200_000], ['61d', 
 assert.equal(taskTimes.dayEnd('2027-01-05'), 1_799_193_599_999);
 for (const wrong of ['2027-02-29', '2027-13-01', 'tomorrow', '']) assert.equal(taskTimes.dayEnd(wrong), null, wrong);
 assert.deepEqual({ ...taskTimes.saidTimes({ due: '', expect: '90m' }, { due: 1_799_193_599_999 }) }, { due: 0, expect: 5_400_000 });
+
+// How important a task is: shown with its state, and alone enough for a plan.
+const badgeOf = (priority) => (taskTimes.priorityBadge({ priority }) || { text: '' }).text;
+assert.deepEqual(['urgent', 'high', 'medium', 'low', 'none', 'constructor', undefined].map(badgeOf), ['Urgent priority', 'High priority', 'Medium priority', 'Low priority', '', '', '']);
+const stated = (state, priority) => { context.task = { state, place: { priority } }; return run("timedState(task, 'To do')"); };
+assert.deepEqual([stated('to_do', 'urgent'), stated('to_do', 'low'), stated('done', 'urgent')], ['To do, urgent', 'To do', 'To do']);
+const empty = { goal: false, part_of: null, after: [], risk: null, due: '', expect: '', priority: 'none' };
+assert.deepEqual([taskTimes.hasPlan(empty), taskTimes.hasPlan({ ...empty, priority: 'high' })], [false, true]);
 
 // Each kind of request has a sign of its own, and what can go wrong comes first.
 const signOf = (what) => { context.what = what; return run('signOf(what)'); };

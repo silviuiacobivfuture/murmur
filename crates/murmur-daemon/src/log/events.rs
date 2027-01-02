@@ -3,7 +3,9 @@
 use std::{net::IpAddr, time::Duration};
 
 use murmur_core::Label;
-use murmur_proto::{Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, Update};
+use murmur_proto::{
+    ClipboardUse, Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, PlaneLack, Update,
+};
 
 use super::{fault, record, span};
 use crate::{DaemonError, house::House, hub::Hub};
@@ -99,6 +101,17 @@ pub(crate) fn plane_back(hub: &Hub, after: Duration) {
     hub.log(record(LogLevel::Info, LogPart::Tasks, text));
 }
 
+/// Said once, when murmur learns it, and not for each task.
+pub(crate) fn plane_leaves_out(hub: &Hub, lack: &PlaneLack) {
+    let off: Vec<_> = lack.off.iter().map(|part| part.word()).collect();
+    let name: String = lack.name.chars().filter(|c| !c.is_control()).collect();
+    let text = format!(
+        "{name} has this turned off in Plane, so murmur leaves it out: {}",
+        off.join(", ")
+    );
+    hub.log(record(LogLevel::Info, LogPart::Tasks, text));
+}
+
 /// A sound or a pop-up that nobody got.
 pub(crate) fn not_shown(house: &House, what: &str, why: &Failure) {
     let mut fault = fault(why);
@@ -116,6 +129,54 @@ pub(crate) fn not_shown(house: &House, what: &str, why: &Failure) {
         part: LogPart::Notices,
         ..fault
     });
+}
+
+/// A copy or a paste: how much it was, and what the other program offered. Any program could
+/// say this, so each part is short and one line.
+pub(crate) fn clipboard(house: &House, used: &ClipboardUse) {
+    let short = |words: &str, most: usize| -> String {
+        let words = words.chars().filter(|c| !c.is_control());
+        words.take(most).collect()
+    };
+    let did = match used.act.as_str() {
+        "copy" => "Shared from the clipboard",
+        "add" => "Added from the clipboard",
+        _ => "Put on the clipboard",
+    };
+    let names = used.offered.iter().take(20).map(|name| short(name, 60));
+    let names: Vec<_> = names.collect();
+    let mut text = match used.found.as_str() {
+        "" => format!("{did}: nothing"),
+        found => format!("{did}: {}", short(found, 80)),
+    };
+    if !used.through.is_empty() {
+        text += &format!(". Read through {}", short(&used.through, 20));
+    }
+    if !used.keys.is_empty() {
+        text += &format!(". Keys: {}", short(&used.keys, 120));
+    }
+    if !names.is_empty() {
+        text += &format!(". The program offered {}", names.join(", "));
+    }
+    let record = match &used.failure {
+        Some(why) => LogRecord {
+            level: LogLevel::Warning,
+            part: LogPart::Clipboard,
+            text,
+            ..fault(why)
+        },
+        // Files were on offer, and only text came. The Human most likely wanted the files.
+        None if used.offered.iter().any(|name| name.contains("files"))
+            && used.found.starts_with("text") =>
+        {
+            LogRecord {
+                why: "the program offered files, but gave none".into(),
+                ..record(LogLevel::Warning, LogPart::Clipboard, text)
+            }
+        }
+        None => record(LogLevel::Info, LogPart::Clipboard, text),
+    };
+    house.first().hub.fleet.journal.write(record);
 }
 
 /// Which machine has the web page, as far as it is about this one, and why.

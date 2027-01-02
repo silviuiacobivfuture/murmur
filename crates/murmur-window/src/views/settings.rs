@@ -13,7 +13,11 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, Field, Row, part, row, segmented},
-    overlays::{Overlay, files::FilePicker},
+    overlays::{
+        Overlay,
+        afar::{AfarEdit, What},
+        files::FilePicker,
+    },
     prefs::{At, Look},
     text,
     theme::{self, Tone},
@@ -71,6 +75,13 @@ pub fn clear(ctx: &Context) -> bool {
     typed.is_some_and(|typed| !typed.is_empty())
 }
 
+/// Shows this part as soon as the settings are open.
+pub fn open_at(ctx: &Context, part: &'static str) {
+    ctx.data_mut(|data| data.remove_temp::<String>(typed()));
+    kit::go_to(ctx, NAME, part);
+    ctx.request_repaint();
+}
+
 fn search(app: &mut App, ui: &mut Ui) {
     let mut wanted: String = ui.data(|data| data.get_temp(typed())).unwrap_or_default();
     let icon = icons::MAGNIFYING_GLASS;
@@ -110,9 +121,7 @@ fn results(ui: &mut Ui, wanted: &str) {
         }
     });
     if let Some(part) = chosen {
-        ui.data_mut(|data| data.remove_temp::<String>(typed()));
-        kit::go_to(ui.ctx(), NAME, part);
-        ui.ctx().request_repaint();
+        open_at(ui.ctx(), part);
     }
 }
 
@@ -137,6 +146,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
                          besides.";
             part(ui, "password", "Password and machines", about, |ui| {
                 super::own::show(app, ui, status);
+            });
+            let about = "The networks of your machines and rooms. A room is on one of them.";
+            part(ui, "nets", "Nets", about, |ui| {
+                super::all_nets::show(app, ui);
             });
             let about =
                 format!("For {own}. Check on your agents from a phone in the same tailnet.");
@@ -173,7 +186,16 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             let about = format!("For {own}: copy, paste and open murmur from any program.");
             let local = on_screen::of_this_machine(app);
             part(ui, "hotkeys", "Hotkeys", &about, |ui| {
-                on_screen::part_of(app, ui, &local, super::machine::hotkeys);
+                let mut typed = None;
+                on_screen::part_of(app, ui, &local, |ui, now| {
+                    super::machine::hotkeys(ui, now, &mut typed)
+                });
+                let this = app.model.status.iter().flat_map(|now| &now.machines);
+                let this = this.into_iter().find(|one| one.is_this);
+                if let Some((keys, machine)) = typed.zip(this) {
+                    let edit = AfarEdit::new(machine.name.clone(), true, What::Keys(keys));
+                    app.overlay = Some(Overlay::Afar(Box::new(edit)));
+                }
             });
             let about = format!("The murmur on {own}, and when it starts.");
             part(ui, "version", "Version", &about, |ui| {
@@ -207,8 +229,21 @@ fn version(app: &mut App, ui: &mut Ui, status: &Status) {
         let open = Button::new("Open").named("Open: Start murmur at login");
         ui.add(open).clicked()
     });
-    if open {
+    let about = "You set it on the page of this machine too.";
+    let program = super::fields::setting(ui, "Program for new agents", about, |ui| {
+        let open = Button::new("Open").named("Open: Program for new agents");
+        ui.add(open).clicked()
+    });
+    if open || program {
         app.open_this_machine();
+    }
+    let about = "How long murmur keeps messages and files. You set it on the page of the room.";
+    let keeps = super::fields::setting(ui, "History and files", about, |ui| {
+        let open = Button::new("Open").named("Open: History and files");
+        ui.add(open).clicked()
+    });
+    if keeps {
+        app.open_section(ui.ctx(), "storage");
     }
     let version = text::one_line(&status.version, 40);
     let words = format!("murmur {version} on {}", app.this_machine_name());

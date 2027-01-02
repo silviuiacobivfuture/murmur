@@ -307,7 +307,7 @@ pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, 
                     );
                     continue;
                 }
-                match network::ready(env, None, false).await {
+                match network::repair(env).await {
                     Ok(done) => changed |= done,
                     Err(CliError::Interrupted) => return Err(CliError::Interrupted),
                     Err(error) => env.warn(&error.failure()),

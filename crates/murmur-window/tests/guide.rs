@@ -1,5 +1,5 @@
-//! The list of what a new room still needs. It comes from the state of the room, and
-//! each button leads to what is there for it anyway.
+//! The three steps to the first answer, and what can be added later. They come from the
+//! state of the machine, and each button leads to what is there for it anyway.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -41,11 +41,44 @@ fn last(stage: &Stage) -> (bool, Vec<Step>) {
     asked.expect("nothing was asked")
 }
 
+/// A machine in no room shows the same three steps as the terminal.
 #[test]
-fn home_leads_from_step_to_step_as_the_room_changes() {
+fn without_a_room_there_are_three_steps() {
+    for name in guided::WITHOUT_ROOM {
+        let guide = Guide::of(&state(name).status).unwrap();
+        let mut stage = Stage::new(Some(state(name)), TALL);
+        stage.wait_for("This machine is not in a room yet");
+        shows(&stage, &["Set up your room", "Accept an invitation"]);
+        assert_eq!(guide.steps.len(), 3);
+        for step in &guide.steps {
+            shows(&stage, &[step.title]);
+        }
+        let now = guide.now().unwrap();
+        shows(&stage, &[now.why, &now.state]);
+        for line in &now.lines {
+            shows(&stage, &[&line.text]);
+        }
+        for word in [now.action, now.other].into_iter().flatten() {
+            shows(&stage, &[word]);
+        }
+    }
+    // The room on another machine comes first.
+    let mut stage = Stage::new(Some(state("another")), TALL);
+    stage.wait_for("murmur runs on laptop already.");
+    stage.click("Log in there");
+    stage.wait_for("Join your other machines");
+
+    let mut stage = Stage::new(Some(state("first")), TALL);
+    stage.wait_for("Create a room");
+    stage.click("Create a room");
+    stage.wait_for("Name of the room");
+}
+
+#[test]
+fn home_leads_to_the_first_answer_as_the_room_changes() {
     let mut stage = Stage::new(Some(state("empty")), TALL);
     stage.wait_for("Set up your room");
-    shows(&stage, &["1 of 6 done", "Only desk is in the room."]);
+    shows(&stage, &["2 of 3 done", "No agent is in the room."]);
     hides(
         &stage,
         &[
@@ -54,16 +87,10 @@ fn home_leads_from_step_to_step_as_the_room_changes() {
             "No agent has joined yet",
         ],
     );
-    for (name, done) in [
-        ("machines", "2 of 6 done"),
-        ("agents", "3 of 6 done"),
-        ("talk", "5 of 6 done"),
-    ] {
-        change(&stage, |state| {
-            assert!(guided::play(name, &mut state.status))
-        });
-        stage.wait_for(done);
-    }
+    change(&stage, |state| {
+        assert!(guided::play("agents", &mut state.status))
+    });
+    stage.wait_for("Write a message");
     // At most one quiet line once the room works.
     change(&stage, |state| {
         assert!(guided::play("works", &mut state.status))
@@ -74,12 +101,10 @@ fn home_leads_from_step_to_step_as_the_room_changes() {
 
 #[test]
 fn skipping_goes_on_and_can_be_taken_back() {
-    let mut stage = Stage::new(Some(state("empty")), TALL);
-    stage.wait_for("Set up your room");
+    let mut stage = opened("empty");
     stage.click("Skip: Your other machines");
-    stage.wait_for("No agent is in the room.");
+    stage.wait_for("Do not skip: Your other machines");
     assert_eq!(last(&stage), (false, vec![Step::Machines]));
-    stage.click("Show all steps");
     stage.click("Do not skip: Your other machines");
     wait_until_steady(&mut stage);
     assert_eq!(last(&stage), (false, vec![]));
@@ -127,8 +152,13 @@ fn the_whole_list_has_every_word() {
 fn its_buttons_open_what_is_there_for_it() {
     let mut stage = Stage::new(Some(state("machines")), TALL);
     stage.wait_for("Set up your room");
-    stage.click("Add agents");
+    stage.click("Add a Claude that is open");
     stage.wait_for("Add agents to the room");
+
+    let mut stage = Stage::new(Some(state("machines")), TALL);
+    stage.wait_for("Set up your room");
+    stage.click("New agent");
+    stage.wait_for("Unlock");
 
     let mut stage = opened("empty");
     stage.click("Copy for Linux or macOS");

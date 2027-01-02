@@ -10,6 +10,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/agents/overview.js"),
     include_str!("../page/agents/begin.js"),
     include_str!("../page/agents/allow.js"),
+    include_str!("../page/agents/folders.js"),
     include_str!("../page/agents/starts.js"),
     include_str!("../page/agents/subagents.js"),
     include_str!("../page/agents/start.js"),

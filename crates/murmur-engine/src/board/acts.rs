@@ -205,7 +205,10 @@ impl Engine {
             }
             entry.free = self.is_free_act(view, &entry);
             self.complete_proof(view, &mut entry.act);
-            self.complete_plan(&mut entry.act, &views);
+            // What somebody did in Plane does not have to be said there.
+            if !entry.murmur {
+                self.complete_plan(&mut entry.act, &views);
+            }
             self.check_act(view, &entry, &views)?;
             let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
             if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {

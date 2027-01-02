@@ -14,6 +14,13 @@ pub struct World {
     /// Pairs with a kind: the first is `kind` to the second.
     pub relations: Vec<(String, String, String)>,
     pub in_module: Vec<String>,
+    /// Those that somebody made with the API, besides the one that is always there.
+    pub modules: Vec<Value>,
+    /// Pairs of a module and a work item, for those.
+    pub in_modules: Vec<(String, String)>,
+    pub has_modules: bool,
+    /// The steps of the scale. Empty: the project uses no estimates.
+    pub points: Vec<Value>,
     pub is_archived: bool,
     /// The account of the key was taken out of the project.
     pub is_out: bool,
@@ -80,6 +87,10 @@ impl World {
             ],
             relations: Vec::new(),
             in_module: Vec::new(),
+            modules: Vec::new(),
+            in_modules: Vec::new(),
+            has_modules: true,
+            points: Vec::new(),
             is_archived: false,
             is_out: false,
             is_gone: false,
@@ -129,7 +140,7 @@ impl World {
             "id": new, "project": id(PROJECT), "sequence_id": self.next, "name": title,
             "description_html": "<p></p>", "state": id(20), "priority": "none", "assignees": [],
             "labels": [], "parent": null, "start_date": null, "target_date": null,
-            "external_source": null, "external_id": null, "archived_at": null,
+            "estimate_point": null, "external_source": null, "external_id": null, "archived_at": null,
             "created_by": id(10), "created_at": time, "updated_at": time, "completed_at": null,
         }));
         new
@@ -235,7 +246,8 @@ impl World {
     fn project(&self) -> Value {
         json!({"id": id(PROJECT), "name": "Web\u{202e}", "identifier": "WEB", "description": "",
             "is_member": !self.is_out, "member_role": self.role, "network": 0, "archived_at": self.is_archived.then_some("2026-01-01T00:00:00Z"),
-            "module_view": true, "cycle_view": false})
+            "module_view": self.has_modules, "cycle_view": false,
+            "estimate": (!self.points.is_empty()).then(|| id(50))})
     }
 
     fn in_project(&mut self, method: &str, path: &[&str], query: &str, body: &Value) -> Reply {
@@ -245,8 +257,12 @@ impl World {
             ("GET", ["modules-lite"]) => {
                 let module = json!({"id": id(30), "name": "M", "description": "", "status": "planned",
                     "lead": null, "start_date": "2026-01-02", "target_date": null});
-                (200, page(&[module], query))
+                let all: Vec<_> = [module].into_iter().chain(self.modules.clone()).collect();
+                (200, page(&all, query))
             }
+            ("GET", ["estimates", _, "estimate-points"]) => (200, json!(self.points)),
+            ("POST", ["modules"]) => self.new_module(body),
+            (_, ["modules", module]) => self.on_module(method, module, body),
             ("GET", ["cycles-lite"]) => {
                 let cycle = json!({"id": id(40), "name": "C", "description": null,
                     "start_date": "2026-01-02T00:00:00Z", "end_date": null});
@@ -266,6 +282,9 @@ impl World {
             }
             ("DELETE", ["project-members", _]) => (204, Value::Null),
             (_, ["labels", rest @ ..]) => self.labels(method, rest, query, body),
+            (_, ["modules", module, "module-issues"]) if self.is_made(module) => {
+                self.in_made(method, module, query, body)
+            }
             (_, ["modules", _, "module-issues", rest @ ..]) => {
                 self.module(method, rest, query, body)
             }

@@ -105,6 +105,8 @@ function subagentOfWork(who) {
 
 function subagentView(who) {
   if (!chat.made) return lateView(chat);
+  if (!workScript.made) return lateView(workScript);
+  const { whyNoWork, workScroll, trackView } = workScript.made;
   const id = work.subagent;
   const one = subagentOfWork(who) || { id, kind: '', gone: true };
   const [glyph, tone, state] = one.gone ? ['CIRCLE_DASHED', 'plain', 'Ended'] : one.how ? ENDS[one.how] || ENDS.done : ['LIGHTNING', 'agent', 'Works'];

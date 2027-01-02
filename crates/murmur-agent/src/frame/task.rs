@@ -69,6 +69,10 @@ fn line(task: &TaskInfo, me: Option<&Address>, now: Option<u64>) -> String {
     } else if let Some(reviewer) = &task.reviewer {
         out += &format!(", {reviewer} reviews it");
     }
+    if !task.place.priority.is_none() {
+        let word = task.place.priority.word().to_lowercase();
+        out += &format!(", {word} priority");
+    }
     if let Some(goal) = &task.place.part_of {
         out += &format!(", part of {}", key(goal));
     }

@@ -87,3 +87,39 @@ fn some_things_need_the_password_each_time() {
     assert_eq!(removed(&stage), 2);
     hides(&stage, &["Murmur password"]);
 }
+
+/// The page of a machine is read, not pressed. So the error itself leads to the login.
+#[test]
+fn an_error_about_the_login_has_its_button() {
+    let mut state = support::data::busy();
+    for machine in &mut state.status.machines {
+        machine.online = true;
+    }
+    state.login.password = Some(PASSWORD);
+    let mut stage = Stage::new(Some(state), (1280.0, 4_000.0));
+    stage.view("Machines");
+    stage.reach("Open laptop");
+    stage.wait_for("you are not logged in here");
+    shows(&stage, &["It is not the PIN of a room"]);
+    hides(&stage, &["Try again"]);
+    stage.click("Log in");
+    stage.write(PASSWORD);
+    stage.key(Key::Enter);
+    stage.settle();
+    hides(&stage, &["you are not logged in here", "Murmur password"]);
+}
+
+/// Each machine refuses its values, but one button helps for all of them.
+#[test]
+fn the_list_of_machines_says_it_once_and_shows_the_values_after_it() {
+    let mut stage = with_password();
+    stage.click("Machines");
+    stage.wait_for("Log in with your murmur password to see how busy your machines are.");
+    hides(&stage, &["No values"]);
+    stage.click("Log in");
+    stage.write(PASSWORD);
+    stage.key(Key::Enter);
+    stage.settle();
+    hides(&stage, &["Log in with your murmur password"]);
+    stage.wait_for("CPU");
+}

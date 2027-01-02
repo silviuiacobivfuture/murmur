@@ -46,7 +46,7 @@ const context = vm.createContext({
 context.window = context;
 const filesOf = (path) => [...fs.readFileSync(path, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, file]) => file);
 const source = (files) => files.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
-vm.runInContext(`${source(filesOf('src/assets.rs').slice(0, -1))}
+vm.runInContext(`${source([...filesOf('src/assets.rs').slice(0, -1), ...filesOf('src/work.rs')])}
   let guarded = false; const trail = []; const guardBack = () => {}; const currentView = () => null; function draw() {}
   startLayout();`, context);
 const run = (code) => vm.runInContext(code, context);

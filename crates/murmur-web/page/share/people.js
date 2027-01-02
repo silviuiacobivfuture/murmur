@@ -37,7 +37,7 @@ function humanLine(human, isOwner, index) {
     h('div', { class: 'lines grow' }, h('p', { class: 'line wraps' }, h('span', { class: 'medium wrapped' }, called(human)), human.is_owner && !human.is_you && faint('owner'), faint(oneLine(human.machines.join(', '), 200))),
       h('p', { class: `small wrapped ${share ? 'shared' : 'soft'}` }, about)),
     h('div', { class: 'line wraps person-acts' },
-      human.is_you && button(human.name ? 'Change your name' : 'Choose your name', () => openOverlay({ kind: 'name', name: human.name || '' }), { icon: 'PENCIL_SIMPLE', blocked: blocked() }),
+      human.is_you && button(human.name ? 'Change your name' : 'Choose your name', () => openOverlay({ kind: 'name', view: nameView, name: human.name || '' }), { icon: 'PENCIL_SIMPLE', blocked: blocked() }),
       !human.is_you && human.name && button('Write', () => withScript(personScript, ({ openPerson }) => openPerson(human.name)), { icon: 'CHAT_TEXT', 'aria-label': `Write to ${human.name}` }),
       !human.is_you && human.name && button('Ask for an agent', () => askForAgent(human.name), { icon: 'ROBOT', blocked: blocked(), 'aria-label': `Ask ${human.name} for an agent` }),
       !human.is_you && human.name && button(share ? 'Change' : 'Give access', () => openGive(human.name), { 'aria-label': share ? `Change the access of ${human.name}` : `Give ${human.name} access`, blocked: blocked() }),

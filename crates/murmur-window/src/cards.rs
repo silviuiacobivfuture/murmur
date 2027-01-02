@@ -48,6 +48,10 @@ pub fn run(cards: impl Cards + 'static) -> Result<(), WindowError> {
     let shown = Shown {
         cards,
         open: HashMap::new(),
+        #[allow(
+            clippy::default_constructed_unit_structs,
+            reason = "it holds more on a Mac"
+        )]
         front: system::Front::default(),
         was_pressed: false,
     };

@@ -169,6 +169,28 @@ fn a_doubt_about_a_new_task_keeps_what_was_typed() {
 }
 
 #[test]
+fn a_new_task_goes_to_the_chosen_agent_with_one_press() {
+    let mut stage = stage(&["tasks"]);
+    let worker = status(&stage).settings.agents[0].agent.clone();
+    stage.view("Tasks");
+    stage.click("New task");
+    stage.write("People can read their bills");
+    for text in ["They ask for it", "A bill opens"] {
+        stage.key(Key::Tab);
+        stage.write(text);
+    }
+    choose(&mut stage, "Project: Choose", "SHOP");
+    stage.click("Who does it?: The lead decides");
+    stage.click_on(&format!("{}", worker.agent));
+    stage.click("Create the task");
+    stage.wait_for("and gave it to");
+    let [TaskAct::New { later: false, .. }, TaskAct::Give { to, .. }] = &acts(&stage)[..] else {
+        panic!("{:?}", acts(&stage));
+    };
+    assert_eq!(*to, worker);
+}
+
+#[test]
 fn a_foreign_task_waits_on_home_for_a_yes() {
     let mut stage = stage(&["tasks"]);
     shows(

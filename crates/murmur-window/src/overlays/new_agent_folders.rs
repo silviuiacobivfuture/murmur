@@ -7,7 +7,9 @@ use murmur_proto::{StartAsk, StartList};
 use super::{
     Next,
     new_agent::NewAgent,
-    new_agent_form::{homely, plain_row, two_lines},
+    new_agent_allow::Allow,
+    new_agent_form::homely,
+    parts::{plain_row, two_lines},
 };
 use crate::{
     app::App,
@@ -195,10 +197,11 @@ impl NewAgent {
             true => within.clone(),
             false => format!("{within}{slash}{new}"),
         };
-        match self.may_use(&path) {
-            true => self.choose(app, Some(path), !new.is_empty()),
+        let may_use = self.may_use(&path);
+        self.choose(app, Some(path), !new.is_empty());
+        if !may_use {
             // One that is not there yet cannot be allowed, but the one around it can.
-            false => self.allow_folder(within),
+            self.allow = Allow::of(Some(within));
         }
     }
 }

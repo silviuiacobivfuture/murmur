@@ -43,7 +43,14 @@ pub fn list(world: &World) -> Reply {
         }
         if let Leading::Away { agent, since, .. } = &status.roles.leading {
             let (agent, since) = (agent.clone(), *since);
-            blocking.push(entry(since, Waiting::Leaderless { agent, since }));
+            blocking.push(entry(
+                since,
+                Waiting::Leaderless {
+                    agent,
+                    since,
+                    removed: false,
+                },
+            ));
         }
         for (since, what) in super::board::waiting(status) {
             blocking.push(entry(since, what));
@@ -211,6 +218,7 @@ pub fn play(state: &str, world: &mut World) -> bool {
             for (_, office) in &mut world.elsewhere {
                 office.status.roles.leading = Leading::Away {
                     missing: None,
+                    removed: false,
                     agent: "docs@laptop".parse().unwrap(),
                     since: now() - 5 * MINUTE,
                     restartable: false,

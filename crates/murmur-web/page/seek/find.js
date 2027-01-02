@@ -1,8 +1,9 @@
 // Search over everything: agents, rooms and machines at once, and tasks, messages and
 // files as the daemon finds them. And the history of what was decided.
 
-const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', lines: null, more: null, isLoading: false, problem: null };
+const seek = { turn: 0, part: 'find', text: '', asked: '', items: [], tasks: [], next: null, busy: false, failure: null, timer: null, kind: '', lines: null, more: null, isLoading: false, problem: null, stop: null };
 const PATIENCE = 250;
+const LONGEST = 25000;
 const MOST_NAMES = 6;
 
 function seekHere() {
@@ -27,18 +28,26 @@ async function askWords(before = null) {
   }
   const { turn } = here;
   const words = seek.text.trim();
+  // The one before is of no use any more, also not to the line.
+  if (seek.stop) seek.stop.abort();
+  const stop = new AbortController();
+  seek.stop = stop;
+  const late = setTimeout(() => stop.abort(), LONGEST);
   Object.assign(seek, { busy: true, asked: words, ...(!before && { items: [], tasks: [], next: null }), failure: null });
   draw();
   try {
-    const reply = await call('asks/find', { ask: 'words', text: words, before, limit: 30 });
+    const reply = await call('asks/find', { ask: 'words', text: words, before, limit: 30 }, LONGEST, null, stop);
     // Something else was typed meanwhile.
-    if (turn !== here.turn || seek.asked !== words) return;
+    if (turn !== here.turn || seek.stop !== stop) return;
     Object.assign(seek, { items: [...seek.items, ...reply.items], tasks: before ? seek.tasks : reply.tasks, next: reply.next });
   } catch (failure) {
-    if (turn !== here.turn || seek.asked !== words) return;
+    if (turn !== here.turn || seek.stop !== stop) return;
     if (isPinMissing(failure)) seek.asked = '';
     else seek.failure = failure;
+  } finally {
+    clearTimeout(late);
   }
+  seek.stop = null;
   seek.busy = false;
   draw();
 }
@@ -72,8 +81,10 @@ function findPart() {
   const isNothing = !isShort && !busy && !failure && asked === words && !names.length && !tasks.length && !items.length;
   return [
     h('div', { key: 'field', class: 'line' }, field('seek', 'Words in messages, tasks and files', text, typed, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'search', type: 'search', onkeydown: (event) => { if (event.key === 'Enter' && !isShort) askWords(); } })),
-    isLocked() ? lockedPart() : h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in the room ${state.status.room}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of the room was looked at'),
+    scopePart(),
+    isLocked() ? lockedPart() : h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in ${others.isOn && otherRooms().length ? 'all of your rooms' : `the room ${state.status.room}`}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of this room was looked at'),
     !isLocked() && failure && h('div', { key: 'failure', class: 'notice bad' }, h('h2', { class: 'strong' }, 'The search did not work'), failureLines(failure), line(button('Try again', () => askWords()))),
+    !isLocked() && othersPart(words),
     isNothing && !isLocked() ? empty('MAGNIFYING_GLASS', 'Nothing was found', next ? 'It may be further back.' : 'Try other words. All of your words have to be in it.', next && button('Look further back', () => askWords(next), { look: 'primary' }))
       : column('seek', WIDEST,
         names.length > 0 && section('names', 'Agents, rooms and pages', null, block({ class: 'rows' }, names.map((target) => foundLine(target)))),

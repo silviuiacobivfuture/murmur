@@ -3,7 +3,9 @@
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
 use murmur_proto::{AgentInfo, ArrangeAsk, Cause, MachineInfo, NoAnswer, Request, Status, Tune};
 
-use super::{NO_ROOM, Outcome, drive, finish, leading, starting, subagents, there, when_back};
+use super::{
+    NO_ROOM, Outcome, dismiss, drive, finish, leading, starting, subagents, there, when_back,
+};
 use crate::{
     Env,
     args::Agents,
@@ -16,7 +18,10 @@ use crate::{
 
 pub fn no_agents(status: &Status) -> String {
     let join = super::join_command(status);
-    format!("No agents yet. Type {join} in a Claude Code session to add that session as an agent.")
+    format!(
+        "No agents yet. `murmur agents start` starts one. To add a Claude that is open, run \
+         `murmur room agents`, or type {join} in it."
+    )
 }
 
 pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
@@ -59,17 +64,9 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         }
         command => command,
     };
-    if let Some(Agents::Remove { agent, yes }) = command {
-        let agent: Address = agent.parse()?;
-        if !yes.yes {
-            env.note("It gets no more messages until /murmur is run in that Claude session again.");
-        }
-        env.confirm(&format!("Remove {agent} from the room?"), yes.yes)?;
-        let done = format!("Removed {agent}.{}", when_back(&status, &agent.machine));
-        let reply = daemon
-            .perform(env, &Request::DismissAgent { agent })
-            .await?;
-        return finish(env, &reply, &done);
+    if let Some(Agents::Remove { agent, next, yes }) = command {
+        let asked = (agent.parse()?, next, yes.yes);
+        return dismiss::run(env, &mut daemon, &status, asked).await;
     }
     if let Some(Agents::Rename { agent, name }) = command {
         return rename(env, &mut daemon, &status, &agent, &name).await;

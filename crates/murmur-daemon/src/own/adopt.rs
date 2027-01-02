@@ -11,7 +11,7 @@ use murmur_proto::{Invitation, PeerAnswer, PeerAsked, PeerOwn, PeerOwnAnswer, Re
 
 use super::{
     alike::Alike,
-    in_rooms, load, new_folder, own_rooms,
+    folder, in_rooms, load, own_rooms,
     password::{self, Typed, mark, shared},
     save, told,
 };
@@ -323,7 +323,7 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
     enter: impl FnOnce(Arc<Room>) -> F,
 ) -> Result<(), DaemonError> {
     house.login.load(house)?;
-    let place = house.open_own(&new_folder(house)).await?;
+    let place = house.open_own(&folder::new(house)).await?;
     lock(&house.own.places).push(place.clone());
     let entered = enter(place.clone()).await;
     let old = {

@@ -38,9 +38,9 @@ pub fn steering(shots: &Shots) {
     shots.save(&mut stage, "steering-overview");
     stage.ctrl(Key::Num1);
     shots.save(&mut stage, "steering-approvals");
-    stage.ctrl(Key::Num8);
+    stage.ctrl(Key::Num9);
     shots.save(&mut stage, "steering-settings");
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     shots.save(&mut stage, "steering-conversations");
 }
 
@@ -74,7 +74,7 @@ pub fn all(shots: &Shots) {
             // Tall enough for all of it.
             let mut stage = open(Some(state()), (width, 3_600.0));
             stage.window.ctx.set_theme(theme);
-            stage.ctrl(Key::Num8);
+            stage.ctrl(Key::Num9);
             shots.save(&mut stage, &format!("settings-low-{width}-{look}"));
         }
     }
@@ -94,6 +94,6 @@ pub fn long_names(shots: &Shots) {
     state.status.machines[1].agents[0].name = long.parse().unwrap();
     let mut stage = open(Some(state), LARGE);
     shots.save(&mut stage, "42-long-names");
-    stage.ctrl(Key::Num8);
+    stage.ctrl(Key::Num9);
     shots.save(&mut stage, "43-long-names-settings");
 }

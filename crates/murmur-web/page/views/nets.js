@@ -15,8 +15,8 @@ async function loadNets() {
 
 // The answer cannot arrive once the computer has left this device's network.
 const NET_GONE = {
-  message: 'the connection ended while the computer switched',
-  why: 'it is probably on the other net now, and this device is not',
+  message: 'the connection ended at the switch',
+  why: 'it is probably on the other net',
   fix: 'switch this device to that net in the Tailscale app, then open the page again',
 };
 

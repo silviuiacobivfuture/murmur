@@ -36,14 +36,15 @@ Details: `murmur docs start`.
 I want to install murmur, so that my machine has a room.
 
 1. Run the command to install murmur from `murmur docs start`.
-2. Answer the questions of `murmur setup`. Choose "Create a new room".
-3. Type a name and a password. Keep the password in a safe place.
+2. Step 1: If Tailscale is missing, say yes and choose your network. Or do it yourself. Setup waits.
+3. Step 2: Choose "Create a new room". Type a name and a password. Keep the password in a safe place.
+4. Step 3: Choose "New agent" or "Add a Claude that is open", and send the first message.
 
 ```
 murmur setup
 ```
 
-The room is there. This machine serves the page.
+The agent answers, so the room works. This machine serves the page.
 
 ### Add another machine
 
@@ -63,15 +64,15 @@ Both machines show each other in `murmur status`. In a script, setup needs no qu
 
 I want to know what is left to do, so that my agents can work together.
 
-1. Open the Inbox. The list "Set up your room" shows each step as done, now or later.
+1. Open the Inbox. The list "Set up your room" shows three steps, each as done, now or later.
 2. Press the button of the step that is next.
-3. Press "Skip" if you do not need a step.
+3. Press "Show all steps" to see what you can add later. Press "Skip" for what you do not need.
 
 ```
 murmur setup
 ```
 
-- Screen: "Show all steps" also shows your phone, a PIN, tasks and a colleague.
+- Screen: a machine that is in no room shows the same three steps.
 - Screen: "Hide" removes the list. "Open the list" in Settings shows it again.
 
 The list leaves the Inbox when an agent has answered. Details: `murmur docs start`.
@@ -178,10 +179,13 @@ Details: `murmur docs agents`.
 
 I want a Claude Code session to take part, so that others can write to it.
 
+- Screen: press "New agent" where no agent is yet: in the Inbox, in Chats, in "Agents", on the page of
+  a machine or a room.
+- Screen: "Add a Claude that is open" finds the sessions of all of your machines.
 - In Claude Code: type `/murmur api`.
-- Screen: open the room and choose "Add agents". It finds the sessions of all of your machines.
 
 ```
+murmur agents start
 murmur room agents
 ```
 
@@ -209,7 +213,7 @@ murmur agents folders --on laptop
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
-- Screen: open "Agents" and press "New agent". You can also allow the machine there.
+- Screen: open "Agents" and press "New agent". Choose the folder, then press "Allow and start".
 
 The agent joins the room by itself. On the machine of another person, the third command only
 asks that person.
@@ -226,7 +230,8 @@ murmur agents window api@laptop
 
 - Screen: open the agent, then press the three dots at its name.
 
-The last command shows an agent that runs in the background in a window on its machine.
+"Start in the background" starts it again without a window. The last command shows an agent that runs
+in the background in a window on its machine.
 
 ### Stop an agent, or take it out
 
@@ -236,6 +241,12 @@ I want an agent to leave, so that nobody writes to it.
 
 ```
 murmur agents remove web@laptop
+```
+
+If it is the lead, murmur asks who leads next: another agent, a new lead, or nobody for now.
+
+```
+murmur agents remove api@desk --next web@laptop
 ```
 
 ### Give an agent another name
@@ -424,6 +435,29 @@ I want to answer an earlier message, so that the agent knows what I mean.
 murmur send web@laptop "Yes, both sizes" --reply-to 3f9c2a-7
 ```
 
+### Change or stop a message
+
+I wrote something wrong, and the agent does not have it yet, so I want to change it.
+
+- Screen: press "Edit" or "Take back" below the message. If it did not arrive, press "Send again".
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
+### Find a message, a file or a task
+
+I know some words, but not the room, so I want to look in all of them.
+
+- Screen: press Alt+F, type the words, and choose "All rooms". Press a room to see what is in it.
+
+```
+murmur history --find "price list"
+murmur history --find "price list" --room shop
+```
+
 ### See what happened to a message
 
 I want to know if a message arrived, so that I do not wait for nothing.
@@ -594,11 +628,11 @@ I want to see the effect of a change first, so that no agent gets more freedom b
 ```
 murmur requests
 murmur requests accept 3f9c2a-7
-murmur requests deny 3f9c2a-7
+murmur requests deny 3f9c2a-7 "Ask me again on Monday"
 murmur requests withdraw 3f9c2a-7
 ```
 
-`withdraw` puts away an answer to a text that you proposed.
+The agent that asked gets your reason. `withdraw` puts away an answer to a text that you proposed.
 
 ### Allow a tool for a lead without a terminal
 
@@ -822,10 +856,11 @@ A room works on all projects that its agents have.
 
 I want to describe a goal, so that the lead gives it to a worker.
 
-- Screen: open Tasks and write a new one.
+- Screen: open Tasks and write a new one. "Who does it?" gives it to an agent at once.
 
 ```
 murmur tasks new
+murmur tasks new "Customers can pay by card" --to api@desk
 murmur tasks
 murmur tasks edit SHOP-12 "Customers can pay by card"
 murmur tasks refresh
@@ -901,12 +936,24 @@ It asks for your PIN, because murmur then checks less.
 
 I want to say until when I need something, so that the agents see how much time is left.
 
-- Screen: open the task, and choose "Goal, order, time and risk" in its menu.
+- Screen: open the task, and choose "Goal, order, priority, time and risk" in its menu.
 
 ```
 murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
 murmur tasks show SHOP-12
 ```
+
+### Say what goes first
+
+I want my agents to do the most important task first.
+
+- Screen: open the task, and choose "Goal, order, priority, time and risk" in its menu.
+
+```
+murmur tasks plan SHOP-12 --priority urgent
+```
+
+You can also set the priority in Plane.
 
 ### See where the time goes
 
@@ -1013,6 +1060,9 @@ I want to copy on one machine and paste on another, so that I do not send files 
 1. Copy as usual. Then press Ctrl+Alt+Shift+C.
 2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
 
+On X11, macOS and Windows, one press is enough: mark something and press the first key. The second
+key pastes where the cursor is. `murmur docs clipboard` has the exceptions.
+
 Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
 `murmur hotkeys test` on both machines.
 
@@ -1021,10 +1071,21 @@ murmur hotkeys install
 murmur hotkeys test
 murmur copy
 murmur paste
+murmur paste --here
+murmur paste --save
+murmur config set paste-at-cursor off
 ```
 
-This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
-the keys, and `murmur hotkeys remove` removes them.
+`murmur paste --here` saves the files in the folder of the terminal. This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
+the keys, and `murmur hotkeys remove` removes them. To choose other keys, press "Change" beside
+"Hotkeys" on the page of the machine.
+
+### Share a text from a phone
+
+I want to put a link or a code from my phone on my computer, so that I do not type it.
+
+- Screen: open Clipboard and press "Share a text". Paste or write the text, then press "Share".
+  murmur says which keys paste it on the computer.
 
 ### Collect files, and continue a paste
 
@@ -1362,21 +1423,37 @@ I want a room on another Tailscale or Headscale network, so that I can work ther
 
 **Warning:** a switch stops all that uses the current network, such as SSH.
 
-1. Log in to the second network with `murmur setup --login-server` and its address.
-2. Trust it, and choose who works there.
-3. Move the room.
-4. On each machine, switch to the network with `murmur net use work`.
+1. On each machine, log in to the second network with `tailscale login`.
+2. Look at your nets with `murmur net`. Add the new one once. It counts for all your rooms and
+   machines.
+3. Move the room. First you see what happens to each machine. Then you say yes.
 
 ```
 murmur net
-murmur net add work
-murmur net allow work laptop
+murmur net add work --found work.example
 murmur net move work
-murmur net use work
 ```
 
-`murmur net deny` takes a machine off a network. `murmur net rename` gives it another name, and
-`murmur net remove` ends your trust in it.
+If a machine cannot come, murmur says why, and you decide. `--stay laptop` leaves a machine where it
+is.
+
+### Undo a move to another network
+
+I moved a room, and I want it back.
+
+```
+murmur net back
+```
+
+The room goes back with the machines that moved. This works once, on the machine where you started
+the move.
+
+### Change the list of networks
+
+`murmur net ignore` hides a new network that you do not want. `murmur net use work` switches only
+this machine. `murmur net allow` lets a machine work on a network, and `murmur net deny` takes it
+off. `murmur net rename` gives it another name, and
+`murmur net remove` takes it out of the list.
 
 ## The page on all your machines
 
@@ -1610,6 +1687,8 @@ murmur fix
 murmur doctor
 murmur explain tailnet.shields_up
 ```
+
+- Screen: press "More about this" below an error.
 
 `fix` asks before each change. `doctor` only looks. `explain` says more about an error code.
 

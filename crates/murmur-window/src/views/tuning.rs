@@ -99,12 +99,9 @@ pub fn lists(ui: &mut Ui, lists: &Lists<'_>, edit: &mut Edit) -> bool {
     }
     if edit.is_other {
         let mut typed = edit.tune.model.take().unwrap_or_default();
-        Checked::new(
-            &format!("{} model name", lists.id),
-            "Full name of the model",
-        )
-        .help(Some("As /model in Claude Code takes it."))
-        .show(ui, &mut typed);
+        Checked::new(format!("{} model name", lists.id), "Full name of the model")
+            .help(Some("As /model in Claude Code takes it."))
+            .show(ui, &mut typed);
         let typed = one_line(typed.trim(), 100);
         edit.tune.model = (!typed.is_empty()).then_some(typed);
     }

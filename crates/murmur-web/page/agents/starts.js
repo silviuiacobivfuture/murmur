@@ -125,9 +125,9 @@ function wishRow(machine, info) {
 // Asks for something about an agent, and shows the steps if it began to start.
 const askIn = (action) => act({ path: 'asks/start', patience: START_PATIENCE, ...action });
 
-function startAgain(who) {
+function startAgain(who, isHidden = false) {
   const { agent, machine } = address(who);
-  const again = () => askIn({ kind: 'start-again', who, body: { ask: 'again', agent: { agent, machine }, window: true }, after: ({ id }) => openOverlay(startSheet({ id, machine, again })) });
+  const again = () => askIn({ kind: 'start-again', who, body: { ask: 'again', agent: { agent, machine }, window: !isHidden }, after: ({ id }) => openOverlay(startSheet({ id, machine, again })) });
   return again();
 }
 
@@ -158,7 +158,10 @@ function runsPart(who) {
   const { machine, agent } = agentAt(who);
   if (machine.is_foreign || !machine.online) return null;
   const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
-  if (agent.status === 'offline') return setting('Claude', 'It ended. Its conversation is kept.', button('Start again', () => startAgain(who), { icon: 'ARROWS_CLOCKWISE', blocked: blocked() }));
+  if (agent.status === 'offline') {
+    return setting('Claude', 'It ended. Its conversation is kept.', [button('Start again', () => startAgain(who), { key: 'again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() }),
+      button('Start in the background', () => startAgain(who, true), { key: 'hidden', icon: 'ROBOT', tip: 'Without a window. You can open it later.', blocked: blocked() })]);
+  }
   if (!known) return setting('Claude', 'You started it yourself, in a terminal.');
   return setting('Claude', known.window ? `It has a window on ${machine.name}.` : 'It runs in the background, without a window.', [
     !known.window && button('Show its window', () => showWindow(who), { key: 'show', icon: 'DESKTOP', blocked: blocked() }),

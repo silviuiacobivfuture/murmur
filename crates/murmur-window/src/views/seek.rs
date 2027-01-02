@@ -2,6 +2,7 @@
 //! files as the daemon finds them.
 
 mod past;
+mod rooms;
 mod words;
 
 use std::sync::Arc;
@@ -67,6 +68,7 @@ fn find(app: &mut App, ui: &mut Ui) {
     if is_entered && !app.seek.is_short() && app.model.is_online() {
         app.look_for(None);
     }
+    rooms::scope(app, ui);
     app.look_when_typed(ui.ctx());
     let is_short = app.seek.is_short();
     let is_known = app.seek.looked == app.seek.words();
@@ -84,13 +86,17 @@ fn find(app: &mut App, ui: &mut Ui) {
                 .status
                 .as_ref()
                 .and_then(|status| status.room.clone());
-            let room = room.map_or_else(String::new, |room| format!(" {room}"));
-            format!("Type at least two letters. This looks in the room{room}.")
+            let place = match (app.seek.in_all && app.rooms().len() > 1, room) {
+                (true, _) => "all of your rooms".into(),
+                (_, Some(room)) => format!("the room {room}"),
+                _ => "the room".to_owned(),
+            };
+            format!("Type at least two letters. This looks in {place}.")
         }
         (_, true, _) => "Looking".into(),
         _ if is_nothing => String::new(),
         (.., Some(_)) => "There may be more further back".into(),
-        _ => "All of the room was looked at".into(),
+        _ => "All of this room was looked at".into(),
     };
     kit::small(ui, said);
     if let Some(failure) = app.seek.failure.clone() {
@@ -101,6 +107,7 @@ fn find(app: &mut App, ui: &mut Ui) {
             app.look_for(None);
         }
     }
+    rooms::show(app, ui);
     if is_nothing {
         return nothing(app, ui);
     }

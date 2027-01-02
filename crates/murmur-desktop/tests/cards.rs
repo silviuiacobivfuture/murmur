@@ -45,6 +45,7 @@ fn settings(spot: Spot) -> ScreenSettings {
     ScreenSettings {
         style: BoxStyle::Murmur,
         progress: true,
+        paste: true,
         boxes: place,
         files: place,
     }

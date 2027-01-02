@@ -1,10 +1,18 @@
 //! What the clipboard and the badge share when talking to the X server.
 
 use x11rb::{
+    COPY_DEPTH_FROM_PARENT, COPY_FROM_PARENT,
     connection::Connection,
     errors::{ConnectError, ConnectionError, ReplyError, ReplyOrIdError},
-    protocol::xproto::{Atom, AtomEnum, ConnectionExt, Window},
+    protocol::{
+        Event,
+        xproto::{
+            Atom, AtomEnum, ConnectionExt, CreateWindowAux, EventMask, PropMode, Window,
+            WindowClass,
+        },
+    },
     rust_connection::RustConnection,
+    wrapper::ConnectionExt as _,
 };
 
 use crate::DesktopError;
@@ -43,6 +51,39 @@ pub(crate) fn values(
         .get_property(false, window, property, AtomEnum::ANY, 0, 64 * 1024)?
         .reply()?;
     Ok(reply.value32().map(Iterator::collect).unwrap_or_default())
+}
+
+/// The server's own time. Programs compare it to find out which of two things came last.
+pub(crate) fn time(display: Option<&str>) -> Result<u32, DesktopError> {
+    let (connection, root) = connect(display)?;
+    Ok(time_on(&connection, root)?)
+}
+
+fn time_on(connection: &RustConnection, root: Window) -> Result<u32, XError> {
+    let window = connection.generate_id()?;
+    let events = CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE);
+    connection.create_window(
+        COPY_DEPTH_FROM_PARENT,
+        window,
+        root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        COPY_FROM_PARENT,
+        &events,
+    )?;
+    // Any change of a property is answered with the time.
+    let name = atom(connection, "MURMUR_TIME")?;
+    connection.change_property8(PropMode::APPEND, window, name, AtomEnum::STRING, b"x")?;
+    connection.flush()?;
+    loop {
+        if let Event::PropertyNotify(event) = connection.wait_for_event()? {
+            return Ok(event.time);
+        }
+    }
 }
 
 /// The three ways an X request fails, as one text.

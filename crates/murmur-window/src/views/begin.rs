@@ -1,20 +1,20 @@
-//! Starts a new lead, and says where that is allowed.
+//! On which machines agents, and so new leads, may start.
 
-use eframe::egui::{Align, Layout, Ui, Vec2};
-use murmur_core::{Address, Label};
-use murmur_proto::{Leading, MachineInfo, Request, Status};
+use eframe::egui::Ui;
+use murmur_core::Label;
+use murmur_proto::{Area, MachineInfo, Request, StartLack, Status};
 
 use super::{
-    cards, lead,
+    joining,
     serving::{facts, own},
 };
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, Select, segmented},
-    text,
-    theme::{self, Tone},
+    kit::{self, Button, segmented},
+    overlays::permit,
+    theme,
 };
 
 const MEANS: &str = "If the lead is gone for 3 minutes, murmur then starts a new one \
@@ -22,189 +22,13 @@ const MEANS: &str = "If the lead is gone for 3 minutes, murmur then starts a new
                      room also gets its first lead this way. You can start agents there from any \
                      screen, also from your phone. It uses your Claude plan.";
 
-/// Where a new lead is to start, as far as that was chosen.
-#[derive(Default)]
-pub struct Begin {
-    machine: Option<Label>,
-    /// `Some(None)` is an empty folder of murmur's own.
-    folder: Option<Option<String>>,
-}
-
 fn may_start(machine: &MachineInfo) -> bool {
     facts(machine).is_some_and(|facts| facts.start_allowed)
-}
-
-/// Why nothing can be started on a machine, or `None`.
-fn cannot_start(machine: &MachineInfo) -> Option<String> {
-    let name = &machine.name;
-    if !machine.online {
-        return Some(format!("{name} is offline."));
-    }
-    if facts(machine).is_none() {
-        return Some(format!("{name} needs a newer murmur."));
-    }
-    let place = match machine.is_this {
-        true => "the room, under “The lead”".into(),
-        false => format!("Machines, on the page of {name}, under “Start agents”"),
-    };
-    let refused = format!("{name} does not allow it yet. Allow it once in {place}.");
-    (!may_start(machine)).then_some(refused)
 }
 
 fn allow(app: &mut App, machine: &Label, allowed: bool) {
     let action = Action::AllowStart(machine.clone(), allowed);
     app.act(action, Request::AllowStart { allowed });
-}
-
-/// Starts a new one: on which machine, and in which folder.
-pub fn show(
-    app: &mut App,
-    ui: &mut Ui,
-    status: &Status,
-    gone: &Address,
-    is_main: bool,
-    blocked: Option<&str>,
-) {
-    kit::text(ui, "Start a new one", theme::medium(theme::BODY), None);
-    let reasons: Vec<_> = own(status).filter_map(cannot_start).collect();
-    let fit: Vec<_> = own(status).filter(|machine| may_start(machine)).collect();
-    let named = |name: Option<&Label>| fit.iter().find(|machine| Some(&machine.name) == name);
-    let chosen = named(app.talk.cards.begin.machine.as_ref()).or(fit.first());
-    let Some(machine) = chosen.copied() else {
-        return nowhere(app, ui, status, &reasons, blocked);
-    };
-    let options: Vec<_> = fit
-        .iter()
-        .map(|other| {
-            let about = "Is on and allows it";
-            (other.name.to_string(), about.to_owned())
-        })
-        .collect();
-    let current = fit.iter().position(|other| other.name == machine.name);
-    let name = machine.name.as_str();
-    if let Some(index) = pick(ui, "Machine", name, &options, current, blocked) {
-        app.talk.cards.begin = Begin {
-            machine: fit.get(index).map(|machine| machine.name.clone()),
-            folder: None,
-        };
-    }
-    let folder = folder(app, ui, machine, gone, blocked);
-    let label = format!("Start on {}", machine.name);
-    let mut start = Button::new(&label).icon(icons::ROBOT).blocked(blocked);
-    if is_main {
-        start = start.primary();
-    }
-    let commands = match facts(machine).is_some_and(|facts| facts.asks_permission) {
-        true => "Before it runs a command, it asks you here.",
-        false => "It can read files and talk to your agents, but run no commands.",
-    };
-    let about = format!(
-        "A new Claude starts there and leads from then on. It gets a summary of what was going \
-         on. The old conversation stays where it was. It uses your Claude plan. {commands}{}",
-        cards::needs_pin(app, &app.here())
-    );
-    if cards::press(ui, start, &about) {
-        let machine = machine.name.clone();
-        let action = Action::Start(machine.clone());
-        app.act(action, Request::StartLead { machine, folder });
-    }
-    if !reasons.is_empty() {
-        kit::note(ui, reasons.join(" "));
-    }
-}
-
-/// No machine may do it yet.
-fn nowhere(app: &mut App, ui: &mut Ui, status: &Status, reasons: &[String], blocked: Option<&str>) {
-    kit::note(
-        ui,
-        "No machine of yours may start a Claude by itself yet. You have to allow that once.",
-    );
-    if !reasons.is_empty() {
-        kit::note(ui, reasons.join(" "));
-    }
-    let local = own(status).find(|machine| machine.is_this && facts(machine).is_some());
-    if let Some(local) = local {
-        let label = format!("Allow it on {}", local.name);
-        let button = Button::new(&label).icon(icons::CHECK).primary();
-        let about = format!("{MEANS} You then still choose here whether to start one.");
-        if cards::press(ui, button.blocked(blocked), &about) {
-            allow(app, &local.name, true);
-        }
-    }
-}
-
-/// Only folders where agents worked, or an empty one. Returns the chosen one.
-fn folder(
-    app: &mut App,
-    ui: &mut Ui,
-    machine: &MachineInfo,
-    gone: &Address,
-    blocked: Option<&str>,
-) -> Option<String> {
-    let mut folders: Vec<Option<&str>> = vec![None];
-    for agent in &machine.agents {
-        let folder = Some(agent.folder.as_str());
-        if !agent.folder.is_empty() && !folders.contains(&folder) {
-            folders.push(folder);
-        }
-    }
-    let mut agents = machine.agents.iter();
-    let last = agents.find(|agent| agent.name == gone.agent && machine.name == gone.machine);
-    let wanted = match &app.talk.cards.begin.folder {
-        Some(folder) => folder.as_deref(),
-        None => last.map(|agent| agent.folder.as_str()),
-    };
-    let current = folders.iter().position(|folder| *folder == wanted);
-    let current = current.unwrap_or(0);
-    let options: Vec<_> = folders
-        .iter()
-        .map(|folder| match folder {
-            None => (
-                "An empty one".to_owned(),
-                "A folder of murmur's own. Enough to lead others.".to_owned(),
-            ),
-            Some(path) => (last_part(path), text::one_line(path, 200)),
-        })
-        .collect();
-    let word = options.get(current).map_or("", |(name, _)| name);
-    let chosen = pick(ui, "Folder", word, &options, Some(current), blocked);
-    let place = chosen.unwrap_or(current);
-    let folder = folders.get(place).copied().flatten().map(str::to_owned);
-    if chosen.is_some() {
-        app.talk.cards.begin.folder = Some(folder.clone());
-    }
-    folder
-}
-
-fn last_part(path: &str) -> String {
-    let mut parts = path.rsplit(['/', '\\']).filter(|part| !part.is_empty());
-    text::one_line(parts.next().unwrap_or(path), 80)
-}
-
-/// A menu with its name before it.
-fn pick(
-    ui: &mut Ui,
-    name: &str,
-    word: &str,
-    options: &[(String, String)],
-    current: Option<usize>,
-    blocked: Option<&str>,
-) -> Option<usize> {
-    kit::controls(ui, |ui| {
-        let left = Layout::left_to_right(Align::Center);
-        ui.allocate_ui_with_layout(Vec2::new(76.0, 18.0), left, |ui| {
-            ui.set_width(76.0);
-            let font = theme::regular(theme::BODY);
-            kit::text(ui, name, font, Some(Tone::Plain));
-        });
-        let menu = Select {
-            id: name,
-            name: &format!("{name}: {word}"),
-            word,
-            blocked,
-        };
-        menu.show(ui, options, current)
-    })
 }
 
 /// Whether this machine may start one, and what the others said.
@@ -236,19 +60,30 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     kit::note(ui, MEANS);
     for machine in own(status).filter(|machine| !machine.is_this) {
-        let name = &machine.name;
-        let line = cannot_start(machine).unwrap_or_else(|| {
-            format!(
-                "{name} allows it. To change that, open Machines, then {name}, and find \
-                 “Start agents”."
-            )
-        });
-        ui.horizontal_top(|ui| {
-            kit::icon(ui, icons::LAPTOP, theme::ICON, Tone::Plain);
-            kit::note(ui, line);
-        });
+        other(app, ui, machine);
     }
-    if matches!(status.roles.leading, Leading::Waiting { .. }) {
-        lead::card(app, ui, status);
-    }
+}
+
+/// Each one has its own button, so nobody has to look for the place.
+fn other(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    let name = &machine.name;
+    ui.push_id(("starts on", machine.id), |ui| {
+        if let Some(lack) = StartLack::of(machine) {
+            joining::lack_line(app, ui, machine, lack);
+            return;
+        }
+        let (line, word, glyph) = match may_start(machine) {
+            true => ("allows it.", "Open", icons::CARET_RIGHT),
+            false => ("does not allow it yet.", "Allow it on", icons::CHECK),
+        };
+        kit::note(ui, format!("{name} {line}"));
+        let word = format!("{word} {name}");
+        let button = Button::new(&word).icon(glyph).small();
+        if ui.add(button.blocked(app.model.blocked())).clicked() {
+            match may_start(machine) {
+                true => app.open_machine(name),
+                false => permit::open(app, name, Area::Starts),
+            }
+        }
+    });
 }

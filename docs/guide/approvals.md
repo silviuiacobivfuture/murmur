@@ -155,8 +155,11 @@ In a terminal, `murmur requests` lists them, and so does `murmur requests list`:
 ```
 murmur requests
 murmur requests accept 3f9c2a-7
-murmur requests deny 3f9c2a-7
+murmur requests deny 3f9c2a-7 "Ask me again on Monday"
 ```
+
+The agent that asked gets your reason. You can leave it out. In the window and on the page, write it in
+the field above "No".
 
 `accept` shows the same first, and asks you. It works only by hand, in a terminal outside
 Claude Code. It never works with `--json` or in a script.

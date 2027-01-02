@@ -20,6 +20,7 @@ pub enum Act {
     Wait,
     Comment,
     Review,
+    ToReview,
     Stop,
     Later,
     PutAway,
@@ -43,7 +44,7 @@ const fn words(label: &'static str, help: &'static str) -> Option<Words> {
 }
 
 impl Act {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Allow,
         Self::Accept,
         Self::GiveBack,
@@ -53,6 +54,7 @@ impl Act {
         Self::Wait,
         Self::Comment,
         Self::Review,
+        Self::ToReview,
         Self::Stop,
         Self::Later,
         Self::PutAway,
@@ -68,6 +70,7 @@ impl Act {
             Self::Unclear | Self::Comment => icons::CHAT_TEXT,
             Self::Wait | Self::Later => icons::CLOCK,
             Self::Review => icons::USER,
+            Self::ToReview => icons::CHECKS,
             Self::Stop => icons::ARROW_DOWN,
             Self::Cancel => icons::X,
         }
@@ -84,6 +87,7 @@ impl Act {
             Self::Unclear => "Not clear to me",
             Self::Wait => "Say what it waits for",
             Self::Review => "Choose who reviews it",
+            Self::ToReview => "Send to review",
             Self::Comment => "Write a comment",
             Self::Stop => "Take it back",
             Self::Later => "Move to Later",
@@ -112,6 +116,7 @@ impl Act {
             Self::Unclear => "Told the lead about",
             Self::Wait => "Noted for",
             Self::Review => "Named the reviewer of",
+            Self::ToReview => "Sent to review",
             Self::Comment => "Wrote about",
             Self::Stop => "Took back",
             Self::Later => "Moved to Later",
@@ -146,6 +151,10 @@ impl Act {
             Self::Comment => words(
                 "What should everybody know?",
                 "It stands with the task, and changes nothing else.",
+            ),
+            Self::ToReview => words(
+                "What is possible now?",
+                "Somebody who did not work on it tries this.",
             ),
             Self::Stop => words("Why?", "It goes back to To do, and its agent stops."),
             Self::Later => words("Why?", "Nobody begins it until you move it back."),
@@ -198,6 +207,12 @@ impl Act {
             Self::Review => TaskAct::Review {
                 task,
                 by: who?.clone(),
+            },
+            // The sheet says how it was checked, see `overlays/task/send.rs`.
+            Self::ToReview => TaskAct::Finish {
+                task,
+                result: text,
+                checked: String::new(),
             },
             Self::Comment => TaskAct::Comment { task, text },
             Self::Stop => TaskAct::Stop { task, why: text },

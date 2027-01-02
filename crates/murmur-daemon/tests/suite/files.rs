@@ -23,11 +23,11 @@ use tokio::{
 /// More than the network layer buffers for one file.
 const LARGE: usize = 10_000_000;
 
-fn contents() -> Vec<u8> {
+pub fn contents() -> Vec<u8> {
     (0..LARGE).map(|i| (i * 7 % 253) as u8).collect()
 }
 
-async fn copy(machine: &Machine, name: &str, contents: &[u8]) -> Attachment {
+pub async fn copy(machine: &Machine, name: &str, contents: &[u8]) -> Attachment {
     let path = machine.folder.path().join(name);
     fs::write(&path, contents).unwrap();
     let files = vec![path];
@@ -44,7 +44,7 @@ async fn copy(machine: &Machine, name: &str, contents: &[u8]) -> Attachment {
     }
 }
 
-fn stored(machine: &Machine, file: &Attachment, extension: &str) -> PathBuf {
+pub fn stored(machine: &Machine, file: &Attachment, extension: &str) -> PathBuf {
     let name: String = file.hash.iter().map(|b| format!("{b:02x}")).collect();
     let received = machine.folder.path().join("data/files/received");
     received.join(name).with_extension(extension)
@@ -67,7 +67,7 @@ async fn a_damaged_part_of_a_file_does_not_stop_it_from_arriving() {
     b.stop().await;
     let file = copy(&a, "large.bin", &contents()).await;
     // Two chunks and a bit that cannot be read back, as after a power cut.
-    fs::write(stored(&b, &file, "part"), vec![0; 600_000]).unwrap();
+    fs::write(stored(&b, &file, "part"), vec![7; 600_000]).unwrap();
     b.resume().await;
     appears(&stored(&b, &file, "")).await;
 }

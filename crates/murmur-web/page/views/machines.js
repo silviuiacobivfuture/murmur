@@ -9,7 +9,7 @@ function machinesView() {
   const reason = own.some((machine) => machine.online) && listNote();
   return [
     header('Machines', `${plural(all.length, 'machine', 'machines')}${away ? `, ${away} offline` : ''}`),
-    column('machines', WIDEST, reason, offerPart(), h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
+    column('machines', WIDEST, reason, toldPart(), offerPart(), h('div', { key: 'own', class: 'rows' }, own.map(machineRow)), all.length === 1 && note(ALONE),
       others.length > 0 && section('others', 'Of others', null, h('div', { class: 'rows' }, others.map(machineRow))),
       section('versions', 'New versions', null, updateAll(), lookSettings())),
   ];
@@ -100,13 +100,6 @@ function agentSettings(machine, agent, load, isComing = false) {
         (load || isComing) && h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${load ? (load.cpu / 10).toFixed(1) : 0}%` } }))),
       isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
 }
-
-const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
-  'It stops receiving messages and has no role or project here any more. The Claude session keeps running and can join again. Its messages stay in the history.',
-  'Remove agent', {
-    kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
-    change: { change: 'dismiss', machine: hex(machine.id), agent },
-  });
 
 const removeMachine = (machine) => askWithPassword(`Remove ${machine.name} from the room?`,
   'This cannot be undone. The machine can join again with your murmur password. It keeps what it already received, but gets nothing new.',

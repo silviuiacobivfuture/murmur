@@ -54,9 +54,13 @@ impl Engine {
             excess.sort_unstable();
             excess.dedup();
             for id in &excess {
+                if let Some(question) = engine.history.replied_to(*id) {
+                    engine.messages.lost_answer(question);
+                }
                 let gone = engine.history.forget(*id);
                 for id in &gone {
                     engine.talks.forget(*id);
+                    engine.index.forget(*id);
                     engine.answers.forget(*id);
                     engine.bound.forget(*id);
                     engine.chats.forget(*id);
@@ -130,6 +134,12 @@ impl Engine {
         })?;
         self.retention = retention;
         Ok(())
+    }
+
+    /// How many entries were read from the disk since the start, for tests of what a
+    /// request costs.
+    pub fn entries_read(&self) -> u64 {
+        self.store.entries_read()
     }
 
     pub fn storage(&self) -> Result<Storage, EngineError> {

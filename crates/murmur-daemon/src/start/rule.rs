@@ -84,7 +84,7 @@ impl View {
     }
 
     /// The same one on every machine.
-    fn first<'a>(&'a self, fits: impl Fn(&Candidate) -> bool) -> Option<(MachineId, &'a Label)> {
+    fn first(&self, fits: impl Fn(&Candidate) -> bool) -> Option<(MachineId, &Label)> {
         let all = self
             .machines
             .iter()

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, Task, TaskState};
+use crate::{EntryId, Failure, PlanePart, Secret, Task, TaskState};
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -170,6 +170,9 @@ pub struct PlaneLack {
     pub project: PlaneId,
     pub name: String,
     pub states: Vec<TaskState>,
+    /// What the project has turned off. murmur leaves it out there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub off: Vec<PlanePart>,
 }
 
 /// Answers `CheckPlane`: what a key opens, before anything is kept.

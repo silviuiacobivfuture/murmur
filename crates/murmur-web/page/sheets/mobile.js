@@ -26,7 +26,7 @@ function mobileSettings(status) {
         word(on ? oneLine(web, 200) : 'Nothing is reachable from a phone')),
       button(on ? 'Turn off' : 'Turn on', () => (on ? openOverlay(turnOff()) : act(setPage(true))), { blocked: blocked() || changing })),
       reached.length ? reached : on && note(lastVisit(visits || [])),
-      line(button('Open the page on a phone', openOnPhone, { icon: 'QR_CODE', blocked: blocked() || (on ? null : 'Turn on the web page first') }))),
+      line(button('Open the page on a phone', openOnPhone, { icon: 'QR_CODE', blocked: blocked() }))),
     block({ key: 'devices' },
       h('div', { class: 'line wraps' }, grow(word('Signed-in devices', 'medium'), !phones.length && faint('None')),
         others.length > 0 && button('End all others', () => openOverlay(endAll()), { icon: 'X', blocked: blocked() })),

@@ -54,13 +54,24 @@ function windowButton(machine) {
   return menuButton('ssh-window', 'Open a terminal window on', 'Open a window on', places.map(({ name, is_this: isThis }) => [name, name, isThis ? 'This machine serves the page' : '', 'DESKTOP']), null, open, blocked());
 }
 
+// It goes with the yes that is there already.
+async function setPort(machine, port, done, sheet) {
+  Object.assign(sheet, { waiting: true, failure: null });
+  const body = { ask: 'allow', machine: machine.name, allowed: true, port };
+  const action = { kind: 'afar-typed', machine: machine.name, done, path: 'asks/ssh', body, patience: 80000, sheet, after: () => lookSsh(hex(machine.id)) };
+  sheet.sent = action;
+  await act(action);
+}
+
+const portButton = (machine, ssh) => button('Change port', () => openOverlay(afarEdit(machine, 'port', { old: ssh.port })), { id: 'ssh-port', blocked: blocked() || (guest() && 'Only possible in a room of yours') });
+
 function serverLines(machine, ssh) {
-  if (ssh.server && !ssh.problem) return [stateLineOf('SSH server', badge('CHECK_CIRCLE', 'Ready', 'good'), `Port ${ssh.port}. It is for windows, and the command murmur ssh ${machine.name}.`)];
+  if (ssh.server && !ssh.problem) return [stateLineOf('SSH server', badge('CHECK_CIRCLE', 'Ready', 'good'), `Port ${ssh.port}. It is for windows, and the command murmur ssh ${machine.name}.`), line(portButton(machine, ssh))];
   const steps = SERVER_STEPS[ssh.system] || SERVER_STEPS.linux;
   return [
     stateLineOf('SSH server', badge('WARNING', ssh.server ? 'Not ready' : 'No SSH server', 'warn'), 'Only a terminal window needs it. A terminal in this page works without.'),
     ssh.server ? failureLines(ssh.problem) : h('ol', { class: 'lines server-steps' }, steps.map((step) => h('li', null, Array.isArray(step) ? [step[0], commandLine(step[1])] : step))),
-    line(button('Check again', () => lookSsh(hex(machine.id)), { id: 'ssh-check', icon: 'ARROWS_CLOCKWISE', blocked: blocked() || (gaugesOf(hex(machine.id)).sshBusy ? 'It is being checked' : null) })),
+    line(button('Check again', () => lookSsh(hex(machine.id)), { id: 'ssh-check', icon: 'ARROWS_CLOCKWISE', blocked: blocked() || (gaugesOf(hex(machine.id)).sshBusy ? 'It is being checked' : null) }), portButton(machine, ssh)),
   ];
 }
 

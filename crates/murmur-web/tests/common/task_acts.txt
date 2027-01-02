@@ -37,6 +37,7 @@
 {"state":"in_work","foreign":false,"worker":true,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
 {"state":"in_work","foreign":false,"worker":true,"act":"comment","body":{"ask":"act","from":"user","act":{"act":"comment","task":"SHOP-1","text":"Ann wants it so."},"sure":false}}
 {"state":"in_work","foreign":false,"worker":true,"act":"review","body":{"ask":"act","from":"user","act":{"act":"review","task":"SHOP-1","by":{"agent":"eye","machine":"beta"}},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"finish","body":{"ask":"act","from":"user","act":{"act":"finish","task":"SHOP-1","result":"Ann wants it so.","checked":"I tried it with a test card."},"sure":false}}
 {"state":"in_work","foreign":false,"worker":true,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
 {"state":"review","foreign":false,"worker":true,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
 {"state":"review","foreign":false,"worker":true,"act":"give_back","body":{"ask":"act","from":"user","act":{"act":"give_back","task":"SHOP-1","missing":"Ann wants it so."},"sure":false}}

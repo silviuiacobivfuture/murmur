@@ -15,6 +15,8 @@ const newTalk = () => ({
   filter: '',
   // Whether the list shows those too of whom only messages are left.
   withRemoved: false,
+  // The chat that was opened although its agent was removed before.
+  past: null,
   // Agents whose subagents stand below them.
   unfolded: new Set(),
   // By recipient: { text, files, reply, sending, askEach }.
@@ -60,6 +62,7 @@ function openConversation(who) {
   openView('Messages');
   state.overlay = null;
   selectConversation(who);
+  talk.past = who && isRemoved(who) ? who : null;
   if (who && mayFocus()) wantFocus('composer');
   draw();
 }
@@ -80,6 +83,9 @@ function renameTalk(change) {
 
 function conversationsView() {
   const split = isSplit();
+  // Nobody can write to an agent that was removed, so its chat does not stay open by itself.
+  const open = talk.selected;
+  if (open && isRemoved(open) && talk.past !== open && isEmptyDraft(talk.drafts.get(open) || { text: '', files: [] })) talk.selected = null;
   // The most recent conversation is the likely one.
   const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who) && !isTakenAway(who));
   if (latest) selectConversation(latest.who);

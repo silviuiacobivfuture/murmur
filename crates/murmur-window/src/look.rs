@@ -128,8 +128,10 @@ pub fn agent_of(machine: &MachineInfo, one: &AgentInfo) -> Look {
 /// An agent whose last turn did not end well.
 pub struct Stopped {
     pub look: Look,
-    /// What helps.
-    pub about: &'static str,
+    /// What happened, and what helps besides the button of `views::go_on`.
+    pub about: String,
+    /// As Claude Code names it.
+    pub kind: String,
     /// In Unix milliseconds.
     pub at: u64,
 }
@@ -140,47 +142,44 @@ pub fn stopped(machine: &MachineInfo, agent: &AgentInfo) -> Option<Stopped> {
         return None;
     }
     let last = machine.facts.as_ref()?.turns.get(&agent.name)?;
-    let kind = match &last.end {
+    let (kind, until) = match &last.end {
         TurnEnd::Interrupted => {
             return Some(Stopped {
                 look: look(icons::WARNING, "Interrupted", Tone::Warn),
-                about: "Somebody stopped it. Write to it to go on.",
+                about: "Somebody stopped it.".into(),
+                kind: "interrupted".into(),
                 at: last.at,
             });
         }
-        TurnEnd::Error { kind, .. } => kind.as_str(),
+        TurnEnd::Error { kind, until } => (kind.as_str(), until),
         TurnEnd::Later | TurnEnd::Silent | TurnEnd::Closed | TurnEnd::Gone => return None,
     };
     // As Claude Code names them.
     let (word, about) = match kind {
         "rate_limit" => (
             "limit reached".into(),
-            "Claude has used up what your plan allows for now. When the limit ends, write to it to \
-             go on.",
+            "Claude has used up what your plan allows for now.",
         ),
         "billing_error" => (
             "billing".into(),
-            "Claude could not be paid. Look at your plan, then write to it to go on.",
+            "Claude could not be paid. Look at your plan.",
         ),
-        "authentication_failed" => (
-            "signed out".into(),
-            "Sign in with /login in its terminal, then write to it to go on.",
-        ),
-        "server_error" => (
-            "error at Claude".into(),
-            "This usually passes. Write to it to go on.",
-        ),
-        "max_output_tokens" => (
-            "answer too long".into(),
-            "Write to it to go on in smaller steps.",
-        ),
+        "authentication_failed" => ("signed out".into(), "Type /login in its window."),
+        "server_error" => ("error at Claude".into(), "This usually passes."),
+        "max_output_tokens" => ("answer too long".into(), "Its answer was too long."),
         kind => (
             match crate::text::one_line(kind, 40).replace('_', " ") {
                 word if word.is_empty() => "an error".into(),
                 word => word,
             },
-            "Write to it to go on.",
+            "Claude ended with an error.",
         ),
+    };
+    let free = until.as_deref().filter(|_| kind == "rate_limit");
+    let free = free.map(|until| crate::text::one_line(until, 80));
+    let about = match free.filter(|free| !free.is_empty()) {
+        Some(free) => format!("{about} Claude says: {free}."),
+        None => about.to_owned(),
     };
     Some(Stopped {
         look: Look {
@@ -189,6 +188,7 @@ pub fn stopped(machine: &MachineInfo, agent: &AgentInfo) -> Option<Stopped> {
             tone: Tone::Bad,
         },
         about,
+        kind: kind.to_owned(),
         at: last.at,
     })
 }

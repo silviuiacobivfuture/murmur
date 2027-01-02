@@ -13,6 +13,7 @@ mod asleep;
 mod begin;
 mod claude;
 mod desk;
+mod dismiss;
 mod follow;
 mod gone;
 mod joined;
@@ -24,6 +25,7 @@ mod rule;
 mod run;
 mod state;
 pub(crate) mod summary;
+mod told;
 mod watch;
 mod wishes;
 
@@ -41,6 +43,7 @@ pub(crate) use self::{
     asleep::hook_ended,
     begin::{check_open, require_pin},
     claude::letters,
+    dismiss::dismiss,
     follow::wants_first,
     joined::handover,
     open::{Open, claude_with, open_ones},

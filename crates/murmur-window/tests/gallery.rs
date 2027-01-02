@@ -268,7 +268,7 @@ fn what_was_removed_comes_back() {
         let mut stage = Stage::new(size);
         let remove = |stage: &mut Stage| {
             stage.button("More for @shop");
-            stage.press(Role::MenuItem, "Remove chat");
+            stage.press(Role::MenuItem, "Hide chat");
         };
         remove(&mut stage);
         assert_eq!(stage.focused(), "Undo");

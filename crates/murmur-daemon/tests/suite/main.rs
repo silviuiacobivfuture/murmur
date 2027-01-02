@@ -45,6 +45,7 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod files;
+mod files_shared;
 #[cfg(unix)]
 mod first_pin;
 mod fleet;
@@ -60,6 +61,10 @@ mod login_attacks;
 mod login_stolen;
 mod login_typed;
 mod machine;
+#[cfg(unix)]
+mod net_list;
+#[cfg(unix)]
+mod net_move;
 mod news;
 // Its stand-in for Tailscale is a shell script.
 mod lend;
@@ -99,6 +104,7 @@ mod setup;
 // Its stand-in for Claude Code is a shell script.
 mod groups;
 mod guide;
+mod lead_removed;
 #[cfg(unix)]
 mod share;
 mod sounds;

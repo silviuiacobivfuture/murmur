@@ -27,6 +27,12 @@ pub fn place(look: &Look, task: &Task) -> String {
         let first: Vec<_> = place.after.iter().map(|key| clean(key)).collect();
         lines.push(format!("Comes after {}", first.join(", ")));
     }
+    if !place.priority.is_none() {
+        lines.push(format!(
+            "Priority: {}",
+            place.priority.word().to_lowercase()
+        ));
+    }
     if let Some(risk) = place.careful {
         lines.push(format!("Risky work: {}", risk.words()));
     }
@@ -92,6 +98,7 @@ pub fn plan(status: &Status, words: PlanWords, goal: bool) -> TaskPlan {
         questions: Vec::new(),
         due: words.due,
         expect: words.expect,
+        priority: words.priority.map(Into::into),
     }
 }
 
@@ -104,7 +111,7 @@ pub async fn change(
     if plan == TaskPlan::default() {
         return Err(CliError::Usage {
             message: "there is nothing to change yet".into(),
-            fix: "use --part-of, --after, --risk, --due or --expect".into(),
+            fix: "use --part-of, --after, --risk, --priority, --due or --expect".into(),
         });
     }
     let ask = Request::Task(TaskAsk::Plan {

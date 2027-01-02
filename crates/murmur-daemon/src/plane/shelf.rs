@@ -5,11 +5,16 @@ use std::{collections::BTreeMap, time::Instant};
 use murmur_engine::text_mark;
 use murmur_plane::{Id, Lists, StateGroup, WorkItem};
 use murmur_proto::{
-    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, Task, TaskId, TaskInfo, TaskPlace,
-    TaskState, TaskTime, day_end,
+    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, PlanePart, Task, TaskId, TaskInfo,
+    TaskPlace, TaskState, TaskTime, day_end,
 };
 
-use super::{labels, port::Given};
+use super::{
+    fields::{priority, sizes},
+    labels,
+    order::Order,
+    port::Given,
+};
 
 /// Tasks that ended are kept for this long, so that everybody can see how, and the
 /// Human can open them again.
@@ -28,6 +33,8 @@ pub(super) struct Shelf {
     pub(super) items: BTreeMap<Id, WorkItem>,
     /// In which module a work item is, by the last full look.
     pub(super) modules: BTreeMap<Id, Id>,
+    /// What each one is blocked by, for those that somebody asked about.
+    pub(super) orders: BTreeMap<Id, Order>,
     /// A full look that is under way.
     pub(super) reading: Option<Reading>,
     pub(super) looked: Option<Instant>,
@@ -154,15 +161,22 @@ impl Shelf {
         self.lists.is_some() && self.full.is_some() && self.trouble.is_none()
     }
 
-    /// The states of murmur that the project has no place for.
+    /// The states of murmur that the project has no place for, and what it has turned off.
     pub(super) fn lack(&self, given: &Given) -> Option<PlaneLack> {
         let lists = self.lists.as_ref()?;
         let missing = |state: &TaskState| state_for(given, lists, *state).is_none();
         let states: Vec<_> = TaskState::ALL.into_iter().filter(missing).collect();
-        (!states.is_empty()).then(|| PlaneLack {
+        let parts = [
+            (PlanePart::Module, lists.has_modules),
+            (PlanePart::Estimate, !lists.points.is_empty()),
+        ];
+        let off = parts.into_iter().filter(|(_, is_on)| !is_on);
+        let off: Vec<_> = off.map(|(part, _)| part).collect();
+        (!states.is_empty() || !off.is_empty()).then(|| PlaneLack {
             project: plane_id(given.id),
             name: given.name.clone(),
             states,
+            off,
         })
     }
 
@@ -201,6 +215,11 @@ impl Shelf {
         let module = self.modules.get(&item.id);
         let module = module.and_then(|id| lists.modules.iter().find(|one| one.id == *id));
         let goal = labels::find(lists, labels::GOAL);
+        let sizes = sizes(&lists.points).into_iter();
+        let size = item.estimate.and_then(|id| {
+            let mut found = sizes.filter(|(point, _)| *point == id);
+            found.next().map(|(_, size)| size)
+        });
         let above = item.parent.and_then(|id| self.items.get(&id));
         let mut text = item.description.text.clone();
         text.truncate(text.floor_char_boundary(MAX_TASK_TEXT));
@@ -224,8 +243,11 @@ impl Shelf {
                 place: TaskPlace {
                     goal: goal.is_some_and(|goal| item.labels.contains(&goal)),
                     part_of: above.map(|above| key(&given.key, above.number)),
+                    priority: priority(item.priority),
                     time: TaskTime {
                         due: item.target.and_then(|day| day_end(&day.to_string())),
+                        start: item.start.and_then(|day| day_end(&day.to_string())),
+                        estimate: size,
                         ..TaskTime::default()
                     },
                     ..TaskPlace::default()

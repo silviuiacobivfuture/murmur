@@ -180,7 +180,7 @@ fn what_no_file_could_be_is_no_template_either() {
         ("", "empty"),
         ("{}", "none"),
         (good.as_str(), "other-name"),
-        (r#"{"murmur_template":2,"name":"later"}"#, "later"),
+        (r#"{"murmur_template":9,"name":"later"}"#, "later"),
         (
             r#"{"murmur_template":1,"name":"odd","members":["one@alpha"]}"#,
             "odd",

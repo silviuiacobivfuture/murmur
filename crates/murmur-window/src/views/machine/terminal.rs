@@ -10,7 +10,11 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Select},
-    overlays::{failure_lines, permit},
+    overlays::{
+        Overlay,
+        afar::{AfarEdit, What},
+        failure_lines, permit,
+    },
     text,
     theme::{self, Tone},
     views::joining::command_line,
@@ -177,7 +181,11 @@ fn server(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo, is_
             info.port, machine.name
         );
         let mark = (icons::CHECK_CIRCLE, "Ready", Tone::Good);
-        return state(ui, "SSH server", mark, &about);
+        state(ui, "SSH server", mark, &about);
+        if ui.add(port_button(app)).clicked() {
+            change_port(app, machine, info.port);
+        }
+        return;
     }
     let word = if is_there {
         "Not ready"
@@ -207,9 +215,28 @@ fn server(app: &mut App, ui: &mut Ui, machine: &MachineInfo, info: &SshInfo, is_
     let busy = is_busy.then_some("It is being checked");
     let check = Button::new("Check again").icon(icons::ARROWS_CLOCKWISE);
     let check = check.blocked(app.model.blocked().or(busy));
-    if ui.add(check).clicked() {
-        app.look_ssh(machine.id);
-    }
+    let port = port_button(app);
+    kit::controls(ui, |ui| {
+        if ui.add(check).clicked() {
+            app.look_ssh(machine.id);
+        }
+        if ui.add(port).clicked() {
+            change_port(app, machine, info.port);
+        }
+    });
+}
+
+fn port_button(app: &App) -> Button<'static> {
+    let guest = app
+        .model
+        .guest()
+        .map(|_| "Only possible in a room of yours");
+    Button::new("Change port").blocked(app.model.blocked().or(guest))
+}
+
+fn change_port(app: &mut App, machine: &MachineInfo, old: u16) {
+    let edit = AfarEdit::new(machine.name.clone(), machine.is_this, What::Port(old));
+    app.overlay = Some(Overlay::Afar(Box::new(edit)));
 }
 
 fn state(ui: &mut Ui, name: &str, (glyph, word, tone): (&str, &str, Tone), about: &str) {

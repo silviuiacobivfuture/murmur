@@ -15,6 +15,7 @@ mod claude;
 mod claudes;
 mod clock;
 mod codes;
+mod concepts;
 mod context;
 mod control;
 mod dialog;
@@ -22,6 +23,7 @@ mod disk;
 mod drive;
 mod ends;
 mod event;
+mod explained;
 mod facts;
 mod failure;
 mod find;
@@ -44,6 +46,8 @@ mod log;
 mod machine;
 mod messages;
 mod net;
+mod net_list;
+mod net_move;
 mod no_answer;
 mod old;
 mod on_screen;
@@ -60,6 +64,7 @@ mod plan;
 mod plane;
 mod plane_rules;
 mod points;
+mod priority;
 mod proof;
 mod proposal;
 mod reach;
@@ -79,6 +84,7 @@ mod sounds;
 mod ssh;
 mod ssh_problem;
 mod start;
+mod start_here;
 mod storage;
 mod subagents;
 mod talk;
@@ -132,6 +138,7 @@ pub use clock::{
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
 };
 pub use codes::Codes;
+pub use concepts::CONCEPTS;
 pub use context::{
     CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
     ContextEnd, ContextEntry, ContextEvent, ContextInfo, ContextOf, ContextPart, ContextProposal,
@@ -163,6 +170,7 @@ pub use ends::{
 pub use event::{
     Answer, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question, Reason, Sender,
 };
+pub use explained::{Explained, explain_with, explained};
 pub use facts::{ChosenAgent, Facts, LastTurn, Tuned, Update};
 pub use failure::Failure;
 pub use find::{
@@ -174,8 +182,9 @@ pub use flow::{
 };
 pub use gate::{Gate, GateSet};
 pub use guide::{
-    ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
-    INSTALL_WINDOWS, Step, Tools,
+    ADD_OPEN, ASK, AUTO, CREATE, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark,
+    GuideStep, INSTALL, INSTALL_WINDOWS, JOIN, LOG_IN, SETUP_LOG, START, SetupState, SetupWords,
+    Step, Tools,
 };
 pub use held::Held;
 pub use help::{
@@ -186,7 +195,7 @@ pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use item::Item;
 pub use leading::{
-    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, ShownNotes,
+    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, NextLead, ShownNotes,
 };
 pub use lend::{LendAnswer, Loan, OPEN_WISHES, WISH_MILLIS, WISHES_A_DAY, WishInfo, WishState};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
@@ -199,8 +208,8 @@ pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
 };
 pub use log::{
-    LOG_AGENTS, LOG_OPEN_SECONDS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
-    MachineLog,
+    ClipboardUse, LOG_AGENTS, LOG_OPEN_SECONDS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted,
+    MAX_LOG, MachineLog,
 };
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
@@ -210,6 +219,11 @@ pub use machine::{
 };
 pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
+pub use net_list::{
+    GuestNet, MAX_SIGNED_IN, NEVER_ACTIVE, NetCondition, NetLine, NetList, NetMachine, NetsRoom,
+    NewNet, OwnNets, PeerNet, RoomNet, SignedIn,
+};
+pub use net_move::{MoveFate, MoveMachine, MovePreview, MoveState, MoveStep, RoomMove};
 pub use no_answer::{Cause, NoAnswer, Words, YOU};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use on_screen::{
@@ -245,6 +259,7 @@ pub use points::{
     DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
     points,
 };
+pub use priority::{Estimate, Priority};
 pub use proof::{Area, Knows, Opening, PeerAnswer, PeerAsked, PinMark, ProofProblem, ProofStep};
 pub use proposal::{Judged, MAX_PROPOSALS, Proposal, ProposalAnswer};
 pub use reach::{
@@ -264,8 +279,8 @@ pub use room::{
 };
 pub use route::{HandedOn, MAX_PLACES, RouteAsk, RoutePlace, Routed};
 pub use router::{
-    HandOn, Handed, MAX_ROUTER_NOTE, ROUTER, RouteTarget, RouterInfo, RouterSet, RouterState,
-    RouterStep,
+    HandOn, Handed, MAX_ROUTER_NOTE, Quick, ROUTER, RouteTarget, RouterInfo, RouterSet,
+    RouterState, RouterStep,
 };
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
@@ -294,6 +309,7 @@ pub use start::{
     StartList, StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts,
     WishAnswer, start_terms,
 };
+pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,

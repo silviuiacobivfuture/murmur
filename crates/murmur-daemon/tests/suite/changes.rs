@@ -30,7 +30,13 @@ pub fn ask(from: Sender, change: NamedChange) -> Request {
 
 pub fn answer(id: EntryId, allow: bool, seen: &str) -> Request {
     let seen = seen.into();
-    Request::Change(ChangeAsk::Answer { id, allow, seen })
+    let note = String::new();
+    Request::Change(ChangeAsk::Answer {
+        id,
+        allow,
+        seen,
+        note,
+    })
 }
 
 pub fn one() -> Sender {

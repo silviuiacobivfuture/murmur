@@ -14,6 +14,7 @@ mod limits;
 mod login;
 mod logs;
 mod machines;
+mod messages;
 mod on;
 mod on_screen;
 mod person;
@@ -21,7 +22,6 @@ mod plane;
 mod roles;
 mod room;
 mod router;
-mod sending;
 mod share;
 mod sounds;
 mod ssh;
@@ -45,6 +45,7 @@ pub use limits::*;
 pub use login::*;
 pub use logs::*;
 pub use machines::*;
+pub use messages::{MESSAGES, Messages, Send};
 pub use on::On;
 pub use on_screen::OnScreen;
 pub use person::*;
@@ -52,7 +53,6 @@ pub use plane::*;
 pub use roles::*;
 pub use room::*;
 pub use router::{Router, RouterCommand, Tell};
-pub use sending::Send;
 pub use share::*;
 pub use sounds::*;
 pub use ssh::*;
@@ -157,6 +157,12 @@ pub enum Command {
     Lead(Lead),
     /// Send a message to an agent, or to several
     Send(Send),
+    /// Change one of your messages, take it back, or send it again
+    #[command(after_help = MESSAGES)]
+    Messages {
+        #[command(subcommand)]
+        command: Messages,
+    },
     /// Write without an address: murmur finds the room and the agent for it
     Tell(Tell),
     /// See and turn on your router, the agent that hands your messages on to the right one

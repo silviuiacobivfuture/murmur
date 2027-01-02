@@ -72,6 +72,8 @@ defaults pin: proof passes manages
 defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
+dismiss_agent  next="nobody": login passes
+dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: human refused
 dismiss_agent: login passes
 drive change: login refused
 drive fresh: login refused
@@ -120,6 +122,7 @@ local terminal: login passes manages
 local test_keys: login passes manages
 local try_screen: login passes manages
 log by_agent: nothing passes
+log clipboard: nothing passes
 log close: nothing passes
 log look: login passes
 log not_shown: nothing passes
@@ -131,9 +134,12 @@ log why: nothing passes
 login enter: proof passes manages
 login find: nothing passes
 login forgot: proof passes manages
+login ignore_net: login passes
 login in: proof passes
 login join: proof passes manages
 login key: login passes
+login net_preview: nothing passes
+login nets: nothing passes
 login out: nothing passes
 login remove: proof passes manages
 login rooms: nothing passes
@@ -211,7 +217,7 @@ route tune: login passes
 route turn: login passes
 save_file: nothing passes
 select: nothing passes
-send  from="user": login waits
+send  from="user" next="n": login waits
 send  from={"agent":"api"}: nothing waits
 set_fast_sending: nothing passes
 set_file_limits: login passes
@@ -249,6 +255,7 @@ start allow: proof refused
 start answer: login refused
 start browse: login refused
 start desktop: nothing passes
+start keep: login passes
 start look: login refused
 start new: login refused
 start opened: nothing passes

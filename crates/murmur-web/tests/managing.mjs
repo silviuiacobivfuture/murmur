@@ -29,7 +29,7 @@ const failure = (code) => [409, { code, message: `it says ${code}`, why: 'w', fi
 const agents = (...names) => names.map((name) => ({ name, title: name, status: 'idle', folder: `/${name}`, activity: '', since: 1, policy: { policy: 'ask', source: 'default' } }));
 const status = {
   version: '0.4.0', room: 'home', pin_set: true, transfers: [], phones: [], questions: [], approvals: [], changes: [], removed_talks: [], humans: [], invitations: [], popups: 'simple',
-  lead: { agent: 'api', machine: 'desk' },
+  lead: { agent: 'api', machine: 'desk' }, roles: { order: [], leading: { state: 'here' } },
   machines: [
     { id: [1], name: 'desk', online: true, is_this: true, facts: null, round_trip_micros: null, queued: 0, agents: agents('api', 'docs') },
     { id: [2], name: 'laptop', online: false, facts: { version: '0.3.1' }, round_trip_micros: null, queued: 0, agents: agents('web') },
@@ -175,6 +175,8 @@ press(overlay(), 'Create');
 assert.equal(last('create').pin, 'none');
 await settled();
 // It can begin with a template of this room, which goes to the new one in full.
+answers.create = () => [200, { room: 'c'.repeat(32) }];
+show({ login: { has_password: true } });
 run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'garden'");
 await settled();
 has(overlay(), 'No template', 'Each setting waits for your yes.');
@@ -410,6 +412,16 @@ answers['asks/change'] = () => [204];
 press(view, 'No ');
 await settled();
 assert.deepEqual([last('asks/change').allow, last('asks/change').seen], [false, '']);
+// On its card, the agent that asked can be told why. A yes takes nothing of it along.
+run("var carded = { ...info, id: { ...info.id, sequence: 77 } }; talk.notes.set(idOf(carded.id), ' Not before Monday ')");
+run('answerChange(carded, here.id, true)');
+await settled();
+assert.equal(last('asks/change').note, '');
+run("talk.notes.set(idOf(carded.id), ' Not before Monday ')");
+run('answerChange(carded, here.id, false)');
+await settled();
+assert.equal(last('asks/change').note, 'Not before Monday');
+assert.ok(!run('talk.notes.has(idOf(carded.id))'));
 show();
 
 // A setting that needs a PIN first: why, setting one there, and then it happens.
@@ -512,12 +524,12 @@ run('state.overlay = null');
 
 // A conversation is taken away with a way back, and comes back with a message.
 run("sorted.byName.set('docs@desk', [{ item: { timestamp: { millis: 1, counter: 0 } } }])");
-fromMenu('docs@desk', 'Remove chat');
+fromMenu('docs@desk', 'Hide chat');
 await settled();
 run("sorted.byName.delete('docs@desk')");
 assert.deepEqual(last('asks/arrange'), { ask: 'remove_conversation', with: 'docs@desk', undo: false });
 view = draw('undoLine()');
-has(view, 'Removed the chat with docs on desk');
+has(view, 'The chat with docs on desk is hidden');
 press(view, 'Undo');
 assert.equal(last('asks/arrange').undo, true);
 await settled();

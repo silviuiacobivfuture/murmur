@@ -85,6 +85,7 @@ function openWaiting() {
   const [first] = blocking();
   const [answer] = newAnswers();
   if (first) openEntry(first);
+  else if (answer && !answer.room) openView('Router');
   else if (answer) showAgent(answer.room, answererOf(answer));
   else addDone('Nothing waits for you');
 }

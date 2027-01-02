@@ -69,7 +69,7 @@ async fn an_agent_is_lent_only_with_what_was_typed_for_it() {
         persons::wish(&mut world.persons, "bob", "a test").id
     };
     let lend = json!({
-        "ask": "lend", "wish": wish, "agent": "api@station", "level": "view", "password": common::nets::PASSWORD,
+        "ask": "lend", "wish": wish, "agent": {"agent": "api", "machine": "station"}, "level": "view", "password": common::nets::PASSWORD,
     });
     let path = "/api/asks/people";
     let answer = setup.post(path, &cookie, &lend.to_string()).await;

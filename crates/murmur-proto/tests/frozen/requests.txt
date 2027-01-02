@@ -23,6 +23,8 @@
 {"request":"remove_machine","machine":"desk"}
 {"request":"rename_machine","machine":"desk","name":"den"}
 {"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"}}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":{"agent":{"agent":"web","machine":"desk"}}}
+{"request":"dismiss_agent","agent":{"agent":"api","machine":"desk"},"next":"nobody"}
 {"request":"leave"}
 {"request":"enable_agent","claude_session":"claude-1","name":"api","title":"t","folder":"/work","switch":true}
 {"request":"disable_agent","claude_session":"claude-1"}
@@ -132,7 +134,7 @@
 {"request":"room","ask":"why","from":{"agent":"api","machine":"desk"},"to":{"agent":"api","machine":"desk"}}
 {"request":"room","ask":"use_template","from":"user","template":"build"}
 {"request":"room","ask":"templates"}
-{"request":"room","ask":"begin_with","template":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","by_human":true}}
+{"request":"room","ask":"begin_with","template":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","roles":[],"wishes":{"tasks":false},"by_human":true}}
 {"request":"room","ask":"save_template","from":{"room":{"name":"build","about":"a"}},"replace":false}
 {"request":"room","ask":"save_template","from":{"file":{"murmur_template":1,"name":"build","about":"a","purpose":"p","done":"d","rules":"r","roles":[{"role":"worker","count":2,"hint":"h"}],"wishes":{"approval":"auto","tasks":true}}},"replace":true}
 {"request":"room","ask":"delete_template","name":"build"}
@@ -307,6 +309,7 @@
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":null,"title":null,"answer":null,"end":{"error":{"kind":"rate_limit","until":"resets 3pm"}}}
 {"request":"local","ask":"screen","change":{"set":"style","style":"murmur"}}
 {"request":"local","ask":"screen","change":{"set":"progress","on":false}}
+{"request":"local","ask":"screen","change":{"set":"paste","on":false}}
 {"request":"local","ask":"screen","change":{"set":"place","part":"boxes","place":{"spot":"top_right","monitor":"pointer","edge":24}}}
 {"request":"local","ask":"screen","change":{"set":"reset"}}
 {"request":"local","ask":"try_screen"}
@@ -371,8 +374,8 @@
 {"request":"people","ask":"wishes"}
 {"request":"people","ask":"ask_agent","of":"ann","why":"t"}
 {"request":"people","ask":"ask_agent","of":"ann","why":"t","millis":5}
-{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"view"}
-{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"full","millis":5,"trusted":["remove_agent"]}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":{"agent":"api","machine":"desk"},"level":"view"}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":{"agent":"api","machine":"desk"},"level":"full","millis":5,"trusted":["remove_agent"]}
 {"request":"people","ask":"refuse","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"end","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"people","ask":"around","around":"look"}
@@ -388,6 +391,21 @@
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t","block":true}
 {"request":"people","ask":"around","around":"unblock","source":"s"}
+{"request":"task","ask":"act","from":"user","act":{"act":"priority","task":"SHOP-12","priority":"urgent"},"sure":false}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"priority":"high"},"sure":false}
+{"request":"start","ask":"keep"}
+{"request":"log","ask":"clipboard","act":"paste"}
+{"request":"log","ask":"clipboard","act":"copy","found":"text, 1 character","through":"Wayland","offered":["text/plain"],"failure":{"code":"c","message":"m","why":"w","fix":"f"}}
+{"request":"log","ask":"clipboard","act":"paste","found":"1 file","keys":"pressed Ctrl+V in firefox"}
+{"request":"login","ask":"nets"}
+{"request":"login","ask":"net_preview","room":"07","net":"n"}
+{"request":"login","ask":"net_preview","room":"07","net":"n","stay":["desk"]}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com"}}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com","server":"https://headscale.example"}}
+{"request":"change_nets","change":{"change":"add_found","net":{"server":"https://headscale.example","tailnet":"example.com"},"name":"n"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","stay":["desk"],"mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_back"},"password":"p"}
 {"request":"limits","ask":"set","of":{"agent":{"agent":"api","machine":"desk"}},"limits":{"minutes":60}}
 {"request":"limits","ask":"set","of":"all","limits":{"at_once":3}}
 {"request":"limits","ask":"go_on","agent":{"agent":"api","machine":"desk"},"limit":"at_once"}
@@ -413,3 +431,6 @@
 {"request":"drive","ask":"fresh","agent":{"agent":"api","machine":"desk"},"conversation":"ab12","words":"w","sure":true}
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","to":"claude-2"}
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","why":"w"}
+||||||| a191c007
+{"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}
+{"request":"drive","ask":"tell","claude_session":"c","plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}

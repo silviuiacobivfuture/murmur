@@ -24,6 +24,7 @@ mod granted;
 mod handover;
 mod history;
 mod humans;
+mod index;
 mod kinds;
 mod knock;
 mod leads;
@@ -61,8 +62,9 @@ mod waiting;
 mod why;
 
 pub use board::{
-    AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, SILENT_MILLIS, Seats, Seen,
-    Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual, task_text, text_mark,
+    AgentSeen, BACK_MILLIS, Due, FlowRoom, Judging, LEAD_AWAY, Look, OrderInPlane, SILENT_MILLIS,
+    Seats, Seen, Telling, Unmet, due, flow, may_review, next_phase, pace_now, set_usual, task_text,
+    text_mark,
 };
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};
@@ -72,6 +74,7 @@ pub use handover::Lead;
 pub use history::Retention;
 pub use knock::{KnockState, Knocked};
 pub use messages::MESSAGE_LIFETIME_MILLIS;
+pub use nets::{AllowMark, NetMark};
 pub use phones::KnownPass;
 pub use refound::{Former, LeftBehind, Said};
 pub use send::Draft;

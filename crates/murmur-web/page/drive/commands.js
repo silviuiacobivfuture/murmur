@@ -136,6 +136,8 @@ async function runTyped(seat, text, { files = 0, done, failed }) {
       refuse(why);
     },
     failed: `/${name} did not run`,
+    // A chat shows it itself. In a pane the result can be out of sight.
+    done: layout.isOpen && !seat.one ? `/${name} runs. The chat shows what comes of it` : '',
   });
   // Without the PIN the page does not know the conversation yet. It asks for the PIN first.
   if (now) act(action);

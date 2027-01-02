@@ -68,6 +68,8 @@ function membersView(edit) {
     note(`A room needs a lead, which gives out the work, and at least one worker. These are the Claude sessions of ${edit.only || 'your machines'}.`),
     h('div', { key: 'claudes', class: 'scroll lines', role: 'group', 'aria-label': 'Claude sessions' }, groups.map((group) => claudeGroup(edit, group, hasLead))),
     note('A session that is open already gets messages from its next prompt on. You can also type /murmur in it.'),
+    // None may be open, and then this is the way on.
+    line(button('New agent', () => startAgent(edit.only ? { machine: edit.only } : {}), { icon: 'PLUS', blocked: blocked() })),
     overlayButtons(button(taken.size ? `Add ${plural(taken.size, 'agent', 'agents')}` : 'Add', submit, { look: 'primary', blocked: reason })),
   ];
 }

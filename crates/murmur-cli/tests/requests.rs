@@ -283,3 +283,28 @@ async fn what_waits_in_another_room_is_answered_there() {
     let act = |it: &Request| matches!(it, Request::Task(TaskAsk::Act { .. }));
     assert!(selected < sent.iter().position(act).unwrap());
 }
+
+#[tokio::test]
+async fn a_no_takes_a_reason_for_the_agent_that_asked() {
+    let mut world = World::new();
+    world.person(&[]);
+    let line = ["requests", "deny", "aaaaaa-9", "Not before Monday"];
+    let code = world.run(&line, careful(with_change(true))).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    assert!(world.out.text().contains("The agent gets your reason"));
+    let note = |request| match request {
+        Request::Change(ChangeAsk::Answer { allow, note, .. }) => Some((allow, note)),
+        _ => None,
+    };
+    let all: Vec<_> = world.changes().into_iter().filter_map(note).collect();
+    assert_eq!(all, [(false, "Not before Monday".to_owned())]);
+
+    // Nobody would hear it, so murmur says so and does not drop it.
+    let mut status = with_change(true);
+    status.changes[0].by = murmur_proto::Author::Human;
+    let mut world = World::new();
+    world.person(&[]);
+    assert_ne!(world.run(&line, careful(status)).await, 0);
+    assert!(world.err.text().contains("nobody gets your reason"));
+    assert!(answers(&world).is_empty());
+}

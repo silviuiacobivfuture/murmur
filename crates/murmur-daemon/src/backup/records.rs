@@ -296,9 +296,8 @@ impl Opened {
 /// `None` at the end of the file.
 fn read(from: &mut impl Read) -> Result<Option<Record>, StoreError> {
     let mut kind = [0];
-    match from.read(&mut kind).map_err(StoreError::of_reading)? {
-        0 => return Ok(None),
-        _ => {}
+    if from.read(&mut kind).map_err(StoreError::of_reading)? == 0 {
+        return Ok(None);
     }
     let mut length = [0; 8];
     from.read_exact(&mut length)

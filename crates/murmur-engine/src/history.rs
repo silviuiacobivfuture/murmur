@@ -111,7 +111,8 @@ pub(crate) struct History {
     about: BTreeMap<EntryId, Vec<(EntryId, Weight)>>,
     /// Keys of `about` without such a message.
     loose: BTreeSet<EntryId>,
-    files: BTreeMap<Hash, (Attachment, usize)>,
+    /// With the entries that have each.
+    files: BTreeMap<Hash, (Attachment, BTreeSet<EntryId>)>,
     bytes: u64,
 }
 
@@ -127,7 +128,8 @@ impl History {
         for file in files {
             // The first to announce a file describes it.
             let held = self.files.entry(file.hash);
-            held.or_insert_with(|| (file.clone(), 0)).1 += 1;
+            let held = held.or_insert_with(|| (file.clone(), BTreeSet::new()));
+            held.1.insert(id);
         }
         if let Some(target) = reply_to {
             self.replies.entry(target).or_default().insert(id);
@@ -183,9 +185,9 @@ impl History {
                 }
             }
             for hash in kept.files {
-                if let Some((_, uses)) = self.files.get_mut(&hash) {
-                    *uses -= 1;
-                    if *uses == 0 {
+                if let Some((_, by)) = self.files.get_mut(&hash) {
+                    by.remove(&id);
+                    if by.is_empty() {
                         self.files.remove(&hash);
                     }
                 }
@@ -286,7 +288,9 @@ impl History {
             if is_recipient && newest.saturating_add(IDLE) <= now {
                 idle.push((bucket, places));
             } else if places.len() > limit {
-                let cut = places.iter().nth(places.len() - limit);
+                let cut = limit
+                    .checked_sub(1)
+                    .and_then(|last| places.iter().nth_back(last));
                 cuts.insert(bucket, cut.copied().unwrap_or(END));
             }
         }
@@ -316,6 +320,11 @@ impl History {
             && about.into_iter().all(|(_, weight)| weight.is_old(now))
     }
 
+    /// What an entry replies to.
+    pub(crate) fn replied_to(&self, id: EntryId) -> Option<EntryId> {
+        self.entries.get(&id)?.reply_to
+    }
+
     pub(crate) fn replies(&self, to: EntryId) -> impl Iterator<Item = EntryId> + '_ {
         self.replies.get(&to).into_iter().flatten().copied()
     }
@@ -342,9 +351,8 @@ impl History {
 
     /// Messages and clips that have a file.
     pub(crate) fn mentions(&self, hash: &Hash) -> impl Iterator<Item = EntryId> {
-        let kept = self.entries.iter();
-        kept.filter(|(_, kept)| kept.files.contains(hash))
-            .map(|(id, _)| *id)
+        let by = self.files.get(hash).into_iter();
+        by.flat_map(|(_, by)| by.iter().copied())
     }
 
     pub(crate) fn files(&self) -> impl Iterator<Item = Hash> + '_ {

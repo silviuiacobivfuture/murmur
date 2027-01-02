@@ -40,7 +40,7 @@ pub enum Requests {
     /// Say no, which ends the request on all machines
     Deny {
         id: String,
-        /// For a task, a text about how agents work, or the wish of a person: why not
+        /// What is missing, why not, or what to do instead. The agent that asked gets it
         why: Option<String>,
     },
     /// Put away your proposal for a text, or an answer to it

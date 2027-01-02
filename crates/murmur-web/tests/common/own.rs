@@ -2,6 +2,8 @@
 
 #[path = "backups.rs"]
 pub mod backups;
+#[path = "net_list.rs"]
+pub mod nets;
 
 use std::net::SocketAddr;
 
@@ -147,6 +149,8 @@ pub fn answer(ask: &LoginAsk, status: &mut Status, right: &str) -> Reply {
             login.forgotten.clear();
             LoginReply::State(login.clone())
         }
+        LoginAsk::Nets | LoginAsk::IgnoreNet { .. } => LoginReply::Nets(nets::list()),
+        LoginAsk::NetPreview { stay, .. } => LoginReply::NetPreview(nets::preview(stay)),
         _ => LoginReply::State(login.clone()),
     };
     Reply::Login(reply)

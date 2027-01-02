@@ -10,7 +10,7 @@ use eframe::egui::{
 };
 use murmur_proto::{EntryId, Item, Leading, Status};
 
-use super::{begin::Begin, choices::Draft};
+use super::choices::Draft;
 use crate::{
     action::Action,
     app::{App, View},
@@ -48,8 +48,6 @@ pub struct Cards {
     /// Which cards were there before, from the top.
     places: Vec<Option<EntryId>>,
     moved: Option<Instant>,
-    /// Where a new lead is to start.
-    pub begin: Begin,
 }
 
 /// A dialog that ended elsewhere.

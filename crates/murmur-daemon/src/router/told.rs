@@ -173,7 +173,7 @@ fn present(hub: &Hub, engine: &Engine) -> Option<(Address, AgentStatus)> {
     };
     let agent = agents.into_iter().find(|agent| agent.name == lead.agent)?;
     let is_there = agent.status != AgentStatus::Offline;
-    Some((engine.lead()?, agent.status)).filter(|_| is_there)
+    is_there.then_some((engine.lead()?, agent.status))
 }
 
 fn why(engine: &Engine, agent: &Address) -> String {
@@ -243,6 +243,12 @@ pub(crate) fn handover(engine: &Engine) -> String {
                     short(one.message),
                     one.to,
                     one.room_name
+                )),
+                Ok(RouterStep::Quick(one)) => Some(format!(
+                    "The Human wrote this, and it went to {} in {} without you:\n{}",
+                    one.to,
+                    one.room_name,
+                    quote::block(&one.text, MAX_TEXT).text
                 )),
                 _ => None,
             },

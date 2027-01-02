@@ -136,4 +136,16 @@ function offerPart() {
       button('Not now', () => act({ kind: 'not-now', path: 'asks/control', body: { ask: 'not_now' } }), { id: 'offer-no', blocked: blocked() })));
 }
 
-Object.assign(CARD_TEXTS, { 'not-now': [() => 'The question stays', () => 'Not asked again. You find it on the page of the machine'] });
+// Once after an update: the yes for starts on this machine now also starts a lead.
+function toldPart() {
+  const { name } = (rolesNow().tells_starts && machines().find((machine) => machine.is_this)) || {};
+  return name && block({ key: 'told' }, h('p', { class: 'line medium' }, icon('CROWN', 18, 'accent'), `murmur can start a lead on ${name} by itself`),
+    note(`You allowed that a Claude may start on ${name}. With this version, the permission does more: if a room has no lead, murmur also starts one there. It uses your Claude plan. If you turn it off, you also cannot start agents there from your other machines.`),
+    h('div', { class: 'line wraps' }, button('Keep', () => act({ kind: 'keep-starts', path: 'asks/start', body: { ask: 'keep' } }), { id: 'told-keep', look: 'primary', blocked: blocked() }),
+      button('Turn off', () => allowStart(false), { id: 'told-off', blocked: blocked() })));
+}
+
+Object.assign(CARD_TEXTS, {
+  'not-now': [() => 'The question stays', () => 'Not asked again. You find it on the page of the machine'],
+  'keep-starts': [() => 'The question stays', () => 'The permission stays'],
+});

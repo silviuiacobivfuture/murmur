@@ -225,6 +225,7 @@ pub const OVERLAYS: &[Stop] = &[
         deed(stage, "Share files");
         stage.write(concat!(env!("CARGO_MANIFEST_DIR"), "/"));
     }),
+    stop("share-text", full, |stage| deed(stage, "Share a text")),
     stop("new-task", full, |stage| deed(stage, "New task")),
     stop("new-agent", full, |stage| deed(stage, "New agent")),
     stop("new-agent-failing", failing, |stage| {

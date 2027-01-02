@@ -130,8 +130,9 @@ murmur agents model api@laptop haiku --subagent a3f0
   in the terminal of the agent.
 - **New agents:** choose the model when you start one, or set one for all new agents of the room with
   `murmur room model opus --effort high`. `murmur room model` shows it.
-- **The router** has a model too: `murmur router --model haiku --effort low`. The model
-  counts from the next start of the router. It has no / commands.
+- **The router** has a model too: `murmur router --model haiku --effort low`. The router
+  of this machine uses the model from its next step. If its Claude Code is older than 2.1.287, the
+  model counts from the next start. The router has no / commands.
 
 ## The commands of an agent
 
@@ -207,6 +208,13 @@ murmur agents start --on laptop --folder ~/code/shop --name api
 This permission also lets murmur start a new lead there, if the lead of a room is gone. See
 `murmur docs work`.
 
+Did you give this permission before murmur started leads? Then murmur tells you once after the
+update, on that machine. You find it in the Inbox, under Machines, and when you type `murmur`:
+
+- **Keep:** the permission stays as it is.
+- **Turn off:** no Claude starts on that machine any more, also not from your other machines. To
+  allow it again, run `murmur agents allow-start on`.
+
 murmur shows each step: the window is open, Claude runs, the agent joined. If it stops, murmur
 says why and what to do.
 
@@ -226,6 +234,8 @@ Good to know:
 - If the agent wants to use a tool, it asks in the window and in murmur. The first answer counts.
 - To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
   murmur find one.
+- To see the folders that you allowed, open the page of the machine and press "Show" beside "Folders
+  for new agents". You can remove them there one by one.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
 - `murmur machines allow on` gives this yes together with those for SSH and settings. See
@@ -297,7 +307,10 @@ that are gone, and for agents whose machine or Human left the room.
 
 You can read these chats, but you cannot write to them: there is no field for a message. If you had
 written something there, "Copy the text" gives it back to you. A message that the agent did not get
-says so, and you cannot send it again. To write to the agent again, type `/murmur` in its Claude.
+says so, and you cannot send it again. "Start a new agent" in that chat starts one that can go on with
+the work.
+
+If the agent leads the room, murmur asks who leads next. See `murmur docs work`.
 
 ## Machines
 

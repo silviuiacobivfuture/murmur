@@ -7,12 +7,16 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use murmur_core::{Clock, MachineId, Timestamp};
-use murmur_proto::{Delivery, EntryId, HumanId, Message, Reason, Sender};
+use murmur_proto::{Delivery, EntryId, HumanId, Message, Sender};
 
 use crate::members::Moment;
 
 mod asides;
 mod back;
+mod questions;
+mod reasons;
+
+pub(crate) use self::reasons::Known;
 
 /// Messages wait this long for their agent, then expire.
 pub const MESSAGE_LIFETIME_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
@@ -50,15 +54,6 @@ impl Tracked {
     }
 }
 
-/// What is kept in memory of the reason for a message.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Known {
-    /// Where the rest of it can be read.
-    pub(crate) entry: EntryId,
-    pub(crate) task: Option<EntryId>,
-    together: bool,
-}
-
 #[derive(Debug)]
 struct Decided {
     at: Moment,
@@ -83,7 +78,14 @@ pub(crate) struct Messages {
     decisions: BTreeMap<(EntryId, Option<HumanId>), Vec<Decided>>,
     /// By message, which often arrives just after its reason.
     reasons: BTreeMap<EntryId, Known>,
+    /// The messages that say that they are about a task, by that task.
+    by_task: BTreeMap<EntryId, BTreeSet<EntryId>>,
     questions: BTreeSet<EntryId>,
+    /// Those of the questions that may still be open. Only these are looked at again and
+    /// again, since a busy room has thousands that were answered.
+    unanswered: BTreeSet<EntryId>,
+    /// How many of `tracked` are from agents.
+    from_agents: usize,
     /// By the Human who wrote them. Some have not arrived here yet.
     taken_back: BTreeSet<EntryId>,
     /// Messages from the Human that let agents work together and just arrived.
@@ -131,7 +133,9 @@ impl Messages {
         if is_task {
             self.new_tasks.push(id);
         }
-        self.tracked.insert(id, tracked);
+        self.from_agents += usize::from(!tracked.from_user);
+        let before = self.tracked.insert(id, tracked);
+        self.count_out(before.as_ref());
     }
 
     /// This machine asks the Human, so nothing honest answers before it has the
@@ -210,11 +214,23 @@ impl Messages {
     pub(crate) fn forget(&mut self, id: EntryId) {
         self.open.remove(&id);
         self.asides.remove(&id);
-        self.tracked.remove(&id);
-        self.decisions.retain(|(about, _), _| *about != id);
-        self.reasons.remove(&id);
+        let before = self.tracked.remove(&id);
+        self.count_out(before.as_ref());
+        let about = self.decisions.range((id, None)..).map(|(key, _)| *key);
+        let about: Vec<_> = about.take_while(|(about, _)| *about == id).collect();
+        for key in about {
+            self.decisions.remove(&key);
+        }
+        if let Some(reason) = self.reasons.remove(&id) {
+            self.leave_task(id, reason);
+        }
         self.questions.remove(&id);
+        self.unanswered.remove(&id);
         self.taken_back.remove(&id);
+    }
+
+    fn count_out(&mut self, gone: Option<&Tracked>) {
+        self.from_agents -= usize::from(gone.is_some_and(|gone| !gone.from_user));
     }
 
     /// Ends reading the log. Drops what is known only about messages for which
@@ -225,8 +241,13 @@ impl Messages {
         self.early.retain(|(id, _), _| !is_gone(*id));
         self.decisions
             .retain(|(id, _), _| tracked.contains_key(id) || !is_gone(*id));
-        self.reasons
-            .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
+        let reasons = self.reasons.iter().map(|(id, reason)| (*id, *reason));
+        let gone = reasons.filter(|(id, _)| !tracked.contains_key(id) && is_gone(*id));
+        for (id, reason) in gone.collect::<Vec<_>>() {
+            self.reasons.remove(&id);
+            self.leave_task(id, reason);
+        }
+        let tracked = &self.tracked;
         self.taken_back
             .retain(|id| tracked.contains_key(id) || !is_gone(*id));
     }
@@ -286,58 +307,12 @@ impl Messages {
         (tracked.receiver == receiver && !tracked.reported.is_final()).then_some(tracked.hops)
     }
 
-    pub(crate) fn explain(&mut self, message: EntryId, entry: EntryId, reason: &Reason) {
-        let known = Known {
-            entry,
-            task: reason.task,
-            together: reason.together,
-        };
-        // The first one was there when the message was decided about.
-        self.reasons.entry(message).or_insert(known);
-    }
-
-    pub(crate) fn reason(&self, message: EntryId) -> Option<Known> {
-        self.reasons.get(&message).copied()
-    }
-
-    /// Whether `task` is a message from the Human that lets the agents of
-    /// `machine` write to others about it. `is_theirs` says whether a machine
-    /// belongs to the Human who wrote the task.
-    pub(crate) fn may_work_together(
-        &self,
-        task: EntryId,
-        machine: MachineId,
-        is_theirs: impl Fn(MachineId) -> bool,
-    ) -> bool {
-        let Some(user) = self.tracked.get(&task).filter(|task| task.from_user) else {
-            return false;
-        };
-        let is_allowed = self.reasons.get(&task).is_some_and(|r| r.together);
-        // It got the task from the Human, or from an agent of theirs that works
-        // on it. Otherwise another Human could hand it to themselves.
-        let has_it = user.receiver == machine
-            || self.reasons.iter().any(|(id, reason)| {
-                reason.task == Some(task)
-                    && is_theirs(id.author)
-                    && self.tracked.get(id).is_some_and(|m| m.receiver == machine)
-            });
-        is_allowed && has_it
-    }
-
     pub(crate) fn new_tasks(&mut self) -> Vec<EntryId> {
         std::mem::take(&mut self.new_tasks)
     }
 
-    pub(crate) fn ask(&mut self, question: EntryId) {
-        self.questions.insert(question);
-    }
-
-    pub(crate) fn questions(&self) -> impl Iterator<Item = EntryId> + '_ {
-        self.questions.iter().copied()
-    }
-
     pub(crate) fn has_one_of_an_agent(&self) -> bool {
-        self.tracked.values().any(|message| !message.from_user)
+        self.from_agents > 0
     }
 
     pub(crate) fn is_from_user(&self, message: EntryId) -> bool {

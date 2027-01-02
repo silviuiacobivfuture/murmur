@@ -18,6 +18,7 @@ class Node {
   hasAttribute(name) { return name in this.attributes; }
   addEventListener() {}
   closest() { return null; }
+  cloneNode() { return this; }
   focus() {}
   querySelectorAll() { return []; }
   get id() { return this.attributes.id; }
@@ -49,7 +50,7 @@ const source = (files) => files.map((path) => fs.readFileSync(path, 'utf8')).joi
 const start = fs.readFileSync('page/start.js', 'utf8');
 const [from, to] = ['// The open view with what belongs', '// The back button or gesture'].map((mark) => start.indexOf(mark));
 assert.ok(from > 0 && to > from, 'the views are still drawn by start.js');
-run(`${source(listed('src/assets.rs').filter((path) => path !== 'page/start.js'))}
+run(`${source([...listed('src/assets.rs').filter((path) => path !== 'page/start.js'), ...listed('src/work.rs')])}
   let guarded = false; const trail = []; const guardBack = () => {}; function draw() {}
   ${start.slice(from, to)}
   startLayout();`);
@@ -216,7 +217,8 @@ assert.deepEqual([context.location.pathname, run('layout.isOpen'), run('layout.w
 
 // Nothing else of the page asks which layout is open. Whoever adds such a place has to
 // decide what it does in herdr, and then counts it here.
-const ASKS = { 'page/layout.js': 10, 'page/topline.js': 2, 'page/start.js': 1, 'page/shell.js': 1, 'page/keys.js': 1, 'page/views/composer.js': 3, 'page/overlays/finder.js': 3 };
+// In herdr the chat is not beside the command, so the command says where its answer comes.
+const ASKS = { 'page/drive/commands.js': 1, 'page/layout.js': 10, 'page/topline.js': 2, 'page/start.js': 1, 'page/shell.js': 1, 'page/keys.js': 1, 'page/views/composer.js': 3, 'page/overlays/finder.js': 3 };
 const all = fs.readdirSync('page', { recursive: true }).map((path) => `page/${path.replaceAll('\\', '/')}`).filter((path) => path.endsWith('.js') && !path.startsWith('page/herdr/'));
 for (const path of all) {
   const found = [...fs.readFileSync(path, 'utf8').matchAll(/layout\.isOpen|setLayout\(/g)].length;

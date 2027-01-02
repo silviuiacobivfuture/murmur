@@ -101,6 +101,8 @@ pub fn way(status: &mut Status) {
     settings.projects[0].level = Level::of(Preset::Normal);
     settings.projects[0].program = Some("scripts/check.sh".into());
     settings.projects.push(ProjectInfo {
+        missing: Vec::new(),
+        off: Vec::new(),
         level: Level::of(Preset::Off),
         ..project("p3", "LAB", "Experiments", 1)
     });

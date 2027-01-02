@@ -31,7 +31,7 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     human::Borrowed,
-    limits,
+    inbox, limits,
     link::Link,
     plane,
     profile::{DATABASE, Enrolment, FILES, Profile},
@@ -86,6 +86,8 @@ pub(crate) struct Hub {
     /// Changes whenever the engine may have something new to send or show.
     pub(crate) changes: watch::Sender<u64>,
     pub(crate) activity: broadcast::Sender<Activity>,
+    /// What those who look at this room know of the other ones.
+    pub(crate) others: inbox::Seen,
     /// Asks the connector to look for machines now.
     pub(crate) look: Notify,
     /// Asks for a cleanup before the next one is due.
@@ -137,6 +139,7 @@ impl Hub {
             tasks: Mutex::new(Some(JoinSet::new())),
             changes: watch::Sender::new(0),
             activity,
+            others: Mutex::default(),
             look: Notify::new(),
             tidy: Notify::new(),
             ids: AtomicU64::new(1),

@@ -94,6 +94,7 @@ fn leaderless(is_own: bool) -> State {
     let mut state = office(|other| {
         other.status.roles.leading = Leading::Away {
             missing: None,
+            removed: false,
             agent: "docs@desk".parse().unwrap(),
             since: data::now() - 5 * data::MINUTE,
             restartable: false,
@@ -108,7 +109,7 @@ fn leaderless(is_own: bool) -> State {
 fn another_room_without_an_lead_can_wait_or_be_opened() {
     let stage = listed(leaderless(false));
     shows(&stage, &["The lead is away", "who alone decides about it"]);
-    hides(&stage, &["Wait for it", "Choose another"]);
+    hides(&stage, &["Wait for it", "Choose who leads"]);
 
     let mut stage = listed(leaderless(true));
     stage.click("Wait for it");
@@ -116,7 +117,7 @@ fn another_room_without_an_lead_can_wait_or_be_opened() {
     assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForLead]);
 
     let mut stage = listed(leaderless(true));
-    stage.click("Choose another");
+    stage.click("Choose who leads");
     stage.wait_for("Choose a room, 2 waiting in others");
     shows(&stage, &["From murmur", "The lead is away"]);
 }
@@ -220,7 +221,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("Back");
     shows(&stage, &["Between agents", "Continue with Code reviewer"]);
     // From the row of an agent, which opens its settings, and from its conversation.
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.click_on("API refactor, api-refactor@desk");
     // Its settings come first there, and its work is beside them.
     shows(&stage, &["With others", "Its settings"]);
@@ -272,7 +273,7 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
     hides(&stage, &["home. Answer"]);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     // The tab below has the number.
     hides(&stage, &["in the Inbox"]);
     stage.click_on("home. Answer");

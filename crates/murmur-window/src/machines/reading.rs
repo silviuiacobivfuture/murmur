@@ -7,10 +7,15 @@ use std::{
 
 use eframe::egui::Context;
 use murmur_core::MachineId;
-use murmur_proto::{ControlAsk, DiskAsk, MachineAsk, MachineInfo, MachineTopic, Request, SshAsk};
+use murmur_proto::{
+    ControlAsk, DiskAsk, Failure, MachineAsk, MachineInfo, MachineTopic, Request, SshAsk,
+};
 
 use super::{Gauges, Machines};
-use crate::app::{App, View};
+use crate::{
+    app::{App, View},
+    control::{LOCKED, NEEDS_LOGIN},
+};
 
 /// Between two questions for new values: on the page of a machine, and in the list.
 const PAUSE: Duration = Duration::from_millis(2_100);
@@ -23,12 +28,13 @@ const ALONE: Duration = Duration::from_secs(600);
 const LEVELS: u8 = 2;
 
 /// Asking again changes nothing until the machine or the room does.
-const LASTING: [&str; 5] = [
+const LASTING: [&str; 6] = [
     "work.pin_needed",
     "machine.pin_needed",
     "machine.outdated",
     "machine.not_yours",
-    crate::control::LOCKED,
+    LOCKED,
+    NEEDS_LOGIN[0],
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -287,6 +293,20 @@ impl App {
     pub(crate) fn retry_machine(&mut self, id: MachineId) {
         let known = self.machines.of(id);
         (known.failure, known.sign, known.next) = (None, None, None);
+    }
+
+    /// What was refused for want of a login is asked again.
+    pub(crate) fn logged_in(&mut self) {
+        let refused = |failure: &Option<Failure>| {
+            let code = failure.as_ref().map(|failure| failure.code.as_str());
+            code == Some(NEEDS_LOGIN[0])
+        };
+        for known in self.machines.known.values_mut() {
+            if refused(&known.failure) {
+                (known.failure, known.sign, known.next) = (None, None, None);
+            }
+        }
+        self.logs.look_again();
     }
 
     pub(crate) fn retry_disk(&mut self, id: MachineId) {

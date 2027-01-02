@@ -15,6 +15,7 @@ pub mod i3;
 pub mod notify;
 pub mod overlay;
 mod paint;
+pub mod press;
 pub mod sound;
 mod text;
 #[cfg(target_os = "linux")]

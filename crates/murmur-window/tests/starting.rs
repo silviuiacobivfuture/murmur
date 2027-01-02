@@ -58,6 +58,9 @@ fn an_agent_starts_in_a_recent_folder() {
     unlock(&mut stage);
     stage.wait_for("Choose another folder");
     assert!(stage.holds("shop"));
+    // Both ways are there at once, each with what it means.
+    assert!(stage.shows("In a window") && stage.shows("In the background"));
+    assert!(stage.shows("You can watch it and type to it on desk."));
     assert!(stage.shows("Claude starts in a window on desk, in ~/projects/shop."));
     stage.click("Start agent");
     stage.wait_for("Starting shop@desk");
@@ -113,6 +116,7 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     let mut state = data::busy();
     state.starting.password = true;
     state.starting.allowed.clear();
+    state.starting.is_silent = true;
     let mut stage = stage(state);
     stage.click("New agent");
     stage.click("Unlock");
@@ -138,6 +142,69 @@ fn a_machine_is_opened_with_one_yes_and_the_sheet_goes_on() {
     let all: Vec<_> = stage.seen().into_iter().filter_map(permits).collect();
     let parts = vec![Area::Starts, Area::Control];
     assert_eq!(all, [(parts.clone(), false), (parts, true)]);
+}
+
+/// What was sent for a yes, and each start, in their order.
+fn yes_and_starts(stage: &Stage) -> Vec<String> {
+    let said = |request| match request {
+        Request::Control(ControlAsk::Permit {
+            folders, password, ..
+        }) => {
+            let list = folders.map_or_else(Vec::new, |folders| folders.list);
+            Some(format!("yes {} {}", list.join(","), password.is_some()))
+        }
+        Request::Start(StartAsk::New { agent, .. }) => {
+            Some(format!("new {}", agent.folder.unwrap_or_default()))
+        }
+        _ => None,
+    };
+    stage.seen().into_iter().filter_map(said).collect()
+}
+
+#[test]
+fn the_folder_comes_first_and_one_press_allows_it_and_starts() {
+    let mut state = data::busy();
+    state.starting.password = true;
+    state.starting.allowed.clear();
+    let mut stage = stage(state);
+    form(&mut stage);
+    // What a yes opens is there before the button.
+    assert!(stage.shows("Allow starts on desk?"));
+    assert!(stage.shows("has your rights on that computer"));
+    assert!(!stage.shows("Start agent"));
+    stage.press_line("notes, ");
+    stage.wait_for("Agents can start in /home/dev/notes, in everything inside");
+    assert!(yes_and_starts(&stage).is_empty());
+    stage.click("Allow and start");
+    stage.wait_for("wants the password of the room");
+    stage.reach("Murmur password");
+    stage.write("secret of the room");
+    stage.click("Allow and start");
+    stage.wait_for("Starting notes@desk");
+    assert_eq!(
+        yes_and_starts(&stage),
+        [
+            "yes /home/dev/notes false",
+            "yes /home/dev/notes true",
+            "new /home/dev/notes"
+        ]
+    );
+}
+
+#[test]
+fn a_folder_that_is_not_allowed_says_what_the_yes_adds() {
+    let mut stage = stage(data::busy());
+    form(&mut stage);
+    stage.press_line("notes, ");
+    stage.wait_for("Allow this folder?");
+    assert!(stage.shows("Agents can also start in /home/dev/notes"));
+    // Another one that is allowed needs no yes.
+    stage.press_line("shop, ");
+    stage.wait_for("Start agent");
+    assert!(!stage.shows("Allow this folder?"));
+    stage.click("Start agent");
+    stage.wait_for("Starting shop@desk");
+    assert_eq!(yes_and_starts(&stage), ["new /home/dev/projects/shop"]);
 }
 
 #[test]

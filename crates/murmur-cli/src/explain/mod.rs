@@ -20,6 +20,7 @@ mod network;
 mod on_screen;
 mod pin;
 mod plane;
+mod press;
 mod proof;
 mod roles;
 mod route;
@@ -84,6 +85,7 @@ pub fn all() -> Vec<Explanation> {
         network::ENTRIES,
         pin::ENTRIES,
         plane::ENTRIES,
+        press::ENTRIES,
         proof::ENTRIES,
         route::ENTRIES,
         sounds::ENTRIES,
@@ -101,6 +103,16 @@ pub fn all() -> Vec<Explanation> {
     .concat();
     entries.sort_by_key(|entry| entry.code);
     entries
+}
+
+/// For the window and the page.
+pub fn explained(code: &str) -> Option<murmur_proto::Explained> {
+    let found = find(code)?;
+    Some(murmur_proto::Explained {
+        code: found.code,
+        meaning: found.meaning,
+        steps: found.steps,
+    })
 }
 
 pub fn find(code: &str) -> Option<Explanation> {

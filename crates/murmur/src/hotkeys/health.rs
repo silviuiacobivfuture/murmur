@@ -3,7 +3,10 @@
 use std::time::{Duration, Instant};
 
 use murmur_cli::Hotkeys as Report;
-use murmur_desktop::hotkeys::{Action, Hotkeys, Place};
+use murmur_desktop::{
+    hotkeys::{Action, Hotkeys, Place},
+    press::{self, Unpressed},
+};
 use murmur_proto::Failure;
 
 use super::{KEYS, i3, installed_at, listener::State, place, refresh::Refreshed, rows};
@@ -117,6 +120,8 @@ pub fn report(daemon_runs: bool) -> Option<Report> {
         usual: usual(&health.settings.hotkeys),
         not_loaded: health.loaded == Some(false),
         no_desktop_part: daemon_runs && !desktop_part_runs(),
+        two_steps: press::problem() == Some(Unpressed::Impossible),
+        not_allowed: press::problem() == Some(Unpressed::NotAllowed),
         refused: health.refused,
     })
 }

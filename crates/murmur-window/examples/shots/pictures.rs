@@ -17,7 +17,7 @@ pub fn all(shots: &Shots) {
     stage.ctrl(Key::Num7);
     shots.save(&mut stage, "pictures-clipboard");
     let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num8);
+    stage.ctrl(Key::Num9);
     shots.save(&mut stage, "pictures-settings");
     stage.click("Change the limits for Files");
     shots.save(&mut stage, "pictures-limits");

@@ -34,8 +34,6 @@ pub async fn room(
     // Another machine of the Human has the same one.
     let has_password = env.on.is_some() || daemon.login_info().await?.has_password;
     let mut password = password(env, entry, protection, has_password)?;
-    // The next step of setup, if there are any.
-    env.step();
     let mut pin = first_pin(env, protection, set)?;
     let mut left = TRIES;
     loop {

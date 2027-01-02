@@ -8,8 +8,8 @@ use std::{collections::BTreeSet, mem::discriminant};
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentRef, Author, EntryId, Mark, PlaneLack, Refused, TaskAct, TaskEntry, TaskId, TaskInfo,
-    TaskState,
+    AgentRef, Author, EntryId, Mark, PlaneId, PlaneLack, Refused, TaskAct, TaskEntry, TaskId,
+    TaskInfo, TaskState,
 };
 
 use super::{
@@ -74,6 +74,7 @@ fn participle(act: &TaskAct) -> &'static str {
         TaskAct::Written { .. } => "marked as written",
         TaskAct::Gate { .. } => "given other checks",
         TaskAct::Time { .. } => "given another time",
+        TaskAct::Priority { .. } => "given another priority",
         TaskAct::Follow { .. } => "moved along with its tasks",
         TaskAct::Comment { .. } => "commented",
         TaskAct::Propose { .. } => "proposed",
@@ -154,14 +155,19 @@ impl Board {
         Some(is_shown.then(|| (Fold::unmade(*at, entry), self.refusal(*at, entry))))
     }
 
+    /// What a project does not have in Plane, by the last list.
+    pub(crate) fn plane_lack(&self, project: &PlaneId) -> Option<&PlaneLack> {
+        let list = self.coming.as_ref().or(self.plane.as_ref())?;
+        list.lacks.iter().find(|lack| lack.project == *project)
+    }
+
     /// The first of these states that a project in Plane has no place for.
     fn lack(&self, view: &View<'_>, states: &[TaskState]) -> Option<(&PlaneLack, TaskState)> {
-        let list = self.coming.as_ref().or(self.plane.as_ref())?;
         let project = match &view.id {
             TaskId::Plane { project, .. } => project,
             TaskId::New(_) => view.fold.project.as_ref()?,
         };
-        let lack = list.lacks.iter().find(|lack| lack.project == *project)?;
+        let lack = self.plane_lack(project)?;
         let mut missing = states.iter().filter(|state| lack.states.contains(state));
         missing.next().map(|state| (lack, *state))
     }

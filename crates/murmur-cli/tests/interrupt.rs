@@ -14,9 +14,16 @@ async fn ctrl_c_goes_back_to_the_network_from_before() {
     let login = format!("kill -INT {}; exec sleep 60", std::process::id());
     world.network(Start::State("Running"), &login);
     world.internet("https://head.example", "");
-    world.person(&["n", "1", "n"]);
+    world.person(&["n", "y"]);
     let started = std::time::Instant::now();
-    assert_eq!(world.alone(&["setup"]).await, 130, "{}", world.shown());
+    assert_eq!(
+        world
+            .alone(&["setup", "--login-server", "https://head.example"])
+            .await,
+        130,
+        "{}",
+        world.shown()
+    );
     assert!(started.elapsed().as_secs() < 30);
     assert_eq!(world.calls().last().unwrap(), "switch 0ld1");
     assert!(world.shown().contains("Switching back"));

@@ -25,7 +25,7 @@ use murmur_proto::MachineInfo;
 use super::{fleet, machines};
 use crate::{
     app::{App, View},
-    icons,
+    control, icons,
     kit::{self, Button, Part, icon_button},
     logs::Tab,
     machines::Silent,
@@ -215,11 +215,14 @@ fn silent(app: &mut App, ui: &mut Ui, machine: &MachineInfo) -> bool {
         );
         kit::note(ui, words);
         fleet::update_button(app, ui, machine);
+        fleet::too_old_part(app, ui, machine);
         return true;
     }
     failure_lines(ui, &failure);
+    // That error has its own button.
+    let needs_login = failure.code == control::NEEDS_LOGIN[0];
     let again = Button::new("Try again").icon(icons::ARROWS_CLOCKWISE);
-    if ui.add(again.blocked(blocked)).clicked() {
+    if !needs_login && ui.add(again.blocked(blocked)).clicked() {
         app.retry_machine(machine.id);
     }
     true

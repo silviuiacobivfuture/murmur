@@ -222,30 +222,6 @@ async fn each_act_of_the_human_is_sent() {
     }
 }
 
-#[tokio::test]
-async fn a_new_task_is_asked_for_and_repeated_only_if_wanted() {
-    let mut others = careful(with_tasks());
-    let daemon = move |request: &Request| match request {
-        Request::Task(TaskAsk::Act { sure: false, .. }) => refuse("task.alike"),
-        other => others(other),
-    };
-    let mut world = World::new();
-    let title = "Customers can pay by card";
-    world.person(&["short", title, "They ask for it", "A card works", "", "y"]);
-    assert_eq!(world.run(&["tasks", "new"], daemon).await, 0);
-    let acts = acts(&world);
-    assert_eq!(
-        acts.iter().map(|(_, sure)| *sure).collect::<Vec<_>>(),
-        [false, true]
-    );
-    let TaskAct::New { project, draft, .. } = &acts[1].0 else {
-        panic!("{acts:?}");
-    };
-    assert_eq!(*project, None);
-    assert_eq!(draft.title, title);
-    assert_eq!(draft.done_when, "A card works");
-}
-
 /// Plane can still refuse it, so it must not sound as if it was done there.
 #[tokio::test]
 async fn what_plane_has_not_taken_yet_is_said() {

@@ -1,23 +1,24 @@
-//! What is left to do until the room works: the list of `murmur_proto::Guide`, which the
-//! page and the terminal show with the same words. The Inbox has it until the room works.
+//! The steps to the first answer of an agent, and what can be added later: the list of
+//! `murmur_proto::Guide`, which the page and the terminal show with the same words. It is
+//! all that there is without a room, and the Inbox has it until an agent answered.
 
 use std::sync::Arc;
 
 use eframe::egui::Ui;
 use murmur_core::{Policy, Recipient};
 use murmur_proto::{
-    ApprovalOf, ArrangeAsk, Change, GUIDE, Guide, GuideLine, GuideMark, GuideStep, Request, Status,
-    Step,
+    ADD_OPEN, ApprovalOf, ArrangeAsk, CREATE, Change, GUIDE, Guide, GuideLine, GuideMark,
+    GuideStep, LOG_IN, Request, START, Status, Step,
 };
 
-use super::{home, humans, joining, room_ready, serving};
+use super::{all_rooms, home, humans, joining, places, room_ready, serving};
 use crate::{
     action::{Action, PinChange},
     app::{App, View},
     icons,
     kit::{self, Button, Went, icon_button},
     manage::Manage,
-    overlays::{Overlay, finder::Finder, on_phone::OnPhone, pin::PinPrompt},
+    overlays::{Overlay, finder::Finder, on_phone::OnPhone, own, pin::PinPrompt, room},
     theme,
 };
 
@@ -43,6 +44,30 @@ fn none(app: &App, ui: &mut Ui) {
             false => "Make or join a room first. The list then shows the next step.",
         },
     );
+}
+
+/// Where this machine is in no room yet.
+pub fn without_room(app: &mut App, ui: &mut Ui) {
+    let about = "A room connects your machines and their agents. Three steps lead to the first \
+                 answer of an agent.";
+    kit::empty(
+        ui,
+        icons::LAPTOP,
+        "This machine is not in a room yet",
+        about,
+    );
+    let Some((status, guide)) = of(app) else {
+        all_rooms::begin(app, ui);
+        return;
+    };
+    kit::column(ui, "setup", theme::WIDEST, |ui| {
+        ui.spacing_mut().item_spacing.y = 12.0;
+        kit::section_title(ui, GUIDE, |ui| {
+            kit::faint(ui, guide.progress());
+        });
+        kit::block(ui, |ui| list(app, ui, &status, &guide.steps, false));
+        kit::controls(ui, |ui| places::accept(app, ui));
+    });
 }
 
 /// The list as a view of its own.
@@ -304,6 +329,11 @@ fn approve(app: &mut App, policy: Policy) {
 fn press(app: &mut App, status: &Status, step: Step, word: &str) {
     match step {
         Step::Passing if word == "Use Auto" => approve(app, Policy::Auto),
+        Step::Room if word == LOG_IN => app.open_own(own::What::Find),
+        Step::Room if word == CREATE => app.edit_room(room::What::Create),
+        Step::Room => app.edit_room(room::What::Join),
+        _ if word == START => app.new_agent(),
+        _ if word == ADD_OPEN => app.choose_members(),
         Step::Agents | Step::Roles => app.choose_members(),
         Step::Passing => approve(app, Policy::Ask),
         Step::Talk => match status.lead.clone() {
@@ -318,6 +348,7 @@ fn press(app: &mut App, status: &Status, step: Step, word: &str) {
         }
         Step::Tasks => app.go(View::Plane),
         Step::Colleague => humans::invite_somebody(app),
-        Step::Room | Step::Machines | Step::Keys | Step::Pin => {}
+        // The person does what Tailscale needs.
+        Step::Net | Step::Machines | Step::Keys | Step::Pin => {}
     }
 }

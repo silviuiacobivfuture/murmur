@@ -81,7 +81,7 @@ impl Desk {
             self.set_trouble(project, Failure::from(&problem), self.timing.full);
             return Ok(());
         }
-        let lists = self.board.lists(project)?;
+        let lists = self.board.lists(&about)?;
         if let Some(shelf) = self.shelves.get_mut(&project) {
             shelf.lists = Some(lists);
             shelf.listed = Some(Instant::now());

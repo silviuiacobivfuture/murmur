@@ -19,6 +19,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/machine/on-screen.js"),
     include_str!("../page/machine/afar-edit.js"),
     include_str!("../page/views/machines.js"),
+    include_str!("../page/machine/leave.js"),
     include_str!("../page/machine/page.js"),
 );
 /// What a terminal shows is worked out by the page itself: the usual library for it is
@@ -44,7 +45,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 100_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 104_000, "{} bytes", SERVED.len());
         let terminal = SERVED_TERMINAL.len();
         assert!(terminal < 45_000, "{terminal} bytes");
         assert!(SERVED_STYLE.len() < 10_000, "{} bytes", SERVED_STYLE.len());

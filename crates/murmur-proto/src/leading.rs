@@ -20,8 +20,11 @@ pub enum LeadGone {
     MachineAway,
     /// Its Claude ended.
     Closed,
-    /// It was removed from the room.
+    /// It is not in the room any more.
     Left,
+    /// The Human removed it. Only for screens: in the log and between machines it is
+    /// `Left`, since older versions cannot read this.
+    Removed,
     /// Claude Code says that the account is at its limit.
     Limit,
     /// Its last turn ended with this error, and no other one came.
@@ -47,6 +50,7 @@ impl LeadGone {
             Self::MachineAway => format!("{} cannot be reached", agent.machine),
             Self::Closed => format!("the Claude of {agent} is closed"),
             Self::Left => format!("{agent} is not in the room any more"),
+            Self::Removed => format!("you removed {agent}"),
             Self::Limit => format!("the Claude account of {agent} is at its limit"),
             Self::Failed(kind) => format!("{agent} was stopped by an error ({kind})"),
             Self::Stuck => format!("{agent} does nothing more"),
@@ -78,6 +82,18 @@ pub enum LeadStep {
     /// This machine is about to start a Claude in place of the lead of `replaces`. The first
     /// one counts, so that only one starts.
     Starts { replaces: EntryId, why: LeadGone },
+    /// The Human removed the lead of this choice from the room, so it does not lead again
+    /// by itself. Versions before 0.9 do not know this, and then it is only gone.
+    Removed { replaces: EntryId },
+}
+
+/// Who leads after the lead that the Human removes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NextLead {
+    Agent(Address),
+    /// Nobody for now: murmur neither asks nor chooses one.
+    Nobody,
 }
 
 /// What a lead knows that the next one needs. The latest ones of each agent count.
@@ -166,7 +182,8 @@ impl LeadLack {
             ),
             Self::Busy => "All other agents are busy. The first one that is free leads.".into(),
             Self::NoAgent => {
-                "No other agent of yours can lead now. Open a Claude and type `/murmur` in it."
+                "No other agent of yours can lead now. Start a new lead here, or with \
+                 `murmur lead --start`."
                     .into()
             }
         }

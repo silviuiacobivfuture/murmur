@@ -1,18 +1,20 @@
 //! The fields for a new agent, and what happens when it starts.
 
-use eframe::egui::{Id, Label, RichText, Role, Ui, WidgetInfo};
-use murmur_proto::{MachineInfo, ProjectRef, StartFolder, StartPlace, WorkRole};
+use eframe::egui::{Id, Ui};
+use murmur_proto::{ADD_CLAUDE, MachineInfo, ProjectRef, StartFolder, StartPlace, WorkRole};
 
 use super::{
     new_agent::NewAgent,
+    new_agent_allow::Allow,
     new_agent_asks::{base_name, sentence},
+    parts::{Choice, choice, plain_row, two_lines},
 };
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Checked, Refused, Row, Select},
     text::one_line,
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
     views::{fields::setting, tuning},
 };
 
@@ -27,20 +29,23 @@ impl NewAgent {
         if self.name.is_empty() && !self.is_named {
             self.propose_name(app);
         }
-        self.folder_part(app, ui, &place);
-        let refused = self.checked(app).err();
-        let refused = refused.as_ref().map(Refused::from);
-        let who = match self.name.trim() {
-            "" => "it",
-            name => name,
-        };
-        let help = format!("Others write to {who}@{}.", machine.name);
-        let field = Checked::new("start name", "Name")
-            .help(Some(&help))
-            .refused(refused.as_ref())
-            .show(ui, &mut self.name);
-        self.is_named |= field.changed();
         self.window_part(ui, machine, &place);
+        self.folder_part(app, ui, &place);
+        // murmur gives a lead its name and role.
+        if self.leads.is_none() {
+            let refused = self.checked(app).err();
+            let refused = refused.as_ref().map(Refused::from);
+            let who = match self.name.trim() {
+                "" => "it",
+                name => name,
+            };
+            let help = format!("Others write to {who}@{}.", machine.name);
+            let field = Checked::new("start name", "Name")
+                .help(Some(&help))
+                .refused(refused.as_ref())
+                .show(ui, &mut self.name);
+            self.is_named |= field.changed();
+        }
         self.more(app, ui);
         ui.add_space(8.0);
         ui.scope(|ui| {
@@ -49,11 +54,14 @@ impl NewAgent {
                 checked_line(ui, &line);
             }
         });
-        if self.wish.is_none() {
-            kit::note(
-                ui,
-                "Or type /murmur in a Claude that is open already. It then joins this room.",
-            );
+        if self.needs_yes() {
+            self.yes_part(ui, machine);
+        }
+        if self.wish.is_none() && self.leads.is_none() {
+            let add = Button::new(ADD_CLAUDE).small();
+            if ui.add(add.blocked(app.model.blocked())).clicked() {
+                app.choose_members_of(machine.name.clone());
+            }
         }
     }
 
@@ -71,7 +79,7 @@ impl NewAgent {
                     path: path.clone(),
                     name: base_name(path).to_owned(),
                     trusted: true,
-                    allowed: true,
+                    allowed: self.allow.folder.is_none(),
                 };
                 known.insert(0, more.unwrap_or(new));
             }
@@ -130,25 +138,50 @@ impl NewAgent {
         });
         if pressed {
             match folder {
-                Some(one) if !one.allowed => self.allow_folder(one.path.clone()),
+                Some(one) if !one.allowed => {
+                    self.choose(app, Some(one.path.clone()), false);
+                    self.allow = Allow::of(Some(one.path.clone()));
+                }
                 one => self.choose(app, one.map(|one| one.path.clone()), false),
             }
         }
     }
 
+    /// Both ways are seen at once, with what each means.
     fn window_part(&mut self, ui: &mut Ui, machine: &MachineInfo, place: &StartPlace) {
         let name = &machine.name;
-        let about = match &place.no_window {
-            Some(none) => format!("{} It runs without one.", sentence(&none.message)),
-            None if self.window => format!("You can watch it and type to it on {name}."),
-            None => "It runs in the background. You can open its window later.".into(),
+        let in_window = match &place.no_window {
+            Some(none) => sentence(&none.message),
+            None => format!("You can watch it and type to it on {name}."),
         };
-        let can_change = place.no_window.is_none() && place.background;
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let word = format!("Open a window on {name}");
-            ui.add_enabled_ui(can_change, |ui| kit::check(ui, &mut self.window, &word));
-            kit::indented(ui, 23.0, |ui| soft(ui, &about));
+        let behind = match place.background {
+            true => "You see it only in murmur. You can open its window later.".to_owned(),
+            false => format!("{name} cannot run an agent without a window."),
+        };
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            kit::text(ui, "How it runs", theme::medium(theme::BODY), None);
+            let ways = [
+                (true, icons::DESKTOP, in_window, place.no_window.is_none()),
+                (false, icons::ROBOT, behind, place.background),
+            ];
+            for (window, own, about, can) in ways {
+                let title = match window {
+                    true => "In a window",
+                    false => "In the background",
+                };
+                let one = Choice {
+                    id: ("start way", window),
+                    is_on: self.window == window,
+                    can,
+                    glyph: own,
+                    title,
+                    about: &about,
+                };
+                if choice(ui, one) {
+                    self.window = window;
+                }
+            }
         });
     }
 
@@ -161,7 +194,10 @@ impl NewAgent {
             true => "You can also choose them later".to_owned(),
             false => chosen.join(" · "),
         };
-        let title = "Roles, project, model and effort";
+        let title = match self.leads {
+            Some(_) => "Model and effort",
+            None => "Roles, project, model and effort",
+        };
         let row = Row {
             id: Id::unique("start more"),
             height: 48.0,
@@ -187,26 +223,28 @@ impl NewAgent {
             return;
         }
         kit::indented(ui, 32.0, |ui| {
-            let mut names = WorkRole::ALL.map(WorkRole::word);
-            if !theme::is_small(ui) {
-                // They are put from the right there.
-                names.reverse();
+            if self.leads.is_none() {
+                let mut names = WorkRole::ALL.map(WorkRole::word);
+                if !theme::is_small(ui) {
+                    // They are put from the right there.
+                    names.reverse();
+                }
+                let own: Vec<_> = self.roles.iter().map(|role| role.word()).collect();
+                let blocked = app.model.blocked();
+                let pressed = setting(ui, "Roles", "What it does with tasks.", |ui| {
+                    ui.horizontal(|ui| kit::role_choice(ui, "the new agent", &names, &own, blocked))
+                        .inner
+                });
+                if let Some((name, is_on)) = pressed {
+                    let before = std::mem::take(&mut self.roles);
+                    let wanted = |role: &WorkRole| match role.word() == name {
+                        true => is_on,
+                        false => before.contains(role),
+                    };
+                    self.roles = WorkRole::ALL.into_iter().filter(wanted).collect();
+                }
+                self.projects(app, ui);
             }
-            let own: Vec<_> = self.roles.iter().map(|role| role.word()).collect();
-            let blocked = app.model.blocked();
-            let pressed = setting(ui, "Roles", "What it does with tasks.", |ui| {
-                ui.horizontal(|ui| kit::role_choice(ui, "the new agent", &names, &own, blocked))
-                    .inner
-            });
-            if let Some((name, is_on)) = pressed {
-                let before = std::mem::take(&mut self.roles);
-                let wanted = |role: &WorkRole| match role.word() == name {
-                    true => is_on,
-                    false => before.contains(role),
-                };
-                self.roles = WorkRole::ALL.into_iter().filter(wanted).collect();
-            }
-            self.projects(app, ui);
             let asks = tuning::Lists {
                 id: "start",
                 usual: "What this room has set for new agents.",
@@ -277,6 +315,14 @@ impl NewAgent {
                 "If Claude asks in its window whether you trust the folder, answer there.".into(),
             );
         }
+        if let Some(leads) = &self.leads {
+            lines.push(
+                "It leads this room from then on. It gets a summary of what was going on.".into(),
+            );
+            if let Some(old) = &leads.removes {
+                lines.push(format!("{old} leaves the room when this start begins."));
+            }
+        }
         lines.push("It has your rights there, and uses your Claude account.".into());
         lines
     }
@@ -304,31 +350,4 @@ pub(super) fn checked_line(ui: &mut Ui, words: &str) {
         });
         kit::note(ui, words);
     });
-}
-
-fn soft(ui: &mut Ui, words: &str) {
-    let color = Palette::of(ui).soft;
-    let words = RichText::new(words).font(theme::regular(theme::SMALL));
-    ui.add(Label::new(words.color(color)).wrap());
-}
-
-/// Lines of one row, in the middle of its height.
-pub(super) fn two_lines(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui)) {
-    let down = eframe::egui::Layout::top_down(eframe::egui::Align::Min);
-    ui.with_layout(down, |ui| {
-        ui.spacing_mut().item_spacing.y = 1.0;
-        ui.add_space(((ui.available_height() - height) / 2.0).max(0.0));
-        contents(ui);
-    });
-}
-
-/// A row that is chosen or opened. What is chosen has a sign, not a colour behind it.
-pub(super) fn plain_row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> bool {
-    let flat = Row {
-        selected: false,
-        ..*row
-    };
-    let response = kit::row(ui, &flat, contents);
-    response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, row.selected, row.name));
-    response.clicked()
 }

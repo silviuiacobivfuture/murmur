@@ -113,7 +113,7 @@ impl Members {
     /// this could go round in circles. After as many rounds as there are
     /// removals it ends with the strict side, which is the same everywhere.
     fn derive(&mut self) {
-        let mut lenient = Cutoffs::new();
+        let mut lenient = self.founding();
         let mut strict = self.cutoffs(&lenient);
         for _ in 0..=self.removals.len() {
             let next = self.cutoffs(&strict);
@@ -134,6 +134,31 @@ impl Members {
         humans::find(self.founder, &self.joins, &self.claims, last)
     }
 
+    /// The removals with which a room from a backup begins: right after the founder joined
+    /// and admitted the founder of before. They always count, so those machines cannot
+    /// remove the new founder. Nobody can add such a removal later, also not with a stolen
+    /// key, since each place in the log of a machine is taken once.
+    fn founding(&self) -> Cutoffs {
+        let own = |id: &EntryId| id.author == self.founder;
+        let mut cutoffs = Cutoffs::new();
+        // Both are in the order of the log.
+        let mut joins = self.joins.iter().filter(|(id, _)| own(id));
+        let (Some((first, itself)), Some((second, _))) = (joins.next(), joins.next()) else {
+            return cutoffs;
+        };
+        let removals = self.removals.iter().filter(|(id, _)| own(id));
+        if *itself != self.founder || second.sequence != first.sequence + 1 {
+            return cutoffs;
+        }
+        for (next, (id, removal)) in (second.sequence + 1..).zip(removals) {
+            if id.sequence != next || removal.machine == self.founder {
+                break;
+            }
+            cutoffs.insert(removal.machine, (removal.last, removal.at));
+        }
+        cutoffs
+    }
+
     /// The cutoffs set by all removals that count if `limits` apply.
     fn cutoffs(&self, limits: &Cutoffs) -> Cutoffs {
         let admitted = self.reachable(limits);
@@ -141,7 +166,7 @@ impl Members {
             Some(human) => Some(*human),
             None => (machine == self.founder).then_some(None),
         };
-        let mut cutoffs = Cutoffs::new();
+        let mut cutoffs = self.founding();
         for (id, removal) in &self.removals {
             let in_time = limits
                 .get(&id.author)

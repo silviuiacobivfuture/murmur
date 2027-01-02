@@ -33,6 +33,24 @@ pub enum Progress {
     Waiting(Duration),
 }
 
+impl Login {
+    /// What the client is told, so that a person can read it before.
+    pub fn arguments(&self) -> Vec<String> {
+        let mut arguments = vec![
+            "login".into(),
+            format!("--login-server={}", self.server),
+            // It ends by itself, even if this program can no longer stop it.
+            format!("--timeout={}s", self.limit.as_secs()),
+        ];
+        arguments.extend(
+            self.operator
+                .as_ref()
+                .map(|name| format!("--operator={name}")),
+        );
+        arguments
+    }
+}
+
 impl Client {
     /// Adds a network and makes it the active one. The client leaves the
     /// current one first, so after an error `switch` must bring that back. On
@@ -45,13 +63,8 @@ impl Client {
         login: &Login,
         mut on: impl FnMut(Progress),
     ) -> Result<(), TailnetError> {
-        let server = format!("--login-server={}", login.server);
-        // It ends by itself, even if this program can no longer stop it.
-        let limit = format!("--timeout={}s", login.limit.as_secs());
-        let operator = login.operator.as_ref().map(|n| format!("--operator={n}"));
-        let mut args = vec!["login", &server, &limit];
-        args.extend(operator.as_deref());
-
+        let arguments = login.arguments();
+        let args: Vec<_> = arguments.iter().map(String::as_str).collect();
         let started = Instant::now();
         let deadline = started + login.limit + Duration::from_secs(5);
         let mut child = self

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_plane::{Board, BoardError, Id, Lists, PlaneError, Project, Role, WorkItem};
+use murmur_plane::{Board, BoardError, Id, Lists, Module, PlaneError, Project, Role, WorkItem};
 use murmur_proto::{EntryId, Failure};
 
 use super::{
@@ -80,7 +80,7 @@ impl Desk {
                 self.set_trouble(project, Failure::from(&problem), timing.full);
                 return Ok(true);
             }
-            let lists = self.board.lists(project)?;
+            let lists = self.board.lists(&about)?;
             shelf.modules = modules(&self.board, project, &lists)?;
             shelf.lists = Some(lists);
             shelf.listed = Some(Instant::now());
@@ -125,6 +125,7 @@ impl Desk {
         for id in &changes.gone {
             shelf.items.remove(id);
             shelf.modules.remove(id);
+            shelf.orders.remove(id);
         }
         let mut is_strange = false;
         for item in changes.items {
@@ -161,7 +162,10 @@ pub(super) fn problem_of(about: &Project, name: String) -> Option<PlaneProblem> 
 
 fn modules(board: &impl Board, project: Id, lists: &Lists) -> Result<BTreeMap<Id, Id>, BoardError> {
     let mut all = BTreeMap::new();
-    for module in lists.modules.iter().take(MODULES) {
+    // Each goal makes one, so those that are over come last.
+    let is_over = |one: &&Module| matches!(one.status.as_str(), "completed" | "cancelled");
+    let (over, open): (Vec<_>, Vec<_>) = lists.modules.iter().partition(is_over);
+    for module in open.into_iter().chain(over).take(MODULES) {
         for item in board.module_items(project, module.id)? {
             all.insert(item, module.id);
         }

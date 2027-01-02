@@ -61,7 +61,7 @@ const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(pag
 const main = listed('src/assets.rs').filter((path) => path !== 'page/start.js');
 run(main.map((path) => fs.readFileSync(path, 'utf8')).join('\n'));
 run(`(() => { ${listed('src/machines.rs').filter((path) => !path.includes('/terminal/')).map((path) => fs.readFileSync(path, 'utf8')).join('\n')}
-Object.assign(window, { afarPart, setThere, afarEdit, policyReach, moreAgents }); })()`);
+Object.assign(window, { afarPart, setThere, afarEdit, AFAR_FORMS, policyReach, moreAgents }); })()`);
 // The map waits for its style, which nobody loads here.
 for (const file of ['sheets', 'more', 'plane', 'map']) run(`(() => { ${listed(`src/${file}.rs`).map((path) => fs.readFileSync(path, 'utf8')).join('\n').replace(/^await [^]*?^\}\);$/m, '')} })()`);
 run(`draw = () => {}; load = async () => {};
@@ -143,6 +143,14 @@ atLogin = { enabled: false, problem: { code: 'service.unsupported', message: 'mu
 run(`setThere(${desk}, { request: "local", ask: "cursor", shows: "off" }, "Badge changed")`);
 await settled2();
 assert.match(part(0).text, /This machine cannot do it[^]*systemctl/);
+
+// The port of its SSH server: only a real one is sent, with the yes that is there.
+const port = (typed) => JSON.parse(JSON.stringify(run(`AFAR_FORMS.port({ name: 'desk' }, { old: 22 }).make(['${typed}'])`)));
+assert.deepEqual(['0', '65536', '2x', ''].map(port), Array(4).fill('A port is a number from 1 to 65535'));
+assert.equal(port('22'), 'Nothing was changed');
+assert.deepEqual(port(' 2222 '), { port: 2222, done: 'Port changed' });
+
+assert.equal(run("AFAR_FORMS.keys({ name: 'desk' }, { old: [] }).make(['F8', '', 'f 8', ''])"), 'These keys are used twice');
 
 // A whole code for another Human, as murmur-proto writes it.
 function invitation() {

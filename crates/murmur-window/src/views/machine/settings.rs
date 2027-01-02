@@ -37,6 +37,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             });
         });
     });
+    fleet::too_old_part(app, ui, machine);
     if let Some(status) = app.model.status.as_ref().filter(|_| machine.is_this)
         && !status.rooms.is_empty()
     {

@@ -12,6 +12,7 @@ mod concepts;
 mod contexts;
 mod create;
 mod defaults;
+mod dismiss;
 mod doctor;
 mod drive;
 mod files;
@@ -44,6 +45,7 @@ mod policy;
 mod questions;
 mod reach;
 mod requests;
+mod rewrite;
 mod room;
 mod rooms;
 mod router;
@@ -51,6 +53,7 @@ mod send;
 mod service;
 pub(crate) mod settings;
 mod setup;
+mod setup_log;
 mod sounds;
 mod ssh;
 mod starting;
@@ -88,7 +91,8 @@ pub use guide::lead as lead_on;
 pub use machines::update as update_machines;
 pub use status::begin;
 pub use versions::answer as answer_update;
-pub use welcome::{Extras, join_command, last_page};
+use welcome::join_command;
+pub use welcome::{Extras, Program};
 
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
                           or join one.";
@@ -132,6 +136,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Agents { command } => apart(move || agents::run(env, command)).await,
         Command::Lead(args) => apart(move || leading::run(env, args)).await,
         Command::Send(args) => apart(move || send::run(env, args)).await,
+        Command::Messages { command } => apart(move || rewrite::run(env, command)).await,
         Command::Tell(args) => apart(move || router::tell(env, args)).await,
         Command::Router(args) => {
             there::set(env, args.on.on.clone()).await?;

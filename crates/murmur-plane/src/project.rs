@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use crate::{
-    Changes, Comment, Created, Cycle, External, Id, Label, Member, Module, NewWorkItem, PlaneError,
-    Project, Relation, RelationKind, Role, State, Watch, WorkItem, WorkItemChange, Written,
-    changes, http::Http, v1,
+    Changes, Comment, Created, Cycle, EstimatePoint, External, Id, Label, Member, Module,
+    NewModule, NewWorkItem, PlaneError, Project, Relation, RelationKind, Role, State, Watch,
+    WorkItem, WorkItemChange, Written, changes, http::Http, v1,
 };
 
 /// What the key can do in one project.
@@ -49,6 +49,11 @@ impl InProject {
     /// The modules that are not archived.
     pub fn modules(&self) -> Result<Vec<Module>, PlaneError> {
         v1::lists::modules(self)
+    }
+
+    /// The scale for the size of work items, see [`Project::estimate`].
+    pub fn estimate_points(&self, estimate: Id) -> Result<Vec<EstimatePoint>, PlaneError> {
+        v1::lists::points(self, estimate)
     }
 
     /// The cycles that are not archived.
@@ -148,6 +153,16 @@ impl InProject {
     /// [`PlaneError::Conflict`]. A relation can only be removed in Plane itself.
     pub fn relate(&self, item: Id, kind: RelationKind, others: &[Id]) -> Result<(), PlaneError> {
         v1::links::relate(self, item, kind, others)
+    }
+
+    /// Creates a module, or returns the one that has this external ID or name.
+    pub fn create_module(&self, new: &NewModule) -> Result<Created<Module>, PlaneError> {
+        v1::modules::create(self, new)
+    }
+
+    /// Says where a module is, such as [`Module::COMPLETED`].
+    pub fn set_module_status(&self, module: Id, status: &str) -> Result<Module, PlaneError> {
+        v1::modules::set_status(self, module, status)
     }
 
     /// Puts work items into a module. They stay in their other modules.

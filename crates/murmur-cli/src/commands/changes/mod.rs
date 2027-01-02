@@ -7,8 +7,8 @@ mod facts;
 
 use murmur_client::ClientError;
 use murmur_proto::{
-    ChangeAsk, ChangeInfo, Failure, NamedChange, Outcome as Effect, Refused, Reply, Request,
-    Sender, Status,
+    Author, ChangeAsk, ChangeInfo, Failure, NamedChange, Outcome as Effect, Refused, Reply,
+    Request, Sender, Status,
 };
 
 pub use card::{card, title};
@@ -116,13 +116,13 @@ pub async fn make(
             env.note(AGAIN);
             show(env, status, &change, &now);
             if !env.agree("Change this?", false, "a terminal")? {
-                say(env, daemon, &waits, false).await?;
+                say(env, daemon, &waits).await?;
                 return Err(CliError::Declined);
             }
             effect = now;
             waits.outcome = Some(effect.clone());
         }
-        match say(env, daemon, &waits, true).await {
+        match say(env, daemon, &waits).await {
             Err(error) if code(&error) == OUTDATED => waits = again(daemon, &waits, error).await?,
             reply => return reply,
         }
@@ -152,22 +152,21 @@ async fn again(
     all.find(|one| one.id == waits.id).ok_or(error)
 }
 
-/// The Human's answer, for the outcome that they saw.
-async fn say(
-    env: &mut Env,
-    daemon: &mut Daemon,
-    info: &ChangeInfo,
-    allow: bool,
-) -> Result<Reply, CliError> {
-    daemon.perform(env, &answer(info, allow)).await
+/// The Human's yes, for the outcome that they saw.
+async fn say(env: &mut Env, daemon: &mut Daemon, info: &ChangeInfo) -> Result<Reply, CliError> {
+    daemon
+        .perform(env, &answer(info, true, String::new()))
+        .await
 }
 
-pub fn answer(info: &ChangeInfo, allow: bool) -> Request {
+/// `note` is for the agent that asked, with a no.
+pub fn answer(info: &ChangeInfo, allow: bool, note: String) -> Request {
     let seen = info.outcome.as_ref().filter(|_| allow);
     Request::Change(ChangeAsk::Answer {
         id: info.id,
         allow,
         seen: seen.map_or(String::new(), |outcome| outcome.seen.clone()),
+        note,
     })
 }
 
@@ -196,7 +195,7 @@ pub async fn accept(
             "Change this?"
         };
         env.confirm_with(question, false)?;
-        match say(env, daemon, &info, true).await {
+        match say(env, daemon, &info).await {
             Err(error) if code(&error) == OUTDATED => {
                 info = again(daemon, &info, error).await?;
                 env.note(AGAIN);
@@ -216,8 +215,31 @@ pub async fn accept(
     }
 }
 
-pub async fn deny(env: &mut Env, daemon: &mut Daemon, info: &ChangeInfo) -> Outcome {
+/// Whether an agent gets what the Human says about a no.
+pub fn is_heard(info: &ChangeInfo) -> bool {
+    let is_typed = matches!(info.change, Some(murmur_proto::Change::Typed { .. }));
+    matches!(info.by, Author::Agent(_)) && !is_typed
+}
+
+pub async fn deny(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    info: &ChangeInfo,
+    why: Option<String>,
+) -> Outcome {
     by_hand(env)?;
-    let reply = say(env, daemon, info, false).await?;
-    finish(env, &reply, "Refused. Nothing changed.")
+    let note = why.unwrap_or_default();
+    let has_note = !note.trim().is_empty();
+    if has_note && !is_heard(info) {
+        return Err(CliError::Usage {
+            message: "no agent asked for this, so nobody gets your reason".into(),
+            fix: format!("run `murmur requests deny {}`", short(info.id)),
+        });
+    }
+    let reply = daemon.perform(env, &answer(info, false, note)).await?;
+    let said = match has_note {
+        true => "Refused. Nothing changed. The agent gets your reason.",
+        false => "Refused. Nothing changed.",
+    };
+    finish(env, &reply, said)
 }

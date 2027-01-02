@@ -9,7 +9,7 @@
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
 //! after messages about tasks, `proposals` for what agents propose, `pace` after when agents write
 //! and when they test, `spent` knows where the time of a task went, `free` is for projects without
-//! checks, `gates` for the checks of one task, `proof` for what a
+//! checks, `gates` for the checks of one task, `in_plane` for what the Human changes there, `proof` for what a
 //! reviewer has to say, `plan` and `planning` for goals and the order of tasks, `refusals` knows what Plane did not take, and `review` says what
 //! follows as time goes by.
 
@@ -20,6 +20,7 @@ mod copy;
 mod flow;
 mod free;
 mod gates;
+mod in_plane;
 mod may;
 mod moved;
 mod notes;
@@ -47,6 +48,7 @@ use murmur_proto::{
 
 pub use self::{
     flow::{FlowRoom, LEAD_AWAY, flow, set_usual},
+    in_plane::OrderInPlane,
     pace::{next_phase, pace_now},
     plan::Parts,
     proposals::Judging,
@@ -222,8 +224,10 @@ impl Board {
     /// of which only a part is left would look as if it was open.
     pub(crate) fn kept(&self, now: u64, is_old: impl Fn(EntryId) -> bool) -> Kept {
         let mut kept = Kept::default();
+        let listed = self.listed();
         for (task, acts) in self.groups() {
-            let is_open = self.view(&task, &acts).is_some_and(|view| view.is_needed());
+            let view = self.view(&task, &acts, &listed);
+            let is_open = view.is_some_and(|view| view.is_needed());
             let ids: Vec<_> = acts.iter().map(|(at, ..)| id_at(*at)).collect();
             let reports = ids.iter().filter_map(|id| self.carried.get(id));
             let reports = reports.flat_map(|said| said.keys().map(|at| id_at(*at)));

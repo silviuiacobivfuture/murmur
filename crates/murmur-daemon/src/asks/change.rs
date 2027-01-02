@@ -21,12 +21,20 @@ pub(super) async fn handle(
             let change = ssh::complete(hub, changes::typed(house, change)?).await?;
             changes::preview(hub, change)
         }
-        ChangeAsk::Answer { id, allow, seen } => {
+        ChangeAsk::Answer {
+            id,
+            allow,
+            seen,
+            note,
+        } => {
             if allow {
                 // The machine that is to run it waits for the yes that follows.
                 ssh::announce(hub, by, id, &seen).await?;
             }
-            changes::answer(house, hub, by, (id, allow), &seen).await
+            match allow {
+                true => changes::answer(house, hub, by, id, &seen).await,
+                false => changes::refuse(hub, id, &note),
+            }
         }
     }
 }

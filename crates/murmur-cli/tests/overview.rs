@@ -142,6 +142,7 @@ async fn the_overview_says_who_is_gone_and_does_not_flood() {
     let mut status = busy();
     status.approvals = (20..40).map(|n| message(n, "again")).collect();
     status.roles.leading = Leading::Away {
+        removed: false,
         agent: "builder@desk".parse().unwrap(),
         since: NOW - 300_000,
         restartable: true,

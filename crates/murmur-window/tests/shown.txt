@@ -50,7 +50,7 @@ room | On any network
 room | Show the machines and phones
 room | Show the tasks and projects
 room | Show the networks
-room | New leads
+room | Notes for the next lead
 room | People
 room | Machines and phones
 room | What it is for
@@ -85,7 +85,7 @@ settings | It proves that it is you who decides, and not an agent.
 settings | Always show me who gets a message first
 settings | If none runs, murmur sends at once when it is sure, and asks when it is not.
 settings | Let a router find who gets my messages
-settings | The model counts from the next start of the router.
+settings | The router of this machine uses the model from its next step.
 rooms | New room
 rooms | Join a room
 rooms | Not ready
@@ -170,7 +170,7 @@ talk | Open answers of the server.log
 talk | Save answers of the server.log
 talk | Works: Bash: cargo test routes
 stopped | Stopped: limit reached
-stopped | write to it to go on
+stopped | Claude has used up what your plan allows for now.
 home | A new password was chosen on laptop
 home | Somebody tries passwords on laptop
 home | tablet has another password

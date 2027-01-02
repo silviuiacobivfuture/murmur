@@ -10,7 +10,7 @@ use murmur_proto::{
 };
 use tokio::time::timeout;
 
-use crate::common::{Machine, claude::turn, pair};
+use crate::common::{Machine, asking::turn, pair};
 
 pub const PIN: &str = "2468";
 

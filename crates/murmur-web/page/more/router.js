@@ -90,14 +90,33 @@ function routerMessages(items) {
   if (!items.length) return empty('TREE_STRUCTURE', 'Nobody wrote to the router yet', 'Write below what should be done. You need not know which agent does it.');
   const sent = new Map();
   for (const { event } of items) if (event.routed && event.routed.handed) sent.set(idOf(event.routed.handed.message), event.routed.handed);
+  noteRouterRead(items);
   return h('div', { key: 'messages router', id: 'messages', class: 'scroll edge messages', 'data-with': 'router', tabindex: 0, 'aria-label': 'Messages with the router' },
     items.map((item) => routerLine(item, sent)));
 }
+
+// An answer is read once it is on screen here. Until then it is in the Inbox.
+function noteRouterRead(items) {
+  if (document.hidden || !isOnline()) return;
+  const shown = new Set(items.map(({ id }) => idOf(id)));
+  const seen = newAnswers().filter((entry) => !entry.room && shown.has(keyOf(entry)) && !inbox.tried.has(keyOf(entry)));
+  // Not while the page is drawn.
+  if (seen.length) setTimeout(() => markRead(seen.filter((entry) => !inbox.tried.has(keyOf(entry))), false));
+}
+
+// What took the quick way. Its room has it, so it cannot go elsewhere from here.
+const quickLine = (key, time, one) => h('article', { key, class: 'spoken whose of-me mine', tabindex: -1, 'aria-label': 'You' },
+  h('div', { class: 'bubble who-said' }, h('div', { class: 'said-text' }, chat.made ? chat.made.paintText(one.text) : one.text),
+    one.files > 0 && faint(plural(one.files, 'file', 'files'))),
+  h('div', { class: 'line', role: 'note' }, icon('ARROWS_LEFT_RIGHT', 16, 'accent'), h('span', { class: 'small medium grow' }, `Sent to ${at(one.to)} in ${one.room_name} without the router`),
+    button('Open', () => openHanded(one), { small: true, name: `Open the chat with ${at(one.to)}` })),
+  h('div', { class: 'states foot' }, time));
 
 function routerLine(item, sent) {
   const { event } = item;
   const key = idOf(item.id);
   const time = h('time', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, when(item.timestamp.millis));
+  if (event.routed && event.routed.quick) return quickLine(key, time, event.routed.quick);
   if (event.routed) {
     const one = event.routed.handed;
     // A later one counts.

@@ -13,7 +13,7 @@ use crate::{
     control, icons,
     kit::{self, Button},
     logs::{Tab, words},
-    overlays::{Overlay, failure_lines, login, pin::PinPrompt},
+    overlays::{Overlay, failure_lines, pin::PinPrompt},
     shell, text,
     theme::{self, Tone},
 };
@@ -87,15 +87,10 @@ fn looked(
 
 fn failed_look(app: &mut App, ui: &mut Ui, failure: &Failure) {
     failure_lines(ui, failure);
+    // That error has its own button.
     let needs_login = failure.code == control::NEEDS_LOGIN[0];
-    let word = if needs_login { "Log in" } else { "Try again" };
-    if ui
-        .add(Button::new(word).primary().blocked(app.model.blocked()))
-        .clicked()
-    {
-        if needs_login {
-            login::hold(&mut app.overlay, None, &failure.code);
-        }
+    let again = Button::new("Try again").blocked(app.model.blocked());
+    if !needs_login && ui.add(again.primary()).clicked() {
         app.logs.look_again();
     }
 }

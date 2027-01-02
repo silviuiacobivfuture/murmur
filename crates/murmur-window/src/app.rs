@@ -42,6 +42,7 @@ use crate::{
     texts::Texts,
     theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
+    ways,
     work::Work,
 };
 
@@ -69,6 +70,7 @@ pub struct App {
     pub(crate) recent: Vec<Spot>,
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
+    pub(crate) asked_on: ways::Asked,
     pub(crate) managing: Managing,
     /// The width that a view has.
     pub(crate) width: f32,
@@ -106,6 +108,7 @@ pub struct App {
     pub(crate) in_i3: bool,
     pub(crate) pointer: Pointer,
     pub(crate) backup: crate::backup::Backup,
+    pub(crate) nets: crate::net_list::Nets,
 }
 
 impl App {
@@ -157,6 +160,7 @@ impl App {
             recent: place.recent(),
             inbox: Inbox::default(),
             home: Home::default(),
+            asked_on: ways::Asked::default(),
             managing: Managing::default(),
             width: 0.0,
             place,
@@ -187,6 +191,7 @@ impl App {
             in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
             backup: crate::backup::Backup::default(),
+            nets: crate::net_list::Nets::default(),
         }
         .start_herdr(ctx))
     }

@@ -46,13 +46,30 @@ pub fn list(state: &State) -> Reply {
         }
         if let Leading::Away { agent, since, .. } = &status.roles.leading {
             let (agent, since) = (agent.clone(), *since);
-            blocking.push(entry(since, Waiting::Leaderless { agent, since }));
+            blocking.push(entry(
+                since,
+                Waiting::Leaderless {
+                    agent,
+                    since,
+                    removed: false,
+                },
+            ));
         }
         let is_new =
             |item: &&Item| matches!(item.event, Event::Answer(_)) && !one.read.contains(&item.id);
         for item in one.history.iter().filter(is_new) {
             answers.push(entry(time(item), Waiting::Answer { item: item.clone() }));
         }
+    }
+    let is_new =
+        |item: &&Item| matches!(item.event, Event::Answer(_)) && !state.read.contains(&item.id);
+    for item in state.routing.chat.iter().filter(is_new) {
+        let entry = InboxItem {
+            room: String::new(),
+            room_name: label("router"),
+            what: Waiting::Answer { item: item.clone() },
+        };
+        answers.push((item.timestamp.millis, entry));
     }
     blocking.sort_by_key(|(since, _)| *since);
     answers.sort_by_key(|(since, _)| *since);

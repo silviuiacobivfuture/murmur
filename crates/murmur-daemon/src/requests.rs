@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_core::Label;
-use murmur_engine::{Draft, Engine};
+use murmur_engine::Engine;
 use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, limits, log, login, messages, nets, own, preview, route, router, search,
+    human, invite, join, limits, log, login, messages, nets, own, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -39,6 +39,8 @@ pub(crate) enum After {
     Reopen,
     /// Try this net, and then open everything again.
     Try(Label),
+    /// Switch to the net of a room that moves.
+    Follow,
 }
 
 pub(crate) async fn handle(
@@ -63,10 +65,8 @@ pub(crate) async fn handle(
         }
         Request::Nets => Reply::Nets(nets::nets(hub).await?),
         Request::ChangeNets { change, password } => {
-            if nets::change(hub, change, password).await? {
-                return Ok((Reply::Done, After::Reopen));
-            }
-            Reply::Done
+            let after = nets::change(house, hub, change, password).await?;
+            return Ok((Reply::Done, after));
         }
         Request::FindRooms => find::find(hub, net).await?,
         Request::Join {
@@ -126,8 +126,8 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.rename_machine(&machine, name, now()))?;
             Reply::Done
         }
-        Request::DismissAgent { agent } => {
-            hub.update(|engine| engine.dismiss_agent(&agent, now()))?;
+        Request::DismissAgent { agent, next } => {
+            start::dismiss(hub, &agent, next, &by)?;
             Reply::Done
         }
         Request::Leave => {
@@ -207,30 +207,7 @@ pub(crate) async fn handle(
             fleet::launched(hub, claude_session, launcher);
             Reply::Done
         }
-        Request::Send {
-            from,
-            to,
-            text,
-            files,
-            reply_to,
-            why,
-            next,
-            together,
-        } => {
-            let attachments = files::import(&*hub.blobs()?, &files)?;
-            let draft = Draft {
-                text,
-                attachments,
-                reply_to,
-                why: router::why_of(&from, why),
-                next,
-                together,
-                ..Draft::default()
-            };
-            let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
-            hub.tell(Activity::HistoryChanged);
-            Reply::Sent { messages }
-        }
+        request @ Request::Send { .. } => messages::send(house, hub, request)?,
         Request::Handover {
             claude_session,
             key,
@@ -280,7 +257,7 @@ pub(crate) async fn handle(
         Request::AddFiles { files } => Reply::Added {
             files: clipboard::add_files(house, room, files).await?,
         },
-        Request::Paste { resume } => Reply::Pasted(clipboard::paste(house, resume).await?),
+        Request::Paste { resume } => clipboard::paste(house, resume).await?,
         Request::ContinuePaste => {
             clipboard::ask_to_continue(house)?;
             Reply::Done

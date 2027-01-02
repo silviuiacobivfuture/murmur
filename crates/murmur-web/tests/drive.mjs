@@ -23,7 +23,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = {};
+const answers = { status: () => [200, { now: Date.now(), phone: 'phone', unlocked: run('state.unlocked'), here: false, problems: [], status: run('state.status') }] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -73,7 +73,7 @@ const now = Date.now();
 context.given = {
   room: 'home', version: '0.9.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: null, pin_set: true,
   machines: [
-    { id: [1], name: 'desk', online: true, is_this: true, agents: [agent('api')],
+    { id: [1], name: 'desk', online: true, is_this: true, is_foreign: false, agents: [agent('api')],
       facts: { starts: { now: [], asked_for: [] }, tunes: { api: { tune: { model: 'sonnet' }, mark: 1 } },
         subagents: { api: [{ id: 'a1', kind: 'Explore', task: 'Look', doing: '', since: now }] }, ended_subagents: {} } },
     { id: [2], name: 'laptop', online: true, is_this: false, is_foreign: true, human: 'bob', agents: [agent('web')], facts: { subagents: {} } },
@@ -88,7 +88,6 @@ let now_ = {
   runs: [{ id: 'r0', command: 'context', at: now - 5000, state: { done: { text: '81k of 200k', at: now } } }],
 };
 let next = () => [200, { reply: 'drive', drive: 'began', id: 'r1' }];
-answers.status = () => [204];
 answers['asks/drive'] = (body) => (body.ask === 'look' ? [200, { reply: 'drive', drive: 'state', ...now_ }] : next(body));
 run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = false');
 vm.runInContext(`(() => { ${text(listed('src/chat.rs'))} })()`, context);
@@ -126,6 +125,16 @@ await settled();
 const [[, ran]] = sent();
 assert.deepEqual(ran, { ask: 'run', agent: { agent: 'api', machine: 'desk' }, command: 'release', words: '1.2', conversation: 'ab12' });
 assert.equal(written(), '');
+
+// The chat shows what came of it, so only the layout herdr says that it runs.
+assert.ok(!run('notices.done && notices.done.text || ""').includes('/release'));
+run('layout.isOpen = true');
+type('/release 1.3');
+key('Enter');
+await settled();
+run('layout.isOpen = false');
+assert.match(run('notices.done.text'), /\/release runs\. The chat shows what comes of it/);
+sent();
 
 // One that does not run stays in the field, and nothing is sent.
 type('/log');

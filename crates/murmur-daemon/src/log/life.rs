@@ -55,6 +55,8 @@ impl Journal {
             });
             self.write(record(LogLevel::Warning, LogPart::Murmur, text.into()));
         }
+        // Before the start, since it happened before.
+        self.take_setup();
         let text = format!("murmur {version} started");
         let started = record(LogLevel::Info, LogPart::Murmur, text);
         self.write(started.about(STARTED));

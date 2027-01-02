@@ -7,8 +7,8 @@ mod machines;
 mod people;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, LimitAsk, PageAsk, Passage,
-    PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, LimitAsk, NextLead, PageAsk,
+    Passage, PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -151,6 +151,11 @@ impl Request {
             // They can hold secrets, or say much about the Human.
             Self::Work(_) | Self::Block(_) | Self::Machine(_) => LOGIN.refused(),
 
+            // Who leads is chosen with it, as by `SetLead`.
+            Self::DismissAgent {
+                next: Some(NextLead::Agent(_)),
+                ..
+            } => HUMAN.refused(),
             Self::DismissAgent { .. }
             | Self::Update { .. }
             | Self::RenameMachine { .. }
@@ -367,6 +372,8 @@ impl StartAsk {
             | Self::Show { .. }
             | Self::Stop { .. }
             | Self::Answer { .. } => LOGIN.refused(),
+            // An agent must not put away what only the Human has to read.
+            Self::Keep => LOGIN,
             // It starts nothing.
             Self::Wish { .. } => OPEN.refused(),
             // By programs that murmur started, which know no PIN. All they can get is

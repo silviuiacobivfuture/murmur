@@ -101,6 +101,12 @@ pub fn keys(ui: &mut Ui, keys: &str) {
     });
 }
 
+/// How wide `keys` draws them.
+pub fn keys_width(ui: &Ui, keys: &str) -> f32 {
+    let each = keys.split(' ').map(|key| key_size(ui, key).x + 4.0);
+    each.sum::<f32>() - 4.0
+}
+
 fn cap(ui: &mut Ui, key: &str) {
     let p = Palette::of(ui);
     let size = key_size(ui, key);

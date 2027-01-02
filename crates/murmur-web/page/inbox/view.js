@@ -53,7 +53,7 @@ function waitsView(entry, first, isTop) {
 
 // What a group has besides its cards: what can wait, and what leads to another place.
 function besideCards(id) {
-  if (id === 'change') return [state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
+  if (id === 'change') return [rolesNow().tells_starts && latePart(machinesScript, 'toldPart'), state.status.offers_permits && latePart(machinesScript, 'offerPart'), linesPart('wishes', wishLines())];
   return id === 'murmur' ? [rolesNow().leading.state === 'starting' && leadCard(rolesNow()), updatesPart(), needsLook()] : [];
 }
 
@@ -77,7 +77,7 @@ function waitingPart(open) {
       h('div', { class: 'line top part group-head' }, icon(glyph, 20, tone), h('div', { class: 'lines grow' },
         h('div', { class: 'line' }, heading(title), count > 0 && h('span', { class: 'count' }, count)), cards.length > 0 && h('p', { class: 'small soft' }, about))),
       cards.length > 0 && h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, cards.map((entry) => waitsView(entry, first && first.what.item, entry === shown[0]))),
-      id === 'between' && cards.length > 0 && !isPhone() && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto on its page. Messages from your other agents then reach it at once, and can start work before you have read them."),
+      id === 'between' && cards.length > 0 && talkFreely(cards),
       beside);
   });
   return [
@@ -91,6 +91,15 @@ function waitingPart(open) {
     }),
     sharedPart('inboxPart'),
   ];
+}
+
+// The way out of too many questions about messages. It opens the sheet that says what
+// changes, and asks for the PIN as everywhere.
+function talkFreely(cards) {
+  const isHere = cards.some(({ room }) => room === here.id) && !guest() && roomNow().approval !== 'auto';
+  if (!isHere) return !isPhone() && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto on its page. Messages from your other agents then reach it at once, and can start work before you have read them.");
+  return h('div', { key: 'freely', class: 'line wraps' }, h('div', { class: 'grow' }, note('If murmur asks you too often about messages, let your agents talk to each other. Their messages then arrive at once, and can start work before you have read them.')),
+    button('Let your agents talk to each other', () => propose({ change: 'approval', of: 'room', policy: 'auto' }), { blocked: blocked() }));
 }
 
 function nothingWaits() {
@@ -113,7 +122,11 @@ function needsLook() {
     block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)), lines.map(lookLine)));
 }
 
-const lookLine = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+function lookLine([glyph, title, about, open, does, beside]) {
+  const line_ = lookRow([glyph, title, about, open, does]);
+  return beside ? h('div', { key: title, class: 'line wraps look-line' }, h('div', { class: 'grow' }, line_), beside) : line_;
+}
+const lookRow = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
   h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about)), does && faint(does));
 const linesPart = (key, lines) => lines.length > 0 && block({ key, class: 'rows' }, lines.map(lookLine));
 
@@ -129,7 +142,7 @@ function passwordProblems() {
 }
 // Agents that do not work any more, and why.
 const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))
-  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who)]);
+  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who), null, latePart(ways, 'goOnPart', who)]);
 
 // Devices that signed in on the page, until the Human says something about them.
 const deviceLines = () => newDevices().map((one) => ['DEVICE_MOBILE', deviceTitle(one), `${when(one.at)}, from ${oneLine(one.from, 60)}. If that was not you, end it.`, () => openDevice(one)]);
@@ -148,7 +161,17 @@ const awayLines = () => machines().filter(({ online }) => !online).map(({ name, 
 function oldLines() {
   const { later, target, machines: all } = versionsNow() || {};
   return later ? all.filter(({ is_newest: isNewest, online }) => !isNewest && online).map(({ machine, version }) =>
-    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openMachine(machine)]) : [];
+    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}${(machines().find(({ name }) => name === machine) || { facts: 1 }).facts ? '' : '. Run `murmur update` there once'}`, () => openMachine(machine)]) : [];
+}
+
+const MAX_HOME_TASKS = 5;
+// On Home, below what waits for the Human, which has cards of its own.
+function tasksPart() {
+  // Those that do not go on are above, see `needsLook`.
+  const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
+  if (!all.length) return null;
+  return section('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { 'aria-label': `All ${all.length} tasks` }),
+    block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
 }
 
 function answersPart(all) {
@@ -166,14 +189,16 @@ function answerRow(entry) {
   const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
   const { team: group, text } = item.event.answer;
-  const title = `${nameIn(who, room)} answered you`;
+  const isRouter = !room;
+  const title = `${isRouter ? 'The router' : nameIn(who, room)} answered you`;
   return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
-    goTo({ room, view: group ? 'Messages' : 'Work', who: group ? `@${group}` : who });
+    if (isRouter) openView('Router');
+    else goTo({ room, view: group ? 'Messages' : 'Work', who: group ? `@${group}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
-    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseRoom(room, name)));
+    h('span', { class: 'line' }, isRouter ? h('span', { class: 'grow medium' }, title) : agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
+    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), !isRouter && whoseRoom(room, name)));
 }
 
 // Where the Human was last. On a phone one line has to do while something waits.

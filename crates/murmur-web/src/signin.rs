@@ -71,6 +71,8 @@ pub(crate) async fn sign_in(
 pub(crate) enum Wish {
     /// `None`: murmur picks the machine.
     Move {
+        // Left out is a mistake, and not `None`.
+        #[serde(deserialize_with = "Option::deserialize")]
         to: Option<Label>,
     },
     Never {

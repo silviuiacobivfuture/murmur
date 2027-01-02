@@ -1,5 +1,7 @@
 //! Looks after the agents here and hands them their messages.
 
+use std::collections::BTreeMap;
+
 use murmur_core::{Address, MachineId, Policy, Resolved};
 use murmur_proto::{
     AgentInfo, AgentRef, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message,
@@ -144,13 +146,16 @@ impl Engine {
             .unwrap_or_default()
     }
 
-    /// Messages that have not reached `machine` yet.
-    pub fn queued_for(&self, machine: MachineId) -> u32 {
-        let waiting = self
-            .messages
-            .all_open()
-            .filter(|(_, message, state)| message.machine == machine && *state == Delivery::Queued);
-        u32::try_from(waiting.count()).unwrap_or(u32::MAX)
+    /// How many messages have not reached each machine yet. One without any is left out.
+    pub fn queued(&self) -> BTreeMap<MachineId, u32> {
+        let mut queued = BTreeMap::new();
+        for (_, message, state) in self.messages.all_open() {
+            if state == Delivery::Queued {
+                let count: &mut u32 = queued.entry(message.machine).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+        queued
     }
 
     pub fn set_remote_agents(&mut self, machine: MachineId, mut agents: Vec<AgentInfo>) {

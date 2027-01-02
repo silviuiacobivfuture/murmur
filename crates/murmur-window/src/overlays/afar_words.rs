@@ -1,6 +1,9 @@
 //! The words of each sheet that sets a machine, and the names of its fields.
 
-use super::afar::{AfarEdit, What};
+use super::{
+    afar::{AfarEdit, What},
+    afar_keys,
+};
 use crate::manage::Kept;
 
 impl AfarEdit {
@@ -42,6 +45,19 @@ impl AfarEdit {
             What::Terminal => (
                 format!("Program for new agents on {name}"),
                 "New agents start in a window of this program. Empty: murmur finds one.".into(),
+            ),
+            What::Keys(_) => (
+                format!("Hotkeys on {name}"),
+                "Write keys such as Super+Shift+C or F9. If the desktop uses them already, murmur \
+                 says so and changes nothing. An empty field keeps its key. If all are empty, \
+                 murmur chooses."
+                    .into(),
+            ),
+            What::Port(_) => (
+                format!("Port of the SSH server on {name}"),
+                "murmur looks for the SSH server at this port. It changes nothing in the server \
+                 itself."
+                    .into(),
             ),
             What::Net(net) => (
                 format!("Move {name} to {net}?"),
@@ -87,6 +103,8 @@ impl AfarEdit {
                 plain("Largest file that comes by itself, in MB"),
             ],
             What::Terminal => vec![plain("Program, such as kitty")],
+            What::Port(_) => vec![plain("Port")],
+            What::Keys(_) => afar_keys::NAMES.map(|(_, name)| plain(name)).into(),
             What::Net(_) if self.is_this => vec![secret("Murmur password")],
             What::Net(_) => Vec::new(),
         }

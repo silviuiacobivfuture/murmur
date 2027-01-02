@@ -25,7 +25,9 @@ use crate::{
         accept::Accept,
         afar::{AfarEdit, What},
         ask_first::AskFirst,
-        failure_lines, permit, pin,
+        failure_lines,
+        folders::Folders,
+        permit, pin,
     },
     text,
     theme::Tone,
@@ -174,6 +176,16 @@ fn open_for(app: &mut App, ui: &mut Ui, machine: &MachineInfo, settings: &Machin
                 _ => permit::open(app, &machine.name, part),
             }
         }
+    }
+    let show = Button::new("Show").named("Show: Folders for new agents");
+    let about = "See and remove those that you allowed.";
+    if settings.starts == Allowed::Yes
+        && row(ui, "Folders for new agents", about, |ui| {
+            ui.add(show.blocked(blocked)).clicked()
+        })
+    {
+        let sheet = Box::new(Folders::new(machine.name.clone()));
+        pin::before(app, Overlay::Folders(sheet));
     }
     ui.add_space(8.0);
 }

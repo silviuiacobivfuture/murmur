@@ -18,6 +18,7 @@ use murmur_cli::{Env, Look, Tone, exit};
 use murmur_desktop::{
     DesktopError,
     hotkeys::{Action, Desktop, Hotkeys, Place, cosmic, gnome},
+    press,
 };
 use murmur_proto::Failure;
 
@@ -181,6 +182,9 @@ fn show() -> Outcome {
     }
     if let Some(about) = health.second_set() {
         text += &look.hint(&about);
+    }
+    if let Some(why) = press::problem().filter(|_| health.installed) {
+        text += &look.hint(&format!("{why} Paste as usual after the key for paste."));
     }
     if health.installed {
         text += &look.hint("If a key does nothing, run `murmur hotkeys test`.");

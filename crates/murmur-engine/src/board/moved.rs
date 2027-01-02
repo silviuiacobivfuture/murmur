@@ -69,7 +69,7 @@ impl Fold {
     /// All but the state.
     pub(super) fn meet_text(&mut self, plane: &Task) {
         self.plan.is_goal |= plane.info.place.goal;
-        self.paced.due = plane.info.place.time.due;
+        self.paced.meet(&plane.info.place);
         self.title.clone_from(&plane.info.title);
         self.text.clone_from(&plane.text);
         // A long text is cut here, but not for whoever asked Plane.

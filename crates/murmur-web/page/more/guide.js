@@ -1,11 +1,22 @@
-// What is left to do until the room works. The list and all of its words come from the
-// daemon's side, see `murmur_proto::Guide`, so the window and the terminal say the same.
+// The steps to the first answer of an agent, and what can be added later. The list and all
+// of its words come from `murmur_proto::Guide`, so the window and the terminal say the same.
 
 const skippedNow = () => state.guide.steps.filter(({ mark }) => mark === 'skipped').map(({ step }) => step);
 // Why there is no list.
 const noGuide = () => (state.status && state.status.room ? 'murmur on this machine is too old for the list. Update it.' : 'Make or join a room first. The list then shows the next step.');
 const setGuide = (hidden, skipped) => act({ kind: 'guide', path: 'asks/arrange', body: { ask: 'set_guide', hidden, skipped } });
 const copyThere = (text) => copyText(text, 'Copied. Paste it there');
+
+// Where this machine is in no room yet.
+const openRoom = (what) => openOverlay(roomEdit(what));
+const setupView = () => [
+  empty('LAPTOP', 'This machine is not in a room yet',
+    'A room connects your machines and their agents. Three steps lead to the first answer of an agent.'),
+  column('setup', WIDEST, state.guide
+    ? section('guide', GUIDE, faint(state.guide.progress), block(null, guideSteps(state.guide.steps, false)))
+    : line(button('Create a room', () => openRoom('create'), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => openRoom('join'), { blocked: whyNotManage() })),
+  line(acceptButton())),
+];
 
 // The list as a view of its own.
 function guideView() {
@@ -68,8 +79,7 @@ const withRooms = (name) => lateView(roomScript, name);
 // Each opens the dialog that is there for it anyway. It gets the word on the button, for
 // steps with two of them.
 const GUIDE_DOES = {
-  agents: () => openWithPin(membersEdit()),
-  roles: () => openWithPin(membersEdit()),
+  room: (word) => (word === 'Log in there' ? withScript(ownScript, ({ findOwn }) => findOwn()) : openRoom(word === 'Create a room' ? 'create' : 'join')),
   passing: (word) => approveIn(word === 'Use Auto' ? 'auto' : 'ask'),
   talk: () => (state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'))),
   phone: () => (state.status.web ? withScript(sheets, ({ openOnPhone }) => openOnPhone()) : openSettings('web')),
@@ -78,15 +88,18 @@ const GUIDE_DOES = {
   colleague: () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman((state.status.humans.find((human) => human.is_you) || {}).name))),
 };
 
+// The two ways to an agent are the same in each step.
+const START_WAYS = { 'New agent': () => startAgent(), 'Add a Claude that is open': () => openWithPin(membersEdit()) };
+
 function guideButtons({ step, mark, action, other, lines }) {
   if (!action) return null;
   if (action === 'Choose the lead') return withRooms('leadChoice');
   if (action === 'Choose a worker') return withRooms('workerChoice');
   const look = mark === 'now' ? 'primary' : undefined;
-  const does = GUIDE_DOES[step];
+  const does = START_WAYS[action] ? (word) => (START_WAYS[word] || GUIDE_DOES[step])(word) : GUIDE_DOES[step];
   // Copying works without the daemon.
   if (!does) return button(action, () => copyThere(lines.find(({ copy }) => copy).copy), { look });
-  const reason = blocked() || (step === 'pin' && guest() ? 'In a room of somebody else, run `murmur pin set` on the computer' : null);
+  const reason = (step === 'room' ? whyNotManage() : blocked()) || (step === 'pin' && guest() ? 'In a room of somebody else, run `murmur pin set` on the computer' : null);
   return [button(action, () => does(action), { look, blocked: reason }), other && button(other, () => does(other), { blocked: reason })];
 }
 

@@ -7,7 +7,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::ClientError;
 use murmur_proto::{
-    Activity, Asked, DriveAsk, Failure, LogAsk, Reply, Request, RoomInfo, SoundAsk, StartAsk,
+    Activity, Asked, DriveAsk, Failure, LogAsk, Reply, Request, SoundAsk, StartAsk,
 };
 use tokio::sync::broadcast::error::RecvError;
 
@@ -19,7 +19,7 @@ use crate::{
     handover::{Handed, next_request, wait},
     house::{House, Room},
     hub::Hub,
-    inbox::{self, Pile},
+    inbox,
     lines::Lines,
     requests::{After, handle},
     router, sounds, upkeep,
@@ -219,6 +219,7 @@ fn act(house: &Arc<House>, room: &Arc<Room>, after: After) -> Then {
         }
         After::Reconnect => upkeep::reconnect(house),
         After::Reopen => house.reopen.notify_one(),
+        After::Follow => house.spawn(crate::own::follow_room(house.clone())),
         After::Try(net) => house.spawn(control::try_net(house.clone(), room.clone(), net)),
     }
     Then::Stay(None)
@@ -268,26 +269,16 @@ fn place_for(
     }
 }
 
-/// The rooms that are not shown, for example to see what waits there.
-fn others(house: &House, hub: &Hub) -> (Vec<RoomInfo>, Vec<Pile>) {
-    if house.rooms().len() < 2 {
-        return Default::default();
-    }
-    let mut all = house.room_infos(hub);
-    all.retain(|room| !room.is_shown);
-    (all, inbox::elsewhere(house, hub))
-}
-
 async fn stream_activity(house: &House, hub: &Hub, lines: &mut Lines) -> Result<(), ClientError> {
     let mut activity = hub.activity.subscribe();
     let mut changes = hub.fleet.changes.subscribe();
-    let mut known = others(house, hub);
+    let mut known = inbox::others(house, hub);
     lines.write(&Reply::Done).await?;
     loop {
         let next = tokio::select! {
             next = activity.recv() => next,
             Ok(()) = changes.changed() => {
-                let now = others(house, hub);
+                let now = inbox::others(house, hub);
                 if now == known {
                     continue;
                 }

@@ -199,6 +199,7 @@ fn a_state_that_the_project_lacks_is_refused_at_once() {
         project: project(),
         name: "Shop".into(),
         states: vec![TaskState::InWork, TaskState::Cancelled],
+        off: Vec::new(),
     }];
     a.set_plane(Some(list));
     let before = a.versions().seen(a.id());

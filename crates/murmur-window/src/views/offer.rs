@@ -1,7 +1,7 @@
 //! Once, when it is time: may the other machines of the Human work on this one? The one yes
 //! is on the sheet, and "Not now" ends the question for good.
 
-use eframe::egui::{Label, RichText, Ui};
+use eframe::egui::{Align, Label, Layout, RichText, Ui};
 use murmur_core::Label as Name;
 use murmur_proto::{Area, ControlAsk, Request};
 
@@ -53,4 +53,19 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     ui.add_space(home::AFTER);
+}
+
+/// What has to be done before the values can be shown.
+pub(super) fn first(app: &App, ui: &mut Ui, name: &str, about: &str) -> bool {
+    let button = Button::new(name).icon(icons::LOCK_OPEN);
+    let mut is_clicked = false;
+    kit::controls(ui, |ui| {
+        kit::right(ui, |ui| {
+            is_clicked = ui.add(button.blocked(app.model.blocked())).clicked();
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                kit::note(ui, about);
+            });
+        });
+    });
+    is_clicked
 }

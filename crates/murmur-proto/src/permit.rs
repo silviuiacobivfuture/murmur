@@ -61,7 +61,7 @@ pub fn permit_terms(machine: &str, part: Area, folders: &StartFolders) -> Vec<St
         Area::Starts => {
             // The rest is for a yes to this alone.
             let mut terms = start_terms(machine, folders);
-            terms.truncate(3);
+            terms.truncate(4);
             terms
         }
         Area::Ssh => vec![

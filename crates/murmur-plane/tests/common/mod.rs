@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+mod modules;
 mod parts;
 pub mod plane;
 

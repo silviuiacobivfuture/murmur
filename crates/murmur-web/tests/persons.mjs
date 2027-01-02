@@ -65,7 +65,7 @@ const context = vm.createContext({
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
   navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', href: 'https://desk.example/', pathname: '/' },
-  history: { state: null, pushState() {}, replaceState() {}, back() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+  history: { state: null, pushState() {}, replaceState() {}, back() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280, innerHeight: 800,
 });
 context.window = context;
 context.setTimeout = (then, millis = 0) => millis < 1000 && setTimeout(then, millis);
@@ -112,7 +112,7 @@ assert.equal(run('talk.drafts.get(part.draftOfPerson("bo")).text'), 'At ten');
 personSays = () => [200, { reply: 'people', written: { id: id(9, 1) } }];
 press(page(), 'Send');
 await settled();
-assert.deepEqual(asked.at(-1), { to: 'bo', text: 'At ten', files: [] });
+assert.deepEqual(asked.at(-1), { to: 'bo', text: 'At ten', reply_to: null, files: [] });
 assert.equal(run('talk.drafts.has(part.draftOfPerson("bo"))'), false);
 
 // Each state has its words.

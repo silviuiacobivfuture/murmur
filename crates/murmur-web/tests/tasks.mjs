@@ -22,7 +22,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = {};
+const answers = { status: () => [200, { now: Date.now(), phone: 'phone', unlocked: run('state.unlocked'), here: false, problems: [], status: run('state.status') }] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -49,7 +49,7 @@ const context = vm.createContext({
 context.window = context;
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 const text = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
-vm.runInContext(text([...listed('src/assets.rs').slice(0, -1), ...listed('src/inbox.rs')]), context);
+vm.runInContext(text([...listed('src/assets.rs').slice(0, -1), ...listed('src/inbox.rs'), 'page/settings/parts.js']), context);
 const run = (code) => vm.runInContext(code, context);
 const drawn = (code) => run(`h('div', null, ${code})`);
 context.draw = () => {};
@@ -64,7 +64,8 @@ const press = (tree, name) => {
 const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) || assert.fail(`nothing is called ${id}`);
 const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
 const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
-const sent = () => asked.splice(0);
+// What the page asks about an error is not what the Human sends.
+const sent = () => asked.splice(0).filter(([name]) => name !== 'explain');
 
 const api = { agent: 'api', machine: 'desk' };
 const web = { agent: 'web', machine: 'laptop' };
@@ -185,7 +186,7 @@ await settled();
 assert.equal(run('state.overlay'), null);
 sent();
 // Somebody else wrote it, so nobody gets it before the Human allowed it.
-assert.deepEqual(buttons(await page('S-4')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
+assert.deepEqual(buttons(await page('S-4')).filter((name) => !name.includes('As the project')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
 assert.ok(!inside.actsOf(all[3]).includes('give'));
 // A yes is for the text on the page, also if the new one cannot be read.
 all[3].seen = 'old';
@@ -219,6 +220,29 @@ press(sheet(), 'Do it anyway');
 await settled();
 assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.project, body.sure]), [['Customers can pay by card', 'p1', false], ['Customers can pay by card', 'p1', true]]);
 assert.equal(run('state.overlay'), null);
+
+// Who does it: an agent gets it right after, and one message says both. What is refused
+// of the second half does not sound as if there was no task.
+const fill = () => { for (const [id, text] of [['task-title', 'People can read their bills'], ['task-why', 'Many ask'], ['task-done', 'A bill opens']]) write(sheet(), id, text); };
+for (const [fails, said] of [[false, /Created S-1 and gave it to api@desk/], [true, /S-1 is there, but nobody has it yet/]]) {
+  answers['asks/task'] = ({ act }) => (fails && act.act === 'give' ? [409, { code: 'task.not_allowed', message: 'not now', why: 'w', fix: 'f' }] : [200, { reply: 'task', ...full('S-1') }]);
+  run("openOverlay(extra.made.sheet('new', null)); state.overlay.next = 'api@desk'");
+  fill();
+  press(sheet(), 'Create the task');
+  await settled();
+  const [[, { act: made }], [, { act: given }]] = sent();
+  assert.deepEqual([made.act, made.later, given.act, given.task, given.to], ['new', false, 'give', 'S-1', { agent: 'api', machine: 'desk' }]);
+  assert.match(run('JSON.stringify([notices.done, notices.problems])'), said);
+}
+// In Later nobody begins it, and a goal has no agent of its own.
+run("openOverlay(extra.made.sheet('new', null)); state.overlay.next = 'later'");
+fill();
+press(sheet(), 'Create the task');
+await settled();
+assert.deepEqual(sent().map(([, { act }]) => [act.act, act.later]), [['new', true]]);
+run("openOverlay(extra.made.sheet('new', null)); state.overlay.plan.goal = true");
+assert.ok(!sheet().text.includes('Who does it?'));
+run('closeOverlay()');
 
 // Cards in the Inbox, two tasks of one room apart.
 const HERE = 'a'.repeat(32);
@@ -365,7 +389,9 @@ await settled();
 assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, own_account: true, account: 'a1' });
 press(guide(), 'Connect another account');
 assert.match(guide().text, /Connect another account.*An account only for murmur/);
-run('planeScript.made.leave()');
+press(guide(), 'Back');
+guide();
+await settled();
 press(guide(), 'New key: shop');
 write(guide(), 'plane-key', KEY);
 run('planeScript.made.leave()');
@@ -451,16 +477,18 @@ const working = [{ agent: worker, roles: ['worker'], project: 'SHOP', counts: tr
 show({ plane, tasks: [], settings: { ...known, finisher: 'reviewer', agents: working } });
 await settled();
 sent();
+// The list may ask for what it shows, so only the acts count here.
+const acts = () => sent().filter(([, body]) => body && body.act);
 // What agents propose is above the tasks, and the Human can answer for the lead.
 const proposal = { key: '1a2b3c4d', by: web, project: 'SHOP', title: 'Customers can pay by card', text: 'Why: many give up.', at: 5 };
 show({ proposals: [proposal, { ...proposal, key: '2b3c4d5e', about: 'S-1', title: 'Another text' }] });
 run("Object.assign(tasksHere(), { project: '', group: '' })");
 answers['asks/task'] = () => [200, { reply: 'done' }];
 let proposed = drawn('extra.made.list()');
-assert.match(proposed.text, /Proposed by agents \(2\).*pay by card.*web@laptop.*a new task.*waits for the lead.*another text for S-1/);
+assert.match(proposed.text, /Proposed by agents \(2\).*pay by card.*web.*laptop.*a new task.*waits for the lead.*another text for S-1/);
 press(proposed, 'Add it as a task');
 await settled();
-assert.deepEqual(sent().map(([path, body]) => [path, body.act]), [['asks/task', { act: 'judge', proposal: '1a2b3c4d', verdict: 'added', note: '' }]]);
+assert.deepEqual(acts().map(([path, body]) => [path, body.act]), [['asks/task', { act: 'judge', proposal: '1a2b3c4d', verdict: 'added', note: '' }]]);
 press(drawn('extra.made.list()'), 'Refuse');
 proposed = drawn('extra.made.list()');
 assert.ok(!find(proposed, 'Refuse it').onclick, 'a refusal needs a reason');
@@ -483,6 +511,10 @@ for (const [how, foreign, has] of [
     if (field || act === 'review') {
       run(`openOverlay(extra.made.sheet('${act}', one))`);
       if (field) write(sheet(), `task-${field}`, 'Ann wants it so.');
+      if (act === 'finish') {
+        assert.ok(!find(sheet(), 'Send to review').onclick, 'it also needs how it was checked');
+        write(sheet(), 'task-checked', 'I tried it with a test card.');
+      }
       if (['give', 'review'].includes(act)) sheet().all.find((node) => node.nodeName === 'button' && /@beta/.test(nameOf(node))).onclick();
       sheet();
       run('state.overlay.submit(true)');

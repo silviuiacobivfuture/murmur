@@ -1,4 +1,5 @@
-// One entry of an agent's work: text, thinking, a tool, or its result.
+// One entry of an agent's work: text, thinking, a tool, or its result. It is loaded once
+// somebody opens the work of one, as is all that `work-track.js` names.
 //
 // All texts are from a transcript, which anybody could have written. They are
 // only ever shown as text.
@@ -63,7 +64,6 @@ function fieldOf(entry, name) {
   return lines[place].slice(start.length).trim() || (lines[place + 1] || '').trim();
 }
 
-const entryKey = (entry) => `${entry.cursor} ${entry.block}`;
 const isPictureEntry = (entry) => !entry.text && entry.size > 0 && ['text', 'result'].includes(entry.kind);
 
 // Puts what belongs together into blocks: a text, a notice, a subagent, or steps

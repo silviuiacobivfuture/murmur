@@ -21,7 +21,15 @@ pub struct Extras {
     pub hotkey: Option<String>,
 }
 
-const MORE: &str = "`murmur setup` shows this list again. `murmur ui` opens the window. `murmur --help` \
+/// See `Env::program`.
+#[derive(Clone, Copy)]
+pub struct Program {
+    pub extras: fn() -> Extras,
+    /// Shows the hotkeys, and asks before it sets them up.
+    pub hotkeys: fn(&mut Env) -> Result<(), CliError>,
+}
+
+const MORE: &str = "`murmur setup` goes on with this list. `murmur ui` opens the window. `murmur --help` \
                     lists all commands. If something does not work, run `murmur fix`.";
 
 /// Says what was achieved and what to do next.
@@ -36,7 +44,7 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
     let machine = this_machine(&status).map_or("unnamed", Label::as_str);
     let done = format!("This machine is {machine} in room {room}.");
     if env.more_follows && env.has_plan() {
-        // Said already, and again on the last page.
+        // Said already.
         env.entered = Some(status);
         return Ok(exit::OK);
     }
@@ -69,6 +77,10 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
     let owner = status.and_then(foreign_owner);
     let mut text = look.heading("What you can do now");
     text += &look.choices(&[
+        (
+            "murmur agents start",
+            "start an agent: a Claude that works with your others",
+        ),
         (
             &join,
             "in Claude Code: lets that session work with your other agents",

@@ -174,6 +174,15 @@ fn machine(app: &mut App, ui: &mut Ui, state: &SoundState) {
 
 const VOLUMES: [(u8, &str); 4] = [(0, "None"), (30, "Low"), (60, "Medium"), (100, "High")];
 
+/// So that the Human hears which one they chose, whatever the settings say.
+pub fn play_here(app: &mut App, sound: Option<Sound>) {
+    let name = app.this_machine_name();
+    app.act(
+        Action::Sounds(Sounding::Test(name)),
+        Request::Sounds(SoundAsk::Test { sound }),
+    );
+}
+
 /// The volume of each and a sound to try, since these belong to one machine.
 fn machines(app: &mut App, ui: &mut Ui, state: &SoundState) {
     for one in &state.machines {

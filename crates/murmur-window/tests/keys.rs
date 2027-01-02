@@ -11,7 +11,7 @@ use murmur_proto::Request;
 use support::{
     State, cards, data,
     look::{SIZE, hides, last, listed, shows, wait_until_steady},
-    stage::Stage,
+    stage::{ADDS, Stage},
 };
 
 /// The name of what has the focus.
@@ -193,7 +193,7 @@ fn letters_can_be_turned_off() {
     std::fs::write(prefs, r#"{"letters":false}"#).unwrap();
     stage.reopen();
     steady(&mut stage);
-    for key in [Key::A, Key::D, Key::J, Key::Num4, Key::N] {
+    for key in [Key::A, Key::D, Key::J, Key::Num6, Key::N] {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
@@ -278,4 +278,16 @@ fn escape_closes_a_menu_and_chooses_nothing() {
     stage.act("More for desk", "Rename");
     let sets = |request: &Request| matches!(request, Request::SetPolicy { .. });
     assert!(!stage.seen().iter().any(sets));
+}
+
+#[test]
+fn two_hotkeys_for_one_thing_stay_inside_the_sheet() {
+    let mut stage = listed(data::busy());
+    stage.key(Key::F1);
+    let line = stage.window.get_by_label(ADDS).rect();
+    assert!(line.width() > 200.0 && line.right() < SIZE.0);
+    // Both rows of keys are within the line.
+    for key in stage.window.get_all_by_label("=") {
+        assert!(line.contains_rect(key.rect()), "{:?} {line:?}", key.rect());
+    }
 }

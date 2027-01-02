@@ -1,12 +1,14 @@
-//! What to say when there is no agent to write to: how one joins.
+//! What to show when there is no agent to write to: how one starts or joins.
 
 use eframe::egui::{FontId, Layout, Ui, Vec2};
-use murmur_core::Recipient;
-use murmur_proto::MachineInfo;
+use murmur_core::{Label, Recipient};
+use murmur_proto::{ADD_CLAUDE, MachineInfo, NEW_AGENT, StartLack};
 
+use super::serving;
 use crate::{
+    app::App,
     icons,
-    kit::{self, icon_button},
+    kit::{self, Button, icon_button},
     model::Model,
     people, theme,
 };
@@ -16,8 +18,8 @@ use crate::{
 pub enum Missing {
     /// The room has no agents at all.
     Agents,
-    /// Only machines have this name, and no agent has joined on them.
-    On(String),
+    /// Only machines have this name, and no agent has joined on them. With the first one.
+    On(String, Label),
     Name,
 }
 
@@ -29,12 +31,14 @@ pub fn missing(model: &Model, query: &str, matched: &[Recipient]) -> Option<Miss
     let name = query.trim_start_matches('@');
     if !name.is_empty() && !matched.iter().any(is_agent) {
         let machines = model.status.iter().flat_map(|status| &status.machines);
-        let names: Vec<_> = machines
+        let empty: Vec<_> = machines
             .filter(|machine| machine.agents.is_empty() && machine.name.as_str().contains(name))
-            .map(|machine| format!("{}{}", machine.name, people::of(people::other(machine))))
             .collect();
-        if !names.is_empty() {
-            return Some(Missing::On(names.join(" or ")));
+        if let Some(first) = empty.first() {
+            let named =
+                |one: &&MachineInfo| format!("{}{}", one.name, people::of(people::other(one)));
+            let names: Vec<_> = empty.iter().map(named).collect();
+            return Some(Missing::On(names.join(" or "), first.name.clone()));
         }
     }
     if model.agents().next().is_none() {
@@ -54,35 +58,140 @@ pub fn command(model: &Model) -> String {
     }
 }
 
-pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
-    let (title, place) = match missing {
+pub fn explain(app: &mut App, ui: &mut Ui, missing: &Missing) {
+    let (title, machine) = match missing {
         Missing::Name => {
             kit::note(ui, "Nobody here has this name.");
             return;
         }
-        Missing::Agents => (
-            "No agent has joined yet".to_owned(),
-            "On the machine where it should work:".to_owned(),
-        ),
-        Missing::On(names) => (
-            format!("No agent has joined on {names}"),
-            format!("On {names}:"),
-        ),
+        Missing::Agents => ("No agent has joined yet".to_owned(), None),
+        Missing::On(names, first) => (format!("No agent has joined on {names}"), Some(first)),
     };
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         kit::text(ui, &title, theme::medium(theme::BODY), None).on_hover_text(&title);
-        kit::note(ui, place);
-        step(ui, "1. Open a terminal and run `claude`.", "claude");
-        step(ui, &format!("2. Type {join} in it."), join);
-        kit::note(ui, "It then appears here.");
-        step(
-            ui,
-            "If Claude does not know /murmur, run `murmur plugin install` on that machine. Then \
-             start claude again.",
-            "murmur plugin install",
-        );
+        let status = app.model.status.clone();
+        let all = status.iter().flat_map(|status| &status.machines);
+        let machine = machine.and_then(|name| all.clone().find(|one| one.name == *name));
+        begin(app, ui, machine);
     });
+}
+
+/// The ways to an agent, the shortest one first: start one, add a Claude that is open, and
+/// behind a button what can be typed. `machine` is where it is to be, if that is known.
+pub fn begin(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
+    ui.push_id(("begin an agent", machine.map(|one| one.id)), |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        if let Some(owner) = machine.and_then(people::other) {
+            kit::note(ui, format!("Only {owner} starts agents there."));
+            let word = format!("Ask {owner} for an agent");
+            let ask = Button::new(&word).icon(icons::PLUS);
+            if ui.add(ask.blocked(app.model.blocked())).clicked() {
+                app.new_agent_on(machine.map(|one| one.name.clone()), None);
+            }
+            return;
+        }
+        let status = app.model.status.clone();
+        let own = status.iter().flat_map(|status| serving::own(status));
+        let lacking: Vec<_> = match machine {
+            Some(one) => one_lack(one).into_iter().collect(),
+            None => {
+                let all: Vec<_> = own.map(|one| (one, StartLack::of(one))).collect();
+                // One that can is enough.
+                match all.iter().any(|(_, lack)| lack.is_none()) {
+                    true => Vec::new(),
+                    false => all
+                        .into_iter()
+                        .filter_map(|(one, lack)| Some((one, lack?)))
+                        .collect(),
+                }
+            }
+        };
+        let why = lacking.first().map(|(one, lack)| lack.words(&one.name));
+        ui.horizontal_wrapped(|ui| {
+            let start = Button::new(NEW_AGENT).icon(icons::PLUS).primary();
+            let full = machine.map(|one| format!("{NEW_AGENT} on {}", one.name));
+            let start = match &full {
+                Some(full) => start.named(full),
+                None => start,
+            };
+            let start = start.blocked(app.model.blocked().or(why.as_deref()));
+            if ui.add(start).clicked() {
+                app.new_agent_on(machine.map(|one| one.name.clone()), None);
+            }
+            let add = Button::new(ADD_CLAUDE).small();
+            let add = add.blocked(
+                app.model.blocked().or(why
+                    .as_deref()
+                    .filter(|_| machine.is_some_and(|one| !one.online))),
+            );
+            if ui.add(add).clicked() {
+                match machine {
+                    Some(one) => app.choose_members_of(one.name.clone()),
+                    None => app.choose_members(),
+                }
+            }
+        });
+        for (one, lack) in lacking {
+            lack_line(app, ui, one, lack);
+        }
+        others(app, ui);
+    });
+}
+
+fn one_lack(machine: &MachineInfo) -> Option<(&MachineInfo, StartLack)> {
+    Some((machine, StartLack::of(machine)?))
+}
+
+/// Why nothing can start on a machine, with the way out in one press.
+pub fn lack_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, lack: StartLack) {
+    kit::note(ui, lack.words(&machine.name));
+    if let Some(copy) = lack.copy() {
+        if command_line(ui, copy) {
+            ui.ctx().copy_text(copy.to_owned());
+            app.notices.done("Copied. Paste it there".into(), None);
+        }
+        return;
+    }
+    let status = app.model.status.clone();
+    let mut own = status.iter().flat_map(|status| serving::own(status));
+    if let Some(other) = own.find(|one| StartLack::of(one).is_none()) {
+        let word = format!("Start one on {}", other.name);
+        let start = Button::new(&word).icon(icons::PLUS);
+        if ui.add(start.blocked(app.model.blocked())).clicked() {
+            app.new_agent_on(Some(other.name.clone()), None);
+        }
+    }
+}
+
+/// What can be typed instead. It is the last way, so it is closed at first.
+fn others(app: &App, ui: &mut Ui) {
+    let id = ui.scope_id().with("other ways");
+    let mut is_open = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+    let glyph = match is_open {
+        true => icons::CARET_DOWN,
+        false => icons::CARET_RIGHT,
+    };
+    if ui
+        .add(Button::new("Other ways").icon(glyph).small())
+        .clicked()
+    {
+        is_open = !is_open;
+        ui.data_mut(|data| data.insert_temp(id, is_open));
+    }
+    if !is_open {
+        return;
+    }
+    let join = command(&app.model);
+    step(ui, "1. Open a terminal there and run `claude`.", "claude");
+    step(ui, &format!("2. Type {join} in it."), &join);
+    kit::note(ui, "It then appears here.");
+    step(
+        ui,
+        "If Claude does not know /murmur, run `murmur plugin install` on that machine. Then \
+         start claude again.",
+        "murmur plugin install",
+    );
 }
 
 /// An instruction with a button that copies its command.
@@ -119,19 +228,4 @@ pub fn command_line(ui: &mut Ui, command: &str) -> bool {
         });
     });
     is_pressed
-}
-
-/// The same in short, for a machine that is named already.
-pub fn hint(machine: &MachineInfo, join: &str) -> String {
-    if let Some(human) = people::other(machine) {
-        return format!(
-            "No agent of {human} has joined here yet. {human} types {join} in each Claude \
-             session that should take part."
-        );
-    }
-    let which = if machine.is_this { "this" } else { "that" };
-    format!(
-        "No agent has joined yet. Open a terminal on {which} machine, run `claude`. Then type \
-         {join} in it."
-    )
 }

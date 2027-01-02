@@ -55,23 +55,24 @@ The first time, the browser asks if it may control murmur.
 
 ## How the window and the page are arranged
 
-On a wide screen, the views are at the left. On a phone and in a narrow window, four of them are at
-the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other four.
+On a wide screen, the views are at the left, in three groups: Inbox, Chats, Tasks; then Machines,
+Rooms, Agents; then Clipboard, Log, Settings. The keys `1` to `9` open them in this order. On a phone and in a narrow window, four of them are at
+the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the others.
 
 | View | What you find there |
 |---|---|
 | **Inbox** | All that you must answer, in groups, and new answers of your agents. See below |
 | **Chats** | Your chats with agents and groups |
 | **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
-| **Agents** | All agents of the room, and what they do |
-| **Rooms** | Your rooms, and the map: your machines and their agents. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
 | **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
-| **Log** | What murmur did on all your machines, how they were, and which machine reaches which. See below |
+| **Rooms** | Your rooms, and the map: your machines and their agents. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
+| **Agents** | All agents of the room, and what they do |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
+| **Log** | What murmur did on all your machines, how they were, and which machine reaches which. See below |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
-- **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what
-  is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
+- **Set up your room** is at the top of the Inbox until an agent answered. A machine in no room shows it
+  too. It has three steps, and shows what is done, what is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
 - **One line for what waits.** In all other views, one line at the top shows what is most urgent.
   "Answer" opens it. "2 more in the Inbox" says how many others wait, and opens the Inbox. On a phone,
   the number on the tab Inbox says that.
@@ -270,6 +271,10 @@ files. All of your words must be in the text, in any order.
 - Press a message to open its chat at that place.
 - Press the arrow beside a file to save it.
 - "Look further back" goes on with older messages.
+- "All rooms" also says how much there is in each of your other rooms. Press a room to open it with
+  the same search.
+
+In a terminal, `murmur history --find "price list"` does the same for one room.
 
 "What was decided" shows what somebody allowed, answered or changed, with the newest first. Each line
 says who did it, when, on which machine and why. You can choose "Decisions", "Tasks", "Agents" or
@@ -288,12 +293,24 @@ are the meaning of the colours, and the keys that you can use at that place.
 ### Start a new one
 
 Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
+The same button is at each place that has no agent yet: a chat list, the map, a machine, a room, and the
+chat of an agent that was removed. The machine is then filled in.
 
-1. Choose the machine. If it does not let murmur start agents yet, press "Allow it". The same yes
-   can also open its settings and SSH, see `murmur docs afar`.
+If a machine cannot start one, the button is grey and says why. Below it is what helps, for example a
+command to copy. "Add a Claude that is open" takes a Claude session that runs already. "Other ways" says
+what you can type in Claude Code.
+
+1. Choose the machine.
 2. Choose the folder: a recent one, another one, or a new one.
-3. Look at the name. Roles, project, model and effort are optional.
-4. Press "Start agent". murmur first says what will happen.
+3. Choose "In a window" or "In the background". Each says what it means.
+4. Look at the name. Roles, project, model and effort are optional.
+5. Press "Start agent". murmur first says what will happen.
+
+If the machine or the folder is not allowed yet, the form says what your yes opens. The button is then
+"Allow and start". Another machine can ask for your murmur password.
+
+Another machine that you did not allow yet does not show its folders. Then press "Allow it" first. The
+same yes can also open its settings and SSH, see `murmur docs afar`.
 
 murmur then shows each step until the agent is in the room. If it stops, you see why, and what to
 do. You can close this, and find the start again in "Agents".
@@ -317,6 +334,7 @@ more: open its chat, see its work, or move it to a room. An agent has four parts
 The three dots at the name of the agent have what you do seldom: choose its model, rename it, restart it, remove your
 chat with it, or remove it from the room. For an agent that murmur started, they also have
 "Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
+"Start in the background" does the same without a window.
 
 ### Its subagents
 
@@ -579,7 +597,7 @@ The settings have six tabs:
 |---|---|
 | **General** | The list of the first steps, and how this window or page looks |
 | **Notifications** | What murmur tells you, pop-ups, their look and place, the progress of files, sounds and quiet hours |
-| **Access** | Your password, your machines, and the web page for a phone |
+| **Access** | Your password, your machines, your [nets](nets.md), and the web page for a phone |
 | **Agents** | The text for all agents, messages without an address, the model of the router, if agents may read the log, and defaults for new rooms |
 | **Tasks** | How much murmur checks, and Plane |
 | **This machine** | Hotkeys, the version, and faster sending |

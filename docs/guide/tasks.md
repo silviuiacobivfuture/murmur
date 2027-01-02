@@ -120,10 +120,16 @@ murmur asks you for the goal, the reason, and how anybody can tell that the task
 ```
 murmur tasks new
 murmur tasks new "Customers can pay by card" --project SHOP --why "Many give up at the bank transfer" --done "A paid order shows as paid"
+murmur tasks new "Customers can pay by card" --project SHOP --to api@desk
 ```
 
 - `--not` says what is not part of the task.
 - `--later` puts the task into Later, so that nobody begins it now.
+- `--to` gives the task to an agent at once. Without it, the lead decides.
+
+On the screens, "Who does it?" in the sheet "New task" has the same choices: "The lead decides", "Nobody
+yet, keep it in Later", or one of the workers of the project. If an agent works on another task, it
+gets this one next. If murmur cannot give the task to the agent, the task stays in To do.
 
 **Do not write passwords or private things into a task.** Everybody in the project can read it in
 Plane. If the text is difficult to understand, or if a similar task exists, murmur tells you. You
@@ -428,6 +434,23 @@ machine is. With the level Off, there are no phases.
 
 A task that is written and waits for its tests shows "Written, not tested". It is still in work.
 
+## Choose what goes first
+
+A task can have a priority: urgent, high, medium or low. Your agents get urgent tasks before high ones.
+If two tasks have the same priority, the one that is due first goes first.
+
+```
+murmur tasks new "Customers can pay by card" --priority high
+murmur tasks plan SHOP-12 --priority urgent
+murmur tasks plan SHOP-12 --priority none
+```
+
+- On the screen, open the task, and choose "Goal, order, priority, time and risk" in its menu. The
+  form of a new task has the same field.
+- The lead can also set it. Other agents cannot.
+- It is the priority in Plane. You can change it there or here.
+- A task that is in work goes on. The priority counts for the next one.
+
 ## See the time of a task
 
 Your agents see the time now, how long they have worked, and how much time is left. To say when a
@@ -440,6 +463,8 @@ murmur tasks plan SHOP-12 --due none --expect none
 
 - The due date is also in Plane. The task is due at the end of that day, by UTC.
 - Without `--expect`, murmur uses the usual time of the project.
+- With `--expect`, murmur also sets the estimate in Plane, if the project uses estimates.
+- murmur writes the start date in Plane when an agent begins the task.
 - When a task is nearly late or late, murmur tells its agent and the lead once.
 - `murmur tasks show SHOP-12` and the open task on the screen say where the time of the task went:
   waiting, work, test, review, and waiting for you.
@@ -453,7 +478,7 @@ and what helps. There are no costs and no numbers about single agents in it.
 |---|---|
 | Give a task to an agent | `murmur tasks give SHOP-12 api@desk` |
 | Choose who checks it | `murmur tasks reviewer SHOP-12 web@laptop` |
-| Send it to review in the place of its agent | `murmur tasks to-review SHOP-12` |
+| Send it to review in the place of its agent. On the screens: "Send to review" under "More" | `murmur tasks to-review SHOP-12` |
 | Say that you do not understand it. The lead writes it again | `murmur tasks unclear SHOP-12 "What is a slot?"` |
 | Say what it waits for. It keeps its state | `murmur tasks wait SHOP-12 "The bank has to answer first"` |
 | Say what comes before it | `murmur tasks plan SHOP-12 --after SHOP-11` |

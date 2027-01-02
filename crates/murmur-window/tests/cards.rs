@@ -185,7 +185,7 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
 /// Somebody knows the password, so ending the device alone is not enough.
 #[test]
 fn a_device_of_a_stranger_is_ended_and_the_password_is_next() {
-    let mut stage = stage(cards::with_device(), Key::Num4);
+    let mut stage = stage(cards::with_device(), Key::Num6);
     stage.click_on("tablet signed in on the page");
     shows(
         &stage,
@@ -201,7 +201,7 @@ fn a_device_of_a_stranger_is_ended_and_the_password_is_next() {
 /// Another screen answered it.
 #[test]
 fn the_question_about_a_device_closes_by_itself() {
-    let mut stage = stage(cards::with_device(), Key::Num4);
+    let mut stage = stage(cards::with_device(), Key::Num6);
     stage.click_on("tablet signed in on the page");
     shows(&stage, &["That was me"]);
     let daemon = stage.daemon.as_ref().unwrap();

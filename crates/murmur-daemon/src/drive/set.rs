@@ -152,6 +152,30 @@ async fn again(
     Ok(())
 }
 
+/// For the router of the Human, if its Claude is one here: at once if that one can, and
+/// else when its plugin connects. One of an old Claude Code never does, and murmur does not
+/// start it again in its conversation: it would come back with the tools of an agent.
+pub(crate) fn of_router(hub: &Hub, tune: &Tune) -> Result<(), DaemonError> {
+    let set = hub.with(|active| {
+        let engine = &active.engine;
+        let lead = engine.last_lead().filter(|one| one.machine == engine.id());
+        let Some(session) = lead.and_then(|one| engine.session_named(&one.agent)) else {
+            return Ok(None);
+        };
+        let tunes = kept::change(engine, &session, |kept| {
+            kept.tunes.agent = tune.clone();
+            Ok(kept.tunes.clone())
+        })?;
+        Ok::<_, DaemonError>(Some((session, tunes)))
+    })?;
+    if let Some((session, tunes)) = set {
+        hub.fleet.drive.touch(&session);
+        hub.fleet.drive.send(&session, DriveOrder::Tune(tunes));
+        hub.changed();
+    }
+    Ok(())
+}
+
 pub(super) fn check(tune: &Tune) -> Result<(), StartError> {
     tune.model
         .as_deref()

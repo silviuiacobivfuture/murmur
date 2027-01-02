@@ -2,6 +2,8 @@
 
 #[path = "drive.rs"]
 pub mod drive;
+#[path = "refused.rs"]
+mod refused;
 #[path = "sounds.rs"]
 pub mod sounds;
 #[path = "subagents.rs"]
@@ -20,7 +22,10 @@ use murmur_proto::{
     StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
-pub use self::wishes::{asked, wish};
+pub use self::{
+    refused::{no_claude, no_folder, no_screen, not_signed_in, trust},
+    wishes::{asked, wish},
+};
 use super::permits;
 
 pub const PIN: &str = "1234";
@@ -40,10 +45,11 @@ pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
     }
 }
 
-/// What the machines allow, and what goes wrong there.
+/// What the machines allow, and what goes wrong there. `folders` is the same on each.
 #[derive(Default)]
 pub struct Starting {
     pub allowed: Vec<Label>,
+    pub folders: StartFolders,
     pub texts: Option<texts::Texts>,
     /// Nothing can start at all.
     pub missing: Option<Failure>,
@@ -52,6 +58,8 @@ pub struct Starting {
     pub refuse: Option<Failure>,
     /// The first yes from another machine needs the password.
     pub password: bool,
+    /// A machine that is not allowed yet does not say its folders.
+    pub is_silent: bool,
     pub sounds: sounds::Sounds,
     pub drive: drive::Driving,
     begun: u32,
@@ -79,6 +87,12 @@ fn folder(path: &str, trusted: bool, allowed: bool) -> StartFolder {
 }
 
 fn place(starting: &Starting, machine: &Label) -> StartPlace {
+    if starting.is_silent && !starting.allowed.contains(machine) {
+        return StartPlace {
+            terms: start_terms(machine.as_str(), &StartFolders::default()),
+            ..StartPlace::default()
+        };
+    }
     let any = StartFolders {
         any: true,
         ..StartFolders::default()
@@ -86,7 +100,7 @@ fn place(starting: &Starting, machine: &Label) -> StartPlace {
     StartPlace {
         allowed: starting.allowed.contains(machine),
         is_paused: false,
-        folders: StartFolders::default(),
+        folders: starting.folders.clone(),
         terms: start_terms(machine.as_str(), &StartFolders::default()),
         terms_any: start_terms(machine.as_str(), &any),
         terminal: starting.no_window.is_none().then(|| "ghostty".into()),
@@ -227,6 +241,10 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
             answered
         }
         StartAsk::Wish { .. } => StartReply::Begun { id: "w9".into() },
+        StartAsk::Keep => {
+            status.roles.tells_starts = false;
+            StartReply::Done
+        }
         _ => StartReply::Done,
     })
 }
@@ -238,6 +256,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
             machine,
             allowed,
             password,
+            folders,
             ..
         } => {
             if starting.password && *allowed && password.is_none() {
@@ -251,6 +270,7 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
             let reply = permits::answer(&mut starting.open, status, ask);
             if matches!(reply, Reply::Control(_)) {
                 starting.allowed.retain(|one| one != machine);
+                starting.folders = folders.clone().unwrap_or_default();
                 if *allowed {
                     starting.allowed.push(machine.clone());
                 }
@@ -340,49 +360,4 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
         }
     }
     true
-}
-
-pub fn no_claude() -> Failure {
-    failure(
-        "start.claude_missing",
-        "Claude Code is not installed on this machine",
-        "murmur found no program called claude",
-        "install it from claude.com, then try again",
-    )
-}
-
-pub fn no_screen() -> Failure {
-    failure(
-        "start.no_desktop",
-        "no window can open on this machine",
-        "nobody is signed in at its screen",
-        "start the agent without a window",
-    )
-}
-
-pub fn no_folder() -> Failure {
-    failure(
-        "start.folder",
-        "the folder /home/dev/projects/shop is not there",
-        "it was moved or removed",
-        "choose another folder, or let murmur make it",
-    )
-}
-
-pub fn not_signed_in() -> Failure {
-    failure(
-        "start.not_logged_in",
-        "Claude Code is not signed in on this machine",
-        "it asked for an account in its window",
-        "sign in there, then try again",
-    )
-}
-
-pub fn trust() -> Failure {
-    failure(
-        "start.trust",
-        "Claude asks in its window if you trust the folder",
-        "it was not used there before",
-        "answer it at the machine",
-    )
 }

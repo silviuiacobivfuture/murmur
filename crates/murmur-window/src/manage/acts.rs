@@ -71,7 +71,10 @@ impl App {
     /// The yes names the outcome that was on the sheet.
     pub(crate) fn answer_change(&mut self, info: ChangeInfo, room: String, allow: bool) {
         let seen = info.outcome.as_ref().filter(|_| allow);
+        let note = self.inbox.notes.get(&(room.clone(), Some(info.id)));
+        let note = note.filter(|_| !allow).map(|note| note.trim().to_owned());
         let request = Request::Change(ChangeAsk::Answer {
+            note: note.unwrap_or_default(),
             id: info.id,
             allow,
             seen: seen.map_or_else(String::new, |outcome| outcome.seen.clone()),
@@ -249,7 +252,9 @@ impl App {
             }
             (Manage::Answer { info, allow, .. }, _) => {
                 let room = room.unwrap_or_else(|| self.here());
-                self.inbox.note_given((room, Some(info.id)), allow);
+                let key = (room, Some(info.id));
+                self.inbox.notes.remove(&key);
+                self.inbox.note_given(key, allow);
             }
             (manage @ (Manage::Create(_) | Manage::Join), reply) => {
                 self.close_room_edit();
@@ -306,7 +311,7 @@ impl App {
         }
         self.talk.selected.take_if(|selected| *selected == with);
         let words = format!(
-            "Removed the chat with {}. Its messages stay until their time is over",
+            "The chat with {} is hidden. Nothing was deleted, and a new message shows it again",
             self.model.words_of(&with)
         );
         self.managing.undo = Some((Undo::new(words), Taken::Talk(with)));

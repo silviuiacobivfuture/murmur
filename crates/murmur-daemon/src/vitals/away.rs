@@ -91,8 +91,7 @@ pub(super) fn look(house: &House, group: &Hub) -> Duration {
             is_new
         };
         is_changed |= is_new;
-        let cause = Some(cause).filter(|_| is_new);
-        if let Some(cause) = cause {
+        if is_new {
             let words = cause.words(name);
             let level = match cause.is_fault() {
                 true => LogLevel::Warning,

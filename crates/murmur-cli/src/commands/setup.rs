@@ -2,10 +2,11 @@
 //! stopping at any point and running it again continues from there.
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::Status;
+use murmur_proto::{Guide, SetupState, Status, Step};
 
 use super::{
-    Outcome, background, create, doctor, login, look, members, network, permits, room, welcome,
+    Outcome, background, create, doctor, leading, login, look, members, network, permits, room,
+    setup_log::met, welcome,
 };
 use crate::{
     CliError, Env, args,
@@ -15,20 +16,14 @@ use crate::{
     text::clean,
 };
 
-/// What setup goes through, in this order.
-const STEPS: [&str; 4] = [
-    "This machine",
-    "Background service",
-    "Your room",
-    "A PIN (optional)",
-];
-/// The program itself does this one, after the room is there.
-const LAST_STEP: &str = "Claude Code and hotkeys";
-
 pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
     match steps(env, args).await {
-        // Friendlier than an error, and it says how to go on.
-        Err(error @ (CliError::Interrupted | CliError::Declined)) if env.draws() => {
+        Err(error @ (CliError::Interrupted | CliError::Declined)) => {
+            met(env, SetupState::Stopped);
+            if !env.draws() {
+                return Err(error);
+            }
+            // Friendlier than an error, and it says how to go on.
             env.note(
                 "\nStopped. murmur keeps what is done until here, and changed nothing else. To go on, run `murmur setup` again.",
             );
@@ -40,88 +35,104 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
 
 async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
     let wanted = args.login_server.as_deref();
-    if is_enrolled(env).await {
+    // A person is there who can do what murmur leaves to them.
+    let waits = env.can_ask() && !env.json && !args.yes.yes;
+    let before = enrolled(env).await;
+    let mut net = None;
+    if let Some(status) = &before {
+        if let Some(room) = &status.room {
+            check_same(&args, room)?;
+        }
         if wanted.is_some() {
-            network::ready(env, wanted, args.yes.yes).await?;
+            network::ready(env, wanted, waits).await?;
         }
     } else {
         welcome(env, args.yes.yes);
         env.step();
-        requirements(env, wanted, args.yes.yes).await?;
-        env.finished("This machine is ready for murmur.");
-        env.step();
+        net = requirements(env, wanted, waits).await?;
     }
     let mut daemon = background::ensure(env, &args).await?;
-    env.finished("murmur runs in the background.");
+    background::autostart(env, &args)?;
+    env.finished("This machine is on the net, and murmur runs in the background.");
+    if before.is_none() {
+        env.step();
+    } else if waits && before.as_ref().is_some_and(is_unfinished) {
+        // The first two steps are done, so it goes on at the last one.
+        env.plan(&Step::FIRST.map(Step::title));
+        env.past(2);
+    }
     let mut status = daemon.status().await?;
     let mut is_new = false;
     match &status.room {
-        Some(name) => {
-            check_same(&args, name)?;
-            // murmur was set up before, and only did not run.
-            if env.has_plan() {
-                env.step();
-                entered(env, &status);
-                env.step();
-                env.finished(
-                    "There is nothing to do: the PIN belongs to the room, which is there already.",
-                );
-            }
-        }
+        // murmur was set up before. It only did not run, or setup was stopped.
+        Some(name) => check_same(&args, name)?,
         None => {
-            env.step();
-            let created = enroll(env, &mut daemon, &args).await?;
-            is_new = created;
+            if net == Some(SetupState::NoInternet) {
+                let words = SetupState::NoInternet.words();
+                env.note(&format!("{} {}", words.what, words.why));
+            }
+            is_new = enroll(env, &mut daemon, &args).await?;
             status = daemon.status().await?;
-            if let Some(net) = &status.net {
-                env.note(&format!(
-                    "\nThe room is on the net {net}. Only machines that you let onto this net \
-                     can take part. `murmur net` shows and changes that."
-                ));
-            }
-            if let Some(page) = status.web.as_ref().filter(|_| created) {
-                env.note(&format!(
-                    "Your page for phones is on: {}. `murmur web phone` shows it to a phone. Or turn \
-                     the page off with `murmur web disable`.",
-                    clean(page)
-                ));
-            }
-            entered(env, &status);
-            // One PIN covers the room, so only its first machine asks.
-            if !created {
-                env.step();
-                env.finished(match status.pin_set {
-                    true => "Your room has a PIN already. It is the same on every machine.",
-                    false => "No PIN for now. `murmur pin set` sets one for the whole room.",
-                });
-            }
+            met(env, SetupState::InRoom);
+            about_room(env, &status, is_new);
         }
     }
-    background::autostart(env, &args)?;
-    // Otherwise the list at the end asks for them, once Claude Code knows murmur.
-    let is_asked_later = env.more_follows && status.guide.is_some();
-    if is_new && !args.yes.yes && !is_asked_later {
-        members::after_creating(env, &mut daemon).await?;
-        status = daemon.status().await?;
-    }
+    entered(env, &status);
     if !args.yes.yes {
+        leading::tell_starts(env, &mut daemon, &status).await?;
+    }
+    let has_others = status.machines.iter().any(|machine| !machine.is_this);
+    if !args.yes.yes && has_others {
         permits::offer(env, &mut daemon, &status).await?;
     }
+    if !env.more_follows {
+        // Otherwise the program goes on with it, which knows the plugin of Claude Code.
+        env.step();
+        if is_new && !args.yes.yes {
+            members::after_creating(env, &mut daemon).await?;
+            status = daemon.status().await?;
+        }
+    }
     welcome::show(env, status)
+}
+
+/// What came with the room, and how to change it.
+fn about_room(env: &mut Env, status: &Status, is_new: bool) {
+    if let Some(net) = &status.net {
+        env.note(&format!(
+            "\nThe room is on the net {net}. Only machines that you let onto this net can take \
+             part. `murmur net` shows and changes that."
+        ));
+    }
+    if let Some(page) = status.web.as_ref().filter(|_| is_new) {
+        env.note(&format!(
+            "Your page for phones is on: {}. `murmur web phone` shows it to a phone. Or turn \
+             the page off with `murmur web disable`.",
+            clean(page)
+        ));
+    }
+    // One PIN covers the room, so only its first machine asks.
+    if !is_new && env.has_plan() {
+        env.note(match status.pin_set {
+            true => "Your room has a PIN already. It is the same on every machine.",
+            false => "No PIN for now. `murmur pin set` sets one for the whole room.",
+        });
+    }
+}
+
+/// Whether no agent answered yet.
+fn is_unfinished(status: &Status) -> bool {
+    Guide::of(status).is_some_and(|guide| !guide.is_ready)
 }
 
 /// What murmur is, and what comes now.
 fn welcome(env: &mut Env, yes: bool) {
     const ABOUT: &str = "murmur connects your machines and the Claude agents on them: messages, \
                          files and a shared clipboard, encrypted and without a server in between. \
-                         This takes about a minute.";
+                         Setup has three steps, and ends with the first answer of an agent.";
     if !env.can_ask() || yes {
         env.part("Welcome to murmur", ABOUT);
         return env.note("You can stop with Ctrl+C and run `murmur setup` again at any time.");
-    }
-    let mut steps = STEPS.to_vec();
-    if env.more_follows {
-        steps.push(LAST_STEP);
     }
     env.part("Welcome to murmur", ABOUT);
     env.note(match env.draws() {
@@ -131,7 +142,7 @@ fn welcome(env: &mut Env, yes: bool) {
         }
         false => "You can stop with Ctrl+C and run `murmur setup` again at any time.",
     });
-    env.plan(&steps);
+    env.plan(&Step::FIRST.map(Step::title));
 }
 
 fn entered(env: &mut Env, status: &Status) {
@@ -141,16 +152,19 @@ fn entered(env: &mut Env, status: &Status) {
 }
 
 /// A machine that is already set up needs no checks to be told so.
-async fn is_enrolled(env: &Env) -> bool {
-    let Ok(mut daemon) = Daemon::connect(env).await else {
-        return false;
-    };
-    matches!(daemon.status().await, Ok(status) if status.room.is_some())
+async fn enrolled(env: &Env) -> Option<Status> {
+    let mut daemon = Daemon::connect(env).await.ok()?;
+    let status = daemon.status().await.ok()?;
+    status.room.is_some().then_some(status)
 }
 
-/// Checks the system before anything is changed, and offers to install and
-/// connect Tailscale.
-async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<(), CliError> {
+/// Checks the system before anything is changed, and waits until this machine is on the
+/// net. How it is on the net then.
+async fn requirements(
+    env: &mut Env,
+    wanted: Option<&str>,
+    waits: bool,
+) -> Result<Option<SetupState>, CliError> {
     const ABOUT: &str = "Checking what murmur needs. Optional things can be missing; murmur then \
                          works without the part that is named.";
     match env.has_plan() {
@@ -158,18 +172,27 @@ async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<
         false => env.part("This machine", ABOUT),
     }
     let mut checks = examine(env).await;
-    let others = |check: &Check| check.blocks() && check.repair != Some(Repair::Tailscale);
-    // Nothing is worth installing if murmur cannot work here anyway.
-    if !checks.iter().any(others) && network::ready(env, wanted, yes).await? {
-        env.part("This machine", "Checking again.");
-        checks = examine(env).await;
+    let is_net = |check: &Check| check.code.is_some_and(|code| code.starts_with("tailnet."));
+    let has_others = checks.iter().any(|check| check.blocks() && !is_net(check));
+    let mut net = None;
+    // Nothing is worth a wait if murmur cannot work here anyway.
+    if !has_others {
+        let was_missing = checks.iter().any(Check::blocks);
+        net = network::ready(env, wanted, waits).await?;
+        if was_missing && net.is_some_and(SetupState::is_on_net) {
+            checks = examine(env).await;
+        }
+    }
+    let refused = |check: &Check| check.code == Some("system.folder_blocked");
+    if checks.iter().any(refused) {
+        met(env, SetupState::NoRights);
     }
     if !checks.iter().any(Check::blocks) {
         let blocked = |check: &Check| check.repair == Some(Repair::Firewall);
-        if checks.iter().any(blocked) && !yes && env.can_ask() {
+        if checks.iter().any(blocked) && waits {
             firewall(env).await?;
         }
-        return Ok(());
+        return Ok(net);
     }
     if env.json {
         // The error alone would not say what is missing.

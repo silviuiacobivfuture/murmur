@@ -35,6 +35,8 @@ function clipboardView() {
     line(field('clip-search', 'Search text, file names and machines', clips.query, (value) => { clips.query = value; }, {
       icon: 'MAGNIFYING_GLASS',
       onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) copyClip(); },
+    }), button('Share a text', () => withScript(ways, ({ openText: open }) => open()), {
+      icon: 'TEXT_T', blocked: blocked(), bareIcon: isPhone(), tip: 'Put a text on the clipboard of all your machines',
     }), button('Share files', () => pickFiles(shareFiles), {
       icon: 'PAPERCLIP', blocked: blocked(), bareIcon: isPhone(), tip: 'Put files on the shared clipboard',
     })),
@@ -51,7 +53,13 @@ function noClips(searching) {
   return searching
     ? empty('MAGNIFYING_GLASS', 'Nothing matches', 'Try fewer or other words. The search covers text, file names and machine names.')
     : empty('CLIPBOARD_TEXT', 'Nothing on the shared clipboard yet',
-      'Copy something on a computer with murmur. Then press its keys for copy, to send it to all your machines. The command murmur hotkeys shows these keys. What you send stays here, and you can copy it again.');
+      `Press Share a text here. Or copy something on a computer with murmur, and ${howToCopy()}. What you send stays here, and you can copy it again.`);
+}
+
+// With the keys of the machine that serves this page, if it has some.
+function howToCopy() {
+  const pressed = latePart(ways, 'keysFor', 'copy');
+  return pressed ? `press ${pressed} on ${thisMachine()}` : 'press its keys for copy';
 }
 
 function clipRow(item, css) {

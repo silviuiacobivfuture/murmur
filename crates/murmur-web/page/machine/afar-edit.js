@@ -5,13 +5,15 @@ const SHORTEST_THERE = 10;
 const afarEdit = (machine, what, more = {}) => {
   const { old = {} } = more;
   const values = {
-    history: () => [`${old.messages ?? ''}`, `${old.clips ?? ''}`], files: () => [`${old.space / 1e9}`, `${old.automatic / 1e6}`], rename: () => [more.room.name], bring: () => [machine.name],
+    history: () => [`${old.messages ?? ''}`, `${old.clips ?? ''}`], files: () => [`${old.space / 1e9}`, `${old.automatic / 1e6}`], rename: () => [more.room.name], bring: () => [machine.name], port: () => [`${old}`], keys: () => KEY_NAMES.map(([action]) => (old.find((one) => one.action === action) || { keys: '' }).keys),
   }[what];
-  return { kind: 'afar', view: afarView, machine: hex(machine.id), what, values: [...(values ? values() : []), '', '', ''].slice(0, 3), failure: null, waiting: false, ...more };
+  return { kind: 'afar', view: afarView, machine: hex(machine.id), what, values: [...(values ? values() : []), '', '', ''].slice(0, 4), failure: null, waiting: false, ...more };
 };
 
 // Each has a title, what it means, its fields as [name, is secret], and `make`, which
 // gives what is sent, or what is still missing as a text.
+// The actions of the hotkeys, with what each does.
+const KEY_NAMES = [['copy', 'Copy'], ['add', 'Add files'], ['paste', 'Paste'], ['window', 'Open murmur']];
 const nameOr = (text) => (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(text.trim()) ? null : 'Enter a name of small letters, digits and “-”');
 const AFAR_FORMS = {
   create: ({ name }, { hasDefault }) => ({
@@ -60,6 +62,24 @@ const AFAR_FORMS = {
     title: `Program for new agents on ${name}`, about: 'New agents start in a window of this program. Empty: murmur finds one.', yes: 'Change', fields: [['Program, such as kitty']],
     make: ([program]) => ({ change: localAsk('terminal', { program: program.trim() || null }), done: 'Program changed' }),
   }),
+  port: ({ name }, { old }) => ({
+    title: `Port of the SSH server on ${name}`, about: 'murmur looks for the SSH server at this port. It changes nothing in the server itself.', yes: 'Change', fields: [['Port']],
+    make: ([typed]) => {
+      const port = /^\d{1,5}$/.test(typed.trim()) ? Number(typed) : 0;
+      if (port < 1 || port > 65535) return 'A port is a number from 1 to 65535';
+      return port === old ? 'Nothing was changed' : { port, done: 'Port changed' };
+    },
+  }),
+  keys: ({ name }, { old = [] }) => ({
+    title: `Hotkeys on ${name}`, about: 'Write keys such as Super+Shift+C or F9. If the desktop uses them already, murmur says so and changes nothing. An empty field keeps its key. If all are empty, murmur chooses.', yes: 'Use these keys', fields: KEY_NAMES.map(([, label]) => [label]),
+    make: (values) => {
+      const typed = values.map((value) => value.trim());
+      const used = typed.filter(Boolean).map((value) => value.toLowerCase().replace(/\s/g, ''));
+      if (new Set(used).size < used.length) return 'These keys are used twice';
+      if (KEY_NAMES.every(([action], index) => typed[index] === (old.find((one) => one.action === action) || { keys: '' }).keys)) return 'Nothing was changed';
+      return { change: localAsk('install_keys', Object.fromEntries(KEY_NAMES.map(([action], index) => [action, typed[index] || null]))), done: 'Hotkeys changed' };
+    },
+  }),
   net: ({ name, is_this: isThis }, { net }) => ({
     title: `Move ${name} to ${net}?`, about: `All connections of ${name} end for a moment. If it cannot be reached there in 2 minutes, it goes back by itself.`, yes: 'Move', fields: isThis ? [['Murmur password', true]] : [],
     make: ([password]) => (isThis && !password && 'Enter your murmur password first') || { change: { request: 'change_nets', change: { change: 'use', net }, password }, sure: true, done: 'Network changed' },
@@ -79,8 +99,9 @@ function afarView(edit) {
   const reason = blocked() || (edit.waiting ? 'Asking the machine' : typeof made === 'string' ? made : null);
   edit.submit = () => {
     if (reason) return;
-    const { change, bring, done, ...more } = made;
-    if (bring) actThere(machine, { ask: 'bring', machine: machine.name, ...bring }, done, edit, {});
+    const { change, bring, port, done, ...more } = made;
+    if (port) setPort(machine, port, done, edit);
+    else if (bring) actThere(machine, { ask: 'bring', machine: machine.name, ...bring }, done, edit, {});
     else setThere(machine, change, done, { ...more, sheet: edit });
   };
   return [

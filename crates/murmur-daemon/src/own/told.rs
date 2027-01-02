@@ -8,7 +8,7 @@ use murmur_core::MachineId;
 use murmur_engine::Engine;
 use murmur_proto::{Facts, ForgottenInfo, Guessed, LoginInfo, OwnFacts, OwnMachine};
 
-use super::{adopt, in_rooms, load, lost, password, rooms};
+use super::{adopt, in_rooms, load, lost, nets, password, rooms};
 use crate::{
     DaemonError, door,
     house::House,
@@ -89,6 +89,7 @@ pub(super) fn refresh(house: &House) -> Result<(), DaemonError> {
             forgotten: waiting.iter().map(|one| one.what.clone()).collect(),
             stopped: lost::stopped(engine)?,
             guessed: None,
+            nets: nets::known(engine)?,
         };
         let machine = |(id, name)| OwnMachine {
             name,

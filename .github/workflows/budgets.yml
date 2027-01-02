@@ -1,0 +1,67 @@
+name: Budgets
+
+# What a large room, the program and the page cost, compared with budgets.json and with the
+# last release. The release workflow runs it before it publishes anything.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  budgets:
+    name: Measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache, as for the builds of a release. Most of the time goes into compiling.
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Build the program
+        run: cargo +stable build --release --locked --package murmur
+      - name: Build the tests
+        run: >
+          cargo +stable test --release --locked --no-run
+          --package murmur-daemon --test budgets --package murmur-web --test slow_links
+      - name: Measure
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          {
+            echo "budget binary_bytes $(stat --format=%s target/release/murmur)"
+            cargo +stable test --release --locked --package murmur-web --test slow_links \
+              -- --nocapture the_page_is_small
+            cargo +stable test --release --locked --package murmur-daemon --test budgets \
+              -- --ignored --nocapture budgets_of_a_large_room
+          } | tee measured.txt
+      - name: Get the values of the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # There are none before the first release with budgets.
+          gh release download --pattern budgets-values.json --output last.json ||
+            echo "the last release has no values"
+      - name: Compare
+        run: |
+          mkdir -p dist
+          scripts/budgets.py measured.txt --last last.json --save dist/budgets-values.json |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: murmur-budgets
+          path: dist/budgets-values.json
+          if-no-files-found: error
+          retention-days: 3

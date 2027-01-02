@@ -100,11 +100,7 @@ impl Engine {
     }
 
     pub(super) fn present_lead(&self) -> Option<AgentRef> {
-        let lead = self.last_lead()?;
-        Some(AgentRef {
-            machine: lead.machine,
-            agent: lead.agent,
-        })
+        self.lead_ref()
     }
 
     /// The one agent of a room leads and works.

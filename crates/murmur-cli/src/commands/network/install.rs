@@ -8,7 +8,6 @@ use tokio::time::{Instant, sleep};
 use crate::{
     CliError, Env,
     check::{Fetcher, Means, Os, Step},
-    env::tailscale_program,
 };
 
 /// Returns whether the client is installed now.
@@ -24,22 +23,21 @@ pub async fn offer(env: &mut Env) -> Result<bool, CliError> {
     };
     let Some(plan) = env.host.plan(means) else {
         if env.host.can_install_tailscale() {
-            return Err(failed("curl or wget is needed to download it".into()));
+            env.note("murmur cannot install it here: curl or wget is needed to download it.");
         }
         return Ok(false);
     };
     let linux = matches!(env.host.os, Os::Linux(_));
-    let service = Step::sudo(root, "systemctl", &["enable", "--now", "tailscaled"]);
+    let service = env.host.start_step(root).filter(|_| linux);
 
     env.part(
         "Install Tailscale",
-        "murmur reaches your other machines through Tailscale, which this machine does not have. \
-         murmur can install the latest version for you. It would run exactly this:",
+        "murmur can install the latest version for you. It would run exactly this:",
     );
     for step in &plan.0 {
         env.note(&format!("  {}", step.shown()));
     }
-    if linux {
+    if let Some(service) = &service {
         env.note(&format!(
             "  {}   (if its service does not run by then)",
             service.shown()
@@ -60,21 +58,21 @@ pub async fn offer(env: &mut Env) -> Result<bool, CliError> {
     }
 
     let result = plan.0.iter().try_for_each(|step| run(env, step));
-    env.tailscale = tailscale_program();
+    env.tailscale = env.tailnet.program_name();
     let status = env.tailnet.status().await;
     if status == Err(TailnetError::NotInstalled) {
-        result?;
+        result.map_err(failed)?;
         return Err(failed(
             "the installation ended, but there is still no `tailscale` command".into(),
         ));
     }
     // Some installers report a failure although the client is there, for
     // example when a restart is due.
-    if let Err(error) = result {
-        env.warn(&error.failure());
+    if let Err(problem) = result {
+        env.warn(&failed(problem).failure());
     }
-    if linux && matches!(status, Err(TailnetError::ServiceDown(_))) {
-        run(env, &service)?;
+    if let (Some(service), Err(TailnetError::ServiceDown(_))) = (&service, status) {
+        run(env, service).map_err(failed)?;
     }
     if matches!(env.host.os, Os::Mac { .. }) {
         env.ask_line(
@@ -90,7 +88,8 @@ pub async fn offer(env: &mut Env) -> Result<bool, CliError> {
     Ok(true)
 }
 
-fn run(env: &mut Env, step: &Step) -> Result<(), CliError> {
+/// Fails with what went wrong.
+pub fn run(env: &mut Env, step: &Step) -> Result<(), String> {
     let args: Vec<_> = step.args.iter().map(String::as_str).collect();
     env.note(&format!("\n> {}", step.shown()));
     let done = match step.must_say {
@@ -106,16 +105,18 @@ fn run(env: &mut Env, step: &Step) -> Result<(), CliError> {
         Ok(false) => format!("`{}` did not succeed", step.shown()),
         Err(error) => format!("`{}` did not start: {error}", step.program),
     };
-    Err(CliError::InstallFailed(problem))
+    Err(problem)
 }
 
-/// Gives a service that has just started a moment to answer.
-async fn settle(env: &Env) {
+/// Gives Tailscale a moment to answer and to reach its net, after something changed.
+pub async fn settle(env: &Env) {
     let deadline = Instant::now() + env.start_timeout;
     while Instant::now() < deadline {
         match env.tailnet.status().await {
             Err(TailnetError::ServiceDown(_) | TailnetError::TimedOut) => {}
-            Err(TailnetError::NotConnected(state)) if super::is_starting(&state) => {}
+            Err(TailnetError::NotConnected(state))
+                if matches!(state.as_str(), "NoState" | "Starting") => {}
+            Ok(status) if !status.this.online => {}
             _ => return,
         }
         sleep(Duration::from_millis(200)).await;

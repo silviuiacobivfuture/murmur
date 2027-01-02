@@ -7,7 +7,7 @@ use common::{forge, machine, shop::*, sync};
 use murmur_engine::{Engine, EngineError, Judging};
 use murmur_proto::{
     Author, EntryId, Event, Held, Judged, MAX_PROPOSALS, Packed, Refused, TaskAct, TaskId,
-    TaskState,
+    TaskPart, TaskState,
 };
 
 const HUMAN: Author = Author::Human;
@@ -196,8 +196,14 @@ fn others_neither_create_nor_change_what_a_task_says() {
     };
     // Also not the agent that works on it.
     for what in [new("Something of my own"), edit] {
-        let refusal = refused(b, by("two"), what);
-        assert_eq!(refusal, Refused::Held(Held::LeadOnly));
+        let refusal = refused(b, by("two"), what.clone());
+        match what {
+            TaskAct::New { .. } => assert_eq!(refusal, Refused::Held(Held::LeadOnly)),
+            _ => assert!(
+                matches!(&refusal, Refused::TaskNotAllowed { who, .. } if *who == [TaskPart::Human, TaskPart::Lead]),
+                "{refusal:?}"
+            ),
+        }
     }
     let text = "The bank is closed on Friday.".to_owned();
     act(b, by("eye"), TaskAct::Comment { task, text });

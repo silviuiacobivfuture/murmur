@@ -20,7 +20,7 @@ pub fn all(shots: &Shots) {
             save(&mut stage, "home");
             stage.ctrl(Key::Num2);
             save(&mut stage, "agents");
-            stage.ctrl(Key::Num4);
+            stage.ctrl(Key::Num6);
             save(&mut stage, "messages");
             for (name, who) in [("conversation", "reviewer@desk"), ("long", "shop@laptop")] {
                 stage.ctrl(Key::N);
@@ -33,7 +33,7 @@ pub fn all(shots: &Shots) {
             }
             stage.open_work("nightly@laptop");
             save(&mut stage, "work");
-            stage.ctrl(Key::Num8);
+            stage.ctrl(Key::Num9);
             save(&mut stage, "settings");
             in_herdr(shots, size, look);
         }

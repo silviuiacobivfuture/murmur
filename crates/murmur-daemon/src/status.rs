@@ -58,6 +58,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         ..Status::default()
     };
     if !hub.is_in_room() {
+        status.guide = Some(guide::alone(house));
         return Ok(status);
     }
     // Before this room is locked, so that two never wait for each other.
@@ -68,6 +69,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         let engine = &active.engine;
         let links = lock(&hub.links);
         let has_guests = engine.has_guests();
+        let queued = engine.queued();
         let machine = |(id, name): (_, murmur_core::Label)| {
             let is_this = id == engine.id();
             let link = links.get(&id).map(|link| &link.peer.connection);
@@ -91,7 +93,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                 is_this,
                 online,
                 round_trip_micros: link.map(|link| link.rtt().as_micros() as u64),
-                queued: engine.queued_for(id),
+                queued: queued.get(&id).copied().unwrap_or(0),
                 human: has_guests
                     .then(|| engine.human_name(engine.human_of(id)))
                     .flatten(),
@@ -118,7 +120,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
         status.net = engine.room_net().and_then(|id| engine.net_name(id));
         drop(links);
-        status.settings = settings(hub, active);
+        let known = tasks::all(hub, active);
+        status.settings = settings_with(active, &known);
         status.approvals = engine.approvals();
         status.questions = engine.questions();
         status.dialogs = engine.dialogs();
@@ -126,6 +129,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             page: Some(served),
             page_url,
             leading: start::leading(house, hub, active),
+            tells_starts: hub.fleet.starts.is_untold(engine),
             ..Roles::default()
         };
         let own = engine.human_of(engine.id());
@@ -150,9 +154,9 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.update = news::notice(hub, engine);
         status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
-        status.tasks = tasks::open(hub, active);
+        status.tasks = tasks::listed(known);
         status.proposals = tasks::proposals(active, false);
-        status.guide = Some(guide::facts(engine));
+        status.guide = Some(guide::facts(house, engine));
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         let altered = engine.altered_requests(now());
         status.problems.extend(altered.iter().map(Failure::from));
@@ -228,15 +232,20 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
 
 /// How the room works, with how much there is to do in each project.
 pub(crate) fn settings(hub: &Hub, active: &Active) -> RoomSettings {
+    settings_with(active, &tasks::all(hub, active))
+}
+
+/// As `settings`, for somebody who has all tasks already. To put them together takes
+/// longer than all else that a screen shows.
+fn settings_with(active: &Active, tasks: &[Task]) -> RoomSettings {
     let mut settings = active.engine.room_settings();
     if settings.tasks {
-        let tasks = tasks::all(hub, active);
         for project in &mut settings.projects {
             let is_open =
                 |task: &&Task| task.info.project == project.key && tasks::is_listed(&task.info);
             project.open = tasks.iter().filter(is_open).count();
         }
-        tasks::fill_paces(&mut settings, &tasks);
+        tasks::fill_paces(&mut settings, tasks);
     }
     settings
 }

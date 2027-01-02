@@ -55,12 +55,12 @@ impl View {
         Self::Home,
         Self::Messages,
         Self::Tasks,
-        Self::Agents,
-        Self::Rooms,
         Self::Machines,
-        Self::Log,
+        Self::Rooms,
+        Self::Agents,
         Self::Clipboard,
         Self::Transfers,
+        Self::Log,
         Self::Settings,
     ];
     /// Those in the navigation at the side. The numbers open them in this order: what the
@@ -69,16 +69,16 @@ impl View {
         Self::Home,
         Self::Messages,
         Self::Tasks,
-        Self::Agents,
-        Self::Rooms,
         Self::Machines,
-        Self::Log,
+        Self::Rooms,
+        Self::Agents,
         Self::Clipboard,
+        Self::Log,
         Self::Settings,
     ];
     /// Whether a group of them begins here.
     pub fn begins(self) -> bool {
-        matches!(self, Self::Rooms | Self::Clipboard)
+        matches!(self, Self::Machines | Self::Clipboard)
     }
 
     /// Those at the bottom of a narrow window.

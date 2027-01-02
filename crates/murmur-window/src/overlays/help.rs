@@ -1,11 +1,14 @@
 //! The pages of the guide, and the keyboard shortcuts that do something now.
 
 use eframe::egui::{
-    Align, Event, Key, Layout, OpenUrl, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
-    pos2, text::LayoutJob,
+    Align, Event, Key, Layout, OpenUrl, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, text::LayoutJob,
 };
 
-use super::Next;
+use super::{
+    Next,
+    help_keys::{KEY_ROW, Keys},
+};
 use crate::{
     app::{App, View},
     icons,
@@ -38,6 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 0.0;
         guide(app, ui);
+        words(ui);
         colours(ui);
         if width < TWO {
             for (title, lines) in &parts {
@@ -81,7 +85,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
 }
 
 /// The pages of the guide, by what each is about, and the views that they explain.
-const PAGES: [(&str, &str, &[View]); 14] = [
+const PAGES: [(&str, &str, &[View]); 23] = [
     ("start", "Getting started", &[View::Guide]),
     ("flows", "What you can do with murmur", &[View::Home]),
     (
@@ -108,6 +112,19 @@ const PAGES: [(&str, &str, &[View]); 14] = [
     ("security", "Security and the PIN", &[]),
     ("backup", "Backup, restore, and a lost machine", &[]),
     ("trouble", "When something does not work", &[View::Log]),
+    ("agents", "Your agents", &[View::Agents]),
+    (
+        "context",
+        "Texts that tell your agents how to work",
+        &[View::Text],
+    ),
+    ("example", "A complete example", &[]),
+    ("web", "The page on all your machines", &[]),
+    ("login", "Your password, and logging in", &[]),
+    ("nets", "Trusted nets", &[]),
+    ("sounds", "Sounds", &[]),
+    ("ssh", "Your other machines by SSH", &[]),
+    ("upkeep", "Updates, storage and removal", &[]),
 ];
 
 /// The one for the open view comes first.
@@ -142,6 +159,18 @@ fn guide(app: &App, ui: &mut Ui) {
     let words = "Without a network, run murmur docs in a terminal.";
     kit::small(ui, words);
     ui.add_space(20.0);
+}
+
+fn words(ui: &mut Ui) {
+    kit::heading(ui, "What the words mean");
+    ui.add_space(6.0);
+    for (name, about) in murmur_proto::CONCEPTS {
+        kit::text(ui, name, theme::medium(theme::BODY), None);
+        // Here it is no command line, so the signs around a command would only confuse.
+        kit::small(ui, about.replace('`', ""));
+        ui.add_space(8.0);
+    }
+    ui.add_space(12.0);
 }
 
 /// Whose something is, by its colour and sign.
@@ -211,7 +240,8 @@ fn parts(app: &App, letters: bool) -> Vec<(String, Lines)> {
 /// A key can have two combinations, each on a line of its own.
 fn presses(keys: &str) -> Vec<String> {
     let each = keys.split(" or ");
-    each.map(|keys| keys.replace('+', " ")).collect()
+    each.map(|keys| keys.replace("Equal", "=").replace('+', " "))
+        .collect()
 }
 
 /// How many parts are on the left so that both sides are about as long.
@@ -237,30 +267,44 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) -> bool {
     let keys = if theme::is_small(ui) { 120.0 } else { 132.0 };
     for (presses, about) in lines {
         let color = Palette::of(ui).text;
-        let mut job = LayoutJob::simple(
-            about.clone(),
-            theme::regular(theme::BODY),
-            color,
-            ui.available_width() - keys - theme::GAP,
-        );
+        let whole = ui.available_width();
+        let set = Keys::of(ui, presses, keys, whole);
+        let width = whole - set.left;
+        let font = theme::regular(theme::BODY);
+        let mut job = LayoutJob::simple(about.clone(), font, color, width);
         for section in &mut job.sections {
             section.format.line_height = Some(theme::LINE);
         }
         let text = ui.painter().layout_job(job);
-        let tall = (text.size().y + 10.0).max(LINE);
-        let size = Vec2::new(ui.available_width(), tall);
+        let tall = match set.is_above() {
+            true => set.tall + text.size().y + 4.0,
+            false => set.tall.max(text.size().y),
+        };
+        let size = Vec2::new(whole, (tall + 10.0).max(LINE));
         let (place, response) = ui.allocate_exact_size(size, Sense::hover());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, about));
-        let across = Layout::left_to_right(Align::Center);
-        let mut line = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
-        line.spacing_mut().item_spacing.x = theme::GAP;
-        for press in presses {
-            kit::keys(&mut line, press);
+        let (mut top, mut below) = (place.center().y - set.tall / 2.0, place.center().y);
+        below -= text.size().y / 2.0;
+        if set.is_above() {
+            top = place.top() + 5.0;
+            below = top + set.tall + 4.0;
         }
-        // What has many keys begins later.
-        let left = line.cursor().left().max(place.left() + keys + theme::GAP);
-        let top = place.center().y - text.size().y / 2.0;
-        ui.painter().galley(pos2(left, top), text, color);
+        let across = Layout::left_to_right(Align::Center);
+        for row in presses.chunks(if set.is_stacked {
+            1
+        } else {
+            presses.len().max(1)
+        }) {
+            let area = Rect::from_min_size(pos2(place.left(), top), Vec2::new(whole, KEY_ROW));
+            let mut line = ui.new_child(UiBuilder::new().max_rect(area).layout(across));
+            line.spacing_mut().item_spacing.x = theme::GAP;
+            for press in row {
+                kit::keys(&mut line, press);
+            }
+            top += KEY_ROW;
+        }
+        ui.painter()
+            .galley(pos2(place.left() + set.left, below), text, color);
     }
     ui.add_space(20.0);
     sets_up

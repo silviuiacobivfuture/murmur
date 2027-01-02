@@ -63,6 +63,7 @@ pub(super) fn answer(change: &ChangeInfo) -> Request {
         id: change.id,
         allow: true,
         seen: change.outcome.as_ref().unwrap().seen.clone(),
+        note: String::new(),
     })
 }
 

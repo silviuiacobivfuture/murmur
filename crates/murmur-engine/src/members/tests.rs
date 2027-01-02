@@ -100,6 +100,25 @@ fn machines_that_remove_each_other_are_both_removed() {
     assert_eq!(list(&members), [C]);
 }
 
+/// As a room from a backup begins: D goes on for A, B and C.
+#[test]
+fn nobody_of_before_can_remove_the_new_founder() {
+    let removed = |from: u64| {
+        members(&[
+            (id(A, 1), join(A)),
+            (id(A, 2), join(B)),
+            (id(A, from), remove(B, 7)),
+            (id(A, from + 1), remove(C, 9)),
+            (id(B, 8), remove(A, 0)),
+            (id(B, 9), join(D)),
+            (id(C, 10), remove(A, 0)),
+        ])
+    };
+    assert_eq!(list(&removed(3)), [A]);
+    // Later removals are judged as all others, since a stolen key can write them.
+    assert!(!removed(4).contains(A));
+}
+
 #[test]
 fn an_accomplice_gains_nothing_by_removing_the_remover() {
     let members = members(&[

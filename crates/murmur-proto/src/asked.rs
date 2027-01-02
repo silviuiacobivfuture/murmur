@@ -10,7 +10,8 @@ use crate::{Event, Order, Request};
 /// the error codes of 0.4.0, see `Codes`, and what is new in its inbox. 3 also knows
 /// messages to subagents and texts for agents. 4 also knows `Activity::Sound`. 5 also
 /// knows rooms shared with another person. 6 also knows the router, and what people ask each other.
-pub const READS: u16 = 6;
+/// 7 also knows answers of the router in its inbox.
+pub const READS: u16 = 7;
 
 /// A request as it is sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

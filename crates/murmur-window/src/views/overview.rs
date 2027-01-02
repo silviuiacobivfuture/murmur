@@ -211,7 +211,9 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     starts::rows(app, ui, machine);
     if machine.agents.is_empty() {
         ui.add_space(12.0);
-        kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
+        kit::note(ui, "No agent has joined yet.");
+        ui.add_space(6.0);
+        joining::begin(app, ui, Some(machine));
     }
     for agent in &machine.agents {
         ui.add_space(4.0);

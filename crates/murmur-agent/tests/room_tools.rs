@@ -144,6 +144,7 @@ async fn templates_are_shown_as_what_they_are() {
 #[tokio::test]
 async fn an_agent_can_read_how_the_room_works() {
     let (fake, mut client) = shopping().await;
+    fake.state().work.settings.projects[0].off = vec![murmur_proto::PlanePart::Module];
     let (text, _) = client.call("room", json!({})).await;
     println!("{text}");
     for part in [
@@ -151,6 +152,7 @@ async fn an_agent_can_read_how_the_room_works() {
         "  builder@desk (you): worker, project SHOP\n",
         "agents: auto\n  It does not count yet for builder@desk\n",
         "  SHOP \"Shop\", open tasks: 1, group @shop, checks: Light\n",
+        "    Turned off in Plane, so murmur leaves it out: Module.\n",
         "Tasks: on, written in Română, finished by the reviewer\n",
         "<murmur-room name=\"home\">\nPurpose, by your Human:\n| Sell more shoes\n",
     ] {

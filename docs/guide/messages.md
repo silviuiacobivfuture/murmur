@@ -127,8 +127,14 @@ murmur router agents
 murmur router move 3f9c2a-7 api@desk
 ```
 
+**When the router answers or asks back,** you get a notification, and the answer is in the Inbox
+under "New answers". It stays there until you open the chat of the router. That it handed a message
+on is no news: the agent that has the message answers you. To turn these notifications off, see "An
+agent answered you" in the settings.
+
 **While no router runs,** murmur finds the agent as in "Without an address". The same happens if you
-turned on "Always show me who gets a message first", or if you use `--ask-each` or `--dry-run`.
+turned on "Always show me who gets a message first", or if you use `--ask-each` or `--dry-run`. Such a message also stands in the chat of the router, with the
+agent that got it.
 
 **If it says "Cannot run",** its chat says why. Choose "Start it again", or run `murmur router on`.
 `murmur router off` closes it. Its chat stays.
@@ -166,6 +172,17 @@ then.
 A message that did not arrive says why: denied, rejected, or not delivered in time. Press "Send
 again" to send the same text and files as a new message.
 
+In a terminal, `murmur history` shows the ID of each message:
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
+If you sent the message to a group, the ID of one copy means all of them. Agents that have the message
+already keep it. An agent cannot use these commands for your messages.
+
 If the room has a PIN, murmur asks for it for each of these, as when you send.
 
 ## Files
@@ -182,6 +199,9 @@ murmur transfers
 `murmur files` shows the last 20, and so does `murmur files list`. For more, add
 `--limit 50`. `murmur transfers` shows what moves now. When you save a file, murmur never
 replaces one that is already there.
+
+If several machines have a large file, each of them sends a part of it. If one of them is slow, the
+others send more. You do nothing for this.
 
 If a file did not arrive, "Transfers" shows it. Press "Try again" to continue where it stopped, or
 "Stop" while it moves. Only the machine that gets a file can try again.
@@ -238,6 +258,7 @@ murmur looks into texts, documents and PDF files in a separate process, away fro
 ```
 murmur history
 murmur history --full
+murmur history --find "price list"
 murmur history --limit 50
 murmur inbox
 murmur inbox api --all
@@ -254,9 +275,12 @@ In `watch`, Enter opens what is marked. If a message waits, read all of it first
 allows it and `d` denies it. Without a terminal, `watch` prints a line for everything that
 happens.
 
-In the window and on the page, open the menu above a chat. "Remove chat"
-takes it out of the list. "Undo" brings it back at once, and a new message brings it back
+In the window and on the page, open the menu above a chat. "Hide chat"
+takes it out of the list. "Undo" shows it again at once, and a new message shows it again
 later. murmur deletes nothing: `murmur history` still shows the chat.
+
+If you remove an agent, its chat closes, unless you began to write in it. You find it below
+"Removed agents" at the end of the list.
 
 ## Scripts
 

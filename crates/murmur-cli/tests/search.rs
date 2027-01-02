@@ -66,7 +66,7 @@ fn offers(after: usize) -> impl FnMut(&Request) -> Reply + Send {
 #[tokio::test]
 async fn setup_says_who_did_not_answer_and_looks_again() {
     let mut world = with_others();
-    world.person(&["", "1", "1", "mini", "right words", "n"]);
+    world.person(&["1", "1", "right words", "n"]);
     let code = world.run(&["setup"], offers(1)).await;
     let shown = world.err.text();
     assert_eq!(code, 0, "{shown}");
@@ -80,7 +80,7 @@ async fn setup_says_who_did_not_answer_and_looks_again() {
 #[tokio::test]
 async fn a_computer_that_answers_can_be_joined_without_its_address() {
     let mut world = with_others();
-    world.person(&["", "2", "mini", "right words", "n"]);
+    world.person(&["2", "right words", "n"]);
     let code = world.run(&["setup"], offers(9)).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert!(matches!(world.changes().as_slice(),
@@ -113,7 +113,7 @@ async fn setup_offers_to_let_murmur_through_the_firewall_of_a_mac() {
     for (answer, changes) in [("", true), ("n", false)] {
         let mut world = with_others();
         mac(&mut world);
-        world.person(&["", answer, "1", "mini", "right words", "n"]);
+        world.person(&[answer, "1", "right words", "n"]);
         let code = world.run(&["setup"], offers(0)).await;
         assert_eq!(code, 0, "{}", world.err.text());
         let log = world.commands.lock().unwrap().join("\n");

@@ -62,7 +62,7 @@ function noGauges(machine) {
     default:
   }
   if (!failure) return null;
-  if (failure.code === 'machine.outdated') return h('div', { class: 'block' }, badge('WARNING', 'Needs a newer murmur', 'warn'), note(`murmur on ${name} is too old to tell about itself.`), line(updateButton(machine)));
+  if (failure.code === 'machine.outdated') return h('div', { class: 'block' }, badge('WARNING', 'Needs a newer murmur', 'warn'), note(`murmur on ${name} is too old to tell about itself.`), line(updateButton(machine)), tooOld(machine));
   return h('div', { class: 'block', role: 'alert' }, failureLines(failure), line(button('Try again', () => retryMachine(hex(machine.id)), { id: 'gauges-again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })));
 }
 const gated = (machine, make) => noGauges(machine) || make();
@@ -104,7 +104,8 @@ function detailsOf(known) {
 const moreAgents = (machine) => h('div', { key: 'more', class: 'line wraps' },
   machine.agents.length > 0 && menuButton('move-from', 'Move an agent of this machine to another room', 'Move an agent', machine.agents.map((agent) => [`${agent.name}@${machine.name}`, titleOfAgent(agent), agent.name]), null,
     (who) => withScript(mapScript, ({ openMove }) => openMove(who))),
-  button('Add Claude sessions', () => withScript(lazy, ({ membersEdit }) => openWithPin(membersEdit(machine.name))), { id: 'add-claudes', icon: 'ROBOT', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }));
+  machine.agents.length > 0 && button('New agent', () => startAgent({ machine: machine.name }), { icon: 'PLUS', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }),
+  machine.agents.length > 0 && button('Add Claude sessions', () => withScript(lazy, ({ membersEdit }) => openWithPin(membersEdit(machine.name))), { id: 'add-claudes', icon: 'ROBOT', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }));
 
 // Agents with what they and their programs use, and the largest programs.
 function agentsOn(machine, known) {
@@ -114,7 +115,7 @@ function agentsOn(machine, known) {
   const programs = live && valueOf(live.processes);
   return [
     machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, machine.agents.map((agent) => agentSettings(machine, agent, loads.get(agent.name), isComing)))
-      : note('No agent of this room is on this machine.'),
+      : [note('No agent of this room is on this machine.'), beginAgent(machine)],
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
     moreAgents(machine),
     isComing && programsGhost(),
@@ -150,6 +151,10 @@ function factsOfSpecs(specs) {
 
 const shares = (now, ...others) => [...new Set([0, ...others, now])].sort((a, b) => a - b).map((share) => [share, null, share ? percent(share) : 'Off']);
 
+// Why the button for its update is off, with the way that works once.
+const tooOld = (machine) => machine.online && !machine.facts && h('div', { key: 'too old', class: 'lines' },
+  note(`This murmur cannot be updated from here. Run this command on ${machine.name} once. Later versions update from here.`), commandLine('murmur update'));
+
 function settingsPart(machine, known) {
   const current = machinePolicy(machine);
   const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
@@ -164,6 +169,7 @@ function settingsPart(machine, known) {
     !machine.online && badge('WIFI_SLASH', 'Offline. Changes apply when it is back', 'plain'),
     h('div', { key: 'policy', class: 'line wraps setting' }, h('div', { class: 'lines grow' }, word('Receive policy', 'medium'), h('span', { class: 'small soft' }, policyReach(machine))), policyWaiting(machine, null), policyButton(machine, null, current, label)),
     setting('Version', versionOf(machine) || 'Not known while it is offline', updateButton(machine)),
+    tooOld(machine),
     machine.is_this && rooms().length > 0 && note(inRooms()),
     waitingLines(machine),
     !noGauges(machine) && (known.limits ? block : (_, ...kids) => ghost('limits', ASKING, kids))({ key: 'limits' }, h('h3', { class: 'medium' }, 'Warn me'),
@@ -178,4 +184,4 @@ function settingsPart(machine, known) {
 Object.assign(CARD_TEXTS, { 'gauge-limits': [({ machine }) => `The warnings of ${machine} are unchanged`, ({ machine }) => `The warnings of ${machine} are changed`] });
 
 // What the page needs of these screens.
-machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, tendMachines, restartAgent, dismissAgent, ownPart };
+machinesScript.made = { machinesView, machinePage, permitSheet, offerPart, toldPart, tendMachines, restartAgent, dismissAgent, leaves, ownPart };

@@ -15,7 +15,7 @@ pub const MAX_READ: usize = 200;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InboxItem {
     /// The ID that `Request::Select` takes. An answer goes to this room,
-    /// whichever one a screen shows.
+    /// whichever one a screen shows. Empty for the router, which is in no room.
     #[serde(rename = "session")]
     pub room: String,
     #[serde(rename = "session_name")]
@@ -41,10 +41,12 @@ pub enum Waiting {
     Role {
         request: RoleRequest,
     },
-    /// The lead is away.
+    /// The lead is away, or the Human removed it.
     Leaderless {
         agent: Address,
         since: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        removed: bool,
     },
     /// The newest answer of an agent, if the Human has not read it yet. Reading
     /// it covers the earlier ones. Of a long text only the beginning is here,
@@ -97,6 +99,13 @@ pub enum Waiting {
     Rule {
         notice: RuleNotice,
     },
+}
+
+impl InboxItem {
+    /// Whether it is an answer of the router. Only for clients that read 7.
+    pub fn is_of_router(&self) -> bool {
+        self.room.is_empty() && matches!(self.what, Waiting::Answer { .. })
+    }
 }
 
 impl Waiting {

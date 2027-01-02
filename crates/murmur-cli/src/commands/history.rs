@@ -1,18 +1,21 @@
 //! `murmur history` and `murmur inbox`.
 
 use murmur_core::{Label, Timestamp};
-use murmur_proto::{Delivery, Event, Item, Reply};
+use murmur_proto::{Delivery, Event, FindAsk, Item, MIN_FIND, Reply, Request};
 
 use super::{
     NO_ROOM, Outcome,
     messages::{Names, block, is_visible},
 };
-use crate::{CliError, Env, args, daemon::Daemon, error::exit};
+use crate::{CliError, Env, args, daemon::Daemon, error::exit, text::clean};
 
 pub async fn run(env: &mut Env, args: args::History) -> Outcome {
     let before = args.before.as_deref().map(position).transpose()?;
     let mut daemon = Daemon::connect(env).await?;
     let limit = args.limit.limit;
+    if let Some(words) = &args.find {
+        return find(env, &mut daemon, words, before, &args).await;
+    }
     let items = daemon.history(before, limit).await?;
     if env.json {
         env.print_json(&Reply::Items { items })?;
@@ -53,6 +56,70 @@ pub async fn run(env: &mut Env, args: args::History) -> Outcome {
     }
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+/// What has all of these words, as the search on the screens finds it.
+async fn find(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    words: &str,
+    before: Option<Timestamp>,
+    args: &args::History,
+) -> Outcome {
+    let words = words.trim();
+    if words.chars().count() < MIN_FIND {
+        return Err(CliError::Usage {
+            message: "the words to find are too short".into(),
+            fix: format!("give at least {MIN_FIND} letters, such as --find \"price list\""),
+        });
+    }
+    let request = Request::Find(FindAsk::Words {
+        text: words.into(),
+        before,
+        limit: args.limit.limit,
+    });
+    let found = match daemon.request(env, &request).await? {
+        Reply::Found(found) => found,
+        _ => return Err(CliError::UnexpectedReply),
+    };
+    if env.json {
+        env.print_json(&Reply::Found(found))?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let status = daemon.status().await?;
+    let names = Names::new(&status, &found.items);
+    let blocks = found.items.iter().rev();
+    let blocks: Vec<_> = blocks
+        .map(|item| block(&look, &names, item, args.full))
+        .collect();
+    let tasks = found
+        .tasks
+        .iter()
+        .map(|task| format!("{}  {}\n", clean(&task.key), clean(&task.title)));
+    let mut text: String = tasks.collect();
+    if !text.is_empty() && !blocks.is_empty() {
+        text.push('\n');
+    }
+    text += &joined(&blocks);
+    if text.is_empty() {
+        text = match found.next {
+            Some(_) => "Nothing was found so far.".into(),
+            None => "Nothing was found. All of your words have to be in it.".into(),
+        };
+    }
+    if let Some(Timestamp { millis, counter }) = found.next {
+        let words = quoted(words);
+        let older = format!("Older: murmur history --find {words} --before {millis}.{counter}");
+        text += &format!("\n{}", look.hint(&older));
+    }
+    env.print(&text)?;
+    Ok(exit::OK)
+}
+
+/// For a command that somebody copies into a shell.
+fn quoted(words: &str) -> String {
+    format!("'{}'", words.replace('\'', "'\\''"))
 }
 
 /// An empty line sets off entries with a text; short events follow each other.

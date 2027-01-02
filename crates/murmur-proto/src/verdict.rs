@@ -107,7 +107,8 @@ impl Event {
     /// Whether an answer can be about this.
     pub fn is_answerable(&self) -> bool {
         if let Self::Bond { bond, .. } = self {
-            return matches!(bond.read(), Ok(crate::PersonBond::AgentAsked { .. }));
+            use crate::PersonBond::{AgentAsked, Knocked};
+            return matches!(bond.read(), Ok(AgentAsked { .. } | Knocked { .. }));
         }
         matches!(
             self,

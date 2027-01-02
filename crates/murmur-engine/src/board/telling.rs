@@ -126,7 +126,26 @@ impl Engine {
         };
         let has_first = !self.is_quiet(view, all)
             && worker.is_some_and(|worker| self.owes_review(worker, all).is_some());
-        all.iter().any(is_busy) || has_first || self.not_ready(view, all).is_some()
+        all.iter().any(is_busy)
+            || has_first
+            || self.not_ready(view, all).is_some()
+            || all.iter().any(|other| self.goes_before(other, view, all))
+    }
+
+    /// Whether the same worker has a more important task, or one that is due earlier, and
+    /// nothing holds that one back.
+    fn goes_before(&self, other: &View<'_>, view: &View<'_>, all: &[View<'_>]) -> bool {
+        other.id != view.id
+            && other.state == TaskState::ToDo
+            && other.fold.worker.is_some()
+            && other.fold.worker == view.fold.worker
+            && other.fold.paced.turn() < view.fold.paced.turn()
+            && other.fold.waits.is_none()
+            && !other.is_unmade
+            && !self.rules_of(other).is_off()
+            && !self.is_foreign_task(other)
+            && !self.needs_yes(&other.fold)
+            && self.not_ready(other, all).is_none()
     }
 
     /// Whether the worker of a task read that it is theirs, but could not begin, since

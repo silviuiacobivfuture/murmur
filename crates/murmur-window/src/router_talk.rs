@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use murmur_core::Address;
 use murmur_proto::{
-    EntryId, Event, Failure, Handed, HandedOn, Item, Reply, Request, RouteAsk, RouteTarget,
+    EntryId, Event, Failure, Handed, HandedOn, Item, Quick, Reply, Request, RouteAsk, RouteTarget,
     RouterInfo, RouterStep,
 };
 
@@ -50,11 +50,26 @@ impl RouterTalk {
         self.is_old |= matches!(update, Update::History { before: None, .. });
     }
 
+    pub fn has(&self, id: EntryId) -> bool {
+        self.items.iter().flatten().any(|item| item.id == id)
+    }
+
     /// Where a message went last.
     pub fn handed(&self, message: EntryId) -> Option<Handed> {
         let items = self.items.iter().flatten().rev();
         let mut steps = items.filter_map(|item| step(item));
         steps.find(|handed| handed.message == message)
+    }
+}
+
+/// What the Human wrote without an address, and murmur sent without the router.
+pub fn quick(item: &Item) -> Option<Quick> {
+    match &item.event {
+        Event::Routed(step) => match step.read() {
+            Ok(RouterStep::Quick(quick)) => Some(quick),
+            _ => None,
+        },
+        _ => None,
     }
 }
 

@@ -65,7 +65,7 @@ impl App {
         Some(match with {
             Recipient::Agent(_) => Closed {
                 reason: format!("{name} was removed from this room. {end}"),
-                help: Some("To write to it again, type /murmur in its Claude."),
+                help: Some("A new agent can go on with its work."),
             },
             Recipient::Group(_) => Closed {
                 reason: format!("The group {name} is not there any more. {end}"),

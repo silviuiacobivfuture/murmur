@@ -45,6 +45,8 @@ async fn the_page_is_small_and_loaded_only_once() {
         let old = get(&setup, path, "", "If-None-Match: \"other\"\r\n").await;
         assert_eq!(old.status, 200);
     }
+    // `scripts/budgets.py` compares it with the last release.
+    println!("budget page_bytes {total}");
     assert!(total < 128_000, "{total} bytes");
 }
 

@@ -43,6 +43,7 @@ fn main() -> ExitCode {
     if let Some(code) = murmur_view::child::run(&arguments) {
         return ExitCode::from(code);
     }
+    murmur_proto::explain_with(murmur_cli::explained);
     #[cfg(unix)]
     background::become_shell(&arguments);
     let started = runtime(&arguments).enable_all().build();
@@ -107,15 +108,15 @@ async fn command(arguments: &[String]) -> ExitCode {
     let mut env = Env::real();
     env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
-    if matches!(command, None | Some("doctor" | "fix" | "setup")) {
+    if matches!(
+        command,
+        None | Some("accept" | "doctor" | "fix" | "join" | "setup")
+    ) {
         equip(&mut env);
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
-    if code == exit::OK
-        && env.more_follows
-        && let Some(status) = env.entered.take()
-    {
-        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+    if code == exit::OK && env.more_follows && env.entered.take().is_some() {
+        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env));
         if goes_on && let Err(error) = murmur_cli::lead_on(&mut env).await {
             env.report(&error);
         }
@@ -129,6 +130,7 @@ fn equip(env: &mut Env) {
         env.claude = claude.to_string_lossy().into_owned();
     }
     env.has_plugin = murmur_agent::is_plugin_installed();
+    env.program = Some(welcome::PROGRAM);
     env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
 }
 
@@ -163,6 +165,21 @@ fn extras() -> Vec<Extra> {
             command(
                 "paste",
                 "Put what you copied last, on any machine, on this one's clipboard",
+            )
+            .arg(
+                flag("here")
+                    .conflicts_with_all(["forget", "notify"])
+                    .help("Save the files in this folder instead. No file is replaced"),
+            )
+            .arg(
+                flag("save")
+                    .conflicts_with_all(["forget", "here"])
+                    .help("Save the files in Downloads instead. No file is replaced"),
+            )
+            .arg(
+                flag("show")
+                    .requires("save")
+                    .help("Show the folder after that"),
             )
             .arg(flag("continue").help("Continue the paste that was interrupted"))
             .arg(
@@ -213,7 +230,10 @@ fn extras() -> Vec<Extra> {
         ),
         extra(local::command(), local::run),
         extra(hidden(cards::NAME), cards::run),
-        extra(hidden("hold"), clip::hold),
+        extra(
+            hidden("hold").args([clip::MARKED, clip::AS_PICTURE].map(flag)),
+            clip::hold,
+        ),
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),

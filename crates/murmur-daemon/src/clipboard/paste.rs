@@ -9,7 +9,9 @@ use std::{
 };
 
 use murmur_net::NetError;
-use murmur_proto::{Activity, Attachment, EntryId, Event, Item, PasteInfo, PasteState, Pasted};
+use murmur_proto::{
+    Activity, Attachment, EntryId, Event, Item, PasteInfo, PasteState, Pasted, Reply,
+};
 use serde::{Deserialize, Serialize};
 use tokio::{sync::Notify, task::block_in_place};
 
@@ -170,8 +172,18 @@ pub(crate) fn info(house: &House) -> Option<PasteInfo> {
     })
 }
 
+/// With where and when it was copied, so that nobody pastes something old unnoticed.
+fn answer(room: &Room, item: &Item, content: Pasted) -> Reply {
+    let is_own = item.id.author == room.hub.key.id();
+    Reply::Pasted {
+        content,
+        from: (!is_own).then(|| item.machine.clone()),
+        at: Some(item.timestamp.millis),
+    }
+}
+
 /// Fetches the newest clip, or continues the paste that was interrupted.
-pub(crate) async fn paste(house: &House, resume: bool) -> Result<Pasted, DaemonError> {
+pub(crate) async fn paste(house: &House, resume: bool) -> Result<Reply, DaemonError> {
     let (room, item, files) = if resume {
         let record = house.pastes.record();
         let record = record.ok_or(ClipboardError::NothingToContinue)?;
@@ -194,7 +206,9 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Pasted, DaemonE
         }
         let (room, item) = newest.ok_or(ClipboardError::NothingShared)?;
         let files = match &item.event {
-            Event::ClipText(text) => return Ok(Pasted::Text(text.clone())),
+            Event::ClipText(text) => {
+                return Ok(answer(&room, &item, Pasted::Text(text.clone())));
+            }
             Event::ClipFiles(files) => files.clone(),
             _ => return Err(ClipboardError::NothingShared.into()),
         };
@@ -212,7 +226,10 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Pasted, DaemonE
         () = attempt.stop.notified() => Err(ClipboardError::Replaced.into()),
     };
     let result = match gathered {
-        Ok(paths) => attempt.end().map(|()| Pasted::Files(paths)),
+        Ok(paths) => {
+            let ended = attempt.end();
+            ended.map(|()| answer(&room, &item, Pasted::Files(paths)))
+        }
         Err(DaemonError::FileUnavailable) if is_near(&room, &item) => {
             attempt.end()?;
             Err(ClipboardError::Gone(item.machine).into())

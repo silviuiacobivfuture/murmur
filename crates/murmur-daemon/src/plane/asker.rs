@@ -199,6 +199,14 @@ impl Asker {
                 desk.has_written(told);
             }
         }
+        let ordered = std::mem::take(&mut desk.orderly.news);
+        if !ordered.is_empty() {
+            hub.update(|engine| {
+                ordered
+                    .iter()
+                    .try_for_each(|one| engine.ordered_in_plane(one, now()))
+            })?;
+        }
         let problem = desk.trouble();
         let is_told = {
             let mut live = lock(&hub.plane.live);

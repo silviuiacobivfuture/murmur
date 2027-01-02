@@ -8,19 +8,20 @@
 //! `password` keeps and changes the password, `adopt` begins the group with the password
 //! of a room and brings groups together, `rooms` lets a machine into further rooms,
 //! `enter` logs a machine in, `lost` is for a machine or a password that is gone, and
-//! `told` is what other machines and screens see of all that.
+//! `nets` is the one list of nets, and `told` is what other machines and screens see of all that.
 
 mod adopt;
 mod alike;
 mod enter;
+mod folder;
 mod lost;
+mod nets;
 pub(crate) mod password;
 mod rooms;
 mod told;
 
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -39,20 +40,21 @@ use tokio::{sync::Mutex as AsyncMutex, task::block_in_place, time::sleep};
 pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
-    enter::found_here,
+    enter::{find, found_here},
+    nets::{
+        answer as answer_net, change as change_nets, follow as follow_room, is_ours as is_our_net,
+    },
     rooms::{by_room_key, machines_in, rooms_of},
     told::{State, facts, info},
 };
 use crate::{
     DaemonError, backup,
     house::{House, Room},
-    hub::{Hub, lock, now},
+    hub::{Hub, lock},
     human::Proven,
     log,
     login::Compared,
-    plane,
-    profile::Profile,
-    router, shared,
+    plane, router, shared,
 };
 
 pub(crate) const FOLDER: &str = "own";
@@ -75,6 +77,7 @@ pub(crate) struct Own {
     tried: Mutex<HashMap<(MachineId, [u8; 16]), Instant>>,
     /// The backups of this machine, and the copies that its others leave here.
     pub(crate) backup: backup::State,
+    nets: nets::State,
 }
 
 impl Own {
@@ -175,49 +178,19 @@ pub(crate) fn is_group(hub: &Hub) -> bool {
     group.is_some_and(|group| std::ptr::eq(Arc::as_ptr(&group), hub))
 }
 
-fn root(house: &House) -> PathBuf {
-    house.folder.join(FOLDER)
-}
-
 /// Opens the group, and begins it with the password of a room if there is none yet.
 pub(crate) async fn open(house: &Arc<House>) -> Result<(), DaemonError> {
-    let folder = block_in_place(|| kept(&root(house)))?;
+    let folder = block_in_place(|| folder::kept(house))?;
     let place = match folder {
         Some(folder) => house.open_own(&folder).await?,
-        None => house.open_own(&new_folder(house)).await?,
+        None => house.open_own(&folder::new(house)).await?,
     };
     lock(&house.own.places).push(place);
     adopt::begin(house).await?;
     told::refresh(house)?;
     house.spawn(backup::run(house.clone()));
+    house.spawn(nets::run(house.clone()));
     plane::settle(house)
-}
-
-fn new_folder(house: &House) -> PathBuf {
-    root(house).join(format!("{:013}", now()))
-}
-
-/// The newest one that is complete. What is left of others is deleted.
-fn kept(root: &Path) -> Result<Option<PathBuf>, DaemonError> {
-    if !root.try_exists()? {
-        return Ok(None);
-    }
-    let mut folders = Vec::new();
-    for entry in std::fs::read_dir(root)? {
-        folders.push(entry?.path());
-    }
-    folders.sort();
-    let mut kept = None;
-    for folder in folders.into_iter().rev() {
-        let profile = Profile::open(&folder)?;
-        profile.finish_erasing()?;
-        // One that cannot be read is an error, and not one that is not there.
-        match profile.enrolment()? {
-            Some(_) if kept.is_none() => kept = Some(folder),
-            _ => std::fs::remove_dir_all(&folder)?,
-        }
-    }
-    Ok(kept)
 }
 
 /// Right after this machine entered a room, so that whoever asks next finds a password.
@@ -260,6 +233,10 @@ async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
             password::believe(house)?;
             lost::settle(house)?;
             rooms::note(house)?;
+            nets::note(house)?;
+            if nets::in_step(house, false)? {
+                house.own.has_failed.store(true, Ordering::Relaxed);
+            }
         }
         told::refresh(house)?;
         plane::settle(house)?;
@@ -274,7 +251,7 @@ pub(crate) async fn handle(
     compared: &Compared,
 ) -> Result<Reply, DaemonError> {
     let reply = match ask {
-        LoginAsk::Find => enter::find(house).await?,
+        LoginAsk::Find => find(house).await?,
         LoginAsk::Join {
             through,
             machine,
@@ -305,6 +282,12 @@ pub(crate) async fn handle(
             lost::stop(house).await?;
             LoginReply::State(info(house))
         }
+        LoginAsk::Nets => return nets::show(house).await.map(Reply::Login),
+        LoginAsk::NetPreview { room, net, stay } => {
+            let preview = nets::preview(house, (&room, &net), &stay).await;
+            return preview.map(Reply::Login);
+        }
+        LoginAsk::IgnoreNet { net } => nets::ignore(house, net).await?,
         // `login` answers them.
         _ => return Err(murmur_engine::EngineError::Internal.into()),
     };

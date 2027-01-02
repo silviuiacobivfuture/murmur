@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Label, Recipient};
 use murmur_proto::{PhoneId, Status, TaskInfo};
 
-use super::{guide, home, home_rows, own, serving, starts, tasks};
+use super::{fleet, guide, home, home_rows, own, serving, starts, tasks};
 use crate::{
     app::{App, View},
     board::Group,
@@ -16,6 +16,7 @@ use crate::{
     people,
     text::{self, one_line, plural},
     theme::{self, Tone},
+    ways,
 };
 
 /// Tasks that are shown at first.
@@ -88,10 +89,16 @@ fn lines(app: &App, status: &Status) -> Vec<Line> {
         for one in old.filter(|one| !one.is_newest && one.online) {
             let has = one.version.as_deref().unwrap_or("0.1.1 or older");
             let (has, newest) = (one_line(has, 40), one_line(&versions.target, 40));
+            let mut all = status.machines.iter();
+            let found = all.find(|machine| machine.name == one.machine);
+            let how = match found.is_some_and(fleet::too_old) {
+                true => ". Run `murmur update` there once",
+                false => "",
+            };
             lines.push(Line {
                 glyph: icons::DOWNLOAD_SIMPLE,
                 title: format!("{} has an old murmur", one.machine),
-                about: format!("It has {has}, the newest is {newest}"),
+                about: format!("It has {has}, the newest is {newest}{how}"),
                 to: To::Machine(one.machine.clone()),
             });
         }
@@ -123,7 +130,7 @@ fn stopped(app: &App, status: &Status) -> Vec<Line> {
         Line {
             glyph: stopped.look.icon,
             title: format!("{title}: {}", stopped.look.word.to_lowercase()),
-            about: stopped.about.into(),
+            about: stopped.about,
             to: To::Agent(who),
         }
     };
@@ -199,7 +206,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 fn draw(app: &mut App, ui: &mut Ui, lines: &[Line]) {
     for one in lines {
-        if !line(ui, one) {
+        let is_pressed = line(ui, one);
+        if let To::Agent(who) = &one.to
+            && let Some(press) = ways::go_on(app, ui, who)
+        {
+            press.carry_out(app);
+        }
+        if !is_pressed {
             continue;
         }
         match &one.to {

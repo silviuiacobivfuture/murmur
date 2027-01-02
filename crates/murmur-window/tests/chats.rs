@@ -121,7 +121,8 @@ fn nothing_can_be_written_to_a_removed_agent() {
             &stage,
             &[
                 REASON,
-                "To write to it again, type /murmur in its Claude.",
+                "A new agent can go on with its work.",
+                "Start a new agent",
                 "Removed",
             ],
         );
@@ -251,7 +252,7 @@ fn a_removed_agent_and_everybody_have_only_what_works() {
     stage.reach(gone::LINE);
     let pos = at(&stage, A1).center();
     right_click(&mut stage, pos);
-    let only = ["Open the chat", "Copy its address", "Remove chat"];
+    let only = ["Open the chat", "Copy its address", "Hide chat"];
     assert_eq!(menu(&stage), only);
     stage.key(Key::Escape);
     let pos = at(&stage, "Whole room: home, @all").center();
@@ -356,4 +357,19 @@ fn long_names_stay_in_a_narrow_list() {
         let facts = at(&stage, "desk, the-room-with-a-long-name, Reviewer, WEB");
         assert!(row.contains_rect(facts), "{facts} in {row}");
     }
+}
+
+#[test]
+fn the_chat_of_an_agent_closes_when_it_is_removed() {
+    let mut stage = Stage::new(Some(data::busy()), WIDE);
+    stage.view("Chats");
+    stage.reach(REVIEWER);
+    stage.wait_for("Write to Code reviewer on desk");
+    stage.daemon.as_ref().unwrap().change(|state| {
+        let agents = &mut state.status.machines[0].agents;
+        agents.retain(|one| one.name.as_str() != "reviewer");
+    });
+    stage.wait_for(gone::LINE);
+    stage.settle();
+    hides(&stage, &["was removed from this room"]);
 }

@@ -56,7 +56,8 @@ fn every_view_opens_by_key_at_every_size_with_and_without_data() {
 fn help_opens_and_escape_closes_it_before_the_window() {
     let mut stage = busy();
     stage.key(Key::F1);
-    assert!(stage.shows("Read how it works"));
+    assert!(stage.shows("Read how it works") && stage.shows("What the words mean"));
+    assert!(stage.shows("Your password, and logging in"));
     // The hotkeys for other programs are apart from the window's own keys.
     assert!(stage.shows("Anywhere on this machine") && stage.shows("Super"));
     assert!(stage.shows("Here, in Inbox"));
@@ -109,7 +110,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
 #[test]
 fn a_change_in_the_room_appears_by_itself() {
     let mut stage = busy();
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.daemon.as_ref().unwrap().change(|state| {
         state.status.machines[0].agents[0].activity = "Writing the migration".into();
     });
@@ -149,7 +150,7 @@ fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) -> PathBuf {
 #[test]
 fn files_dropped_on_an_agent_are_attached_for_it() {
     let mut stage = busy();
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     let agent = stage
         .window
         .get_all_by_label_contains("Code reviewer, reviewer@desk")

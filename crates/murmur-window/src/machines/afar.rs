@@ -111,6 +111,7 @@ impl App {
             Reply::Control(reply) => reply,
             _ => {
                 self.look_settings(id);
+                self.look_ssh(id);
                 return true;
             }
         };

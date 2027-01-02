@@ -215,6 +215,20 @@ pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
     })
 }
 
+/// The same for the router, which is in no room and has no title of its own.
+pub(super) fn router(item: &Item) -> Option<Notice> {
+    let Event::Answer(answer) = &item.event else {
+        return None;
+    };
+    Some(Notice {
+        news: Some(NewsKind::Answer),
+        title: "The router answered you".into(),
+        body: one_line(&answer.text, MAX_PREVIEW),
+        approval: None,
+        asks: false,
+    })
+}
+
 /// The outcome of a transfer. `None` while it is still going on.
 pub(super) fn transfer(transfer: &Transfer) -> Option<Notice> {
     if !transfer.failed && transfer.done < transfer.total {
@@ -290,5 +304,45 @@ pub(super) fn problem(failure: &Failure) -> Notice {
         },
         approval: None,
         asks: false,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use murmur_core::Timestamp;
+    use murmur_proto::{Answer, EntryId};
+
+    use super::*;
+
+    #[test]
+    fn what_the_router_says_is_one_line_without_a_room() {
+        let id = EntryId {
+            author: MachineId([1; 32]),
+            sequence: 1,
+        };
+        let item = Item {
+            id,
+            machine: "desk".parse().unwrap(),
+            timestamp: Timestamp::default(),
+            event: Event::Answer(Answer {
+                from: "router".parse().unwrap(),
+                to: id,
+                group: None,
+                text: "The shop\nor the office?".into(),
+            }),
+            state: None,
+            reason: None,
+            other_human: None,
+            by_murmur: false,
+            taken_back: false,
+            by_guest: None,
+        };
+        let notice = router(&item).unwrap();
+        assert_eq!(notice.news, Some(NewsKind::Answer));
+        assert_eq!(
+            notice.line(),
+            "The router answered you: The shop or the office?"
+        );
     }
 }

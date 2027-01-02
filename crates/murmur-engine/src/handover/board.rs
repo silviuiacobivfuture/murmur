@@ -22,7 +22,7 @@ pub(super) fn section(engine: &Engine) -> Section {
         TaskState::InWork => 1,
         _ => 2,
     };
-    open.sort_by_key(|task| (rank(task), task.info.since));
+    open.sort_by_key(|task| (rank(task), task.info.turn(), task.info.since));
     open.truncate(MAX_SHOWN);
     Section {
         title: format!(

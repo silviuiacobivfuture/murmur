@@ -1,12 +1,17 @@
 # Getting started
 
-You need about five minutes for two machines.
+Three steps lead to the first answer of an agent:
+
+1. **This machine is on the net.**
+2. **Your room and your password.**
+3. **The first agent answers.**
+
+The terminal, the window and the page show the same steps with the same words.
 
 ## What you need
 
-- The same Tailscale network on each machine, with the same user. Setup can install
-  Tailscale and log in.
-- If you have your own Headscale server, its address. It works too.
+- Tailscale on each machine, signed in with the same user. Your own Headscale server works too.
+  If something is missing, setup offers to install Tailscale and to sign in.
 - Claude Code on the machines where agents work.
 
 ## 1. Install
@@ -24,43 +29,69 @@ irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/insta
 ```
 
 The installer needs no administrator rights. It starts `murmur setup`, which leads you
-through a few steps. Setup shows how far you are, and explains each new word:
+through the three steps. Setup shows how far you are, and explains each new word:
 
 ```
-✓ ✓ ● ○ ○  Step 3 of 5  Your room
+✓ ● ○  Step 2 of 3  Your room and your password
 ```
 
 - **To answer,** use the arrow keys and Enter, or type the number of a choice. For yes or
   no, type `y` or `n`. Enter takes the marked answer.
 - **To stop,** press Escape or Ctrl+C at any time. What is done stays done. To continue,
-  run `murmur setup` again.
+  run `murmur setup` again. It goes on at the step where you stopped.
 - **If you use a screen reader,** or if the keys do not work, run
   `NO_COLOR=1 murmur setup`. Setup then uses plain lines, and you type each answer. In
   PowerShell, type `$env:NO_COLOR=1` first.
 
-About your network:
+## 2. Go through the three steps
 
-- **If Tailscale is missing,** setup shows the commands that install the latest version. It
-  runs them only after you say yes. This step needs administrator rights.
-- **If you must choose a network,** take Tailscale's own servers, or type the address of a
-  private one. Setup shows an address. Open it in a browser and sign in. Setup waits.
-  On a private server, its owner may have to let the machine in.
-- **If the machine is already in a network,** setup says which one, and uses it unless you
-  say no. Setup can then add another one.
+### Step 1: This machine is on the net
 
-**Warning:** Tailscale uses one network at a time. If you add another one, everything that
-uses the current one stops, such as SSH. If you stop the login, setup goes back.
+murmur looks at Tailscale, and starts itself in the background after your yes. If Tailscale is
+ready, there is no question about it.
 
-To name a private network before setup asks:
+If something is missing, setup says what it is and why it matters. Then it shows the exact command
+and asks. murmur runs the command only after you type `y`.
+
+- **If you say yes,** murmur does it. This needs administrator rights, so your system can ask for
+  your password. murmur does not see it.
+- **If you say no,** do it yourself in another terminal. Setup shows the command and waits up to 10
+  minutes. It goes on by itself when it is done.
+
+| What setup says | What murmur offers, or what you do |
+|---|---|
+| Tailscale is not installed on this machine | Install the latest version |
+| Tailscale does not answer on this machine | Start its service. On Windows, you do this |
+| Tailscale is not signed in on this machine | Choose a network, and sign in |
+| Tailscale is turned off on this machine | Turn it on |
+| The net did not let this machine in yet | Ask the administrator of the net |
+| The net does not reach this machine now | Connect it to the Internet. Setup goes on, but cannot find your other machines |
+| This machine is on another net | Sign in to the net that you named |
+| An older version of murmur runs | Say yes, and murmur starts again in the new version |
+
+**To choose a network,** take Tailscale's own servers, or type the address of a private server, such
+as Headscale. murmur tries the address first. Then it shows a page to open in a browser. Sign in
+there. On a private server, its owner may have to let the machine in.
+
+If the machine is in a network already, setup says which one and uses it. To use another one, name
+its server:
 
 ```
 murmur setup --login-server https://headscale.example.com
 ```
 
-## 2. Create a room on the first machine
+For Tailscale's own servers, the address is `https://controlplane.tailscale.com`. If the login fails
+or you stop it, murmur goes back to the network from before.
 
-A room is the private group of your machines. Setup first looks for a room on your other
-machines. If it finds none, it gives you these choices:
+**Warning:** Tailscale uses one network at a time. If you change it, everything that uses the
+network of now stops, such as SSH.
+
+### Step 2: Your room and your password
+
+A room is the private group of your machines. Setup first looks for murmur on your other
+machines. If it finds them, it offers to log in there first. See part 3.
+
+If it finds nothing, it gives you these choices:
 
 - **Look again:** your room is on another machine, which is off or does not run murmur.
 - **Join by address:** you know the name or address of that machine.
@@ -70,25 +101,36 @@ machines. If it finds none, it gives you these choices:
 
 For a new room, do these steps:
 
-1. **Type a name for the room.**
+1. **Type a name for the room,** or press Enter for `home`.
 2. **Type a password** with at least 10 characters. It is for you, and the same for all your
    machines and rooms. You type it once on each machine, and after each start of the computer.
 3. **Keep the password in a safe place.** murmur cannot show it again.
 4. **Choose if you want a PIN.** Say no for now, unless your agents run commands without
    asking you.
 
-Setup then shows the list "Set up your room" and leads you through it. See step 4.
+The machine gets the name that it has in the network. Setup says it and does not ask. To change it,
+run `murmur machines rename`, or start setup with `--machine` and a name.
 
 Good to know:
 
 - `murmur docs login` says when murmur asks for the password, and what to do if you forget it.
 - Messages can pass without you only if the room has a PIN. You can set it later with
   `murmur pin set`. `murmur docs security` explains it.
-- A room needs a lead, which gives out the work, and at least one worker. Until then it
-  says that it is not ready. You can choose them later with `murmur room agents`, or as in
-  step 4.
 - The room belongs to the network that this machine is on. `murmur docs nets` explains how
   to use several.
+
+### Step 3: The first agent answers
+
+An agent is a Claude session in the room. Setup first asks if it can add murmur to Claude Code.
+Then choose one of these:
+
+- **New agent:** type its folder. murmur opens Claude Code there in a window. This needs
+  your permission for that folder, and a PIN.
+- **Add a Claude that is open:** choose a Claude session that runs on this machine now.
+- **Look again:** you typed `/murmur` in Claude Code yourself. See part 5.
+
+Then press Enter to send the first message. Setup waits for the answer. When it comes, your room
+works.
 
 ## 3. Join from the second machine
 
@@ -122,41 +164,36 @@ Machines and their agents  2 of 2 online  ────────────�
 `murmur status --live` keeps this on the screen. Move with the arrow keys, and open
 something with Enter. You can answer what waits. Press `q` to leave.
 
-If you forgot what a word means, run `murmur concepts`. It explains the words with your own
-names.
+If you forgot what a word means, open "Help" in murmur, or run `murmur concepts`. The command
+explains the words with your own names.
 
-## 4. Follow the list "Set up your room"
+## 4. Add what you want
 
-A new room needs a few more things before it works. murmur shows them as a list, with the
-same words in the terminal, in the window and on the page:
+After the first answer, setup shows one list of what you can add. Choose "Nothing now" to leave it.
+All of it is optional:
 
-1. **A room for this machine.**
-2. **Your other machines.** You copy one command, and paste it on the other machine. murmur
-   notices by itself when the machine is in the room.
-3. **Agents.** For each machine, the list says what is missing: Claude Code, its plugin, or
-   an agent. A room needs two agents or more.
-4. **A lead and a worker.**
-5. **Messages between agents.** You choose Ask or Auto. With Ask, you read each message
-   first, and the work waits for you. With Auto, messages arrive immediately, and agents can
-   start work that you did not read. Auto needs a PIN.
-6. **Your first message.** This step is done when an agent answers.
+- **Your other machines.** You copy one command, and paste it on the other machine. murmur
+  notices by itself when the machine is in the room.
+- **More agents,** and **a lead and a worker.** The lead gives out the work. See
+  `murmur room agents`.
+- **Messages between agents.** You choose Ask or Auto. With Ask, you read each message
+  first, and the work waits for you. With Auto, messages arrive immediately, and agents can
+  start work that you did not read. Auto needs a PIN.
+- **Shortcuts** to copy and paste, **your phone, a PIN, tasks with Plane,** and **a colleague.**
 
-Below them are things that you can add: shortcuts to copy and paste, your phone, a PIN,
-tasks with Plane, and a colleague.
+Good to know:
 
 - **The list looks at the real state.** If you do a step in another way, it is done too.
-- **To leave out a step,** press "Skip". Steps 1, 3, 4 and 6 cannot be skipped, because a
-  room does not work without them.
-- **In the window and on the page,** the list is in the Inbox until the room works.
-- **To hide it,** press "Hide". To open it again, press "Open the list" in Settings.
-- **In a terminal,** run `murmur setup` again at any time. It continues with the next step.
-  `murmur status` names that step in one line.
+- **In the window and on the page,** the three steps are there from the start, also before this
+  machine is in a room. Later, they are in the Inbox until an agent answered.
+- **To hide them,** press "Hide". To open the whole list, press "Open the list" in Settings.
+- **To leave out something,** press "Skip". The three steps cannot be skipped.
+- **In a terminal,** run `murmur setup` again at any time. `murmur status` names the next step in
+  one line.
 
-You can also do the steps without the list. The next two parts say how.
+## 5. Add an agent yourself
 
-## 5. Add your first agent
-
-Agents do not appear by themselves. On each machine where an agent works:
+You can also add an agent without setup. On each machine where an agent works:
 
 1. Start Claude Code with `claude`.
 2. Type this in it:
@@ -205,7 +242,8 @@ cat password.txt | murmur join home --machine laptop --another --password-stdin
 - If murmur has a password already, a new room does not need one.
 - `--another` joins one more room without a question, if this machine is in a room already.
 
-Without a terminal, setup never installs Tailscale. It says what to do instead.
+Without a terminal, or with `--yes`, setup never installs Tailscale and never signs in. It shows the
+command, and stops.
 
 ## Next
 

@@ -78,6 +78,7 @@ pub(crate) struct House {
     pub(crate) trying: AsyncMutex<()>,
     pub(crate) find_claude: Option<FindClaude>,
     pub(crate) find_tools: Option<guide::FindTools>,
+    pub(crate) found: Mutex<guide::Around>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
     pub(crate) page_state: page::State,
@@ -124,6 +125,7 @@ impl House {
             trying: AsyncMutex::default(),
             find_claude: config.find_claude.clone(),
             find_tools: config.find_tools.clone(),
+            found: Mutex::default(),
             news: config.news.clone(),
             page_state: page::State::default(),
             page: web::Kept::default(),
@@ -136,10 +138,9 @@ impl House {
             tasks: Mutex::default(),
         });
         house.fleet.belongs_to(&house);
-        house.fleet.news.load(&Profile::open(&config.folder)?);
+        house.fleet.load(&Profile::open(&config.folder)?);
         house.fleet.ssh.open(&house.network, &house.folder);
         house.fleet.ssh.offer_terminals(config);
-        house.fleet.control.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
             // One damaged room must not keep the others from working.
@@ -161,6 +162,7 @@ impl House {
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
         house.spawn(guide::run(house.clone()));
+        house.spawn(guide::watch(house.clone()));
         house.spawn(plane::run(house.clone()));
         house.spawn(contexts::spread::run(house.clone()));
         house.spawn(control::run_trial(house.clone()));

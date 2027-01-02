@@ -28,6 +28,7 @@ mod follow;
 mod life;
 mod open;
 mod read;
+mod setup;
 
 pub(crate) use self::{
     agents::{closed, heard, is_closed, require_open},
@@ -301,6 +302,16 @@ impl Carried {
             }
         };
         self.write(hub, transfer, ended);
+    }
+
+    /// This machine sent a part, and others the rest.
+    pub(crate) fn shared(&self, hub: &Hub, transfer: &Transfer) {
+        let moved = bytes(transfer.done.saturating_sub(self.from));
+        let took = span(self.began.elapsed());
+        let name = &transfer.name;
+        let text = format!("A part of {name} was sent: {moved} in {took}. Others send the rest");
+        let record = record(LogLevel::Info, LogPart::Files, text);
+        self.write(hub, transfer, record);
     }
 
     fn write(&self, hub: &Hub, transfer: &Transfer, mut record: LogRecord) {

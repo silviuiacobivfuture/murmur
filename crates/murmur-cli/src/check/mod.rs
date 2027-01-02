@@ -44,7 +44,7 @@ pub enum Repair {
     Hotkeys,
     /// Has i3 read its config again.
     ReloadI3,
-    /// Installs the client, or logs it in. Both explain themselves and ask.
+    /// Installs the client, starts it, or signs it in. Each explains itself and asks.
     Tailscale,
 }
 

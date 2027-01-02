@@ -137,6 +137,17 @@ pub fn progress(ui: &mut Ui, screen: &LocalScreen) -> Asked {
         .flatten()
 }
 
+/// Whether the key for paste does all of it.
+pub fn paste(ui: &mut Ui, screen: &LocalScreen) -> Asked {
+    let name = "Paste where the cursor is";
+    let about = "The key for paste also pastes. If this is off, paste as usual after it.";
+    let now = screen.settings.paste;
+    let on = choice(ui, name, about, &ON_OFF, now)?;
+    (on != now)
+        .then(|| change(ScreenChange::Paste { on }, "Paste changed"))
+        .flatten()
+}
+
 /// What the small badge at the pointer shows.
 pub fn badge(ui: &mut Ui, now: &LocalPlace) -> Asked {
     let options = [
@@ -148,7 +159,8 @@ pub fn badge(ui: &mut Ui, now: &LocalPlace) -> Asked {
     let name = "Badge beside the pointer";
     let about = "Shows what you copied on another machine.";
     let shows = choice(ui, name, about, &options, now.cursor.as_str())?.to_owned();
-    (shows != now.cursor).then(|| (Request::Local(LocalAsk::Cursor { shows }), "Badge changed"))
+    let is_new = shows != now.cursor;
+    is_new.then_some((Request::Local(LocalAsk::Cursor { shows }), "Badge changed"))
 }
 
 /// Both places, the sample, and the way back to the first places.

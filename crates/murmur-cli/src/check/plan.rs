@@ -76,6 +76,20 @@ impl Step {
 }
 
 impl Host {
+    /// Starts the service of a client that is there. `None` where a person must do it.
+    pub fn start_step(&self, root: bool) -> Option<Step> {
+        match self.os {
+            Os::Linux(_) => Some(Step::sudo(
+                root,
+                "systemctl",
+                &["enable", "--now", "tailscaled"],
+            )),
+            Os::Mac { .. } => Some(Step::new("open", &["-a", "Tailscale"])),
+            // Windows starts services only for an administrator.
+            Os::Windows | Os::Other => None,
+        }
+    }
+
     /// `None` if this system needs a person to do it, or no program is there
     /// that can download it.
     pub fn plan(&self, means: Means) -> Option<Plan> {
@@ -174,6 +188,18 @@ mod tests {
         assert!(wget[0].starts_with("wget -q --https-only -O /t/install.sh https://"));
         assert!(lines(&host("ID=debian"), None, false, false).is_empty());
         assert!(lines(&host("ID=nixos"), Some(Fetcher::Curl), false, false).is_empty());
+    }
+
+    #[test]
+    fn a_service_is_started_where_murmur_can_do_that() {
+        let shown = |system: &str| {
+            let host = Host::new(system, "x86_64", "ID=arch", false);
+            host.start_step(false).map(|step| step.shown())
+        };
+        let linux = "sudo systemctl enable --now tailscaled";
+        assert_eq!(shown("linux").as_deref(), Some(linux));
+        assert_eq!(shown("macos").as_deref(), Some("open -a Tailscale"));
+        assert_eq!(shown("windows"), None);
     }
 
     #[test]

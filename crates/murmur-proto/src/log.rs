@@ -173,6 +173,42 @@ pub enum LogAsk {
     Look { day: bool },
     /// By the part of murmur that notifies: nothing could show this notice.
     NotShown { failure: Failure },
+    /// By `murmur copy` and `murmur paste`: what they found on the clipboard of the system.
+    Clipboard(ClipboardUse),
+}
+
+/// One use of the clipboard of the system. It never has what was copied.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipboardUse {
+    /// `copy`, `add` or `paste`.
+    pub act: String,
+    /// What it was, such as "2 files". Empty if nothing could be read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub found: String,
+    /// How it was read, such as Wayland.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub through: String,
+    /// What murmur pressed and where, or why it pressed nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub keys: String,
+    /// The names of the formats that the other program offered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offered: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
+}
+
+impl ClipboardUse {
+    pub fn of(act: &str) -> Self {
+        Self {
+            act: act.into(),
+            found: String::new(),
+            through: String::new(),
+            keys: String::new(),
+            offered: Vec::new(),
+            failure: None,
+        }
+    }
 }
 
 impl LogAsk {
@@ -182,7 +218,9 @@ impl LogAsk {
             Self::Open { .. } => rule(Needs::Proof),
             Self::Close => rule(Needs::Nothing),
             // Its handler wants an agent of this machine.
-            Self::ByAgent { .. } | Self::NotShown { .. } => rule(Needs::Nothing),
+            Self::ByAgent { .. } | Self::NotShown { .. } | Self::Clipboard(_) => {
+                rule(Needs::Nothing)
+            }
             // No secret, and the page shows it too. `murmur status` has the same machines.
             Self::Reaches { .. } | Self::Why { .. } => rule(Needs::Nothing),
             // The same rule as for the page of a machine.

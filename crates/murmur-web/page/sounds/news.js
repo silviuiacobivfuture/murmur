@@ -64,6 +64,7 @@ function newsRow({ types = {}, hidden = [] }, groupSound, usual, [news, , title,
   const options = SOUND_NAMES.map(([value, name]) => [value, name, value === usual ? 'As murmur comes.' : '']);
   return setting(title, about, h('div', { class: 'news-ends' },
     has !== 'sound' && popupSwitch(news, title, !hidden.includes(news)),
+    has !== 'popup' && sound && iconButton('BELL_RINGING', `Play the sound of: ${title}`, () => playSound(sound)),
     has !== 'popup' && menuButton(`sound-${news}`, `${title}: ${soundWord(sound)}`, soundWord(sound), options, sound,
       (next) => { if (next !== sound) setSounds({ set: 'type', news, sound: next }, `${title}: ${soundWord(next)}`); })));
 }

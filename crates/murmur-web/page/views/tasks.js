@@ -118,7 +118,7 @@ const WRITTEN = 'Written, not tested';
 function timedState({ state: how, place }, word_) {
   const { due, written } = (place || {}).time || {};
   if (['done', 'cancelled'].includes(how)) return word_;
-  return [written ? WRITTEN : word_, due && `${due <= now() ? 'late, ' : ''}due ${dayByUtc(due)}`].filter(Boolean).join(', ');
+  return [written ? WRITTEN : word_, due && `${due <= now() ? 'late, ' : ''}due ${dayByUtc(due)}`, { urgent: 'urgent', high: 'high priority' }[(place || {}).priority]].filter(Boolean).join(', ');
 }
 
 function taskLine(task, room = here.id) {
@@ -134,16 +134,6 @@ function taskLine(task, room = here.id) {
       h('span', { class: 'line wraps task-about' }, faint(`${key} · ${name}`), who && agentName(at(who), { kind: 'small soft', room }),
         mark && badge(mark.glyph, mark.word, mark.isYours ? 'warn' : 'plain', mark.about))),
     faint(when(since)));
-}
-
-const MAX_HOME_TASKS = 5;
-// On Home, below what waits for the Human, which has cards of its own.
-function tasksPart() {
-  // Those that do not go on are above, see `needsLook`.
-  const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
-  if (!all.length) return null;
-  return section('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { 'aria-label': `All ${all.length} tasks` }),
-    block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
 }
 
 const isGoal = ({ place }) => Boolean(place && place.goal);
@@ -169,10 +159,10 @@ const whyNoAct = (key) => blocked() || (isBusyTask(key) ? 'Your answer is on its
 // and a sheet stays open until it worked.
 function doTask(what, task, room, said, more = {}) {
   const { key } = task || {};
-  const { sheet, sure = false, ...rest } = more;
+  const { sheet, sure = false, after, ...rest } = more;
   const isMove = ['to_do', 'later'].includes(what);
   act({
-    kind: 'task', path: 'asks/task', room, key, said, sheet,
+    kind: 'task', path: 'asks/task', room, key, said, sheet, after,
     body: { ask: 'act', from: 'user', act: { act: isMove ? 'move' : what, ...(key && { task: key }), ...(isMove && { to: what }), ...(what === 'allow' && { text: task.seen }), ...rest }, sure },
   });
 }

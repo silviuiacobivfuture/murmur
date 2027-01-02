@@ -165,7 +165,12 @@ fn refused(task: &TaskInfo) -> bool {
 
 /// For `Status::tasks`.
 pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
-    let tasks = all(hub, active).into_iter().map(|task| task.info);
+    listed(all(hub, active))
+}
+
+/// The same, of all that there are.
+pub(crate) fn listed(tasks: Vec<Task>) -> Vec<TaskInfo> {
+    let tasks = tasks.into_iter().map(|task| task.info);
     tasks.filter(is_listed).collect()
 }
 

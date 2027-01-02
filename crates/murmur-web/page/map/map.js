@@ -42,7 +42,8 @@ function shownMap(width, waiting) {
     }, waysOf(talks, drawn), groups.map((group, index) => [machineHead(group, drawn.heads[index]),
       group.agents.filter(({ to }) => drawn.cells.has(to)).map((one) => agentCell(one, drawn.cells.get(one.to))),
       drawn.cells.has(`fold ${group.id}`) && foldCell(group, drawn.cells.get(`fold ${group.id}`))])),
-    !everybody.length && explainMissing({}));
+    !everybody.length ? explainMissing({}) : machines().filter((machine) => !machine.is_foreign && !machine.agents.length)
+      .map((machine) => h('div', { key: `empty ${machine.name}`, class: 'joining' }, h('p', { class: 'medium' }, `No agent on ${machine.name}`), beginAgent(machine))));
 }
 
 const boxOf = ({ x, y, w, h: tall }) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${tall}px` });

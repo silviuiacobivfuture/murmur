@@ -133,7 +133,7 @@ impl Blobs {
             return size;
         }
         let part = fs::metadata(self.received_path(hash).with_extension(DOWNLOADING));
-        part.map_or(0, |part| Partial::content(part.len()).min(size))
+        part.map_or(0, |part| Partial::content(&part).min(size))
     }
 
     /// Starts or continues receiving a file.

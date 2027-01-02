@@ -4,6 +4,8 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
+use crate::Estimate;
+
 const MINUTE: u64 = 60_000;
 const HOUR: u64 = 60 * MINUTE;
 const DAY: u64 = 24 * HOUR;
@@ -111,9 +113,15 @@ pub struct TaskTime {
     /// The end of the day on which it is due.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due: Option<u64>,
+    /// The end of the day on which the work began, or should begin if that is a later one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<u64>,
     /// How long the work should take, if somebody said so.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expect: Option<u64>,
+    /// The same in Plane, if its project uses estimates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<Estimate>,
     /// How long work usually takes in its project.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usual: Option<u64>,

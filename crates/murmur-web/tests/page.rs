@@ -178,6 +178,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
     };
     vec![
         (
+            "comment",
+            TaskAct::Comment {
+                task: task(),
+                text: text(),
+            },
+        ),
+        (
             "edit",
             TaskAct::Edit {
                 task: task(),
@@ -293,6 +300,11 @@ fn the_password_and_the_machines_of_the_human_are_in_the_settings() {
 #[test]
 fn backups_and_a_lost_machine_are_asked_for_step_by_step() {
     run("tests/backup.mjs");
+}
+
+#[test]
+fn nets_are_listed_and_a_room_moves_after_a_second_yes() {
+    run("tests/nets.mjs");
 }
 
 #[test]

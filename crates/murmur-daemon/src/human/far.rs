@@ -13,8 +13,8 @@ use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Asking, Joiner, PairError, Verifier};
 use murmur_proto::{
-    Area, HELP_SECONDS, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked, PeerSshReply, ProofProblem,
-    ProofStep, Secret, StartAsk, StartFolders, WORK_PROTOCOL,
+    Area, HELP_SECONDS, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked, PeerOwn, PeerSshReply,
+    ProofProblem, ProofStep, Secret, StartAsk, StartFolders, WORK_PROTOCOL,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
@@ -370,6 +370,10 @@ async fn carry_out(
             return super::guests::answer(&house, hub, peer, ask)
                 .await
                 .map(PeerAnswer::Guest);
+        }
+        PeerAsked::Own(PeerOwn::Net(ask)) => {
+            let answer = own::answer_net(&house, hub, peer.id, ask, (proven, next)).await?;
+            return Ok(PeerAnswer::Own(answer));
         }
         PeerAsked::Own(ask) => {
             let answer = own::answer(hub, peer, ask, proven).await?;

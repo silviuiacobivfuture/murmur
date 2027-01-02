@@ -340,7 +340,10 @@ async fn a_pin_keeps_other_programs_from_acting_as_the_user() {
     let two = || "two@beta".parse().unwrap();
     let others = [
         Request::Leave,
-        Request::DismissAgent { agent: two() },
+        Request::DismissAgent {
+            agent: two(),
+            next: None,
+        },
         Request::RenameMachine {
             machine: "beta".parse().unwrap(),
             name: "gamma".parse().unwrap(),

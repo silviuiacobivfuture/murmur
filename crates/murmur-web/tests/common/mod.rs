@@ -282,7 +282,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             return board::answer(status, request);
         }
         Request::ForgetPaste => status.paste = None,
-        Request::DismissAgent { agent } => {
+        Request::DismissAgent { agent, .. } => {
             if online(status, &agent.machine) {
                 let machine = status.machines.iter_mut().find(|m| m.name == agent.machine);
                 machine.unwrap().agents.retain(|a| a.name != agent.agent);

@@ -6,11 +6,24 @@ const LIST: &str = "Run `murmur net` to see the trusted nets and their machines.
 
 pub const ENTRIES: &[Explanation] = &[
     entry(
+        "net.already_there",
+        "The room and all its machines are on this net already.",
+        &[LIST],
+    ),
+    entry(
         "net.in_use",
-        "The room is on this net, so the change would cut it off.",
+        "A room is on this net, so the change would cut it off. It can also be a room on another of your machines.",
         &[
             "Move the room first with `murmur net move <net>`.",
             "To take off this machine itself, do it on another one.",
+        ],
+    ),
+    entry(
+        "net.moving",
+        "murmur moves one room after the other, and one still moves. A machine that does not come goes back after two minutes.",
+        &[
+            "Run `murmur net` to see how far it is.",
+            "Try again when it is over.",
         ],
     ),
     entry(
@@ -35,6 +48,19 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "net.not_seen",
+        "murmur adds a net only if one of your machines is in it. This net is not among the new ones.",
+        &[
+            "Run `murmur net` to see the new nets.",
+            "Switch to the net once on the machine that is signed in to it.",
+        ],
+    ),
+    entry(
+        "net.nothing_to_take_back",
+        "Only the last move can be taken back, once, and only on the machine where it began.",
+        &["To move the room again, run `murmur net move <net>`."],
+    ),
+    entry(
         "net.other",
         "A room belongs to one net, and this machine is on another. It neither connects nor answers until both match. Messages wait here.",
         &[
@@ -44,8 +70,22 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "net.preview_old",
+        "Something changed after murmur showed what the move does. Your yes was for something else.",
+        &["Look at it again with `murmur net move <net>`, then say yes."],
+    ),
+    entry(
+        "net.start_elsewhere",
+        "The machine where you move the room has to come along. It must reach the other machines on the new net, or they go back.",
+        &[
+            LIST,
+            "Sign in to the new net on this machine with `tailscale login`.",
+            "Or move the room on a machine that is signed in to that net.",
+        ],
+    ),
+    entry(
         "net.too_many",
-        "A room can have 32 trusted nets.",
+        "You can have 32 trusted nets.",
         &["Remove one with `murmur net remove <net>`."],
     ),
     entry(

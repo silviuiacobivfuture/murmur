@@ -228,6 +228,14 @@ impl Notifier {
         }
     }
 
+    /// Tells the Human that the router answered them or asks back.
+    pub fn router(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
+        match notice::router(item) {
+            Some(notice) => self.fall_back(&notice),
+            None => Ok(None),
+        }
+    }
+
     /// Asks whether an interrupted paste should continue.
     pub fn paste(&mut self, paste: &PasteInfo) -> Result<Option<Channel>, DesktopError> {
         self.fall_back(&notice::paste(paste))
@@ -241,6 +249,21 @@ impl Notifier {
             body: one_line(body, 200),
             approval: None,
             asks: false,
+        })
+    }
+
+    /// As [`Self::tell`], with buttons that save the pasted files.
+    pub fn offer_files(
+        &mut self,
+        title: &str,
+        body: &str,
+    ) -> Result<Option<Channel>, DesktopError> {
+        self.fall_back(&Notice {
+            news: None,
+            title: one_line(title, 200),
+            body: one_line(body, 600),
+            approval: Some(Subject::Files),
+            asks: true,
         })
     }
 

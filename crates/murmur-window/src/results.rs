@@ -2,6 +2,8 @@
 
 use murmur_proto::{Failure, Reply};
 
+mod giving;
+
 use crate::{
     action::Action,
     app::App,
@@ -113,6 +115,14 @@ impl App {
                     return;
                 }
             }
+            Action::NewTask { .. } => {
+                if let Some(Overlay::Task(sheet)) = &mut self.overlay
+                    && sheet.is_for(None)
+                {
+                    sheet.refused(failure);
+                    return;
+                }
+            }
             Action::Afar { .. } => {
                 let Some(rest) = self.afar_refused(failure) else {
                     return;
@@ -155,6 +165,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Nets(netting) => {
+                let Some(rest) = self.nets_refused(netting, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Move(moved) => {
                 let Some(rest) = self.move_refused(moved, failure) else {
                     return;
@@ -169,6 +185,12 @@ impl App {
             }
             Action::Share(sharing) => {
                 let Some(rest) = self.share_refused(sharing, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
+            Action::Way(way) => {
+                let Some(rest) = self.way_refused(way, failure) else {
                     return;
                 };
                 failure = rest;
@@ -298,6 +320,11 @@ impl App {
                     return;
                 }
             }
+            Action::Nets(netting) => {
+                if !self.nets_done(&netting, reply) {
+                    return;
+                }
+            }
             Action::Move(moved) => {
                 if !self.moved(moved, &reply) {
                     return;
@@ -325,6 +352,7 @@ impl App {
                 // Its words say where it was.
                 done = said;
             }
+            Action::Way(way) => self.way_done(way),
             Action::Permits => return self.learn_permits(reply),
             Action::Permit { machine, .. } => {
                 if !self.permitted(&machine, &reply) {
@@ -343,8 +371,17 @@ impl App {
                 let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));
                 self.overlay.take_if(is_done);
             }
+            Action::NewTask { to } => {
+                self.overlay
+                    .take_if(|open| matches!(open, Overlay::Task(sheet) if sheet.is_for(None)));
+                // One message says both, once the agent has it.
+                if let Reply::Task(task) = &reply {
+                    return self.give_new(room, task.info.key.clone(), to);
+                }
+            }
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
+                self.nets.is_stale();
                 self.loaded.want_nets();
             }
             _ => {}

@@ -2,13 +2,13 @@
 //! a part of, what comes before it, what can go wrong, and what the Human has to answer.
 
 use murmur_proto::{
-    Check, NamedAct, PlaneId, Planned, Refused, Risk, RoomSettings, Sender, TaskAsk, TaskPlan,
-    TaskQuestion, day_end,
+    Check, NamedAct, PlaneId, Planned, Priority, Refused, Risk, RoomSettings, Sender, TaskAsk,
+    TaskPlan, TaskQuestion, day_end,
 };
 
 use super::{
     Refusals,
-    arguments::{Danger, QuestionArguments, TaskPlanArguments},
+    arguments::{Danger, PriorityWord, QuestionArguments, TaskPlanArguments},
     free::is_free,
     refusals::number,
 };
@@ -32,6 +32,18 @@ impl Danger {
     }
 }
 
+impl PriorityWord {
+    fn priority(self) -> Priority {
+        match self {
+            Self::Urgent => Priority::Urgent,
+            Self::High => Priority::High,
+            Self::Medium => Priority::Medium,
+            Self::Low => Priority::Low,
+            Self::None => Priority::None,
+        }
+    }
+}
+
 fn key(typed: String) -> Option<String> {
     let typed = typed.trim().to_owned();
     (!typed.is_empty()).then_some(typed)
@@ -43,7 +55,7 @@ pub(super) fn plan_of(
     (part_of, after): (Option<String>, Option<Vec<String>>),
     danger: Option<Danger>,
     questions: Vec<QuestionArguments>,
-    (due, minutes): (Option<String>, Option<u64>),
+    (due, minutes, priority): (Option<String>, Option<u64>, Option<PriorityWord>),
 ) -> Result<TaskPlan, AgentError> {
     let question = |one: QuestionArguments| TaskQuestion {
         ask: one.ask.trim().into(),
@@ -64,6 +76,7 @@ pub(super) fn plan_of(
         questions: questions.into_iter().map(question).collect(),
         due,
         expect: minutes.map(|minutes| minutes.saturating_mul(60_000)),
+        priority: priority.map(PriorityWord::priority),
     })
 }
 
@@ -98,12 +111,12 @@ impl Caller<'_> {
         let me = self.identify().await?;
         let task = asked.task.trim().to_owned();
         let place = (asked.part_of, asked.after);
-        let time = (asked.due, asked.expected_minutes);
+        let time = (asked.due, asked.expected_minutes, asked.priority);
         let plan = plan_of(false, place, asked.can_go_wrong, asked.questions, time)?;
         if plan == TaskPlan::default() {
             return Err(AgentError::Arguments(
-                "it says nothing: use part_of, after, can_go_wrong, questions, due or \
-                 expected_minutes"
+                "it says nothing: use part_of, after, can_go_wrong, questions, priority, due \
+                 or expected_minutes"
                     .into(),
             ));
         }

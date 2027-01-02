@@ -48,6 +48,7 @@ function problemView({ about }) {
   return [
     overlayTitle(title),
     failureFacts(failure),
+    !isAway && failure.code && latePart(ways, 'explainPart', failure.code),
     isAway && note('This is the last known state. murmur connects again by itself, and text that is not sent is kept.'),
     !isAway && rest > 0 && note(`${plural(rest, 'more problem', 'more problems')} after this one.`),
     h('div', { class: 'line ends' }, button('Copy', () => copyText(failureText(title, failure), 'Copied the error'), { icon: 'COPY', id: 'problem-copy' }),

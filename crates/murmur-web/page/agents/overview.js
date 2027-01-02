@@ -15,7 +15,7 @@ function overviewView() {
   };
   const cards = isByProject ? projectCards(agents) : machines().map((machine) => [machineCard(machine), machine.agents.length]);
   return [
-    header('Agents', about, button('New agent', startAgent, { icon: 'PLUS', look: 'primary', bareIcon: isNarrow(), blocked: blocked() })),
+    header('Agents', about, button('New agent', () => startAgent(), { icon: 'PLUS', look: 'primary', bareIcon: isNarrow(), blocked: blocked() })),
     column('overview', null,
       projects.length > 0 && segmented('Agents by', [['machine', null, 'By machine'], ['project', null, 'By project']], isByProject ? 'project' : 'machine', order),
       pasteCard(), inColumns(cards), !agents.length && firstAgent(), agents.length > 0 && machines().length === 1 && note(ALONE)),
@@ -62,7 +62,7 @@ function machineCard(machine) {
     hasStarts(machine) && latePart(agentScript, 'startRows', machine),
     machine.agents.length
       ? machine.agents.map((agent) => agentPart(machine, agent))
-      : note(joiningHint(machine)));
+      : [note('No agent has joined yet.'), beginAgent(machine)]);
 }
 
 function machineFacts(machine) {

@@ -4,9 +4,11 @@ use serde::de::DeserializeOwned;
 
 use super::{
     all,
-    wire::{PROJECT, WireCycle, WireLabel, WireModule, WireProject, WireState},
+    wire::{PROJECT, WireCycle, WireLabel, WireModule, WirePoint, WireProject, WireState},
 };
-use crate::{Cycle, InProject, InWorkspace, Label, Module, PlaneError, Project, State};
+use crate::{
+    Cycle, EstimatePoint, Id, InProject, InWorkspace, Label, Module, PlaneError, Project, State,
+};
 
 fn read<Wire, T>(at: &InProject, list: &str, query: &str) -> Result<Vec<T>, PlaneError>
 where
@@ -41,6 +43,15 @@ pub(crate) fn labels(at: &InProject) -> Result<Vec<Label>, PlaneError> {
 
 pub(crate) fn modules(at: &InProject) -> Result<Vec<Module>, PlaneError> {
     read::<WireModule, _>(at, "modules-lite/", "")
+}
+
+/// The steps of a scale, the smallest first. This list has no pages.
+pub(crate) fn points(at: &InProject, estimate: Id) -> Result<Vec<EstimatePoint>, PlaneError> {
+    let path = at.v1(&format!("estimates/{estimate}/estimate-points/"));
+    let found: Vec<WirePoint> = at.http.get_json(&path, "the estimates of this project")?;
+    let mut points: Vec<EstimatePoint> = found.into_iter().map(Into::into).collect();
+    points.sort_by_key(|point| point.order);
+    Ok(points)
 }
 
 pub(crate) fn cycles(at: &InProject) -> Result<Vec<Cycle>, PlaneError> {

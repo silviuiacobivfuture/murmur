@@ -109,7 +109,8 @@ async fn a_task_is_written_with_its_commit() {
 #[tokio::test]
 async fn the_time_of_a_task_is_set_with_its_plan() {
     let (fake, mut client) = shopping().await;
-    let plan = json!({"task": "SHOP-1", "due": "2027-01-05", "expected_minutes": 90});
+    let plan =
+        json!({"task": "SHOP-1", "due": "2027-01-05", "expected_minutes": 90, "priority": "high"});
     let (text, failed) = client.call("task_plan", plan).await;
     assert!(!failed, "{text}");
     let asked = work(&fake).pop().unwrap();
@@ -118,6 +119,7 @@ async fn the_time_of_a_task_is_set_with_its_plan() {
     };
     assert_eq!(plan.due, Some(1_799_193_599_999));
     assert_eq!(plan.expect, Some(5_400_000));
+    assert_eq!(plan.priority, Some(murmur_proto::Priority::High));
     let wrong = json!({"task": "SHOP-1", "due": "tomorrow"});
     let (text, failed) = client.call("task_plan", wrong).await;
     assert!(failed && text.contains("2027-01-05"), "{text}");

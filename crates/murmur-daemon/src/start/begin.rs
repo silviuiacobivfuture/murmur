@@ -180,10 +180,7 @@ async fn attempt(house: &House, hub: &Hub, id: &str) -> Result<(), DaemonError> 
     let tune = match &what {
         What::Lead { .. } if texts.router.is_some() => {
             let (_, tune) = route::settings(house)?;
-            tune.or(&Tune {
-                model: Some(router::MODEL.into()),
-                effort: None,
-            })
+            router::tune(&tune)
         }
         What::Lead { tune, .. } => drive::with_defaults(hub, tune)?,
         What::New(agent) => drive::with_defaults(hub, &agent.tune())?,

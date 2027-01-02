@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use crate::short::without_comments;
 
 /// A module like that of `more.rs`. Only `start.js`, which runs it, must be last.
-const SCRIPT: &str = concat!(
+pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/limits/limits.js"),
     include_str!("../page/limits/used.js"),
     include_str!("../page/limits/rules.js"),

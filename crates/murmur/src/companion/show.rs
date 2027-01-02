@@ -98,10 +98,17 @@ impl Screen {
             News::Say {
                 title,
                 body,
+                offers_files,
                 answer,
             } => {
-                self.look_at(&room);
-                let _ = answer.send(self.notifier.show_for(&title, &body));
+                let is_shown = match offers_files {
+                    true => self.offer_files(&title, &body),
+                    false => {
+                        self.look_at(&room);
+                        self.notifier.show_for(&title, &body)
+                    }
+                };
+                let _ = answer.send(is_shown);
             }
             News::Sample(answer) => {
                 self.look_at(&room);
@@ -110,6 +117,12 @@ impl Screen {
             News::Answer(item) => {
                 self.look_at(&room);
                 let _ = self.notifier.answer(&item);
+            }
+            News::Router(item) => {
+                // It is in no room, so any of them says how to notify.
+                let room = self.statuses.keys().next().cloned();
+                self.look_at(&room.unwrap_or_default());
+                let _ = self.notifier.router(&item);
             }
             News::Activity(activity) => match *activity {
                 Activity::ContinuePaste => super::again(&["paste", "--continue", "--notify"]),
@@ -130,6 +143,15 @@ impl Screen {
                 }
             },
         }
+    }
+
+    /// Whatever shows the boxes, since only this process stays to hear the answer.
+    fn offer_files(&mut self, title: &str, body: &str) -> bool {
+        // It is of no room, so any of them says how to notify.
+        let room = self.statuses.keys().next().cloned();
+        self.look_at(&room.unwrap_or_default());
+        self.notifier.answered(Subject::Files);
+        self.notifier.offer_files(title, body).is_ok()
     }
 
     /// Names and settings differ between rooms.
@@ -188,6 +210,8 @@ async fn decide(Decision { subject, allow }: Decision, rooms: Rooms) {
         }
         Subject::Paste if allow => (String::new(), Request::ContinuePaste),
         Subject::Paste => (String::new(), Request::ForgetPaste),
+        Subject::Files if allow => return super::again(&["paste", "--save", "--notify"]),
+        Subject::Files => return super::again(&["paste", "--save", "--show", "--notify"]),
         // It has no buttons.
         Subject::Dialog(_) => return,
     };

@@ -3,11 +3,11 @@
 
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, MAX_TASK_NOTE, NamedAct, Planned, Reply, Request, Sender, Status, TaskAct, TaskAsk,
-    TaskInfo, TaskPlan, TaskState, TaskWish, WorkRole,
+    Failure, MAX_TASK_NOTE, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskInfo,
+    TaskState, TaskWish, WorkRole,
 };
 
-use super::{gate, key, place, read, show, write};
+use super::{create::create, gate, key, place, read, show, write};
 use crate::{
     CliError, Env,
     args::{Place, Tasks},
@@ -37,33 +37,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         Tasks::List(_) | Tasks::Show { .. } | Tasks::Flow { .. } | Tasks::Refresh => {
             Err(CliError::UnexpectedReply)
         }
-        Tasks::New {
-            title,
-            draft,
-            project,
-            later,
-            goal,
-            plan,
-        } => {
-            let plan = place::plan(&status, plan, goal);
-            let act = write::new(env, &status, title, draft, project, later)?;
-            let next = match goal {
-                true => "The lead makes tasks for it.",
-                false => "The lead gives it to an agent.",
-            };
-            let done = |key: &str| format!("Created {key}. {next}");
-            if plan == TaskPlan::default() {
-                send(env, daemon, act, done).await
-            } else {
-                let ask = |sure| TaskAsk::Plan {
-                    from: Sender::User,
-                    task: Planned::New(act.clone()),
-                    plan: plan.clone(),
-                    sure,
-                };
-                send_as(env, daemon, ask, done).await
-            }
-        }
+        new @ Tasks::New { .. } => create(env, daemon, &status, new).await,
         Tasks::Plan { task, plan } => {
             let plan = place::plan(&status, plan, false);
             place::change(env, daemon, find(&task), plan).await
@@ -173,7 +147,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
 }
 
 /// Does it, and once more if the Human wants it in spite of what the form says.
-async fn send(
+pub async fn send(
     env: &mut Env,
     daemon: &mut Daemon,
     act: NamedAct,
@@ -198,7 +172,7 @@ pub fn sent(task: &TaskInfo, done: impl Fn(&str) -> String) -> String {
     text
 }
 
-async fn send_as(
+pub async fn send_as(
     env: &mut Env,
     daemon: &mut Daemon,
     ask: impl Fn(bool) -> TaskAsk,
