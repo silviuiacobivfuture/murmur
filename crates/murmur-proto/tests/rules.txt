@@ -92,6 +92,7 @@ local restart: login passes manages
 local rollback: login passes manages
 local terminal: login passes manages
 local test_keys: login passes manages
+log read: password passes
 login enter: proof passes manages
 login find: nothing passes
 login forgot: proof passes manages

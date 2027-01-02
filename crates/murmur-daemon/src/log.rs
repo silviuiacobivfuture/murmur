@@ -10,7 +10,8 @@ use std::{
 use murmur_core::{Label, MachineId};
 use murmur_log::{Limits, Log, Wanted};
 use murmur_proto::{
-    Activity, Attachment, Direction, Failure, LogLevel, LogPart, LogRecord, NetId, Transfer,
+    Activity, Attachment, Direction, Failure, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
+    NetId, Transfer,
 };
 
 use crate::{
@@ -19,8 +20,16 @@ use crate::{
     own,
 };
 
+mod read;
+
+pub(crate) use self::read::reply;
+
 /// Beside what belongs to the rooms, since it is about the whole machine.
 const FOLDER: &str = "log";
+/// Less than a frame between machines can have.
+const MAX_BYTES: usize = 700_000;
+/// The names and numbers of a record, and the room that JSON needs.
+const RECORD: usize = 250;
 /// What the records about the start and the end of murmur have in common.
 const RUN: &str = "run:";
 const STARTED: &str = "run:started";
@@ -86,6 +95,30 @@ impl Journal {
         if let Some(log) = &self.log {
             log.flush();
         }
+    }
+
+    /// The newest that fit, oldest first, and no more than one answer can carry.
+    pub(crate) fn read(&self, wanted: LogWanted) -> Result<Vec<LogRecord>, DaemonError> {
+        let Some(log) = &self.log else {
+            return Ok(Vec::new());
+        };
+        let wanted = Wanted {
+            parts: wanted.parts,
+            level: wanted.level,
+            since: wanted.since,
+            after: 0,
+            text: wanted.text,
+            limit: wanted.limit.min(MAX_LOG),
+        };
+        let mut records = tokio::task::block_in_place(|| log.read(&wanted))?;
+        let mut room = MAX_BYTES;
+        let fit = records.iter().rev().take_while(|record| {
+            let size = record.text.len() + record.about.len() + RECORD;
+            room = room.saturating_sub(size);
+            room > 0
+        });
+        let extra = records.len() - fit.count();
+        Ok(records.split_off(extra))
     }
 
     /// Each room looks at the net of this machine, but it is only one.

@@ -167,7 +167,9 @@ impl Request {
             | Self::WaitForLead
             | Self::AllowStart { .. } => LOGIN,
 
-            Self::RemoveMachine { .. } | Self::RemoveHuman { .. } => rule(Needs::Password),
+            Self::RemoveMachine { .. } | Self::RemoveHuman { .. } | Self::Log(_) => {
+                rule(Needs::Password)
+            }
 
             Self::SetPolicy { .. } => HUMAN,
             Self::SetLead { .. } | Self::StartLead { .. } => HUMAN.refused(),

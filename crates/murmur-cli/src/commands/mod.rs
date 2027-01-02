@@ -21,6 +21,7 @@ mod keys;
 mod leading;
 mod live;
 mod login;
+mod logs;
 mod look;
 mod machines;
 mod members;
@@ -131,6 +132,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::History(args) => apart(move || history::run(env, args)).await,
         Command::Clip { command } => apart(move || clip::run(env, command)).await,
         Command::Files { command } => apart(move || files::run(env, command)).await,
+        Command::Logs(args) => apart(move || logs::run(env, args)).await,
         Command::Transfers => apart(move || files::transfers(env)).await,
         Command::Approvals { command } => apart(move || approvals::run(env, command)).await,
         Command::Questions { command } => apart(move || questions::run(env, command)).await,

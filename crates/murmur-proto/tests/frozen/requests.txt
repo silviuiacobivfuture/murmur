@@ -287,3 +287,5 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"log","ask":"read","wanted":{"since":0,"limit":100}}
+{"request":"log","ask":"read","machines":["desk"],"wanted":{"parts":["files"],"level":"warning","since":5,"text":"plan","limit":100}}

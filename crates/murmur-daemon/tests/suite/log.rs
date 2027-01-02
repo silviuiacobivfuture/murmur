@@ -2,6 +2,7 @@
 
 use std::{fs, time::Duration};
 
+use murmur_client::ClientError;
 use murmur_proto::*;
 use tokio::time::{Instant, sleep};
 
@@ -76,4 +77,76 @@ async fn both_machines_log_a_file_and_no_secret() {
             assert!(!all.contains(secret), "{secret} is in the log: {all}");
         }
     }
+}
+
+fn typed() -> Request {
+    Request::Login(LoginAsk::In {
+        password: Secret(PASSWORD.into()),
+        once: true,
+    })
+}
+
+fn read(machines: &[&str]) -> Request {
+    let machines = machines.iter().map(|name| name.parse().unwrap());
+    Request::Log(LogAsk::Read {
+        machines: machines.collect(),
+        wanted: LogWanted {
+            parts: vec![LogPart::Murmur],
+            limit: 50,
+            ..LogWanted::default()
+        },
+    })
+}
+
+fn refused(answer: Result<Reply, ClientError>) -> String {
+    match answer {
+        Err(ClientError::Refused(failure)) => failure.code,
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+async fn logs(machine: &Machine, names: &[&str]) -> Vec<MachineLog> {
+    match machine.ask_once(&[&typed(), &read(names)]).await {
+        Ok(Reply::Log { machines }) => machines,
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// From every machine of the Human, with the password each time.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_log_of_all_own_machines_needs_the_password_each_time() {
+    let (a, mut b) = pair().await;
+    // They find each other outside of the room a moment later.
+    let until = Instant::now() + PATIENCE;
+    while logs(&a, &[]).await.len() < 2 {
+        assert!(Instant::now() < until, "the machines never came together");
+        sleep(Duration::from_millis(100)).await;
+    }
+    let found = loop {
+        let found = logs(&a, &[]).await;
+        if found.iter().all(|one| one.why.is_none()) {
+            break found;
+        }
+        assert!(Instant::now() < until, "{found:#?}");
+        sleep(Duration::from_millis(100)).await;
+    };
+    let names: Vec<_> = found.iter().map(|one| one.machine.as_str()).collect();
+    assert_eq!(names, ["alpha", "beta"]);
+    for one in &found {
+        assert!(one.records[0].text.ends_with(" started"), "{one:#?}");
+    }
+
+    let twice = [&typed(), &read(&[]), &read(&[])];
+    assert_eq!(refused(a.ask_once(&twice).await), "login.password");
+    let unknown = a.ask_once(&[&typed(), &read(&["gamma"])]).await;
+    assert_eq!(refused(unknown), "machine.unknown");
+
+    b.stop().await;
+    a.until("beta is away", |status| {
+        status.machines.iter().any(|one| !one.online)
+    })
+    .await;
+    let found = logs(&a, &["beta"]).await;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].why.as_ref().unwrap().code, "net.unreachable");
 }

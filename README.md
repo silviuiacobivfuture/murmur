@@ -369,6 +369,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur inbox` | Shows the messages for agents on this machine |
 | `murmur history` | Shows the last messages, clips and changes |
 | `murmur transfers` | Shows files that move between machines now |
+| `murmur logs` | Shows what murmur did and what failed, on all your machines |
 
 **Send, share and answer**
 

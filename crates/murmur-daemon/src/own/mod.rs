@@ -300,6 +300,7 @@ pub(crate) async fn answer(
             password::changed(&house, proven, &verifier, key)?;
             Ok(PeerOwnAnswer::Done)
         }
+        PeerOwn::Log(wanted) if is_group => Ok(PeerOwnAnswer::Log(hub.fleet.journal.read(wanted)?)),
         // On the wrong connection.
         _ => Err(DaemonError::NoRoom),
     }

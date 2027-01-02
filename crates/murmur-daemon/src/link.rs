@@ -45,9 +45,14 @@ pub(crate) struct Link {
 impl Link {
     /// How far the two clocks are apart now, in milliseconds.
     pub(crate) fn skew(&self) -> Option<u64> {
+        self.ahead().map(i64::unsigned_abs)
+    }
+
+    /// The same, and less than 0 if the other clock is behind.
+    pub(crate) fn ahead(&self) -> Option<i64> {
         let (at, clock) = self.clock?;
         let clock = clock.saturating_add(at.elapsed().as_millis() as u64);
-        Some(clock.abs_diff(now()))
+        Some(clock.saturating_sub(now()) as i64 - now().saturating_sub(clock) as i64)
     }
 }
 

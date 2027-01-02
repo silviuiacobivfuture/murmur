@@ -8,6 +8,7 @@ mod history;
 mod humans;
 mod levels;
 mod login;
+mod logs;
 mod machines;
 mod on;
 mod plane;
@@ -31,6 +32,7 @@ pub use history::*;
 pub use humans::*;
 pub use levels::{CheckWord, LevelWord};
 pub use login::*;
+pub use logs::*;
 pub use machines::*;
 pub use on::On;
 pub use plane::*;
@@ -153,6 +155,9 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Files>,
     },
+    /// See what murmur did and what failed, on all your machines
+    #[command(after_help = LOGS)]
+    Logs(Logs),
     /// Show data moving between machines
     Transfers,
     /// Answer messages that need your approval

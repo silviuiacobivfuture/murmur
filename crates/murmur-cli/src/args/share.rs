@@ -81,23 +81,30 @@ impl TrustWord {
 pub struct ShareTime(pub Option<u64>);
 
 fn time(text: &str) -> Result<ShareTime, String> {
-    const MINUTE: u64 = 60_000;
-    let wrong = || "write a time such as 30m, 8h or 7d, or until-ended".to_owned();
     if text == "until-ended" {
         return Ok(ShareTime(None));
     }
-    let (number, unit) = [('m', MINUTE), ('h', 60 * MINUTE), ('d', 1440 * MINUTE)]
+    let millis = millis(text).map_err(|error| error + ", or until-ended")?;
+    // Longer than that is a decision of its own, in words.
+    match millis > 90 * DAY {
+        true => Err("at most 90d; for longer, write until-ended".into()),
+        false => Ok(ShareTime(Some(millis))),
+    }
+}
+
+const MINUTE: u64 = 60_000;
+const DAY: u64 = 1440 * MINUTE;
+
+pub(super) fn millis(text: &str) -> Result<u64, String> {
+    let wrong = || "write a time such as 30m, 8h or 7d".to_owned();
+    let (number, unit) = [('m', MINUTE), ('h', 60 * MINUTE), ('d', DAY)]
         .into_iter()
         .find_map(|(end, unit)| Some((text.strip_suffix(end)?, unit)))
         .ok_or_else(wrong)?;
     let number: u16 = number.trim().parse().map_err(|_| wrong())?;
     match u64::from(number) * unit {
         0 => Err(wrong()),
-        // Longer than that is a decision of its own, in words.
-        millis if millis > 90 * 1440 * MINUTE => {
-            Err("at most 90d; for longer, write until-ended".into())
-        }
-        millis => Ok(ShareTime(Some(millis))),
+        millis => Ok(millis),
     }
 }
 

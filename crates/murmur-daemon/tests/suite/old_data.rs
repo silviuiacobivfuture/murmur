@@ -192,8 +192,10 @@ async fn files_keep_their_names_and_what_opens_them() {
     // Empty folders are not in the repository.
     let is_known = |name: &&&String| {
         let last = name.rsplit('/').next();
-        // The group of the Human's machines is new in 0.7.
-        name.starts_with("own") || matches!(last, Some("files" | "received" | "downloads"))
+        // The group of the Human's machines is new in 0.7, and murmur's own log in 0.9.
+        name.starts_with("own")
+            || name.starts_with("log")
+            || matches!(last, Some("files" | "received" | "downloads"))
     };
     let unknown: Vec<_> = new.iter().filter(|name| !is_known(name)).collect();
     assert!(unknown.is_empty(), "{unknown:?}");

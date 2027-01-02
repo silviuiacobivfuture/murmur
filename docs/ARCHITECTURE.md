@@ -1331,6 +1331,28 @@ uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
 - The key goes only to the address that was entered, never after a redirect, and without
   encryption only to private addresses, which is checked at every connection.
 
+## The log
+
+`murmur-log` keeps what murmur did and what failed: JSON lines in `log/` of the data folder, readable
+only for the user, in at most five files of 4 MB. A full file is deleted when its newest record is 14
+days old and another one fills. Writing never waits: records go through a bounded queue to a thread of
+their own. If the disk is too slow, the log says how many are missing. The same record again within 5
+seconds is one that counts.
+
+`murmur-daemon/src/log.rs` makes the records: starts and stops, connections, nets, files, and every
+`Hub::problem`. If the last record about a run is not a stop, the next start says so. A record of a file
+has the start of its hash in `about`, the same on both machines.
+
+**What is never in it:** the text of messages, what was copied, prompts, passwords, PINs, keys, codes
+and tokens. Names of files are in it, since no fault is found without them. The home folder is written
+as `~`. `tests/suite/log.rs` plants secrets and searches for them.
+
+**Who reads it:** the Human, with the password each time (`LogAsk::Read`), also on the page. The machine
+where they type it asks the others through the group of the own machines (`PeerOwn::Log`), and never
+through a room. So neither guests nor other people get any of it. Those machines do not compare the
+password again: a machine of the group is one of the Human's. Each answers from its own files. Times are
+corrected by how far the clocks are apart, if that is more than 2 seconds.
+
 ## Transfers
 
 Files are content-addressed, sent in chunks on their own streams, verified on

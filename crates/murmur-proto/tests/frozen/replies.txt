@@ -121,3 +121,5 @@
 {"reply":"share","done":[{"at":{"millis":5,"counter":1},"machine":"desk","act":{"write":{"agent":"api","text":"t"}}},{"at":{"millis":5,"counter":1},"machine":"desk","act":null}]}
 {"reply":"title","title":"api"}
 {"reply":"title","title":null}
+{"reply":"log","machines":[{"machine":"desk","records":[{"number":1,"at":5,"level":"info","part":"files","text":"plan.txt arrived","about":"ab","room":"home","peer":"laptop"}],"ahead":0}]}
+{"reply":"log","machines":[{"machine":"desk","records":[],"ahead":-5000,"why":{"code":"net.unreachable","message":"m","why":"w","fix":"f"}}]}

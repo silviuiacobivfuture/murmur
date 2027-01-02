@@ -384,6 +384,7 @@ pub(crate) async fn handle(
         Request::Control(ask) => return control::handle(house, room, ask, by).await,
         Request::Local(ask) => control::local(house, ask).await?,
         Request::Share(ask) => human::share(hub, ask, &by).await?,
+        Request::Log(ask) => crate::log::reply(house, ask).await?,
         Request::Login(ask) => own::handle(&house.shared()?, ask, &by.compared).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }

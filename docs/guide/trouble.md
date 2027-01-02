@@ -215,6 +215,33 @@ Requests always wait in `murmur approvals` too.
 3. If you hear nothing, run `murmur doctor` there.
 4. On a phone, touch the page once, and keep it in front.
 
+## See what murmur did
+
+murmur writes a log on each machine: when it started and stopped, connections, nets, files and
+everything that failed. One command shows the logs of all your machines, in the order of time:
+
+```
+murmur logs
+```
+
+It asks for your murmur password each time. To see less, say what you look for:
+
+```
+murmur logs --level error --since 1h
+murmur logs --machines desk --part files
+murmur logs --text plan.txt
+```
+
+The last command shows all about one file, on the machine that sent it and on the one that got it.
+
+- If a machine is off, `murmur logs` says so, and shows the logs of the others.
+- If the clock of a machine is wrong, `murmur logs` says so, and corrects the times.
+- A code in `[ ]` is the code of an error. `murmur explain` tells you more about it.
+- The log has the names of files, rooms and machines. It never has the text of messages, what you
+  copied, or a password.
+- Other people in your rooms cannot read it. Agents cannot read it.
+- Each machine keeps at most 20 MB, and deletes full files after 14 days.
+
 ## Report a problem
 
 Open an issue at https://github.com/silviuiacobivfuture/murmur/issues. Write the error, what you

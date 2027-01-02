@@ -8,7 +8,7 @@ use std::net::{IpAddr, SocketAddr};
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, Secret};
+use crate::{Failure, LogRecord, LogWanted, Secret};
 
 /// Rooms of machines that are told to others at most.
 pub const MAX_OWN_MACHINES: usize = 64;
@@ -157,6 +157,8 @@ pub enum PeerOwn {
     EnterLater { room: [u8; 16], ticket: Ticket },
     /// The password changed. Needs the one of before.
     Changed { verifier: Vec<u8>, key: MachineId },
+    /// In the group: your log. The machine that asks compared the password.
+    Log(LogWanted),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,6 +172,7 @@ pub enum PeerOwnAnswer {
         proof: [u8; 32],
     },
     Done,
+    Log(Vec<LogRecord>),
 }
 
 /// The password of the Human, their machines, and logging in.
