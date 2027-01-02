@@ -281,6 +281,11 @@ fn backups_and_a_lost_machine_are_asked_for_step_by_step() {
 }
 
 #[test]
+fn nets_are_listed_and_a_room_moves_after_a_second_yes() {
+    run("tests/nets.mjs");
+}
+
+#[test]
 fn files_are_shown_searched_and_changed() {
     run("tests/viewer.mjs");
 }

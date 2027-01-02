@@ -36,6 +36,9 @@ const tabsOfSettings = () => {
       ['password', 'Password and machines', 'One password for all your rooms and machines. A room can have a PIN besides.', () => lateView(ownScript, 'settings'), [
         ['Password', 'change forgot log in login security'], ['Your machines', 'remove rooms find add computer'],
       ]],
+      ['nets', 'Nets', 'The networks of your machines and rooms. A room is on one of them.', () => lateView(netScript, 'settings'), [
+        ['Your nets', 'tailscale headscale network tailnet switch rename remove'], ['New nets', 'found add ignore trust'], ['Move a room', 'network back preview'],
+      ]],
       ['web', 'Web page', 'All your machines have one page together. Check on your agents from a phone in the same tailnet.', () => lateView(sheets, 'mobileSettings', status), [['Open the page on a phone', 'mobile code device address'], ['Signed-in devices', 'phone end remove sign out'], ['Served by', 'machine move page pick']]],
     ]],
     ['agents', 'ROBOT', 'Agents', [

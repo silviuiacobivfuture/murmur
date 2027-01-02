@@ -85,6 +85,7 @@ const mapScript = laterScript('/map.js');
 const soundScript = laterScript('/sounds.js');
 const ownScript = laterScript('/own.js');
 const backupScript = laterScript('/backup.js');
+const netScript = laterScript('/nets.js');
 const settingsScript = laterScript('/settings.js');
 const logScript = laterScript('/log.js', '/log.css');
 const shareScript = laterScript('/share.js', '/share.css');

@@ -1,5 +1,10 @@
-// The networks this room may live on. Every change asks for your murmur password, which
-// is held only while its dialog is open.
+// The networks this room may live on. The whole list is in the settings, and every dialog
+// is in `nets/`, which loads once it is needed.
+
+const editRoomNet = (what, about) => withScript(netScript, ({ edit }) => edit(what, about));
+// The machines move with the room if there is one list for all rooms.
+const hasOneList = () => Boolean(state.status.login && state.status.login.has_password) && !guest();
+const moveHere = (net) => (hasOneList() ? withScript(netScript, ({ move }) => move(shownIn(state.status).id, net)) : editRoomNet('move', { net }));
 
 const sameNet = (one, other) => Boolean(one && other) && one.server === other.server && one.tailnet === other.tailnet;
 
@@ -18,10 +23,11 @@ function netSettings() {
     trusted.map((net) => [netLine(net, nets), netMachines(net)]),
     isNew && h('div', { key: 'new', class: 'line wraps' },
       grow(word(oneLine(active.tailnet, 60), 'medium'), faint(`${thisMachine()} is on it now`)),
-      button('Trust this net', () => openOverlay(netEdit('add', { tailnet: oneLine(active.tailnet, 60) })), {
+      button('Trust this net', () => editRoomNet('add', { tailnet: oneLine(active.tailnet, 60) }), {
         icon: 'PLUS', blocked: reason,
       })),
     others.length > 0 && note(`Also logged in there: ${others.join(', ')}. To trust one, switch to it in Tailscale.`),
+    hasOneList() && line(button('All your nets', () => openSettings('nets'), { id: 'all-nets' })),
     note(guest() || 'Every change asks for your murmur password. Machines on different nets cannot reach each other.'));
 }
 
@@ -30,12 +36,12 @@ function netLine(net, { room, active }) {
   const isRoom = room === name;
   const reason = blocked() || guest();
   const isActive = sameNet(net.id, active);
-  const edit = (what) => () => openOverlay(netEdit(what, { net: name, name: what === 'rename' ? name : '' }));
+  const edit = (what) => () => editRoomNet(what, { net: name, name: what === 'rename' ? name : '' });
   return [
     h('div', { key: name, class: 'line wraps' },
       grow(word(name, 'medium')),
       !isActive && button('Switch', edit('use'), { blocked: reason, 'aria-label': `Switch ${thisMachine()} to ${name}` }),
-      !isRoom && button('Move room here', edit('move'), { blocked: reason, 'aria-label': `Move the room to ${name}` }),
+      !isRoom && button('Move room here', () => moveHere(name), { blocked: reason, 'aria-label': `Move the room to ${name}` }),
       iconButton('PENCIL_SIMPLE', `Rename the net ${name}`, edit('rename'), { blocked: reason }),
       !isRoom && iconButton('TRASH', `Stop trusting ${name}`, edit('remove'), { blocked: reason })),
     // Their own line, so that a phone has room for the name.
@@ -50,63 +56,7 @@ const netMachines = (net) => h('div', { key: `machines ${net.name}`, class: 'lin
   machines().map((machine) => {
     const allowed = net.machines.includes(machine.name);
     const label = allowed ? `Take ${machine.name} off ${net.name}` : `Let ${machine.name} work on ${net.name}`;
-    return button(machine.name, () => openOverlay(netEdit('allow', { net: net.name, machine: machine.name, allowed: !allowed })), {
+    return button(machine.name, () => editRoomNet('allow', { net: net.name, machine: machine.name, allowed: !allowed }), {
       icon: allowed ? 'CHECK_SQUARE' : 'SQUARE', look: 'bare', blocked: blocked() || guest(), 'aria-label': label,
     });
   }));
-
-const netEdit = (what, about) => ({
-  kind: 'net', view: netView, what, name: '', ...about, password: '', failure: null, waiting: false,
-});
-
-// Title, explanation and the button that does it.
-function netTexts({ what, net, machine, allowed, tailnet }) {
-  switch (what) {
-    case 'add': return ['Trust this net', `${thisMachine()} is on ${tailnet}. The room can move to it once it is trusted.`, 'Trust'];
-    case 'rename': return [`Rename the net ${net}`, '', 'Rename'];
-    case 'remove': return [`Stop trusting ${net}?`, 'The room can then not move there, and murmur forgets which machines may work on it. The login in Tailscale stays.', 'Stop trusting'];
-    case 'move': return [`Move the room to ${net}?`, 'Every machine then has to switch to that net itself. Machines on other nets cannot reach each other.', 'Move room'];
-    case 'use': return [`Switch ${thisMachine()} to ${net}?`, 'This page is cut off until this device is on that net too. So are SSH and remote desktop.', 'Switch'];
-    default: return allowed
-      ? [`Let ${machine} work on ${net}?`, 'The other machines then connect to it there.', 'Allow']
-      : [`Take ${machine} off ${net}?`, 'While the room is on that net, no machine connects to it.', 'Take off'];
-  }
-}
-
-function netChange({ what, net, name, machine, allowed }) {
-  switch (what) {
-    case 'add': return { change: 'add', name: name.trim() };
-    case 'rename': return { change: 'rename', net, name: name.trim() };
-    case 'allow': return { change: 'allow', net, machine, allowed };
-    default: return { change: what, net };
-  }
-}
-
-function netView(overlay) {
-  const [title, about, label] = netTexts(overlay);
-  const named = overlay.what === 'add' || overlay.what === 'rename';
-  let missing = null;
-  if (overlay.waiting) missing = 'Working on it';
-  else if (named && !overlay.name.trim()) missing = 'Enter a name first';
-  else if (!overlay.password) missing = 'Enter your murmur password first';
-  const reason = blocked() || missing;
-  overlay.submit = () => { if (!reason) submitNet(overlay); };
-  return [
-    overlayTitle(title),
-    about && note(about),
-    named && field('net-name', 'Name, such as home', overlay.name, (value) => { overlay.name = value; }),
-    field('net-password', 'Murmur password', overlay.password, (value) => { overlay.password = value; }, {
-      type: 'password', autocomplete: 'off',
-    }),
-    overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),
-    overlay.waiting && note('This can take half a minute'),
-    overlayButtons(button(label, overlay.submit, { look: 'primary', blocked: reason })),
-  ];
-}
-
-function submitNet(overlay) {
-  const { password } = overlay;
-  Object.assign(overlay, { password: '', failure: null, waiting: true });
-  const change = netChange(overlay);
-  act({ kind: 'net', net: change, path: 'nets', body: { change, password }, patience: 60000 });
-}
