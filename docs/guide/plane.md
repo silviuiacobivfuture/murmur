@@ -159,6 +159,25 @@ another state:
 murmur room project api@desk SHOP --review "QA"
 ```
 
+### What each part of a task in Plane means
+
+murmur uses each part of a task the same way each time. Your agents know these rules.
+
+| Part | Meaning | Who sets it |
+|---|---|---|
+| State | Where the task is now. A state that the checks skip is never set. | murmur |
+| Parent | The goal that the task is a part of. | murmur |
+| Label of an agent | The agent that works on the task. | murmur |
+| Label of a goal | The task is a goal, with tasks of its own. | murmur |
+| Label `murmur review` | The task is in review, and the project has no state for that. | murmur |
+| Target date | The last day for the task. | murmur |
+| Module | Tasks that belong together for you. | You, in Plane |
+| Priority | How important the task is to you. | You, in Plane |
+| Start date | The day when you want the work to start. | You, in Plane |
+
+murmur does not change what you set yourself. An agent that misses a module or a priority tells you,
+because it cannot set one.
+
 ### When you and an agent change the same task
 
 If you change a task in Plane while an agent works on it, your change counts. murmur tells the

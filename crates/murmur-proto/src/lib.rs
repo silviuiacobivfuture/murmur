@@ -41,6 +41,7 @@ mod people;
 mod permit;
 mod plan;
 mod plane;
+mod plane_rules;
 mod points;
 mod proof;
 mod reach;
@@ -166,6 +167,7 @@ pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,
 };
+pub use plane_rules::{PlanePart, plane_for_agents};
 pub use points::{
     DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,
     points,

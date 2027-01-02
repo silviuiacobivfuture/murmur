@@ -377,6 +377,9 @@ fn whole(me: &Identity, max: usize) -> String {
         ),
         false => "Tasks: off\n".into(),
     };
+    if settings.tasks && settings.has_checks() {
+        out += &format!("{}\n", murmur_proto::plane_for_agents());
+    }
     let owner = status.humans.iter().find(|human| human.is_owner);
     let is_foreign = owner.is_some_and(|owner| !owner.is_you);
     let max = max.saturating_sub(out.len());

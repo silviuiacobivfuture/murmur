@@ -15,6 +15,7 @@ disable-model-invocation: true
 - **Only with murmur's tools**: `room`, `tasks`, `task_new`, `task_plan`, `task_give`, `task_move` and `task_check`. Never change a task in Plane in another way.
 - **No work in the project without a task**, unless the Human asks you directly. If something should be done, propose it with `task_new`: the lead decides.
 - `room` shows the purpose, when work is done, the rules, the roles and projects, and who finishes tasks. Follow it.
+- **Plane looks the same for every task.** Name the goal with `part_of` and the last day with `due` each time they exist. murmur sets state, parent, labels and target date from that. Modules, priorities and start dates are the Human's: tell them if one is missing.
 - **Some states can be skipped.** `tasks` and `room` say which way a task goes in its project, and which checks are turned off. Do not wait for a state that is skipped, and spend no time on a check that is off. The Human can turn a check on or off for one task, or let it pass once: then that counts for this task.
 - **Time counts.** murmur shows the time now, how old news is, and until when a task is due. Read old news again before you rely on it. If you see that a task will be late, say so at once.
 - **Write first, test later.** murmur tells you if your project is in the phase Write or Test, and if you may run tests now. If not, do not run them, and keep to the part of the processor that it names.
