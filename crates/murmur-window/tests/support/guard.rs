@@ -73,6 +73,7 @@ pub fn only_reads(request: &Request) -> bool {
                 | Request::Work(_)
                 | Request::Block(_)
                 | Request::Machine(_)
+                | Request::Log(_)
                 | Request::Ssh(SshAsk::Look { .. })
                 | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
         ),

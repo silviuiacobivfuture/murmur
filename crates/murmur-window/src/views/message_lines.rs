@@ -7,7 +7,10 @@ use murmur_proto::{AgentStatus, Cause, EntryId, NoAnswer};
 
 use crate::{
     app::App,
-    icons, kit, look, text,
+    icons,
+    kit::{self, Button},
+    logs::Tab,
+    look, text,
     theme::{self, Palette, Tone},
     threads::Entry,
 };
@@ -78,13 +81,13 @@ pub fn draw(ui: &mut Ui, above: &Above, place: Rect) {
 }
 
 /// Why an agent does not answer, and who waits for it. Also when it answers again.
-fn no_answer(ui: &mut Ui, one: &NoAnswer) {
+fn no_answer(ui: &mut Ui, one: &NoAnswer) -> Option<Tab> {
     let clean = |words: &str| text::plain_line(words, 400);
     if let Some(over) = one.over {
         let words = format!("Answers again, {}", text::when(over, text::now()));
         line(ui, icons::CHECK_CIRCLE, &words, Tone::Good);
         kit::faint(ui, format!("Before: {}", clean(&one.what)));
-        return;
+        return None;
     }
     let (glyph, tone) = match one.cause {
         Cause::Machine(_) => (icons::WIFI_SLASH, Tone::Warn),
@@ -104,10 +107,17 @@ fn no_answer(ui: &mut Ui, one: &NoAnswer) {
     let more = [&one.means, &one.waiting(), &one.next].map(|words| clean(words));
     let more: Vec<_> = more.into_iter().filter(|one| !one.is_empty()).collect();
     kit::note(ui, more.join(" "));
+    let tab = match one.cause {
+        Cause::Machine(_) => Tab::Machines,
+        _ => Tab::Events,
+    };
+    let pressed = ui.add(Button::new("See the log").small()).clicked();
+    pressed.then_some(tab)
 }
 
 /// Who works now, and with what. An agent that does not answer says why, and what to do.
-pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
+/// Returns the part of the log that somebody wants to see about that.
+pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Tab> {
     match with {
         Recipient::Group(name) => {
             let is_busy = |who: &&murmur_core::Address| {
@@ -119,7 +129,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             let members = app.model.members_of(name);
             let busy: Vec<_> = members.iter().filter(is_busy).collect();
             let words = match busy.as_slice() {
-                [] => return,
+                [] => return None,
                 [one] => format!("{} works now", app.model.words(one)),
                 some if some.len() <= 3 => {
                     let names: Vec<_> = some.iter().map(|one| app.model.words(one)).collect();
@@ -130,9 +140,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             line(ui, icons::LIGHTNING, &words, Tone::Good);
         }
         Recipient::Agent(who) => {
-            let Some((machine, agent)) = app.model.agent(who) else {
-                return;
-            };
+            let (machine, agent) = app.model.agent(who)?;
             let status = app.model.status.as_ref();
             let silent = status.and_then(|all| all.no_answers.iter().find(|one| one.agent == *who));
             let is_working = machine.online && agent.status == AgentStatus::Working;
@@ -141,7 +149,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                 return no_answer(ui, one);
             }
             if !machine.online {
-                return;
+                return None;
             }
             if is_working {
                 let words = match text::plain_line(&agent.activity, 120) {
@@ -164,6 +172,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             }
         }
     }
+    None
 }
 
 fn line(ui: &mut Ui, glyph: &str, words: &str, tone: Tone) {

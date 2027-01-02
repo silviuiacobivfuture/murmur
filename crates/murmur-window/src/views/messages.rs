@@ -244,7 +244,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     if !layout.is_reading || (layout.offset - offset).abs() > 0.5 {
         area = area.vertical_scroll_offset(offset);
     }
-    let (mut wish, mut scrolled) = (None, offset);
+    let (mut wish, mut scrolled, mut log) = (None, offset, None);
     let (mut is_asked_again, mut is_sought) = (false, false);
     let output = area.show_viewport(ui, |ui, viewport| {
         kit::marks::follow(ui);
@@ -306,6 +306,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         let place = Rect::from_min_size(pos2(origin.x, origin.y + end), Vec2::new(width, 0.0));
         let builder = UiBuilder::new().id_salt("now").max_rect(place);
         let tail = ui.scope_builder(builder, |ui| message_lines::now(shown, ui, with));
+        log = tail.inner;
         let tail = tail.response.rect.height();
         if (layout.tail - tail).abs() > 0.5 {
             layout.tail = tail;
@@ -322,6 +323,9 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     let first = places.partition_point(|at| *at < offset);
     let first = first.min(entries.len() - 1);
     layout.anchor = Some((entries[first].id(), places[first] - offset));
+    if let Some(tab) = log {
+        app.open_log(tab, None);
+    }
     if let Some(wish) = wish {
         grant(app, ui, with, layout, wish);
     }

@@ -83,6 +83,7 @@ pub struct App {
     pub(crate) clips: Clips,
     pub(crate) work: Work,
     pub(crate) machines: Machines,
+    pub(crate) logs: crate::logs::Logs,
     pub(crate) board: Board,
     pub(crate) seek: Seek,
     pub(crate) shares: Shares,
@@ -157,6 +158,7 @@ impl App {
             clips: Clips::default(),
             work: Work::default(),
             machines: Machines::default(),
+            logs: crate::logs::Logs::default(),
             board: Board::default(),
             seek: Seek::default(),
             shares: Shares::default(),
@@ -189,6 +191,7 @@ impl App {
                     && let Some(result) = self.board_answered(id, result)
                     && let Some(result) = self.seek_answered(id, result)
                     && let Some(result) = self.machine_answered(id, result)
+                    && let Some(result) = self.logs_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
                 {

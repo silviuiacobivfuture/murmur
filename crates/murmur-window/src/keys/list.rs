@@ -81,7 +81,10 @@ fn is_talking(app: &App) -> bool {
 }
 
 fn searches(app: &App) -> bool {
-    matches!(app.view, View::Messages | View::Clipboard | View::Settings)
+    matches!(
+        app.view,
+        View::Messages | View::Clipboard | View::Settings | View::Log
+    )
 }
 
 fn open_finder(app: &mut App, finder: Finder) -> bool {
@@ -250,7 +253,7 @@ const FIRST: &[Binding] = &[
         }
         true
     }),
-    told(Everywhere, "1–8 ctrl+1–8", "Open a view", always),
+    told(Everywhere, "1–9 ctrl+1–9", "Open a view", always),
     key(Everywhere, "alt+pagedown", "Next view", always, |app, _| {
         acts::turn_view(app, 1)
     }),

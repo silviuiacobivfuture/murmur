@@ -27,6 +27,7 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, Part, icon_button},
+    logs::Tab,
     machines::Silent,
     overlays::{Overlay, failure_lines, pin::PinPrompt},
     people, text,
@@ -126,6 +127,21 @@ fn head(app: &mut App, ui: &mut Ui, machine: Option<&MachineInfo>) {
         };
         kit::right(ui, |ui| {
             machines::machine_menu(app, ui, machine);
+            if !machine.is_foreign {
+                let tip = "What murmur did on this machine";
+                let mut button = Button::new("Log").icon(icons::CLOCK).tip(tip);
+                if theme::is_small(ui) {
+                    button = button.icon_only();
+                }
+                if ui.add(button).clicked() {
+                    let tab = if machine.online {
+                        Tab::Events
+                    } else {
+                        Tab::Machines
+                    };
+                    app.open_log(tab, Some(machine.name.clone()));
+                }
+            }
             if machine.online && !machine.is_foreign && tells(app, machine) {
                 let mut button = Button::new("Terminal").icon(icons::KEYBOARD);
                 if theme::is_small(ui) {

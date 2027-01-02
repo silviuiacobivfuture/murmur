@@ -22,6 +22,8 @@ pub enum View {
     /// All rooms of this machine, and a page for the one that is shown.
     Rooms,
     Machines,
+    /// What murmur did on them, how they were, and who reaches whom.
+    Log,
     /// One of them, reached through the list.
     Machine,
     /// Those that have no place at the bottom of a narrow window.
@@ -45,26 +47,28 @@ pub enum View {
 
 impl View {
     /// All that can be opened by themselves.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Home,
         Self::Messages,
         Self::Tasks,
         Self::Agents,
         Self::Rooms,
         Self::Machines,
+        Self::Log,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
     ];
     /// Those in the navigation at the side. The numbers open them in this order: what the
     /// Human does each day, where agents are, and the tools.
-    pub const TABS: [Self; 8] = [
+    pub const TABS: [Self; 9] = [
         Self::Home,
         Self::Messages,
         Self::Tasks,
         Self::Agents,
         Self::Rooms,
         Self::Machines,
+        Self::Log,
         Self::Clipboard,
         Self::Settings,
     ];
@@ -92,6 +96,7 @@ impl View {
             Self::Settings => "Settings",
             Self::Rooms => "Rooms",
             Self::Machines => "Machines",
+            Self::Log => "Log",
             Self::Machine => "Machine",
             Self::More => "More",
             Self::Work => "Work",
@@ -153,6 +158,7 @@ impl View {
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
             Self::Machines | Self::Machine => icons::DESKTOP,
+            Self::Log => icons::CLOCK,
             Self::More => icons::DOTS_THREE_VERTICAL,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,

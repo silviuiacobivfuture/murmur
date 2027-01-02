@@ -12,6 +12,7 @@ use crate::{
     icons,
     inbox::key_of,
     keys,
+    logs::Tab,
     model::Connection,
     overlays::{
         Overlay, accept::Accept, files::FilePicker, finder::Finder, pair::Pair, pin, room::What,
@@ -75,7 +76,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 26] = [
+pub const ACTIONS: [Deed; 27] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -103,6 +104,16 @@ pub const ACTIONS: [Deed; 26] = [
         "",
         always,
         |app, _| app.open_seek(None, Part::Past),
+    ),
+    deed(
+        (
+            "See what murmur did",
+            "log logs events error why gone reach connection",
+        ),
+        icons::CLOCK,
+        "",
+        is_online,
+        |app, _| app.open_log(Tab::Events, None),
     ),
     deed(
         ("Message all agents", "everybody"),

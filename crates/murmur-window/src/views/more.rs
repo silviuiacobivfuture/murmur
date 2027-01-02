@@ -33,6 +33,7 @@ fn about(app: &App, view: View) -> String {
     match view {
         View::Rooms => all_rooms::in_short(app),
         View::Machines => machines::in_short(app),
+        View::Log => "What murmur did, and who reaches whom".into(),
         View::Clipboard => "What you copied, and files on their way".into(),
         _ => "For this window and for the computer".into(),
     }

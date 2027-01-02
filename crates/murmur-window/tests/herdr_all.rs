@@ -47,6 +47,7 @@ fn others() -> Vec<View> {
         | View::Settings
         | View::Rooms
         | View::Machines
+        | View::Log
         | View::Tasks => true,
         View::Machine
         | View::More

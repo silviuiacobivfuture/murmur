@@ -13,7 +13,7 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_proto::{
-    ContextAsk, GuestAsk, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk,
+    ContextAsk, GuestAsk, LogAsk, LoginAsk, Reply, Request, RouteAsk, Secret, ShareAsk, SshAsk,
 };
 use tokio::{sync::Mutex, time::sleep};
 
@@ -41,6 +41,8 @@ pub struct Control {
     client: Mutex<Option<Client>>,
     /// Another one, on which Claude writes texts for minutes. Away while it does.
     writer: Mutex<Option<Client>>,
+    /// The one on which the password opened the log. Other machines may answer slowly.
+    log: Mutex<Option<Client>>,
     pub work: WorkLink,
     /// For what machines say about themselves and are asked to set, which can
     /// take a while.
@@ -59,6 +61,7 @@ impl Control {
             target,
             client: Mutex::new(None),
             writer: Mutex::new(None),
+            log: Mutex::new(None),
             touched,
         }
     }
@@ -102,6 +105,9 @@ impl Control {
             Request::AcceptInvitation { .. }
             | Request::CreateRoom { .. }
             | Request::Join { .. } => (self.target.enter(request).await, None),
+            Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. }) => {
+                (self.log(request).await, None)
+            }
             Request::Context(ContextAsk::Help(_)) => (self.write(request).await, None),
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
             Request::Machine(_) | Request::Control(_) | Request::Ssh(SshAsk::Look { .. }) => {
@@ -131,6 +137,24 @@ impl Control {
                 (result, Some(false))
             }
         }
+    }
+
+    /// The log is open on one connection and ends with it.
+    async fn log(&self, request: &Request) -> Result<Reply, ClientError> {
+        let mut kept = self.log.lock().await;
+        if matches!(request, Request::Log(LogAsk::Close)) {
+            *kept = None;
+            return Ok(Reply::Done);
+        }
+        let mut client = match kept.take() {
+            Some(client) => client,
+            None => self.target.connect().await?,
+        };
+        let result = on(&mut client, request).await;
+        if matches!(result, Ok(_) | Err(ClientError::Refused(_))) {
+            *kept = Some(client);
+        }
+        result
     }
 
     async fn write(&self, request: &Request) -> Result<Reply, ClientError> {
@@ -191,6 +215,7 @@ impl Control {
         self.machines.lock();
         *self.client.lock().await = None;
         *self.writer.lock().await = None;
+        *self.log.lock().await = None;
     }
 
     /// Forgets the connection after the daemon has gone. True if there was one.
@@ -199,6 +224,9 @@ impl Control {
         self.machines.lock();
         if let Ok(mut writer) = self.writer.try_lock() {
             *writer = None;
+        }
+        if let Ok(mut log) = self.log.try_lock() {
+            *log = None;
         }
         // A request in progress holds the lock and finds out by itself.
         self.client

@@ -44,6 +44,7 @@ pub fn reads(request: &Request) -> bool {
         request,
         Request::Work(_)
             | Request::Machine(_)
+            | Request::Log(_)
             | Request::Ssh(SshAsk::Look { .. })
             | Request::Storage
             | Request::Nets

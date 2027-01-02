@@ -108,8 +108,10 @@ impl Gauges {
 }
 
 impl App {
-    /// Runs in every frame before it is drawn: forgets, and asks for what is missing.
+    /// Runs in every frame before it is drawn: forgets, and asks for what is missing. The
+    /// log is about the machines too.
     pub(crate) fn tend_machines(&mut self, ctx: &Context) {
+        self.tend_logs(ctx);
         let now = Instant::now();
         if self.machines.room != self.room {
             self.machines = Machines {
