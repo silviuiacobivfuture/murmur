@@ -33,3 +33,9 @@ pub(super) fn parts(
         ),
     }
 }
+
+impl From<std::io::Error> for DaemonError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
+    }
+}

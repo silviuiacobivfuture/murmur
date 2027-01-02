@@ -2,14 +2,16 @@
 //! tests of the window, so that both show the same.
 
 use murmur_proto::{
-    AccountKind, AgentAbout, AgentCommand, AgentSpent, AgentState, ClaudeScreen, CommandRun,
-    CommandSource, ContextUse, CostTold, DriveAsk, DriveReply, DriveWay, Effort, McpState, Reply,
-    RunState, Spending, Tokens, Tune, TuneOf, Usable, usable,
+    AccountKind, AgentAbout, AgentCommand, AgentSpent, AgentState, ClaudeChange, ClaudeParts,
+    ClaudeScope, ClaudeScreen, CommandRun, CommandSource, ContextUse, CostTold, DriveAsk,
+    DriveReply, DriveWay, Effort, McpServer, McpShown, McpState, Reply, RunState, Spending, Tokens,
+    Tune, TuneOf, Usable, read_server, usable,
 };
 
 pub struct Driving {
     pub state: AgentState,
     pub room: Tune,
+    pub parts: ClaudeParts,
     /// Answers all but a look with this.
     pub refuse: Option<murmur_proto::Failure>,
 }
@@ -19,6 +21,7 @@ impl Default for Driving {
         Self {
             state: state(),
             room: Tune::default(),
+            parts: parts(),
             refuse: None,
         }
     }
@@ -55,6 +58,7 @@ pub fn state() -> AgentState {
             CommandSource::BuiltIn,
         ),
         ("effort", "Set how hard it thinks", CommandSource::BuiltIn),
+        ("mcp", "Manage MCP servers", CommandSource::BuiltIn),
         ("model", "Set the model", CommandSource::BuiltIn),
         ("rename", "Rename the conversation", CommandSource::BuiltIn),
         ("release", "Prepare a release", CommandSource::Own),
@@ -139,9 +143,79 @@ pub fn about() -> AgentAbout {
     }
 }
 
+/// Three MCP servers: one that works, one that wants a login, and one that is off.
+pub fn parts() -> ClaudeParts {
+    let server = |name: &str, scope, state| McpServer {
+        name: name.into(),
+        scope,
+        state,
+        ..McpServer::default()
+    };
+    let shown = McpShown {
+        kind: "stdio".into(),
+        command: "npx".into(),
+        args: vec!["-y".into(), "shop-db".into()],
+        env: vec!["DB_KEY".into()],
+        ..McpShown::default()
+    };
+    ClaudeParts {
+        conversation: "ab12".into(),
+        folder: "/home/ann/shop".into(),
+        is_live: true,
+        servers: vec![
+            McpServer {
+                shown: Some(shown.clone()),
+                tools: vec!["find".into(), "count".into()],
+                ..server("db", ClaudeScope::All, McpState::Connected)
+            },
+            server("prices", ClaudeScope::Other, McpState::NeedsAuth),
+            McpServer {
+                shown: Some(shown),
+                ..server("old-db", ClaudeScope::Folder, McpState::Disabled)
+            },
+        ],
+        ..ClaudeParts::default()
+    }
+}
+
+/// As a machine does it, without a look at the password.
+fn change(parts: &mut ClaudeParts, change: &ClaudeChange, sure: bool) -> DriveReply {
+    if !sure && !change.is_live() {
+        return DriveReply::Asks {
+            lines: change.effects(),
+            password: change.needs_password(),
+        };
+    }
+    match change {
+        ClaudeChange::RemoveServer { name, .. } => parts.servers.retain(|one| one.name != *name),
+        ClaudeChange::PutServer {
+            name,
+            scope,
+            server,
+            ..
+        } => {
+            parts.servers.retain(|one| one.name != *name);
+            parts.servers.push(McpServer {
+                name: name.clone(),
+                scope: *scope,
+                shown: Some(server.shown()),
+                ..McpServer::default()
+            });
+        }
+        _ => return DriveReply::Began { id: "m1".into() },
+    }
+    DriveReply::Changed {
+        text: change.done(),
+        restart: change.waits_for_start(),
+    }
+}
+
 pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
     let state = &mut driving.state;
-    let is_look = matches!(ask, DriveAsk::Look { .. } | DriveAsk::Room);
+    let is_look = matches!(
+        ask,
+        DriveAsk::Look { .. } | DriveAsk::Room | DriveAsk::Parts { .. }
+    );
     if let Some(failure) = driving.refuse.clone().filter(|_| !is_look) {
         return Reply::Failed(failure);
     }
@@ -202,6 +276,18 @@ pub fn answer(driving: &mut Driving, ask: &DriveAsk) -> Reply {
             driving.room = tune.clone();
             DriveReply::Set
         }
+        DriveAsk::Parts { .. } => DriveReply::Parts(Box::new(driving.parts.clone())),
+        DriveAsk::ReadServer { text } => match read_server(&text.0) {
+            Ok((name, scope, server)) => DriveReply::Server {
+                name,
+                scope,
+                server: Box::new(server),
+            },
+            Err(_) => return Reply::Done,
+        },
+        DriveAsk::Change {
+            change: what, sure, ..
+        } => change(&mut driving.parts, what, *sure),
         _ => return Reply::Done,
     })
 }

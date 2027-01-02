@@ -378,6 +378,23 @@ murmur agents clear api@desk
 
 The agent keeps its name, room, roles, tasks and notes. If it works, this happens when its turn is over.
 
+### Give an agent a new tool with an MCP server
+
+I want an agent to read my shop database, so that I do not copy data into the chat.
+
+1. Open the chat of the agent, and type `/mcp`. Press "Add a server".
+2. Paste the line from the guide of the server, and press "Fill in the form".
+3. Press "Go on", and read which program runs.
+4. Type your murmur password, and press "Save it". Then press "Restart agent".
+
+```
+murmur agents mcp api@desk add db --env DB_KEY -- npx -y shop-db
+murmur agents restart api@desk
+```
+
+The list shows if the server is connected, and what to do if it is not. To test it again, press
+"Connect again".
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.

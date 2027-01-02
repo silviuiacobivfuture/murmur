@@ -1,6 +1,6 @@
 //! Which requests hold a secret.
 
-use murmur_proto::{BackupAsk, ControlAsk, DefaultsAsk, LoginAsk, PlaneAsk, Request};
+use murmur_proto::{BackupAsk, ControlAsk, DefaultsAsk, DriveAsk, LoginAsk, PlaneAsk, Request};
 
 /// It is never kept to be sent again, and whoever typed it types it once more.
 pub(crate) fn has_secret(request: &Request) -> bool {
@@ -10,6 +10,12 @@ pub(crate) fn has_secret(request: &Request) -> bool {
     }) = request
     {
         return password.is_some() || has_secret(change);
+    }
+    if let Request::Drive(DriveAsk::Change {
+        change, password, ..
+    }) = request
+    {
+        return password.is_some() || change.needs_password();
     }
     if let Request::Backup(ask) = request {
         return !matches!(ask, BackupAsk::Show | BackupAsk::LookLost { .. });
@@ -40,6 +46,7 @@ pub(crate) fn has_secret(request: &Request) -> bool {
                 password: Some(_),
                 ..
             })
+            | Request::Drive(DriveAsk::ReadServer { .. })
             | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
     )
 }

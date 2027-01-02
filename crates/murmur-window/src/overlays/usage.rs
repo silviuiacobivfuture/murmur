@@ -3,11 +3,11 @@
 
 use eframe::egui::{Ui, vec2};
 use murmur_proto::{
-    AgentSpent, AgentState, ClaudeScreen, ContextUse, Fill, MONEY_NOTE, McpState, NoPlan,
-    PLAN_WINDOWS, PlanUse, Spending, WindowNow,
+    AgentSpent, AgentState, ClaudeScreen, ContextUse, Fill, MONEY_NOTE, NoPlan, PLAN_WINDOWS,
+    PlanUse, Spending, WindowNow,
 };
 
-use super::{Next, Overlay, failure_lines, pin::PinPrompt};
+use super::{Next, Overlay, failure_lines, pin::PinPrompt, servers, servers_row::sign};
 use crate::{
     app::App,
     driving::{Later, Seat},
@@ -77,8 +77,11 @@ impl UsageSheet {
             if is_usage {
                 let used = state.as_ref().and_then(|state| state.used.as_deref());
                 does = does.or(self.usage(app, ui, used, blocked.as_deref()));
-            } else if let Some(state) = &state {
-                status(ui, state);
+            } else if let Some(state) = &state
+                && status(ui, state)
+            {
+                servers::open(app, self.seat.clone());
+                return Next::Close;
             }
         }
         match does {
@@ -210,8 +213,11 @@ fn spent(ui: &mut Ui, used: &AgentSpent) {
     }
 }
 
-fn status(ui: &mut Ui, state: &AgentState) {
-    let Some(about) = &state.about else { return };
+/// Returns whether to open the MCP servers.
+fn status(ui: &mut Ui, state: &AgentState) -> bool {
+    let Some(about) = &state.about else {
+        return false;
+    };
     let or = |text: String| match text.trim().is_empty() {
         true => "Not known".to_owned(),
         false => text,
@@ -248,19 +254,11 @@ fn status(ui: &mut Ui, state: &AgentState) {
                     }
                 }
             }
+            let open = Button::new("Open").named("Open the MCP servers").small();
+            let open = open.tip("Add, change, test and turn them off (/mcp)");
+            ui.add(open).clicked()
         },
-    );
-}
-
-fn sign(how: McpState) -> (&'static str, Tone) {
-    match how {
-        McpState::Connected => (icons::CHECK_CIRCLE, Tone::Good),
-        McpState::Pending => (icons::HOURGLASS, Tone::Plain),
-        McpState::Failed => (icons::WARNING_CIRCLE, Tone::Bad),
-        McpState::NeedsAuth => (icons::KEY, Tone::Warn),
-        McpState::Unapproved => (icons::HAND_PALM, Tone::Warn),
-        McpState::Disabled | McpState::Unknown => (icons::CIRCLE_DASHED, Tone::Plain),
-    }
+    )
 }
 
 #[cfg(test)]

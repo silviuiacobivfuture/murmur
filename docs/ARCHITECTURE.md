@@ -1299,6 +1299,18 @@ never get it. In the code this is `drive`.
   agent hears of its tasks and notes again, since its Claude forgot them.
 - **Usage and status.** Screens open a panel of murmur for `/usage` and `/status`
   (`AgentCommand::screen`). Its data is in `AgentState::used` and `AgentState::about`. Guests get neither.
+- **MCP servers** (`drive/parts.rs`, `murmur-proto/src/claude`). `DriveAsk::Parts` puts together the files of
+  Claude Code and what its module says: the files know the command, the Claude knows the state. To add
+  or remove a server, the daemon starts `claude mcp add-json` or `claude mcp remove` in the folder of
+  the agent. The JSON goes to its input, because other programs can see arguments. On and off and a
+  new connection are the command `/mcp` in the running Claude.
+  - **Keys.** They stay in the files of Claude Code. An answer has only the names of variables and
+    headers. In arguments and addresses a key stands as `•••`. Who changes a server sends `Kept`, and
+    the daemon puts the old value back in. No key is in the log.
+  - **Who may.** To see the list needs the PIN. A server is a program that runs, so to save one needs
+    the password too, each time. From another machine, `ControlAsk::Do` proves the password, and it
+    does not go further. Agents and guests are refused. An agent of another person has no list.
+  - **If Claude Code refuses a change,** the daemon puts the old server back.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 

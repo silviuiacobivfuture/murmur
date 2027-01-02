@@ -1,5 +1,5 @@
 //! The one place where the value of a key for an MCP server is read. A name such as
-//! `£shop-key` stands for a secret of the Human.
+//! `~!shop-key` stands for a secret of the Human.
 
 use murmur_proto::{ClaudeRefused, McpValue, Secret};
 use serde_json::{Map, Value};

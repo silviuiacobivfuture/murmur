@@ -66,6 +66,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "parts.password",
+        "Something new can run on that machine after the change. The PIN alone does not allow that.",
+        &[
+            "Enter the murmur password as well.",
+            "If nobody knows it, run `murmur password forgot`.",
+        ],
+    ),
+    entry(
         "parts.plugin",
         "A plugin has a name and a marketplace, with an @ between them.",
         &["Write it as NAME@MARKETPLACE, such as tools@shop."],

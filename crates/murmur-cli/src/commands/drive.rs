@@ -10,7 +10,7 @@ use murmur_proto::{
     Usable, typed,
 };
 
-use super::{Outcome, finish, success, usage};
+use super::{Outcome, finish, servers, success, usage};
 use crate::{
     CliError, Env,
     args::{Clear, Model, RoomModel, Run},
@@ -241,6 +241,9 @@ pub async fn run(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Run)
         }
         Some(screen @ (ClaudeScreen::Usage | ClaudeScreen::Status)) if words.is_empty() => {
             return usage::show(env, daemon, status, (&agent, screen)).await;
+        }
+        Some(ClaudeScreen::Servers) if words.is_empty() => {
+            return servers::show(env, daemon, &agent).await;
         }
         _ => {}
     }

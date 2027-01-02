@@ -7,7 +7,7 @@ use murmur_proto::{
 };
 
 use super::{
-    NO_ROOM, Outcome, drive, finish, leading, starting, subagents, there, usage, when_back,
+    NO_ROOM, Outcome, drive, finish, leading, servers, starting, subagents, there, usage, when_back,
 };
 use crate::{
     Env,
@@ -61,6 +61,7 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
             let of = (&agent.parse()?, ClaudeScreen::Status);
             return usage::show(env, &mut daemon, &status, of).await;
         }
+        Some(Agents::Mcp(args)) => return servers::run(env, &mut daemon, args).await,
         Some(Agents::Folders(args)) => {
             return starting::places(env, &mut daemon, &status, args).await;
         }

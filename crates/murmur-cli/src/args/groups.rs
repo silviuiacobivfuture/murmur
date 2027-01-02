@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Model, On, POLICIES, Places,
+    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Mcp, Model, On, POLICIES, Places,
     Resume, Run, Start, Stop, Yes,
 };
 
@@ -179,6 +179,8 @@ pub enum Agents {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
     },
+    /// List, add, change and turn off the MCP servers of an agent
+    Mcp(Mcp),
     /// Give an agent on any of your machines another name
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]
