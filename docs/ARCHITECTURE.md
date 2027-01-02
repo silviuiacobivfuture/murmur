@@ -1806,6 +1806,12 @@ them.
   clipboard manager does not count. The saved contents keep the time of their first copy, so that
   marked text stays the newest. If `murmur paste` ends early, the helper still puts them back. If the
   helper itself is killed, X11 has nothing any more, as with every program that copied.
+- The same on Wayland goes through the protocol of wlroots (`wayland_pass.rs`). It tells when somebody
+  reads, but not who. What murmur offers there has the format `application/x-murmur-passing`, so the
+  watcher does not count it as a copy. On macOS and Windows, `raw_macos.rs` and `raw_windows.rs` keep
+  all formats, and the system stores them again. Nothing tells when a program reads there, so murmur
+  waits 1.5 seconds. On Windows, pictures of the old kind (`CF_BITMAP`, metafiles) and the private
+  formats of a program are not kept. Windows makes a bitmap again from the other formats.
 - Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
   it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur
   sees a text file. An empty clip says that the clipboard was cleared. `ClipAsk` adds a text, takes

@@ -62,13 +62,21 @@ pub(super) fn read(source: From) -> Option<Result<Clip, DesktopError>> {
 }
 
 fn get(format: &str, source: From) -> Result<Option<Vec<u8>>, DesktopError> {
+    get_within(format, source, PATIENCE)
+}
+
+pub(super) fn get_within(
+    format: &str,
+    source: From,
+    patience: Duration,
+) -> Result<Option<Vec<u8>>, DesktopError> {
     let format = format.to_owned();
     let (send, receive) = mpsc::channel();
     // Reading cannot be interrupted, so a silent program is left behind.
     thread::spawn(move || {
         let _ = send.send(contents(&format, source));
     });
-    let read = receive.recv_timeout(PATIENCE);
+    let read = receive.recv_timeout(patience);
     read.unwrap_or(Err(DesktopError::ClipboardTimeout))
 }
 

@@ -175,8 +175,8 @@ murmur config set paste-at-cursor off
 
 ### Your own clipboard stays as it is
 
-On Linux with X11, the keys of murmur do not change what you copied with Ctrl+C. After them, Ctrl+V
-pastes the same as before. murmur keeps what is on your clipboard, in all its formats, and puts it
+The keys of murmur do not change what you copied with Ctrl+C. After them, Ctrl+V pastes the same as
+before. This works with X11, sway, macOS and Windows. murmur keeps what is on your clipboard, in all its formats, and puts it
 back. It does this only in memory, and sends it to no other machine.
 
 Your clipboard has the new contents in these cases, and the notification says so:
@@ -188,8 +188,14 @@ Your clipboard has the new contents in these cases, and the notification says so
 - **Your clipboard holds too much.** murmur keeps up to 64 MB, and waits for it up to 2 seconds.
 
 If you or a program copy something at that moment, that stays. A password that a password manager
-marked stays on the clipboard for 10 more seconds, and then murmur removes it. On other systems, the
-keys of murmur replace what is on your clipboard.
+marked stays on the clipboard for 10 more seconds, and then murmur removes it.
+
+X11 and sway tell murmur when a program reads the clipboard. macOS and Windows do not. There, murmur
+puts the old contents back 1.5 seconds after the key. So a slow program can paste the old contents. Then
+switch off "Paste where the cursor is", and press Ctrl+V yourself.
+
+On GNOME, KDE and COSMIC with Wayland, murmur can press no keys. So the new contents stay on your
+clipboard until you paste them.
 
 `murmur paste` in a terminal always puts the contents on your clipboard, because you paste them by
 yourself after it.

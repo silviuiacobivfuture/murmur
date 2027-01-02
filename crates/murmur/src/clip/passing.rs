@@ -29,8 +29,9 @@ const READING: Duration = Duration::from_secs(3);
 const QUIET: Duration = Duration::from_millis(200);
 /// A program that reads once more after this gets what was there before.
 const LATE: Duration = Duration::from_millis(700);
-/// Where nobody can tell whether it was read.
-const BLIND: Duration = Duration::from_millis(800);
+/// Where nobody can tell whether it was read, as on macOS and Windows. Too early would paste
+/// the wrong thing.
+const BLIND: Duration = Duration::from_millis(1500);
 /// The helper needs no longer for anything.
 const PATIENCE: Duration = Duration::from_secs(15);
 
@@ -194,6 +195,9 @@ impl Passing {
                 keys: self.keys.clone(),
             }
         } else {
+            if !self.tells {
+                thread::sleep(BLIND);
+            }
             return self.back(None);
         };
         self.keep();
