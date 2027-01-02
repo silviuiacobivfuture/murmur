@@ -97,12 +97,12 @@ impl Finder {
         if field.changed() {
             self.selected = 0;
         }
-        if let Some(missing) = self.missing(app, &found) {
-            if joining::explain(ui, &missing, &joining::command(&app.model)) {
-                // It takes the place of this one.
-                app.new_agent();
-                return Next::Close;
-            }
+        if let Some(missing) = self.missing(app, &found)
+            && joining::explain(ui, &missing, &joining::command(&app.model))
+        {
+            // It takes the place of this one.
+            app.new_agent();
+            return Next::Close;
         }
         if found.is_empty() {
             return Next::Stay;
