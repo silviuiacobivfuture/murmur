@@ -34,6 +34,7 @@ mod codes;
 mod context;
 mod daemon;
 mod device;
+mod disk;
 mod download;
 mod drive;
 mod early;

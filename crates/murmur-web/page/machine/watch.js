@@ -69,8 +69,9 @@ function tendMachines() {
   for (const id of wanted.keys()) if (!gauges.polls.has(id)) followMachine(id);
   const opened = state.view === 'Machine' && wanted.has(state.machine) && gaugesOf(state.machine);
   if (opened) {
-    if (!opened.disk && !opened.diskFailure) showDisk(state.machine);
-    else if (opened.disk && opened.disk.running && !opened.diskFailure) followScan(state.machine);
+    const disk = diskScript.made;
+    if (disk && !opened.disk && !opened.diskFailure) disk.showDisk(state.machine);
+    else if (disk && opened.disk && opened.disk.running && !opened.diskFailure) disk.followScan(state.machine);
     if (!opened.ssh && !opened.sshFailure) lookSsh(state.machine);
   }
 }

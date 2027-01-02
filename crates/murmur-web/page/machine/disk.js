@@ -1,6 +1,9 @@
 // What fills a disk of a machine: the scan, a picture of the largest parts, and the
 // list of them, level by level. It shows and never deletes.
 
+// Its style and the numbers of the machine came with the rest of the page of a machine.
+const { askMachine, gaugesOf, gauges, fullShare, sumOf, ASKING, sampleLive, percent } = machinesScript.made;
+
 const filesIn = (count) => `${count.toLocaleString('en')} ${count === 1 ? 'file' : 'files'}`;
 const KINDS = {
   builds: 'Build outputs', libraries: 'Loaded libraries', caches: 'Caches', containers: 'Containers', downloads: 'Downloads', trash: 'Trash', logs: 'Logs', murmur: 'murmur', system: 'System and programs',
@@ -224,3 +227,5 @@ function diskPart(machine) {
     !running && oneFolder(id, known),
   ];
 }
+
+diskScript.made = { diskPart, showDisk, followScan };

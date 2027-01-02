@@ -52,6 +52,7 @@ async fn it_has_an_address_and_a_script_of_its_own() {
         "/machines.js",
         "/machines.css",
         "/terminal.js",
+        "/disk.js",
     ] {
         assert_eq!(setup.get(path, &cookie).await.status, 200, "{path}");
     }
