@@ -1822,6 +1822,9 @@ them.
   since it stops programs in a terminal. macOS and Windows have no PRIMARY, so
   the keys for copy are pressed there, and never Ctrl+C in a terminal. Paste presses the keys of the window with the focus
   (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
+- In a stream of Moonlight, only the keys with Super can reach the other computer. murmur reads
+  `capturesyskeys` from Moonlight's settings, and sees a stream of Sunshine by its UDP port 47998
+  (`murmur-desktop/src/stream.rs`). With Moonlight in front, the keys of murmur do nothing but say so.
 - A held key starts its command again and again. A lock lets only the first one work.
 - What is pasted is the copy that was made when it was copied, so later changes to the
   original do not matter.

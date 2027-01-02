@@ -132,6 +132,10 @@ impl Screen {
                 self.look_at(&room);
                 let _ = self.notifier.answer(&item);
             }
+            News::Clip { title, body } => {
+                self.look_at(&room);
+                self.notifier.show_for(&title, &body, false);
+            }
             News::Router(item) => {
                 // It is in no room, so any of them says how to notify.
                 let room = self.statuses.keys().next().cloned();

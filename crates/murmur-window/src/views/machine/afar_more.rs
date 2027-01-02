@@ -130,6 +130,9 @@ pub(in crate::views) fn hotkeys(
             "Both sets of keys work. The second set is for a Moonlight stream.",
         );
     }
+    if let Some(about) = &keys.stream {
+        kit::note(ui, about);
+    }
     if let Some(problem) = &keys.problem {
         failure_lines(ui, problem);
     }

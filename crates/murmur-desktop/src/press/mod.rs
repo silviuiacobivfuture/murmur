@@ -80,12 +80,24 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Remote | Kind::Other) => {
-            &[Control, C]
-        }
-        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Remote | Kind::Other) => {
-            &[Control, V]
-        }
+        (
+            Act::Copy,
+            Kind::Files
+            | Kind::TextOnly
+            | Kind::OneFile
+            | Kind::Remote
+            | Kind::Stream
+            | Kind::Other,
+        ) => &[Control, C],
+        (
+            Act::Paste,
+            Kind::Files
+            | Kind::TextOnly
+            | Kind::OneFile
+            | Kind::Remote
+            | Kind::Stream
+            | Kind::Other,
+        ) => &[Control, V],
     }
 }
 
@@ -169,7 +181,12 @@ impl Focus {
     /// Whether the keys for copy do nothing else there. On Linux, text that is marked can be
     /// read without a key, and an unknown window can be a terminal.
     pub fn can_press_copy(&self) -> bool {
-        self.kind == Kind::Files || cfg!(any(target_os = "macos", windows))
+        match self.kind {
+            Kind::Files => true,
+            // They would go to the other computer.
+            Kind::Stream => false,
+            _ => cfg!(any(target_os = "macos", windows)),
+        }
     }
 }
 

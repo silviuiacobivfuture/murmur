@@ -19,7 +19,7 @@ use murmur_desktop::clipboard::{self, Content, Source};
 use murmur_proto::{ClipAsk, ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
-use crate::{Outcome, companion, failure};
+use crate::{Outcome, companion, failure, hotkeys::stream};
 
 use collected::Collected;
 use hold::keep;
@@ -63,6 +63,9 @@ async fn note(used: ClipboardUse) {
 async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
+    if notify {
+        stream::check_front()?;
+    }
     let read = block_in_place(|| match notify {
         true => gather::gather(&mut used.keys),
         false => clipboard::read(None).map(gather::Found::plain),
@@ -181,7 +184,11 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     }
     let notify = matches.get_flag("notify");
     // Before the files are fetched, which can take long. The Human may go on meanwhile.
-    let aim = (notify && !matches.get_flag("save")).then(|| block_in_place(one_press::aim));
+    let pastes = notify && !matches.get_flag("save");
+    if pastes {
+        stream::check_front()?;
+    }
+    let aim = pastes.then(|| block_in_place(one_press::aim));
     // What is on the clipboard is kept meanwhile.
     let mut passing = match &aim {
         Some(Ok(focus)) => Some(Passing::begin(focus)?),

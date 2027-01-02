@@ -116,6 +116,8 @@ pub struct Options {
     /// Hotkeys that work outside the window, with what they do. Empty if they
     /// are not set up.
     pub hotkeys: Vec<(String, &'static str)>,
+    /// What to know about these, if Moonlight or Sunshine is used here. It can take a moment.
+    pub stream: fn() -> Option<String>,
     /// Reads the clipboard of the system, where the toolkit of the window finds nothing.
     pub copied: fn() -> Copied,
     /// Whether the window is logged in from the start, and who else keeps that.

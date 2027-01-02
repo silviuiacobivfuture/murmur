@@ -69,4 +69,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "To switch it on, run `murmur config set paste-at-cursor on`.",
         ],
     ),
+    entry(
+        "press.stream",
+        "Moonlight shows another computer. It kept the key of murmur on this one.",
+        &[
+            "Set \"Capture system keyboard shortcuts\" to on in the settings of Moonlight.",
+            "In the stream, press the keys with Super+Alt+Shift.",
+            "To copy on this computer, go to another window first.",
+        ],
+    ),
 ];

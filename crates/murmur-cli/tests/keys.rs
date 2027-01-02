@@ -149,3 +149,28 @@ async fn doctor_says_if_murmur_may_press_no_keys() {
     assert!(!text.contains("Accessibility"), "{text}");
     assert!(text.contains("paste as usual"), "{text}");
 }
+
+#[tokio::test]
+async fn doctor_says_what_to_change_in_moonlight() {
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            keeps_keys: Some(true),
+            ..good()
+        })
+    })
+    .await;
+    assert!(
+        text.contains("set \"Capture system keyboard shortcuts\" to on"),
+        "{text}"
+    );
+    let text = doctor(|_| {
+        Some(Hotkeys {
+            keeps_keys: Some(false),
+            ..good()
+        })
+    })
+    .await;
+    let line = text.lines().find(|line| line.contains("Moonlight"));
+    assert!(line.unwrap().contains("✓ ok"), "{text}");
+    assert!(!doctor(|_| Some(good())).await.contains("Moonlight"));
+}

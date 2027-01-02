@@ -6,6 +6,7 @@ use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Ui, Vec2};
 use murmur_proto::{Attachment, EntryId, Event, Item};
 
 mod preview;
+mod stream;
 
 use super::messages;
 use crate::{
@@ -33,6 +34,7 @@ pub struct Clips {
     /// The filter result, rebuilt only when the query or the history changes.
     found: Vec<Arc<Item>>,
     found_for: Option<(String, u64)>,
+    stream: stream::Stream,
 }
 
 impl Clips {
@@ -82,6 +84,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Clipboard", &about, |_, _| {});
     super::parts(app, ui);
     super::pasting::show(app, ui);
+    app.clips.stream.show(ui, app.options.stream);
     let field = kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let mut share = Button::new("Share files").icon(icons::PAPERCLIP);

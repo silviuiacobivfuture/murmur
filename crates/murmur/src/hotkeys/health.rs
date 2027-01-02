@@ -77,9 +77,7 @@ impl Health {
         let left_out: Vec<_> = left_out.map(|it| second.get(it).to_string()).collect();
         let mut about = String::new();
         if left_out.len() < Action::ALL.len() {
-            about += "Both sets of keys work. The second set is for a Moonlight stream, which \
-                      takes those with Ctrl+Alt+Shift. They reach the other computer \
-                      if \"Capture system keyboard shortcuts\" is on in Moonlight.";
+            about += super::BOTH;
         }
         if !left_out.is_empty() {
             about += &format!(
@@ -123,6 +121,7 @@ pub fn report(daemon_runs: bool) -> Option<Report> {
         two_steps: press::problem() == Some(Unpressed::Impossible),
         not_allowed: press::problem() == Some(Unpressed::NotAllowed),
         refused: health.refused,
+        keeps_keys: super::stream::keeps_keys(),
         no_notices: crate::companion::cannot_show(),
     })
 }

@@ -47,11 +47,13 @@ function clipboardView() {
   // A search covers everything, and a short list is filled up.
   if (searching || found.length < 30) loadOlder();
   const split = isSplit();
+  const about = latePart(ways, 'streamHere');
   return [
     header('Clipboard', `${count}${hasOlder() ? '+' : ''}`),
     parts('Clipboard'),
     uploadLine(),
     pasteCard(),
+    about && note(about),
     line(field('clip-search', 'Search text, file names and machines', clips.query, (value) => { clips.query = value; }, {
       icon: 'MAGNIFYING_GLASS',
       onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) copyClip(); },

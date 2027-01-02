@@ -217,6 +217,9 @@ murmur sets up two sets of keys:
 | Ctrl+Alt+Shift with C, V, M, + | Always, but not during a stream: Moonlight takes them |
 | Super+Alt+Shift with C, V, M, + | During a stream, and at any other time |
 
+Moonlight has its own action for Ctrl+Alt+Shift+V: it types the clipboard of the computer in front
+of you as text. Of a file, it types only the path.
+
 Both sets work at the same time. Setup and the settings say so too, if this machine has both.
 
 To use the keys on the computer that you stream:
@@ -225,7 +228,19 @@ To use the keys on the computer that you stream:
 2. Set "Capture system keyboard shortcuts" to on. If it is off, the keys with Super stay on the
    computer in front of you.
 3. Run `murmur hotkeys` on both computers. Each one must show the keys with Super.
-4. In the stream, press Super+Alt+Shift+V. Then paste as usual.
+4. In the stream, press Super+Alt+Shift+V.
+
+murmur reads the settings of Moonlight, and never changes them. It tells you which keys to use:
+
+- in the notification after a copy, once, on a computer with Moonlight
+- above the list in Clipboard, and in `murmur hotkeys`
+- in `murmur doctor`, with what to change in Moonlight
+- on the computer that you stream, when another machine copies something: "New from laptop:
+  plan.txt. Paste it on this computer with Super+Alt+Shift+V."
+
+If a key stays on the computer in front of you while Moonlight is in front, murmur copies and pastes
+nothing. A notification tells you what to change. murmur sees a stream of Sunshine only on its usual
+port.
 
 - An update adds the second set, if you have exactly one of the two sets.
 - murmur never adds keys to another set that you chose.

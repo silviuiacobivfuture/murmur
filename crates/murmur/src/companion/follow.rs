@@ -7,8 +7,8 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_proto::{
-    Activity, EntryId, Event, InboxItem, Item, LoginAsk, ROUTER, Reply, Request, ShareAsk,
-    ShareInfo, ShareReply, SharedView, Status, Waiting,
+    Activity, Attachment, EntryId, Event, InboxItem, Item, LoginAsk, ROUTER, Reply, Request,
+    ShareAsk, ShareInfo, ShareReply, SharedView, Status, Waiting,
 };
 use tokio::{
     sync::{Notify, oneshot},
@@ -16,11 +16,17 @@ use tokio::{
 };
 
 use super::{RETRY, windows};
+use crate::hotkeys::stream;
 
 pub(super) enum News {
     Activity(Box<Activity>),
     /// An agent answered the Human.
     Answer(Box<Item>),
+    /// Another machine copied this, and the Human sees this one in a stream.
+    Clip {
+        title: String,
+        body: String,
+    },
     /// The router answered or asked back. It is in no room.
     Router(Box<Item>),
     Status(Box<Status>),
@@ -162,6 +168,15 @@ async fn one(room: &str, news: &Sender) -> Result<(), ClientError> {
                             send(News::Answer(Box::new(item.clone())))?;
                         }
                     }
+                    let clip = items
+                        .iter()
+                        .filter(is_new)
+                        .find_map(|item| clip_of(item, &status));
+                    if let Some(news) = clip
+                        && let Ok(Some(body)) = tokio::task::spawn_blocking(stream::offer).await
+                    {
+                        send(News::Clip { title: news, body })?;
+                    }
                     told = told.max(items.first().map(|item| item.timestamp));
                 }
                 Reply::Activity(Activity::ApprovalNeeded(item)) => {
@@ -194,6 +209,25 @@ async fn router(news: &Sender) -> Result<(), ClientError> {
             }
         }
     }
+}
+
+/// What another machine of this Human copied, without the text itself.
+fn clip_of(item: &Item, status: &Status) -> Option<String> {
+    let mut machines = status.machines.iter();
+    let is_here = machines.any(|one| one.is_this && one.name == item.machine);
+    if is_here || item.other_human.is_some() {
+        return None;
+    }
+    let what = match &item.event {
+        Event::ClipText(_) => "text".to_owned(),
+        Event::ClipFiles(files) => match files.as_slice() {
+            [] => return None,
+            [one] if !one.is_text() => one.name.clone(),
+            files => Attachment::counted(files),
+        },
+        _ => return None,
+    };
+    Some(format!("New from {}: {what}", item.machine))
 }
 
 fn id(item: &Item) -> EntryId {

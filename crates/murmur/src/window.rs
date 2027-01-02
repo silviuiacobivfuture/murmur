@@ -36,6 +36,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         preferences: Some(murmur_cli::data_folder().join("window.json")),
         downloads: home.join("Downloads"),
         hotkeys: hotkeys::for_window(),
+        stream: hotkeys::stream::about,
         copied,
         key: match is_held {
             true => companion::windows::held(),

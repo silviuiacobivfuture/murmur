@@ -205,6 +205,7 @@ assert.deepEqual(change2().change, { set: 'style', style: 'murmur' });
 run("openSettings('hotkeys')");
 await drawn();
 assert.ok(tree.text.includes('Both sets of keys work. The second set is for a Moonlight stream.'));
+assert.ok(tree.text.includes('In a Moonlight stream, use the keys with Super+Alt+Shift.'));
 byId('set-keys-change').onclick();
 await drawn();
 const hotkeySheet = () => run("h('div', null, state.overlay.view(state.overlay))");

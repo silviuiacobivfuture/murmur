@@ -109,6 +109,9 @@ pub struct LocalKeys {
     /// A second set works as well, and is for a stream of Moonlight.
     #[serde(default, skip_serializing_if = "crate::room::is_false")]
     pub second: bool,
+    /// What to know about the keys, if Moonlight or Sunshine is used there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

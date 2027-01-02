@@ -26,6 +26,8 @@ pub struct Hotkeys {
     pub two_steps: bool,
     /// macOS would allow it, if the Human said so.
     pub not_allowed: bool,
+    /// Whether Moonlight keeps every key of murmur on this computer. `None` without Moonlight.
+    pub keeps_keys: Option<bool>,
     /// Why no notification can be shown, although its service seems to be there.
     pub no_notices: Option<Failure>,
 }
@@ -64,6 +66,20 @@ pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
             "one press for copy and one for paste; copy and paste as usual beside them",
             "switch murmur on in System Settings, Privacy & Security, Accessibility",
         ));
+    }
+    if let Some(keeps) = hotkeys.keeps_keys {
+        const NAME: &str = "Moonlight";
+        let sends = "it sends the keys with Super+Alt+Shift to the other computer";
+        checks.push(match keeps {
+            false => Check::ok(NAME, false, sends),
+            true => Check::warning(
+                NAME,
+                "press.stream",
+                "\"Capture system keyboard shortcuts\" is off in its settings",
+                "the keys of murmur in a stream: they do not reach the other computer",
+                "set \"Capture system keyboard shortcuts\" to on in Moonlight",
+            ),
+        });
     }
     checks
 }

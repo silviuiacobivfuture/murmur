@@ -97,6 +97,7 @@ impl Stage {
                 ("Super+Alt+Shift+C".into(), "Share what you copied"),
                 (ADD_KEYS.into(), ADDS),
             ],
+            stream: || None,
             copied,
             key: Default::default(),
         };

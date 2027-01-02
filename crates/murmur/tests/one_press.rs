@@ -198,3 +198,45 @@ fn files_wait_at_a_terminal_and_can_be_saved_there() {
         assert_eq!(saved, "the plan");
     }
 }
+
+#[test]
+fn beside_moonlight_the_notice_names_the_keys_once_and_no_key_goes_astray() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 3700) else {
+        return;
+    };
+    let folder = home.path(".config/Moonlight Game Streaming Project");
+    fs::create_dir_all(&folder).unwrap();
+    let settings = folder.join("Moonlight.conf");
+    fs::write(&settings, "[General]\ncapturesyskeys=0\n").unwrap();
+
+    let keys = "In a Moonlight stream, paste with Super+Alt+Shift+V.";
+    let change = "set \"Capture system keyboard shortcuts\" to on";
+    take(&home, "primary", "one");
+    press(&home, COPY);
+    let said = notice(&home, "Shared: text, 3 characters");
+    assert!(said.contains(keys) && said.contains(change), "{said}");
+    take(&home, "primary", "four");
+    press(&home, COPY);
+    let said = notice(&home, "Shared: text, 4 characters");
+    assert!(!said.contains("Moonlight"), "{said}");
+    let shown = home.ok(&["hotkeys"]);
+    assert!(shown.contains("they stay on this computer"), "{shown}");
+
+    // murmur got the key, so the other computer did not.
+    take(&home, "clipboard", "their own");
+    let _window = window(&home, "Moonlight", "stream");
+    press(&home, PASTE);
+    notice(&home, "Moonlight is in front");
+    assert_eq!(on_clipboard(&home, "UTF8_STRING"), b"their own");
+    press(&home, "Return");
+    wait_for("the window got nothing", || {
+        fs::read(home.path("stream")).unwrap() == b"\n"
+    });
+    // murmur only read its settings.
+    let now = fs::read_to_string(&settings).unwrap();
+    assert_eq!(now, "[General]\ncapturesyskeys=0\n");
+}

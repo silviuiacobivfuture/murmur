@@ -18,6 +18,8 @@ pub enum Kind {
     OneFile,
     /// It shows another computer, which reads what is on the clipboard only when it wants it.
     Remote,
+    /// Moonlight. What is pressed there goes to another computer, which has keys of its own.
+    Stream,
     Other,
 }
 
@@ -202,6 +204,13 @@ const REMOTE: &[&str] = &[
     "xfreerdp",
 ];
 
+const STREAM: &[&str] = &[
+    "com.moonlight-stream.moonlight",
+    "com.moonlight_stream.moonlight",
+    "moonlight",
+    "moonlight-qt",
+];
+
 /// By the names that the program gives its window.
 pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
     let lists = [
@@ -212,6 +221,7 @@ pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
         (TEXT_ONLY, Kind::TextOnly),
         (ONE_FILE, Kind::OneFile),
         (REMOTE, Kind::Remote),
+        (STREAM, Kind::Stream),
     ];
     let names: Vec<_> = names.into_iter().map(str::to_ascii_lowercase).collect();
     let is_in = |list: &[&str]| names.iter().any(|name| list.contains(&name.as_str()));
@@ -243,6 +253,8 @@ mod tests {
             (["CabinetWClass", "explorer"], Kind::Files),
             (["Notepad", "Notepad"], Kind::TextOnly),
             (["kate", "org.kde.kate"], Kind::TextOnly),
+            (["moonlight", "Moonlight"], Kind::Stream),
+            (["", "com.moonlight_stream.Moonlight"], Kind::Stream),
             (["code", "Code"], Kind::Other),
             (["", ""], Kind::Other),
         ] {

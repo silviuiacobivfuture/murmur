@@ -9,6 +9,7 @@ mod i3;
 pub(crate) mod listener;
 pub(crate) mod refresh;
 mod setup;
+pub(crate) mod stream;
 pub(crate) mod test;
 
 use std::path::PathBuf;
@@ -142,11 +143,12 @@ fn rows(hotkeys: &Hotkeys, place: Place) -> Vec<(String, &'static str)> {
     rows
 }
 
+const BOTH: &str = "Both sets of keys work. The second set is for a Moonlight stream.";
+
 /// What to know about the second set of keys, if there is one.
 pub fn both_sets() -> Option<&'static str> {
     let health = Health::look(Settings::load());
-    let both = "Both sets of keys work. The second set is for a Moonlight stream.";
-    health.has_second().then_some(both)
+    health.has_second().then_some(BOTH)
 }
 
 fn show() -> Outcome {
@@ -181,6 +183,9 @@ fn show() -> Outcome {
         text += &format!("  {}\n", look.paint(Tone::Strong, &command));
     }
     if let Some(about) = health.second_set() {
+        text += &look.hint(&about);
+    }
+    if let Some(about) = stream::about() {
         text += &look.hint(&about);
     }
     if let Some(why) = press::problem().filter(|_| health.installed) {

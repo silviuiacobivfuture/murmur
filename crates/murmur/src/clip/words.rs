@@ -1,6 +1,6 @@
 //! What the commands of the clipboard say about what they did.
 
-use std::path::PathBuf;
+use std::{cell::Cell, path::PathBuf};
 
 use murmur_cli::exit;
 use murmur_desktop::press::Unpressed;
@@ -10,6 +10,7 @@ use super::{one_press, passing::After};
 use crate::{
     Outcome,
     companion::{self, Heard},
+    hotkeys::stream,
 };
 
 /// For the log: how the Human was told.
@@ -99,7 +100,18 @@ impl Shared {
         }
         if notify {
             let title = self.title();
-            let heard = companion::tell_if_wanted(&title, |status| self.body(status)).await;
+            let news = stream::news();
+            let is_said = Cell::new(false);
+            let body = |status: Option<&Status>| {
+                is_said.set(true);
+                let all = [Some(self.body(status)), news.clone()];
+                let all = all.into_iter().flatten().filter(|one| !one.is_empty());
+                all.collect::<Vec<_>>().join(" ")
+            };
+            let heard = companion::tell_if_wanted(&title, body).await;
+            if news.is_some() && is_said.get() && heard.why.is_none() {
+                stream::was_told();
+            }
             note(used, heard);
         }
         Ok(exit::OK)
