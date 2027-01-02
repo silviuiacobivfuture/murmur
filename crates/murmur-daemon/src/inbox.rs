@@ -128,7 +128,19 @@ fn is_repeated(what: &Waiting, before: &[(u64, InboxItem)]) -> bool {
 
 fn leaderless(leading: Leading) -> Option<Since> {
     match leading {
-        Leading::Away { agent, since, .. } => Some((since, Waiting::Leaderless { agent, since })),
+        Leading::Away {
+            agent,
+            since,
+            removed,
+            ..
+        } => Some((
+            since,
+            Waiting::Leaderless {
+                agent,
+                since,
+                removed,
+            },
+        )),
         // Somebody leads, or the Human has decided already.
         Leading::None | Leading::Here | Leading::Waiting { .. } | Leading::Starting { .. } => None,
     }
@@ -288,7 +300,11 @@ mod tests {
         InboxItem {
             room: "00".into(),
             room_name: "home".parse().unwrap(),
-            what: Waiting::Leaderless { agent, since },
+            what: Waiting::Leaderless {
+                agent,
+                since,
+                removed: false,
+            },
         }
     }
 
@@ -301,12 +317,20 @@ mod tests {
             restartable: false,
             failure: None,
             missing: None,
+            removed: false,
         };
         assert_eq!(leaderless(away), Some((7, waits(7).what)));
         for leading in [
             Leading::None,
             Leading::Here,
-            Leading::Waiting { agent },
+            Leading::Waiting {
+                agent: agent.clone(),
+                removed: false,
+            },
+            Leading::Waiting {
+                agent,
+                removed: true,
+            },
             Leading::Starting {
                 machine: "alpha".parse().unwrap(),
             },

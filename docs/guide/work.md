@@ -336,6 +336,25 @@ More about this:
 - A machine of another person never gives a lead to your room.
 - What you choose always counts more than what murmur chose.
 
+### If you remove the lead
+
+If you remove the lead from the room, murmur asks who leads next:
+
+- **Another agent:** it leads from now on.
+- **Start a new lead:** you choose where it starts. The old one leaves when that start begins. In a
+  terminal it leaves when the new one leads.
+- **Nobody for now:** nobody gives out work, and murmur asks no more.
+
+If nobody was chosen, the Inbox says "This room has no lead". "Start a new lead" is there too. A lead
+that you removed never leads again by itself, also if its Claude joins again. After 3 minutes murmur
+gives the lead to another agent, as above, unless you chose "Nobody for now".
+
+```
+murmur agents remove api@desk --next web@laptop
+murmur agents remove api@desk --next new
+murmur agents remove api@desk --next nobody
+```
+
 `murmur lead` shows who leads, why that changed, and what is missing. The notes of the leads stay
 in the room, so the next lead continues from them:
 

@@ -1,12 +1,13 @@
 //! The fields for a new agent, and what happens when it starts.
 
-use eframe::egui::{Id, Role, Ui, WidgetInfo};
+use eframe::egui::{Id, Ui};
 use murmur_proto::{ADD_CLAUDE, MachineInfo, ProjectRef, StartFolder, StartPlace, WorkRole};
 
 use super::{
     new_agent::NewAgent,
     new_agent_allow::Allow,
     new_agent_asks::{base_name, sentence},
+    parts::{Choice, choice, plain_row, two_lines},
 };
 use crate::{
     app::App,
@@ -169,29 +170,15 @@ impl NewAgent {
                     true => "In a window",
                     false => "In the background",
                 };
-                let is_on = self.window == window;
-                let row = Row {
-                    id: Id::unique(("start way", window)),
-                    height: 52.0,
-                    selected: is_on,
-                    bleed: kit::PADDING,
-                    name: &format!("{title}, {about}"),
+                let one = Choice {
+                    id: ("start way", window),
+                    is_on: self.window == window,
+                    can,
+                    glyph: own,
+                    title,
+                    about: &about,
                 };
-                let pressed = ui.add_enabled_ui(can || is_on, |ui| {
-                    plain_row(ui, &row, |ui| {
-                        let (glyph, tone) = match is_on {
-                            true => (icons::CHECK_CIRCLE, Tone::Accent),
-                            false => (own, Tone::Plain),
-                        };
-                        kit::icon(ui, glyph, theme::ICON_LIST, tone);
-                        two_lines(ui, 38.0, |ui| {
-                            kit::text(ui, title, theme::medium(theme::BODY), None);
-                            let small = theme::regular(theme::SMALL);
-                            kit::text(ui, &about, small, Some(Tone::Plain));
-                        });
-                    })
-                });
-                if pressed.inner && can {
+                if choice(ui, one) {
                     self.window = window;
                 }
             }
@@ -333,9 +320,7 @@ impl NewAgent {
                 "It leads this room from then on. It gets a summary of what was going on.".into(),
             );
             if let Some(old) = &leads.removes {
-                lines.push(format!(
-                    "{old} leaves the room as soon as the new lead starts."
-                ));
+                lines.push(format!("{old} leaves the room when this start begins."));
             }
         }
         lines.push("It has your rights there, and uses your Claude account.".into());
@@ -365,25 +350,4 @@ pub(super) fn checked_line(ui: &mut Ui, words: &str) {
         });
         kit::note(ui, words);
     });
-}
-
-/// Lines of one row, in the middle of its height.
-pub(super) fn two_lines(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui)) {
-    let down = eframe::egui::Layout::top_down(eframe::egui::Align::Min);
-    ui.with_layout(down, |ui| {
-        ui.spacing_mut().item_spacing.y = 1.0;
-        ui.add_space(((ui.available_height() - height) / 2.0).max(0.0));
-        contents(ui);
-    });
-}
-
-/// A row that is chosen or opened. What is chosen has a sign, not a colour behind it.
-pub(super) fn plain_row(ui: &mut Ui, row: &Row<'_>, contents: impl FnOnce(&mut Ui)) -> bool {
-    let flat = Row {
-        selected: false,
-        ..*row
-    };
-    let response = kit::row(ui, &flat, contents);
-    response.widget_info(|| WidgetInfo::selected(Role::ListItem, true, row.selected, row.name));
-    response.clicked()
 }

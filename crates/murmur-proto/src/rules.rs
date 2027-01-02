@@ -7,8 +7,8 @@ mod machines;
 mod people;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, PageAsk, Passage, PlaneAsk,
-    Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, NextLead, PageAsk, Passage,
+    PlaneAsk, Request, RoomAsk, Sender, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -151,6 +151,11 @@ impl Request {
             // They can hold secrets, or say much about the Human.
             Self::Work(_) | Self::Block(_) | Self::Machine(_) => LOGIN.refused(),
 
+            // Who leads is chosen with it, as by `SetLead`.
+            Self::DismissAgent {
+                next: Some(NextLead::Agent(_)),
+                ..
+            } => HUMAN.refused(),
             Self::DismissAgent { .. }
             | Self::Update { .. }
             | Self::RenameMachine { .. }

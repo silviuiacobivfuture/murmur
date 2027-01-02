@@ -135,10 +135,15 @@ pub enum Leading {
         /// murmur could give the lead to nobody: what is missing, and what to do.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         missing: Option<String>,
+        /// The Human removed it, so it does not come back by itself.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        removed: bool,
     },
-    /// As `Away`, but the Human wants to wait.
+    /// As `Away`, but the Human wants to wait, or nobody is to lead for now.
     Waiting {
         agent: Address,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        removed: bool,
     },
     Starting {
         machine: Label,

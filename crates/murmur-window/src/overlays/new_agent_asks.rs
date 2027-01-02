@@ -6,7 +6,9 @@ use murmur_proto::{
     Failure, MachineInfo, NewAgent as Wanted, Sender, StartAsk, StartLack, StartPlace, StartReply,
 };
 
-use super::{new_agent::NewAgent, new_agent_allow::Allow, new_agent_goes::Begun, task_fields};
+use super::{
+    dismiss, new_agent::NewAgent, new_agent_allow::Allow, new_agent_goes::Begun, task_fields,
+};
 use crate::{
     app::App,
     control, icons,
@@ -129,6 +131,11 @@ impl NewAgent {
             (Some(Starting::New(machine)), Some(StartReply::Begun { id })) => {
                 self.begun = Some(Begun::new(machine, id, None));
                 self.wish = None;
+                // Only now there is a new one, so the old one may go.
+                let old = self.leads.as_mut().and_then(|leads| leads.removes.take());
+                if let Some(old) = old {
+                    dismiss::remove(app, old, None);
+                }
             }
             (Some(Starting::Wish(_)), reply) => {
                 self.asked = Some(match reply {
@@ -142,7 +149,8 @@ impl NewAgent {
 
     fn placed(&mut self, place: StartPlace) {
         self.window = self.window && place.no_window.is_none();
-        if self.folder.is_none() {
+        // For a lead, murmur's own folder is enough.
+        if self.folder.is_none() && self.leads.is_none() {
             let first = place.recent.iter().find(|folder| folder.allowed);
             if let Some(first) = first {
                 self.folder = Some(first.path.clone());

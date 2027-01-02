@@ -101,13 +101,6 @@ function agentSettings(machine, agent, load, isComing = false) {
       isLead(to) && leadBadge(), leaving && badge('CLOCK', 'Removal waiting', 'warn'));
 }
 
-const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
-  (isLead(`${agent}@${machine.name}`) ? 'It is the lead. A room always has a lead, so after 3 minutes another agent here takes over, or murmur starts a new one if you allow that. If neither is possible, murmur tells you. ' : '') + 'It stops receiving messages and has no role or project here any more. The Claude session keeps running and can join again. Its messages stay in the history.',
-  'Remove agent', {
-    kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
-    change: { change: 'dismiss', machine: hex(machine.id), agent },
-  });
-
 const removeMachine = (machine) => askWithPassword(`Remove ${machine.name} from the room?`,
   'This cannot be undone. The machine can join again with your murmur password. It keeps what it already received, but gets nothing new.',
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });

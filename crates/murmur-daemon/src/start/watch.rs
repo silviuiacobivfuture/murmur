@@ -126,8 +126,10 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
             machine: machine.clone(),
         };
     }
+    let removed = engine.lead_removed();
     // It may have come back since the last look.
-    if matches!(why(hub, active, &lead, &mut None, &house.timing), Ok(None))
+    if removed.is_none()
+        && matches!(why(hub, active, &lead, &mut None, &house.timing), Ok(None))
         && !is_stuck(hub, engine, &lead)
     {
         return Leading::Here;
@@ -140,12 +142,16 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
     let lasts = |(since, _, why): &(Instant, u64, LeadGone)| {
         // One that is there can go on by itself, such as after an error.
         let limit = match why {
-            LeadGone::MachineAway | LeadGone::Closed | LeadGone::Left => house.timing.missing,
+            LeadGone::MachineAway | LeadGone::Closed | LeadGone::Left | LeadGone::Removed => {
+                house.timing.missing
+            }
             LeadGone::Limit | LeadGone::Failed(_) | LeadGone::Stuck => house.timing.lead_takes,
         };
         since.elapsed() >= limit
     };
-    let Some((_, since, _)) = gone.filter(lasts) else {
+    let gone = gone.filter(lasts).map(|(_, since, _)| since);
+    // Nobody waits for one that the Human removed.
+    let Some(since) = removed.or(gone) else {
         return Leading::Here;
     };
     let Some(machine) = engine.last_name(lead.machine) else {
@@ -156,14 +162,19 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
         false if lock(&hub.links).contains_key(&lead.machine) => hub.fleet.of(lead.machine),
         false => None,
     };
-    let restartable = there.is_some_and(|facts| facts.restartable.contains(&lead.agent));
+    let restartable =
+        removed.is_none() && there.is_some_and(|facts| facts.restartable.contains(&lead.agent));
     let agent = Address {
         agent: lead.agent,
         machine,
     };
-    let wish = engine.waits_since();
+    // A wish to wait for it ended with the removal. A later one means: nobody for now.
+    let wish = engine.waits_since().filter(|wish| Some(*wish) >= removed);
     if wish.is_some() && waited(engine).is_ok_and(|over| over != wish) {
-        return Leading::Waiting { agent };
+        return Leading::Waiting {
+            agent,
+            removed: removed.is_some(),
+        };
     }
     let failure = facts.into_iter().find_map(|(_, facts)| match facts.start {
         Some(Start::Failed(failure)) => Some(failure),
@@ -177,6 +188,7 @@ pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
         missing: lock(follow)
             .get(&engine.id())
             .and_then(|follow| follow.missing(lead.chosen)),
+        removed: removed.is_some(),
     }
 }
 

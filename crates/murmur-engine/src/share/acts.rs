@@ -131,7 +131,7 @@ impl Engine {
             GuestAct::Policy { agent, policy } => {
                 self.set_policy(&Scope::Agent(at(agent)), Some(*policy), now)?;
             }
-            GuestAct::Remove { agent } => self.dismiss_agent(&at(agent), now)?,
+            GuestAct::Remove { agent } => self.remove_agent(&at(agent), now)?,
             // What these do is not in the log. Only that they were done is.
             GuestAct::Start { .. }
             | GuestAct::Stop { .. }

@@ -27,10 +27,14 @@ function leadNotesPart() {
 function leadWords() {
   const { lead, roles: { leading, lead_change: change } } = state.status;
   if (leading.missing) return leading.missing;
+  if (leading.removed) return 'You removed the last lead. Nobody gives out work here now.';
   if (change) return change.words;
   return lead ? 'You chose it, or it was the first agent here.' : 'The first agent of this room becomes the lead.';
 }
 const leadSettings = () => [
+  // What to do comes first, also right after a yes for starts further below.
+  leadCard(rolesNow()),
+  !state.status.lead && rolesNow().leading.state === 'none' && !guest() && block({ key: 'first lead' }, line(button('Start a new lead', () => startLead(), { icon: 'ROBOT', look: 'primary', blocked: blocked() }))),
   block({ key: 'who leads' },
     h('div', { class: 'line wraps' }, grow(word('Lead', 'medium'), state.status.lead ? agentName(at(state.status.lead), { kind: 'strong', full: true }) : faint('Nobody')), guest() ? null : chooseLead(state.status.lead ? 'Change' : 'Choose the lead', 'Choose the lead')),
     note(leadWords()),

@@ -4,12 +4,13 @@
 use eframe::egui::Ui;
 use murmur_proto::{Leading, Status};
 
-use super::begin;
+use super::{begin, lead};
 use crate::{
     app::App,
     icons,
     kit::{self, Button},
-    overlays, text, theme,
+    overlays::{self, new_agent::Leads},
+    text, theme,
 };
 
 /// Said while the following is not shown.
@@ -26,6 +27,11 @@ fn why(status: &Status) -> String {
     {
         return missing.clone();
     }
+    if let Leading::Away { removed: true, .. } | Leading::Waiting { removed: true, .. } =
+        &status.roles.leading
+    {
+        return "You removed the last lead. Nobody gives out work here now.".into();
+    }
     match (&status.roles.lead_change, &status.lead) {
         (Some(change), _) => change.words.clone(),
         (None, Some(_)) => "You chose it, or it was the first agent here.".into(),
@@ -34,6 +40,17 @@ fn why(status: &Status) -> String {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
+    // What to do comes first, also right after a yes for starts further below.
+    lead::card(app, ui, status);
+    if status.lead.is_none() && status.roles.leading == Leading::None && app.model.guest().is_none()
+    {
+        kit::block(ui, |ui| {
+            let start = Button::new("Start a new lead").icon(icons::ROBOT).primary();
+            if ui.add(start.blocked(app.model.blocked())).clicked() {
+                app.new_lead(Leads::default());
+            }
+        });
+    }
     kit::block(ui, |ui| {
         kit::text(ui, in_short(status), theme::bold(theme::BODY), None);
         kit::note(ui, why(status));

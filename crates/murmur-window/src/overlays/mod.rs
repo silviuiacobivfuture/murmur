@@ -12,6 +12,7 @@ pub mod backup;
 pub mod change;
 pub mod confirm;
 pub mod defaults;
+pub mod dismiss;
 mod elsewhere;
 pub mod files;
 pub mod finder;
@@ -121,6 +122,8 @@ pub enum Overlay {
     Backup(Box<backup::BackupSheet>),
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
+    /// For the lead of the room.
+    Dismiss(dismiss::Dismiss),
     Invite(invite::Invite),
     Accept(accept::Accept),
     Name(name::Name),
@@ -370,6 +373,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Backup(sheet) => sheet.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
+        Overlay::Dismiss(dismiss) => dismiss.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
         Overlay::Name(name) => name.show(app, ui),

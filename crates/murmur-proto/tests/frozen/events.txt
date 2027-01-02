@@ -165,6 +165,7 @@
 {"lead_step":"{\"takes\":{\"agent\":\"api\",\"after\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"why\":{\"failed\":\"overloaded\"},\"started\":false}}"}
 {"lead_step":"{\"renamed\":{\"agent\":\"api\",\"after\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}
 {"lead_step":"{\"starts\":{\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"why\":\"limit\"}}"}
+{"lead_step":"{\"removed\":{\"replaces\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}
 {"lead_notes":"{\"agent\":\"api\",\"text\":\"x\"}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"written\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"what\":\"w\"}}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"written\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"what\":\"w\",\"commit\":\"0123456789\"}}"}

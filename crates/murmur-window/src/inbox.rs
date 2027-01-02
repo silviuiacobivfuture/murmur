@@ -151,9 +151,18 @@ fn own(status: &Status) -> Vec<InboxItem> {
     all.extend(copy(&status.dialogs, |item| Waiting::Dialog { item }));
     let changes = status.changes.iter().cloned();
     all.extend(changes.map(|change| Waiting::Change { change }));
-    if let Leading::Away { agent, since, .. } = &status.roles.leading {
-        let (agent, since) = (agent.clone(), *since);
-        all.push(Waiting::Leaderless { agent, since });
+    if let Leading::Away {
+        agent,
+        since,
+        removed,
+        ..
+    } = &status.roles.leading
+    {
+        all.push(Waiting::Leaderless {
+            agent: agent.clone(),
+            since: *since,
+            removed: *removed,
+        });
     }
     let entry = |what| InboxItem {
         room: room.clone(),

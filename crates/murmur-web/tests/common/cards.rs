@@ -112,6 +112,7 @@ pub fn away(status: &mut Status, failure: Option<Failure>) {
     roles(status);
     status.roles.leading = Leading::Away {
         missing: None,
+        removed: false,
         agent: "design@studio".parse().unwrap(),
         since: now() - 7 * MINUTE,
         restartable: false,
@@ -202,7 +203,10 @@ pub fn answer(request: &Request, status: &mut Status) {
         Request::WaitForLead => {
             if let Leading::Away { agent, .. } = &status.roles.leading {
                 let agent = agent.clone();
-                status.roles.leading = Leading::Waiting { agent };
+                status.roles.leading = Leading::Waiting {
+                    agent,
+                    removed: false,
+                };
             }
         }
         Request::AllowStart { allowed } => {

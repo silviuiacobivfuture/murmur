@@ -12,7 +12,7 @@ const newAgent = (more = {}) => ({
   kind: 'new-agent', machine: null,
   // What there is on the machine, why that is not known, and whether it is asked for now.
   place: null, failure: null, isBusy: false,
-  // For a new lead: { removes }, who leaves the room as soon as it starts.
+  // For a new lead: { removes }, who leaves the room when it starts.
   leads: null,
   folder: null, create: false, name: '', isNamed: false, roles: [], project: null, tune: {}, window: true, isMore: false,
   // The wish that this answers, the list of folders, the folder that is not allowed yet, the
@@ -74,7 +74,8 @@ async function lookAt(sheet) {
   // Another machine was chosen meanwhile.
   if (!place || sheet.machine !== name) return;
   Object.assign(sheet, { place, window: sheet.window && !place.no_window });
-  if (isShown(place) && !sheet.folder) {
+  // For a lead, murmur's own folder is enough.
+  if (isShown(place) && !sheet.folder && !sheet.leads) {
     const first = place.recent.find(({ allowed }) => allowed);
     if (first) chooseFolder(sheet, first.path);
   }
@@ -108,6 +109,12 @@ async function startIt(sheet) {
   const reply = await askFor(sheet, body, () => startIt(sheet));
   if (!reply) return;
   Object.assign(sheet, { begun: { id: reply.id, machine, at: now(), again: () => startIt(sheet) }, wish: null });
+  // Only now there is a new one, so the old one may go.
+  const old = sheet.leads && sheet.leads.removes;
+  if (old) {
+    sheet.leads = {};
+    withScript(machinesScript, ({ leaves }) => act(leaves(old)));
+  }
   load();
 }
 
@@ -243,14 +250,12 @@ function windowPart(sheet, machine) {
     [false, 'ROBOT', 'In the background', background ? 'You see it only in murmur. You can open its window later.' : `${machine.name} cannot run an agent without a window.`, background],
   ];
   return h('div', { key: 'window', class: 'lines', role: 'radiogroup', 'aria-label': 'How it runs' }, word('How it runs', 'medium'),
-    ways.map(([hasWindow, glyph, title, about, can]) => {
-      const isOn = sheet.window === hasWindow;
-      return row({ key: title, id: hasWindow ? 'start-window' : 'start-background', height: null, bleed: true, role: 'radio', 'aria-checked': String(isOn), 'aria-disabled': can ? null : 'true', class: `row bleed folder ${isOn ? 'is-on' : ''}` }, () => {
-        if (can) sheet.window = hasWindow;
-        draw();
-      }, icon(isOn ? 'CHECK_CIRCLE' : glyph, 20, isOn ? 'accent' : 'plain'),
-      h('span', { class: 'lines grow' }, word(title, 'medium'), h('span', { class: 'small soft' }, about)));
-    }));
+    ways.map(([hasWindow, glyph, title, about, can]) => choiceRow({
+      key: title, id: hasWindow ? 'start-window' : 'start-background', isOn: sheet.window === hasWindow, can, glyph, title, about,
+    }, () => {
+      sheet.window = hasWindow;
+      draw();
+    })));
 }
 
 function moreFold(sheet) {
@@ -298,7 +303,7 @@ function whatHappens(sheet, machine) {
     `Claude starts ${sheet.window ? 'in a window' : 'in the background'} on ${machine.name}, in ${oneLine(where, 120)}.`,
     sheet.folder && (sheet.create || !known || !known.trusted) && 'If Claude asks in its window whether you trust the folder, answer there.',
     sheet.leads && 'It leads this room from then on. It gets a summary of what was going on.',
-    sheet.leads && sheet.leads.removes && `${sheet.leads.removes} leaves the room as soon as the new lead starts.`,
+    sheet.leads && sheet.leads.removes && `${sheet.leads.removes} leaves the room when this start begins.`,
     'It has your rights there, and uses your Claude account.',
   ].filter(Boolean);
 }

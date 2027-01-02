@@ -193,6 +193,7 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
                 format!("Allow {from} to message {}?", app.words_in(room, &to))
             })
         }
+        Waiting::Leaderless { removed: true, .. } => "This room has no lead".into(),
         Waiting::Leaderless { agent, .. } => {
             let agent = app.words_in(room, agent);
             format!("The lead {agent} is away")

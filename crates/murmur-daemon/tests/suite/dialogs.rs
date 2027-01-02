@@ -228,6 +228,7 @@ async fn a_dialog_ends_with_what_asked_it() {
     };
     let dismiss = Request::DismissAgent {
         agent: "one@alpha".parse().unwrap(),
+        next: None,
     };
     let requests = [turn_ended, turn(true, true, None), offline, dismiss];
     for (round, request) in requests.into_iter().enumerate() {

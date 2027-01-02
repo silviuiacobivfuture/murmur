@@ -135,3 +135,9 @@ function giveFocus() {
   // Where the keyboard is must be seen, also after a click opened a dialog.
   if (element) element.focus({ focusVisible: true });
 }
+
+// One of several ways that are seen at once, with what it means. `about` says why not if
+// it cannot be chosen.
+const choiceRow = ({ key, isOn, can = true, glyph, title, about, ...more }, choose) => row({ key, height: null, bleed: true, role: 'radio', 'aria-checked': String(isOn), 'aria-disabled': can ? null : 'true', class: `row bleed folder ${isOn ? 'is-on' : ''}`, ...more },
+  can ? choose : null, icon(isOn ? 'CHECK_CIRCLE' : glyph, 20, isOn ? 'accent' : 'plain'),
+  h('span', { class: 'lines grow' }, word(title, 'medium'), h('span', { class: 'small soft' }, about)));

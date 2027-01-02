@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::AgentRef;
+use murmur_proto::{AgentRef, EntryId};
 
 use crate::{leads::Choices, members::Moment};
 
@@ -39,6 +39,13 @@ impl People {
 
     pub(super) fn lead_at(&self, at: Moment) -> Option<AgentRef> {
         let (chosen, lead) = self.choices.at(Some(at))?;
+        let id = EntryId {
+            author: chosen.1,
+            sequence: chosen.2,
+        };
+        if self.choices.has_ended(id, at) {
+            return None;
+        }
         let lead = AgentRef {
             machine: lead.machine,
             agent: lead.agent.clone(),
