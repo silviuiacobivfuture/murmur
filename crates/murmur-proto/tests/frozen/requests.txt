@@ -361,3 +361,12 @@
 {"request":"backup","ask":"restore","file":"/b/desk.murmur-backup","secret":"s","machine":"desk","how":{"through":{"through":"100.64.0.1:47800","password":"p"}},"password":"p"}
 {"request":"backup","ask":"look_lost","machine":"laptop"}
 {"request":"backup","ask":"lost","machine":"laptop","password":"p"}
+{"request":"login","ask":"nets"}
+{"request":"login","ask":"net_preview","room":"07","net":"n"}
+{"request":"login","ask":"net_preview","room":"07","net":"n","stay":["desk"]}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com"}}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com","server":"https://headscale.example"}}
+{"request":"change_nets","change":{"change":"add_found","net":{"server":"https://headscale.example","tailnet":"example.com"},"name":"n"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","stay":["desk"],"mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_back"},"password":"p"}

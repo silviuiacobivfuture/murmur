@@ -1,8 +1,12 @@
 //! What can go wrong with the one password and the group of the Human's machines.
 
+mod nets;
+
 use std::fmt;
 
 use murmur_core::{Diagnostic, Label};
+
+pub use self::nets::NetsError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OwnError {
@@ -23,6 +27,13 @@ pub enum OwnError {
     OtherPassword,
     NotInRoom,
     AlreadyForgotten,
+    Nets(NetsError),
+}
+
+impl From<NetsError> for OwnError {
+    fn from(error: NetsError) -> Self {
+        Self::Nets(error)
+    }
 }
 
 impl fmt::Display for OwnError {
@@ -40,6 +51,7 @@ impl fmt::Display for OwnError {
             Self::OtherPassword => f.write_str("that machine has another murmur password"),
             Self::NotInRoom => f.write_str("that machine is not in this room any more"),
             Self::AlreadyForgotten => f.write_str("several new passwords wait already"),
+            Self::Nets(error) => error.fmt(f),
         }
     }
 }
@@ -59,6 +71,7 @@ impl Diagnostic for OwnError {
             Self::OtherPassword => "login.other_password",
             Self::NotInRoom => "login.not_in_room",
             Self::AlreadyForgotten => "password.already_waits",
+            Self::Nets(error) => error.code(),
         }
     }
 
@@ -79,6 +92,7 @@ impl Diagnostic for OwnError {
             Self::OtherPassword => "each of the two chose its password by itself",
             Self::NotInRoom => "it left it, or was removed",
             Self::AlreadyForgotten => "a new password counts a day after it was chosen",
+            Self::Nets(error) => return error.why(),
         }
         .into()
     }
@@ -103,6 +117,7 @@ impl Diagnostic for OwnError {
             }
             Self::NotInRoom => "run `murmur join` to see your rooms",
             Self::AlreadyForgotten => "run `murmur password stop`, then choose one again",
+            Self::Nets(error) => return error.fix(),
         }
         .into()
     }

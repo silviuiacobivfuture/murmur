@@ -111,3 +111,53 @@ fn a_new_machine_is_registered_for_the_rooms_net() {
     a.engine.admit(new, name("gamma"), 1_000).unwrap();
     assert_eq!(on(&a.engine, "home"), ["alpha", "beta", "gamma"]);
 }
+
+/// How the list of the Human and those of their rooms stay the same.
+#[test]
+fn a_net_is_copied_by_what_it_is() {
+    let (mut a, b) = pair();
+    let (home, work) = (name("home"), name("work"));
+    a.engine.name_net(net("home"), home.clone(), 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
+    a.engine
+        .set_net(net("work"), Some(work.clone()), 2_000)
+        .unwrap();
+    a.engine
+        .set_allowed(&net("work"), b.engine.id(), true, 2_000)
+        .unwrap();
+    assert_eq!(on(&a.engine, "work"), ["beta"]);
+    let marks = a.engine.net_marks();
+    let of = |id: &NetId| marks.iter().find(|mark| mark.net == *id).unwrap();
+    assert_eq!(of(&net("work")).name, Some(work));
+    assert!(of(&net("work")).at >= of(&net("home")).at);
+    // Nothing new is written for what is so already.
+    a.engine
+        .set_net(net("work"), Some(name("work")), 9_000)
+        .unwrap();
+    assert_eq!(a.engine.net_marks(), marks);
+    // A net that was forgotten is still known as that.
+    a.engine.set_net(net("work"), None, 3_000).unwrap();
+    let gone = a.engine.net_marks();
+    assert!(gone.iter().any(|mark| mark.name.is_none()));
+    assert!(a.engine.find_net(&name("work")).is_err());
+}
+
+#[test]
+fn a_copy_never_cuts_the_room_or_this_machine_off() {
+    let (mut a, b) = pair();
+    let home = name("home");
+    a.engine.name_net(net("home"), home.clone(), 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
+    a.engine.set_net(net("home"), None, 2_000).unwrap();
+    let own = a.engine.id();
+    a.engine
+        .set_allowed(&net("home"), own, false, 2_000)
+        .unwrap();
+    assert_eq!(a.engine.net_name(&net("home")), Some(home));
+    assert!(a.engine.may_connect(own));
+    // The Human can still take another machine off.
+    a.engine
+        .set_allowed(&net("home"), b.engine.id(), false, 2_000)
+        .unwrap();
+    assert!(!a.engine.may_connect(b.engine.id()));
+}

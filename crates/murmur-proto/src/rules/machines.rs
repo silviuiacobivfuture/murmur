@@ -64,7 +64,8 @@ impl LoginAsk {
             Self::Show | Self::Find | Self::Rooms => OPEN,
             // It only takes something away, and a program can begin it as well.
             Self::Stop | Self::Out { .. } => OPEN,
-            Self::Key => LOGIN,
+            Self::Nets | Self::NetPreview { .. } => OPEN,
+            Self::Key | Self::IgnoreNet { .. } => LOGIN,
             Self::In { .. } | Self::Use { .. } => rule(Needs::Proof),
             Self::Join { .. } | Self::Enter { .. } | Self::Remove { .. } => {
                 rule(Needs::Proof).manages()

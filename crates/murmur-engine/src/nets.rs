@@ -75,6 +75,86 @@ impl Nets {
     }
 }
 
+/// What the log says last of the name of a net, and when it was said, in Unix milliseconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetMark {
+    pub net: NetId,
+    pub at: u64,
+    /// `None` once a net is no longer trusted.
+    pub name: Option<Label>,
+}
+
+/// The same of a machine on a net.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AllowMark {
+    pub net: NetId,
+    pub machine: MachineId,
+    pub at: u64,
+    pub allowed: bool,
+}
+
+/// To keep the list of the Human and those of their rooms the same. These change a net by
+/// what it is, and not by its name.
+impl Engine {
+    pub fn net_marks(&self) -> Vec<NetMark> {
+        let all = self.nets.names.iter();
+        all.map(|(net, (at, name))| NetMark {
+            net: net.clone(),
+            at: at.0.millis,
+            name: name.clone(),
+        })
+        .collect()
+    }
+
+    pub fn allow_marks(&self) -> Vec<AllowMark> {
+        let all = self.nets.allowed.iter();
+        all.map(|((net, machine), (at, allowed))| AllowMark {
+            net: net.clone(),
+            machine: *machine,
+            at: at.0.millis,
+            allowed: *allowed,
+        })
+        .collect()
+    }
+
+    /// Gives a net this name, or trusts it no longer. Another one may still have the name
+    /// until it gets its own. The net of the room stays.
+    pub fn set_net(
+        &mut self,
+        net: NetId,
+        name: Option<Label>,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        self.require_owner()?;
+        if !net.is_valid() {
+            return Err(EngineError::Internal);
+        }
+        let known = self.net_name(&net);
+        if known == name || (name.is_none() && self.room_net() == Some(&net)) {
+            return Ok(());
+        }
+        if known.is_none() && self.nets.trusted().count() >= MAX_NETS {
+            return Err(EngineError::TooManyNets);
+        }
+        self.record_name(net, name, now)
+    }
+
+    /// Nothing happens if it is so already, or would cut this machine off.
+    pub fn set_allowed(
+        &mut self,
+        net: &NetId,
+        machine: MachineId,
+        allowed: bool,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        self.require_owner()?;
+        if !allowed && machine == self.id() && self.room_net() == Some(net) {
+            return Ok(());
+        }
+        self.register(net.clone(), machine, allowed, now)
+    }
+}
+
 impl Engine {
     /// The trusted nets in the order of their names.
     pub fn nets(&self) -> Vec<NetInfo> {
@@ -124,6 +204,16 @@ impl Engine {
 
     /// Trusts a net, or gives it a new name. This machine may work on it.
     pub fn name_net(&mut self, id: NetId, name: Label, now: u64) -> Result<(), EngineError> {
+        let is_new = self.net_name(&id).is_none();
+        self.add_net(id.clone(), name, now)?;
+        match is_new {
+            true => self.register(id, self.id(), true, now),
+            false => Ok(()),
+        }
+    }
+
+    /// The same, also if this machine is not signed in to it.
+    pub fn add_net(&mut self, id: NetId, name: Label, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
         if !id.is_valid() {
             return Err(EngineError::Internal);
@@ -138,10 +228,7 @@ impl Engine {
             None if is_new && self.nets.trusted().count() >= MAX_NETS => {
                 return Err(EngineError::TooManyNets);
             }
-            None => self.record_name(id.clone(), Some(name), now)?,
-        }
-        if is_new {
-            self.register(id, self.id(), true, now)?;
+            None => self.record_name(id, Some(name), now)?,
         }
         Ok(())
     }
@@ -185,8 +272,11 @@ impl Engine {
 
     /// Moves the room to a trusted net, and all of its machines with it.
     pub fn move_room(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
+        self.move_room_to(self.find_net(name)?, now)
+    }
+
+    pub fn move_room_to(&mut self, net: NetId, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
-        let net = self.find_net(name)?;
         for (machine, _) in self.machines() {
             // One that was taken off this net stays off, except the one the
             // Human is using.
