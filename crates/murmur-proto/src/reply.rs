@@ -48,8 +48,16 @@ pub enum Reply {
         #[serde(default, skip_serializing_if = "Tune::is_empty")]
         tune: Tune,
     },
-    /// Answers `Paste`.
-    Pasted(Pasted),
+    /// Answers `Paste`. `from` is the machine where it was copied, if that was another one,
+    /// and `at` is when, in Unix milliseconds.
+    Pasted {
+        #[serde(flatten)]
+        content: Pasted,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Label>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<u64>,
+    },
     /// Answers `AddFiles`: how many are on the shared clipboard now.
     Added {
         files: usize,

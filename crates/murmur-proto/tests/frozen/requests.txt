@@ -309,6 +309,7 @@
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":null,"title":null,"answer":null,"end":{"error":{"kind":"rate_limit","until":"resets 3pm"}}}
 {"request":"local","ask":"screen","change":{"set":"style","style":"murmur"}}
 {"request":"local","ask":"screen","change":{"set":"progress","on":false}}
+{"request":"local","ask":"screen","change":{"set":"paste","on":false}}
 {"request":"local","ask":"screen","change":{"set":"place","part":"boxes","place":{"spot":"top_right","monitor":"pointer","edge":24}}}
 {"request":"local","ask":"screen","change":{"set":"reset"}}
 {"request":"local","ask":"try_screen"}
@@ -395,6 +396,7 @@
 {"request":"start","ask":"keep"}
 {"request":"log","ask":"clipboard","act":"paste"}
 {"request":"log","ask":"clipboard","act":"copy","found":"text, 1 character","through":"Wayland","offered":["text/plain"],"failure":{"code":"c","message":"m","why":"w","fix":"f"}}
+{"request":"log","ask":"clipboard","act":"paste","found":"1 file","keys":"pressed Ctrl+V in firefox"}
 {"request":"login","ask":"nets"}
 {"request":"login","ask":"net_preview","room":"07","net":"n"}
 {"request":"login","ask":"net_preview","room":"07","net":"n","stay":["desk"]}

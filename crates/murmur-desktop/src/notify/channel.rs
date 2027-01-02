@@ -77,6 +77,8 @@ pub enum Subject {
     Message(EntryId),
     /// Whether the interrupted paste should continue.
     Paste,
+    /// What to do with pasted files where the program in front takes only text.
+    Files,
     /// What Claude Code asks. It cannot be answered in a notification.
     Dialog(EntryId),
 }
@@ -87,6 +89,7 @@ impl Subject {
         match self {
             Self::Message(_) => Some(("Allow", "Deny")),
             Self::Paste => Some(("Continue", "Give up")),
+            Self::Files => Some(("Save it", "Save and show")),
             Self::Dialog(_) => None,
         }
     }

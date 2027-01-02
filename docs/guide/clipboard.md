@@ -39,6 +39,17 @@ murmur copy --add
 
 You can do this many times, also on different machines. One `murmur paste` gets all the files.
 
+## Save files in a folder from a terminal
+
+A terminal takes no files from the clipboard. Go to the folder where you want them, then run:
+
+```
+murmur paste --here
+```
+
+murmur saves the files there. It never replaces a file. If a name is taken, the new file gets a
+number, such as `plan (1).txt`.
+
 ## When a paste stops before its end
 
 Large files need some time. If the connection breaks, or if a computer goes to sleep or loses
@@ -62,9 +73,9 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 
 | Keys | What they do |
 |---|---|
-| Ctrl+Alt+Shift+C | Share what you copied |
+| Ctrl+Alt+Shift+C | Share what you marked or copied |
 | Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
-| Ctrl+Alt+Shift+V | Get what you copied last |
+| Ctrl+Alt+Shift+V | Get what you copied last, and paste it |
 | Ctrl+Alt+Shift+M | Open murmur, or hide it again |
 
 These are the usual keys. **Your machine can have other keys: run `murmur hotkeys`.** Each machine
@@ -85,6 +96,52 @@ murmur hotkeys remove
 
 In murmur, open the page of the machine, or "This machine" in Settings. Press "Change" beside
 "Hotkeys" and write the keys.
+
+### One press copies, one press pastes
+
+| System | Copy | Paste |
+|---|---|---|
+| Linux with X11, such as i3 and Pop!_OS 22.04 | Takes what you marked or copied last | Pastes where the cursor is |
+| macOS, after you allow it | Copies what you marked | Pastes where the cursor is |
+| Windows | Copies what you marked | Pastes where the cursor is |
+| sway and other desktops with the protocols of wlroots | Takes what you marked or copied last | Pastes where the cursor is |
+| GNOME, KDE and COSMIC with Wayland | Copy as usual first | Paste as usual after it |
+
+- **Nothing is marked.** murmur shares what you copied before.
+- **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
+  keys of the terminal.
+- **Files in a program that takes only text,** such as a terminal or a text editor. murmur presses
+  nothing, because you would get only a name. The notification says so. Press "Save it" to put the
+  files in Downloads, or "Save and show" to see them there too. In a terminal, `murmur paste --here`
+  saves them in its folder, and `murmur paste --save` in Downloads.
+- **A terminal inside another program, such as VS Code.** murmur sees only VS Code and presses
+  Ctrl+V. On Linux, that terminal does not paste then. Press Ctrl+Shift+V there. In the editor of VS
+  Code, one press is enough.
+- **A program that murmur does not know.** murmur presses the keys. Some programs then paste the address of the
+  file, such as `file:///…/plan.txt`, and others paste nothing. Paste the files in a file manager,
+  or where the program takes attachments.
+- **Another window.** If you go to another window before the files are here, murmur presses nothing.
+  Paste them as usual.
+- **A window of an administrator on Windows.** Windows lets murmur press no keys there. Paste as
+  usual.
+
+On Wayland, marked text counts only if the background service saw you mark it after the last copy.
+
+murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
+nothing. Each notification says what murmur did, or why it pressed nothing.
+
+**On a Mac,** macOS asks you once if murmur may press keys. Open System Settings, Privacy & Security,
+Accessibility, and switch murmur on. If it stops after an update, switch murmur off and on again.
+`murmur doctor` tells you if this is missing.
+
+If you want to paste by yourself, switch off "Paste where the cursor is". It is beside the hotkeys
+in Settings, and on the page of the machine. Or run:
+
+```
+murmur config set paste-at-cursor off
+```
+
+### Options and places
 
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.
@@ -132,7 +189,8 @@ To use the keys on the computer that you stream:
   Command+Option+Shift+V. Choose other keys there if you stream that Mac.
 
 After each key, a notification says what happened. It shows how much you shared, such as "Shared:
-text, 24 characters", and never the content. If a key fails, the notification says why and what to
+text, 24 characters", and never the content. A paste also says from which machine it is and how old, such as "1 file from
+laptop, 5 minutes ago". If a key fails, the notification says why and what to
 do. `murmur config set notifications off` hides the notifications, but not the errors.
 
 ## Copy and paste do nothing

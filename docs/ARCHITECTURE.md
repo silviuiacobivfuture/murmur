@@ -1802,6 +1802,13 @@ them.
 - A paste of files is written to `paste.json` until it ends. If it was cut off, the status
   says how much is here and whether the machine that has the rest is online. The desktop
   part asks the Human as soon as it can continue.
+- `--notify` means that a hotkey ran the command (`clip/one_press.rs`). On X11, copy then takes
+  PRIMARY if it is newer than CLIPBOARD. An owner that does not say when counts as old, so the
+  desktop part watches both (`clipboard/x11_times.rs`). Ctrl+C is pressed only in file managers,
+  since it stops programs in a terminal. macOS and Windows have no PRIMARY, so
+  the keys for copy are pressed there, and never Ctrl+C in a terminal. Paste presses the keys of the window with the focus
+  (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
+- A held key starts its command again and again. A lock lets only the first one work.
 - What is pasted is the copy that was made when it was copied, so later changes to the
   original do not matter.
 
@@ -2837,6 +2844,16 @@ A press of the shortcut while the window still opens does not hide it.
 
 On Wayland the clipboard is used through the data-control protocol. GNOME has none, and
 shares it with X11 programs instead, which murmur then is.
+
+Keys on Wayland are pressed through the virtual keyboard of wlroots, and the list of windows of
+wlroots says which one is in front (`press/wayland.rs`). Both are needed, since the keys depend on
+the program. The RemoteDesktop portal of GNOME and KDE can press keys, but it does not say in which
+window, and then a file could go into a terminal. So murmur does not use it. Wayland tells no
+times: the desktop part watches whether something was marked or copied last, and writes that into a
+locked file in `XDG_RUNTIME_DIR` (`clipboard/wayland_order.rs`). If nobody watched, the copy counts.
+
+Lines of a text end with one character between machines. On Windows murmur changes that at the
+clipboard (`clipboard/portable.rs`).
 
 | | Linux + i3 | Linux other | macOS | Windows |
 |---|---|---|---|---|

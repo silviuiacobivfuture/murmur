@@ -257,7 +257,7 @@ pub(crate) async fn handle(
         Request::AddFiles { files } => Reply::Added {
             files: clipboard::add_files(house, room, files).await?,
         },
-        Request::Paste { resume } => Reply::Pasted(clipboard::paste(house, resume).await?),
+        Request::Paste { resume } => clipboard::paste(house, resume).await?,
         Request::ContinuePaste => {
             clipboard::ask_to_continue(house)?;
             Reply::Done

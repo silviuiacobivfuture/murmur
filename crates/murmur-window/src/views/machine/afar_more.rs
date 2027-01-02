@@ -121,6 +121,9 @@ pub(in crate::views) fn hotkeys(
         Some(_) => wish = local(LocalAsk::RemoveKeys, "Hotkeys removed"),
         None => {}
     }
+    if let Some(screen) = &now.screen {
+        wish = on_screen::paste(ui, screen).or(wish);
+    }
     if keys.second {
         kit::note(
             ui,

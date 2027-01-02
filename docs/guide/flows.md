@@ -1060,6 +1060,9 @@ I want to copy on one machine and paste on another, so that I do not send files 
 1. Copy as usual. Then press Ctrl+Alt+Shift+C.
 2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
 
+On X11, macOS and Windows, one press is enough: mark something and press the first key. The second
+key pastes where the cursor is. `murmur docs clipboard` has the exceptions.
+
 Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
 `murmur hotkeys test` on both machines.
 
@@ -1068,9 +1071,12 @@ murmur hotkeys install
 murmur hotkeys test
 murmur copy
 murmur paste
+murmur paste --here
+murmur paste --save
+murmur config set paste-at-cursor off
 ```
 
-This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
+`murmur paste --here` saves the files in the folder of the terminal. This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
 the keys, and `murmur hotkeys remove` removes them. To choose other keys, press "Change" beside
 "Hotkeys" on the page of the machine.
 

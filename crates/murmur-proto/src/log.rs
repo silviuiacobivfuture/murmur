@@ -188,11 +188,27 @@ pub struct ClipboardUse {
     /// How it was read, such as Wayland.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub through: String,
+    /// What murmur pressed and where, or why it pressed nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub keys: String,
     /// The names of the formats that the other program offered.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub offered: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
+}
+
+impl ClipboardUse {
+    pub fn of(act: &str) -> Self {
+        Self {
+            act: act.into(),
+            found: String::new(),
+            through: String::new(),
+            keys: String::new(),
+            offered: Vec::new(),
+            failure: None,
+        }
+    }
 }
 
 impl LogAsk {

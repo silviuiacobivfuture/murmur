@@ -172,7 +172,7 @@ function desktopLines(local, set, edit, press, choose) {
 }
 
 // Which keys there are, whether they work, and what can be done about them.
-function hotkeyLines({ keys }, set, press, edit) {
+function hotkeyLines({ keys, screen }, set, press, edit) {
   const about = keys && (!keys.installed ? 'Not set up' : keys.loaded === false ? 'Set up, but the desktop does not use them' : keys.keys.map((one) => `${one.action} ${one.keys}`).join(', '));
   return [
     settingLine('Hotkeys', keys ? about : 'There is no desktop on this machine', keys && h('div', { class: 'line' },
@@ -180,6 +180,7 @@ function hotkeyLines({ keys }, set, press, edit) {
       keys.installed && button('Test', () => set(localAsk('test_keys', { seconds: 20 }), 'Hotkeys tested'), { id: 'set-keys-test', tip: 'Somebody presses them there in the next 20 seconds', blocked: blocked() }),
       press('keys-change', 'Hotkeys', 'Change', () => edit('keys', { old: keys.installed ? keys.keys : [] })),
       press('keys', 'Hotkeys', keys.installed ? 'Repair' : 'Set up', () => set(localAsk('install_keys'), 'Hotkeys set up')))),
+    keys && screen && pasteLine(screen, set),
     keys && keys.second && note('Both sets of keys work. The second set is for a Moonlight stream.'),
     keys && keys.problem && failureLines(keys.problem),
   ];

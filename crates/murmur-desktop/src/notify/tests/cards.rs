@@ -167,3 +167,22 @@ fn a_set_survives_on_its_way_to_the_card() {
     let set = TransferSet::of(1, &[10, 10], 1);
     assert_eq!(set.map(|set| (set.at, set.of, set.total)), Some((2, 2, 20)));
 }
+
+#[test]
+fn files_that_no_program_takes_can_be_saved_in_either_look() {
+    for style in [BoxStyle::Murmur, BoxStyle::System] {
+        let (mut setup, glass) = with_glass(style);
+        setup.notifier.popups = Popups::Buttons;
+        let used = setup
+            .notifier
+            .offer_files("Ready to paste: 1 file", "Save it.");
+        if style == BoxStyle::System {
+            assert_eq!(used.unwrap(), Some(Channel::SystemNotification));
+            continue;
+        }
+        assert_eq!(used.unwrap(), Some(Channel::Card));
+        let seen = glass.0.lock().unwrap();
+        let words = Some(("Save it".into(), "Save and show".into()));
+        assert_eq!(seen.boxes[0].buttons, words);
+    }
+}

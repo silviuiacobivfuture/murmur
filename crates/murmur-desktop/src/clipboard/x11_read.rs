@@ -18,7 +18,7 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{Clip, MAX_BYTES, formats};
+use super::{Clip, MAX_BYTES, Source, formats, x11_times};
 use crate::{
     DesktopError,
     x11::{self, XError},
@@ -26,6 +26,11 @@ use crate::{
 
 /// How long the owner may stay silent, also between parts of large contents.
 const PATIENCE: Duration = Duration::from_secs(2);
+/// How long it may take to say when it was copied. Without that, it counts as old.
+const BRIEFLY: Duration = Duration::from_millis(300);
+
+const COPIED: &str = "CLIPBOARD";
+const MARKED: &str = "PRIMARY";
 
 impl From<XError> for DesktopError {
     fn from(error: XError) -> Self {
@@ -34,30 +39,69 @@ impl From<XError> for DesktopError {
 }
 
 pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
-    let reader = Reader::new(display)?;
-    formats::choose(&reader.formats()?, |format| reader.get(format))
+    Reader::new(display, COPIED)?.read()
 }
 
-pub(super) fn offered(display: Option<&str>) -> Result<Vec<String>, DesktopError> {
-    Reader::new(display)?.formats()
+pub(super) fn offered(display: Option<&str>, source: Source) -> Result<Vec<String>, DesktopError> {
+    let name = match source {
+        Source::Copied => COPIED,
+        Source::Marked => MARKED,
+    };
+    Reader::new(display, name)?.formats()
+}
+
+/// What was marked or copied last, whichever is newer.
+pub(super) fn latest(display: Option<&str>) -> Result<(Clip, Source), DesktopError> {
+    let marked = Reader::new(display, MARKED)?;
+    let copied = Reader::new(display, COPIED)?;
+    if is_newer(marked.taken(display), copied.taken(display))
+        && let Ok(clip) = marked.read()
+    {
+        return Ok((clip, Source::Marked));
+    }
+    match copied.read() {
+        // Its program did not say when, but there is nothing else.
+        Err(DesktopError::ClipboardEmpty) => marked.read().map(|clip| (clip, Source::Marked)),
+        other => other.map(|clip| (clip, Source::Copied)),
+    }
+}
+
+/// Changes with each copy.
+pub(super) fn stamp(display: Option<&str>) -> Option<u64> {
+    let reader = Reader::new(display, COPIED).ok()?;
+    let time = reader.taken(display).unwrap_or_default();
+    Some(u64::from(reader.owner()?) << 32 | u64::from(time))
+}
+
+/// The times are of the server, which begins again at 0 after 49 days. What has no time
+/// counts as old.
+fn is_newer(marked: Option<u32>, copied: Option<u32>) -> bool {
+    match (marked, copied) {
+        (Some(marked), Some(copied)) => {
+            let later = marked.wrapping_sub(copied);
+            later != 0 && later < 1 << 31
+        }
+        (marked, _) => marked.is_some(),
+    }
 }
 
 struct Reader {
     connection: RustConnection,
     window: Window,
-    clipboard: Atom,
+    selection: Atom,
+    patience: Duration,
     /// Where the owner puts its answer.
     landing: Atom,
     incremental: Atom,
 }
 
 impl Reader {
-    fn new(display: Option<&str>) -> Result<Self, DesktopError> {
+    fn new(display: Option<&str>, selection: &str) -> Result<Self, DesktopError> {
         let (connection, root) = x11::connect(display)?;
-        Ok(Self::on(connection, root)?)
+        Ok(Self::on(connection, root, selection)?)
     }
 
-    fn on(connection: RustConnection, root: Window) -> Result<Self, XError> {
+    fn on(connection: RustConnection, root: Window, selection: &str) -> Result<Self, XError> {
         let window = connection.generate_id()?;
         let events = CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE);
         connection.create_window(
@@ -74,12 +118,41 @@ impl Reader {
             &events,
         )?;
         Ok(Self {
-            clipboard: x11::atom(&connection, "CLIPBOARD")?,
+            selection: x11::atom(&connection, selection)?,
+            patience: PATIENCE,
             landing: x11::atom(&connection, "MURMUR_CLIPBOARD")?,
             incremental: x11::atom(&connection, "INCR")?,
             connection,
             window,
         })
+    }
+
+    fn read(&self) -> Result<Clip, DesktopError> {
+        formats::choose(&self.formats()?, |format| self.get(format))
+    }
+
+    fn owner(&self) -> Option<Window> {
+        let asked = self.connection.get_selection_owner(self.selection).ok()?;
+        Some(asked.reply().ok()?.owner).filter(|owner| *owner != NONE)
+    }
+
+    /// When it was marked or copied. Many terminals do not say it, so murmur's desktop part
+    /// watches as well.
+    fn taken(&self, display: Option<&str>) -> Option<u32> {
+        let owner = self.owner()?;
+        if let Some(time) = x11_times::seen(&self.connection, self.selection, owner) {
+            return Some(time);
+        }
+        // A program of its own, since a late answer would be taken for the next one.
+        let name = self.connection.get_atom_name(self.selection).ok()?.reply();
+        let name = String::from_utf8(name.ok()?.name).ok()?;
+        let mut asking = Self::new(display, &name).ok()?;
+        asking.patience = BRIEFLY;
+        let timestamp = x11::atom(&asking.connection, "TIMESTAMP").ok()?;
+        let answer = asking.answer(timestamp).ok()??;
+        // Some programs answer every question with what was copied.
+        let mut values = answer.value32()?;
+        values.next().filter(|time| *time != CURRENT_TIME)
     }
 
     /// The names of all formats on offer. Empty if the clipboard is.
@@ -115,11 +188,11 @@ impl Reader {
     }
 
     /// Asks the owner for one format. `None` if it has nothing to give.
-    fn convert(&self, format: Atom) -> Result<Option<Vec<u8>>, DesktopError> {
+    fn answer(&self, format: Atom) -> Result<Option<GetPropertyReply>, DesktopError> {
         let ask = || -> Result<(), XError> {
             self.connection.convert_selection(
                 self.window,
-                self.clipboard,
+                self.selection,
                 format,
                 self.landing,
                 CURRENT_TIME,
@@ -138,7 +211,13 @@ impl Reader {
         if !answered {
             return Ok(None);
         }
-        let first = self.take()?;
+        self.take().map(Some)
+    }
+
+    fn convert(&self, format: Atom) -> Result<Option<Vec<u8>>, DesktopError> {
+        let Some(first) = self.answer(format)? else {
+            return Ok(None);
+        };
         if first.type_ != self.incremental {
             return Ok(Some(first.value));
         }
@@ -186,7 +265,7 @@ impl Reader {
     }
 
     fn wait<T>(&self, wanted: impl Fn(&Event) -> Option<T>) -> Result<T, DesktopError> {
-        let deadline = Instant::now() + PATIENCE;
+        let deadline = Instant::now() + self.patience;
         loop {
             while let Some(event) = self
                 .connection
@@ -202,5 +281,23 @@ impl Reader {
             }
             thread::sleep(Duration::from_millis(1));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_newer_one_wins_also_when_the_clock_begins_again() {
+        assert!(is_newer(Some(20), Some(10)));
+        assert!(!is_newer(Some(10), Some(20)));
+        assert!(!is_newer(Some(10), Some(10)));
+        assert!(is_newer(Some(5), Some(u32::MAX - 5)));
+        assert!(!is_newer(Some(u32::MAX - 5), Some(5)));
+        // What does not say when it was copied counts as old.
+        assert!(is_newer(Some(1), None));
+        assert!(!is_newer(None, Some(1)));
+        assert!(!is_newer(None, None));
     }
 }

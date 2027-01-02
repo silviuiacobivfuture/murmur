@@ -72,6 +72,7 @@ const UNKNOWN: &str = "unknown, the daemon does not answer";
 const SENDING: &str = "fast-sending";
 const CHECK: &str = "update-check";
 const TERMINAL: &str = "terminal";
+const PASTE: &str = "paste-at-cursor";
 const CURSOR: &str = "off, files, clips or all";
 
 fn wrong(name: &str, value: &str, values: &str) -> Failure {
@@ -172,6 +173,11 @@ fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
             };
             (Request::Updates(UpdateAsk::Look { enabled }), about)
         }
+        PASTE => {
+            let on = switch()?;
+            let change = ScreenChange::Paste { on };
+            (Request::Local(LocalAsk::Screen { change }), pasting(on))
+        }
         TERMINAL => {
             let program = Some(value.trim()).filter(|value| !matches!(*value, "" | "auto"));
             let program = program.map(String::from);
@@ -186,6 +192,13 @@ fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
             (Request::Local(ask), "It applies from the next event on.")
         }
     })
+}
+
+fn pasting(on: bool) -> &'static str {
+    match on {
+        true => "The key for paste also pastes, where the cursor is.",
+        false => "The key for paste only fills the clipboard. Paste as usual after it.",
+    }
 }
 
 pub(crate) fn set_cursor(value: &str) -> Result<(), Failure> {
@@ -224,13 +237,14 @@ pub fn command() -> Command {
                 .arg(
                     Arg::new("name")
                         .required(true)
-                        .value_parser(["cursor", "notifications", SENDING, CHECK, TERMINAL])
+                        .value_parser(["cursor", "notifications", SENDING, CHECK, TERMINAL, PASTE])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
                              all). notifications: simple, buttons or off. fast-sending \
                              (experimental): on or off. update-check: on or off, whether this \
                              machine looks for a new murmur once a day. terminal: the program for the \
-                             windows of new agents, such as kitty, or auto",
+                             windows of new agents, such as kitty, or auto. paste-at-cursor: on \
+                             or off, whether the key for paste also pastes",
                         ),
                 )
                 .arg(
@@ -251,6 +265,15 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         match word("name") {
             "cursor" => set_cursor(value)?,
             TERMINAL => set_terminal(value)?,
+            PASTE => {
+                let on = match value {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err(wrong(PASTE, value, "on or off")),
+                };
+                set_screen(ScreenChange::Paste { on })?;
+                println!("{}", pasting(on));
+            }
             name => {
                 let (request, about) = change(name, value)?;
                 murmur_cli::ask(&mut Env::real(), &request).await?;
@@ -285,9 +308,10 @@ pub async fn run(matches: ArgMatches) -> Outcome {
             None => UNKNOWN,
         };
         let (fast, looks) = (word(fast), word(looks));
+        let paste = word(Some(settings.screen.paste));
         let terminal = settings.terminal.as_deref().unwrap_or("auto");
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\npaste-at-cursor {paste}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
         );
     }
     Ok(exit::OK)

@@ -137,6 +137,17 @@ pub fn progress(ui: &mut Ui, screen: &LocalScreen) -> Asked {
         .flatten()
 }
 
+/// Whether the key for paste does all of it.
+pub fn paste(ui: &mut Ui, screen: &LocalScreen) -> Asked {
+    let name = "Paste where the cursor is";
+    let about = "The key for paste also pastes. If this is off, paste as usual after it.";
+    let now = screen.settings.paste;
+    let on = choice(ui, name, about, &ON_OFF, now)?;
+    (on != now)
+        .then(|| change(ScreenChange::Paste { on }, "Paste changed"))
+        .flatten()
+}
+
 /// What the small badge at the pointer shows.
 pub fn badge(ui: &mut Ui, now: &LocalPlace) -> Asked {
     let options = [

@@ -23,6 +23,8 @@ const styleLine = ({ settings }, set, choose) => choose('style', 'Who shows the 
   (style) => set(screenChange({ set: 'style', style }), 'Boxes changed'));
 const progressLine = ({ settings }, set, choose) => choose('progress', 'Card with the progress', 'Shows each file on its way, its speed, the time that is left, and Stop.', ON_OFF, settings.progress,
   (on) => set(screenChange({ set: 'progress', on }), 'Progress of files changed'));
+const pasteLine = ({ settings }, set) => chooseWith('paste', 'Paste where the cursor is', 'The key for paste also pastes. If this is off, paste as usual after it.', ON_OFF, settings.paste !== false,
+  (on) => set(screenChange({ set: 'paste', on }), 'Paste changed'));
 const badgeLine = (local, set, choose) => choose('badge', 'Badge beside the pointer', 'Shows what you copied on another machine.', [['off', null, 'Off'], ['files', null, 'Files'], ['clips', null, 'Clips'], ['all', null, 'All']], local.cursor,
   (shows) => set(localAsk('cursor', { shows }), 'Badge changed'));
 

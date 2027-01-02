@@ -20,12 +20,18 @@ mod uri;
 #[cfg(target_os = "linux")]
 mod wayland;
 #[cfg(target_os = "linux")]
+mod wayland_order;
+#[cfg(target_os = "linux")]
 mod x11_read;
+#[cfg(target_os = "linux")]
+mod x11_times;
 #[cfg(target_os = "linux")]
 mod x11_write;
 
 #[cfg(target_os = "linux")]
 use linux as platform;
+#[cfg(target_os = "linux")]
+pub use linux::watch;
 
 // Also built for tests on Linux, where it is checked but never touches a
 // clipboard.
@@ -65,14 +71,22 @@ pub struct Clip {
     pub sensitive: bool,
 }
 
+/// Where something came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// On Linux, text that is only marked can be read.
+    Marked,
+    Copied,
+}
+
 /// How the clipboard is read here, and the names of the formats that the other program
 /// offers. For the log: it says why a copied file was not seen as one. Empty if unknown.
-pub fn offered(display: Option<&str>) -> (&'static str, Vec<String>) {
+pub fn offered(display: Option<&str>, source: Source) -> (&'static str, Vec<String>) {
     #[cfg(target_os = "linux")]
-    return linux::offered(display);
+    return linux::offered(display, source);
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = display;
+        let _ = (display, source);
         ("", Vec::new())
     }
 }
@@ -87,6 +101,25 @@ pub fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     {
         let _ = display;
         portable::read()
+    }
+}
+
+/// As [`read`], but text that was marked after the last copy comes first.
+pub fn latest(display: Option<&str>) -> Result<(Clip, Source), DesktopError> {
+    #[cfg(target_os = "linux")]
+    return linux::latest(display);
+    #[cfg(not(target_os = "linux"))]
+    read(display).map(|clip| (clip, Source::Copied))
+}
+
+/// Changes with each copy. `None` if nobody can tell.
+pub fn stamp(display: Option<&str>) -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    return linux::stamp(display);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = display;
+        portable::stamp()
     }
 }
 
@@ -111,6 +144,12 @@ impl Clipboard {
             ));
         }
         self.inner.write(clip)
+    }
+
+    /// The next contents take the place of what is marked as well. Old terminals paste that.
+    pub fn also_marked(&mut self) {
+        #[cfg(target_os = "linux")]
+        self.inner.also_marked();
     }
 
     /// Waits until something else has been copied.

@@ -152,6 +152,9 @@ pub(crate) fn clipboard(house: &House, used: &ClipboardUse) {
     if !used.through.is_empty() {
         text += &format!(". Read through {}", short(&used.through, 20));
     }
+    if !used.keys.is_empty() {
+        text += &format!(". Keys: {}", short(&used.keys, 120));
+    }
     if !names.is_empty() {
         text += &format!(". The program offered {}", names.join(", "));
     }
