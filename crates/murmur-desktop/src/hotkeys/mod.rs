@@ -57,7 +57,7 @@ impl Action {
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::SendClipboard => "murmur: share what you copied",
-            Self::AddFiles => "murmur: add files to what you copied",
+            Self::AddFiles => "murmur: add to what you copied",
             Self::History => "murmur: get what you copied last",
             Self::Window => "murmur: open or hide",
         }
@@ -68,7 +68,7 @@ impl fmt::Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::SendClipboard => "send clipboard",
-            Self::AddFiles => "add files",
+            Self::AddFiles => "add",
             Self::History => "clipboard history",
             Self::Window => "open window",
         })

@@ -25,6 +25,8 @@ pub use programs::Kind;
 /// How long the Human may still hold the keys of the hotkey.
 const RELEASE: Duration = Duration::from_secs(3);
 const LOOK: Duration = Duration::from_millis(10);
+/// To press and release the keys takes no longer than this.
+pub const PRESSING: Duration = Duration::from_millis(100);
 
 /// The window with the focus.
 #[derive(Debug, Clone, PartialEq, Eq)]

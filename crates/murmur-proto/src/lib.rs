@@ -12,6 +12,7 @@ mod backup;
 mod backup_words;
 mod change;
 mod claudes;
+mod clip;
 mod clock;
 mod codes;
 mod concepts;
@@ -125,6 +126,7 @@ pub use change::{
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clip::ClipAsk;
 pub use clock::{
     CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,

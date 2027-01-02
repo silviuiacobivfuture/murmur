@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import time
 
+import collect
 import common
 from common import WORK, check, say, start, until
 
@@ -64,6 +65,22 @@ def files_in(program):
     return show
 
 
+def in_terminal():
+    out = os.path.join(WORK, "terminal")
+    opened = window("xterm")
+    # Without bracketed paste, `cat` gets what was pasted as it is.
+    process = opened(start(["xterm", "-e", "sh", "-c", f"cat > '{out}'"], env=murmur.env))
+    press("ctrl+alt+shift+v")
+    time.sleep(3)
+    press("Return")
+    time.sleep(1)
+    common.close(process)
+    with open(out, encoding="utf-8") as file:
+        return file.read().rstrip("\n")
+
+
+collect.go(murmur, press, in_terminal)
+murmur.log()
 field = common.Field(common.chrome())
 common.text_and_files(murmur, field, lambda: press("ctrl+alt+shift+c"),
                       lambda: press("ctrl+alt+shift+v"), files_in("thunar"),

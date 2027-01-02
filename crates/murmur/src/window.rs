@@ -74,7 +74,9 @@ pub async fn run(matches: ArgMatches) -> Outcome {
 fn copied() -> murmur_window::Copied {
     use murmur_desktop::clipboard::{Content, read};
     match read(None).map(|clip| clip.content) {
-        Ok(Content::Files(files)) => murmur_window::Copied::Files(files),
+        Ok(Content::Files(files) | Content::Both { files, .. }) => {
+            murmur_window::Copied::Files(files)
+        }
         Ok(Content::Image(png)) => murmur_window::Copied::Picture(png),
         Ok(Content::Text(_)) | Err(_) => murmur_window::Copied::Nothing,
     }

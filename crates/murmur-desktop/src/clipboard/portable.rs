@@ -46,6 +46,8 @@ impl Owner {
             Content::Text(text) => set.text(stored(text, cfg!(windows)))?,
             Content::Image(png) => set.image(from_png(&png)?)?,
             Content::Files(files) => set.file_list(&files)?,
+            // One of the two is all that can be set here. Files can be saved in another way.
+            Content::Both { text, .. } => set.text(stored(text, cfg!(windows)))?,
         }
         Ok(())
     }

@@ -18,6 +18,7 @@ mod changes_move;
 #[cfg(unix)]
 mod claudes;
 mod clipboard;
+mod collect;
 mod commands;
 mod contexts;
 #[cfg(unix)]

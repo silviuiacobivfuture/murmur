@@ -2,20 +2,21 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{
-    self, Align, Id, Key, Label, Layout, Modifiers, RichText, ScrollArea, Ui, Vec2,
-};
-use murmur_proto::{EntryId, Event, Item};
+use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Ui, Vec2};
+use murmur_proto::{Attachment, EntryId, Event, Item};
 
-use super::{file_line, messages};
+mod preview;
+
+use super::messages;
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Field, Row},
     overlays::{Overlay, files::FilePicker, share_text::ShareText},
     text,
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
 };
+use preview::preview;
 
 const SPLIT: f32 = 620.0;
 const LINE: f32 = 52.0;
@@ -221,7 +222,7 @@ fn list(app: &mut App, ui: &mut Ui) {
 
 fn one(app: &App, ui: &mut Ui, item: &Item, name: &str, now: u64) {
     let glyph = match &item.event {
-        Event::ClipFiles(_) => icons::FILES,
+        Event::ClipFiles(files) if !files.iter().all(Attachment::is_text) => icons::FILES,
         _ => icons::TEXT_T,
     };
     let shown = match &item.event {
@@ -251,8 +252,12 @@ fn summary(item: &Item) -> String {
             line => line,
         },
         Event::ClipFiles(files) => match files.as_slice() {
-            [] => "(no files)".into(),
-            [one] => text::one_line(&one.name, 120),
+            [] => "(cleared)".into(),
+            [one] => text::one_line(one.title(), 120),
+            [first, ..] if files.iter().any(Attachment::is_text) => {
+                let count = Attachment::counted(files);
+                format!("{count}: {}", text::one_line(first.title(), 80))
+            }
             [first, rest @ ..] => {
                 format!(
                     "{} and {} more",
@@ -310,58 +315,4 @@ fn copy_selected(app: &mut App, ui: &Ui) {
         ui.ctx().copy_text(text.clone());
         app.notices.done("Copied to your clipboard".into(), None);
     }
-}
-
-fn preview(app: &mut App, ui: &mut Ui) {
-    let Some(item) = selected(app) else {
-        return;
-    };
-    kit::block(ui, |ui| {
-        ui.set_min_height(ui.available_height());
-        let time = item.timestamp.millis;
-        match &item.event {
-            Event::ClipText(content) => {
-                kit::controls(ui, |ui| {
-                    let copy = Button::new("Copy").icon(icons::COPY).primary();
-                    if ui
-                        .add(copy.tip("Ctrl+C, or Enter while searching"))
-                        .clicked()
-                    {
-                        copy_selected(app, ui);
-                    }
-                    kit::faint(ui, format!("From {}, {}", item.machine, text::exact(time)));
-                });
-                let (shown, cut) = text::excerpt(content, PREVIEW);
-                let color = Palette::of(ui).text;
-                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    let body = RichText::new(shown)
-                        .monospace()
-                        .line_height(Some(theme::MONO_LINE))
-                        .color(color);
-                    ui.add(Label::new(body).wrap().selectable(true));
-                    if cut {
-                        kit::note(ui, "Only the start is shown. Copy takes the whole text.");
-                    }
-                });
-            }
-            Event::ClipFiles(files) => {
-                kit::faint(ui, format!("From {}, {}", item.machine, text::exact(time)));
-                let folder = crate::action::show_path(&app.save_folder());
-                kit::faint(ui, format!("Saved files go to {folder}"));
-                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    for (index, file) in files.iter().enumerate() {
-                        ui.push_id(index, |ui| {
-                            let space = Vec2::new(ui.available_width(), 480.0);
-                            match file_line::show(app, ui, file, space) {
-                                Some(file_line::Wish::Open) => app.view_files(files, index, None),
-                                Some(file_line::Wish::Save) => messages::save(app, file),
-                                None => {}
-                            }
-                        });
-                    }
-                });
-            }
-            _ => {}
-        }
-    });
 }

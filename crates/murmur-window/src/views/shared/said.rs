@@ -113,7 +113,7 @@ pub fn files(app: &mut App, ui: &mut Ui, one: &Borrowed, message: &Message) {
         match wish.inner {
             Some(file_line::Wish::Open) => app.view_files(&message.attachments, index, None),
             Some(file_line::Wish::Save) => messages::save(app, file),
-            None => {}
+            Some(file_line::Wish::Remove) | None => {}
         }
     }
 }

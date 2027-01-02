@@ -32,7 +32,7 @@ async fn copy(machine: &Machine, files: Vec<PathBuf>) {
 async fn add(machine: &Machine, file: PathBuf) -> usize {
     let files = vec![file];
     match machine.ask(Request::AddFiles { files }).await.unwrap() {
-        Reply::Added { files } => files,
+        Reply::Added { files, .. } => files,
         other => panic!("unexpected {other:?}"),
     }
 }

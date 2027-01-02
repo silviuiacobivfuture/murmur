@@ -1798,7 +1798,13 @@ them.
 - A folder travels as one tar archive, so it resumes and is checked like any file. While
   unpacking, no entry can leave the folder: names are checked, links are made last, and
   only links that stay inside are made. It gets its name once it is complete.
-- Adding (`murmur copy --add`) records a new clip with the old files and the new ones.
+- Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
+  it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur
+  sees a text file. An empty clip says that the clipboard was cleared. `ClipAsk` adds a text, takes
+  a part out and clears. Texts never become files on the machine that pastes them.
+- Most programs take only texts or only files from one paste. With `--notify`, murmur pastes the
+  texts, waits until the program has read them, and then pastes the files (`clip/collected.rs`). On
+  X11 the helper that holds the clipboard says when it is read. Elsewhere murmur waits a fixed time.
 - A paste of files is written to `paste.json` until it ends. If it was cut off, the status
   says how much is here and whether the machine that has the rest is online. The desktop
   part asks the Human as soon as it can continue.
@@ -2864,7 +2870,7 @@ clipboard (`clipboard/portable.rs`).
 | Cursor badge | yes | no | no | no |
 | Own boxes, progress card | yes | with X11 or layer shell | yes | yes |
 
-Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `+` (add files to it),
+Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `+` (add to it),
 `V` (paste what was copied last) and `M` (open or hide the window). Setup suggests the
 first set that nothing else uses, Moonlight included, and accepts others. Cmd is not used
 on a Mac, since Cmd+Shift+Option+V already pastes without formatting there.

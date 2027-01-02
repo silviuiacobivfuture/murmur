@@ -7,6 +7,10 @@ use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{room::is_false, *};
 
+fn nothing(count: &usize) -> bool {
+    *count == 0
+}
+
 mod activity;
 mod agent;
 
@@ -57,10 +61,15 @@ pub enum Reply {
         from: Option<Label>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<u64>,
+        /// How many texts are joined in it, if it was collected.
+        #[serde(default, skip_serializing_if = "nothing")]
+        texts: usize,
     },
-    /// Answers `AddFiles`: how many are on the shared clipboard now.
+    /// Answers `AddFiles` and `ClipAsk::AddText`: what is on the shared clipboard now.
     Added {
         files: usize,
+        #[serde(default, skip_serializing_if = "nothing")]
+        texts: usize,
     },
     /// The path a file was saved to, which may have a number added.
     Saved {

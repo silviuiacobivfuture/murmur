@@ -43,7 +43,7 @@ const KEYS: [(Action, &str, &str, &str); 4] = [
         Action::AddFiles,
         "add",
         "Equal",
-        "Add the files you copied to those before (the key with + and =)",
+        "Add a text or files to what you copied before (the key with + and =)",
     ),
     (
         Action::History,

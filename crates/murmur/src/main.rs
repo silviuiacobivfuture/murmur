@@ -156,7 +156,9 @@ fn extras() -> Vec<Extra> {
                     .help("Share it even if a password manager marked it as secret"),
             )
             .arg(
-                flag("add").help("Add the files to those copied before, instead of replacing them"),
+                flag("add").help(
+                    "Add it to what was copied before, text or files, instead of replacing that",
+                ),
             )
             .arg(on_error.clone()),
             clip::copy,
@@ -231,7 +233,7 @@ fn extras() -> Vec<Extra> {
         extra(local::command(), local::run),
         extra(hidden(cards::NAME), cards::run),
         extra(
-            hidden("hold").args([clip::MARKED, clip::AS_PICTURE].map(flag)),
+            hidden("hold").args([clip::MARKED, clip::AS_PICTURE, clip::READS].map(flag)),
             clip::hold,
         ),
         extra(hidden("keys"), hotkeys::listener::run),

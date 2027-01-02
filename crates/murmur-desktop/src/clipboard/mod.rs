@@ -51,6 +51,11 @@ pub enum Content {
     Image(Vec<u8>),
     /// Copied files, as absolute paths. They may no longer exist.
     Files(Vec<PathBuf>),
+    /// Only to write. Each program takes what it can use.
+    Both {
+        text: String,
+        files: Vec<PathBuf>,
+    },
 }
 
 /// Contents are private, so only their kind and size are shown.
@@ -60,6 +65,9 @@ impl std::fmt::Debug for Content {
             Self::Text(text) => write!(f, "Text({} bytes)", text.len()),
             Self::Image(png) => write!(f, "Image({} bytes)", png.len()),
             Self::Files(files) => write!(f, "Files({})", files.len()),
+            Self::Both { text, files } => {
+                write!(f, "Both({} bytes, {})", text.len(), files.len())
+            }
         }
     }
 }
@@ -136,7 +144,7 @@ impl Clipboard {
     /// Replaces the clipboard. Sensitive contents are marked so that clipboard
     /// managers do not record them.
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
-        if let Content::Files(files) = &clip.content
+        if let Content::Files(files) | Content::Both { files, .. } = &clip.content
             && (files.is_empty() || files.iter().any(|file| !file.is_absolute()))
         {
             return Err(DesktopError::Clipboard(
@@ -150,6 +158,14 @@ impl Clipboard {
     pub fn also_marked(&mut self) {
         #[cfg(target_os = "linux")]
         self.inner.also_marked();
+    }
+
+    /// Gets something each time that a program reads the contents. `None` if nobody can tell.
+    pub fn reads(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
+        #[cfg(target_os = "linux")]
+        return self.inner.reads();
+        #[cfg(not(target_os = "linux"))]
+        None
     }
 
     /// Waits until something else has been copied.

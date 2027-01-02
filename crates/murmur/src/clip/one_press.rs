@@ -92,8 +92,6 @@ pub(crate) fn watch() {
 pub(super) struct Found {
     pub(super) clip: Clip,
     pub(super) source: Source,
-    /// For the log.
-    pub(super) keys: String,
     /// Why murmur could not copy what is marked, if it had to try.
     pub(super) why: Option<Unpressed>,
 }
@@ -103,7 +101,6 @@ impl Found {
         Self {
             clip,
             source: Source::Copied,
-            keys: String::new(),
             why: None,
         }
     }
@@ -111,38 +108,30 @@ impl Found {
 
 /// What the Human marked or copied last. Where marks cannot be read, murmur presses the keys
 /// for copy first.
-pub(super) fn gather(only_files: bool) -> Result<Found, DesktopError> {
-    let (mut keys, mut why) = (String::new(), None);
+/// `keys`, for the log, is there also with an error.
+pub(super) fn gather(keys: &mut String) -> Result<Found, DesktopError> {
+    let mut why = None;
     if let Ok(focus) = press::focus(None)
         && focus.can_press_copy()
     {
         let before = clipboard::stamp(None);
         let pressed = press::press(None, &focus, Act::Copy);
-        keys = logged(&focus, Act::Copy, &pressed);
+        *keys = logged(&focus, Act::Copy, &pressed);
         match pressed {
             Ok(()) if is_copied(before) => {
                 let clip = clipboard::read(None)?;
                 return Ok(Found {
                     clip,
                     source: Source::Copied,
-                    keys,
                     why,
                 });
             }
-            Ok(()) => keys += ", which copied nothing",
+            Ok(()) => *keys += ", which copied nothing",
             Err(reason) => why = Some(reason),
         }
     }
-    let (clip, source) = match only_files {
-        true => (clipboard::read(None)?, Source::Copied),
-        false => clipboard::latest(None)?,
-    };
-    Ok(Found {
-        clip,
-        source,
-        keys,
-        why,
-    })
+    let (clip, source) = clipboard::latest(None)?;
+    Ok(Found { clip, source, why })
 }
 
 /// For the log: what was pressed in which program, or why nothing was.
@@ -194,7 +183,7 @@ pub(super) enum What {
 /// all others the picture.
 pub(super) fn what(aim: &Aim, content: &Pasted) -> What {
     match content {
-        Pasted::Text(_) => What::Text,
+        Pasted::Text(_) | Pasted::Both { .. } => What::Text,
         Pasted::Files(files) => {
             let named = |file: &PathBuf| file.file_name().is_some_and(|name| name == PICTURE);
             let in_files = aim.as_ref().is_ok_and(|focus| focus.kind == Kind::Files);
@@ -207,6 +196,7 @@ pub(super) fn what(aim: &Aim, content: &Pasted) -> What {
 }
 
 /// What came of a paste.
+#[derive(Debug)]
 pub(super) struct Told {
     pub(super) title: String,
     pub(super) body: String,
@@ -241,7 +231,7 @@ pub(super) fn paste(aim: Aim, what: What, about: &str) -> Told {
     told(&focus, &pressed, about)
 }
 
-fn ready(about: &str) -> String {
+pub(super) fn ready(about: &str) -> String {
     format!("Ready to paste: {about}")
 }
 
@@ -260,7 +250,7 @@ fn only_text(focus: &Focus, what: What) -> String {
     }
 }
 
-fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) -> Told {
+pub(super) fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) -> Told {
     let keys = focus.keys(Act::Paste);
     let (title, body) = match pressed {
         Ok(()) => (

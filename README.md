@@ -377,7 +377,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur send` | Writes to an agent, to @all, or to the agents of a project, such as @shop |
 | `murmur tell` | Writes without an address: murmur finds the room and the agent for it |
 | `murmur copy` | Shares the clipboard of this machine with your other machines |
-| `murmur copy --add` | Adds files to what you copied before |
+| `murmur copy --add` | Adds a text or files to what you copied before |
 | `murmur paste` | Gets what you copied last, on any of your machines |
 | `murmur clip` | Shows what you shared, and shares a text or a file from a script |
 | `murmur files` | Shows and saves files that agents sent or that you shared |

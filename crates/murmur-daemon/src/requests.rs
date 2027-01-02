@@ -9,7 +9,8 @@ use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 use crate::{
     DaemonError, InvitationError, agents, asks, backup, changes,
     clients::By,
-    clipboard, control, defaults, dispatch, drive, entering, files, find, fleet, guard,
+    clipboard::{self, New},
+    control, defaults, dispatch, drive, entering, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
@@ -254,9 +255,8 @@ pub(crate) async fn handle(
             clipboard::copy_files(house, room, files).await?;
             Reply::Done
         }
-        Request::AddFiles { files } => Reply::Added {
-            files: clipboard::add_files(house, room, files).await?,
-        },
+        Request::AddFiles { files } => clipboard::add(house, room, New::Files(files)).await?,
+        Request::Clip(ask) => clipboard::answer(house, room, ask).await?,
         Request::Paste { resume } => clipboard::paste(house, resume).await?,
         Request::ContinuePaste => {
             clipboard::ask_to_continue(house)?;

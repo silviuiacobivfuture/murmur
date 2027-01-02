@@ -4,7 +4,6 @@ use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-// Nearly each of its parts has questions of its own.
 use crate::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,7 +237,7 @@ pub enum Request {
     CopyFiles {
         files: Vec<PathBuf>,
     },
-    /// Adds files to those copied last, instead of replacing them.
+    /// Adds files to what was copied last.
     AddFiles {
         files: Vec<PathBuf>,
     },
@@ -397,4 +396,5 @@ pub enum Request {
     Backup(BackupAsk),
     People(PeopleAsk),
     Limits(LimitAsk),
+    Clip(ClipAsk),
 }

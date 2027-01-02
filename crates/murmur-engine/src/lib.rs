@@ -67,7 +67,7 @@ pub use board::{
     text_mark,
 };
 pub use clean::Storage;
-pub use engine::{Engine, MAX_FILES, RoomId};
+pub use engine::{Engine, MAX_FILES, MAX_TEXT, RoomId};
 pub use error::{DialogError, EngineError};
 pub use find::Words;
 pub use handover::Lead;

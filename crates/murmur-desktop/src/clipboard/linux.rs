@@ -1,5 +1,7 @@
 //! Uses the clipboard of Wayland where that is possible, else the one of X11.
 
+use std::sync::mpsc::Receiver;
+
 use super::{Clip, Source, wayland, wayland_order, x11_read, x11_times, x11_write};
 use crate::DesktopError;
 
@@ -76,6 +78,14 @@ impl Owner {
         match self {
             Self::Wayland(owner) => owner.also_marked = true,
             Self::X11(owner) => owner.also_marked(),
+        }
+    }
+
+    /// Wayland does not say when a program reads.
+    pub fn reads(&self) -> Option<Receiver<()>> {
+        match self {
+            Self::Wayland(_) => None,
+            Self::X11(owner) => Some(owner.reads()),
         }
     }
 

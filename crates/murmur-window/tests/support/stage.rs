@@ -44,7 +44,7 @@ fn copied() -> Copied {
 
 /// The same thing on two keys, as on a computer that is also used from afar.
 const ADD_KEYS: &str = "Alt+Shift+Super+Equal or Ctrl+Alt+Shift+Equal";
-pub const ADDS: &str = "Add the files you copied to those from before (the key with + and =)";
+pub const ADDS: &str = "Add a text or files to what you copied before (the key with + and =)";
 
 pub struct Stage {
     pub window: Harness<'static, Option<App>>,

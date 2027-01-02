@@ -2,6 +2,7 @@
 //! and not to a room: what is copied reaches all of their machines, and a
 //! paste gets the newest from any room.
 
+mod collect;
 mod error;
 mod paste;
 mod pasted;
@@ -11,9 +12,10 @@ use std::sync::Arc;
 
 use murmur_proto::{Event, Item};
 
+pub(crate) use collect::{New, add, answer};
 pub use error::ClipboardError;
 pub(crate) use paste::{Pastes, ask_to_continue, forget, info, paste};
-pub(crate) use share::{add_files, copy_files, copy_text};
+pub(crate) use share::{copy_files, copy_text};
 
 use crate::{
     DaemonError,

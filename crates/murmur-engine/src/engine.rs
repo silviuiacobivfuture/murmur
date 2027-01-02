@@ -43,7 +43,7 @@ use crate::{
 pub(crate) const AGENTS: &str = "agents";
 pub(crate) const RETENTION: &str = "retention";
 pub(crate) const MARKS: &str = "read_answers";
-pub(crate) const MAX_TEXT: usize = 512 * 1024;
+pub const MAX_TEXT: usize = 512 * 1024;
 /// Files in one message or clip.
 pub const MAX_FILES: usize = 256;
 

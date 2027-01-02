@@ -3,11 +3,9 @@
 use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
 use murmur_core::Label;
-use murmur_engine::{EngineError, MAX_FILES};
-use murmur_proto::{Activity, Attachment, Event};
+use murmur_proto::{Activity, Attachment};
 use tokio::task::block_in_place;
 
-use super::newest;
 use crate::{
     DaemonError, files,
     house::{House, Room},
@@ -17,7 +15,7 @@ use crate::{
 /// The rooms to copy into so that every machine of the Human gets it, with as
 /// few as possible. `current` is always one of them. A machine has another key in
 /// each room, so its name has to do.
-fn places(house: &House, current: &Arc<Room>) -> Vec<Arc<Room>> {
+pub(super) fn places(house: &House, current: &Arc<Room>) -> Vec<Arc<Room>> {
     let own = |room: &Room| {
         let names = room.hub.with(|active| {
             let engine = &active.engine;
@@ -47,7 +45,7 @@ fn places(house: &House, current: &Arc<Room>) -> Vec<Arc<Room>> {
 }
 
 /// Does it in every place. One that fails does not keep it from the others.
-async fn everywhere<F: Future<Output = Result<(), DaemonError>>>(
+pub(super) async fn everywhere<F: Future<Output = Result<(), DaemonError>>>(
     places: Vec<Arc<Room>>,
     share: impl Fn(Arc<Room>) -> F,
 ) -> Result<(), DaemonError> {
@@ -89,52 +87,12 @@ pub(crate) async fn copy_files(
     everywhere(places(house, current), share).await
 }
 
-/// Copies files together with those that were copied last, on whichever machine
-/// that was. Returns how many there are now.
-pub(crate) async fn add_files(
-    house: &House,
-    current: &Arc<Room>,
-    new: Vec<PathBuf>,
-) -> Result<usize, DaemonError> {
-    let (source, before) = match newest(house)? {
-        Some((room, item)) => match item.event {
-            Event::ClipFiles(files) => (room, files),
-            _ => (current.clone(), Vec::new()),
-        },
-        None => (current.clone(), Vec::new()),
-    };
-    if before.len() + new.len() > MAX_FILES {
-        return Err(EngineError::TooManyFiles(before.len() + new.len()).into());
-    }
-    let count = std::sync::atomic::AtomicUsize::new(0);
-    let share = async |room: Arc<Room>| {
-        for file in &before {
-            carry(&source, &room, file).await?;
-        }
-        let new = files::import(&*room.hub.blobs()?, &new)?;
-        let mut all = before.clone();
-        for file in new {
-            // Adding the same thing twice changes nothing.
-            if !all
-                .iter()
-                .any(|f| f.hash == file.hash && f.name == file.name)
-            {
-                all.push(file);
-            }
-        }
-        count.store(all.len(), std::sync::atomic::Ordering::Relaxed);
-        if all == before && Arc::ptr_eq(&room, &source) {
-            return Ok(());
-        }
-        let copied = room.hub.update(|engine| engine.copy_files(all, now()));
-        copied.map(|_| ())
-    };
-    everywhere(places(house, &source), share).await?;
-    Ok(count.into_inner())
-}
-
 /// Makes a file of one room known in another. Each keeps its own files.
-async fn carry(from: &Arc<Room>, to: &Arc<Room>, file: &Attachment) -> Result<(), DaemonError> {
+pub(super) async fn carry(
+    from: &Arc<Room>,
+    to: &Arc<Room>,
+    file: &Attachment,
+) -> Result<(), DaemonError> {
     if Arc::ptr_eq(from, to) {
         return Ok(());
     }

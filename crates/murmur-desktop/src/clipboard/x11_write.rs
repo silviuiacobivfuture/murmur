@@ -3,7 +3,7 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -49,6 +49,8 @@ struct Shared {
     /// What is on offer. `None` once another program has taken over.
     offer: Mutex<Option<Offer>>,
     changed: Condvar,
+    /// Whoever wants to know when a program reads.
+    reads: Mutex<Option<mpsc::Sender<()>>>,
 }
 
 struct Offer {
@@ -66,6 +68,13 @@ struct Transfer {
 }
 
 impl Shared {
+    fn is_read(&self) {
+        let reads = self.reads.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(reads) = reads.as_ref() {
+            let _ = reads.send(());
+        }
+    }
+
     fn offer(&self) -> MutexGuard<'_, Option<Offer>> {
         self.offer.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -101,6 +110,7 @@ impl Owner {
             window,
             offer: Mutex::new(None),
             changed: Condvar::new(),
+            reads: Mutex::new(None),
         });
         let server = Server {
             shared: shared.clone(),
@@ -125,6 +135,13 @@ impl Owner {
     /// The next contents take the place of what is marked as well.
     pub fn also_marked(&mut self) {
         self.also_marked = true;
+    }
+
+    pub fn reads(&self) -> mpsc::Receiver<()> {
+        let (send, receive) = mpsc::channel();
+        let reads = &self.shared.reads;
+        *reads.lock().unwrap_or_else(PoisonError::into_inner) = Some(send);
+        receive
     }
 
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
@@ -270,6 +287,7 @@ impl Server {
         let Some((format, bytes)) = found else {
             return Ok(false);
         };
+        self.shared.is_read();
         if bytes.len() <= part_size(connection) {
             connection.change_property8(PropMode::REPLACE, window, property, format, &bytes)?;
             return Ok(true);
@@ -300,6 +318,7 @@ impl Server {
         let Some(transfer) = self.transfers.get_mut(&to) else {
             return Ok(());
         };
+        self.shared.is_read();
         let connection = &self.shared.connection;
         let rest = transfer.bytes.get(transfer.sent..).unwrap_or_default();
         let part = rest.get(..part_size(connection)).unwrap_or(rest);

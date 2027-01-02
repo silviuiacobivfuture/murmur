@@ -28,16 +28,37 @@ rooms, and never asks you to accept something. Other Humans in a room never see 
 read it or put anything on it. Agents send files with their messages, and you allow or deny those
 as usual.
 
-## Collect files
+## Collect several things
 
-`murmur copy` replaces what you copied before. To add files to it instead, copy the next files as
-usual, then run:
+`murmur copy` replaces what you copied before. To add to it instead, mark or copy the next text,
+file or picture. Then press the key that adds, or run:
 
 ```
 murmur copy --add
 ```
 
-You can do this many times, also on different machines. One `murmur paste` gets all the files.
+You can do this many times, also on different machines. The notification says what you have now, for
+example "3 texts and 2 files". One paste gives all of it:
+
+- **Texts** come in the order in which you copied them, with an empty line between them.
+- **Texts and files** come one after the other. murmur presses the keys for paste two times, because
+  most programs take only one of the two. If you go to another window, murmur does not paste the
+  files there.
+- **In a terminal** you get the texts. The notification offers to save the files.
+- **In a file manager** you get the files. Press the keys in a text field to get the texts.
+- **If murmur cannot press keys,** your own keys give the texts in a text field, and the files in a
+  file manager. On macOS and Windows they give the texts. `murmur paste --save` saves the files.
+
+A normal copy starts again. To see what you collected, open Clipboard in the window or on the page.
+There you can remove one part, or press "Clear". In a terminal:
+
+```
+murmur clip show
+murmur clip remove 2
+murmur clip clear
+```
+
+murmur does not add a password that a password manager marked. `murmur copy --add --secret` adds it.
 
 ## Save files in a folder from a terminal
 
@@ -74,7 +95,7 @@ machine does not have its copy any more, murmur tells you. Then copy it again.
 | Keys | What they do |
 |---|---|
 | Ctrl+Alt+Shift+C | Share what you marked or copied |
-| Ctrl+Alt+Shift+Plus | Add the files you copied to those before |
+| Ctrl+Alt+Shift+Plus | Add what you marked or copied to what you copied before |
 | Ctrl+Alt+Shift+V | Get what you copied last, and paste it |
 | Ctrl+Alt+Shift+M | Open murmur, or hide it again |
 
@@ -224,7 +245,8 @@ murmur clip save 3f9c2a-5 --to ~/Downloads
 ```
 
 - `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number.
-- `show` shows one clip.
+- `show` shows one clip. Without an ID, it shows the parts of what you copied last, with numbers.
+- `remove` takes the part with this number out of what you copied last. `clear` takes out all.
 - `save` saves the files of a clip. It never replaces a file that exists.
 
 ## See all files

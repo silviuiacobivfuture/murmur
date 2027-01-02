@@ -155,6 +155,25 @@ const timer = setInterval(ready, 200);
 </script>"""
 
 
+RICH = """<!doctype html><meta charset=utf-8><title>murmur-rich</title>
+<body style="margin:0"><div id=t contenteditable=plaintext-only style="width:100%;height:90vh"></div>
+<script>
+// As the input of a chat does: files become attachments, and a text goes where the cursor is.
+const t = document.getElementById('t'), got = [];
+const say = (kind, what) => fetch('/say' + location.pathname, {method: 'POST', body: JSON.stringify({kind, what})});
+t.onpaste = async e => {
+  const data = e.clipboardData, files = [...data.files], text = data.getData('text/plain');
+  const one = {types: [...data.types], text, files: []};
+  got.push(one);
+  if (files.length) e.preventDefault();
+  for (const file of files) one.files.push([file.name, file.type, file.size < 1000 ? await file.text() : '']);
+  setTimeout(() => say('rich', {pastes: got, field: t.innerText}), 50);
+};
+const timer = setInterval(() => { t.focus();
+  if (document.hasFocus()) { say('ready', true); clearInterval(timer); } }, 200);
+</script>"""
+
+
 class Field:
     """A page in a browser. What arrives in it is in `said`."""
 
@@ -163,7 +182,8 @@ class Field:
 
         class Answers(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                body = PAGE.replace("SOURCE", json.dumps(TEXT)).encode()
+                page = RICH if self.path.startswith("/rich") else PAGE
+                body = page.replace("SOURCE", json.dumps(TEXT)).encode()
                 self.send_response(200)
                 self.send_header("content-type", "text/html; charset=utf-8")
                 self.end_headers()

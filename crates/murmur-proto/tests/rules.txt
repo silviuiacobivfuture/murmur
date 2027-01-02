@@ -32,6 +32,9 @@ change ask: nothing passes
 change preview: nothing passes
 change_nets: proof passes
 change_password: proof passes manages
+clip add_text: nothing passes
+clip clear: nothing passes
+clip remove: nothing passes
 context accept: login passes
 context as_read: nothing passes
 context back: login passes
