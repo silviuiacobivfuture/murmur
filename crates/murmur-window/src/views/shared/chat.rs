@@ -29,14 +29,14 @@ pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
     let doing = found.map_or_else(|| "Not there now".into(), doing);
     let about = format!("Agent of {owner} · {doing}");
     head(app, ui, &who.to_string(), &about, |app, ui| {
-        if let Some(agent) = found.filter(|_| one.may_write()) {
+        if let Some(agent) = found.filter(|_| one.may_write_to(who)) {
             acts::menu(app, ui, one, agent, who);
         }
     });
     sign_line(ui, one);
-    kit::foot(ui, "composer", |ui| match one.may_write() {
+    kit::foot(ui, "composer", |ui| match one.may_write_to(who) {
         true => write(app, ui, one, who, found.is_some()),
-        false => closed(ui, one),
+        false => closed(ui, one, who),
     });
     ScrollArea::vertical()
         .id_salt(("shared with", &one.key, who))
@@ -79,9 +79,9 @@ fn messages(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
 }
 
 /// Why nothing can be written.
-fn closed(ui: &mut Ui, one: &Borrowed) {
+fn closed(ui: &mut Ui, one: &Borrowed, who: &Address) {
     let owner = one.owner();
-    let words = match one.may_answer() {
+    let words = match one.may_answer_for(who) {
         true => {
             format!("Only {owner} can write to this agent. You can answer its questions.")
         }

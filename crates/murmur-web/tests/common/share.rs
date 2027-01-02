@@ -208,6 +208,7 @@ fn agent(name: &str, title: &str, is_working: bool, activity: &str) -> GuestAgen
         },
         activity: activity.into(),
         since: data::now() - 12 * MINUTE,
+        loan: None,
     }
 }
 

@@ -2041,6 +2041,29 @@ The page loads the chats as a script of their own (`page/persons/`), and the win
 `persons.rs` and `views/persons.rs`. Messages with files go over `/api/person`, which takes uploads
 and never paths.
 
+### Agents that people lend each other
+
+A wish for an agent, its answer and its end are `Event::Bond` too: `PersonBond::AgentAsked`,
+`Answered` and `Ended`. So only the two people have them, and they stay as long as the room.
+`lend.rs` keeps them as they come and judges them when somebody asks, so their order never matters.
+
+- **What counts.** Only the person who was asked can answer, and only to the one who asked. The answer
+  carries the mark of the wish that was on the screen, as `Settled` does. An answer to a wish that is
+  not there, or that has other words, counts for nothing.
+- **Two answers.** A no wins over a yes, and an end over a yes. Of two yeses the first one counts. So
+  two machines that say yes at once lend one agent, and an old yes cannot come back after an end.
+- **Which agent.** The machine of the agent notes which Claude session it lent (`pin_loans`). Another
+  session that gets the name later is not lent. A new name of the same agent changes nothing.
+- **What they can do.** `lend/access.rs` gives the same kinds of access as `share.rs`, and
+  `guest_verdict` looks at both. Without access to the machine, the guest sees only the lent agents and
+  only messages with them since that moment.
+- **Limits.** 3 wishes wait for one person, and 10 come in a day. The sender checks this, and the
+  receiver too, because a changed murmur can send more. A wish ends after 7 days.
+- **Who can do it.** `PeopleAsk::Lend` needs the password each time. Agents can do nothing of this:
+  `human/people.rs` refuses them, their inbox leaves wishes out, and a program that did not log in gets
+  no reason.
+- **Block and remove.** Blocking a person ends all loans with them. Who left the room has none.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or

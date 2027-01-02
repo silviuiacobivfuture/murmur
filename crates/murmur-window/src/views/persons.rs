@@ -16,7 +16,7 @@ use crate::{
     icons,
     kit::{self, Button, icon_button},
     looks::Whose,
-    overlays::{Overlay, confirm::Confirm},
+    overlays::{Overlay, confirm::Confirm, wish::WishSheet},
     text,
     theme::{self, Palette, Tone},
 };
@@ -135,6 +135,14 @@ fn head(app: &mut App, ui: &mut Ui, human: &HumanInfo, name: &Label, chat: &Pers
         }
         kit::right(ui, |ui| {
             if !chat.is_blocked {
+                let named = format!("Ask {name} for an agent");
+                let ask = Button::new("Ask for an agent")
+                    .named(&named)
+                    .icon(icons::ROBOT);
+                let ask = ask.icon_only().tip("Ask for an agent");
+                if ui.add(ask.blocked(app.model.blocked())).clicked() {
+                    app.overlay = Some(WishSheet::ask(name));
+                }
                 let named = format!("Block {name}");
                 let block = Button::new("Block").named(&named).icon(icons::PROHIBIT);
                 let block = block.icon_only().tip("Get no message from them any more");

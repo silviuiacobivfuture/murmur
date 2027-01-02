@@ -37,7 +37,8 @@ fn marked(app: &App, ctx: &Context) -> Option<(Arc<Borrowed>, EntryId)> {
         let entries = one.entries();
         let is_it = |id: EntryId| card_id(&(one.key.clone(), Some(id))) == mark.id;
         let found = entries.iter().find(|entry| is_it(entry.item.id))?;
-        one.may_answer().then(|| (one.clone(), found.item.id))
+        one.may_answer_for(&found.who())
+            .then(|| (one.clone(), found.item.id))
     })
 }
 

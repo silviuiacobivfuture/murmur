@@ -1,6 +1,8 @@
 //! Chats with other people of the room: what was said, as the daemon tells it, and what
 //! the Human writes. It is apart from the history, which agents can read too.
 
+pub mod wishes;
+
 use std::{
     collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
@@ -15,6 +17,7 @@ use murmur_proto::{
 };
 use serde::{Deserialize, Serialize};
 
+use self::wishes::{Wishes, Wishing};
 use crate::{
     action::Action,
     app::{App, View},
@@ -34,6 +37,8 @@ pub type Who = (String, Label);
 pub enum Meeting {
     Write(Label),
     Block(Label, bool),
+    /// About an agent that people ask each other for.
+    Wish(Wishing),
 }
 
 impl Meeting {
@@ -41,6 +46,7 @@ impl Meeting {
         match self {
             Self::Write(to) => format!("{to} did not get your message. Your text is kept"),
             Self::Block(who, _) => format!("Nothing changed for {who}"),
+            Self::Wish(wishing) => wishing.failed(),
         }
     }
 
@@ -49,6 +55,7 @@ impl Meeting {
             Self::Write(to) => format!("Sent to {to}"),
             Self::Block(who, true) => format!("You get nothing from {who} now"),
             Self::Block(who, false) => format!("You get what {who} writes again"),
+            Self::Wish(wishing) => wishing.succeeded(),
         }
     }
 }
@@ -80,6 +87,8 @@ enum Read {
     Talk(Who),
     /// That it was seen, which nobody waits for.
     Seen,
+    /// Of a room.
+    Wishes(String),
 }
 
 #[derive(Default)]
@@ -89,6 +98,7 @@ pub struct Persons {
     said: HashMap<Who, Said>,
     pub drafts: BTreeMap<Who, Draft>,
     reads: HashMap<u64, Read>,
+    pub wishes: Wishes,
     /// The newest message that was told to be seen.
     seen: Option<(Who, u64)>,
     /// The field takes the keys in the next frame.
@@ -115,6 +125,7 @@ impl Persons {
 
     pub fn stale(&mut self) {
         self.said.values_mut().for_each(|said| said.is_stale = true);
+        self.wishes.stale();
     }
 
     pub fn older(&mut self, who: &Who) {
@@ -279,6 +290,10 @@ impl App {
         };
         let who = match read {
             Read::Talk(who) => who,
+            Read::Wishes(room) => {
+                self.persons.wishes.came(room, result);
+                return None;
+            }
             Read::Seen => {
                 if result.is_err() {
                     self.persons.seen = None;

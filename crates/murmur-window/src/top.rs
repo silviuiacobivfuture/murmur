@@ -225,6 +225,10 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             (None, Some(human)) => format!("{human} proposes a text for one of your agents"),
             (None, None) => "One of your agents proposes a text".into(),
         },
+        Waiting::Wish { wish } => {
+            let who = crate::share::words::person(wish.person.as_ref());
+            format!("{who} asks you for an agent")
+        }
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Role { request } => takeovers::title(request, &entry.room_name),

@@ -6,10 +6,71 @@ use std::collections::BTreeMap;
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
     Attachment, EntryId, Failure, PeopleAsk, PeopleReply, PersonLine, PersonState, Reply, Status,
+    WishInfo, WishState,
 };
 
-/// With each person, newest first.
-pub type Talks = BTreeMap<Label, Vec<PersonLine>>;
+#[derive(Default)]
+pub struct Talks {
+    /// With each person, newest first.
+    pub lines: BTreeMap<Label, Vec<PersonLine>>,
+    pub wishes: Vec<WishInfo>,
+}
+
+/// Somebody asks the Human for an agent.
+pub fn wish(talks: &mut Talks, who: &str, why: &str) -> WishInfo {
+    let wish = WishInfo {
+        id: EntryId {
+            author: MachineId([3; 32]),
+            sequence: 8_000 + talks.wishes.len() as u64,
+        },
+        person: Some(who.parse().unwrap()),
+        is_yours: false,
+        why: why.into(),
+        millis: None,
+        at: now() - 1,
+        state: WishState::Waits,
+        since: now() - 1,
+        agent: None,
+        level: None,
+        until: None,
+        answer: String::new(),
+        ended_by_you: false,
+    };
+    talks.wishes.insert(0, wish.clone());
+    wish
+}
+
+/// The same rules as in the engine, as far as a screen shows them.
+fn answer_wish(talks: &mut Talks, ask: &PeopleAsk) -> Option<Reply> {
+    let mut change = |id: &EntryId, change: &dyn Fn(&mut WishInfo)| {
+        let mut all = talks.wishes.iter_mut();
+        all.find(|wish| wish.id == *id).map(change);
+    };
+    match ask {
+        PeopleAsk::Wishes => {
+            let all = talks.wishes.clone();
+            return Some(Reply::People(PeopleReply::Wishes(all)));
+        }
+        PeopleAsk::AskAgent { of, why, .. } => {
+            wish(talks, of.as_str(), why);
+            talks.wishes[0].is_yours = true;
+        }
+        PeopleAsk::Lend {
+            wish, agent, level, ..
+        } => change(wish, &|wish| {
+            (wish.state, wish.level) = (WishState::Lent, Some(*level));
+            wish.agent = Some(agent.clone());
+        }),
+        PeopleAsk::Refuse { wish, why } => change(wish, &|wish| {
+            (wish.state, wish.answer) = (WishState::Refused, why.clone());
+        }),
+        PeopleAsk::End { wish } => change(wish, &|wish| {
+            (wish.state, wish.ended_by_you) = (WishState::Ended, true);
+        }),
+        _ => return None,
+    }
+    Some(Reply::Done)
+}
 
 fn now() -> u64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
@@ -17,7 +78,7 @@ fn now() -> u64 {
 }
 
 fn line(talks: &Talks, is_yours: bool, text: &str) -> PersonLine {
-    let sequence = 7_000 + talks.values().map(Vec::len).sum::<usize>() as u64;
+    let sequence = 7_000 + talks.lines.values().map(Vec::len).sum::<usize>() as u64;
     PersonLine {
         id: EntryId {
             author: MachineId([if is_yours { 1 } else { 3 }; 32]),
@@ -49,21 +110,27 @@ pub fn wrote(talks: &mut Talks, status: &mut Status, who: &str, text: &str) {
     chat.unread += 1;
     chat.wrote_at = Some(line.at.millis);
     chat.last_at = Some(line.at.millis);
-    talks.entry(who).or_default().insert(0, line);
+    talks.lines.entry(who).or_default().insert(0, line);
 }
 
 /// What the Human wrote is in this state now.
 pub fn is_now(talks: &mut Talks, who: &str, state: PersonState) {
-    let lines = talks.get_mut(&who.parse::<Label>().unwrap()).unwrap();
+    let lines = talks.lines.get_mut(&who.parse::<Label>().unwrap()).unwrap();
     let own = lines.iter_mut().filter(|line| line.is_yours);
     own.for_each(|line| line.state = state);
 }
 
 pub fn answer(talks: &mut Talks, status: &mut Status, ask: &PeopleAsk) -> Reply {
+    if let Some(reply) = answer_wish(talks, ask) {
+        return reply;
+    }
     let (PeopleAsk::Talk { with: name, .. }
     | PeopleAsk::Write { to: name, .. }
     | PeopleAsk::Seen { with: name }
-    | PeopleAsk::Block { who: name, .. }) = ask;
+    | PeopleAsk::Block { who: name, .. }) = ask
+    else {
+        unreachable!("it is about a wish")
+    };
     let Some(human) = human(status, name) else {
         return Reply::Failed(Failure {
             code: "human.unknown".into(),
@@ -79,7 +146,7 @@ pub fn answer(talks: &mut Talks, status: &mut Status, ask: &PeopleAsk) -> Reply 
             before,
             limit,
         } => {
-            let lines = talks.get(with).into_iter().flatten();
+            let lines = talks.lines.get(with).into_iter().flatten();
             let mut lines: Vec<_> = lines
                 .filter(|line| before.is_none_or(|before| line.at < before))
                 .cloned()
@@ -107,11 +174,12 @@ pub fn answer(talks: &mut Talks, status: &mut Status, ask: &PeopleAsk) -> Reply 
             };
             chat.last_at = Some(line.at.millis);
             let id = line.id;
-            talks.entry(to.clone()).or_default().insert(0, line);
+            talks.lines.entry(to.clone()).or_default().insert(0, line);
             return Reply::People(PeopleReply::Written { id });
         }
         PeopleAsk::Seen { .. } => chat.unread = 0,
         PeopleAsk::Block { blocked, .. } => chat.is_blocked = *blocked,
+        _ => {}
     }
     Reply::Done
 }

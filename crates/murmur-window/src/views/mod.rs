@@ -95,6 +95,7 @@ pub mod waiting;
 pub mod way;
 pub mod ways;
 pub mod why;
+pub mod wishes;
 pub mod work;
 pub mod work_entry;
 pub mod work_lines;

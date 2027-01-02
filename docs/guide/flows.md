@@ -1004,6 +1004,28 @@ murmur person read ann
 In the window and on the page, open Chats and choose the person under "People". No agent sees this
 chat. If Ann is offline, your message arrives later by itself.
 
+### Ask a colleague for an agent
+
+I need an agent that knows the project of a colleague. I say what it is for, and they decide.
+
+```
+murmur person ask-agent ann --why "Check my plan for the shop"
+murmur person requests
+```
+
+Ann sees the request in the Inbox and lends one agent:
+
+```
+murmur person lend 3f9a2c-5 api --level full --for 2h
+```
+
+Then I work with it. Both of us can end it:
+
+```
+murmur person agent 3f9a2c-5 "Please look at plan.md"
+murmur person end 3f9a2c-5
+```
+
 ### Remove a person
 
 I want to end the work with somebody, so that they get nothing new.

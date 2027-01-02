@@ -13,7 +13,7 @@ use crate::{
     views::humans::is_there,
 };
 
-fn choice(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
+pub fn choice(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         kit::heading(ui, title);
@@ -22,7 +22,7 @@ fn choice(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
 }
 
 /// One of several, which gets the keys if it `begins`. Returns whether it was chosen now.
-fn one(ui: &mut Ui, begins: bool, chosen: bool, label: &str, about: &str) -> bool {
+pub fn one(ui: &mut Ui, begins: bool, chosen: bool, label: &str, about: &str) -> bool {
     let offer = Offer {
         several: false,
         chosen,
@@ -38,7 +38,7 @@ fn one(ui: &mut Ui, begins: bool, chosen: bool, label: &str, about: &str) -> boo
     response.clicked()
 }
 
-fn tick(ui: &mut Ui, chosen: bool, label: &str, about: &str) -> bool {
+pub fn tick(ui: &mut Ui, chosen: bool, label: &str, about: &str) -> bool {
     let offer = Offer {
         several: true,
         chosen,
@@ -59,7 +59,7 @@ fn can(level: ShareLevel) -> &'static str {
 }
 
 /// What a danger is, for the one who says whether it still asks them.
-fn about(danger: Danger) -> &'static str {
+pub fn about(danger: Danger) -> &'static str {
     match danger {
         Danger::StartUnasked => {
             "It starts the way it ran before, also without questions if it ran so."

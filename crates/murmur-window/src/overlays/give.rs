@@ -12,6 +12,10 @@ use murmur_proto::{
     Danger, Failure, LoginAsk, MachineInfo, Request, Secret, ShareAsk, ShareInfo, ShareLevel,
 };
 
+pub(super) use self::{
+    last::{explain, has_password, refusal},
+    steps::{about, choice, one, tick},
+};
 use super::{Next, Overlay, pin};
 use crate::{
     app::App,

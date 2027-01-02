@@ -98,7 +98,7 @@ impl Shares {
                     let mut all = one.machines.iter();
                     let is_away =
                         all.any(|there| there.machine == who.machine && there.how == How::Away);
-                    (one.may_write(), is_away || one.agent(who).is_some())
+                    (one.may_write_to(who), is_away || one.agent(who).is_some())
                 }
                 // On which machine it was is not known any more.
                 To::Question(id) | To::Dialog(id) => (one.may_answer(), has_away || waits(*id)),

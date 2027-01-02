@@ -57,3 +57,29 @@ async fn the_page_reads_a_chat_and_says_that_it_was_seen() {
     // Who has no device of the Human gets nothing.
     assert_eq!(setup.post(path, "", talk).await.status, 401);
 }
+
+/// The password goes before it, and only for this one thing.
+#[tokio::test]
+async fn an_agent_is_lent_only_with_what_was_typed_for_it() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let wish = {
+        let world = &mut *setup.daemon.world.lock().unwrap();
+        people::share(world);
+        persons::wish(&mut world.persons, "bob", "a test").id
+    };
+    let lend = json!({
+        "ask": "lend", "wish": wish, "agent": "api@station", "level": "view", "password": common::nets::PASSWORD,
+    });
+    let path = "/api/asks/people";
+    let answer = setup.post(path, &cookie, &lend.to_string()).await;
+    assert_eq!(answer.status, 204, "{}", answer.text());
+    let asked = setup.daemon.asked();
+    let typed = asked
+        .iter()
+        .position(|one| matches!(one, Request::Login(_)));
+    let lent = asked
+        .iter()
+        .position(|one| matches!(one, Request::People(PeopleAsk::Lend { .. })));
+    assert!(typed.unwrap() < lent.unwrap(), "{asked:?}");
+}

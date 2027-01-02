@@ -329,6 +329,66 @@ after they update murmur.
 A message makes a sound and a pop-up of its own: "A person wrote to you". To change the sound, set
 the type `person_wrote`. See `murmur docs sounds`.
 
+## Ask a person for an agent
+
+You can ask another person of the room to lend you one of their agents. You say what you need it
+for. They decide.
+
+```
+murmur person ask-agent ann --why "Check my plan for the shop" --for 2h
+murmur person requests
+```
+
+- `--why` is required, because the other person decides by it. It can have 500 characters.
+- `--for` says how long you need it. Without it, the agent is lent until one of you ends it.
+- The other person has 7 days to answer. After that, the request ends by itself.
+- 3 requests to one person can wait at once. You can ask a person 10 times in a day.
+- `murmur person end <id>` takes your request back.
+
+In the window and on the page, open the room, then "People". Press "Ask for an agent" beside the
+person.
+
+### Lend an agent
+
+The request of the other person is in your Inbox, with the reason. Only you see the reason, and no
+agent does. You choose the agent and what the person can do with it:
+
+- **View only**: they see what this agent writes, gets and asks.
+- **View and answer**: they also answer its questions, and allow or deny what it wants to do.
+- **Full access**: they also write to it, and start, stop and change it. Your computer then does what
+  they ask. Give this only to a person that you trust with your computer.
+
+```
+murmur person lend 3f9a2c-5 api --level full --for 2h
+murmur person refuse 3f9a2c-5 --why "All my agents are busy"
+```
+
+To lend an agent needs your murmur password each time. The person sees none of your other agents,
+and nothing that was written before. If you start a new agent for them, start it first. Then answer
+the request.
+
+If you or the other person ends it, the access ends at once:
+
+```
+murmur person end 3f9a2c-5
+```
+
+`murmur room people ann` shows what Ann did with your agents.
+
+### Work with a lent agent
+
+The agent is in the window and on the page, under the room of its owner. In the terminal:
+
+```
+murmur person agent 3f9a2c-5
+murmur person agent 3f9a2c-5 "Please look at plan.md first"
+```
+
+If the machine of the owner is offline, you cannot use the agent until it is back. If the owner
+gives the name of the agent to a new one, you do not get that one.
+
+Sounds and notifications have two types for this: `agent_wish` and `wish_answer`.
+
 ### Block a person
 
 ```

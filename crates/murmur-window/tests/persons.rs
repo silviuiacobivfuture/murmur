@@ -4,6 +4,7 @@
 mod support;
 
 use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{PeopleAsk, PersonState, Request};
 use support::{
     look::{SIZE, hides, shows},
@@ -109,4 +110,33 @@ fn blocking_asks_first_and_can_be_taken_back() {
         };
         assert!(asked.contains(&ask), "{asked:?}");
     }
+}
+
+#[test]
+fn a_wish_is_shown_and_refused_with_a_reason() {
+    let mut state = people::shared();
+    persons::wish(&mut state.persons, "bob", "to check my plan");
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Rooms");
+    stage.reach("Open home, ");
+    stage.reach("Open People: ");
+    stage.wait_for("bob asked you for an agent");
+    shows(&stage, &["For: to check my plan", "Waits for an answer"]);
+    stage.reach("Say no");
+    stage.write("All are busy");
+    // Behind the sheet is the button that opened it.
+    let sheet = "Why not? You can leave it empty";
+    shows(&stage, &[sheet]);
+    stage
+        .window
+        .get_all_by_label("Say no")
+        .last()
+        .unwrap()
+        .click();
+    stage.settle();
+    stage.wait_for("Answer: All are busy");
+    let asked = asked(&stage);
+    let is_no =
+        |ask: &PeopleAsk| matches!(ask, PeopleAsk::Refuse { why, .. } if why == "All are busy");
+    assert!(asked.iter().any(is_no), "{asked:?}");
 }

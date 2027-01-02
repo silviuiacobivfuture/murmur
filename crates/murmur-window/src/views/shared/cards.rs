@@ -38,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, entry: &Entry<'_>) 
             let words = format!("For {}, room {}", one.owner(), one.room_name);
             violet_words(ui, &words, theme::SMALL);
             contents(app, ui, one, entry);
-            if !one.may_answer() {
+            if !one.may_answer_for(&entry.who()) {
                 violet_words(ui, &format!("{} decides", one.owner()), theme::SMALL);
             }
         });
@@ -64,7 +64,7 @@ pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, entry: &Entry<'_>) 
 
 fn contents(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, entry: &Entry<'_>) {
     let item = entry.item;
-    let may = one.may_answer();
+    let may = one.may_answer_for(&entry.who());
     let busy = app.guest_busy(&one.key, item.id);
     let busy = busy.as_deref();
     match entry.what {
@@ -168,7 +168,7 @@ fn question(
         waiting::reason(ui, "Why", &asked.why);
         let options = asked.options.iter().map(|one| text::one_line(one, 200));
         let options: Vec<_> = options.collect();
-        if !one.may_answer() {
+        if !one.may_answer_for(&entry.who()) {
             if !options.is_empty() {
                 let words = format!("Answers to choose from: {}", options.join(" · "));
                 kit::small(ui, words);
@@ -242,12 +242,12 @@ fn approval(
         approvals::said(app, ui, &key, message);
         said::files(app, ui, one, message);
         waiting::context(ui, item);
-        if !one.may_answer() {
+        if !one.may_answer_for(&entry.who()) {
             return;
         }
         let wanted = app.asked.takes_button(&key).filter(|_| busy.is_none());
         // Who cannot write to an agent cannot allow their own message to it either.
-        let only_owner = !one.may_write() && said::is_own(app, item);
+        let only_owner = !one.may_write_to(&entry.who()) && said::is_own(app, item);
         kit::controls(ui, |ui| {
             let allow = (!only_owner).then(|| {
                 let allow = Button::new("Allow").icon(icons::CHECK).primary();

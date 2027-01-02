@@ -4,14 +4,14 @@ use eframe::egui::{Align, Label as Words, Layout, RichText, Ui};
 use murmur_core::Label;
 use murmur_proto::{HumanInfo, InvitationInfo, Request, ShareInfo, Status};
 
-use super::{guests, shared::owner};
+use super::{guests, shared::owner, wishes};
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button},
     looks::Whose,
-    overlays::{Overlay, confirm::Confirm, invite::Invite, name::Name, pin},
+    overlays::{Overlay, confirm::Confirm, invite::Invite, name::Name, pin, wish::WishSheet},
     people,
     share::words,
     text,
@@ -49,6 +49,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         ui.spacing_mut().item_spacing.y = 12.0;
         everybody(app, ui, status);
     });
+    wishes::list(app, ui);
     let here = app.here();
     for one in app.shares.all_borrowed() {
         if one.room == here {
@@ -192,6 +193,7 @@ fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {
 enum Act {
     Name,
     Write,
+    Ask,
     Access,
     End,
     Remove,
@@ -202,6 +204,7 @@ fn acts(app: &mut App, ui: &mut Ui, human: &HumanInfo, share: Option<&ShareInfo>
     let all = [
         (Act::Name, human.is_you),
         (Act::Write, !human.is_you && has_name),
+        (Act::Ask, !human.is_you && has_name),
         (Act::Access, !human.is_you && has_name),
         (Act::End, share.is_some()),
         (Act::Remove, !human.is_you && has_name && is_owner),
@@ -237,6 +240,16 @@ fn one_act(app: &mut App, ui: &mut Ui, human: &HumanInfo, share: Option<&ShareIn
             let write = Button::new("Write").named(&label).icon(icons::CHAT_TEXT);
             if ui.add(write.small()).clicked() {
                 app.open_person(name.clone());
+            }
+        }
+        Act::Ask => {
+            let label = format!("Ask {name} for an agent");
+            let ask = Button::new("Ask for an agent").named(&label);
+            if ui
+                .add(ask.icon(icons::ROBOT).small().blocked(blocked))
+                .clicked()
+            {
+                app.overlay = Some(WishSheet::ask(name));
             }
         }
         Act::Access => {

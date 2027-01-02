@@ -48,7 +48,7 @@ impl GuestEdit {
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         // Nothing can be changed there any more.
         let one = app.shares.one(&self.key).cloned();
-        let Some(one) = one.filter(|one| one.may_write() && !one.is_ended()) else {
+        let Some(one) = one.filter(|one| one.may_write_to(&self.who) && !one.is_ended()) else {
             return Next::Close;
         };
         match &mut self.what {
