@@ -298,3 +298,23 @@ fn a_closed_conversation_waits_for_its_name_once() {
         "api"
     );
 }
+
+/// A new conversation has another Claude session, and the agent is still the same one.
+#[test]
+fn an_agent_goes_along_to_a_new_conversation() {
+    let (mut a, _b) = pair();
+    let before = a.engine.agents();
+    let session = a.engine.session_named(&name("one")).unwrap();
+    let lead = a.engine.lead();
+    a.engine
+        .carry_agent(&session, "another-one", 1_000)
+        .unwrap();
+    assert_eq!(a.engine.session_named(&name("one")).unwrap(), "another-one");
+    assert!(a.engine.address(&session).is_err());
+    assert_eq!(a.engine.lead(), lead);
+    assert_eq!(agents(&a.engine).len(), before.len());
+    // Nobody takes the place of an agent, and a stranger takes nothing along.
+    for (from, to) in [("another-one", "another-one"), ("nobody", "new-one")] {
+        assert!(a.engine.carry_agent(from, to, 1_000).is_err(), "{from}");
+    }
+}

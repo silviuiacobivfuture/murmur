@@ -194,6 +194,82 @@ run('talk.unfolded.add("api@desk")');
 assert.equal(run('conversationLines().filter((one) => one.of && one.one)[0].one.id'), 'a1');
 assert.ok(run('listedConversations().every((one) => typeof one === "string")'));
 
+// The context and the plan stand in the head, without a PIN and without a question to the machine.
+const facts = run('given.machines[0].facts');
+const bars = () => drawn('driveScript.made.gauges("api@desk")');
+assert.match(bars().text, /Context.*not known.*Plan.*not known yet/);
+const five = (percent, resets = Date.now() + 3600000) => ({ kind: 'five_hour', percent, resets });
+const plan = (windows, more = {}) => ({ kind: 'plan', mark: 'm', at: Date.now() - 60000, windows, ...more });
+facts.used = { context: { api: { tokens: { input: 1000, cache_read: 169000 }, window: 200000 } }, plans: { api: plan([five(41), { kind: 'seven_day', percent: 100 }]) } };
+assert.match(bars().text, /Context85%.*5 h41%.*7 d100%/);
+assert.match(bars().all.find(({ nodeName }) => nodeName === 'button').attributes['aria-label'], /Context: 85 percent, nearly full.*5 hours: 41 percent, begins again.*7 days: 100 percent, full/);
+// Another agent of the same account said it later, and one of another account does not count.
+facts.used.plans.web = plan([five(55)], { at: Date.now() });
+facts.used.plans.docs = plan([five(99)], { at: Date.now(), mark: 'other' });
+assert.match(bars().text, /5 h55%/);
+delete facts.used.plans.web;
+// Each state without a number has a word.
+facts.used.plans.api = plan([five(41, Date.now() - 1)]);
+assert.match(bars().text, /5 hnew/);
+for (const [one, said] of [[plan([]), 'not known yet'], [plan([], { kind: 'key' }), 'no plan'], [plan([], { kind: 'nobody' }), 'no login']]) {
+  facts.used.plans.api = one;
+  assert.ok(bars().text.includes(said), said);
+}
+delete facts.used.plans.api;
+const { tunes } = facts;
+facts.tunes = {};
+assert.match(bars().text, /not told/);
+facts.tunes = tunes;
+facts.used.plans.api = plan([five(41)], { at: Date.now() - 2 * 3600000 });
+assert.match(bars().text, /2 h ago/);
+assert.equal(run('driveScript.made.gauges("web@laptop")'), null);
+
+// The panel has all of it, for a typed command and for the menu.
+vm.runInContext(`(() => { ${text(listed('src/work_limits.rs'))} })()`, context);
+now_ = { ...now_, way: 'live', commands: [...now_.commands, { ...command('clear', 'Start anew', { blocked: { why: 'w.', instead: 'i.' } }), screen: 'context' }],
+  used: { context: { tokens: { input: 170000 }, window: 200000 }, talk: { models: {}, subagents: {}, turns: 0 }, today: { models: {}, subagents: {}, turns: 0 }, all: { models: { a: { input: 5 } }, subagents: { output: 7 }, turns: 1, cost: { micros: 1200000 } } },
+  about: { folder: '/w', version: '2.1.358', account: 'plan', servers: [['db', 'failed']], knows_servers: true } };
+const panel = () => drawn('state.overlay.view(state.overlay)');
+type('/status');
+key('Enter');
+await settled();
+assert.equal(written(), '');
+assert.ok(!sent().some(([, body]) => body && body.ask === 'run'));
+for (const said of ['Usage and status: api', 'nearly full', '85 percent', 'This is an old value', 'whole Claude account', 'about $1.20', 'Estimate of Claude Code', 'Subagents: ', 'A Claude account', '2.1.358', 'dbNot connected']) assert.ok(panel().text.includes(said), said);
+assert.ok(panel().text.indexOf('Folder') < panel().text.indexOf('This conversation'));
+run('driveScript.made.openUsage(driveScript.made.seatOf("api@desk"))');
+await settled();
+assert.ok(panel().text.indexOf('Folder') > panel().text.indexOf('This conversation'));
+// Without the PIN there are only the bars.
+run('state.unlocked = false');
+assert.match(panel().text, /Your PIN shows the cost and the status/);
+assert.ok(!panel().text.includes('$1.20'));
+run('state.unlocked = true; state.overlay = null');
+sent();
+
+// A new conversation begins only after a yes, and a no keeps the text.
+next = ({ ask, sure }) => (ask === 'fresh' && !sure ? [200, { reply: 'drive', drive: 'asks', lines: ['It keeps its name.'] }] : [200, { reply: 'drive', drive: 'began', id: 'f1' }]);
+type('/clear look at the tasks');
+key('Enter');
+await settled();
+const orders = () => sent().map(([, body]) => body).filter((body) => body && body.ask === 'fresh');
+const order = { ask: 'fresh', agent: { agent: 'api', machine: 'desk' }, conversation: 'ab12', words: 'look at the tasks' };
+assert.deepEqual(orders(), [order]);
+assert.match(panel().text, /Begin a new conversation in api\?.*It keeps its name\./);
+assert.equal(written(), '/clear look at the tasks');
+press(panel(), 'Begin it');
+await settled();
+assert.deepEqual(orders(), [{ ...order, sure: true }]);
+assert.equal(written(), '');
+
+// The menu of the agent has the same four.
+const entries = run('chat.made.talkEntries("api@desk").map(({ name }) => name)');
+assert.deepEqual(['Compact', 'New conversation', 'Usage', 'Status'].filter((name) => !entries.includes(name)), []);
+assert.ok(!run('chat.made.talkEntries("web@laptop").map(({ name }) => name)').includes('New conversation'));
+run('driveScript.made.compact(driveScript.made.seatOf("api@desk"))');
+await settled();
+assert.ok(sent().some(([, body]) => body && body.ask === 'run' && body.command === 'compact'));
+
 // The router has a model, and says why it has no commands.
 assert.match(drawn('driveScript.made.routerTune("router", {}, () => {})').text, /has no \/ commands/);
 console.log('Commands and the model of an agent work');

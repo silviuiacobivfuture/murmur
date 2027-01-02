@@ -106,13 +106,13 @@ fn a_space_before_the_slash_and_a_path_stay_messages() {
 #[test]
 fn what_does_not_run_from_here_says_why_and_stays() {
     let mut stage = chat(data::busy());
-    stage.write("/clear");
-    stage.wait_for("/clear");
+    stage.write("/rename");
+    stage.wait_for("/rename");
     let state = Driving::default().state;
-    assert!(is_blocked(&state, "clear"), "the test needs another one");
+    assert!(is_blocked(&state, "rename"), "the test needs another one");
     stage.key(Key::Enter);
-    stage.wait_for("/clear does not run from here.");
-    assert!(stage.holds("/clear"));
+    stage.wait_for("/rename does not run from here.");
+    assert!(stage.holds("/rename"));
     assert!(asked(&stage).is_empty());
     no_message_left(&stage);
 }

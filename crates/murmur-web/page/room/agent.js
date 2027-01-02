@@ -54,6 +54,7 @@ function aboutView(who) {
     part('Now', facts(['Doing', oneLine(agent.activity, 200) || 'Nothing to report'], ['Since', lasting(agentLook(machine, agent).word, agent.since)]), !machine.is_foreign && taskLineOf(who), subagents),
     !machine.is_foreign && part('What it does', rolesOf(who), projectOf(who)),
     part('How it works', textOf(who, machine)),
+    latePart(driveScript, 'gauges', who),
     latePart(driveScript, 'tunePart', who),
     !machine.is_foreign && latePart(limitsScript, 'agentUsed', who),
     !machine.is_foreign && latePart(limitsScript, 'agentLimits', who),

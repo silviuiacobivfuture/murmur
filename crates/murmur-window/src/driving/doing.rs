@@ -7,7 +7,7 @@ use murmur_proto::{
     typed,
 };
 
-use super::Seat;
+use super::{Later, Seat};
 use crate::{
     action::Action,
     app::App,
@@ -27,6 +27,13 @@ pub enum Doing {
     Run {
         seat: Seat,
         command: String,
+        is_typed: bool,
+    },
+    /// A new conversation.
+    Fresh {
+        seat: Seat,
+        words: String,
+        is_typed: bool,
     },
     /// With what new agents start.
     NewAgents(Tune),
@@ -50,7 +57,13 @@ impl Doing {
     pub fn failed(&self) -> String {
         match self {
             Self::Set { seat, .. } => format!("The model of {} is unchanged", seat.who),
-            Self::Run { command, .. } => format!("/{command} did not run. Your text is kept"),
+            Self::Run {
+                command, is_typed, ..
+            } => match is_typed {
+                true => format!("/{command} did not run. Your text is kept"),
+                false => format!("/{command} did not run"),
+            },
+            Self::Fresh { seat, .. } => Later::Fresh.failed(seat),
             Self::NewAgents(_) => "What new agents start with is unchanged".into(),
         }
     }
@@ -67,6 +80,10 @@ impl Doing {
             }
             Self::Run { command, .. } => {
                 format!("/{command} runs. The chat shows what comes of it")
+            }
+            Self::Fresh { seat, .. } => {
+                let who = &seat.who;
+                format!("{who} begins a new conversation when its turn is over")
             }
             Self::NewAgents(tune) => format!("New agents start with {}", said(tune)),
         }
@@ -98,7 +115,10 @@ impl App {
 
     /// Why a command cannot run at this moment.
     pub(crate) fn cannot_run(&self, with: &Recipient, text: &str) -> Option<&'static str> {
-        let (seat, ..) = self.command_in(with, text)?;
+        let (seat, name, words) = self.command_in(with, text)?;
+        if super::panel_of(&seat, name, words).is_some() {
+            return None;
+        }
         if self.seat_is_off(&seat).is_some() {
             return Some("Its machine cannot be reached. Commands do not wait");
         }
@@ -115,6 +135,9 @@ impl App {
         let Some(state) = self.driving.state(&seat) else {
             return false;
         };
+        if super::fresh::is_fresh(state, &seat, command) {
+            return self.ask_fresh(seat, words.trim().to_owned(), true);
+        }
         let run = RunAsk {
             command: command.to_owned(),
             words: words.trim().to_owned(),
@@ -133,7 +156,13 @@ impl App {
         let agent = seat.who.clone();
         let command = command.to_owned();
         let request = Request::Drive(DriveAsk::Run { agent, run });
-        self.act(Doing::Run { seat, command }.into(), request)
+        let is_typed = true;
+        let doing = Doing::Run {
+            seat,
+            command,
+            is_typed,
+        };
+        self.act(doing.into(), request)
     }
 
     pub(crate) fn set_tune(&mut self, seat: Seat, of: TuneOf, tune: Tune) {
@@ -158,10 +187,13 @@ impl App {
     /// Returns the failure, which is still to be shown.
     pub(crate) fn driving_refused(&mut self, doing: &Doing, failure: Failure) -> Failure {
         match doing {
-            Doing::Run { seat, .. } => {
+            Doing::Run { seat, is_typed, .. } | Doing::Fresh { seat, is_typed, .. } => {
                 // What is shown of it is not true any more.
                 self.driving.read_again(seat);
-                self.talk.sent(&Recipient::Agent(seat.who.clone()), false);
+                if *is_typed {
+                    let with = Recipient::Agent(seat.who.clone());
+                    self.talk.sent(&with, false);
+                }
             }
             Doing::Set { seat, .. } => self.driving.read_again(seat),
             Doing::NewAgents(_) => self.driving.read_new_agents(),
@@ -172,7 +204,9 @@ impl App {
     /// Returns whether to say that it worked.
     pub(crate) fn driven(&mut self, doing: Doing, reply: Reply) -> bool {
         let restarts = match reply {
-            Reply::Drive(DriveReply::Restarts { lines }) => Some(lines),
+            Reply::Drive(DriveReply::Restarts { lines } | DriveReply::Asks { lines, .. }) => {
+                Some(lines)
+            }
             _ => None,
         };
         match doing {
@@ -180,9 +214,21 @@ impl App {
                 self.driving.read_new_agents();
                 true
             }
-            Doing::Run { seat, command } => {
+            Doing::Fresh {
+                seat,
+                words,
+                is_typed,
+            } => self.fresh_answered(seat, words, is_typed, restarts),
+            Doing::Run {
+                seat,
+                command,
+                is_typed,
+            } => {
                 let with = Recipient::Agent(seat.who.clone());
                 self.driving.read_again(&seat);
+                if !is_typed {
+                    return true;
+                }
                 let Some(lines) = restarts else {
                     self.talk.sent(&with, true);
                     // A chat shows it itself.

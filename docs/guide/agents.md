@@ -154,7 +154,7 @@ murmur agents run api@laptop "/compact keep the API"
 
 - **If the agent works,** the command runs when its turn is over.
 - **Commands that do not run from here** stay in the list, with the reason and what to do in place of
-  them. Most of them open a panel in the terminal. `/clear` is one too: the agent would leave the room.
+  them. Most of them open a panel in the terminal.
 - **A message that starts with a slash:** put a space before it. A path, such as `/etc/hosts`, is always
   a message.
 - **If the conversation is another one by now,** nothing runs, and murmur tells you. Look at the chat,
@@ -165,6 +165,50 @@ murmur agents run api@laptop "/compact keep the API"
 - This needs Claude Code 2.1.287 or newer on the machine of the agent.
 - Only you can do this, with the PIN of the room. An agent cannot: text from an agent that starts with a
   slash stays text. A person with full access to the room can use it on your agents.
+
+## Usage, status and a new conversation
+
+Above the chat of an agent, and on its page, are small bars:
+
+- **Context:** how full the context of the agent is.
+- **5 h and 7 d:** how much of your Claude plan is used, in the 5 hours and in the 7 days. This is
+  the use of your whole account. So all agents with the same account show the same value.
+
+From 80 percent on, a bar gets another colour and a sign, and the words "nearly full". At 100 percent it
+says "full". Press the bars to open "Usage and status". There you also see when each window begins
+again, and how old the value is.
+
+Four things are in the menu with three dots, in the menu of a right click, and as a command in the chat:
+
+| Menu | Command | What it does |
+|---|---|---|
+| Compact | `/compact` | A summary takes the place of the conversation. Words after it say what to keep |
+| New conversation | `/clear` | The agent forgets this conversation, and begins an empty one |
+| Usage | `/usage` | Shows the context, your plan and the cost |
+| Status | `/status` | Shows the model, effort, folder, version, account and MCP servers |
+
+In a terminal:
+
+```
+murmur agents compact api@laptop keep the API
+murmur agents clear api@laptop
+murmur agents usage api@laptop
+murmur agents status api@laptop
+```
+
+- **A new conversation** keeps the agent in its room, with its name, roles, tasks and notes. If it is the
+  lead, it stays the lead. murmur tells you first what stays and what is lost, and asks you.
+- **If the agent works,** the new conversation begins when its turn is over.
+- **Words after `/clear`** are the first thing that the agent reads in the new conversation.
+- **The cost** is an estimate of Claude Code. On a plan you do not pay this amount.
+- **If a value is not known,** murmur says why:
+  - Claude did not answer yet, or a new window began. The next answer brings the value.
+  - The agent uses an API key or a cloud provider. Then it has no plan.
+  - Nobody is logged in to Claude on that machine. Type `/login` in the terminal of the agent.
+  - The Claude of the agent does not tell murmur. Run `claude update` there, then restart the agent.
+  - The machine is away. You see the last values, with their age.
+- **The bars need no PIN.** The cost and the status need it.
+- People with whom you share a room do not see your usage, your folder or your account.
 
 ## What others see
 

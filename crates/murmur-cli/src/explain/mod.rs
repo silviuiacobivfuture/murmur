@@ -18,6 +18,7 @@ mod names;
 mod nets;
 mod network;
 mod on_screen;
+mod parts;
 mod pin;
 mod plane;
 mod press;
@@ -83,6 +84,7 @@ pub fn all() -> Vec<Explanation> {
         names::ENTRIES,
         nets::ENTRIES,
         network::ENTRIES,
+        parts::ENTRIES,
         pin::ENTRIES,
         plane::ENTRIES,
         press::ENTRIES,

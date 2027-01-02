@@ -47,7 +47,12 @@ pub(super) fn begin(hub: &Hub, agent: &Address, ask: FreshAsk) -> Result<DriveRe
     let id = start::letters::<16>()?;
     hub.with(|active| {
         kept::change(&active.engine, &here.session, |kept| {
-            if kept.fresh.is_some() {
+            let is_open = |id: &str| {
+                let mut runs = kept.runs.iter();
+                runs.any(|run| run.id == id && run.state.is_open())
+            };
+            // One whose Claude ended in the middle does not count any more.
+            if kept.fresh.as_ref().is_some_and(|(id, _)| is_open(id)) {
                 return Err(DriveError::FreshWaits(name.clone()).into());
             }
             kept.add(kept::begun(&id, "clear", words, Who::Human));
@@ -137,7 +142,8 @@ pub(super) fn done(
 
 /// From here on the agent is the Claude session `to`.
 fn carry(hub: &Hub, from: &str, to: &str, id: &str) -> Result<(), DaemonError> {
-    if !start::is_id(to) {
+    let is_taken = hub.with(|active| Ok::<_, DaemonError>(active.engine.address(to).is_ok()))?;
+    if !start::is_id(to) || is_taken {
         return Err(DriveError::FreshGone.into());
     }
     let name = hub.update(|engine| {

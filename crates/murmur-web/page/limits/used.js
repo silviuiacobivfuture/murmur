@@ -32,6 +32,9 @@ function contextWords(context) {
   return fits ? `${shortCount(tokens)} of ${shortCount(fits)}, ${Math.floor((tokens * 100) / fits)} percent` : `${shortCount(tokens)}. How much fits is not known.`;
 }
 
+// For the panel of an agent.
+const usedTexts = { contextWords, usedWords, costWords, MONEY_NOTE, sub: (tokens) => (tokens && allTokens(tokens) ? usedWords({ models: { all: tokens }, turns: 1 }).slice(0, -1) : '') };
+
 const used = { of: null, at: 0, found: null, failure: null, loading: false };
 async function loadUsed() {
   const of = here.turn;

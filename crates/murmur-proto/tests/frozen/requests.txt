@@ -271,6 +271,7 @@
 {"request":"find","ask":"words","text":"card","before":null,"limit":50}
 {"request":"find","ask":"words","text":"card","before":{"millis":5,"counter":1},"limit":50}
 {"request":"find","ask":"past","kind":"decision","before":null,"limit":50}
+{"request":"find","ask":"past","kind":"task","agent":{"agent":"api","machine":"desk"},"before":null,"limit":50}
 {"request":"sounds","ask":"show"}
 {"request":"sounds","ask":"set","change":{"set":"on","on":false}}
 {"request":"sounds","ask":"set","change":{"set":"kind","kind":"needs","sound":"call"}}
@@ -411,7 +412,7 @@
 {"request":"limits","ask":"go_on","agent":{"agent":"api","machine":"desk"},"limit":"at_once"}
 {"request":"limits","ask":"seen","rule":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"limits","ask":"used"}
-{"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}
+{"request":"drive","ask":"tell","claude_session":"c","plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}
 {"request":"drive","ask":"parts","agent":{"agent":"api","machine":"desk"}}
 {"request":"drive","ask":"memory","agent":{"agent":"api","machine":"desk"},"file":"project"}
 {"request":"drive","ask":"read_server","text":"t"}
@@ -431,6 +432,4 @@
 {"request":"drive","ask":"fresh","agent":{"agent":"api","machine":"desk"},"conversation":"ab12","words":"w","sure":true}
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","to":"claude-2"}
 {"request":"drive","ask":"freshed","claude_session":"claude-1","id":"abcd","why":"w"}
-||||||| a191c007
-{"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}
-{"request":"drive","ask":"tell","claude_session":"c","plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}
+{"request":"drive","ask":"tell","claude_session":"c","account":{"kind":"claude.ai","id":"a","answered":5},"parts":{"version":"2.1.358","mode":"default","servers":[{"name":"db","scope":"user","state":"connected"}],"plugins":[],"tools":{"db":["find"]}}}

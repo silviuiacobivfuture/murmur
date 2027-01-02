@@ -62,6 +62,7 @@ pub mod pasting;
 pub mod persons;
 pub mod phone_reach;
 pub mod places;
+pub mod plan;
 pub mod plane;
 pub mod plane_accounts;
 pub mod plane_now;

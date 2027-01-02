@@ -57,6 +57,7 @@ mod task_times;
 pub mod template_file;
 pub mod timed;
 pub mod tune;
+pub mod usage;
 pub mod wish;
 
 use eframe::egui::{
@@ -116,6 +117,7 @@ pub enum Overlay {
     Timed(Box<timed::Timed>),
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
+    Usage(Box<usage::UsageSheet>),
     Net(net::NetEdit),
     NetMove(Box<net_move::MoveSheet>),
     OnPhone(on_phone::OnPhone),
@@ -369,6 +371,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Afar(sheet) => sheet.show(app, ui),
         Overlay::Folders(sheet) => sheet.show(app, ui),
         Overlay::Tune(sheet) => sheet.show(app, ui),
+        Overlay::Usage(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Bounds(sheet) => sheet.show(app, ui),
         Overlay::Timed(sheet) => sheet.show(app, ui),
