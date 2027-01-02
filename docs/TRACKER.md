@@ -300,6 +300,9 @@ Asked on 2026-12-26.
 | 264 | A vault for secrets: encrypted, the same on all machines of the Human, with versions and many types of values. Agents read, add and change only as the settings allow, and ask by default. `£name` in a message refers to a secret | Agreed | Asked for on 2027-01-02. A message of the Human with `£name` lets its receivers read that secret |
 | 265 | Agents read and add to the murmur clipboard, with its history, from any machine | Agreed | Asked for on 2027-01-02. Until now it was for the Human alone |
 | 266 | Work from goals: one goal is one card, not many small tasks. A clear form for each kind of entry in Plane, in simple words. What one goal gives to the next one is handed over and tried. The state in Plane is always true, also if an agent forgets it. One page for each project that says what it can do now | Agreed | Asked for on 2027-01-02. Goes on from 189, 190 and 207 |
+| 267 | The log says what each copy and paste found, so that an agent can find out why a file did not arrive | In work | Asked for on 2027-01-02, after a copied file arrived as a short text. For 0.9. What was copied is never in the log |
+| 268 | Clear words for a chat that leaves the list, and for a lead that is removed. The chat of a removed agent does not stay open | In work | Reported on 2027-01-02. "Hide chat" in place of "Remove chat". For 0.9 |
+| 269 | Order of the menu: Inbox, Chats, Tasks; Machines, Rooms, Agents; Clipboard, Settings | In work | Asked for on 2027-01-02. The Log of 0.9 is between Clipboard and Settings. "Go to" and "Shortcuts" stay where they are. Ctrl+1 to Ctrl+9 follow |
 
 ## Waiting for a look on real machines
 
