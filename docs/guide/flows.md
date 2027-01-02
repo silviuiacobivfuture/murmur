@@ -210,7 +210,7 @@ murmur agents folders --on laptop
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
-- Screen: open "Agents" and press "New agent". You can also allow the machine there.
+- Screen: open "Agents" and press "New agent". Choose the folder, then press "Allow and start".
 
 The agent joins the room by itself. On the machine of another person, the third command only
 asks that person.
@@ -227,7 +227,8 @@ murmur agents window api@laptop
 
 - Screen: open the agent, then press the three dots at its name.
 
-The last command shows an agent that runs in the background in a window on its machine.
+"Start in the background" starts it again without a window. The last command shows an agent that runs
+in the background in a window on its machine.
 
 ### Stop an agent, or take it out
 
@@ -425,6 +426,29 @@ I want to answer an earlier message, so that the agent knows what I mean.
 murmur send web@laptop "Yes, both sizes" --reply-to 3f9c2a-7
 ```
 
+### Change or stop a message
+
+I wrote something wrong, and the agent does not have it yet, so I want to change it.
+
+- Screen: press "Edit" or "Take back" below the message. If it did not arrive, press "Send again".
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
+### Find a message, a file or a task
+
+I know some words, but not the room, so I want to look in all of them.
+
+- Screen: press Alt+F, type the words, and choose "All rooms". Press a room to see what is in it.
+
+```
+murmur history --find "price list"
+murmur history --find "price list" --room shop
+```
+
 ### See what happened to a message
 
 I want to know if a message arrived, so that I do not wait for nothing.
@@ -547,11 +571,11 @@ I want to see the effect of a change first, so that no agent gets more freedom b
 ```
 murmur requests
 murmur requests accept 3f9c2a-7
-murmur requests deny 3f9c2a-7
+murmur requests deny 3f9c2a-7 "Ask me again on Monday"
 murmur requests withdraw 3f9c2a-7
 ```
 
-`withdraw` puts away an answer to a text that you proposed.
+The agent that asked gets your reason. `withdraw` puts away an answer to a text that you proposed.
 
 ### Allow a tool for a lead without a terminal
 
@@ -774,10 +798,11 @@ A room works on all projects that its agents have.
 
 I want to describe a goal, so that the lead gives it to a worker.
 
-- Screen: open Tasks and write a new one.
+- Screen: open Tasks and write a new one. "Who does it?" gives it to an agent at once.
 
 ```
 murmur tasks new
+murmur tasks new "Customers can pay by card" --to api@desk
 murmur tasks
 murmur tasks edit SHOP-12 "Customers can pay by card"
 murmur tasks refresh
@@ -988,7 +1013,15 @@ murmur paste
 ```
 
 This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
-the keys, and `murmur hotkeys remove` removes them.
+the keys, and `murmur hotkeys remove` removes them. To choose other keys, press "Change" beside
+"Hotkeys" on the page of the machine.
+
+### Share a text from a phone
+
+I want to put a link or a code from my phone on my computer, so that I do not type it.
+
+- Screen: open Clipboard and press "Share a text". Paste or write the text, then press "Share".
+  murmur says which keys paste it on the computer.
 
 ### Collect files, and continue a paste
 
@@ -1574,6 +1607,8 @@ murmur fix
 murmur doctor
 murmur explain tailnet.shields_up
 ```
+
+- Screen: press "More about this" below an error.
 
 `fix` asks before each change. `doctor` only looks. `explain` says more about an error code.
 

@@ -107,7 +107,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         // The page is no place where the Human logs in or out: they signed in once.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         // What agents and the desktop part say of themselves. For the others see `log`.
-        | Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })
+        | Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. } | LogAsk::Clipboard(_))
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. })
         // Only the router itself hands on. What the Human writes to it comes by `/api/say`,
         // where files are uploads and no paths of this machine.

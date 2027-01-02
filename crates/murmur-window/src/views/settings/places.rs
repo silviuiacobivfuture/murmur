@@ -47,7 +47,7 @@ const PARTS: [(&str, usize); 20] = [
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 45] = [
+const PLACES: [(&str, &str, &str); 47] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),
@@ -57,6 +57,16 @@ const PLACES: [(&str, &str, &str); 45] = [
     ("window", "Keys of one letter", "keyboard shortcuts speak"),
     ("version", "Version", "update number"),
     ("version", "Start murmur at login", "autostart boot begin"),
+    (
+        "version",
+        "Program for new agents",
+        "terminal kitty window start",
+    ),
+    (
+        "version",
+        "History and files",
+        "storage keep delete old messages days limit disk space",
+    ),
     (
         "popups",
         "Pop-ups",

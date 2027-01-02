@@ -50,6 +50,9 @@ impl Problem {
                 }
                 false => facts(ui, &failure),
             }
+            if !is_offline {
+                super::explained(ui, &failure.code);
+            }
             if is_offline {
                 kit::note(
                     ui,

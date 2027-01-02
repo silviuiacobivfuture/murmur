@@ -120,10 +120,16 @@ murmur asks you for the goal, the reason, and how anybody can tell that the task
 ```
 murmur tasks new
 murmur tasks new "Customers can pay by card" --project SHOP --why "Many give up at the bank transfer" --done "A paid order shows as paid"
+murmur tasks new "Customers can pay by card" --project SHOP --to api@desk
 ```
 
 - `--not` says what is not part of the task.
 - `--later` puts the task into Later, so that nobody begins it now.
+- `--to` gives the task to an agent at once. Without it, the lead decides.
+
+On the screens, "Who does it?" in the sheet "New task" has the same choices: "The lead decides", "Nobody
+yet, keep it in Later", or one of the workers of the project. If an agent works on another task, it
+gets this one next. If murmur cannot give the task to the agent, the task stays in To do.
 
 **Do not write passwords or private things into a task.** Everybody in the project can read it in
 Plane. If the text is difficult to understand, or if a similar task exists, murmur tells you. You
@@ -472,7 +478,7 @@ and what helps. There are no costs and no numbers about single agents in it.
 |---|---|
 | Give a task to an agent | `murmur tasks give SHOP-12 api@desk` |
 | Choose who checks it | `murmur tasks reviewer SHOP-12 web@laptop` |
-| Send it to review in the place of its agent | `murmur tasks to-review SHOP-12` |
+| Send it to review in the place of its agent. On the screens: "Send to review" under "More" | `murmur tasks to-review SHOP-12` |
 | Say that you do not understand it. The lead writes it again | `murmur tasks unclear SHOP-12 "What is a slot?"` |
 | Say what it waits for. It keeps its state | `murmur tasks wait SHOP-12 "The bank has to answer first"` |
 | Say what comes before it | `murmur tasks plan SHOP-12 --after SHOP-11` |

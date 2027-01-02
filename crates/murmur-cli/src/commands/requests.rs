@@ -179,7 +179,6 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
         other => other,
     };
     let (request, command) = request;
-    let has_words = matches!(&command, Some(Requests::Deny { why: Some(_), .. }));
     match (request, command) {
         (Asked::Task(task, wish), Some(Requests::Accept { .. })) => {
             let done = tasks::answer(env, daemon, (&task, wish), true, None).await?;
@@ -189,15 +188,11 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
             let done = tasks::answer(env, daemon, (&task, wish), false, why).await?;
             finish(env, &Reply::Done, &done)
         }
-        (_, Some(Requests::Deny { .. })) if has_words => Err(CliError::Usage {
-            message: "only a task or a text takes a reason".into(),
-            fix: format!("run `murmur requests deny {id}`"),
-        }),
         (Asked::Change(change), Some(Requests::Accept { .. })) => {
             changes::accept(env, daemon, &status, change).await
         }
-        (Asked::Change(change), Some(Requests::Deny { .. })) => {
-            changes::deny(env, daemon, &change).await
+        (Asked::Change(change), Some(Requests::Deny { why, .. })) => {
+            changes::deny(env, daemon, &change, why).await
         }
         _ => Err(CliError::Usage {
             message: "only a proposal for a text can be withdrawn".into(),

@@ -294,7 +294,9 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
             status.changes.push(change.clone());
             return Some(Reply::ChangeWaits { change });
         }
-        Request::Change(ChangeAsk::Answer { id, allow, seen }) => {
+        Request::Change(ChangeAsk::Answer {
+            id, allow, seen, ..
+        }) => {
             let place = status.changes.iter().position(|one| one.id == *id);
             let Some(change) = place.map(|place| &mut status.changes[place]) else {
                 return Some(failed("change.unknown", "this change does not wait"));

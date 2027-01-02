@@ -55,6 +55,37 @@ pub fn failure_lines(ui: &mut Ui, failure: &Failure) {
     ui.add(Label::new(line.color(color)).wrap());
     kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
     kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
+    explained(ui, &failure.code);
+}
+
+/// The longer entry about an error, which `murmur explain` shows in a terminal. Without an
+/// entry there is no button.
+pub fn explained(ui: &mut Ui, code: &str) {
+    let Some(entry) = murmur_proto::explained(code) else {
+        return;
+    };
+    let id = egui::Id::unique(("explained", code));
+    let mut is_open = ui.data(|data| data.get_temp(id)).unwrap_or(false);
+    let word = if is_open {
+        "Less about this"
+    } else {
+        "More about this"
+    };
+    let pressed = kit::small_controls(ui, |ui| {
+        ui.add(kit::Button::new(word).icon(icons::CARET_RIGHT).small())
+            .clicked()
+    });
+    if pressed {
+        is_open = !is_open;
+        ui.data_mut(|data| data.insert_temp(id, is_open));
+    }
+    if !is_open {
+        return;
+    }
+    kit::note(ui, entry.meaning);
+    for (index, step) in entry.steps.iter().enumerate() {
+        kit::note(ui, format!("{}. {step}", index + 1));
+    }
 }
 
 /// The end of a dialog: whether the button was pressed, or Cancel.

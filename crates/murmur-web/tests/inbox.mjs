@@ -89,6 +89,16 @@ assert.deepEqual(cards(), [QUESTION, CLAUDE, COMMAND, MESSAGE]);
 has('Inbox', '4 waiting', 'All 4', 'Claude asks 2', 'Permissions 1', 'Between agents 1', 'Rooms: all 4', 'Machines: all 4', 'stands still for 3 min', 'About 7 min are left');
 assert.equal(view().all((node) => (node.attributes.class || '').includes('of-claude')).length, 1);
 
+// Too many messages to allow: one press asks for the change of the room, and only there.
+run('proposed = []; var proposeBefore = propose; propose = (change) => { proposed.push(change); }');
+press('Let your agents talk to each other');
+assert.deepEqual(plain(run('proposed')), [{ change: 'approval', of: 'room', policy: 'auto' }]);
+run('propose = proposeBefore');
+show([item('approval', message, OFFICE)]);
+hasNot('Let your agents talk to each other');
+has("set the receiving agent's policy to Auto");
+show();
+
 // The choices work together, and each says how much it has.
 press('Claude asks 2');
 assert.deepEqual(cards(), [QUESTION, CLAUDE]);

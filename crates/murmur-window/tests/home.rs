@@ -220,7 +220,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     stage.click("Back");
     shows(&stage, &["Between agents", "Continue with Code reviewer"]);
     // From the row of an agent, which opens its settings, and from its conversation.
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.click_on("API refactor, api-refactor@desk");
     // Its settings come first there, and its work is beside them.
     shows(&stage, &["With others", "Its settings"]);
@@ -272,7 +272,7 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
         assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
     }
     hides(&stage, &["home. Answer"]);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     // The tab below has the number.
     hides(&stage, &["in the Inbox"]);
     stage.click_on("home. Answer");

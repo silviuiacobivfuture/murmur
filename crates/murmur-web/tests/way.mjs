@@ -188,6 +188,21 @@ await settled();
 assert.ok(search().text.includes('The search did not work'));
 assert.ok(search().text.includes('Messages and texts'), 'what was found stays');
 
+// The other rooms are asked once for the same words, and one that is locked says so.
+run(`var before = state.status.rooms; state.status.rooms = [{ id: here.id, name: 'home' }, { id: 'b'.repeat(32), name: 'garden' }]`);
+sent();
+press(search(), 'All rooms');
+answers['asks/find'] = () => [409, { code: 'control.locked', message: 'this needs the PIN', why: 'w', fix: 'f' }];
+search();
+await settled();
+assert.match(search().text, /In your other rooms.*garden.*It is locked\. Open it to enter its PIN/);
+search();
+assert.equal(sent().filter(([path]) => path === 'asks/find').length, 1);
+press(search(), 'This room');
+assert.ok(!search().text.includes('In your other rooms'));
+run('state.status.rooms = before');
+answers['asks/find'] = () => [200, { reply: 'past', next: null, lines: [{ id: { author: [1], sequence: 9 }, at: { millis: at }, kind: 'decision', by: { by: 'you' }, machine: 'desk', what: 'allowed a task', note: 'It is `fine`', task: 'SHOP-43', unproven: true }] }];
+
 // What was decided, with who might have been a program.
 run("openSeekView(null, 'past')");
 search();

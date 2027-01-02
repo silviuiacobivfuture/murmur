@@ -25,7 +25,7 @@ fn failed(error: impl std::fmt::Display) -> DesktopError {
 }
 
 /// What is on offer. `None` if the clipboard cannot be used in this way.
-fn offered() -> Option<Result<Vec<String>, DesktopError>> {
+pub(super) fn offered() -> Option<Result<Vec<String>, DesktopError>> {
     std::env::var_os("WAYLAND_DISPLAY").filter(|name| !name.is_empty())?;
     match paste::get_mime_types(ClipboardType::Regular, Seat::Unspecified) {
         Ok(formats) => Some(Ok(formats.into_iter().collect())),

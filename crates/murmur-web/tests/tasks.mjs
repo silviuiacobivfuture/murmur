@@ -49,7 +49,7 @@ const context = vm.createContext({
 context.window = context;
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 const text = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
-vm.runInContext(text([...listed('src/assets.rs').slice(0, -1), ...listed('src/inbox.rs')]), context);
+vm.runInContext(text([...listed('src/assets.rs').slice(0, -1), ...listed('src/inbox.rs'), 'page/settings/parts.js']), context);
 const run = (code) => vm.runInContext(code, context);
 const drawn = (code) => run(`h('div', null, ${code})`);
 context.draw = () => {};
@@ -219,6 +219,29 @@ press(sheet(), 'Do it anyway');
 await settled();
 assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.project, body.sure]), [['Customers can pay by card', 'p1', false], ['Customers can pay by card', 'p1', true]]);
 assert.equal(run('state.overlay'), null);
+
+// Who does it: an agent gets it right after, and one message says both. What is refused
+// of the second half does not sound as if there was no task.
+const fill = () => { for (const [id, text] of [['task-title', 'People can read their bills'], ['task-why', 'Many ask'], ['task-done', 'A bill opens']]) write(sheet(), id, text); };
+for (const [fails, said] of [[false, /Created S-1 and gave it to api@desk/], [true, /S-1 is there, but nobody has it yet/]]) {
+  answers['asks/task'] = ({ act }) => (fails && act.act === 'give' ? [409, { code: 'task.not_allowed', message: 'not now', why: 'w', fix: 'f' }] : [200, { reply: 'task', ...full('S-1') }]);
+  run("openOverlay(extra.made.sheet('new', null)); state.overlay.next = 'api@desk'");
+  fill();
+  press(sheet(), 'Create the task');
+  await settled();
+  const [[, { act: made }], [, { act: given }]] = sent();
+  assert.deepEqual([made.act, made.later, given.act, given.task, given.to], ['new', false, 'give', 'S-1', { agent: 'api', machine: 'desk' }]);
+  assert.match(run('JSON.stringify([notices.done, notices.problems])'), said);
+}
+// In Later nobody begins it, and a goal has no agent of its own.
+run("openOverlay(extra.made.sheet('new', null)); state.overlay.next = 'later'");
+fill();
+press(sheet(), 'Create the task');
+await settled();
+assert.deepEqual(sent().map(([, { act }]) => [act.act, act.later]), [['new', true]]);
+run("openOverlay(extra.made.sheet('new', null)); state.overlay.plan.goal = true");
+assert.ok(!sheet().text.includes('Who does it?'));
+run('closeOverlay()');
 
 // Cards in the Inbox, two tasks of one room apart.
 const HERE = 'a'.repeat(32);
@@ -483,6 +506,10 @@ for (const [how, foreign, has] of [
     if (field || act === 'review') {
       run(`openOverlay(extra.made.sheet('${act}', one))`);
       if (field) write(sheet(), `task-${field}`, 'Ann wants it so.');
+      if (act === 'finish') {
+        assert.ok(!find(sheet(), 'Send to review').onclick, 'it also needs how it was checked');
+        write(sheet(), 'task-checked', 'I tried it with a test card.');
+      }
       if (['give', 'review'].includes(act)) sheet().all.find((node) => node.nodeName === 'button' && /@beta/.test(nameOf(node))).onclick();
       sheet();
       run('state.overlay.submit(true)');

@@ -203,6 +203,14 @@ assert.deepEqual(change2().change, { set: 'style', style: 'murmur' });
 run("openSettings('hotkeys')");
 await drawn();
 assert.ok(tree.text.includes('Both sets of keys work. The second set is for a Moonlight stream.'));
+byId('set-keys-change').onclick();
+await drawn();
+const hotkeySheet = () => run("h('div', null, state.overlay.view(state.overlay))");
+assert.match(hotkeySheet().text, /Hotkeys on desk[^]*An empty field keeps its key/);
+run("state.overlay.values = ['F7', '', 'F8', '']; state.overlay.view(state.overlay); state.overlay.submit()");
+await settled();
+assert.deepEqual(change2(), { request: 'local', ask: 'install_keys', copy: 'F7', add: null, paste: 'F8', window: null });
+run('state.overlay = null');
 
 // Each type has what it can do, in the order of murmur-proto.
 run("openSettings('news')");

@@ -86,7 +86,7 @@ const SCREEN_PARTS = {
   boxes: ({ screen }, set) => [problemOf(screen), styleLine(screen, set, chooseWith)],
   place: ({ screen }, set) => placesLines(screen, set),
   progress: (local, set) => [local.screen && progressLine(local.screen, set, chooseWith), badgeLine(local, set, chooseWith)],
-  hotkeys: (local, set) => hotkeyLines(local, set, pressWith),
+  hotkeys: (local, set, edit) => hotkeyLines(local, set, pressWith, edit),
 };
 
 // One part of the settings of the machine that serves this page.
@@ -105,5 +105,5 @@ function ownPart(which) {
   const { local } = settings;
   if (!local || (!local.screen && ['boxes', 'place'].includes(which))) return note('The murmur that runs there does not know this yet. Update it.');
   const set = (change, done) => setThere(machine, change, done);
-  return block({ key: which }, SCREEN_PARTS[which](local, set), known.said && (which === 'place' || which === 'hotkeys') && h('p', { key: 'said', class: 'text soft', role: 'status' }, known.said));
+  return block({ key: which }, SCREEN_PARTS[which](local, set, (what, more) => openOverlay(afarEdit(machine, what, more))), known.said && (which === 'place' || which === 'hotkeys') && h('p', { key: 'said', class: 'text soft', role: 'status' }, known.said));
 }

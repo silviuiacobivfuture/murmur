@@ -103,6 +103,7 @@ fn every_page_file_is_served() {
         backup::SCRIPT,
         settings::SCRIPT,
         log::SCRIPT,
+        ways::SCRIPT,
         crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {

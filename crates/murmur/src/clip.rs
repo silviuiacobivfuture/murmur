@@ -10,7 +10,7 @@ use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
 use murmur_desktop::clipboard::{self, Clip, Content};
-use murmur_proto::{Failure, Pasted, Reply, Request, Status};
+use murmur_proto::{ClipboardUse, Failure, LogAsk, Pasted, Reply, Request, Status};
 use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure, start_again};
@@ -18,9 +18,48 @@ use crate::{Outcome, companion, failure, start_again};
 const READY: &str = "ready";
 
 pub async fn copy(matches: ArgMatches) -> Outcome {
+    let act = if matches.get_flag("add") {
+        "add"
+    } else {
+        "copy"
+    };
+    let mut found = String::new();
+    let outcome = copy_now(&matches, &mut found).await;
+    // Another question after a program that did not answer would only take longer.
+    let is_silent = matches!(&outcome, Err(why) if why.code == "clipboard.timeout");
+    let (through, offered) = match is_silent {
+        true => ("", Vec::new()),
+        false => block_in_place(|| clipboard::offered(None)),
+    };
+    note(ClipboardUse {
+        act: act.into(),
+        found,
+        through: through.into(),
+        offered,
+        failure: outcome.as_ref().err().cloned(),
+    })
+    .await;
+    outcome
+}
+
+/// For the log, which also agents read if the Human asks them why a copy did not work. What
+/// was copied is never in it.
+async fn note(used: ClipboardUse) {
+    if let Ok(mut client) = connect().await {
+        let _ = ask(&mut client, &Request::Log(LogAsk::Clipboard(used))).await;
+    }
+}
+
+/// `found` is what was on the clipboard, also if it could not be shared.
+async fn copy_now(matches: &ArgMatches, found: &mut String) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
     let clip = block_in_place(|| clipboard::read(None)).map_err(|error| failure(&error))?;
+    *found = match &clip.content {
+        Content::Text(text) => characters(text),
+        Content::Files(files) => counted(files),
+        Content::Image(_) => "1 picture".into(),
+    };
     if clip.sensitive && !matches.get_flag("secret") {
         return Err(Failure {
             code: "clipboard.secret".into(),
@@ -86,6 +125,22 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
 }
 
 pub async fn paste(matches: ArgMatches) -> Outcome {
+    let mut found = String::new();
+    let outcome = paste_now(&matches, &mut found).await;
+    if !matches.get_flag("forget") {
+        note(ClipboardUse {
+            act: "paste".into(),
+            found,
+            through: String::new(),
+            offered: Vec::new(),
+            failure: outcome.as_ref().err().cloned(),
+        })
+        .await;
+    }
+    outcome
+}
+
+async fn paste_now(matches: &ArgMatches, found: &mut String) -> Outcome {
     let mut client = connect().await?;
     if matches.get_flag("forget") {
         ask(&mut client, &Request::ForgetPaste).await?;
@@ -96,14 +151,14 @@ pub async fn paste(matches: ArgMatches) -> Outcome {
     let Reply::Pasted(content) = ask(&mut client, &Request::Paste { resume }).await? else {
         return Err(unexpected());
     };
+    *found = match &content {
+        Pasted::Text(text) => characters(text),
+        Pasted::Files(files) => counted(files),
+    };
     keep(&content)?;
     println!("What you copied last is on this machine's clipboard. Paste it as usual.");
     if matches.get_flag("notify") {
-        let what = match &content {
-            Pasted::Text(text) => characters(text),
-            Pasted::Files(files) => counted(files),
-        };
-        let title = format!("Ready to paste: {what}");
+        let title = format!("Ready to paste: {found}");
         companion::tell_if_wanted(&title, |_| "Paste it here as usual.".into()).await;
     }
     Ok(exit::OK)

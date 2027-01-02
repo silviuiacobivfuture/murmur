@@ -25,7 +25,7 @@ function talkEntries(who) {
     },
     ...startEntries(found),
     who !== EVERYBODY && sorted.byName.has(who) && {
-      name: 'Remove chat', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
+      name: 'Hide chat', about: 'Only from this list. Nothing is deleted, and a new message shows it again.', icon: 'X', blocked: blocked(), run: () => removeTalk(who),
     },
     found && {
       name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
@@ -39,8 +39,8 @@ function startEntries(found) {
   if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine)?.starts) return [];
   const { machine, agent } = found;
   const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
-  const entry = (name, about, icon, does) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`)) });
-  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain')];
+  const entry = (name, about, icon, does, ...more) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`, ...more)) });
+  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain'), entry('Start in the background', 'Without a window. You can open it later.', 'ROBOT', 'startAgain', true)];
   if (!known) return [];
   return [!known.window && entry('Show its window', `It opens on ${machine.name}.`, 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
 }
@@ -50,7 +50,7 @@ async function removeTalk(who) {
   if (!await send(false)) return;
   if (state.view === 'Work') goBack();
   if (talk.selected === who) talk.selected = null;
-  offerUndo(`Removed the chat with ${nameIn(who)}. Its messages stay until their time is over`, () => send(true), 'conversation-filter');
+  offerUndo(`The chat with ${nameIn(who)} is hidden. Nothing was deleted, and a new message shows it again`, () => send(true), 'conversation-filter');
 }
 
 function renameAgent(machine, agent) {

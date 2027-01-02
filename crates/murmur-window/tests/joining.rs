@@ -56,7 +56,7 @@ fn explains(stage: &Stage) {
 fn without_agents_both_lists_say_how_one_joins() {
     for size in [LARGE, PHONE] {
         let mut stage = Stage::new(Some(nobody()), size);
-        stage.ctrl(Key::Num4);
+        stage.ctrl(Key::Num6);
         assert!(stage.shows("No agent has joined yet. Open a terminal on that machine"));
         stage.ctrl(Key::Num2);
         assert!(stage.shows("No agent has joined yet"));

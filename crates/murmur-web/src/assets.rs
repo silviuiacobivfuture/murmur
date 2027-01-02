@@ -16,7 +16,7 @@ use crate::{
     short::{short_style, without_comments},
     sounds,
     squeeze::Lasting,
-    viewer,
+    viewer, ways,
 };
 
 /// One script, so that the page needs few round trips. Its files have the same
@@ -56,7 +56,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit/sections.js"),
     include_str!("../page/kit/edits.js"),
     include_str!("../page/kit/ask.js"),
-    include_str!("../page/kit/versions.js"),
     include_str!("../page/kit/steps.js"),
     include_str!("../page/kit/undo.js"),
     include_str!("../page/actions.js"),
@@ -95,7 +94,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/overlays/confirm.js"),
     include_str!("../page/overlays/finder.js"),
     include_str!("../page/overlays/help.js"),
-    include_str!("../page/overlays/name.js"),
     include_str!("../page/overlays/pin.js"),
     include_str!("../page/overlays/rename.js"),
     include_str!("../page/start.js"),
@@ -166,6 +164,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &log::SERVED_STYLE,
         &persons::SERVED,
         &persons::SERVED_STYLE,
+        &ways::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -202,7 +201,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 43] = [
+static LASTING: [(&str, Part); 44] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -225,6 +224,7 @@ static LASTING: [(&str, Part); 43] = [
     ("/log.css", text!(log::SERVED_STYLE)),
     ("/persons.js", text!(persons::SERVED)),
     ("/persons.css", text!(persons::SERVED_STYLE)),
+    ("/ways.js", text!(ways::SERVED)),
     ("/agents.js", text!(agents::SERVED)),
     ("/drive.js", text!(drive::SERVED)),
     ("/drive.css", text!(drive::SERVED_STYLE)),
@@ -309,6 +309,7 @@ fn whole(path: &str) -> Option<Response> {
         "/log.css" => style(&log::SERVED_STYLE),
         "/persons.js" => script(&persons::SERVED),
         "/persons.css" => style(&persons::SERVED_STYLE),
+        "/ways.js" => script(&ways::SERVED),
         "/agents.js" => script(&agents::SERVED),
         "/drive.js" => script(&drive::SERVED),
         "/drive.css" => style(&drive::SERVED_STYLE),

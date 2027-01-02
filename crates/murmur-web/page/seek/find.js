@@ -72,8 +72,10 @@ function findPart() {
   const isNothing = !isShort && !busy && !failure && asked === words && !names.length && !tasks.length && !items.length;
   return [
     h('div', { key: 'field', class: 'line' }, field('seek', 'Words in messages, tasks and files', text, typed, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'search', type: 'search', onkeydown: (event) => { if (event.key === 'Enter' && !isShort) askWords(); } })),
-    isLocked() ? lockedPart() : h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in the room ${state.status.room}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of the room was looked at'),
+    scopePart(),
+    isLocked() ? lockedPart() : h('p', { key: 'said', class: 'small soft', role: 'status' }, isShort ? `Type at least two letters. This looks in ${others.isOn && otherRooms().length ? 'all of your rooms' : `the room ${state.status.room}`}.` : busy ? 'Looking' : isNothing ? '' : next ? 'There may be more further back' : 'All of this room was looked at'),
     !isLocked() && failure && h('div', { key: 'failure', class: 'notice bad' }, h('h2', { class: 'strong' }, 'The search did not work'), failureLines(failure), line(button('Try again', () => askWords()))),
+    !isLocked() && othersPart(words),
     isNothing && !isLocked() ? empty('MAGNIFYING_GLASS', 'Nothing was found', next ? 'It may be further back.' : 'Try other words. All of your words have to be in it.', next && button('Look further back', () => askWords(next), { look: 'primary' }))
       : column('seek', WIDEST,
         names.length > 0 && section('names', 'Agents, rooms and pages', null, block({ class: 'rows' }, names.map((target) => foundLine(target)))),

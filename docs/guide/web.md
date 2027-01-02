@@ -23,7 +23,9 @@ The window and the page show the same in "Machines", with the addresses.
 ## Sign in on a phone or in a browser
 
 1. Connect the device to your tailnet. See `murmur docs screens`.
-2. Open one of the addresses. `murmur web phone` shows the address as a picture for the camera.
+2. Open one of the addresses. `murmur web phone` shows the address as a picture for the camera. On the
+   screens, "Open the page on a phone" shows the same picture. If the page is off, "Turn on and show"
+   starts it first.
 3. Type the password of murmur. Give the device a name that you know.
 
 The device then stays signed in on all of your machines. You do not need a code, and you install

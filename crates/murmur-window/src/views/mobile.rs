@@ -48,10 +48,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if on && !super::phone_reach::show(ui, status) && status.web.is_some() {
         kit::note(ui, visit(status));
     }
-    let off = (!on).then_some("Turn on the web page first");
     let open = Button::new("Open the page on a phone")
         .icon(icons::QR_CODE)
-        .blocked(blocked.or(off));
+        .blocked(blocked);
     if ui.add(open).clicked() {
         app.overlay = Some(Overlay::OnPhone(OnPhone::new(status.phones.clone())));
     }

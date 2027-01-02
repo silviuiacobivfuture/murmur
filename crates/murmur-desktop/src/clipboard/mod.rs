@@ -65,6 +65,18 @@ pub struct Clip {
     pub sensitive: bool,
 }
 
+/// How the clipboard is read here, and the names of the formats that the other program
+/// offers. For the log: it says why a copied file was not seen as one. Empty if unknown.
+pub fn offered(display: Option<&str>) -> (&'static str, Vec<String>) {
+    #[cfg(target_os = "linux")]
+    return linux::offered(display);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = display;
+        ("", Vec::new())
+    }
+}
+
 /// Reads the clipboard: files if there are any, else text, else an image.
 /// `display` selects an X display and is ignored elsewhere; `None` uses the
 /// desktop's own one.

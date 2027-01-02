@@ -4,7 +4,7 @@ use std::{net::IpAddr, time::Duration};
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, PlaneLack, Update,
+    ClipboardUse, Failure, LogLevel, LogPart, LogRecord, LoginAsk, LoginReply, PlaneLack, Update,
 };
 
 use super::{fault, record, span};
@@ -129,6 +129,51 @@ pub(crate) fn not_shown(house: &House, what: &str, why: &Failure) {
         part: LogPart::Notices,
         ..fault
     });
+}
+
+/// A copy or a paste: how much it was, and what the other program offered. Any program could
+/// say this, so each part is short and one line.
+pub(crate) fn clipboard(house: &House, used: &ClipboardUse) {
+    let short = |words: &str, most: usize| -> String {
+        let words = words.chars().filter(|c| !c.is_control());
+        words.take(most).collect()
+    };
+    let did = match used.act.as_str() {
+        "copy" => "Shared from the clipboard",
+        "add" => "Added from the clipboard",
+        _ => "Put on the clipboard",
+    };
+    let names = used.offered.iter().take(20).map(|name| short(name, 60));
+    let names: Vec<_> = names.collect();
+    let mut text = match used.found.as_str() {
+        "" => format!("{did}: nothing"),
+        found => format!("{did}: {}", short(found, 80)),
+    };
+    if !used.through.is_empty() {
+        text += &format!(". Read through {}", short(&used.through, 20));
+    }
+    if !names.is_empty() {
+        text += &format!(". The program offered {}", names.join(", "));
+    }
+    let record = match &used.failure {
+        Some(why) => LogRecord {
+            level: LogLevel::Warning,
+            part: LogPart::Clipboard,
+            text,
+            ..fault(why)
+        },
+        // Files were on offer, and only text came. The Human most likely wanted the files.
+        None if used.offered.iter().any(|name| name.contains("files"))
+            && used.found.starts_with("text") =>
+        {
+            LogRecord {
+                why: "the program offered files, but gave none".into(),
+                ..record(LogLevel::Warning, LogPart::Clipboard, text)
+            }
+        }
+        None => record(LogLevel::Info, LogPart::Clipboard, text),
+    };
+    house.first().hub.fleet.journal.write(record);
 }
 
 /// Which machine has the web page, as far as it is about this one, and why.

@@ -87,14 +87,14 @@ function waitingFor({ waits = [] }) {
   return named.length > 0 && `Messages wait for it from ${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : named[0]}.`;
 }
 
-function noAnswerLine(about, one) {
+function noAnswerLine(about, one, ways_) {
   if (one.over) return about('CHECK_CIRCLE', 'good', `Answers again, ${when(one.over)}`, faint(`Before: ${oneLine(one.what, 120)}`));
   const isGone = typeof one.cause === 'object' && 'machine' in one.cause;
   const isStop = one.what.startsWith('Stopped') || one.cause === 'ended';
   const [glyph, tone] = isStop ? ['WARNING_CIRCLE', 'bad'] : [isGone ? 'WIFI_SLASH' : 'WARNING', 'warn'];
   const more = [one.since > 0 && when(one.since), one.times > 1 && `${one.times} times`].filter(Boolean).join(', ');
-  return about(glyph, tone, `${oneLine(one.what, 120)}${more && `, ${more}`}`, note([one.means, waitingFor(one), one.next].filter(Boolean).map((text) => oneLine(text, 400)).join(' ')),
-    line(button('See the log', () => openLog(isGone ? 'machines' : 'events'), { small: true })));
+  return about(glyph, tone, `${oneLine(one.what, 120)}${more && `, ${more}`}`, [note([one.means, waitingFor(one), one.next].filter(Boolean).map((text) => oneLine(text, 400)).join(' ')),
+    line(button('See the log', () => openLog(isGone ? 'machines' : 'events'), { small: true })), ways_]);
 }
 
 // Who works now, and with what. An agent that does not answer says why, and what to do.
@@ -109,11 +109,11 @@ function nowLine(who) {
   const { agent, machine } = found;
   const silent = noAnswerOf(who);
   const isWorking = machine.online && agent.status === 'working';
-  if (silent && !(isWorking && (silent.over || silent.cause === 'works'))) return noAnswerLine(about, silent);
+  if (silent && !(isWorking && (silent.over || silent.cause === 'works'))) return noAnswerLine(about, silent, latePart(ways, 'goOnPart', who));
   if (!machine.online) return null;
   if (isWorking) return about('LIGHTNING', 'good', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint([lasting('Since', agent.since).replace('Since for', 'For'), silent && !silent.over && waitingFor(silent)].filter(Boolean).join('. ')));
   const stopped = stoppedOf(machine, agent);
-  return stopped && about(stopped.icon, stopped.tone, `${stopped.word}, ${when(stopped.at)}`, note(stopped.about));
+  return stopped && about(stopped.icon, stopped.tone, `${stopped.word}, ${when(stopped.at)}`, [note(stopped.about), latePart(ways, 'goOnPart', who)]);
 }
 
 // Down to the newest. If something new is further up than that, first to there.

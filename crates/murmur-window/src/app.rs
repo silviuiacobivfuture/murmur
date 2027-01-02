@@ -42,6 +42,7 @@ use crate::{
     texts::Texts,
     theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
+    ways,
     work::Work,
 };
 
@@ -69,6 +70,7 @@ pub struct App {
     pub(crate) recent: Vec<Spot>,
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
+    pub(crate) asked_on: ways::Asked,
     pub(crate) managing: Managing,
     /// The width that a view has.
     pub(crate) width: f32,
@@ -157,6 +159,7 @@ impl App {
             recent: place.recent(),
             inbox: Inbox::default(),
             home: Home::default(),
+            asked_on: ways::Asked::default(),
             managing: Managing::default(),
             width: 0.0,
             place,

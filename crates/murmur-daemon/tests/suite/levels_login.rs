@@ -52,6 +52,7 @@ async fn shop() -> Machine {
         id: change.id,
         allow: true,
         seen: change.outcome.unwrap().seen,
+        note: String::new(),
     };
     machine.ask(Request::Change(yes)).await.unwrap();
     machine

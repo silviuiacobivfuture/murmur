@@ -2,7 +2,8 @@
 //! where the window is small.
 
 use eframe::egui::{Role, Sense, Ui, WidgetInfo};
-use murmur_proto::{InboxItem, Leading, Waiting};
+use murmur_core::Policy;
+use murmur_proto::{ApprovalOf, Change, InboxItem, Leading, RoomSettings, Waiting};
 
 use super::{AFTER, FIRST_CARDS, MORE, card, choice, more, sections::Section, whose};
 use crate::{
@@ -59,13 +60,8 @@ pub fn show(app: &mut App, ui: &mut Ui, has_any: bool, left: &[InboxItem]) {
                     false => kit::later(ui, |ui| waits(app, ui, entry, first)),
                 }
             }
-            if section == Section::Between && !cards.is_empty() && !is_small {
-                kit::note(
-                    ui,
-                    "If murmur asks you too often about messages, set the receiving agent's \
-                     policy to Auto on its page. Messages from your other agents then reach it \
-                     at once, and can start work before you have read them.",
-                );
+            if section == Section::Between && !cards.is_empty() {
+                kit::later(ui, |ui| talk_freely(app, ui, &cards));
             }
             if !is_off {
                 match is_top {
@@ -212,5 +208,37 @@ fn waits(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         if !theme::is_small(ui) {
             ui.scroll_to_rect(rect, None);
         }
+    }
+}
+
+/// The way out of too many questions about messages. It opens the sheet that says what
+/// changes, and asks for the PIN as everywhere.
+fn talk_freely(app: &mut App, ui: &mut Ui, cards: &[&InboxItem]) {
+    let is_auto = |now: &RoomSettings| now.approval == Some(Policy::Auto);
+    let is_here = cards.iter().any(|entry| app.is_here(&entry.room))
+        && app.model.guest().is_none()
+        && !app.model.settings().is_some_and(is_auto);
+    if !is_here {
+        if !theme::is_small(ui) {
+            kit::note(
+                ui,
+                "If murmur asks you too often about messages, set the receiving agent's policy \
+                 to Auto on its page. Messages from your other agents then reach it at once, \
+                 and can start work before you have read them.",
+            );
+        }
+        return;
+    }
+    kit::note(
+        ui,
+        "If murmur asks you too often about messages, let your agents talk to each other. Their \
+         messages then arrive at once, and can start work before you have read them.",
+    );
+    let free = Button::new("Let your agents talk to each other").blocked(app.model.blocked());
+    if ui.add(free).clicked() {
+        app.propose(Change::Approval {
+            of: ApprovalOf::Room,
+            policy: Some(Policy::Auto),
+        });
     }
 }

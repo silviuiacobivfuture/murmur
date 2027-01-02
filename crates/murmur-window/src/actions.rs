@@ -16,11 +16,11 @@ use crate::{
     model::Connection,
     overlays::{
         Overlay, accept::Accept, files::FilePicker, finder::Finder, on_phone::OnPhone, pin,
-        room::What, task::TaskSheet,
+        room::What, share_text::ShareText, task::TaskSheet,
     },
     prefs::Look,
     seek::Part,
-    views::{home, serving},
+    views::home,
 };
 
 pub struct Deed {
@@ -76,7 +76,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 28] = [
+pub const ACTIONS: [Deed; 29] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -195,16 +195,20 @@ pub const ACTIONS: [Deed; 28] = [
         ),
         icons::QR_CODE,
         "",
-        |app| {
-            let status = app.model.status.as_ref();
-            may_work(app) && status.is_some_and(|status| serving::address(status).is_some())
-        },
+        may_work,
         |app, _| {
             if let Some(status) = app.model.status.clone() {
                 let sheet = OnPhone::new(status.phones.clone());
                 app.overlay = Some(Overlay::OnPhone(sheet));
             }
         },
+    ),
+    deed(
+        ("Share a text", "clipboard copy paste phone link code"),
+        icons::TEXT_T,
+        "",
+        may_work,
+        |app, _| app.overlay = Some(Overlay::ShareText(ShareText::default())),
     ),
     deed(
         ("Share files", "clipboard upload"),

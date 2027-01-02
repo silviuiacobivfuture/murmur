@@ -77,7 +77,7 @@ function waitingPart(open) {
       h('div', { class: 'line top part group-head' }, icon(glyph, 20, tone), h('div', { class: 'lines grow' },
         h('div', { class: 'line' }, heading(title), count > 0 && h('span', { class: 'count' }, count)), cards.length > 0 && h('p', { class: 'small soft' }, about))),
       cards.length > 0 && h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, cards.map((entry) => waitsView(entry, first && first.what.item, entry === shown[0]))),
-      id === 'between' && cards.length > 0 && !isPhone() && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto on its page. Messages from your other agents then reach it at once, and can start work before you have read them."),
+      id === 'between' && cards.length > 0 && talkFreely(cards),
       beside);
   });
   return [
@@ -91,6 +91,15 @@ function waitingPart(open) {
     }),
     sharedPart('inboxPart'),
   ];
+}
+
+// The way out of too many questions about messages. It opens the sheet that says what
+// changes, and asks for the PIN as everywhere.
+function talkFreely(cards) {
+  const isHere = cards.some(({ room }) => room === here.id) && !guest() && roomNow().approval !== 'auto';
+  if (!isHere) return !isPhone() && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto on its page. Messages from your other agents then reach it at once, and can start work before you have read them.");
+  return h('div', { key: 'freely', class: 'line wraps' }, h('div', { class: 'grow' }, note('If murmur asks you too often about messages, let your agents talk to each other. Their messages then arrive at once, and can start work before you have read them.')),
+    button('Let your agents talk to each other', () => propose({ change: 'approval', of: 'room', policy: 'auto' }), { blocked: blocked() }));
 }
 
 function nothingWaits() {
@@ -113,7 +122,11 @@ function needsLook() {
     block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)), lines.map(lookLine)));
 }
 
-const lookLine = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+function lookLine([glyph, title, about, open, does, beside]) {
+  const line_ = lookRow([glyph, title, about, open, does]);
+  return beside ? h('div', { key: title, class: 'line wraps look-line' }, h('div', { class: 'grow' }, line_), beside) : line_;
+}
+const lookRow = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
   h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about)), does && faint(does));
 const linesPart = (key, lines) => lines.length > 0 && block({ key, class: 'rows' }, lines.map(lookLine));
 
@@ -129,7 +142,7 @@ function passwordProblems() {
 }
 // Agents that do not work any more, and why.
 const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))
-  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who)]);
+  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who), null, latePart(ways, 'goOnPart', who)]);
 
 // Devices that signed in on the page, until the Human says something about them.
 const deviceLines = () => newDevices().map((one) => ['DEVICE_MOBILE', deviceTitle(one), `${when(one.at)}, from ${oneLine(one.from, 60)}. If that was not you, end it.`, () => openDevice(one)]);
@@ -148,7 +161,7 @@ const awayLines = () => machines().filter(({ online }) => !online).map(({ name, 
 function oldLines() {
   const { later, target, machines: all } = versionsNow() || {};
   return later ? all.filter(({ is_newest: isNewest, online }) => !isNewest && online).map(({ machine, version }) =>
-    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openMachine(machine)]) : [];
+    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}${(machines().find(({ name }) => name === machine) || { facts: 1 }).facts ? '' : '. Run `murmur update` there once'}`, () => openMachine(machine)]) : [];
 }
 
 const MAX_HOME_TASKS = 5;

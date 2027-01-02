@@ -13,6 +13,7 @@ use crate::{
     overlays::confirm::Confirm,
     text,
     theme::{self, Tone},
+    views::joining,
 };
 
 /// Only the crown on a small window, where the name needs the room.
@@ -37,6 +38,24 @@ pub fn update_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         .blocked(app.model.blocked().or(old).or(busy));
     if ui.add(update).clicked() {
         ask(app, vec![machine.name.clone()]);
+    }
+}
+
+/// Why the button for its update is off, with the way that works once.
+pub fn too_old_part(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    if !too_old(machine) {
+        return;
+    }
+    let words = format!(
+        "This murmur cannot be updated from here. Run this command on {} once. Later versions \
+         update from here.",
+        machine.name
+    );
+    kit::note(ui, words);
+    let command = "murmur update";
+    if joining::command_line(ui, command) {
+        ui.ctx().copy_text(command.to_owned());
+        app.notices.done("Copied".into(), None);
     }
 }
 
@@ -96,7 +115,7 @@ fn updating(machine: &MachineInfo) -> bool {
 }
 
 /// It is connected, but said nothing about itself.
-fn too_old(machine: &MachineInfo) -> bool {
+pub fn too_old(machine: &MachineInfo) -> bool {
     machine.online && machine.facts.is_none()
 }
 

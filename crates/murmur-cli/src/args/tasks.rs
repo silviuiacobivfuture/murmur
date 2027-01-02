@@ -218,6 +218,9 @@ pub enum Tasks {
         /// It is a goal: a result that takes several tasks
         #[arg(long)]
         goal: bool,
+        /// The agent that gets it at once. Without this the lead decides
+        #[arg(long, value_name = "AGENT@MACHINE", conflicts_with_all = ["later", "goal"])]
+        to: Option<String>,
         #[command(flatten)]
         plan: PlanWords,
     },

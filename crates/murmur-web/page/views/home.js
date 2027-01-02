@@ -30,7 +30,7 @@ function waitingCard({ room, what }, first) {
   if (kind === 'dialog') return dialogCard(item, room);
   if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
-  if (kind === 'versions') return versionsCard(what.versions, room);
+  if (kind === 'versions') return latePart(inboxScript, 'versionsCard', what.versions, room);
   if (kind === 'context') return latePart(contextScript, 'proposalCard', what.proposal, room);
   if (kind === 'wish') return latePart(shareScript, 'wishCard', what.wish, room);
   if (what.knock || what.asked) return latePart(shareScript, 'netCard', what, room);

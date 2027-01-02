@@ -37,6 +37,7 @@ use crate::{
     upload::Uploads,
     view::Views,
     visits::Visits,
+    ways,
 };
 
 pub(crate) const JSON: &str = "application/json";
@@ -152,7 +153,7 @@ impl Context {
         }
         require(&parts.headers, JSON)?;
         let limit = match path {
-            "/api/send" | "/api/dialog" | "/api/asks/route" | "/api/asks/context"
+            "/api/send" | "/api/clip" | "/api/dialog" | "/api/asks/route" | "/api/asks/context"
             // Each byte of the file is a number.
             | "/api/template" => MAX_MESSAGE,
             _ => MAX_BODY,
@@ -222,6 +223,8 @@ impl Context {
             "/api/tell" => messages::write::<messages::Tell>(daemon, body).await,
             "/api/transfer" => messages::write::<messages::Transfer>(daemon, body).await,
             "/api/person" => persons::write(daemon, uploads, body, paired).await,
+            "/api/clip" => api::forward::<ways::Clip>(daemon, body).await,
+            "/api/explain" => ways::explain(body),
             "/api/share" => api::share(daemon, uploads, body, paired).await,
             "/api/discard" => api::discard(uploads, body, paired),
             "/api/unlock" => owners.unlock(daemon, body, paired).await,
@@ -360,7 +363,7 @@ fn is_known(path: &str) -> bool {
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "passes", "create", "join", "find", "leave", "password", "key", "takeback", "again",
-        "tell", "transfer", "template", "person",
+        "tell", "transfer", "template", "person", "clip", "explain",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

@@ -186,3 +186,42 @@ async fn the_log_of_all_own_machines_needs_the_password_each_time() {
             .all(|one| one.level >= LogLevel::Warning || one.about.starts_with("run:"))
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_says_what_was_offered_and_stays_one_line() {
+    let (mut a, _b) = pair().await;
+    let used = |found: &str, offered: &[&str], failure| {
+        Request::Log(LogAsk::Clipboard(ClipboardUse {
+            act: "copy".into(),
+            found: found.into(),
+            through: "Wayland".into(),
+            offered: offered.iter().map(|name| (*name).to_owned()).collect(),
+            failure,
+        }))
+    };
+    let files = ["text/plain", "x-special/gnome-copied-files"];
+    a.ask(used("2 files", &files, None)).await.unwrap();
+    a.ask(used("text, 1 character", &files, None))
+        .await
+        .unwrap();
+    let why = Failure {
+        code: "clipboard.empty".into(),
+        message: "the clipboard is empty".into(),
+        why: "nothing has been copied yet".into(),
+        fix: "copy something, then try again".into(),
+    };
+    a.ask(used("", &["bad\nname"], Some(why))).await.unwrap();
+    a.stop().await;
+
+    let all = records(&a);
+    let all = of(&all, LogPart::Clipboard);
+    let [good, odd, failed] = all[..] else {
+        panic!("{all:#?}");
+    };
+    assert_eq!(good.level, LogLevel::Info);
+    assert!(good.text.starts_with("Shared from the clipboard: 2 files"));
+    assert_eq!(odd.level, LogLevel::Warning, "the files were not seen");
+    assert!(odd.why.contains("offered files"), "{odd:?}");
+    assert_eq!(failed.code, "clipboard.empty");
+    assert!(failed.text.contains("badname"), "{failed:?}");
+}

@@ -13,6 +13,7 @@ use crate::{
     look, text,
     theme::{self, Palette, Tone},
     threads::Entry,
+    ways::{self, Press},
 };
 
 /// The height of each line.
@@ -116,8 +117,7 @@ fn no_answer(ui: &mut Ui, one: &NoAnswer) -> Option<Tab> {
 }
 
 /// Who works now, and with what. An agent that does not answer says why, and what to do.
-/// Returns the part of the log that somebody wants to see about that.
-pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Tab> {
+pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Press> {
     match with {
         Recipient::Group(name) => {
             let is_busy = |who: &&murmur_core::Address| {
@@ -146,7 +146,8 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Tab> {
             let is_working = machine.online && agent.status == AgentStatus::Working;
             let is_only_busy = |one: &&NoAnswer| one.over.is_some() || one.cause == Cause::Works;
             if let Some(one) = silent.filter(|one| !(is_working && is_only_busy(one))) {
-                return no_answer(ui, one);
+                let log = no_answer(ui, one).map(Press::Log);
+                return ways::go_on(app, ui, who).or(log);
             }
             if !machine.online {
                 return None;
@@ -169,6 +170,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Tab> {
                 let words = format!("{}, {when}", stopped.look.word);
                 line(ui, stopped.look.icon, &words, stopped.look.tone);
                 kit::note(ui, stopped.about);
+                return ways::go_on(app, ui, who);
             }
         }
     }

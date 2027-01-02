@@ -96,7 +96,7 @@ impl Gallery {
                     },
                     Entry {
                         glyph: icons::TRASH,
-                        name: "Remove chat",
+                        name: "Hide chat",
                         about: "Messages stay until their time to be kept is over",
                         blocked: None,
                     },

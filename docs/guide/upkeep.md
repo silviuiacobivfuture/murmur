@@ -227,7 +227,8 @@ to change that:
 While murmur is stopped on a machine, its agents get no messages.
 
 On the screens, the page of a machine has "Start murmur at login", in its settings. "Settings",
-"Version" leads there for this machine.
+"Version" leads there for this machine. It also leads to "Program for new agents" and to "History and
+files".
 
 ## Remove murmur from Claude Code only
 

@@ -21,6 +21,7 @@
 //! - `people`, `persons`: other Humans in a room, and chats with them.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `log`: the screen of the log, and for which open page the password was given.
+//! - `ways`: a text for the clipboard, and what an error means.
 //! - `unlocked`: for which phone and room the PIN was given.
 
 mod agents;
@@ -84,6 +85,7 @@ mod upload;
 mod view;
 mod viewer;
 mod visits;
+mod ways;
 
 pub use device::{Given, Phone, PhoneStore};
 pub use error::WebError;

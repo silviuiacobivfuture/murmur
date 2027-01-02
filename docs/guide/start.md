@@ -164,8 +164,8 @@ Machines and their agents  2 of 2 online  ────────────�
 `murmur status --live` keeps this on the screen. Move with the arrow keys, and open
 something with Enter. You can answer what waits. Press `q` to leave.
 
-If you forgot what a word means, run `murmur concepts`. It explains the words with your own
-names.
+If you forgot what a word means, open "Help" in murmur, or run `murmur concepts`. The command
+explains the words with your own names.
 
 ## 4. Add what you want
 

@@ -8,7 +8,8 @@ use murmur_proto::{NewsKind, SoundChange, SoundKind, SoundState, Status};
 use super::{fields::setting, on_screen};
 use crate::{
     app::App,
-    kit::{self, Button, Select, part},
+    icons,
+    kit::{self, Button, Select, icon_button, part},
     overlays, theme,
 };
 
@@ -134,6 +135,7 @@ fn one(app: &mut App, ui: &mut Ui, state: &SoundState, news: NewsKind) {
     let blocked = app.model.blocked();
     let mut sounds = vec![None];
     sounds.extend(Sound::ALL.map(Some));
+    let mut plays = false;
     let (sound, switched) = setting(ui, title, news.about(), |ui| {
         ui.push_id(news.as_str(), |ui| {
             let popup = |ui: &mut Ui| {
@@ -145,10 +147,14 @@ fn one(app: &mut App, ui: &mut Ui, state: &SoundState, news: NewsKind) {
                         .add_enabled_ui(blocked.is_none(), |ui| check(ui).clicked())
                         .inner
             };
-            let sound = |ui: &mut Ui| {
-                let picked = news.has_sound();
-                let picked = picked.then(|| pick(ui, news, current, &sounds, blocked));
-                picked.flatten()
+            let mut sound = |ui: &mut Ui| {
+                if !news.has_sound() {
+                    return None;
+                }
+                let picked = pick(ui, news, current, &sounds, blocked);
+                let name = format!("Play the sound of: {title}");
+                plays = current.is_some() && icon_button(ui, icons::BELL_RINGING, &name).clicked();
+                picked
             };
             // Below the words on a narrow window, where the sound is at the right as well.
             if ui.layout().prefer_right_to_left() {
@@ -161,6 +167,9 @@ fn one(app: &mut App, ui: &mut Ui, state: &SoundState, news: NewsKind) {
         })
         .inner
     });
+    if plays {
+        super::sounds::play_here(app, current);
+    }
     if switched {
         let on = !is_shown;
         let done = format!("{title}: pop-up {}", if on { "on" } else { "off" });

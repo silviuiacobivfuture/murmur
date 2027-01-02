@@ -3,6 +3,7 @@
 pub mod accept;
 mod address;
 pub mod afar;
+mod afar_keys;
 mod afar_words;
 pub mod around;
 pub mod ask_first;
@@ -14,10 +15,12 @@ pub mod defaults;
 mod elsewhere;
 pub mod files;
 pub mod finder;
+pub mod folders;
 pub mod found;
 pub mod give;
 pub mod guest_edit;
 pub mod help;
+mod help_keys;
 pub mod invite;
 mod keys;
 pub mod limits;
@@ -43,6 +46,7 @@ pub mod room;
 mod room_first;
 mod room_found;
 pub mod router;
+pub mod share_text;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
@@ -69,7 +73,7 @@ use crate::{
 
 pub use self::{
     back::{opens, show},
-    parts::{failure_lines, is_entered, title},
+    parts::{explained, failure_lines, is_entered, title},
 };
 
 pub enum Overlay {
@@ -99,11 +103,15 @@ pub enum Overlay {
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
     Afar(Box<afar::AfarEdit>),
+    /// Where agents can start on a machine.
+    Folders(Box<folders::Folders>),
     Limits(limits::LimitsEdit),
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
     Net(net::NetEdit),
     OnPhone(on_phone::OnPhone),
+    /// For the shared clipboard.
+    ShareText(share_text::ShareText),
     Permit(Box<permit::Permit>),
     /// The files of a message, large.
     Viewer(Box<viewer::Viewer>),
@@ -347,10 +355,12 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Afar(sheet) => sheet.show(app, ui),
+        Overlay::Folders(sheet) => sheet.show(app, ui),
         Overlay::Tune(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::OnPhone(sheet) => sheet.show(app, ui),
+        Overlay::ShareText(sheet) => sheet.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
         // It has a frame of its own.
         Overlay::Viewer(_) => Next::Stay,

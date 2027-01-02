@@ -62,12 +62,15 @@ pub enum ChangeAsk {
     },
     /// What a change would do, without asking for it. `Reply::Outcome`.
     Preview { change: NamedChange },
-    /// By the Human. A yes names the outcome that was shown, see `Outcome::seen`.
+    /// By the Human. A yes names the outcome that was shown, see `Outcome::seen`. With a
+    /// no, the agent that asked gets the `note`.
     Answer {
         id: EntryId,
         allow: bool,
         #[serde(default)]
         seen: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
     },
 }
 

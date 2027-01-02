@@ -30,6 +30,11 @@ impl Default for Open {
 }
 
 impl Open {
+    /// As if the Human had said yes before.
+    pub fn allow(&mut self, machine: &str, part: Area) {
+        self.parts.push((machine.into(), part));
+    }
+
     pub fn is_open(&self, machine: &Label, part: Area) -> bool {
         self.parts.contains(&(machine.to_string(), part))
     }

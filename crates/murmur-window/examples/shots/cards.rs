@@ -12,7 +12,7 @@ use super::{
 
 const LIST: Key = Key::Num1;
 const OTHER: Key = Key::Num2;
-const SETTINGS: Key = Key::Num8;
+const SETTINGS: Key = Key::Num9;
 
 struct Series<'a> {
     shots: &'a Shots,

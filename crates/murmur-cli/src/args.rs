@@ -13,6 +13,7 @@ mod levels;
 mod login;
 mod logs;
 mod machines;
+mod messages;
 mod on;
 mod on_screen;
 mod person;
@@ -28,8 +29,6 @@ mod tasks;
 mod templates;
 mod web;
 
-use std::path::PathBuf;
-
 use clap::{Args, Parser, Subcommand};
 
 pub use around::*;
@@ -44,6 +43,7 @@ pub use levels::{CheckWord, GateWord, LevelWord, PaceWords, PhaseWord, TaskGate}
 pub use login::*;
 pub use logs::*;
 pub use machines::*;
+pub use messages::{MESSAGES, Messages, Send};
 pub use on::On;
 pub use on_screen::OnScreen;
 pub use person::*;
@@ -155,6 +155,12 @@ pub enum Command {
     Lead(Lead),
     /// Send a message to an agent, or to several
     Send(Send),
+    /// Change one of your messages, take it back, or send it again
+    #[command(after_help = MESSAGES)]
+    Messages {
+        #[command(subcommand)]
+        command: Messages,
+    },
     /// Write without an address: murmur finds the room and the agent for it
     Tell(Tell),
     /// See and turn on your router, the agent that hands your messages on to the right one
@@ -365,30 +371,4 @@ pub struct Join {
     pub on: Option<String>,
     #[command(flatten)]
     pub entry: Entry,
-}
-
-#[derive(Debug, Args)]
-pub struct Send {
-    /// agent@machine, @all, or @project for those of one project, such as @shop
-    pub to: String,
-    /// The message; leave it out to read standard input
-    pub text: Option<String>,
-    /// Attach a file; can be repeated
-    #[arg(long = "file", short, value_name = "PATH")]
-    pub files: Vec<PathBuf>,
-    /// Send as this agent on this machine instead of as yourself
-    #[arg(long = "as", value_name = "AGENT")]
-    pub sender: Option<String>,
-    /// Answer an earlier message
-    #[arg(long, value_name = "ID")]
-    pub reply_to: Option<String>,
-    /// Approve each message that agents write to each other because of this
-    /// one. Otherwise they may work together on it without asking you
-    #[arg(long, conflicts_with = "sender")]
-    pub ask_each: bool,
-    /// With --as: why the message is needed, shown to whoever approves it
-    #[arg(long, value_name = "TEXT", requires = "sender")]
-    pub why: Option<String>,
-    #[command(flatten)]
-    pub aside: Aside,
 }

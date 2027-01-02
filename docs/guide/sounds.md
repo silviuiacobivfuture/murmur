@@ -55,7 +55,8 @@ murmur sounds set machines off
 murmur sounds set too_hot problem
 ```
 
-If you set a group, all of its types get the same sound.
+If you set a group, all of its types get the same sound. In Settings, the bell beside a sound plays it.
+So you hear what you chose.
 
 The sounds are `call`, `message`, `done`, `problem` and `soft`.
 

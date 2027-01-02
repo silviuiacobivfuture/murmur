@@ -37,6 +37,7 @@ const TASK_ACTS = {
   wait: ['CLOCK', 'Say what it waits for', 'Noted for', 'what', 'What has to happen first?', 'It keeps its state, and everybody sees why it does not go on. Leave it empty once it waits for nothing.'],
   comment: ['CHAT_TEXT', 'Write a comment', 'Wrote about', 'text', 'What should everybody know?', 'It stands with the task, and changes nothing else.'],
   review: ['USER', 'Choose who reviews it', 'Named the reviewer of'],
+  finish: ['CHECKS', 'Send to review', 'Sent to review', 'result', 'What is possible now?', 'Somebody who did not work on it tries this.'],
   stop: ['ARROW_DOWN', 'Take it back', 'Took back', 'why', 'Why?', 'It goes back to To do, and its agent stops.'],
   later: ['CLOCK', 'Move to Later', 'Moved to Later', 'why', 'Why?', 'Nobody begins it until you move it back.'],
   put_away: ['CHECK', 'Put it away', 'Put away', '', '', 'The task stays as it is. murmur only hides what Plane refused.'],

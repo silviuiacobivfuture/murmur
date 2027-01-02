@@ -59,6 +59,10 @@ pub(crate) async fn reply(house: &House, ask: LogAsk, by: &By) -> Result<Reply, 
             events::not_shown(house, "A pop-up was not shown", &failure);
             return Ok(Reply::Done);
         }
+        LogAsk::Clipboard(used) => {
+            events::clipboard(house, &used);
+            return Ok(Reply::Done);
+        }
     };
     let group = house.own.group();
     // Without a password there is no group, and nobody else to ask.

@@ -390,3 +390,5 @@
 {"request":"task","ask":"act","from":"user","act":{"act":"priority","task":"SHOP-12","priority":"urgent"},"sure":false}
 {"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"priority":"high"},"sure":false}
 {"request":"start","ask":"keep"}
+{"request":"log","ask":"clipboard","act":"paste"}
+{"request":"log","ask":"clipboard","act":"copy","found":"text, 1 character","through":"Wayland","offered":["text/plain"],"failure":{"code":"c","message":"m","why":"w","fix":"f"}}

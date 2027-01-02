@@ -19,6 +19,8 @@ murmur paste
 
 4. Paste it there as usual.
 
+A phone has no keys for this. On the page or in the window, open Clipboard and press "Share a text".
+
 This works with text, pictures, files and full folders. A folder arrives with all its contents.
 
 The clipboard is for you, not for your agents. It works between your own machines, in all of your
@@ -80,6 +82,9 @@ murmur hotkeys
 murmur hotkeys test
 murmur hotkeys remove
 ```
+
+In murmur, open the page of the machine, or "This machine" in Settings. Press "Change" beside
+"Hotkeys" and write the keys.
 
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.

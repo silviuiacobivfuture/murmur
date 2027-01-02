@@ -38,6 +38,10 @@ pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     formats::choose(&reader.formats()?, |format| reader.get(format))
 }
 
+pub(super) fn offered(display: Option<&str>) -> Result<Vec<String>, DesktopError> {
+    Reader::new(display)?.formats()
+}
+
 struct Reader {
     connection: RustConnection,
     window: Window,

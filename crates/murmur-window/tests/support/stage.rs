@@ -42,6 +42,10 @@ fn copied() -> Copied {
     Copied::Files(COPIED.lock().unwrap().clone())
 }
 
+/// The same thing on two keys, as on a computer that is also used from afar.
+const ADD_KEYS: &str = "Alt+Shift+Super+Equal or Ctrl+Alt+Shift+Equal";
+pub const ADDS: &str = "Add the files you copied to those from before (the key with + and =)";
+
 pub struct Stage {
     pub window: Harness<'static, Option<App>>,
     pub daemon: Option<Fake>,
@@ -89,7 +93,10 @@ impl Stage {
             socket,
             preferences: Some(folder.path().join("window.json")),
             downloads: "/home/dev/Downloads".into(),
-            hotkeys: vec![("Super+Alt+Shift+C".into(), "Share what you copied")],
+            hotkeys: vec![
+                ("Super+Alt+Shift+C".into(), "Share what you copied"),
+                (ADD_KEYS.into(), ADDS),
+            ],
             copied,
             key: Default::default(),
         };
@@ -255,14 +262,15 @@ impl Stage {
     pub fn view(&mut self, name: &str) {
         let (key, is_part) = match name {
             "Inbox" => (Key::Num1, false),
-            "Agents" => (Key::Num4, false),
+            "Agents" => (Key::Num6, false),
             "Tasks" => (Key::Num3, false),
             "Chats" => (Key::Num2, false),
             "Rooms" => (Key::Num5, false),
-            "Machines" => (Key::Num6, false),
+            "Machines" => (Key::Num4, false),
             "Clipboard" | "Items" => (Key::Num7, name == "Items"),
             "Transfers" => (Key::Num7, true),
-            "Settings" => (Key::Num8, false),
+            "Log" => (Key::Num8, false),
+            "Settings" => (Key::Num9, false),
             other => panic!("no view is called {other}"),
         };
         self.ctrl(key);

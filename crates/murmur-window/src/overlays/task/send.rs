@@ -16,6 +16,9 @@ impl TaskSheet {
             if act.needs_agent() && self.who.is_none() {
                 return Some("Choose an agent first".into());
             }
+            if *act == Act::ToReview && !is_empty(&self.words) && is_empty(&self.done_when) {
+                return Some("Say how you checked it".into());
+            }
             let words = act.words().filter(|words| !words.is_optional);
             return words
                 .filter(|_| is_empty(&self.words))
@@ -59,7 +62,14 @@ impl TaskSheet {
         let draft = self.draft();
         let (key, said, ask) = match &self.about {
             About::Act(act, task) => {
-                let ask = act.ask(&task.key, &self.words, self.who.as_ref(), sure);
+                let mut ask = act.ask(&task.key, &self.words, self.who.as_ref(), sure);
+                if let Some(TaskAsk::Act {
+                    act: TaskAct::Finish { checked, .. },
+                    ..
+                }) = &mut ask
+                {
+                    self.done_when.trim().clone_into(checked);
+                }
                 (Some(task.key.clone()), act.done(), ask)
             }
             About::Write(Writes::Text, task) => {
@@ -82,7 +92,7 @@ impl TaskSheet {
                     project: self.project_for(app).map(|one| one.id.clone()),
                     draft,
                     module: None,
-                    later: false,
+                    later: self.is_later(),
                 };
                 // Its place goes together with it, so that it happens as a whole.
                 let ask = match self.plan.is_empty() {
@@ -104,7 +114,12 @@ impl TaskSheet {
         let Some(ask) = ask else {
             return;
         };
+        let to = self.gets_it().filter(|_| key.is_none());
+        let action = match to {
+            Some(to) => Action::NewTask { to },
+            None => Action::Task { key, said },
+        };
         self.failure = None;
-        self.waiting = app.act_in(&self.room, Action::Task { key, said }, Request::Task(ask));
+        self.waiting = app.act_in(&self.room, action, Request::Task(ask));
     }
 }

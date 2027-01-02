@@ -19,6 +19,10 @@ pub enum Starting {
     Browse(Label, Option<String>),
     /// One more folder there.
     Allow(Label),
+    /// For the list of its folders.
+    Folders(Label),
+    /// One folder less there, which has this name.
+    Narrow(Label, String),
     /// Also the yes to a wish.
     New(Label),
     /// To the owner of a machine, who has this name.
@@ -52,10 +56,12 @@ impl Starting {
 
     pub fn failed(&self) -> String {
         match self {
-            Self::Look(machine) | Self::Browse(machine, _) => {
+            Self::Look(machine) | Self::Browse(machine, _) | Self::Folders(machine) => {
                 format!("{machine} did not say what it has")
             }
-            Self::Allow(machine) => format!("Nothing was changed on {machine}"),
+            Self::Allow(machine) | Self::Narrow(machine, _) => {
+                format!("Nothing was changed on {machine}")
+            }
             Self::New(machine) => format!("No agent was started on {machine}"),
             Self::Wish(owner) => format!("{owner} was not asked"),
             Self::No(_) => "Your answer did not count".into(),
@@ -70,7 +76,10 @@ impl Starting {
 
     pub fn succeeded(&self) -> String {
         match self {
-            Self::Look(_) | Self::Browse(..) => String::new(),
+            Self::Look(_) | Self::Browse(..) | Self::Folders(_) => String::new(),
+            Self::Narrow(machine, gone) => {
+                format!("Agents cannot start in {gone} on {machine} any more")
+            }
             Self::Allow(machine) => format!("Agents can start there on {machine} now"),
             Self::New(machine) => format!("Starting an agent on {machine}"),
             Self::Wish(owner) => format!("Asked {owner}"),
@@ -101,6 +110,13 @@ impl App {
         starting: &Starting,
         failure: Failure,
     ) -> Option<Failure> {
+        if let Starting::Folders(machine) | Starting::Narrow(machine, _) = starting
+            && let Some(Overlay::Folders(sheet)) = &mut self.overlay
+            && sheet.is_on(machine)
+        {
+            sheet.refused(failure);
+            return None;
+        }
         if !starting.is_of_sheet() {
             return Some(failure);
         }
@@ -124,6 +140,14 @@ impl App {
                 self.refused(None, &starting.into(), failure);
             }
             return false;
+        }
+        if let Starting::Folders(machine) | Starting::Narrow(machine, _) = &starting {
+            if let Some(Overlay::Folders(sheet)) = &mut self.overlay
+                && sheet.is_on(machine)
+            {
+                sheet.answered(reply);
+            }
+            return matches!(starting, Starting::Narrow(..));
         }
         let reply = match reply {
             Reply::Start(reply) => Some(reply),
@@ -161,10 +185,10 @@ impl App {
         true
     }
 
-    pub(crate) fn start_again(&mut self, agent: Address) {
+    pub(crate) fn start_again(&mut self, agent: Address, window: bool) {
         let ask = StartAsk::Again {
             agent: agent.clone(),
-            window: true,
+            window,
         };
         self.ask_start(Starting::Again(agent), ask);
     }

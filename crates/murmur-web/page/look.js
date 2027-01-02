@@ -64,22 +64,23 @@ const agentLook = (machine, agent) => stoppedOf(machine, agent) || look('agent',
 
 // Errors as Claude Code names them: in words, and what helps.
 const STOPS = {
-  rate_limit: ['limit reached', 'Claude has used up what your plan allows for now. When the limit ends, write to it to go on.'],
-  billing_error: ['billing', 'Claude could not be paid. Look at your plan, then write to it to go on.'],
-  authentication_failed: ['signed out', 'Sign in with /login in its terminal, then write to it to go on.'],
-  server_error: ['error at Claude', 'This usually passes. Write to it to go on.'],
-  max_output_tokens: ['answer too long', 'Write to it to go on in smaller steps.'],
+  rate_limit: ['limit reached', 'Claude has used up what your plan allows for now. '],
+  billing_error: ['billing', 'Claude could not be paid. Look at your plan.'],
+  authentication_failed: ['signed out', 'Type /login in its window.'],
+  server_error: ['error at Claude', 'This usually passes.'],
+  max_output_tokens: ['answer too long', 'Its answer was too long.'],
 };
 
 // An agent whose last turn did not end well, until it works again.
 function stoppedOf(machine, agent) {
   const last = machine.online && agent.status === 'idle' && machine.facts && machine.facts.turns && machine.facts.turns[agent.name];
   if (!last || !last.end) return null;
-  if (last.end === 'interrupted') return { icon: 'WARNING', word: 'Interrupted', tone: 'warn', about: 'Somebody stopped it. Write to it to go on.', at: last.at };
+  if (last.end === 'interrupted') return { icon: 'WARNING', word: 'Interrupted', tone: 'warn', about: 'Somebody stopped it.', at: last.at, kind: 'interrupted' };
   if (!last.end.error) return null;
-  const { kind } = last.end.error;
-  const [word, about] = Object.hasOwn(STOPS, kind) ? STOPS[kind] : [oneLine(kind, 40).replaceAll('_', ' ') || 'an error', 'Write to it to go on.'];
-  return { icon: 'WARNING_CIRCLE', word: `Stopped: ${word}`, tone: 'bad', about, at: last.at };
+  const { kind, until } = last.end.error;
+  const [word, about] = Object.hasOwn(STOPS, kind) ? STOPS[kind] : [oneLine(kind, 40).replaceAll('_', ' ') || 'an error', 'Claude ended with an error.'];
+  const free = kind === 'rate_limit' && oneLine(until || '', 80);
+  return { icon: 'WARNING_CIRCLE', word: `Stopped: ${word}`, tone: 'bad', about: free ? `${about} Claude says: ${free}.` : about, at: last.at, kind };
 }
 
 const SOURCES = { agent: 'set for this agent', room: 'set for the room', machine: 'set for its machine', default: 'the default' };

@@ -3,10 +3,12 @@
 
 use eframe::egui::{Color32, Label as Text, Rect, RichText, Sense, Ui, Vec2, pos2};
 use murmur_core::Label;
+use murmur_proto::Request;
 use qrcodegen::{QrCode, QrCodeEcc};
 
 use super::Next;
 use crate::{
+    action::Action,
     app::App,
     icons,
     kit::{self, Button},
@@ -48,8 +50,12 @@ impl OnPhone {
         }
         let Some((url, code)) = &self.shown else {
             let page = status.roles.page.as_ref();
-            let why = page.and_then(|page| page.nobody());
-            kit::note(ui, why.unwrap_or("The web page is off. Turn it on first."));
+            if page.is_some_and(|page| page.on) {
+                let why = page.and_then(|page| page.nobody());
+                kit::note(ui, why.unwrap_or("No machine serves it now"));
+            } else {
+                turn_on(app, ui);
+            }
             return Next::Stay;
         };
         kit::note(
@@ -87,6 +93,22 @@ impl OnPhone {
             });
         }
         Next::Stay
+    }
+}
+
+/// Off, so that there is no address yet. Once the page is on, this sheet shows it.
+fn turn_on(app: &mut App, ui: &mut Ui) {
+    kit::note(
+        ui,
+        "The web page is off. Turn it on to use murmur on your phone. Only devices in your \
+         tailnet can open it, and each has to sign in with the password.",
+    );
+    let busy = app.is_pending(|action| matches!(action, Action::Web(_)));
+    let busy = busy.then_some("The page starts now");
+    let on = Button::new("Turn on and show").icon(icons::QR_CODE);
+    let on = on.primary().blocked(app.model.blocked().or(busy));
+    if ui.add(on).clicked() {
+        app.act(Action::Web(true), Request::SetWeb { enabled: true });
     }
 }
 

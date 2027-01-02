@@ -14,12 +14,14 @@ mod change;
 mod claudes;
 mod clock;
 mod codes;
+mod concepts;
 mod context;
 mod control;
 mod dialog;
 mod disk;
 mod drive;
 mod event;
+mod explained;
 mod facts;
 mod failure;
 mod find;
@@ -121,6 +123,7 @@ pub use clock::{
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
 };
 pub use codes::Codes;
+pub use concepts::CONCEPTS;
 pub use context::{
     CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
     ContextEnd, ContextEntry, ContextEvent, ContextInfo, ContextOf, ContextPart, ContextProposal,
@@ -148,6 +151,7 @@ pub use drive::{
 pub use event::{
     Answer, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question, Reason, Sender,
 };
+pub use explained::{Explained, explain_with, explained};
 pub use facts::{ChosenAgent, Facts, LastTurn, Tuned, Update};
 pub use failure::Failure;
 pub use find::{
@@ -180,8 +184,8 @@ pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
 };
 pub use log::{
-    LOG_AGENTS, LOG_OPEN_SECONDS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
-    MachineLog,
+    ClipboardUse, LOG_AGENTS, LOG_OPEN_SECONDS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted,
+    MAX_LOG, MachineLog,
 };
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,

@@ -102,7 +102,7 @@ function agentSettings(machine, agent, load, isComing = false) {
 }
 
 const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
-  'It stops receiving messages and has no role or project here any more. The Claude session keeps running and can join again. Its messages stay in the history.',
+  (isLead(`${agent}@${machine.name}`) ? 'It is the lead. A room always has a lead, so after 3 minutes another agent here takes over, or murmur starts a new one if you allow that. If neither is possible, murmur tells you. ' : '') + 'It stops receiving messages and has no role or project here any more. The Claude session keeps running and can join again. Its messages stay in the history.',
   'Remove agent', {
     kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
     change: { change: 'dismiss', machine: hex(machine.id), agent },

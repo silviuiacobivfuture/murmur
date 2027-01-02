@@ -159,10 +159,10 @@ const whyNoAct = (key) => blocked() || (isBusyTask(key) ? 'Your answer is on its
 // and a sheet stays open until it worked.
 function doTask(what, task, room, said, more = {}) {
   const { key } = task || {};
-  const { sheet, sure = false, ...rest } = more;
+  const { sheet, sure = false, after, ...rest } = more;
   const isMove = ['to_do', 'later'].includes(what);
   act({
-    kind: 'task', path: 'asks/task', room, key, said, sheet,
+    kind: 'task', path: 'asks/task', room, key, said, sheet, after,
     body: { ask: 'act', from: 'user', act: { act: isMove ? 'move' : what, ...(key && { task: key }), ...(isMove && { to: what }), ...(what === 'allow' && { text: task.seen }), ...rest }, sure },
   });
 }

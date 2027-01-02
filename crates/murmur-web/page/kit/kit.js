@@ -91,6 +91,7 @@ const failureLines = (failure) => [
   h('p', { class: 'problem' }, `${failure.message}${failure.code ? ` [${failure.code}]` : ''}`),
   note(`Why: ${failure.why}`),
   note(`Fix: ${failure.fix}`),
+  failure.code && state.status && latePart(ways, 'explainPart', failure.code),
 ];
 
 // One line: its name, how it is, and what changes it or leads to it.

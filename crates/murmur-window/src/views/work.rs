@@ -344,6 +344,7 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
         }
         if failure.code == "work.outdated" {
             fleet::update_button(app, ui, &machine);
+            fleet::too_old_part(app, ui, &machine);
         }
         if ui.add(Button::new("Try again").blocked(blocked)).clicked() {
             app.retry_work(&None);

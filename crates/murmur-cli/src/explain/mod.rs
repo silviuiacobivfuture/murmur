@@ -101,6 +101,16 @@ pub fn all() -> Vec<Explanation> {
     entries
 }
 
+/// For the window and the page.
+pub fn explained(code: &str) -> Option<murmur_proto::Explained> {
+    let found = find(code)?;
+    Some(murmur_proto::Explained {
+        code: found.code,
+        meaning: found.meaning,
+        steps: found.steps,
+    })
+}
+
 pub fn find(code: &str) -> Option<Explanation> {
     all().into_iter().find(|entry| entry.code == code)
 }

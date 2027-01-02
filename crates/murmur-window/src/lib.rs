@@ -74,6 +74,7 @@ mod top;
 mod view;
 mod viewer;
 mod views;
+mod ways;
 mod whose;
 mod window;
 mod work;

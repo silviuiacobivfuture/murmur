@@ -1,6 +1,6 @@
-//! Starts a new agent on any machine: where, in which folder and as what. A machine
-//! that does not allow it yet offers the yes right here, and one of another Human a
-//! wish. What was typed stays until the agent is there, also after a refusal.
+//! Starts a new agent on any machine: where, in which folder and as what. What is not
+//! allowed yet is said below the folder, and one press allows it and starts. A machine of
+//! another Human gets a wish. What was typed stays until the agent is there.
 
 use eframe::egui::{Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Label;
@@ -10,8 +10,8 @@ use murmur_proto::{
 
 use super::{
     Next, Overlay, focus_once,
-    new_agent_allow::Allow,
-    new_agent_asks::state,
+    new_agent_allow::{Allow, is_closed, is_shown},
+    new_agent_asks::{about, state},
     new_agent_folders::Folders,
     new_agent_goes::Begun,
     permit,
@@ -47,7 +47,8 @@ pub struct NewAgent {
     /// The wish that this answers.
     pub(super) wish: Option<StartInfo>,
     pub(super) list: Option<Folders>,
-    pub(super) allow: Option<Allow>,
+    /// The yes that a start needs first.
+    pub(super) allow: Allow,
     pub(super) begun: Option<Begun>,
     /// For a machine of another Human.
     pub(super) why: String,
@@ -69,7 +70,7 @@ pub(super) enum Does {
     Start,
     /// The yes for the machine.
     Open,
-    /// The one for a folder.
+    /// The one for a folder or the machine, and then the start.
     Allow,
     Wish,
 }
@@ -114,7 +115,7 @@ impl NewAgent {
             is_more: false,
             wish: None,
             list: None,
-            allow: None,
+            allow: Allow::default(),
             begun: None,
             why: String::new(),
             asked: None,
@@ -213,13 +214,15 @@ impl NewAgent {
             let folder = self
                 .folder
                 .clone()
-                .filter(|_| failure.code == "start.folder");
+                .filter(|_| failure.code == "start.folder" && !self.create)
+                .filter(|_| self.allow.folder.is_none());
             if let Some(folder) = folder
                 && ui
                     .add(Button::new("Allow this folder").icon(icons::CHECK))
                     .clicked()
             {
-                self.allow_folder(folder);
+                self.failure = None;
+                self.allow = Allow::of(Some(folder));
             }
         }
         self.end(app, ui, main, submit)
@@ -346,7 +349,8 @@ impl NewAgent {
             }
             return Some(Main::new("Try again", Does::Look));
         };
-        if !place.allowed || place.is_paused {
+        // Without a proof that counts there, it does not say which folders it has.
+        if is_closed(place) && !is_shown(place) {
             let (title, help) = match place.is_paused {
                 true => (
                     format!("{name} waits for your yes again"),
@@ -360,9 +364,6 @@ impl NewAgent {
             state(ui, icons::HAND_PALM, &title, help);
             return Some(Main::new("Allow it", Does::Open));
         }
-        if self.allow.is_some() {
-            return self.allow_parts(ui, machine);
-        }
         if let Some(missing) = &place.missing {
             super::failure_lines(ui, missing);
             return Some(Main::new("Try again", Does::Look));
@@ -370,12 +371,16 @@ impl NewAgent {
         self.form(app, ui, machine);
         let is_busy = self.waiting.is_some();
         let wrong = self.checked(app).err().map(|error| error.to_string());
+        let asks = self.needs_yes();
+        let lacks = asks && self.allow.lacks_password();
+        let wrong = wrong.or(lacks.then(|| "Type your murmur password".into()));
+        let (word, does) = match asks {
+            true => ("Allow and start", Does::Allow),
+            false => ("Start agent", Does::Start),
+        };
         Some(Main {
             why_not: is_busy.then(|| "It is starting".into()).or(wrong),
-            ..Main::new(
-                if is_busy { "Starting" } else { "Start agent" },
-                Does::Start,
-            )
+            ..Main::new(if is_busy { "Starting" } else { word }, does)
         })
     }
 }
@@ -385,15 +390,4 @@ fn has_pin(app: &App) -> bool {
         .status
         .as_ref()
         .is_some_and(|status| status.pin_set)
-}
-
-fn about(machine: &MachineInfo) -> String {
-    if let Some(owner) = people::other(machine) {
-        return format!("It belongs to {owner}. You can ask for an agent.");
-    }
-    match (machine.online, machine.is_this) {
-        (false, _) => "It is off or cannot be reached.".into(),
-        (_, true) => "This machine.".into(),
-        _ => "Yours.".into(),
-    }
 }

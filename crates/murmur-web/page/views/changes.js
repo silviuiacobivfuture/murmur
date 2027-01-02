@@ -135,7 +135,7 @@ function changeSheet(change, outcome, room, again, more) {
 
 // The yes is for the outcome that the Human saw.
 const answerChange = (info, room, allow) => act({
-  kind: 'change', room, allow, info, path: 'asks/change', body: { ask: 'answer', id: info.id, allow, seen: allow && info.outcome ? info.outcome.seen : '' },
+  kind: 'change', room, allow, info, path: 'asks/change', body: { ask: 'answer', id: info.id, allow, seen: allow && info.outcome ? info.outcome.seen : '', note: allow ? '' : (talk.notes.get(idOf(info.id)) || '').trim() },
 });
 
 // A request that waits. The yes is for the outcome that is on this sheet.
@@ -173,6 +173,7 @@ function changeCard(info, room = here.id) {
     isTyped(info) && info.outcome && info.outcome.notes.map((text) => note(text)),
     facts && facts.command && commandText(facts.command),
     reasonLine('Why', why),
+    who && !isTyped(info) && noteField(key, 'If no (optional): why not, or what to do instead'),
     h('div', { key: 'answer', class: 'line' }, isTyped(info) ? button('Allow', () => answerChange(info, room, true), { look: 'primary', blocked: reason || (info.blocked && info.blocked.message) })
       : button(facts && facts.command ? 'Look and allow' : 'See what it does', () => openChange(info, room), { look: 'primary', blocked: reason }),
       button('No', () => answerChange(info, room, false), { look: 'danger', blocked: reason })));

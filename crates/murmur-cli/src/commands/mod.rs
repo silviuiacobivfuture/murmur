@@ -43,6 +43,7 @@ mod policy;
 mod questions;
 mod reach;
 mod requests;
+mod rewrite;
 mod room;
 mod rooms;
 mod router;
@@ -132,6 +133,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Agents { command } => apart(move || agents::run(env, command)).await,
         Command::Lead(args) => apart(move || leading::run(env, args)).await,
         Command::Send(args) => apart(move || send::run(env, args)).await,
+        Command::Messages { command } => apart(move || rewrite::run(env, command)).await,
         Command::Tell(args) => apart(move || router::tell(env, args)).await,
         Command::Router(args) => {
             there::set(env, args.on.on.clone()).await?;

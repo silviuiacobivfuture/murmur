@@ -29,7 +29,10 @@ fn state() -> State {
 
 /// With a PIN, which another machine wants to see.
 fn unlocked() -> Stage {
-    let mut state = state();
+    unlocked_in(state())
+}
+
+fn unlocked_in(mut state: State) -> Stage {
     state.pin = Some("1234".into());
     state.status.pin_set = true;
     let mut stage = Stage::new(Some(state), TALL);

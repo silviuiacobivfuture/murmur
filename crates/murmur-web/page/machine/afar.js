@@ -99,7 +99,8 @@ function permitLines(machine, settings) {
     PERMIT_PARTS.map(([part, name]) => {
       const [label, about] = PERMIT_STATES[settings[part]];
       return settingLine(name, about, button(label, settings[part] === 'yes' ? () => openOverlay(forbidPart(machine, part)) : () => permitSheet(machine.name, [part], then), { id: `part-${part}`, 'aria-label': `${label}: ${name}`, blocked: blocked() }));
-    })];
+    }),
+    settings.starts === 'yes' && settingLine('Folders for new agents', 'See and remove those that you allowed.', button('Show', () => withScript(agentScript, (made) => made.openFolders(machine.name)), { id: 'start-folders', 'aria-label': 'Show: Folders for new agents', blocked: blocked() }))];
 }
 
 function afarPart(machine) {
@@ -165,18 +166,19 @@ function desktopLines(local, set, edit, press, choose) {
   return [
     atLoginLines(local.at_login, set, choose),
     settingLine('Program for new agents', local.terminal || 'murmur finds one', press('terminal', 'Program for new agents', 'Change', () => edit('terminal'))),
-    hotkeyLines(local, set, press),
+    hotkeyLines(local, set, press, edit),
     screenLines(local, set, choose),
   ];
 }
 
 // Which keys there are, whether they work, and what can be done about them.
-function hotkeyLines({ keys }, set, press) {
+function hotkeyLines({ keys }, set, press, edit) {
   const about = keys && (!keys.installed ? 'Not set up' : keys.loaded === false ? 'Set up, but the desktop does not use them' : keys.keys.map((one) => `${one.action} ${one.keys}`).join(', '));
   return [
     settingLine('Hotkeys', keys ? about : 'There is no desktop on this machine', keys && h('div', { class: 'line' },
       keys.installed && press('keys-remove', 'Hotkeys', 'Remove', () => set(localAsk('remove_keys'), 'Hotkeys removed')),
       keys.installed && button('Test', () => set(localAsk('test_keys', { seconds: 20 }), 'Hotkeys tested'), { id: 'set-keys-test', tip: 'Somebody presses them there in the next 20 seconds', blocked: blocked() }),
+      press('keys-change', 'Hotkeys', 'Change', () => edit('keys', { old: keys.installed ? keys.keys : [] })),
       press('keys', 'Hotkeys', keys.installed ? 'Repair' : 'Set up', () => set(localAsk('install_keys'), 'Hotkeys set up')))),
     keys && keys.second && note('Both sets of keys work. The second set is for a Moonlight stream.'),
     keys && keys.problem && failureLines(keys.problem),

@@ -9,6 +9,15 @@ pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     on_wayland.unwrap_or_else(|| x11_read::read(display))
 }
 
+/// How the clipboard is read here, and the names of the formats on offer.
+pub(super) fn offered(display: Option<&str>) -> (&'static str, Vec<String>) {
+    let on_wayland = display.is_none().then(wayland::offered).flatten();
+    match on_wayland {
+        Some(formats) => ("Wayland", formats.unwrap_or_default()),
+        None => ("X11", x11_read::offered(display).unwrap_or_default()),
+    }
+}
+
 pub(super) enum Owner {
     Wayland(wayland::Owner),
     X11(x11_write::Owner),

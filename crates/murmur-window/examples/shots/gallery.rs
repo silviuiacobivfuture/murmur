@@ -71,7 +71,7 @@ pub fn all(shots: &Shots) {
             }
             press(&mut stage, Role::Button, "More for @shop");
             save(&mut stage, "menu");
-            press(&mut stage, Role::MenuItem, "Remove chat");
+            press(&mut stage, Role::MenuItem, "Hide chat");
             save(&mut stage, "undo");
         }
     }

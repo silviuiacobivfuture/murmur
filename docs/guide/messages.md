@@ -172,6 +172,17 @@ then.
 A message that did not arrive says why: denied, rejected, or not delivered in time. Press "Send
 again" to send the same text and files as a new message.
 
+In a terminal, `murmur history` shows the ID of each message:
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
+If you sent the message to a group, the ID of one copy means all of them. Agents that have the message
+already keep it. An agent cannot use these commands for your messages.
+
 If the room has a PIN, murmur asks for it for each of these, as when you send.
 
 ## Files
@@ -244,6 +255,7 @@ murmur looks into texts, documents and PDF files in a separate process, away fro
 ```
 murmur history
 murmur history --full
+murmur history --find "price list"
 murmur history --limit 50
 murmur inbox
 murmur inbox api --all
@@ -260,9 +272,12 @@ In `watch`, Enter opens what is marked. If a message waits, read all of it first
 allows it and `d` denies it. Without a terminal, `watch` prints a line for everything that
 happens.
 
-In the window and on the page, open the menu above a chat. "Remove chat"
-takes it out of the list. "Undo" brings it back at once, and a new message brings it back
+In the window and on the page, open the menu above a chat. "Hide chat"
+takes it out of the list. "Undo" shows it again at once, and a new message shows it again
 later. murmur deletes nothing: `murmur history` still shows the chat.
+
+If you remove an agent, its chat closes, unless you began to write in it. You find it below
+"Removed agents" at the end of the list.
 
 ## Scripts
 

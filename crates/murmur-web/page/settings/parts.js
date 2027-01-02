@@ -43,3 +43,14 @@ function logSettings(current) {
     // As in murmur-proto.
     note(LOG_AGENTS));
 }
+
+// Plane, and the checks of the projects of this room.
+const planeSettings = () => {
+  const now = plane();
+  const place = now && `${now.address}/${now.workspace}`;
+  return block({ key: 'plane' }, h('div', { class: 'line wraps' }, grow(now
+    ? badge(...(now.problem ? ['WARNING_CIRCLE', 'Connected, with a problem', 'bad'] : ['CHECK_CIRCLE', 'Connected', 'good'])) : badge('CIRCLE_DASHED', 'Off', 'plain'), now && faint(place)),
+  now && button('Tasks', () => openView('Tasks'), { icon: 'CHECK_SQUARE' }), button(now ? 'Plane' : 'Connect Plane', () => openView('Plane'))),
+  now && taskProjects().map((project) => setting(`Checks of ${oneLine(project.name, 40)}`, `${project.key} in this room: ${levelName(project)}`, button('Change', () => showProject(project.key, 'checks'), { 'aria-label': `Change the checks of ${project.key}` }))),
+  note(now ? 'Whether agents get tasks is set for each room, and the project for each agent.' : 'Off until you connect it. The tasks are kept in Plane, a program for projects that you or your company runs. murmur shows you each step.'));
+};

@@ -169,6 +169,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Write another message that says what is different."],
     ),
     entry(
+        "message.ended",
+        "You wanted to take back a message, but it does not wait any more. It was denied, rejected, taken back or not delivered in time, so no agent gets it.",
+        &["Nothing is left to do. `murmur messages again <id>` sends it as a new message."],
+    ),
+    entry(
         "message.gone",
         "Only your own messages can be sent again or taken back. This one is not here. murmur deletes old messages, or somebody else wrote it.",
         &["Write it as a new message."],
@@ -182,6 +187,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "message.too_many_files",
         "One message or clip can hold up to 256 files.",
         &["Send fewer files at once, or pack them into an archive."],
+    ),
+    entry(
+        "message.waits",
+        "You wanted to send a message again, but the first one is still on its way. The agent would get the same text twice.",
+        &[
+            "Wait for it. `murmur history` shows how far it is.",
+            "Change it with `murmur messages edit <id>`, or stop it with `murmur messages take-back <id>`.",
+        ],
     ),
     entry(
         "service.failed",

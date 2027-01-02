@@ -215,6 +215,7 @@ fn silent(app: &mut App, ui: &mut Ui, machine: &MachineInfo) -> bool {
         );
         kit::note(ui, words);
         fleet::update_button(app, ui, machine);
+        fleet::too_old_part(app, ui, machine);
         return true;
     }
     failure_lines(ui, &failure);

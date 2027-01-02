@@ -1535,7 +1535,9 @@ seconds is one that counts.
 `murmur-daemon/src/log.rs` makes the records: starts and stops, connections, nets, files, and every
 `Hub::problem`. `log/follow.rs` writes who wrote to whom and what became of it, from the own entries
 of each room, so each event is written by one machine only. `log/events.rs` has logins, updates, Plane,
-the web page, and sounds and pop-ups that nobody got. If the last record about a run is not a stop, the next start says so. A record of a file
+the web page, and sounds and pop-ups that nobody got. `murmur copy` and `murmur paste` tell it what
+they found on the clipboard of the system and which formats the other program offered
+(`LogAsk::Clipboard`), so the log says why a copied file did not arrive, and never what it was. If the last record about a run is not a stop, the next start says so. A record of a file
 has the start of its hash in `about`, the same on both machines.
 
 **What is never in it:** the text of messages, what was copied, prompts, passwords, PINs, keys, codes
@@ -1718,6 +1720,9 @@ in the browser.
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
+  Sharing a text, "Go on" for an agent that stopped and the long explanation of an error are in
+  `/ways.js`, and in `ways.rs` of the window. The entries of `murmur explain` belong to the command
+  line: `main` gives them to both with `murmur_proto::explain_with`.
   `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. Each machine answers, and one serves it. It listens only on
@@ -2312,7 +2317,7 @@ Claude and those of others go into the editor or count only after the Human pres
 
 ### Removed conversations, templates and updates
 
-- A removed conversation is left out of lists on all machines of the Human, and comes
+- A removed conversation ("Hide chat" on the screens) is left out of lists on all machines of the Human, and comes
   back with a newer message. Nothing is deleted.
 - `Template { body: None }` deletes one. A template only wishes for settings that need
   the Human: `Engine::use_template` writes the texts of the room and asks for the rest
@@ -2582,8 +2587,8 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 
 ## Window
 
-- Eight views: Inbox, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
-  Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
+- Nine views in three groups: Inbox, Chats, Tasks; then Machines, Rooms, Agents; then Clipboard with
+  the transfers, Log, Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
   Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all
   that is wrong or waits, and says how many there are. Nothing else may add a banner. Only what

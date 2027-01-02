@@ -3,7 +3,8 @@
 
 use eframe::egui::Ui;
 use murmur_proto::{
-    AtLogin, ControlAsk, LocalAsk, LocalPlace, MachineInfo, MachineSettings, Request, WaitingChange,
+    AtLogin, ControlAsk, LocalAsk, LocalKey, LocalPlace, MachineInfo, MachineSettings, Request,
+    WaitingChange,
 };
 
 use super::{
@@ -55,7 +56,11 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
     if is_pressed {
         wish = Some(Wish::Edit(What::Terminal));
     }
-    wish = as_wish(hotkeys(ui, now)).or(wish);
+    let mut typed = None;
+    wish = as_wish(hotkeys(ui, now, &mut typed)).or(wish);
+    if let Some(keys) = typed {
+        wish = Some(Wish::Edit(What::Keys(keys)));
+    }
     ui.add_space(8.0);
     title(ui, "On its screen");
     let mut set = |asked: Asked| wish = as_wish(asked).or(wish.take());
@@ -69,8 +74,13 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
     wish
 }
 
-/// Which keys there are, whether they work, and what can be done about them.
-pub(in crate::views) fn hotkeys(ui: &mut Ui, now: &LocalPlace) -> Asked {
+/// Which keys there are, whether they work, and what can be done about them. `typed` gets
+/// the keys of now if the Human wants other ones.
+pub(in crate::views) fn hotkeys(
+    ui: &mut Ui,
+    now: &LocalPlace,
+    typed: &mut Option<Vec<LocalKey>>,
+) -> Asked {
     let local = |ask, done| Some((Request::Local(ask), done));
     let mut wish = None;
     let Some(keys) = &now.keys else {
@@ -98,13 +108,16 @@ pub(in crate::views) fn hotkeys(ui: &mut Ui, now: &LocalPlace) -> Asked {
     let test = "Test the hotkeys: somebody presses them there in the next 20 seconds";
     let all = [
         (word, format!("{word} the hotkeys")),
+        ("Change", "Change the hotkeys".to_owned()),
         ("Test", test.to_owned()),
         ("Remove", "Remove the hotkeys".to_owned()),
     ];
-    let shown = if keys.installed { &all[..] } else { &all[..1] };
+    let shown = if keys.installed { &all[..] } else { &all[..2] };
     match buttons(ui, "Hotkeys", &about, shown) {
         Some(0) => wish = local(set_up, "Hotkeys set up"),
-        Some(1) => wish = local(LocalAsk::TestKeys { seconds: 20 }, "Hotkeys tested"),
+        Some(1) if keys.installed => *typed = Some(keys.keys.clone()),
+        Some(1) => *typed = Some(Vec::new()),
+        Some(2) => wish = local(LocalAsk::TestKeys { seconds: 20 }, "Hotkeys tested"),
         Some(_) => wish = local(LocalAsk::RemoveKeys, "Hotkeys removed"),
         None => {}
     }

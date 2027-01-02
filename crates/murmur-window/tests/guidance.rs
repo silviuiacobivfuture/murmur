@@ -23,7 +23,7 @@ fn a_question_is_shown_on_every_view_once_no_message_waits() {
     let question = data::item(author, "laptop", 950, 60_000, question);
     state.status.questions.push(question);
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     assert!(stage.shows("Design tokens on laptop asks you"));
     stage.click_on("asks you. Answer");
     assert!(stage.shows("Claude asks you"));
@@ -58,7 +58,7 @@ fn an_interrupted_paste_can_continue_or_be_given_up() {
         is_old: false,
     });
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     assert!(stage.shows("The paste from laptop was interrupted"));
     // Also where the clipboard is.
     stage.ctrl(Key::Num7);
