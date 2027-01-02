@@ -4,9 +4,14 @@
 
 mod common;
 
-use common::*;
+use common::{
+    talk::{answer, read},
+    *,
+};
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{EntryId, Event, Handed, LeadGone, Packed, RouterSet, RouterStep, Sender};
+use murmur_proto::{
+    EntryId, Event, Handed, LeadGone, Packed, Quick, RouterSet, RouterStep, Sender,
+};
 
 fn words(engine: &Engine) -> Vec<String> {
     let waiting = engine.waits_for_router().into_iter();
@@ -191,4 +196,65 @@ fn entries_that_are_forged_or_unknown_change_nothing() {
         .receive(vec![forge(9, 2, 2_000, &step)], 2_000)
         .ok();
     assert!(!a.engine.has_router() && !a.engine.is_router_needed());
+}
+
+#[test]
+fn what_it_asks_back_is_news_and_that_it_handed_on_is_not() {
+    let (mut a, mut b) = routed();
+    let (a, b) = (&mut a.engine, &mut b.engine);
+    let unread = |engine: &Engine, now| -> Vec<EntryId> {
+        let all = engine.unread_of_router(now).into_iter();
+        all.map(|item| item.id).collect()
+    };
+    let asked = said(a, "fix it", 4_000);
+    sync_at(a, b, 4_000);
+    read(b, "sr", 4_100);
+    answer(b, "sr", "The shop or the office?", 4_200);
+    sync_at(a, b, 4_300);
+    let [question] = unread(a, 4_400)[..] else {
+        panic!("one question");
+    };
+    assert_eq!(unread(b, 4_400), [question]);
+    // Its message has a place now, so the question is over.
+    b.note_handed(handed(asked), 4_500).unwrap();
+    sync_at(a, b, 4_600);
+    assert!(unread(a, 4_700).is_empty() && unread(b, 4_700).is_empty());
+
+    said(a, "who works on the shop?", 5_000);
+    sync_at(a, b, 5_000);
+    read(b, "sr", 5_100);
+    answer(b, "sr", "api@desk does", 5_200);
+    sync_at(a, b, 5_300);
+    let found = unread(a, 5_400);
+    assert_eq!(found.len(), 1);
+    assert!(a.mark_read(&found, 5_500).unwrap());
+    assert!(unread(a, 5_600).is_empty());
+    a.turn_router(false, 6_000).unwrap();
+    sync_at(a, b, 6_000);
+    assert!(unread(b, 6_100).is_empty(), "nobody can answer it any more");
+}
+
+#[test]
+fn what_took_the_quick_way_waits_for_nobody() {
+    let (mut a, mut b) = routed();
+    let (a, b) = (&mut a.engine, &mut b.engine);
+    let quick = Quick {
+        text: "fix the search".into(),
+        files: 0,
+        room: "aa".into(),
+        room_name: "shop".parse().unwrap(),
+        to: "api@desk".parse().unwrap(),
+        entry: EntryId {
+            author: a.id(),
+            sequence: 1,
+        },
+    };
+    a.note_quick(quick.clone(), 4_000).unwrap();
+    sync_at(a, b, 4_000);
+    let chat = b.router_chat(None, 10).unwrap();
+    let Event::Routed(step) = &chat[0].event else {
+        panic!("not there: {chat:#?}");
+    };
+    assert_eq!(step.read(), Ok(RouterStep::Quick(quick)));
+    assert!(words(b).is_empty() && !b.is_router_needed());
 }

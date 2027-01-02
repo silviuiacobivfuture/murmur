@@ -27,6 +27,27 @@ pub enum RouterStep {
     /// The Human wrote while none ran. So one starts for the next message.
     Needed,
     Handed(Handed),
+    /// What the Human wrote went to an agent at once, without the router.
+    Quick(Quick),
+}
+
+/// A message that took the quick way. The router did not see it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quick {
+    /// The Human's own words. Of a long text only the beginning, with "…".
+    pub text: String,
+    /// How many files went with it.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub files: usize,
+    pub room: String,
+    pub room_name: Label,
+    pub to: Address,
+    /// The message in that room.
+    pub entry: EntryId,
+}
+
+fn is_none(count: &usize) -> bool {
+    *count == 0
 }
 
 /// A message of the Human went on to an agent.

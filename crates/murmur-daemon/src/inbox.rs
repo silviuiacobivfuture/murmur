@@ -4,18 +4,18 @@
 //! this machine, so no PIN is needed. To answer, a client goes to that room
 //! and gives the PIN of that one, as `guard` demands.
 
-use murmur_core::MachineId;
-use murmur_engine::Engine;
+use murmur_core::{Label, MachineId};
+use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, Reply, RoleRequest,
-    Waiting,
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, ROUTER, Reply,
+    RoleRequest, Waiting,
 };
 
 use crate::{
     DaemonError, changes, contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
-    news, start, takeover, tasks, versions,
+    news, router, start, takeover, tasks, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -24,6 +24,9 @@ const MAX_ANSWER: usize = 4 * 1024;
 /// A list ends early at this size. Nobody could look at more, and a client reads
 /// no more than 64 MiB.
 const MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// From this `READS` on, a client knows answers that are in no room.
+const READS_ROUTER: u16 = 7;
 
 /// Something that waits, and since when.
 type Since = (u64, Waiting);
@@ -165,6 +168,19 @@ pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
             answers.extend(unread.map(place));
             Ok::<_, DaemonError>(())
         });
+    }
+    if reads >= READS_ROUTER {
+        let name: Label = ROUTER.parse().map_err(|_| EngineError::Internal)?;
+        let of_router = |item: Item| {
+            let item = shorten(item);
+            let entry = InboxItem {
+                room: String::new(),
+                room_name: name.clone(),
+                what: Waiting::Answer { item: item.clone() },
+            };
+            (item.timestamp.millis, entry)
+        };
+        answers.extend(router::unread(house).into_iter().map(of_router));
     }
     blocking.sort_by_key(|(since, _)| *since);
     answers.sort_by_key(|(since, _)| *since);

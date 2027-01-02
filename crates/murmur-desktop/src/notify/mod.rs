@@ -222,6 +222,14 @@ impl Notifier {
         }
     }
 
+    /// Tells the Human that the router answered them or asks back.
+    pub fn router(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
+        match notice::router(item) {
+            Some(notice) => self.fall_back(&notice),
+            None => Ok(None),
+        }
+    }
+
     /// Asks whether an interrupted paste should continue.
     pub fn paste(&mut self, paste: &PasteInfo) -> Result<Option<Channel>, DesktopError> {
         self.fall_back(&notice::paste(paste))

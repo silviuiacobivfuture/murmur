@@ -39,6 +39,9 @@ pub(crate) async fn handle(house: &House, ask: RouteAsk, by: &By) -> Result<Repl
         RouteAsk::Find { text, files } => {
             let routed = find(house, &text, &files).await?;
             router::need(house, by.is_agent);
+            if !by.is_agent {
+                router::found(house, &text, &routed);
+            }
             Ok(Reply::Routed(routed))
         }
         RouteAsk::Show => {

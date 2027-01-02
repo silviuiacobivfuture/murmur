@@ -13,7 +13,7 @@ use crate::{
     house::House,
     hub::{Hub, now},
     human::Shown,
-    inbox, machine, main_role, phones, start, takeover, trust, upkeep, work,
+    inbox, machine, main_role, phones, router, start, takeover, trust, upkeep, work,
 };
 
 pub(crate) async fn handle(
@@ -48,7 +48,12 @@ pub(crate) async fn handle(
         } => dialogs::done(hub, &claude_session, &ask, &answers)?,
         Request::AnswerDialog { dialog, reply } => dialogs::answer(hub, dialog, reply)?,
         Request::Inbox => return inbox::list(house, by.reads),
-        Request::MarkRead { answers } => inbox::mark(hub, &answers)?,
+        Request::MarkRead { answers } => {
+            // Those of the router are in no room.
+            if !router::mark(house, &answers)? {
+                inbox::mark(hub, &answers)?;
+            }
+        }
         Request::Transcript {
             claude_session,
             path,

@@ -177,3 +177,4 @@
 {"router_set":"{\"on\":true}"}
 {"routed":"{\"handed\":{\"message\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"room\":\"07\",\"room_name\":\"home\",\"to\":{\"agent\":\"api\",\"machine\":\"desk\"},\"note\":\"n\",\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"by_human\":true}}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"priority\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"priority\":\"urgent\"}}"}
+{"routed":"{\"quick\":{\"text\":\"t\",\"files\":2,\"room\":\"07\",\"room_name\":\"home\",\"to\":{\"agent\":\"api\",\"machine\":\"desk\"},\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}

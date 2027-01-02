@@ -35,6 +35,10 @@ pub fn new(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
                 continue;
             }
             app.mark_read(ui.ctx(), std::slice::from_ref(entry), true);
+            if entry.is_of_router() {
+                app.go(View::Router);
+                continue;
+            }
             if let Some((agent, group)) = answerer(app, entry) {
                 let view = match group {
                     Some(_) => View::Messages,

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Address, Label, Recipient, Timestamp};
 use murmur_proto::{
-    Attachment, EntryId, Event, Handed, Item, Message, Packed, READS, ROUTER, RouterSet,
+    Attachment, EntryId, Event, Handed, Item, Message, Packed, Quick, READS, ROUTER, RouterSet,
     RouterStep, Sender, Sent,
 };
 
@@ -81,7 +81,7 @@ impl Engine {
                     let all = self.router.handed.entry(handed.message).or_default();
                     all.push(handed);
                 }
-                Err(_) => {}
+                Ok(RouterStep::Quick(_)) | Err(_) => {}
             },
             _ => {}
         }
@@ -150,6 +150,25 @@ impl Engine {
         self.step_router(&RouterStep::Handed(handed), now)
     }
 
+    /// The chat of the router has all that the Human wrote without an address.
+    pub fn note_quick(&mut self, quick: Quick, now: u64) -> Result<(), EngineError> {
+        self.step_router(&RouterStep::Quick(quick), now)
+    }
+
+    /// What the router answered or asked back and the Human did not read. That it handed
+    /// a message on is no news: the agent that has it answers.
+    pub fn unread_of_router(&self, now: u64) -> Vec<Item> {
+        if !self.is_router_on() {
+            return Vec::new();
+        }
+        let mut unread = self.unread_answers(now);
+        unread.retain(|item| match &item.event {
+            Event::Answer(answer) => self.handed(answer.to).is_empty(),
+            _ => false,
+        });
+        unread
+    }
+
     /// Where this message went, the first one first.
     pub fn handed(&self, message: EntryId) -> &[Handed] {
         self.router.handed.get(&message).map_or(&[], Vec::as_slice)
@@ -182,7 +201,12 @@ impl Engine {
     ) -> Result<Vec<Item>, EngineError> {
         let is_shown = |item: &Item| match &item.event {
             Event::Message(_) | Event::Answer(_) => item.event.is_known_to(READS),
-            Event::Routed(step) => matches!(step.read(), Ok(RouterStep::Handed(_))),
+            Event::Routed(step) => {
+                matches!(
+                    step.read(),
+                    Ok(RouterStep::Handed(_) | RouterStep::Quick(_))
+                )
+            }
             _ => false,
         };
         self.history_of(before, limit, |_| true, is_shown)

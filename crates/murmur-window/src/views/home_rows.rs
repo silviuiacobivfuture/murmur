@@ -182,7 +182,10 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     let Event::Answer(answer) = &item.event else {
         return false;
     };
-    let named = app.named_in(&entry.room, &who);
+    let named = match entry.is_of_router() {
+        true => only("The router".into()),
+        false => app.named_in(&entry.room, &who),
+    };
     let whose = app.look_in(&entry.room, &who, None);
     let title = format!("{} answered you", named.words());
     let (said, name) = (plain_line(&answer.text, 240), &entry.room_name);

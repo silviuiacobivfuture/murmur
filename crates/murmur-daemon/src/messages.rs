@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
-use murmur_engine::EngineError;
-use murmur_proto::{Activity, EntryId, MessageAsk, Reply, TransferAsk};
+use murmur_engine::{Draft, EngineError};
+use murmur_proto::{Activity, EntryId, MessageAsk, Reply, Request, Sender, TransferAsk};
 
 use crate::{
     DaemonError, files,
+    house::House,
     hub::{Hub, lock, now},
+    router,
 };
 
 pub(crate) fn handle(hub: &Hub, ask: MessageAsk) -> Result<Reply, DaemonError> {
@@ -29,6 +31,41 @@ pub(crate) fn handle(hub: &Hub, ask: MessageAsk) -> Result<Reply, DaemonError> {
     };
     hub.tell(Activity::HistoryChanged);
     Ok(reply)
+}
+
+/// Writes a message for an agent or for the Human, who was checked before.
+pub(crate) fn send(house: &House, hub: &Hub, request: Request) -> Result<Reply, DaemonError> {
+    let Request::Send {
+        from,
+        to,
+        text,
+        files,
+        reply_to,
+        why,
+        next,
+        together,
+    } = request
+    else {
+        return Err(EngineError::Internal.into());
+    };
+    let attachments = files::import(&*hub.blobs()?, &files)?;
+    let count = attachments.len();
+    let words = (from == Sender::User).then(|| text.clone());
+    let draft = Draft {
+        text,
+        attachments,
+        reply_to,
+        why: router::why_of(&from, why),
+        next,
+        together,
+        ..Draft::default()
+    };
+    let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
+    hub.tell(Activity::HistoryChanged);
+    if let Some(words) = words {
+        router::went(house, hub, (&words, count), &messages);
+    }
+    Ok(Reply::Sent { messages })
 }
 
 /// Those that an agent here does not get right now.

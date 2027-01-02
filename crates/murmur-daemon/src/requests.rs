@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_core::Label;
-use murmur_engine::{Draft, Engine};
+use murmur_engine::Engine;
 use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd, TurnEnd};
 
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, log, login, messages, nets, own, phones, preview, route, router, search,
+    human, invite, join, log, login, messages, nets, own, phones, preview, route, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
@@ -221,30 +221,7 @@ pub(crate) async fn handle(
             fleet::launched(hub, claude_session, launcher);
             Reply::Done
         }
-        Request::Send {
-            from,
-            to,
-            text,
-            files,
-            reply_to,
-            why,
-            next,
-            together,
-        } => {
-            let attachments = files::import(&*hub.blobs()?, &files)?;
-            let draft = Draft {
-                text,
-                attachments,
-                reply_to,
-                why: router::why_of(&from, why),
-                next,
-                together,
-                ..Draft::default()
-            };
-            let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
-            hub.tell(Activity::HistoryChanged);
-            Reply::Sent { messages }
-        }
+        request @ Request::Send { .. } => messages::send(house, hub, request)?,
         Request::Handover {
             claude_session,
             key,

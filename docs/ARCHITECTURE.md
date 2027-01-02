@@ -610,6 +610,10 @@ group of their machines, see `own`. That group is a hidden room with its own enc
 - `Elsewhere` is only for the Human. It takes the first copy back if its agent did not read it.
 - No agent can write to the router, and its name is reserved, as `lead` is.
 - Each `Routed` entry in the chat says where a message went. Screens show the newest one for each.
+- `RouterStep::Quick` is a copy of what took the quick way while the router is on. No client reports
+  it: `router/quick.rs` remembers what `Find` was asked, and knows the message again in `Send`.
+- What the router answers is in the inbox with no room (`InboxItem::is_of_router`), for clients that
+  read 7. An answer to a message that was handed on is left out. `MarkRead` looks in the group first.
 
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.

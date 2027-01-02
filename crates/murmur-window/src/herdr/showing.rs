@@ -11,7 +11,7 @@ use super::{
     tree::{Pane, Shown},
 };
 use crate::{
-    app::App,
+    app::{App, View},
     inbox::{answerer, key_of},
     whose::Named,
 };
@@ -133,6 +133,9 @@ impl App {
             return self.open_entry(entry);
         }
         let answers = self.inbox.new_answers();
+        if answers.first().is_some_and(InboxItem::is_of_router) {
+            return self.go(View::Router);
+        }
         let first = answers.first().and_then(|entry| {
             let Recipient::Agent(who) = answerer(self, entry)?.0 else {
                 return None;

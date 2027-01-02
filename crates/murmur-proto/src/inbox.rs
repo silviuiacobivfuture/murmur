@@ -14,7 +14,7 @@ pub const MAX_READ: usize = 200;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InboxItem {
     /// The ID that `Request::Select` takes. An answer goes to this room,
-    /// whichever one a screen shows.
+    /// whichever one a screen shows. Empty for the router, which is in no room.
     #[serde(rename = "session")]
     pub room: String,
     #[serde(rename = "session_name")]
@@ -75,6 +75,13 @@ pub enum Waiting {
     Context {
         proposal: ContextProposal,
     },
+}
+
+impl InboxItem {
+    /// Whether it is an answer of the router. Only for clients that read 7.
+    pub fn is_of_router(&self) -> bool {
+        self.room.is_empty() && matches!(self.what, Waiting::Answer { .. })
+    }
 }
 
 impl Waiting {

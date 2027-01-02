@@ -29,10 +29,27 @@ impl App {
         ctx.request_repaint();
     }
 
+    /// Its chat is on screen, and has the answer.
+    fn note_router_read(&mut self, ctx: &Context) {
+        let new = self.inbox.new_answers();
+        let is_shown = |entry: &&InboxItem| {
+            entry.is_of_router()
+                && !self.inbox.tried.contains(&key_of(entry))
+                && key_of(entry).1.is_some_and(|id| self.router.talk.has(id))
+        };
+        let seen: Vec<_> = new.iter().filter(is_shown).cloned().collect();
+        if !seen.is_empty() {
+            self.mark_read(ctx, &seen, false);
+        }
+    }
+
     /// An answer is read once its conversation, or its agent's work, is on
     /// screen.
     pub(crate) fn note_read(&mut self, ctx: &Context) {
         let is_there = self.model.is_online() && self.model.status.is_some();
+        if is_there && self.view == View::Router && self.has_view() {
+            self.note_router_read(ctx);
+        }
         let shown: Vec<_> = match self.herdr.is_open {
             true => {
                 let panes = self.herdr.feeds.on_screen.iter().cloned();

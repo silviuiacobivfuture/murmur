@@ -107,6 +107,12 @@ impl Screen {
                 self.look_at(&room);
                 let _ = self.notifier.answer(&item);
             }
+            News::Router(item) => {
+                // It is in no room, so any of them says how to notify.
+                let room = self.statuses.keys().next().cloned();
+                self.look_at(&room.unwrap_or_default());
+                let _ = self.notifier.router(&item);
+            }
             News::Activity(activity) => match *activity {
                 Activity::ContinuePaste => super::again(&["paste", "--continue", "--notify"]),
                 Activity::OpenSsh { machine } => super::ssh_window::open(&room, &machine),

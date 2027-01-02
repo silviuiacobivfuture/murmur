@@ -136,16 +136,6 @@ function taskLine(task, room = here.id) {
     faint(when(since)));
 }
 
-const MAX_HOME_TASKS = 5;
-// On Home, below what waits for the Human, which has cards of its own.
-function tasksPart() {
-  // Those that do not go on are above, see `needsLook`.
-  const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
-  if (!all.length) return null;
-  return section('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { 'aria-label': `All ${all.length} tasks` }),
-    block({ class: 'rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
-}
-
 const isGoal = ({ place }) => Boolean(place && place.goal);
 const taskTitle = ({ task: { title, ...task }, wish }) => ({
   allow: `May your agents do “${plainLine(title, 80)}”?`,
