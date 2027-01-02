@@ -7,8 +7,8 @@ use murmur_tailnet::Client as Tailscale;
 
 use crate::common::*;
 
-/// Its networks are the profiles `home` and `work`. A file holds which one is
-/// active, and it is offline while there is another one with that name.
+/// Its networks are the profiles `home` and `work`, unless there is a file such as
+/// `without-work`. A file holds which one is active, and it is offline while there is another one with that name.
 const CLIENT: &str = r#"#!/bin/sh
 at="$(dirname "$0")/active"
 now="$(cat "$at")"
@@ -19,6 +19,7 @@ case "$*" in
   "debug prefs") echo "{\"ControlURL\":\"https://$now.example\"}" ;;
   "switch --list --json")
     for one in home work; do
+      [ -e "$(dirname "$0")/without-$one" ] && continue
       [ "$one" = "$now" ] && on=true || on=false
       echo "{\"id\":\"$one\",\"tailnet\":\"$one.example\",\"selected\":$on}"
     done | paste -sd, - | sed 's/^/[/;s/$/]/' ;;
@@ -50,17 +51,17 @@ pub fn active(machine: &Machine) -> String {
     text.unwrap().trim().into()
 }
 
-fn request(change: NetChange) -> Request {
+pub fn request(change: NetChange) -> Request {
     let password = Secret(PASSWORD.into());
     Request::ChangeNets { change, password }
 }
 
-async fn change(machine: &Machine, change: NetChange) {
+pub async fn change(machine: &Machine, change: NetChange) {
     let reply = machine.ask(request(change)).await;
     assert_eq!(reply.unwrap(), Reply::Done);
 }
 
-fn name(text: &str) -> murmur_core::Label {
+pub fn name(text: &str) -> murmur_core::Label {
     text.parse().unwrap()
 }
 

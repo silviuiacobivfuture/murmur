@@ -219,6 +219,7 @@ fn act(house: &Arc<House>, room: &Arc<Room>, after: After) -> Then {
         }
         After::Reconnect => upkeep::reconnect(house),
         After::Reopen => house.reopen.notify_one(),
+        After::Follow => house.spawn(crate::own::follow_room(house.clone())),
         After::Try(net) => house.spawn(control::try_net(house.clone(), room.clone(), net)),
     }
     Then::Stay(None)

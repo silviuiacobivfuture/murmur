@@ -82,7 +82,7 @@ pub use clipboard::ClipboardError;
 pub use control::Program;
 pub use error::{
     BackupError, ControlError, DaemonError, DefaultsError, DriveError, HelpError, MachineError,
-    OwnError, PageError, RoleError, RouteError, SoundError, StartError, WorkError,
+    NetsError, OwnError, PageError, RoleError, RouteError, SoundError, StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;

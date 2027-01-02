@@ -75,3 +75,9 @@ impl Diagnostic for NetsError {
         .into()
     }
 }
+
+impl From<NetsError> for crate::DaemonError {
+    fn from(error: NetsError) -> Self {
+        Self::Own(super::OwnError::Nets(error))
+    }
+}

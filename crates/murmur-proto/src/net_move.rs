@@ -42,7 +42,7 @@ impl MoveFate {
             Self::Stays => "stays, because you left it out",
             Self::TakenOff => "cannot come: you took it off that net",
             Self::NotSignedIn => "cannot come: it is not signed in to that net",
-            Self::Off => "cannot be asked: it is off",
+            Self::Off => "cannot be asked: it is off, or on another net",
             Self::NotTold => "unknown: its Tailscale tells murmur nothing",
             Self::Silent => "unknown: it did not say its nets yet",
             Self::Unclear => "unknown: two nets have the same name there",
@@ -59,7 +59,7 @@ impl MoveFate {
                 "Run `tailscale login` on it first. Or switch it later, after you signed in.".into()
             }
             Self::Off => format!(
-                "Switch it on first. Or run `murmur net move {net}` on it when it is on again."
+                "If it is off, switch it on first. Or run `murmur net move {net}` on it later."
             ),
             Self::NotTold => NetState::NotTold.about()?.into(),
             Self::Silent => NetState::Silent.about()?.into(),

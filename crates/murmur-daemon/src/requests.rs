@@ -39,6 +39,8 @@ pub(crate) enum After {
     Reopen,
     /// Try this net, and then open everything again.
     Try(Label),
+    /// Switch to the net of a room that moves.
+    Follow,
 }
 
 pub(crate) async fn handle(
@@ -63,10 +65,8 @@ pub(crate) async fn handle(
         }
         Request::Nets => Reply::Nets(nets::nets(hub).await?),
         Request::ChangeNets { change, password } => {
-            if nets::change(hub, change, password).await? {
-                return Ok((Reply::Done, After::Reopen));
-            }
-            Reply::Done
+            let after = nets::change(house, hub, change, password).await?;
+            return Ok((Reply::Done, after));
         }
         Request::FindRooms => find::find(hub, net).await?,
         Request::Join {

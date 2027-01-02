@@ -26,6 +26,7 @@ use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
+pub use self::own::NetsError;
 pub use self::{
     backup::BackupError, control::ControlError, defaults::DefaultsError, drive::DriveError,
     help::HelpError, machine::MachineError, own::OwnError, page::PageError, role::RoleError,
