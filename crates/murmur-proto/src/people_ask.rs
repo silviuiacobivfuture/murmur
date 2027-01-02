@@ -2,10 +2,10 @@
 
 use std::path::PathBuf;
 
-use murmur_core::{Label, Timestamp};
+use murmur_core::{Address, Label, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, PersonLine};
+use crate::{Danger, EntryId, PersonLine, ShareLevel, WishInfo};
 
 /// Of one answer.
 pub const PERSON_LINES: u16 = 100;
@@ -31,9 +31,43 @@ pub enum PeopleAsk {
         reply_to: Option<EntryId>,
     },
     /// The Human looked at all that this person wrote.
-    Seen { with: Label },
+    Seen {
+        with: Label,
+    },
     /// Takes nothing from a person of the room, or takes it again.
-    Block { who: Label, blocked: bool },
+    Block {
+        who: Label,
+        blocked: bool,
+    },
+    /// Wishes for agents and loans, of both sides, newest first. `PeopleReply::Wishes`.
+    Wishes,
+    /// Asks a person of the room for an agent of theirs.
+    AskAgent {
+        of: Label,
+        /// What it is for. Required, since the other one decides by it.
+        why: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        millis: Option<u64>,
+    },
+    /// The yes to a wish. Needs the password of murmur each time, as `ShareAsk::Give`.
+    Lend {
+        wish: EntryId,
+        /// On a machine of this Human.
+        agent: Address,
+        level: ShareLevel,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        millis: Option<u64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        trusted: Vec<Danger>,
+    },
+    Refuse {
+        wish: EntryId,
+        why: String,
+    },
+    /// Ends a loan at once, or takes a wish back. Both sides can.
+    End {
+        wish: EntryId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,4 +81,5 @@ pub enum PeopleReply {
     Written {
         id: EntryId,
     },
+    Wishes(Vec<WishInfo>),
 }

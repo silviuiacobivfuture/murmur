@@ -25,6 +25,7 @@ mod handover;
 mod history;
 mod humans;
 mod kinds;
+mod lend;
 mod log;
 mod members;
 mod messages;

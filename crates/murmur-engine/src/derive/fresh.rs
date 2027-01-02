@@ -4,8 +4,8 @@ use murmur_core::VersionVector;
 
 use crate::{
     Engine, answers::Answers, arrange::Arranged, bound::Bound, chats::Chats, contexts::Contexts,
-    conversation::Talks, dialogs::Dialogs, history::History, messages::Messages, nets::Nets,
-    people::Names, phones::Phones, roles::Roles, room_log::RoomLog, share::Shares,
+    conversation::Talks, dialogs::Dialogs, history::History, lend::Lends, messages::Messages,
+    nets::Nets, people::Names, phones::Phones, roles::Roles, room_log::RoomLog, share::Shares,
     templates::Templates,
 };
 
@@ -27,6 +27,7 @@ impl Engine {
         self.arranged = Arranged::default();
         self.shares = Shares::default();
         self.chats = Chats::default();
+        self.lends = Lends::default();
         self.templates = Templates::default();
         self.contexts = Contexts::default();
         self.bound = Bound::default();

@@ -80,7 +80,7 @@ impl TrustWord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShareTime(pub Option<u64>);
 
-fn time(text: &str) -> Result<ShareTime, String> {
+pub(super) fn time(text: &str) -> Result<ShareTime, String> {
     const MINUTE: u64 = 60_000;
     let wrong = || "write a time such as 30m, 8h or 7d, or until-ended".to_owned();
     if text == "until-ended" {

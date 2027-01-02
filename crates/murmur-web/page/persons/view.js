@@ -82,6 +82,7 @@ function personTalk(name) {
 }
 
 const personActs = ({ name, chat: chat_ }) => [
+  { name: 'Ask for an agent', about: 'You say what it is for, and they decide.', icon: 'ROBOT', blocked: blocked() || (chat_ && chat_.is_blocked ? `You blocked ${name}` : null), run: () => withScript(shareScript, ({ askForAgent }) => askForAgent(name)) },
   chat_ && chat_.is_blocked
     ? { name: 'Take messages again', about: 'What they wrote in between arrives now.', icon: 'CHECK', blocked: blocked(), run: () => act(blockPerson(name, false)) }
     : { name: 'Block', about: 'You get nothing from them any more.', icon: 'PROHIBIT', blocked: blocked(), run: () => openOverlay(askFirst(`Block ${name}?`, `You get no message from ${name} any more, and they are not told. They stay in the room. You can change this at any time.`, 'Block', blockPerson(name, true))) },

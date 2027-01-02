@@ -231,6 +231,7 @@ impl Engine {
             engine.board.turn_over(&engine.versions);
             engine.route_arrivals(now)?;
             engine.confirm_notes(now)?;
+            engine.pin_loans(now)?;
             Ok(added)
         })
     }

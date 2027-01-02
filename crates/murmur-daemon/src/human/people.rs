@@ -1,18 +1,18 @@
 //! What this Human and other people of the room write to each other. Nothing of it is for
 //! agents, and they can do none of it.
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 use murmur_core::MachineId;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Activity, HumanId, PERSON_LINES, PeopleAsk, PeopleReply, Reply};
+use murmur_proto::{Activity, HumanId, PERSON_LINES, PeopleAsk, PeopleReply, Reply, ShareLevel};
 
 use crate::{
     DaemonError, LoginError,
     clients::By,
     files,
     house::{House, Room},
-    hub::{Hub, now},
+    hub::{Active, Hub, now},
 };
 
 pub(crate) async fn people(
@@ -55,7 +55,7 @@ pub(crate) async fn people(
             let has_news = hub.with(|active| {
                 let engine = &active.engine;
                 let who = engine.human_named(&with)?;
-                let chats = engine.person_chats();
+                let chats = engine.person_chats(now());
                 Ok::<_, EngineError>(chats.get(&who).is_some_and(|chat| chat.unread > 0))
             })?;
             if has_news {
@@ -66,6 +66,42 @@ pub(crate) async fn people(
         PeopleAsk::Block { who, blocked } => {
             hub.update(|engine| engine.block_person(&who, blocked, now()))?;
             hub.tell(Activity::HistoryChanged);
+            Reply::Done
+        }
+        PeopleAsk::Wishes => {
+            let list = |active: &mut Active| Ok::<_, DaemonError>(active.engine.wish_list(now()));
+            Reply::People(PeopleReply::Wishes(hub.with(list)?))
+        }
+        PeopleAsk::AskAgent { of, why, millis } => {
+            hub.update(|engine| engine.ask_for_agent(&of, &why, millis, now()))?;
+            hub.tell(Activity::StatusChanged);
+            Reply::Done
+        }
+        PeopleAsk::Lend {
+            wish,
+            agent,
+            level,
+            millis,
+            trusted,
+        } => {
+            let until = millis.map(|millis| now().saturating_add(millis));
+            // Only with full access there is something to trust them with.
+            let trusted = match level {
+                ShareLevel::Full => trusted.into_iter().collect(),
+                ShareLevel::View | ShareLevel::Answer => BTreeSet::new(),
+            };
+            hub.update(|engine| engine.lend(wish, &agent, (level, until), trusted, now()))?;
+            hub.tell(Activity::StatusChanged);
+            Reply::Done
+        }
+        PeopleAsk::Refuse { wish, why } => {
+            hub.update(|engine| engine.refuse_wish(wish, &why, now()))?;
+            hub.tell(Activity::StatusChanged);
+            Reply::Done
+        }
+        PeopleAsk::End { wish } => {
+            hub.update(|engine| engine.end_agent_wish(wish, now()))?;
+            hub.tell(Activity::StatusChanged);
             Reply::Done
         }
     })

@@ -32,11 +32,8 @@ function waitingCard({ room, what }, first) {
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'role') return takeoverCard(what.request, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
-  if (kind === 'context') return block({ key: keyOf({ room, what }) }, word(contextTitle(what.proposal), 'medium wrapped'), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
-    line(button('Look at it', () => {
-      if (room !== here.id) switchRoom(room);
-      withScript(contextScript, ({ openProposal }) => openProposal(what.proposal));
-    }, { blocked: whyNotGo(room) })));
+  if (kind === 'context') return latePart(contextScript, 'proposalCard', what.proposal, room);
+  if (kind === 'wish') return latePart(shareScript, 'wishCard', what.wish, room);
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
@@ -53,6 +50,7 @@ function titleOfWaiting({ room, what }) {
     case 'role': return takeoverTitle(what.request, room);
     case 'versions': return versionsTitle(what.versions);
     case 'context': return contextTitle(what.proposal);
+    case 'wish': return `${clean(what.wish.person)} asks you for an agent`;
     default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }

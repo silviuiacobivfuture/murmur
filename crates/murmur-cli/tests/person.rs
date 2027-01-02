@@ -8,7 +8,7 @@ use common::*;
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
     EntryId, HumanInfo, PeopleAsk, PeopleReply, PersonChat, PersonLine, PersonState, Reply,
-    Request, Status,
+    Request, ShareLevel, Status, WishInfo, WishState,
 };
 
 fn id(sequence: u64) -> EntryId {
@@ -148,4 +148,106 @@ async fn nothing_is_written_without_words_or_files() {
     let line = ["person", "write", "ann", "  "];
     assert_ne!(world.run(&line, people(status)).await, 0);
     assert_eq!(world.changes(), []);
+}
+
+fn wish(is_yours: bool, state: WishState) -> WishInfo {
+    WishInfo {
+        id: id(5),
+        person: Some(label("ann")),
+        is_yours,
+        why: "to check my\u{1b}[31m plan".into(),
+        millis: Some(7_200_000),
+        at: NOW,
+        state,
+        since: NOW,
+        agent: None,
+        level: None,
+        until: None,
+        answer: String::new(),
+        ended_by_you: false,
+    }
+}
+
+fn asked_for(wish: WishInfo) -> impl FnMut(&Request) -> Reply + Send + 'static {
+    let mut usual = people(two_people(PersonChat::default(), "attic"));
+    move |request| match request {
+        Request::People(PeopleAsk::Wishes) => {
+            Reply::People(PeopleReply::Wishes(vec![wish.clone()]))
+        }
+        Request::People(_) => Reply::Done,
+        other => usual(other),
+    }
+}
+
+const WISH: &str = "070707-5";
+
+#[tokio::test]
+async fn a_wish_needs_a_reason_and_says_what_happens_next() {
+    let mut world = World::new();
+    let waits = || asked_for(wish(true, WishState::Waits));
+    assert_ne!(world.run(&["person", "ask-agent", "ann"], waits()).await, 0);
+    assert_eq!(world.changes(), []);
+
+    let line = [
+        "person",
+        "ask-agent",
+        "ann",
+        "--why",
+        "a test",
+        "--for",
+        "2h",
+    ];
+    assert_eq!(world.run(&line, waits()).await, 0);
+    let expected = Request::People(PeopleAsk::AskAgent {
+        of: label("ann"),
+        why: "a test".into(),
+        millis: Some(7_200_000),
+    });
+    assert!(world.changes().contains(&expected));
+    assert!(world.out.text().contains("7 days"));
+}
+
+#[tokio::test]
+async fn the_list_shows_the_reason_and_what_to_do() {
+    for (wish, says) in [
+        (wish(false, WishState::Waits), "murmur person lend 070707-5"),
+        (wish(true, WishState::Waits), "takes it back"),
+        (wish(true, WishState::Lent), "murmur person agent 070707-5"),
+        (wish(true, WishState::Expired), "nobody answered"),
+        (wish(false, WishState::Ended), "ann ended it"),
+    ] {
+        let mut world = World::new();
+        let line = ["person", "requests"];
+        assert_eq!(world.run(&line, asked_for(wish)).await, 0);
+        let shown = world.out.text();
+        assert!(shown.contains(says), "{shown}");
+        assert!(!shown.contains("\u{1b}[31m"), "{shown:?}");
+    }
+}
+
+#[tokio::test]
+async fn lending_asks_first_and_names_the_limits() {
+    let line = [
+        "person", "lend", WISH, "api@desk", "--level", "full", "--for", "1h",
+    ];
+    let waits = || asked_for(wish(false, WishState::Waits));
+    let mut world = World::new();
+    world.person(&["n"]);
+    assert_eq!(world.run(&line, waits()).await, 4);
+    assert_eq!(world.changes(), []);
+    let shown = world.err.text();
+    assert!(shown.contains("none of your other agents"), "{shown}");
+    assert!(shown.contains("It ends by itself after 1h"), "{shown}");
+
+    let mut world = World::new();
+    world.person(&["y"]);
+    assert_eq!(world.run(&line, waits()).await, 0);
+    let expected = Request::People(PeopleAsk::Lend {
+        wish: id(5),
+        agent: "api@desk".parse().unwrap(),
+        level: ShareLevel::Full,
+        millis: Some(3_600_000),
+        trusted: vec![],
+    });
+    assert_eq!(world.changes(), [expected]);
 }

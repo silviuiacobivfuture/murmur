@@ -128,6 +128,7 @@ fn of_waiting(what: &Waiting, foreign: &[String], since: u64) -> Option<Open> {
                 since,
             )
         }
+        Waiting::Wish { wish } => Open::entry(NewsKind::AgentWish, &wish.id, since),
         Waiting::Update { notice } => {
             let key = key(&[b"release", notice.release.version.as_bytes()]);
             Open::new(NewsKind::Version, key, 0)

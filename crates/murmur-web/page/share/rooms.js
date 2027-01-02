@@ -11,7 +11,7 @@ function borrowedIn(room, { got, views = [], at: seen }) {
   const people = new Map();
   const of = (human) => {
     const key = keyOfShared(room, human);
-    if (!people.has(key)) people.set(key, { key, room, room_name: nameOfRoom(room), human, level: 'view', until: null, machines: [], skew: 0 });
+    if (!people.has(key)) people.set(key, { key, room, room_name: nameOfRoom(room), human, level: sharedOne(key)?.level || 'view', until: null, machines: [], skew: 0 });
     return people.get(key);
   };
   for (const { human, level, until, machines: names_, trusted } of got) Object.assign(of(human), { level, until, names: names_, trusted });
@@ -121,7 +121,7 @@ function lostTexts(one) {
   // An answer on its way is not lost yet.
   return textsOf(one).filter(({ key }) => {
     const to = key.slice(one.key.length + 1);
-    if (one.is === 'ended' || !(to.includes('@') ? mayWrite(one) : mayAnswer(one))) return true;
+    if (one.is === 'ended' || !(to.includes('@') ? mayWrite(one, to) : mayAnswer(one))) return true;
     return one.is === 'open' && !(open.has(to) || isAway(to) || isPending((action) => action.draft === key));
   });
 }

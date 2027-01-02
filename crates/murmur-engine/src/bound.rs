@@ -54,6 +54,11 @@ impl Engine {
         self.bound.marks.len()
     }
 
+    /// Of an entry that can be answered, to compare it with what an answer saw.
+    pub fn mark(&self, id: EntryId) -> Option<[u8; 32]> {
+        self.bound.marks.get(&id).copied()
+    }
+
     /// Over all that the author signed: who, which number, when, and the hash of the
     /// body.
     fn mark_of(&self, entry: &Entry) -> [u8; 32] {

@@ -154,6 +154,28 @@ pub const ENTRIES: &[Explanation] = &[
         &["Run `murmur person unblock <name>`. Then write again."],
     ),
     entry(
+        "wish.reason",
+        "A request for an agent needs a reason. The other person decides by it. It can have 500 \
+         characters.",
+        &["Say in one or two sentences what the agent is for."],
+    ),
+    entry(
+        "wish.too_many",
+        "3 requests to one person can wait at once. You can ask a person 10 times in a day.",
+        &[
+            "Wait until the person answers.",
+            "Or take a request back with `murmur person end <id>`.",
+        ],
+    ),
+    entry(
+        "wish.over",
+        "This request was answered or taken back. Or nobody answered it in 7 days.",
+        &[
+            "Run `murmur person requests` to see what became of it.",
+            "To get an agent, ask again.",
+        ],
+    ),
+    entry(
         "human.too_many",
         "A room can have 64 Humans.",
         &["Create another room for the others."],

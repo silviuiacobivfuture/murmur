@@ -77,6 +77,16 @@ pub(crate) async fn look(hub: &Arc<Hub>) {
                 }
             }
         }
+        // An agent that was lent is shown by the same question to its machine.
+        for (human, loan) in engine.loans_got(now()) {
+            let id = loan.agent.machine;
+            if let Some(name) = names.get(&id) {
+                wanted.retain(|(one, _, _, is_over)| *one != id || !is_over);
+                if !wanted.iter().any(|(one, ..)| *one == id) {
+                    wanted.push((id, name.clone(), engine.human_name(human), false));
+                }
+            }
+        }
         Ok::<_, crate::DaemonError>(wanted)
     });
     let wanted = wanted.unwrap_or_default();

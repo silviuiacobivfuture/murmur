@@ -7,14 +7,12 @@
 //! before this machine knows that.
 
 mod files;
+mod show;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp};
-use murmur_proto::{
-    Attachment, EntryId, Event, HumanId, Packed, PersonBond, PersonChat, PersonLine, PersonNote,
-    PersonState, decode,
-};
+use murmur_proto::{Attachment, EntryId, Event, HumanId, Packed, PersonBond, PersonNote};
 
 use crate::{
     Engine, EngineError,
@@ -89,19 +87,25 @@ impl Engine {
         }
     }
 
-    pub(crate) fn learn_bond(&mut self, at: Moment, to: Human, bond: &Packed<PersonBond>) {
+    pub(crate) fn learn_bond(
+        &mut self,
+        id: EntryId,
+        at: Moment,
+        to: Human,
+        bond: &Packed<PersonBond>,
+    ) {
         let (_, author, _) = at;
-        if let Ok(PersonBond::Blocked { who, blocked }) = bond.read()
-            && self.members.human(author) == Some(to)
-        {
-            let held = self
-                .chats
-                .blocked
-                .entry((author, who))
-                .or_insert((at, blocked));
-            if held.0 < at {
-                *held = (at, blocked);
+        match bond.read() {
+            Ok(PersonBond::Blocked { who, blocked }) if self.members.human(author) == Some(to) => {
+                let held = self.chats.blocked.entry((author, who));
+                let held = held.or_insert((at, blocked));
+                if held.0 < at {
+                    *held = (at, blocked);
+                }
             }
+            // By a later version, or for somebody who has no say in it.
+            Ok(PersonBond::Blocked { .. }) | Err(_) => {}
+            Ok(bond) => self.learn_wish(id, at, to, bond),
         }
     }
 
@@ -174,6 +178,9 @@ impl Engine {
         let to = self.own_human();
         self.transact(now, |engine| {
             engine.record(Event::Bond { to, bond }, now)?;
+            if blocked {
+                engine.end_all_with(who, now)?;
+            }
             // What they wrote in between arrives now.
             engine.confirm_notes(now)
         })
@@ -237,107 +244,6 @@ impl Engine {
         self.is_same_human(id.author)
             || !self.is_person_blocked(other)
             || id.sequence <= self.marked(self.own_human(), false, id.author)
-    }
-
-    /// The messages of both, newest first, and whether there are more.
-    pub fn person_page(
-        &self,
-        name: &Label,
-        before: Option<Timestamp>,
-        limit: usize,
-    ) -> Result<(Vec<PersonLine>, bool), EngineError> {
-        let other = self.other_human(name)?;
-        let mut lines = Vec::new();
-        for ((at, id), to) in self.chats.said.iter().rev() {
-            if before.is_some_and(|before| *at >= before)
-                || !self.belongs(*id, *to, other)
-                || !self.is_shown(*id, other)
-            {
-                continue;
-            }
-            let Some((text, attachments, reply_to)) = self.person_said(*id)? else {
-                continue;
-            };
-            if lines.len() >= limit {
-                return Ok((lines, true));
-            }
-            lines.push(PersonLine {
-                id: *id,
-                at: *at,
-                is_yours: self.is_same_human(id.author),
-                machine: self.members.name(id.author).ok_or(EngineError::Internal)?,
-                text,
-                attachments,
-                reply_to,
-                state: self.person_state(*id, *to),
-            });
-        }
-        Ok((lines, false))
-    }
-
-    #[allow(clippy::type_complexity)]
-    fn person_said(
-        &self,
-        id: EntryId,
-    ) -> Result<Option<(String, Vec<Attachment>, Option<EntryId>)>, EngineError> {
-        let Some(shown) = self.store.shown(id.author, id.sequence)? else {
-            return Ok(None);
-        };
-        let Ok(Event::Personal { note, .. }) = decode(&shown.entry.body) else {
-            return Ok(None);
-        };
-        Ok(match note.read() {
-            Ok(PersonNote::Said {
-                text,
-                attachments,
-                reply_to,
-            }) => Some((text, attachments, reply_to)),
-            _ => None,
-        })
-    }
-
-    fn person_state(&self, id: EntryId, to: Human) -> PersonState {
-        if id.sequence <= self.marked(to, true, id.author) {
-            PersonState::Read
-        } else if id.sequence <= self.marked(to, false, id.author) {
-            PersonState::Arrived
-        } else {
-            PersonState::Waits
-        }
-    }
-
-    /// Each chat with somebody who is in the room, without a word of it.
-    pub fn person_chats(&self) -> BTreeMap<Option<HumanId>, PersonChat> {
-        let own = self.own_human();
-        let humans = self.humans().into_iter().map(|(human, _)| human);
-        let mut chats: BTreeMap<_, _> = humans
-            .filter(|human| *human != own)
-            .map(|human| {
-                let chat = PersonChat {
-                    is_blocked: self.is_person_blocked(human),
-                    ..PersonChat::default()
-                };
-                (human, chat)
-            })
-            .collect();
-        for ((at, id), to) in &self.chats.said {
-            let Some(from) = self.members.human(id.author) else {
-                continue;
-            };
-            let other = if from == own { *to } else { from };
-            if !self.belongs(*id, *to, other) || !self.is_shown(*id, other) {
-                continue;
-            }
-            let Some(chat) = chats.get_mut(&other) else {
-                continue;
-            };
-            chat.last_at = Some(at.millis);
-            if from != own && self.person_state(*id, own) != PersonState::Read {
-                chat.unread += 1;
-                chat.wrote_at = Some(at.millis);
-            }
-        }
-        chats
     }
 
     /// The Human looked at all that a person wrote to them. Returns whether that is new.

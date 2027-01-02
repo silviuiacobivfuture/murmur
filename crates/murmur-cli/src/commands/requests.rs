@@ -8,10 +8,11 @@ mod role;
 use murmur_core::Label;
 use murmur_proto::{
     ChangeInfo, ContextProposal, Reply, Request, RoleRequest, Status, TaskInfo, TaskWish, Waiting,
+    WishInfo,
 };
 pub use role::*;
 
-use super::{Outcome, changes, contexts, finish, tasks, versions};
+use super::{Outcome, changes, contexts, finish, person, tasks, versions};
 use crate::{
     CliError, Env,
     args::Requests,
@@ -49,6 +50,8 @@ enum Asked {
     Change(ChangeInfo),
     Task(TaskInfo, TaskWish),
     Context(ContextProposal),
+    /// Of another person, for an agent.
+    Wish(WishInfo),
 }
 
 impl Asked {
@@ -57,6 +60,7 @@ impl Asked {
             Self::Role(request) => matches(typed, request.id),
             Self::Change(change) => matches(typed, change.id),
             Self::Context(one) => matches(typed, one.id),
+            Self::Wish(wish) => matches(typed, wish.id),
             Self::Task(task, _) => task.key.eq_ignore_ascii_case(typed.trim()),
         }
     }
@@ -66,6 +70,7 @@ impl Asked {
             (Self::Role(one), Self::Role(other)) => one.id == other.id,
             (Self::Change(one), Self::Change(other)) => one.id == other.id,
             (Self::Context(one), Self::Context(other)) => one.id == other.id,
+            (Self::Wish(one), Self::Wish(other)) => one.id == other.id,
             // Keys are only the same within a room.
             _ => false,
         }
@@ -93,15 +98,32 @@ async fn all(
             request,
         })
         .collect();
-    if env.room.is_some() || status.rooms.len() < 2 {
-        return Ok(all);
-    }
     let shown = status.rooms.iter().find(|room| room.is_shown);
     let shown = shown.map(|room| room.id.clone());
+    let is_here_only = env.room.is_some() || status.rooms.len() < 2;
+    // Wishes of people are only in the inbox.
+    let has_wishes = status.humans.iter().any(|human| {
+        let chat = human.chat.as_ref();
+        chat.is_some_and(|chat| chat.asked_at.is_some())
+    });
+    if is_here_only && !has_wishes {
+        return Ok(all);
+    }
     let Reply::Inbox { items, .. } = daemon.request(env, &Request::Inbox).await? else {
         return Err(CliError::UnexpectedReply);
     };
     for item in items {
+        let is_shown = Some(&item.room) == shown.as_ref();
+        if is_here_only && !is_shown {
+            continue;
+        }
+        if let Waiting::Wish { wish } = item.what {
+            all.push(Open {
+                room: (!is_shown).then_some((item.room, item.room_name)),
+                request: Asked::Wish(wish),
+            });
+            continue;
+        }
         let request = match item.what {
             Waiting::Role { request } => Asked::Role(request),
             Waiting::Change { change } => Asked::Change(change),
@@ -163,6 +185,15 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
     }
     let daemon = &mut daemon;
     let request = match (request, command) {
+        (Asked::Wish(wish), Some(Requests::Deny { why, .. })) => {
+            return person::say_no(env, daemon, &wish, why.unwrap_or_default()).await;
+        }
+        (Asked::Wish(_), _) => {
+            return Err(CliError::Usage {
+                message: "to say yes, you choose the agent that you lend".into(),
+                fix: format!("run `murmur person lend {id} <agent>`"),
+            });
+        }
         (Asked::Context(one), command) => {
             return match command {
                 Some(Requests::Accept { edit, note, .. }) => {
@@ -215,17 +246,20 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
             let reply = daemon.perform(env, &Request::CancelRole { id }).await?;
             finish(env, &reply, &format!("Withdrew {name}. Nothing moves."))
         }
-        (Asked::Change(_) | Asked::Task(..) | Asked::Context(_), _) => Err(CliError::Usage {
-            message: "only a request to move a role, or a proposal for a text, can be withdrawn"
-                .into(),
-            fix: format!("run `murmur requests deny {id}` to say no"),
-        }),
+        (Asked::Change(_) | Asked::Task(..) | Asked::Context(_) | Asked::Wish(_), _) => {
+            Err(CliError::Usage {
+                message:
+                    "only a request to move a role, or a proposal for a text, can be withdrawn"
+                        .into(),
+                fix: format!("run `murmur requests deny {id}` to say no"),
+            })
+        }
     }
 }
 
 fn as_json(status: &Status, open: &[Open<Asked>]) -> serde_json::Value {
     let (mut roles, mut changes, mut tasks) = (Vec::new(), Vec::new(), Vec::new());
-    let mut texts = Vec::new();
+    let (mut texts, mut wishes) = (Vec::new(), Vec::new());
     for open in open {
         let room = open.room.as_ref().map(|(_, name)| name);
         let room = room.or(status.room.as_ref());
@@ -239,12 +273,16 @@ fn as_json(status: &Status, open: &[Open<Asked>]) -> serde_json::Value {
             Asked::Context(one) => {
                 texts.push(serde_json::json!({ "room": room, "proposal": one }));
             }
+            Asked::Wish(wish) => {
+                wishes.push(serde_json::json!({ "room": room, "wish": wish }));
+            }
             Asked::Task(task, wish) => {
                 tasks.push(serde_json::json!({ "room": room, "task": task, "wish": wish }));
             }
         }
     }
     serde_json::json!({ "requests": roles, "changes": changes, "tasks": tasks, "contexts": texts,
+        "wishes": wishes,
         "versions": status.versions, "update": versions::open_notice(status) })
 }
 
@@ -312,5 +350,6 @@ fn block(look: &Look, status: &Status, open: &Open<Asked>) -> String {
         }
         Asked::Context(one) => contexts::card(look, one) + &place,
         Asked::Task(task, wish) => tasks::card(look, task, *wish) + &place,
+        Asked::Wish(wish) => person::card(look, wish) + &place,
     }
 }

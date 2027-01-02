@@ -337,9 +337,16 @@ impl PeopleAsk {
     fn rule(&self) -> Rule {
         match self {
             // Also reading: no agent may see what people write to each other.
-            Self::Talk { .. } | Self::Write { .. } | Self::Seen { .. } | Self::Block { .. } => {
-                LOGIN
-            }
+            Self::Talk { .. }
+            | Self::Write { .. }
+            | Self::Seen { .. }
+            | Self::Block { .. }
+            | Self::Wishes
+            | Self::AskAgent { .. }
+            | Self::Refuse { .. } => LOGIN,
+            // As in `ShareAsk`. The daemon refuses agents all the same.
+            Self::End { .. } => OPEN,
+            Self::Lend { .. } => rule(Needs::Password),
         }
     }
 }

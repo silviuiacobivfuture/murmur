@@ -4,7 +4,7 @@
 use murmur_core::{Label, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Attachment, EntryId, room::is_false};
+use crate::{Attachment, EntryId, HumanId, LendAnswer, room::is_false};
 
 /// The body of `Event::Personal`, for the machines of two people only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,22 +71,37 @@ pub struct PersonChat {
     /// This Human takes nothing from them.
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_blocked: bool,
-    /// They are not in the room any more.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub is_gone: bool,
+    /// When they answered a wish of this Human last, or ended a loan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_at: Option<u64>,
+    /// When they asked for an agent, of the newest wish that waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_at: Option<u64>,
 }
 
 fn is_none_of(count: &usize) -> bool {
     *count == 0
 }
 
-/// For good: who takes nothing from whom. The body of `Event::Bond`.
+/// What counts between people for good. The body of `Event::Bond`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PersonBond {
-    /// Only for the machines of the one who says it.
-    Blocked {
-        who: Option<crate::HumanId>,
-        blocked: bool,
+    /// Only for the machines of the one who says it: they take nothing from somebody.
+    Blocked { who: Option<HumanId>, blocked: bool },
+    /// A wish for an agent of the receiver.
+    AgentAsked {
+        why: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        millis: Option<u64>,
     },
+    /// To the one who asked. `seen` is the mark of the wish that was on the screen, as
+    /// in `Settled`, so that the answer counts for nothing else.
+    Answered {
+        wish: EntryId,
+        seen: [u8; 32],
+        answer: LendAnswer,
+    },
+    /// By either of both, for good: the wish is taken back or the loan is over.
+    Ended { wish: EntryId },
 }

@@ -1,5 +1,7 @@
 //! `murmur person`: writing to other people, and not to agents.
 
+mod lend;
+
 use std::path::{Path, PathBuf};
 
 use murmur_core::{Label, Named, check_name};
@@ -8,6 +10,8 @@ use murmur_proto::{
 };
 
 use super::{Outcome, files, finish, messages::file_name, send};
+pub use lend::{card, say_no};
+
 use crate::{
     CliError, Env,
     args::Person,
@@ -46,6 +50,23 @@ pub async fn run(env: &mut Env, command: Person) -> Outcome {
             let done = format!("You get what {who} writes again.");
             block(env, who, false, &done).await
         }
+        Person::AskAgent { person, why, time } => lend::ask(env, &person, why, time.0).await,
+        Person::Requests => lend::list(env).await,
+        Person::Lend {
+            id,
+            agent,
+            level,
+            time,
+            trust,
+            yes,
+        } => {
+            let trusted = trust.iter().map(|word| word.danger()).collect();
+            let limits = (level.level(), time.map(|time| time.0), trusted);
+            lend::lend(env, &id, &agent, limits, yes.yes).await
+        }
+        Person::Refuse { id, why } => lend::refuse(env, &id, why).await,
+        Person::End { id } => lend::end(env, &id).await,
+        Person::Agent { id, text } => lend::agent(env, &id, text).await,
     }
 }
 

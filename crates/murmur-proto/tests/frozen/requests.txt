@@ -293,3 +293,10 @@
 {"request":"people","ask":"write","to":"ann","text":"","files":["/a"],"reply_to":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"people","ask":"seen","with":"ann"}
 {"request":"people","ask":"block","who":"ann","blocked":true}
+{"request":"people","ask":"wishes"}
+{"request":"people","ask":"ask_agent","of":"ann","why":"t"}
+{"request":"people","ask":"ask_agent","of":"ann","why":"t","millis":5}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"view"}
+{"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"full","millis":5,"trusted":["remove_agent"]}
+{"request":"people","ask":"refuse","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
+{"request":"people","ask":"end","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}

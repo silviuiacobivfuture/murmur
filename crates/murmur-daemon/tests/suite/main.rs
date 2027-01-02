@@ -52,6 +52,7 @@ mod machine;
 mod main_role;
 mod news;
 // Its stand-in for Tailscale is a shell script.
+mod lend;
 #[cfg(unix)]
 mod nets;
 mod old_clients;

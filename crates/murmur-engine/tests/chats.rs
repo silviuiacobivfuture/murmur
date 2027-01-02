@@ -40,7 +40,7 @@ fn texts(engine: &Engine, with: &str) -> Vec<(String, bool, PersonState)> {
 }
 
 fn unread(engine: &Engine, human: Option<HumanId>) -> usize {
-    engine.person_chats()[&human].unread
+    engine.person_chats(NOW)[&human].unread
 }
 
 fn said(to: Option<HumanId>, text: &str) -> Event {
@@ -242,5 +242,5 @@ fn only_others_who_are_in_the_room_can_be_written_to() {
     write(&mut b.engine, "ann", "still here");
     let entries = b.engine.missing_from(a.engine.versions(), 100).unwrap();
     a.engine.receive(entries, NOW).unwrap();
-    assert!(!a.engine.person_chats().contains_key(&Some(bo())));
+    assert!(!a.engine.person_chats(NOW).contains_key(&Some(bo())));
 }

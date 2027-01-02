@@ -261,7 +261,7 @@ impl Engine {
                 self.shares.did((id, at, is_own), *who, act, *entry);
             }
             Event::Personal { to, note } => self.learn_note(id, at, *to, note),
-            Event::Bond { to, bond } => self.learn_bond(moment, *to, bond),
+            Event::Bond { to, bond } => self.learn_bond(id, moment, *to, bond),
             Event::Altered(altered) => {
                 self.note_altered(id.author, at.millis.min(received), altered);
             }

@@ -25,6 +25,7 @@ mod help;
 mod holds;
 mod inbox;
 mod invitation;
+mod lend;
 mod level;
 mod local;
 mod log;
@@ -128,6 +129,7 @@ pub use help::{
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use lend::{LendAnswer, Loan, OPEN_WISHES, WISH_MILLIS, WISHES_A_DAY, WishInfo, WishState};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,

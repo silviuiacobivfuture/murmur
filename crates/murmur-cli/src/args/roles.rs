@@ -72,7 +72,7 @@ pub enum Requests {
     /// Say no, which ends the request on all machines
     Deny {
         id: String,
-        /// For a task or a text about how agents work: what is missing, or why not
+        /// For a task, a text about how agents work, or the wish of a person: why not
         why: Option<String>,
     },
     /// Take back your own request to move a role, or your proposal for a text

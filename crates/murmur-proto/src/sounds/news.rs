@@ -22,6 +22,8 @@ pub enum NewsKind {
     Role,
     Person,
     PersonWrote,
+    AgentWish,
+    WishAnswer,
     SharedMessage,
     SharedQuestion,
     SharedPermission,
@@ -46,7 +48,7 @@ pub enum NewsKind {
 }
 
 impl NewsKind {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 31] = [
         Self::Message,
         Self::Question,
         Self::Permission,
@@ -55,6 +57,8 @@ impl NewsKind {
         Self::Role,
         Self::Person,
         Self::PersonWrote,
+        Self::AgentWish,
+        Self::WishAnswer,
         Self::SharedMessage,
         Self::SharedQuestion,
         Self::SharedPermission,
@@ -129,6 +133,18 @@ impl NewsKind {
                 People,
                 "A person wrote to you",
                 "To you, and not to an agent.",
+            ),
+            Self::AgentWish => (
+                "agent_wish",
+                People,
+                "A person asks for an agent",
+                "You decide which agent they get, and for how long.",
+            ),
+            Self::WishAnswer => (
+                "wish_answer",
+                People,
+                "A person answered your request",
+                "They lend you an agent or say no, or they ended it.",
             ),
             Self::SharedMessage => (
                 "shared_message",

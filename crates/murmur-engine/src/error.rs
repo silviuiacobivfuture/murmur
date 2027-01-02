@@ -55,6 +55,12 @@ pub enum EngineError {
     OwnHuman,
     /// This Human takes nothing from them, so they cannot talk.
     PersonBlocked(Label),
+    /// Why an agent is wanted is missing or too long.
+    WishReason,
+    /// Too many wishes to this person.
+    TooManyWishes(Label),
+    /// Answered, taken back or expired.
+    WishOver,
     /// A request to move a role that is not open, or not any more.
     RequestEnded,
     /// Neither side of that request is this machine.
@@ -137,6 +143,9 @@ impl fmt::Display for EngineError {
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
             Self::OwnHuman => f.write_str("this person is you"),
             Self::PersonBlocked(name) => write!(f, "you blocked {name}"),
+            Self::WishReason => f.write_str("the reason is missing or too long"),
+            Self::TooManyWishes(name) => write!(f, "you asked {name} too often"),
+            Self::WishOver => f.write_str("this request is over"),
             Self::NoSuchGuest => {
                 f.write_str("only another person in this room can get access to it")
             }
@@ -188,6 +197,9 @@ impl Diagnostic for EngineError {
             Self::UnknownHuman(_) => "human.unknown",
             Self::OwnHuman => "person.is_you",
             Self::PersonBlocked(_) => "person.you_blocked",
+            Self::WishReason => "wish.reason",
+            Self::TooManyWishes(_) => "wish.too_many",
+            Self::WishOver => "wish.over",
             Self::RequestEnded => "role.unknown",
             Self::NotInRequest => "role.not_here",
             Self::RoleHeld(_) => "role.held",
@@ -231,6 +243,9 @@ impl Diagnostic for EngineError {
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::OwnHuman => "this is for other people in the room",
             Self::PersonBlocked(_) => "while it is so, you get nothing from them, also no answer",
+            Self::WishReason => "the other person decides by it; it can have 500 characters",
+            Self::TooManyWishes(_) => "3 requests can wait for one person, and 10 in a day",
+            Self::WishOver => "it was answered, taken back or nobody answered in 7 days",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
             Self::NotInRequest => {
                 "only the machine that has the role and the one that gets it can accept"
@@ -279,6 +294,9 @@ impl Diagnostic for EngineError {
             Self::TooManyHumans => "create another room for the others",
             Self::OwnHuman => "run `murmur humans` to see the others",
             Self::PersonBlocked(name) => return format!("run `murmur person unblock {name}`"),
+            Self::WishReason => "say in one or two sentences what the agent is for",
+            Self::TooManyWishes(_) => "wait for an answer, or write to them",
+            Self::WishOver => "run `murmur person requests` to see what is open",
             Self::RequestEnded => "if the role still has to move, ask again",
             Self::NotInRequest => "answer it there, or on the page or phone",
             Self::RoleHeld(_) => "choose another machine",

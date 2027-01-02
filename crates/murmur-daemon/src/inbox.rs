@@ -12,7 +12,9 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, contexts,
+    DaemonError, changes,
+    clients::By,
+    contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
     news, start, takeover, tasks, versions,
@@ -48,6 +50,7 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(takeover::requests(house, hub, active).into_iter().map(role))
         .chain(tasks::waiting(hub, active))
         .chain(contexts::waiting(engine))
+        .chain(wishes(engine))
         .chain(leaderless(start::leading(house, hub, active)))
         .chain(updates(hub, engine))
         .collect();
@@ -56,6 +59,12 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
     open.extend(changes.map(|change| (change.at, Waiting::Change { change })));
     open.sort_by_key(|(since, _)| *since);
     open
+}
+
+/// What other people ask for.
+fn wishes(engine: &Engine) -> impl Iterator<Item = Since> {
+    let all = engine.wishes_waiting(now()).into_iter();
+    all.map(|wish| (wish.at, Waiting::Wish { wish }))
 }
 
 /// One entry about the versions of all machines, before everything else, since
@@ -137,8 +146,9 @@ pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
 
 /// Answers `Request::Inbox`: what blocks an agent first, then answers that were
 /// not read, each oldest first, and at most `INBOX_ITEMS`.
-/// `reads` is what the client knows, see `Asked`.
-pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
+/// `By::reads` is what the client knows, see `Asked`. What people ask each other is not for
+/// agents, and a program that did not show who it is learns only that it waits.
+pub(crate) fn list(house: &House, by: &By) -> Result<Reply, DaemonError> {
     let (mut blocking, mut answers) = (Vec::new(), Vec::new());
     for room in house.rooms() {
         let hub = &room.hub;
@@ -155,7 +165,19 @@ pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
                 (since, item)
             };
             let mut open = open(house, hub, active);
-            open.retain(|(_, what)| what.is_known_to(reads) && !is_repeated(what, &blocking));
+            open.retain(|(_, what)| {
+                let is_private = matches!(what, Waiting::Wish { .. });
+                what.is_known_to(by.reads)
+                    && !(is_private && by.is_agent)
+                    && !is_repeated(what, &blocking)
+            });
+            if !(by.is_page || by.is_in || by.gave_pin) {
+                for (_, what) in &mut open {
+                    if let Waiting::Wish { wish } = what {
+                        wish.why.clear();
+                    }
+                }
+            }
             blocking.extend(open.into_iter().map(place));
             let unread = active.engine.unread_answers(now()).into_iter();
             let unread = unread.map(|item| {

@@ -1,6 +1,6 @@
 // Where borrowed rooms are shown among those of the Human: in Rooms, Chats and the Inbox.
 
-const sharedCount = () => borrowed().filter(mayAnswer).reduce((sum, one) => sum + itemsOf(one).filter(({ item }) => !cardsOf(one.key).answered.has(idOf(item.id))).length, 0);
+const sharedCount = () => borrowed().filter((one) => mayAnswer(one)).reduce((sum, one) => sum + itemsOf(one).filter(({ item }) => !cardsOf(one.key).answered.has(idOf(item.id))).length, 0);
 
 // `isPage`: in the list of rooms there is more room for it.
 function sharedRows(isPage = false) {

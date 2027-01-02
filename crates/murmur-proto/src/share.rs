@@ -283,6 +283,10 @@ pub struct GuestAgent {
     pub status: AgentStatus,
     pub activity: String,
     pub since: u64,
+    /// It is lent to this guest with this level, which counts here and not that of the
+    /// view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loan: Option<ShareLevel>,
 }
 
 /// Why a guest gets nothing.

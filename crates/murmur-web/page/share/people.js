@@ -16,6 +16,7 @@ function peoplePart() {
       invitations.map((invitation, index) => invitationLine(invitation, index))),
     borrowedHere.length > 0 && h('div', { key: 'got', class: 'block rows' }, borrowedHere.map((one) => row({ key: one.key, height: null, bleed: true, leads: true, 'data-item': '' }, () => openShared(one.key),
       sign(18), h('span', { class: 'lines grow' }, word(`${personOf(one.human)} gave you access`, 'medium shared'), h('span', { class: 'small soft' }, stateOfShare(one)))))),
+    wishesPart(),
     didPart(),
     isOwner
       ? [line(button('Invite somebody', () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman(own && own.name))), { icon: 'USER_PLUS', blocked: blocked() })),
@@ -38,6 +39,7 @@ function humanLine(human, isOwner, index) {
     h('div', { class: 'line wraps person-acts' },
       human.is_you && button(human.name ? 'Change your name' : 'Choose your name', () => openOverlay({ kind: 'name', name: human.name || '' }), { icon: 'PENCIL_SIMPLE', blocked: blocked() }),
       !human.is_you && human.name && button('Write', () => withScript(personScript, ({ openPerson }) => openPerson(human.name)), { icon: 'CHAT_TEXT', 'aria-label': `Write to ${human.name}` }),
+      !human.is_you && human.name && button('Ask for an agent', () => askForAgent(human.name), { icon: 'ROBOT', blocked: blocked(), 'aria-label': `Ask ${human.name} for an agent` }),
       !human.is_you && human.name && button(share ? 'Change' : 'Give access', () => openGive(human.name), { 'aria-label': share ? `Change the access of ${human.name}` : `Give ${human.name} access`, blocked: blocked() }),
       share && endButton(share, here.id || '', 'End access'),
       !human.is_you && human.name && isOwner && button('Remove', () => openOverlay(removeHuman(human.name)), {

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ChangeInfo, ContextProposal, Item, RoleRequest, TaskInfo, TaskWish, UpdateNotice, Versions,
+    WishInfo,
 };
 
 pub const INBOX_ITEMS: usize = 200;
@@ -75,6 +76,11 @@ pub enum Waiting {
     Context {
         proposal: ContextProposal,
     },
+    // Only for clients that read 6.
+    /// Another person asks for an agent.
+    Wish {
+        wish: WishInfo,
+    },
 }
 
 impl Waiting {
@@ -92,6 +98,7 @@ impl Waiting {
             | Self::Versions { .. }
             | Self::Update { .. } => reads >= 2,
             Self::Context { .. } => reads >= 3,
+            Self::Wish { .. } => reads >= 6,
         }
     }
 }

@@ -124,7 +124,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.roles.ended = takeover::ended(active);
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
-        let mut chats = engine.person_chats();
+        let mut chats = engine.person_chats(now());
         status.humans = humans
             .map(|(human, machines)| HumanInfo {
                 name: engine.human_name(human),

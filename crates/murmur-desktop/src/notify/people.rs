@@ -8,13 +8,22 @@ use murmur_proto::{NewsKind, Status};
 
 use super::{Notice, Notifier};
 
-/// By room, and there by person: when they wrote the newest message that is not read.
-/// What is there at the first look is no news.
+/// When somebody wrote, asked for an agent, and answered such a wish.
+type Times = [u64; 3];
+
+/// By room, and there by person: when the newest of each came. What is there at the first
+/// look is no news.
 #[derive(Default)]
-pub(super) struct Told(HashMap<String, HashMap<Option<Label>, u64>>);
+pub(super) struct Told(HashMap<String, HashMap<Option<Label>, Times>>);
+
+struct News {
+    kind: NewsKind,
+    title: String,
+    body: String,
+}
 
 impl Told {
-    fn note(&mut self, room: &str, status: &Status) -> Vec<(String, String)> {
+    fn note(&mut self, room: &str, status: &Status) -> Vec<News> {
         let held = self.0.get(room);
         let mut news = Vec::new();
         let mut now = HashMap::new();
@@ -22,15 +31,38 @@ impl Told {
             let Some(chat) = &human.chat else { continue };
             // What was told stays, or reading it here and there would tell it again.
             let before = held.and_then(|held| held.get(&human.name)).copied();
-            let wrote = chat.wrote_at.unwrap_or(0).max(before.unwrap_or(0));
-            now.insert(human.name.clone(), wrote);
-            if held.is_some() && wrote > before.unwrap_or(0) {
-                let who = human.name.as_ref().map_or("A person", Label::as_str);
-                let body = match chat.unread {
-                    0 | 1 => "Read it in murmur, in Chats.".to_owned(),
-                    many => format!("{many} new messages. Read them in murmur, in Chats."),
-                };
-                news.push((format!("{who} wrote to you"), body));
+            let before = before.unwrap_or_default();
+            let found = [chat.wrote_at, chat.asked_at, chat.answered_at];
+            let mut times = before;
+            for (time, found) in times.iter_mut().zip(found) {
+                *time = (*time).max(found.unwrap_or(0));
+            }
+            now.insert(human.name.clone(), times);
+            if held.is_none() {
+                continue;
+            }
+            let who = human.name.as_ref().map_or("A person", Label::as_str);
+            let wrote = match chat.unread {
+                0 | 1 => "Read it in murmur, in Chats.".to_owned(),
+                many => format!("{many} new messages. Read them in murmur, in Chats."),
+            };
+            let all = [
+                (NewsKind::PersonWrote, format!("{who} wrote to you"), wrote),
+                (
+                    NewsKind::AgentWish,
+                    format!("{who} asks you for an agent"),
+                    "Read the reason and answer in murmur, in the Inbox.".to_owned(),
+                ),
+                (
+                    NewsKind::WishAnswer,
+                    format!("{who} answered about an agent"),
+                    "See it in murmur, in People.".to_owned(),
+                ),
+            ];
+            for (index, (kind, title, body)) in all.into_iter().enumerate() {
+                if times[index] > before[index] {
+                    news.push(News { kind, title, body });
+                }
             }
         }
         self.0.insert(room.to_owned(), now);
@@ -50,9 +82,9 @@ impl Notifier {
             return;
         }
         self.set_status(status);
-        for (title, body) in news {
+        for News { kind, title, body } in news {
             let notice = self.titles.place(Notice {
-                news: Some(NewsKind::PersonWrote),
+                news: Some(kind),
                 title,
                 body,
                 approval: None,
@@ -94,10 +126,41 @@ mod tests {
         assert!(told.note("shop", &with(Some(5), 1)).is_empty());
         let news = told.note("shop", &with(Some(7), 2));
         assert_eq!(news.len(), 1);
-        assert_eq!(news[0].0, "ann wrote to you");
+        assert_eq!(news[0].title, "ann wrote to you");
         // They read it, and nothing is new.
         assert!(told.note("shop", &with(None, 0)).is_empty());
         assert!(told.note("shop", &with(Some(7), 1)).is_empty());
         assert_eq!(told.note("shop", &with(Some(9), 1)).len(), 1);
+    }
+    #[test]
+    fn a_wish_and_its_answer_are_told_apart_and_say_no_reason() {
+        let chat = |asked_at, answered_at| {
+            let mut status = with(None, 0);
+            status.humans[0].chat = Some(PersonChat {
+                asked_at,
+                answered_at,
+                ..PersonChat::default()
+            });
+            status
+        };
+        let mut told = Told::default();
+        assert!(told.note("shop", &chat(None, None)).is_empty());
+        let news = told.note("shop", &chat(Some(5), None));
+        assert!(matches!(
+            news[..],
+            [News {
+                kind: NewsKind::AgentWish,
+                ..
+            }]
+        ));
+        let news = told.note("shop", &chat(Some(5), Some(6)));
+        assert!(matches!(
+            news[..],
+            [News {
+                kind: NewsKind::WishAnswer,
+                ..
+            }]
+        ));
+        assert!(told.note("shop", &chat(None, Some(6))).is_empty());
     }
 }

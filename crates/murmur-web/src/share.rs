@@ -18,6 +18,8 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/share/owner.js"),
     include_str!("../page/share/people.js"),
     include_str!("../page/share/give.js"),
+    include_str!("../page/share/wishes.js"),
+    include_str!("../page/share/lend.js"),
     include_str!("../page/share/start.js"),
 );
 pub(crate) const STYLE: &str = include_str!("../page/share/share.css");
@@ -32,7 +34,7 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 64_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 84_000, "{} bytes", SERVED.len());
         assert!(SERVED_STYLE.len() < 5_000, "{} bytes", SERVED_STYLE.len());
     }
 }

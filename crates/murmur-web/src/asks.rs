@@ -53,16 +53,22 @@ pub(crate) const GROUPS: [&str; 18] = [
 
 /// Access for another person, with the murmur password that was typed for it.
 #[derive(Deserialize)]
-struct Given {
+struct Given<T> {
     #[serde(flatten)]
-    ask: ShareAsk,
+    ask: T,
     #[serde(default)]
     password: Option<Secret>,
 }
 
-impl From<Given> for (Request, Option<Secret>) {
-    fn from(Given { ask, password }: Given) -> Self {
+impl From<Given<ShareAsk>> for (Request, Option<Secret>) {
+    fn from(Given { ask, password }: Given<ShareAsk>) -> Self {
         (Request::Share(ask), password)
+    }
+}
+
+impl From<Given<PeopleAsk>> for (Request, Option<Secret>) {
+    fn from(Given { ask, password }: Given<PeopleAsk>) -> Self {
+        (Request::People(ask), password)
     }
 }
 
@@ -149,7 +155,10 @@ pub(crate) async fn handle(
         checked.await?;
     }
     if matches!(request, Request::Share(ShareAsk::Give { .. })) {
-        return owners.with_password::<Given>(daemon, body).await;
+        return owners.with_password::<Given<ShareAsk>>(daemon, body).await;
+    }
+    if matches!(request, Request::People(PeopleAsk::Lend { .. })) {
+        return owners.with_password::<Given<PeopleAsk>>(daemon, body).await;
     }
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
