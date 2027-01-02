@@ -25,7 +25,7 @@ function taskSheetView(overlay) {
   const needsAgent = ['give', 'review'].includes(what);
   const agents = needsAgent ? agentsFor(what, task) : [];
   const missing = ((isNew || what === 'plan') && timesLack(overlay.plan)) || ((isNew || isEdit) && newTaskLacks(overlay, isNew)) || (needsAgent && !overlay.who && 'Choose an agent first')
-    || (name && !OPTIONAL.includes(what) && !(text[name] || '').trim() && 'Write it first') || (waiting && 'It is on its way');
+    || (name && !OPTIONAL.includes(what) && !(text[name] || '').trim() && 'Write it first') || (what === 'finish' && !(text.checked || '').trim() && 'Say how you checked it') || (waiting && 'It is on its way');
   const send = (sure) => {
     if (blocked() || (missing && !waiting)) return;
     Object.assign(overlay, { waiting: true, failure: null });
@@ -37,7 +37,7 @@ function taskSheetView(overlay) {
       doTask('edit', task, room, 'Changed', { sheet: overlay, sure, draft: draftOf(text) });
       return;
     }
-    doTask(what, task, room, isNew ? 'Created the task' : TASK_ACTS[what][2], { sheet: overlay, sure, ...(isNew ? { ...newTaskBody(overlay), after: thenGive(overlay) } : { ...(name && { [name]: (text[name] || '').trim() }), ...(what === 'give' && { to: address(overlay.who) }), ...(what === 'review' && { by: address(overlay.who) }) }) });
+    doTask(what, task, room, isNew ? 'Created the task' : TASK_ACTS[what][2], { sheet: overlay, sure, ...(isNew ? { ...newTaskBody(overlay), after: thenGive(overlay) } : { ...(name && { [name]: (text[name] || '').trim() }), ...(what === 'finish' && { checked: text.checked.trim() }), ...(what === 'give' && { to: address(overlay.who) }), ...(what === 'review' && { by: address(overlay.who) }) }) });
   };
   overlay.submit = (isCommand) => { if (isCommand) send(false); };
   // All else is refused again, however sure one is.
@@ -51,6 +51,7 @@ function taskSheetView(overlay) {
       what === 'cancel' && isGoal(task) && note('Its open tasks stop too. What is done stays done.'),
       needsAgent && agentChoice(overlay, agents),
       name && longField(`task-${name}`, label, text[name], (value) => { text[name] = value; }, help, OPTIONAL.includes(what)),
+      what === 'finish' && longField('task-checked', 'How was that checked?', text.checked, (value) => { text.checked = value; }, 'Such as: I paid an order with a test card.'),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure))),
     h('div', { key: 'answers', class: 'line ends answers' }, button('Not now', closeOverlay),
       isDoubt && button('Do it anyway', () => send(true), { blocked: blocked() }),

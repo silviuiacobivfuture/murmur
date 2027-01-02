@@ -4,11 +4,11 @@
 use eframe::egui::{Id, Key, Ui};
 use murmur_core::Label;
 use murmur_proto::{
-    ArrangeAsk, ControlAsk, DefaultsAsk, Failure, FileLimits, FirstPin, Limits, LocalAsk,
-    NetChange, Request, Secret,
+    ArrangeAsk, ControlAsk, DefaultsAsk, Failure, FileLimits, FirstPin, Limits, LocalAsk, LocalKey,
+    NetChange, Request, Secret, SshAsk,
 };
 
-use super::{Next, failure_lines, focus_once, room::SHORTEST};
+use super::{Next, afar_keys, failure_lines, focus_once, room::SHORTEST};
 use crate::{
     action::Action,
     app::App,
@@ -34,6 +34,10 @@ pub enum What {
     History(Limits),
     Files(FileLimits),
     Terminal,
+    /// Those of now. Empty if none are set up.
+    Keys(Vec<LocalKey>),
+    /// The port of its SSH server as murmur knows it.
+    Port(u16),
     Net(Label),
 }
 
@@ -42,7 +46,7 @@ pub struct AfarEdit {
     /// Here the password of this machine counts, and not that of the room.
     pub(super) is_this: bool,
     pub(super) what: What,
-    values: [String; 3],
+    values: [String; 4],
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
@@ -56,12 +60,13 @@ pub fn secrets() -> [Id; 3] {
 enum Ready {
     Do(Box<Request>, Option<String>, Option<Secret>, &'static str),
     Bring(Label),
+    Port(u16),
 }
 
 impl AfarEdit {
     pub fn new(machine: Label, is_this: bool, what: What) -> Self {
         let number = |limit: Option<u32>| limit.map_or(String::new(), |one| one.to_string());
-        let mut values = [String::new(), String::new(), String::new()];
+        let mut values: [String; 4] = Default::default();
         match &what {
             What::RenameRoom(_, name) => values[0] = name.to_string(),
             What::Bring(..) => values[0] = machine.to_string(),
@@ -72,6 +77,8 @@ impl AfarEdit {
                 values[0] = text::short_number(old.space as f64 / GB);
                 values[1] = text::short_number(old.automatic as f64 / MB);
             }
+            What::Keys(old) => values = afar_keys::now(old),
+            What::Port(old) => values[0] = old.to_string(),
             _ => {}
         }
         Self {
@@ -91,7 +98,7 @@ impl AfarEdit {
 
     /// What is sent, or what is still missing.
     fn ready(&self) -> Result<Ready, String> {
-        let [first, second, third] = &self.values;
+        let [first, second, third, _] = &self.values;
         let named = |text: &str| {
             let name = text.trim().parse::<Label>();
             name.map_err(|_| "Enter a name of small letters, digits and “-”".to_owned())
@@ -209,6 +216,15 @@ impl AfarEdit {
                 let request = Request::Local(LocalAsk::Terminal { program });
                 Ready::Do(Box::new(request), None, None, "Program changed")
             }
+            What::Port(old) => match first.trim().parse::<u16>() {
+                Ok(port) if port == *old => return Err("Nothing was changed".into()),
+                Ok(port) if port > 0 => Ready::Port(port),
+                _ => return Err("A port is a number from 1 to 65535".into()),
+            },
+            What::Keys(old) => {
+                let request = afar_keys::ready(&self.values, old)?;
+                Ready::Do(Box::new(request), None, None, "Hotkeys changed")
+            }
             What::Net(net) => {
                 if self.is_this && first.is_empty() {
                     return Err("Enter your murmur password first".into());
@@ -296,6 +312,22 @@ impl AfarEdit {
                 // This sheet said already what a move to another net means.
                 let is_sure = matches!(self.what, What::Net(_));
                 app.set_with(change, is_sure, password)
+            }
+            // It goes with the yes that is there already.
+            Ready::Port(port) => {
+                let action = Action::Afar {
+                    machine: self.machine.clone(),
+                    done: "Port changed",
+                    again: None,
+                };
+                let ask = SshAsk::Allow {
+                    machine: self.machine.clone(),
+                    allowed: true,
+                    port: Some(port),
+                    before: None,
+                    password: None,
+                };
+                app.act(action, Request::Ssh(ask))
             }
             Ready::Bring(name) => {
                 let What::Bring(into, _) = &self.what else {

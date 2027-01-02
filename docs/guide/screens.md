@@ -324,6 +324,7 @@ more: open its chat, see its work, or move it to a room. An agent has four parts
 The three dots at the name of the agent have what you do seldom: choose its model, rename it, restart it, remove your
 chat with it, or remove it from the room. For an agent that murmur started, they also have
 "Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
+"Start in the background" does the same without a window.
 
 ### Its subagents
 

@@ -3,6 +3,7 @@
 pub mod accept;
 mod address;
 pub mod afar;
+mod afar_keys;
 mod afar_words;
 pub mod ask_first;
 mod back;

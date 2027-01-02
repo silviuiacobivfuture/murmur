@@ -506,6 +506,10 @@ for (const [how, foreign, has] of [
     if (field || act === 'review') {
       run(`openOverlay(extra.made.sheet('${act}', one))`);
       if (field) write(sheet(), `task-${field}`, 'Ann wants it so.');
+      if (act === 'finish') {
+        assert.ok(!find(sheet(), 'Send to review').onclick, 'it also needs how it was checked');
+        write(sheet(), 'task-checked', 'I tried it with a test card.');
+      }
       if (['give', 'review'].includes(act)) sheet().all.find((node) => node.nodeName === 'button' && /@beta/.test(nameOf(node))).onclick();
       sheet();
       run('state.overlay.submit(true)');

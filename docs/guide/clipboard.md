@@ -83,6 +83,9 @@ murmur hotkeys test
 murmur hotkeys remove
 ```
 
+In murmur, open the page of the machine, or "This machine" in Settings. Press "Change" beside
+"Hotkeys" and write the keys.
+
 - `--dry-run` shows what would change, and changes nothing.
 - `murmur hotkeys` shows your keys.
 - `test` shows which keys reach murmur. It copies and pastes nothing. It waits 30 seconds, or as long

@@ -144,6 +144,14 @@ run(`setThere(${desk}, { request: "local", ask: "cursor", shows: "off" }, "Badge
 await settled2();
 assert.match(part(0).text, /This machine cannot do it[^]*systemctl/);
 
+// The port of its SSH server: only a real one is sent, with the yes that is there.
+const port = (typed) => JSON.parse(JSON.stringify(run(`AFAR_FORMS.port({ name: 'desk' }, { old: 22 }).make(['${typed}'])`)));
+assert.deepEqual(['0', '65536', '2x', ''].map(port), Array(4).fill('A port is a number from 1 to 65535'));
+assert.equal(port('22'), 'Nothing was changed');
+assert.deepEqual(port(' 2222 '), { port: 2222, done: 'Port changed' });
+
+assert.equal(run("AFAR_FORMS.keys({ name: 'desk' }, { old: [] }).make(['F8', '', 'f 8', ''])"), 'These keys are used twice');
+
 // A whole code for another Human, as murmur-proto writes it.
 function invitation() {
   const bytes = [0, 1, 2, 3, 4, 5, 6, 7];

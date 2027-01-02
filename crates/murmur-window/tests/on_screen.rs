@@ -4,6 +4,7 @@
 
 mod support;
 
+use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
     BoxStyle, ControlAsk, LocalAsk, Request, ScreenChange, ScreenPart, ScreenPlace, ScreenSettings,
@@ -77,4 +78,21 @@ fn the_hotkeys_say_what_the_second_set_is_for() {
     let mut stage = stage();
     stage.setting("This machine");
     stage.wait_for("The second set is for a Moonlight stream.");
+}
+
+#[test]
+fn hotkeys_are_changed_in_the_settings() {
+    let mut stage = stage();
+    stage.setting("This machine");
+    stage.wait_for("The second set is for a Moonlight stream.");
+    stage.reach("Change the hotkeys");
+    stage.wait_for("An empty field keeps its key.");
+    stage.ctrl(Key::A);
+    stage.write("F7");
+    stage.key(Key::Enter);
+    let last = asked(&stage).pop();
+    assert!(
+        matches!(&last, Some(LocalAsk::InstallKeys { copy: Some(copy), .. }) if copy == "F7"),
+        "{last:?}"
+    );
 }

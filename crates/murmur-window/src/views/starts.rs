@@ -254,6 +254,8 @@ pub fn runs(machine: &MachineInfo, agent: &AgentInfo) -> Option<Runs> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Does {
     Again,
+    /// The same without a window.
+    Hidden,
     Show,
     Stop,
 }
@@ -263,11 +265,16 @@ impl Does {
     pub fn all(runs: Option<Runs>) -> Vec<(Self, [&'static str; 3])> {
         let again = "In its folder, with its old conversation.";
         let again = (Self::Again, [icons::ARROWS_CLOCKWISE, "Start again", again]);
+        let hidden = "Without a window. You can open it later.";
+        let hidden = (
+            Self::Hidden,
+            [icons::ROBOT, "Start in the background", hidden],
+        );
         let show = "It opens on its machine.";
         let show = (Self::Show, [icons::DESKTOP, "Show its window", show]);
         let stop = (Self::Stop, [icons::X, "Stop", "Its conversation stays."]);
         match runs {
-            Some(Runs::Ended) => vec![again],
+            Some(Runs::Ended) => vec![again, hidden],
             Some(Runs::Hidden) => vec![show, stop],
             Some(Runs::InWindow) => vec![stop],
             Some(Runs::ByHand) | None => Vec::new(),
@@ -276,7 +283,8 @@ impl Does {
 
     pub fn carry_out(self, app: &mut App, who: Address) {
         match self {
-            Self::Again => app.start_again(who),
+            Self::Again => app.start_again(who, true),
+            Self::Hidden => app.start_again(who, false),
             Self::Show => app.show_window(who),
             Self::Stop => app.overlay = Some(starting::stop(&who)),
         }

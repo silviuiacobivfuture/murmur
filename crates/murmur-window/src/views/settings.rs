@@ -13,7 +13,11 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, Field, Row, part, row, segmented},
-    overlays::{Overlay, files::FilePicker},
+    overlays::{
+        Overlay,
+        afar::{AfarEdit, What},
+        files::FilePicker,
+    },
     prefs::{At, Look},
     text,
     theme::{self, Tone},
@@ -173,7 +177,16 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             let about = format!("For {own}: copy, paste and open murmur from any program.");
             let local = on_screen::of_this_machine(app);
             part(ui, "hotkeys", "Hotkeys", &about, |ui| {
-                on_screen::part_of(app, ui, &local, super::machine::hotkeys);
+                let mut typed = None;
+                on_screen::part_of(app, ui, &local, |ui, now| {
+                    super::machine::hotkeys(ui, now, &mut typed)
+                });
+                let this = app.model.status.iter().flat_map(|now| &now.machines);
+                let this = this.into_iter().find(|one| one.is_this);
+                if let Some((keys, machine)) = typed.zip(this) {
+                    let edit = AfarEdit::new(machine.name.clone(), true, What::Keys(keys));
+                    app.overlay = Some(Overlay::Afar(Box::new(edit)));
+                }
             });
             let about = format!("The murmur on {own}, and when it starts.");
             part(ui, "version", "Version", &about, |ui| {

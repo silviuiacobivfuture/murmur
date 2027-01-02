@@ -16,6 +16,9 @@ impl TaskSheet {
             if act.needs_agent() && self.who.is_none() {
                 return Some("Choose an agent first".into());
             }
+            if *act == Act::ToReview && !is_empty(&self.words) && is_empty(&self.done_when) {
+                return Some("Say how you checked it".into());
+            }
             let words = act.words().filter(|words| !words.is_optional);
             return words
                 .filter(|_| is_empty(&self.words))
@@ -59,7 +62,14 @@ impl TaskSheet {
         let draft = self.draft();
         let (key, said, ask) = match &self.about {
             About::Act(act, task) => {
-                let ask = act.ask(&task.key, &self.words, self.who.as_ref(), sure);
+                let mut ask = act.ask(&task.key, &self.words, self.who.as_ref(), sure);
+                if let Some(TaskAsk::Act {
+                    act: TaskAct::Finish { checked, .. },
+                    ..
+                }) = &mut ask
+                {
+                    self.done_when.trim().clone_into(checked);
+                }
                 (Some(task.key.clone()), act.done(), ask)
             }
             About::Write(Writes::Text, task) => {

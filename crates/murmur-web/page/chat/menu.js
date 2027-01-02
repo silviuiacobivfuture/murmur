@@ -39,8 +39,8 @@ function startEntries(found) {
   if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine)?.starts) return [];
   const { machine, agent } = found;
   const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
-  const entry = (name, about, icon, does) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`)) });
-  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain')];
+  const entry = (name, about, icon, does, ...more) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`, ...more)) });
+  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain'), entry('Start in the background', 'Without a window. You can open it later.', 'ROBOT', 'startAgain', true)];
   if (!known) return [];
   return [!known.window && entry('Show its window', `It opens on ${machine.name}.`, 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
 }

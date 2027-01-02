@@ -315,3 +315,30 @@ fn change() -> ChangeInfo {
     support::managed::managed(&mut state.status);
     state.status.changes.remove(0)
 }
+
+#[test]
+fn another_port_of_the_ssh_server_is_typed_in_place() {
+    let mut stage = unlocked();
+    stage.machine("build-box");
+    stage.wait_for("Open a terminal");
+    stage.reach("Change port");
+    stage.wait_for("Port of the SSH server on build-box");
+    stage.ctrl(Key::A);
+    stage.write("70000");
+    assert!(stage.shows("A port is a number from 1 to 65535"));
+    stage.key(Key::Enter);
+    assert!(ssh(&stage).is_empty(), "a wrong port goes nowhere");
+    stage.ctrl(Key::A);
+    stage.write("2222");
+    stage.key(Key::Enter);
+    stage.wait_for("Port changed");
+    let asked = ssh(&stage);
+    assert!(
+        matches!(
+            &asked[..],
+            [SshAsk::Allow { machine, allowed: true, port: Some(2222), before: None, password: None }]
+                if machine.as_str() == "build-box"
+        ),
+        "{asked:?}"
+    );
+}

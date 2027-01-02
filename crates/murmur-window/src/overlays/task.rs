@@ -204,6 +204,16 @@ impl TaskSheet {
                 focus_once(&mut self.focused, &field);
             }
         }
+        if act == Act::ToReview {
+            let help = "Such as: I paid an order with a test card.";
+            long(
+                ui,
+                "How was that checked?",
+                &mut self.done_when,
+                Some(help),
+                false,
+            );
+        }
     }
 
     /// Those of its project with the role that this needs. The lead reviews in all of
