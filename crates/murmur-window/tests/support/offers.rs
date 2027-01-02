@@ -1,7 +1,7 @@
 //! More that a stage can find and choose.
 
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::{By, NodeT, Queryable};
+use egui_kittest::kittest::{By, Queryable};
 
 use super::stage::Stage;
 
