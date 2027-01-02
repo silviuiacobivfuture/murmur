@@ -29,6 +29,7 @@ function drawPage() {
   if (machinesScript.made) machinesScript.made.tendMachines();
   // Nothing secret stays once Plane's page is left.
   if (planeScript.made && (state.view !== 'Plane' || isUnattended())) planeScript.made.leave();
+  if (logScript.made && (state.view !== 'Log' || isUnattended())) logScript.made.leave();
   const inside = state.phase !== 'outside';
   const waiting = inside ? waitingIn('Home') : 0;
   // A page with a way back needs the whole height of a narrow screen.
@@ -114,6 +115,7 @@ const VIEWS_DRAWN = {
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
     Machines: () => lateView(machinesScript, 'machinesView'),
+    Log: () => lateView(logScript, 'logView'),
     Machine: () => lateView(machinesScript, 'machinePage'),
     Terminal: () => lateView(terminalScript, 'terminalView'),
     More: moreView,

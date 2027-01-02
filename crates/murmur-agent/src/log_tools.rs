@@ -68,6 +68,7 @@ impl Caller<'_> {
             since: text::now().saturating_sub(ago),
             text: asked.text,
             limit,
+            ..LogWanted::default()
         };
         let logs = self.read_log(machines?, wanted).await?;
         Ok(page(&logs, limit))
@@ -103,6 +104,7 @@ impl Caller<'_> {
             since: text::now().saturating_sub(7 * 24 * HOUR),
             text: "web page".into(),
             limit: 5,
+            ..LogWanted::default()
         };
         let moved = self.read_log(Vec::new(), moved).await?;
         let mut out = String::from("The web page\n");
@@ -157,7 +159,7 @@ fn line(at: u64, machine: &Label, record: &LogRecord) -> String {
     if let Some(peer) = &record.peer {
         let _ = write!(line, " with {peer}");
     }
-    let _ = write!(line, ": {}", text::line(&record.text, MAX_TEXT));
+    let _ = write!(line, ": {}", text::line(&record.says(), MAX_TEXT));
     if record.times > 1 {
         let _ = write!(line, " ({} times)", record.times);
     }

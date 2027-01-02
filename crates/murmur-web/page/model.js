@@ -7,6 +7,7 @@ const VIEWS = [
   ['Agents', 'ROBOT'],
   ['Rooms', 'STACK'],
   ['Machines', 'DESKTOP'],
+  ['Log', 'CLOCK'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Settings', 'GEAR'],
 ];

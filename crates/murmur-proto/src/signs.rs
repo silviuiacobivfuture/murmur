@@ -4,7 +4,7 @@
 use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::room::is_false;
+use crate::{LogLevel, room::is_false};
 
 /// A short look at a machine. Shares are in tenths of a percent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,4 +147,80 @@ pub struct WhyGone {
     pub next: String,
     /// What was seen, one sentence each.
     pub facts: Vec<String>,
+}
+
+/// The signs of one minute, or the worst of several.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SignsPoint {
+    /// By the clock of the machine that answers.
+    pub at: u64,
+    pub cpu: u16,
+    pub memory: u16,
+    pub disk: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heat: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery: Option<u8>,
+}
+
+/// A time without signs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignsGap {
+    pub from: u64,
+    pub until: u64,
+    /// The machine was away. Else nobody knows, for example because murmur did not run here.
+    pub away: bool,
+}
+
+/// One machine, for the screen of the log.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MachineLook {
+    pub machine: Label,
+    /// How good that is: `Info` is well.
+    pub level: LogLevel,
+    /// How it is now. If it is away, the most likely cause.
+    pub says: String,
+    /// Since when it is away. 0 if it was never here since murmur started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<u64>,
+    /// Only for one that is away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<WhyGone>,
+    /// The last signs, and when they came.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs: Option<Signs>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<SignsPoint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<SignsGap>,
+    /// Whom it reaches, as it said at `at`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub to: Vec<ReachCell>,
+    /// That says nothing about now.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_old: bool,
+}
+
+/// One sentence about where the cause is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LookNote {
+    pub level: LogLevel,
+    pub title: String,
+    pub text: String,
+    /// 0 if nobody knows.
+    #[serde(default)]
+    pub since: u64,
+}
+
+/// Answers `LogAsk::Look`. This machine is the first one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogLook {
+    /// The time that `points` are about.
+    pub from: u64,
+    pub until: u64,
+    pub machines: Vec<MachineLook>,
+    pub notes: Vec<LookNote>,
 }

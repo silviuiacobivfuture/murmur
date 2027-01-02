@@ -27,11 +27,13 @@ pub async fn run(env: &mut Env, args: Logs) -> Outcome {
             .map_or(0, |ago| env.look().now.saturating_sub(ago)),
         text: args.text.unwrap_or_default(),
         limit,
+        ..LogWanted::default()
     };
     let mut daemon = Daemon::connect(env).await?;
     let ask = LogAsk::Read {
         machines: machines?,
         wanted,
+        follow: false,
     };
     let reply = daemon.request(env, &Request::Log(ask)).await?;
     let Reply::Log { machines } = &reply else {
@@ -117,7 +119,7 @@ fn line(look: &Look, at: u64, machine: &Label, record: &LogRecord) -> String {
     if let Some(room) = &record.room {
         head += &format!("  room {}", clean(room));
     }
-    let mut body = clean(&record.text);
+    let mut body = clean(&record.says());
     if record.times > 1 {
         body += &format!(" ({} times)", record.times);
     }

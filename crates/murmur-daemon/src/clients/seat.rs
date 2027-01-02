@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_client::{Stream, process_of};
-use murmur_proto::{LoginAsk, LoginReply, Needs, Request, RouteAsk, Secret, TaskAsk};
+use murmur_proto::{LogAsk, LoginAsk, LoginReply, Needs, Request, RouteAsk, Secret, TaskAsk};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -12,8 +12,9 @@ use crate::{
     house::House,
     hub::Hub,
     lines::Lines,
-    log::events,
-    login::{self, Compared, Seat as Login, Typed},
+    log::{self, events},
+    login::{self, Compared, LoginError, Seat as Login, Typed},
+    own::password,
     page,
 };
 
@@ -57,6 +58,7 @@ impl Visitor {
                 unlocked: Unlocked::No,
                 pin: None,
                 is_page: false,
+                log: log::Opened::default(),
             },
             chose: false,
             _place: place,
@@ -70,9 +72,25 @@ pub(crate) struct Seat {
     pin: Option<Secret>,
     /// It showed the pass of this machine's page, whichever room it is with now.
     is_page: bool,
+    /// The password was typed here to read the log of murmur.
+    log: log::Opened,
 }
 
 impl Seat {
+    /// Opens the log of murmur on this connection, or closes it again. An agent has its own
+    /// way to read it, and never this one.
+    pub(super) async fn use_log(&mut self, house: &House, ask: LogAsk) -> Result<(), DaemonError> {
+        self.log.close();
+        if let LogAsk::Open { password } = ask {
+            if !self.is_page && self.login.is_agent(house) {
+                return Err(LoginError::Agent.into());
+            }
+            password::typed_for_login(house, password).await?;
+            self.log.open();
+        }
+        Ok(())
+    }
+
     /// What it has shown for a room counts for no other one.
     pub(super) fn lock(&mut self) {
         self.unlocked = Unlocked::No;
@@ -147,6 +165,9 @@ impl Seat {
         hub: &Hub,
         request: &Request,
     ) -> Result<(), DaemonError> {
+        if self.log.allows(request) {
+            return Ok(());
+        }
         // The Human signed in there, which counts as a login in every room.
         if self.is_page {
             if login::page::check(house, hub, &mut self.login, request)? {

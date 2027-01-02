@@ -7,7 +7,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::ClientError;
 use murmur_proto::{
-    Activity, Asked, DriveAsk, Failure, Reply, Request, RoomInfo, SoundAsk, StartAsk,
+    Activity, Asked, DriveAsk, Failure, LogAsk, Reply, Request, RoomInfo, SoundAsk, StartAsk,
 };
 use tokio::sync::broadcast::error::RecvError;
 
@@ -132,6 +132,13 @@ async fn serve(
                 let reply = match visitor.seat.unlock(&house, hub, pin).await {
                     Ok(()) => Reply::Done,
                     Err(error) => Reply::Failed(Failure::from(&error)),
+                };
+                lines.write(&reply).await.map(|()| None)
+            }
+            Request::Log(ask @ (LogAsk::Open { .. } | LogAsk::Close)) => {
+                let reply = match visitor.seat.use_log(&house, ask).await {
+                    Ok(()) => Reply::Done,
+                    Err(error) => Reply::Failed(error.failure()),
                 };
                 lines.write(&reply).await.map(|()| None)
             }

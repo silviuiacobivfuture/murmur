@@ -29,6 +29,7 @@ mod keys;
 mod kit;
 mod link;
 mod loaded;
+mod logs;
 mod look;
 mod looks;
 mod machines;

@@ -71,6 +71,11 @@ fn the_map_is_clear_and_a_move_says_what_changes() {
 }
 
 #[test]
+fn the_log_asks_for_the_password_and_says_what_is_not_known() {
+    run("tests/log.mjs");
+}
+
+#[test]
 fn a_phone_finds_the_machine_that_took_over() {
     run("tests/passes.mjs");
 }

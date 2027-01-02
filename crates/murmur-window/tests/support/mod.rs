@@ -19,6 +19,7 @@ mod guard;
 pub mod guided;
 pub mod herdr;
 pub mod inbox;
+pub mod logs;
 pub mod look;
 mod machine_page;
 #[path = "../../../murmur-web/tests/common/machines.rs"]
@@ -82,6 +83,7 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
+    pub logs: logs::Logs,
     /// Rooms that two people control.
     pub shares: shares::Shares,
     /// Where agents can start.
@@ -347,6 +349,7 @@ impl State {
             }
             Request::Share(ask) => return shares::answer(ask, self),
             Request::Defaults(ask) => return self.defaults.answer(ask),
+            Request::Log(ask) => return self.logs.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());

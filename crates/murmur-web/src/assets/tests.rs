@@ -101,6 +101,7 @@ fn every_page_file_is_served() {
         share::SCRIPT,
         own::SCRIPT,
         settings::SCRIPT,
+        log::SCRIPT,
         crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
@@ -108,7 +109,13 @@ fn every_page_file_is_served() {
         let is_served = match path.extension().and_then(|kind| kind.to_str()) {
             Some("js") => late.iter().chain([&SCRIPT]).any(|all| all.contains(&text)),
             Some("css") => {
-                let own = [machines::STYLE, map::STYLE, flow::STYLE, share::STYLE];
+                let own = [
+                    machines::STYLE,
+                    map::STYLE,
+                    flow::STYLE,
+                    share::STYLE,
+                    log::STYLE,
+                ];
                 STYLE.contains(&text) || own.contains(&text.as_str())
             }
             _ => continue,

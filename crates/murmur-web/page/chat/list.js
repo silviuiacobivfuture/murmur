@@ -93,12 +93,13 @@ function noAnswerLine(about, one) {
   const isStop = one.what.startsWith('Stopped') || one.cause === 'ended';
   const [glyph, tone] = isStop ? ['WARNING_CIRCLE', 'bad'] : [isGone ? 'WIFI_SLASH' : 'WARNING', 'warn'];
   const more = [one.since > 0 && when(one.since), one.times > 1 && `${one.times} times`].filter(Boolean).join(', ');
-  return about(glyph, tone, `${oneLine(one.what, 120)}${more && `, ${more}`}`, note([one.means, waitingFor(one), one.next].filter(Boolean).map((text) => oneLine(text, 400)).join(' ')));
+  return about(glyph, tone, `${oneLine(one.what, 120)}${more && `, ${more}`}`, note([one.means, waitingFor(one), one.next].filter(Boolean).map((text) => oneLine(text, 400)).join(' ')),
+    line(button('See the log', () => openLog(isGone ? 'machines' : 'events'), { small: true })));
 }
 
 // Who works now, and with what. An agent that does not answer says why, and what to do.
 function nowLine(who) {
-  const about = (glyph, tone, text, more) => h('div', { key: 'now', class: 'now', role: 'note' }, h('p', { class: `line ${tone}` }, icon(glyph, 16, tone), h('span', { class: 'medium small' }, text)), more);
+  const about = (glyph, tone, text, more) => h('div', { key: 'now', class: 'now', role: 'note' }, h('p', { class: `line ${tone}` }, icon(glyph, 16, tone), h('span', { class: 'medium small' }, text)), ...[more].flat());
   if (isGroup(who)) {
     const busy = inGroup(who).filter((one) => agentLook(agentAt(one).machine, agentAt(one).agent).icon === 'LIGHTNING');
     return busy.length > 0 && about('LIGHTNING', 'good', busy.length > 3 ? `${busy.length} agents work now` : `${busy.map((one) => nameIn(one)).join(', ')} ${busy.length === 1 ? 'works' : 'work'} now`);

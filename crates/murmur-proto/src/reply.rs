@@ -197,6 +197,7 @@ pub enum Reply {
     },
     WhyGone(WhyGone),
     Drive(DriveReply),
+    LogLook(LogLook),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

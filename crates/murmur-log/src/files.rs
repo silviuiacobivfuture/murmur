@@ -44,6 +44,8 @@ pub struct Wanted {
     pub level: Option<LogLevel>,
     /// Unix milliseconds.
     pub since: u64,
+    /// Not after this time. 0 if it does not matter.
+    pub until: u64,
     /// Only after the record with this number.
     pub after: u64,
     /// In the text, the code or what it is about, in any case.
@@ -58,11 +60,12 @@ impl Wanted {
     fn fits(&self, record: &LogRecord) -> bool {
         let has_text = || {
             let text = self.text.to_lowercase();
-            let fields = [&record.text, &record.code, &record.about];
+            let fields = [&record.text, &record.why, &record.code, &record.about];
             fields.iter().any(|it| it.to_lowercase().contains(&text))
         };
         record.number > self.after
             && record.at >= self.since
+            && (self.until == 0 || record.at <= self.until)
             && (!self.critical || is_critical(record))
             && self.level.is_none_or(|level| record.level >= level)
             && (self.parts.is_empty() || self.parts.contains(&record.part))

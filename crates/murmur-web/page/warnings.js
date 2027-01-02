@@ -72,7 +72,7 @@ function warningLine() {
   if (!more.length) {
     return h('div', { key: 'warnings', class: 'warnings line', role: 'group', 'aria-label': 'Warning' }, icon('WARNING', 18, 'warn'),
       h('div', { class: 'line wraps grow' }, h('div', { class: 'lines grow' }, h('p', { class: 'medium' }, first.title), h('p', { class: 'small soft' }, withCode(sentence(first.fix)))),
-        button('Show the machine', () => showWarned(first), { small: true })), close);
+        button('Show the machine', () => showWarned(first), { small: true }), button('See the log', () => openLog('machines'), { small: true })), close);
   }
   const open = Boolean(notices.isOpen);
   return h('div', { key: 'warnings', class: 'warnings', role: 'group', 'aria-label': 'Warnings' },

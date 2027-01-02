@@ -197,6 +197,7 @@ fn an_agent_that_does_not_answer_says_why_and_who_waits() {
     let stage = talk(state, SIZE);
     assert!(stage.shows("Gives no sign") && stage.shows("3 times"));
     assert!(stage.shows("Messages wait for it from web@desk and you."));
+    assert!(stage.shows("See the log"));
 
     let mut state = chat::stopped();
     one.over = Some(2);

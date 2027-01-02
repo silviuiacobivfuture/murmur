@@ -81,6 +81,14 @@ fn a_warning_leads_to_its_machine() {
 }
 
 #[test]
+fn a_warning_leads_to_the_log() {
+    let mut stage = stage(WIDE);
+    warn(&mut stage, "desk", &disk("/"));
+    stage.click("See the log");
+    stage.wait_for("It is here. The computer is on for 4 days.");
+}
+
+#[test]
 fn several_warnings_are_one_line_until_it_is_opened() {
     let mut stage = stage(WIDE);
     warn(&mut stage, "desk", &disk("/"));

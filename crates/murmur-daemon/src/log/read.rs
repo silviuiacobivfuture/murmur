@@ -29,7 +29,9 @@ const SAME_CLOCK: i64 = 2000;
 
 pub(crate) async fn reply(house: &House, ask: LogAsk, by: &By) -> Result<Reply, DaemonError> {
     let (machines, wanted, reader) = match ask {
-        LogAsk::Read { machines, wanted } => (machines, wanted, None),
+        LogAsk::Read {
+            machines, wanted, ..
+        } => (machines, wanted, None),
         LogAsk::ByAgent {
             claude_session,
             machines,
@@ -50,6 +52,9 @@ pub(crate) async fn reply(house: &House, ask: LogAsk, by: &By) -> Result<Reply, 
             return vitals::table(house);
         }
         LogAsk::Why { machine } => return vitals::why(house, &machine).map(Reply::WhyGone),
+        LogAsk::Look { day } => return vitals::look(house, day).map(Reply::LogLook),
+        // The connection itself keeps that, see `clients::seat`.
+        LogAsk::Open { .. } | LogAsk::Close => return Err(EngineError::Internal.into()),
         LogAsk::NotShown { failure } => {
             events::not_shown(house, "A pop-up was not shown", &failure);
             return Ok(Reply::Done);
@@ -104,12 +109,18 @@ async fn of(
     wanted: LogWanted,
     by_agent: bool,
 ) -> MachineLog {
+    let ahead = ahead(hub, id);
+    let wanted = by_its_clock(wanted, ahead);
     let found = match id == hub.key.id() {
         true => hub.fleet.journal.read(wanted.clone()),
         false => far(hub, id, wanted.clone(), by_agent).await,
     };
     let (records, why) = match found {
-        Ok(records) => (records, None),
+        Ok(mut records) => {
+            // An older murmur does not know of `until`.
+            records.retain(|one| wanted.until == 0 || one.at <= wanted.until);
+            (records, None)
+        }
         Err(error) => {
             let why = Failure::from(&error.about(Some(machine.clone())));
             let kept = hub.fleet.journal.copies.read(id, &wanted);
@@ -119,9 +130,19 @@ async fn of(
     MachineLog {
         machine,
         records,
-        ahead: ahead(hub, id),
+        ahead,
         why,
     }
+}
+
+/// The times of a question are by the clock here, and those of the records are not.
+fn by_its_clock(mut wanted: LogWanted, ahead: i64) -> LogWanted {
+    for time in [&mut wanted.since, &mut wanted.until] {
+        if *time > 0 {
+            *time = time.saturating_add_signed(ahead);
+        }
+    }
+    wanted
 }
 
 async fn far(
@@ -146,4 +167,22 @@ fn ahead(hub: &Hub, id: MachineId) -> i64 {
     let links = lock(&hub.links);
     let ahead = links.get(&id).and_then(|link| link.ahead());
     ahead.filter(|it| it.abs() > SAME_CLOCK).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_times_of_a_question_follow_the_clock_of_the_other_machine() {
+        let asked = LogWanted {
+            since: 10_000,
+            until: 20_000,
+            ..LogWanted::default()
+        };
+        let there = by_its_clock(asked, -4_000);
+        assert_eq!((there.since, there.until), (6_000, 16_000));
+        let open = by_its_clock(LogWanted::default(), 4_000);
+        assert_eq!((open.since, open.until), (0, 0), "no limit stays none");
+    }
 }

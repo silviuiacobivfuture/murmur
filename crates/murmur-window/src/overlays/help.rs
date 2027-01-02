@@ -106,7 +106,7 @@ const PAGES: [(&str, &str, &[View]); 13] = [
     ("afar", "Your other machines", &[View::Machines]),
     ("clipboard", "The shared clipboard", &[View::Clipboard]),
     ("security", "Security and the PIN", &[]),
-    ("trouble", "When something does not work", &[]),
+    ("trouble", "When something does not work", &[View::Log]),
 ];
 
 /// The one for the open view comes first.

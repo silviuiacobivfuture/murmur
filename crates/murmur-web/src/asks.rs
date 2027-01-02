@@ -92,8 +92,8 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
         // The page is no place where the Human logs in or out: they signed in once.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
-        // What agents and the desktop part say of themselves. The page shows no records yet.
-        | Request::Log(LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })
+        // What agents and the desktop part say of themselves. For the others see `log`.
+        | Request::Log(LogAsk::Open { .. } | LogAsk::Close | LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. })
         // Only the router itself hands on. What the Human writes to it comes by `/api/say`,
         // where files are uploads and no paths of this machine.
@@ -125,6 +125,11 @@ pub(crate) async fn handle(
     body: &[u8],
     (paired, is_here): (&Paired, bool),
 ) -> Result<Response, WebError> {
+    if group == "log"
+        && let Some(answer) = owners.logs.handle(daemon, body, paired).await?
+    {
+        return Ok(answer);
+    }
     let mut request = match group {
         "room" => read::<RoomAsk>(body, Request::Room),
         "change" => read::<ChangeAsk>(body, Request::Change),
@@ -224,6 +229,9 @@ pub(crate) async fn handle(
         | Reply::Drive(_)
         | Reply::Terminal(_)
         | Reply::Found(_)
+        | Reply::Reaches { .. }
+        | Reply::WhyGone(_)
+        | Reply::LogLook(_)
         | Reply::Past(_)) => json(&reply),
         _ => Err(unexpected()),
     }

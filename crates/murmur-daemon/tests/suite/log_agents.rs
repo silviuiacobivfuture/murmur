@@ -130,6 +130,7 @@ async fn only_a_claude_that_is_an_agent_here_reads_without_the_password() {
     let human = Request::Log(LogAsk::Read {
         machines: Vec::new(),
         wanted: LogWanted::default(),
+        follow: false,
     });
     assert_eq!(code(a.ask_once(&[&human]).await), "login.password");
 }

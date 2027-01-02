@@ -4,6 +4,8 @@
 mod away;
 mod end;
 mod judge;
+mod look;
+mod past;
 mod reach;
 
 use std::{
@@ -25,6 +27,7 @@ pub use self::end::note_failures;
 pub(crate) use self::{
     away::{Missing, missing, why},
     end::{explain as explain_end, failed_at, is_shutdown},
+    look::look,
     reach::table,
 };
 use crate::{
@@ -38,6 +41,8 @@ use crate::{
 const EVERY: Duration = Duration::from_secs(30);
 /// While something is near its limit, since the end may be near too.
 const TIGHT: Duration = Duration::from_secs(5);
+/// Between two times that the last day is written down.
+const SAVE: Duration = Duration::from_secs(10 * 60);
 /// Links change in groups.
 const CALM: Duration = Duration::from_millis(300);
 /// The last ten minutes, at one look in `EVERY`. Fewer minutes while it is tight.
@@ -72,6 +77,7 @@ struct Away {
 pub(crate) struct State {
     others: Mutex<BTreeMap<MachineId, Other>>,
     own: Mutex<SignsTold>,
+    past: Mutex<past::Past>,
     /// Goes up with each look at this machine.
     pub(crate) news: watch::Sender<u64>,
     away: Mutex<BTreeMap<MachineId, Away>>,
@@ -84,6 +90,7 @@ impl Default for State {
         Self {
             others: Mutex::default(),
             own: Mutex::default(),
+            past: Mutex::default(),
             news: watch::Sender::new(0),
             away: Mutex::default(),
             tails: reach::Tails::default(),
@@ -103,14 +110,32 @@ async fn follow(house: Arc<House>) {
     let _ = state.began.set(Instant::now());
     let mut meter = block_in_place(Meter::default);
     let mut changes = fleet.changes.subscribe();
+    let folder = fleet.journal.folder().to_owned();
+    *lock(&state.past) = block_in_place(|| past::Past::open(&folder, now()));
+    let mut saved = Instant::now();
     loop {
         let signs = block_in_place(|| meter.signs(now()));
         let pause = if signs.is_tight() { TIGHT } else { EVERY };
+        {
+            let mut past = lock(&state.past);
+            past.add(own_id(&house), signs.at, &signs);
+            past.forget(signs.at);
+        }
         if let Some(group) = house.own.group() {
+            {
+                let gone = machines(&group).into_iter().map(|(id, _)| id);
+                let gone: Vec<_> = gone.filter(|id| !is_there(&group, *id)).collect();
+                let mut past = lock(&state.past);
+                gone.into_iter().for_each(|id| past.add_away(id, now()));
+            }
             state.tails.look(&group).await;
             let reaches = reach::own(&group);
             *lock(&state.own) = SignsTold { signs, reaches };
             state.news.send_modify(|count| *count += 1);
+        }
+        if saved.elapsed() > SAVE {
+            saved = Instant::now();
+            block_in_place(|| keep(&house));
         }
         let next = Instant::now() + pause;
         loop {
@@ -130,6 +155,19 @@ async fn follow(house: Arc<House>) {
     }
 }
 
+/// As the group calls this machine, if there is one.
+fn own_id(house: &House) -> MachineId {
+    let group = house.own.group();
+    group.map_or_else(|| house.first().hub.key.id(), |group| group.key.id())
+}
+
+/// Writes the last day down, for the next start. Without it only the lines on the screens
+/// begin later, so a problem is no reason to say anything.
+pub(crate) fn keep(house: &House) {
+    let fleet = &house.first().hub.fleet;
+    let _ = lock(&fleet.vitals.past).save(fleet.journal.folder());
+}
+
 /// What to tell a machine now. `None` for one that may not know or would not understand it.
 pub(crate) fn for_peer(hub: &Hub, peer: MachineId) -> Option<Packed<SignsTold>> {
     if !own::is_group(hub) {
@@ -147,6 +185,7 @@ pub(crate) fn heard(hub: &Hub, peer: MachineId, told: &Packed<SignsTold>) {
         return;
     }
     let Ok(told) = told.read() else { return };
+    lock(&hub.fleet.vitals.past).add(peer, now(), &told.signs);
     let mut others = lock(&hub.fleet.vitals.others);
     let other = others.entry(peer).or_default();
     other.at = now();

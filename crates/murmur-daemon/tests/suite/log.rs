@@ -95,6 +95,7 @@ fn read(machines: &[&str]) -> Request {
             limit: 50,
             ..LogWanted::default()
         },
+        follow: false,
     })
 }
 

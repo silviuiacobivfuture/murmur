@@ -15,6 +15,7 @@ use crate::{
     api::parse,
     daemon::{Daemon, unexpected},
     https::Scheme,
+    log::Logs,
     phones::Paired,
     respond::{Response, done, json},
     unlocked::{Unlocked, ask, connect},
@@ -134,6 +135,7 @@ impl From<SetLimits> for Request {
 #[derive(Default)]
 pub(crate) struct Owners {
     pub unlocked: Unlocked,
+    pub logs: Logs,
 }
 
 impl Owners {

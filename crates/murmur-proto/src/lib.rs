@@ -158,7 +158,10 @@ pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, Projec
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
 };
-pub use log::{LOG_AGENTS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG, MachineLog};
+pub use log::{
+    LOG_AGENTS, LOG_OPEN_SECONDS, LogAsk, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
+    MachineLog,
+};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
     LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
@@ -229,7 +232,10 @@ pub use share::{
     ShareAsk, ShareInfo, ShareLevel, ShareRefusal, ShareReply, ShareVerdict, SharedState,
     SharedView,
 };
-pub use signs::{Gone, ReachCell, ReachRow, Reached, Signs, SignsTold, WhyGone};
+pub use signs::{
+    Gone, LogLook, LookNote, MachineLook, ReachCell, ReachRow, Reached, Signs, SignsGap,
+    SignsPoint, SignsTold, WhyGone,
+};
 pub use sounds::{
     ACTIVE_MILLIS, DAY_MINUTES, DIALOG_MILLIS, IN_FRONT_MILLIS, LastSound, NewsKind, PeerSounds,
     PeerSoundsReply, ProblemKind, QuietHours, Silence, SoundAsk, SoundCall, SoundChange, SoundKind,

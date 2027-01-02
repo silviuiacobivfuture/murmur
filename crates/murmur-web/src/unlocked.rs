@@ -29,10 +29,30 @@ pub(crate) struct Open {
     /// `None` once it is of no use any more.
     client: AsyncMutex<Option<Client>>,
     used: Mutex<Instant>,
+    /// How long it stays open without any use.
+    idle: Duration,
     revoked: watch::Receiver<()>,
 }
 
 impl Open {
+    pub fn new(client: Client, paired: &Paired, idle: Duration) -> Self {
+        Self {
+            client: AsyncMutex::new(Some(client)),
+            used: Mutex::new(Instant::now()),
+            idle,
+            revoked: paired.revoked.clone(),
+        }
+    }
+
+    /// Another phone may have the name of a revoked one, but not its access.
+    pub fn is_of(&self, paired: &Paired) -> bool {
+        self.revoked.same_channel(&paired.revoked)
+    }
+
+    pub fn last_used(&self) -> Instant {
+        *lock(&self.used)
+    }
+
     pub async fn ask(&self, request: &Request, patience: Duration) -> Result<Reply, WebError> {
         let mut place = self.client.lock().await;
         // Whatever ends this early, the connection is out of step, and its
@@ -52,8 +72,8 @@ impl Open {
         result
     }
 
-    fn is_open(&self) -> bool {
-        let is_idle = lock(&self.used).elapsed() >= IDLE;
+    pub fn is_open(&self) -> bool {
+        let is_idle = lock(&self.used).elapsed() >= self.idle;
         // While it is in use it is open.
         let is_usable = self.client.try_lock().map_or(true, |place| place.is_some());
         is_usable && !is_idle && self.revoked.has_changed().is_ok()
@@ -71,11 +91,10 @@ fn key(daemon: &Daemon, paired: &Paired) -> Key {
 }
 
 impl Unlocked {
-    /// Another phone may have the name of a revoked one, but not its access.
     pub fn find(&self, daemon: &Daemon, paired: &Paired) -> Option<Arc<Open>> {
         self.clean();
         let found = lock(&self.0).get(&key(daemon, paired))?.clone();
-        found.revoked.same_channel(&paired.revoked).then_some(found)
+        found.is_of(paired).then_some(found)
     }
 
     pub async fn give(
@@ -86,11 +105,7 @@ impl Unlocked {
     ) -> Result<(), WebError> {
         let mut client = connect(daemon).await?;
         ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
-        let open = Open {
-            client: AsyncMutex::new(Some(client)),
-            used: Mutex::new(Instant::now()),
-            revoked: paired.revoked.clone(),
-        };
+        let open = Open::new(client, paired, IDLE);
         lock(&self.0).insert(key(daemon, paired), open.into());
         Ok(())
     }

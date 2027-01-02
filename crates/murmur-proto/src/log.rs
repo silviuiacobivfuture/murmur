@@ -3,7 +3,7 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, Needs, Rule, rules::rule};
+use crate::{Failure, Needs, Rule, Secret, room::is_false, rules::rule};
 
 /// What the switch for agents says. The page has the same.
 pub const LOG_AGENTS: &str = "Your agents can then tell you why something in murmur did not \
@@ -13,6 +13,8 @@ pub const LOG_AGENTS: &str = "Your agents can then tell you why something in mur
 
 /// The most records of one machine in one answer.
 pub const MAX_LOG: usize = 1000;
+/// A screen that was opened with the password shows the log for so long after it was used.
+pub const LOG_OPEN_SECONDS: u64 = 15 * 60;
 
 /// The later ones are worse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -60,6 +62,12 @@ pub struct LogRecord {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub code: String,
     pub text: String,
+    /// Why it happened, if that is known. Records of older versions have it in `text`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    /// What the Human can do.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fix: String,
     /// What the same thing has in all its records, such as the hash of a file, also on the
     /// other machine.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -82,6 +90,14 @@ impl LogRecord {
             ..self
         }
     }
+
+    /// What happened and why, in one line.
+    pub fn says(&self) -> String {
+        match self.why.is_empty() {
+            true => self.text.clone(),
+            false => format!("{}: {}", self.text, self.why),
+        }
+    }
 }
 
 fn once() -> u32 {
@@ -90,6 +106,10 @@ fn once() -> u32 {
 
 fn is_once(times: &u32) -> bool {
     *times == 1
+}
+
+fn is_zero(time: &u64) -> bool {
+    *time == 0
 }
 
 /// Which records somebody wants to see. What is empty leaves nothing out.
@@ -103,6 +123,9 @@ pub struct LogWanted {
     pub level: Option<LogLevel>,
     /// Unix milliseconds.
     pub since: u64,
+    /// Not after this time. 0 if it does not matter.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub until: u64,
     /// In the text, the code or what it is about, in any case.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub text: String,
@@ -113,12 +136,20 @@ pub struct LogWanted {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case")]
 pub enum LogAsk {
-    /// Needs the password each time, since it says much about the Human.
+    /// Opens the log on this connection, for `LOG_OPEN_SECONDS` after it was last used.
+    Open { password: Secret },
+    /// The screen of the log was left.
+    Close,
+    /// Needs the password each time, since it says much about the Human. Not where it was
+    /// opened.
     Read {
         /// All machines of the Human if empty.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         machines: Vec<Label>,
         wanted: LogWanted,
+        /// The screen asks by itself. That does not keep the log open.
+        #[serde(default, skip_serializing_if = "is_false")]
+        follow: bool,
     },
     /// The same for an agent here, which is a Claude of the Human. Refused if they turned
     /// that off. Each one is written into the log.
@@ -137,6 +168,9 @@ pub enum LogAsk {
     },
     /// Why a machine is gone. Answered by `Reply::WhyGone`.
     Why { machine: Label },
+    /// How all machines were in the last hour or day, for a screen. Answered by
+    /// `Reply::LogLook`.
+    Look { day: bool },
     /// By the part of murmur that notifies: nothing could show this notice.
     NotShown { failure: Failure },
 }
@@ -145,11 +179,14 @@ impl LogAsk {
     pub(crate) fn rule(&self) -> Rule {
         match self {
             Self::Read { .. } => rule(Needs::Password),
+            Self::Open { .. } => rule(Needs::Proof),
+            Self::Close => rule(Needs::Nothing),
             // Its handler wants an agent of this machine.
             Self::ByAgent { .. } | Self::NotShown { .. } => rule(Needs::Nothing),
             // No secret, and the page shows it too. `murmur status` has the same machines.
             Self::Reaches { .. } | Self::Why { .. } => rule(Needs::Nothing),
-            Self::SetAgents { .. } => rule(Needs::Login),
+            // The same rule as for the page of a machine.
+            Self::SetAgents { .. } | Self::Look { .. } => rule(Needs::Login),
         }
     }
 }

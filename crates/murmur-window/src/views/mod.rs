@@ -30,6 +30,7 @@ pub mod home_rows;
 pub mod humans;
 pub mod joining;
 pub mod lead;
+mod log;
 pub mod log_reading;
 mod machine;
 pub mod machines;
@@ -152,6 +153,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Settings => settings::show(app, ui),
             View::Rooms => all_rooms::show(app, ui),
             View::Machines => machines::show(app, ui),
+            View::Log => log::show(app, ui),
             View::Machine => machine::show(app, ui),
             View::More => more::show(app, ui),
             View::Work => work::show(app, ui),

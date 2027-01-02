@@ -7,6 +7,7 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, icon_button},
+    logs::Tab,
     overlays::{Overlay, problem::Problem},
     text,
     theme::{self, Palette, Tone},
@@ -156,7 +157,7 @@ pub fn warnings(app: &mut App, ui: &mut Ui) {
                 title: &warned.title,
                 fix: &fix,
                 button: warned.machine.as_ref().map(|_| "Show the machine"),
-                rest: None,
+                rest: Some("See the log".into()),
                 has_close: true,
             };
             match notice(ui, Id::unique(("warning", index)), &one) {
@@ -166,7 +167,9 @@ pub fn warnings(app: &mut App, ui: &mut Ui) {
                         app.open_machine(machine);
                     }
                 }
-                Some(Pressed::Inbox) | None => {}
+                // The other button.
+                Some(Pressed::Inbox) => app.open_log(Tab::Machines, None),
+                None => {}
             }
         }
     });

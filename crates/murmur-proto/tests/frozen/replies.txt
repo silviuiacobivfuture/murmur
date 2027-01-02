@@ -138,3 +138,4 @@
 {"reply":"drive","drive":"began","id":"abcd"}
 {"reply":"drive","drive":"restarts","lines":["l"]}
 {"reply":"drive","drive":"nobody"}
+{"reply":"log_look","from":1,"until":9,"machines":[{"machine":"desk","level":"warning","says":"s","away":5,"why":{"machine":"desk","gone":"battery_empty","since":5,"what":"w","means":"m","next":"n","facts":["f"]},"at":4,"signs":{"at":4,"cpu":1,"memory":2,"swap":0,"disk":3,"battery":4,"uptime":9,"own_memory":5},"points":[{"at":4,"cpu":1,"memory":2,"disk":3,"battery":4}],"gaps":[{"from":5,"until":9,"away":true}],"is_old":true}],"notes":[{"level":"warning","title":"t","text":"x","since":5}]}

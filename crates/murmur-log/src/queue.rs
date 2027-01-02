@@ -146,6 +146,8 @@ fn gap(near: &LogRecord, count: u64) -> LogRecord {
         part: LogPart::Murmur,
         code: "log.missed".into(),
         text: format!("{count} records are missing here: the disk was too slow"),
+        why: String::new(),
+        fix: String::new(),
         about: String::new(),
         room: None,
         peer: None,

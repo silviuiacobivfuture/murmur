@@ -26,12 +26,14 @@ mod copies;
 pub(crate) mod events;
 mod follow;
 mod life;
+mod open;
 mod read;
 
 pub(crate) use self::{
     agents::{closed, heard, is_closed, require_open},
     copies::{keep, send_last},
     life::{OFF, STOPPED, WHY},
+    open::Opened,
     read::reply,
 };
 
@@ -77,13 +79,20 @@ impl Journal {
     pub(crate) fn write(&self, mut record: LogRecord) {
         let Some(log) = &self.log else { return };
         if let Some(home) = &self.home {
-            record.text = record.text.replace(home, "~");
+            for words in [&mut record.text, &mut record.why, &mut record.fix] {
+                *words = words.replace(home, "~");
+            }
         }
         let is_critical = is_critical(&record);
         log.write(record);
         if is_critical {
             self.copies.news.notify_one();
         }
+    }
+
+    /// Where its files are.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// The newest that fit, oldest first, and no more than one answer can carry.
@@ -116,6 +125,7 @@ fn wanted(wanted: LogWanted) -> Wanted {
         parts: wanted.parts,
         level: wanted.level,
         since: wanted.since,
+        until: wanted.until,
         after: 0,
         text: wanted.text,
         critical: false,
@@ -127,7 +137,8 @@ fn wanted(wanted: LogWanted) -> Wanted {
 fn fits<'a>(records: impl Iterator<Item = &'a LogRecord>) -> usize {
     let mut room = MAX_BYTES;
     let fit = records.take_while(|record| {
-        let size = record.text.len() + record.about.len() + RECORD;
+        let words = [&record.text, &record.why, &record.fix, &record.about];
+        let size = words.iter().map(|it| it.len()).sum::<usize>() + RECORD;
         room = room.saturating_sub(size);
         room > 0
     });
@@ -142,6 +153,8 @@ pub(crate) fn record(level: LogLevel, part: LogPart, text: String) -> LogRecord 
         part,
         code: String::new(),
         text,
+        why: String::new(),
+        fix: String::new(),
         about: String::new(),
         room: None,
         peer: None,
@@ -156,10 +169,6 @@ pub(crate) async fn run(house: Arc<House>) {
 
 /// What failed, and why.
 pub(crate) fn fault(failure: &Failure) -> LogRecord {
-    let text = match failure.why.is_empty() {
-        true => failure.message.clone(),
-        false => format!("{}: {}", failure.message, failure.why),
-    };
     let part = part_of(&failure.code);
     // These pass by themselves, or the Human was asked to look.
     let level = match part {
@@ -168,7 +177,9 @@ pub(crate) fn fault(failure: &Failure) -> LogRecord {
     };
     LogRecord {
         code: failure.code.clone(),
-        ..record(level, part, text)
+        why: failure.why.clone(),
+        fix: failure.fix.clone(),
+        ..record(level, part, failure.message.clone())
     }
 }
 
@@ -220,13 +231,13 @@ impl Hub {
     /// `began` is when its greeting was heard, if that worked.
     pub(crate) fn log_end(&self, peer: MachineId, began: Duration, error: Option<&DaemonError>) {
         let why = error.map(Failure::from);
-        let mut text = format!("The connection ended after {}", span(began));
-        if let Some(why) = &why {
-            text += &format!(": {}", why.message);
-        }
+        let text = format!("The connection ended after {}", span(began));
+        let reason = why.as_ref().map(|why| why.message.clone());
+        let reason = reason.unwrap_or_default();
         self.log(LogRecord {
             code: why.map(|why| why.code).unwrap_or_default(),
             peer: self.machine_name(peer),
+            why: reason,
             ..record(LogLevel::Info, LogPart::Connections, text)
         });
     }

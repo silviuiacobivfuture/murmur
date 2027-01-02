@@ -33,7 +33,7 @@ function machinePage() {
   // Why most parts are empty is said once, in the first one.
   const isQuiet = !known.live && noGauges(machine);
   return [
-    backHead(name, stateWords(machine), machine.online && !isQuiet && button('Terminal', () => jumpTo('machine', 'terminal'), { icon: 'KEYBOARD', bareIcon: isPhone() }), machineMenu(machine)),
+    backHead(name, stateWords(machine), button('Log', () => openLog(machine.online ? 'events' : 'machines', name), { icon: 'CLOCK', bareIcon: isPhone(), tip: 'What murmur did on this machine' }), machine.online && !isQuiet && button('Terminal', () => jumpTo('machine', 'terminal'), { icon: 'KEYBOARD', bareIcon: isPhone() }), machineMenu(machine)),
     sections('machine', name, [
       ['load', 'LIGHTNING', 'Load', () => loadPart(machine, known, warned)],
       ['disk', 'STACK', 'Disk', () => gated(machine, () => diskPart(machine))],

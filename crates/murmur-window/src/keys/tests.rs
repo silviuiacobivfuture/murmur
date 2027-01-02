@@ -32,7 +32,7 @@ fn without_letters_only_those_with_another_key_are_told() {
     };
     assert_eq!(shown("j down"), ["down"]);
     assert_eq!(shown("n alt+n"), ["alt+n"]);
-    assert_eq!(shown("1–8 ctrl+1–8"), ["ctrl+1–8"]);
+    assert_eq!(shown("1–9 ctrl+1–9"), ["ctrl+1–9"]);
     assert_eq!(shown("? f1"), ["?", "f1"]);
     assert_eq!(shown("o"), [""; 0]);
 }
