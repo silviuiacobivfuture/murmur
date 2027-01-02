@@ -43,6 +43,7 @@ mod overlays;
 mod own;
 mod pending;
 mod people;
+mod persons;
 mod place;
 mod pointer;
 mod prefs;

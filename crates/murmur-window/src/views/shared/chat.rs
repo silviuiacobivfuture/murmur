@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// How high the field grows, and how large the sign before the text is.
-const TALLEST: f32 = 180.0;
+pub const TALLEST: f32 = 180.0;
 const SIGN: f32 = 18.0;
 
 pub fn show(app: &mut App, ui: &mut Ui, one: &Arc<Borrowed>, who: &Address) {
@@ -172,18 +172,18 @@ fn write(app: &mut App, ui: &mut Ui, one: &Borrowed, who: &Address, is_there: bo
     }
 }
 
-struct Field<'a> {
-    id: Id,
-    hint: &'a str,
-    name: &'a str,
-    whose: Whose,
-    enabled: bool,
+pub struct Field<'a> {
+    pub id: Id,
+    pub hint: &'a str,
+    pub name: &'a str,
+    pub whose: Whose,
+    pub enabled: bool,
 }
 
 impl Field<'_> {
     /// Returns whether the text is another one now. While it is being sent it stays as it is,
     /// but the keys stay here: who writes on afterwards needs no click.
-    fn show(&self, ui: &mut Ui, typed: &mut String, rows: usize) -> bool {
+    pub fn show(&self, ui: &mut Ui, typed: &mut String, rows: usize) -> bool {
         let p = Palette::of(ui);
         let margin = Margin {
             left: SIGN as i8 + 8,

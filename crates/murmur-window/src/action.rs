@@ -12,6 +12,7 @@ use crate::{
     moving::request::Moved,
     outbox::Change,
     own::Own,
+    persons::Meeting,
     router::Routing,
     share::Sharing,
     sounds::Sounding,
@@ -155,6 +156,8 @@ pub enum Action {
     Move(Moved),
     /// A room that two people control.
     Share(Sharing),
+    /// To another person, or about them.
+    Meet(Meeting),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -246,6 +249,7 @@ impl Action {
             Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
             Self::Share(sharing) => sharing.failed(),
+            Self::Meet(meeting) => meeting.failed(),
         }
     }
 
@@ -365,6 +369,7 @@ impl Action {
             Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
             Self::Share(sharing) => sharing.succeeded(),
+            Self::Meet(meeting) => meeting.succeeded(),
         }
     }
 }

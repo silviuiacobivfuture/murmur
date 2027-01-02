@@ -295,6 +295,51 @@ with your own. You find it in Rooms, in Chats and at the end of the Inbox, under
 When the access ends, murmur tells you. The room stays in the list until you press "OK". If you
 wrote something and did not send it, murmur shows your text. Copy it or discard it first.
 
+## Write to another person
+
+A person in your room has a chat of their own, apart from your agents:
+
+```
+murmur person write ann "Is the new price list ready?" --room client-work
+murmur person write ann "This is the plan" --file plan.pdf --room client-work
+murmur person read ann --room client-work
+```
+
+- In the window and on the page, open Chats. People stand under their own heading "People", with
+  another sign and colour than agents. Or open the room, then "People", and press "Write".
+- Only you two see the chat, on all of your machines. Your agents and the agents of the other
+  person do not get it: not in a tool, not in the history and not in a search.
+- To send a picture or a file, attach it, paste it or drop it, as in a chat with an agent.
+- What you began to write stays there until you send it.
+
+Each of your messages has a state:
+
+| State | What it means |
+|---|---|
+| Not there yet | None of their machines has it. It arrives by itself when one of them is back |
+| Delivered | It is on a machine of theirs |
+| Read | They looked at it |
+
+`murmur person read` marks the messages as read. `--peek` only shows them, and `--save FOLDER`
+saves their files.
+
+If the chat says "Needs an update", their murmur is too old for such chats. They see your message
+after they update murmur.
+
+A message makes a sound and a pop-up of its own: "A person wrote to you". To change the sound, set
+the type `person_wrote`. See `murmur docs sounds`.
+
+### Block a person
+
+```
+murmur person block ann --room client-work
+murmur person unblock ann --room client-work
+```
+
+You get no message from Ann any more. murmur does not tell Ann. For Ann, a new message stays at
+"Not there yet". Ann stays in the room, and your agents and Ann's agents work as before. To remove
+Ann from the room, use `murmur humans remove`. After `unblock`, you get what Ann wrote in between.
+
 ## The people in a room
 
 `murmur humans`, or `murmur humans list`, shows who is in the room, and with which machines.

@@ -1,5 +1,4 @@
-//! A fake daemon that behaves like the real one towards its clients, and the
-//! pieces needed to run the page against it.
+//! A fake daemon, and the pieces needed to run the page against it.
 #![allow(dead_code)]
 
 pub mod afar;
@@ -20,6 +19,7 @@ pub mod nets;
 pub mod own;
 pub mod people;
 pub mod permits;
+pub mod persons;
 mod phones;
 pub mod router;
 pub mod share;
@@ -60,6 +60,7 @@ pub struct World {
     pub router: router::Router,
     pub starting: starts::Starting,
     pub shares: share::Shares,
+    pub persons: persons::Talks,
 }
 
 pub struct Daemon {
@@ -361,7 +362,6 @@ pub struct Setup {
     pub server: Server,
     pub phones: Arc<Phones>,
     pub store: Memory,
-    /// Host and port, as in the Host header.
     pub host: String,
     pub folder: tempfile::TempDir,
     pub https: Https,

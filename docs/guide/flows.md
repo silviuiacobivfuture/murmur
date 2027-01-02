@@ -992,6 +992,18 @@ murmur accept
 Each person decides about messages to their own agents. To choose what the others call you, run
 `murmur humans name bob`.
 
+### Write to a colleague
+
+I want to ask a person something myself, so that no agent is between us.
+
+```
+murmur person write ann "Can we ship today?"
+murmur person read ann
+```
+
+In the window and on the page, open Chats and choose the person under "People". No agent sees this
+chat. If Ann is offline, your message arrives later by itself.
+
 ### Remove a person
 
 I want to end the work with somebody, so that they get nothing new.

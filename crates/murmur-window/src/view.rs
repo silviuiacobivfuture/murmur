@@ -41,6 +41,8 @@ pub enum View {
     Text,
     /// A room of somebody else, reached through the rooms and chats.
     Shared,
+    /// The chat with another person, reached through the chats.
+    Person,
 }
 
 impl View {
@@ -102,6 +104,7 @@ impl View {
             Self::Search => "Search",
             Self::Text => "Text for agents",
             Self::Shared => "Shared room",
+            Self::Person => "Chat with a person",
         }
     }
 
@@ -127,6 +130,7 @@ impl View {
             Self::Task => Self::Tasks,
             Self::Machine => Self::Machines,
             Self::Shared => Self::Rooms,
+            Self::Person => Self::Messages,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Text => Self::Settings,
             Self::Guide | Self::Search => Self::Home,
@@ -159,6 +163,7 @@ impl View {
             Self::Search => icons::MAGNIFYING_GLASS,
             Self::Text => icons::FILE,
             Self::Shared => icons::USER_CHECK,
+            Self::Person => icons::USER,
         }
     }
 }

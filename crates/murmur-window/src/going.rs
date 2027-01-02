@@ -106,6 +106,7 @@ impl App {
             | View::Text
             | View::Shared
             | View::Search => true,
+            View::Person => !self.is_split(),
             View::Messages => !self.is_split() && self.talk.selected.is_some(),
             _ => false,
         }

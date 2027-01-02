@@ -50,6 +50,7 @@ mod own;
 pub mod painted;
 pub mod pasted;
 pub mod pasting;
+pub mod persons;
 pub mod phone_reach;
 pub mod places;
 pub mod plane;
@@ -150,6 +151,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Search => seek::show(app, ui),
             View::Text => texts::show(app, ui),
             View::Shared => shared::show(app, ui),
+            View::Person => persons::show(app, ui),
         },
     });
 }

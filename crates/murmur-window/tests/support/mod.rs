@@ -32,6 +32,8 @@ pub mod past;
 pub mod people;
 #[path = "../../../murmur-web/tests/common/permits.rs"]
 pub mod permits;
+#[path = "../../../murmur-web/tests/common/persons.rs"]
+pub mod persons;
 pub mod reading;
 pub mod real;
 pub mod routing;
@@ -84,6 +86,7 @@ pub struct State {
     pub routing: routing::Routing,
     /// Rooms that two people control.
     pub shares: shares::Shares,
+    pub persons: persons::Talks,
     /// Where agents can start.
     pub starting: starts::Starting,
 }
@@ -345,6 +348,9 @@ impl State {
                 return own::answer(ask, &mut self.status, data::PASSWORD);
             }
             Request::Share(ask) => return shares::answer(ask, self),
+            Request::People(ask) => {
+                return persons::answer(&mut self.persons, &mut self.status, ask);
+            }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {

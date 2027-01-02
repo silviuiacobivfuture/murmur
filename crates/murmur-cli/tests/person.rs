@@ -13,7 +13,7 @@ use murmur_proto::{
 
 fn id(sequence: u64) -> EntryId {
     EntryId {
-        author: MachineId::from_bytes([7; 32]),
+        author: MachineId([7; 32]),
         sequence,
     }
 }

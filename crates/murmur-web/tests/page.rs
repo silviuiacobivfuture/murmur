@@ -51,6 +51,11 @@ fn a_shared_room_offers_what_its_owner_allows_and_loses_no_text() {
 }
 
 #[test]
+fn a_person_has_a_chat_apart_from_agents() {
+    run("tests/persons.mjs");
+}
+
+#[test]
 fn the_chats_say_where_each_agent_is_and_the_removed_ones_can_only_be_read() {
     run("tests/talks.mjs");
 }

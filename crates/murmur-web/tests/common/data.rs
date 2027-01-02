@@ -374,6 +374,7 @@ pub fn world() -> World {
         router: Default::default(),
         starting: super::starts::Starting::on("station"),
         shares: Default::default(),
+        persons: Default::default(),
     }
 }
 

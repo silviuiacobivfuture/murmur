@@ -4,7 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui::ThemePreference;
+use murmur_proto::Failure;
 use serde::{Deserialize, Serialize};
+
+use crate::{app::App, text};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +90,28 @@ impl Prefs {
         let new = path.with_extension("new");
         std::fs::write(&new, serde_json::to_vec_pretty(self)?)?;
         std::fs::rename(new, path)
+    }
+}
+
+impl App {
+    pub(crate) fn save_prefs(&mut self) {
+        let Some(path) = &self.options.preferences else {
+            return;
+        };
+        if let Err(error) = self.prefs.save(path) {
+            self.notices.problem(
+                "Your window settings apply now but were not saved".into(),
+                Failure {
+                    code: "window.preferences".into(),
+                    message: "the settings file could not be written".into(),
+                    why: error.to_string(),
+                    fix: format!(
+                        "check that you can write to {}",
+                        text::one_line(&path.display().to_string(), 200)
+                    ),
+                },
+            );
+        }
     }
 }
 

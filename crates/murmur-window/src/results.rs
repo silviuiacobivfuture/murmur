@@ -55,6 +55,7 @@ impl App {
     pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
+            Action::Meet(meeting) => self.met(meeting, false, false),
             Action::Reword(to) => {
                 self.talk.sent(to, false);
                 if failure.code == "message.arrived" {
@@ -194,6 +195,7 @@ impl App {
         };
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Meet(meeting) => self.met(&meeting, false, true),
             Action::Reword(to) => self.talk.stop_edit(&to),
             Action::Answer(question, ..) => {
                 let key = key(question);

@@ -2014,6 +2014,33 @@ Claude and those of others go into the editor or count only after the Human pres
 - **Versions.** Older ones do not know whose machine is whose. An invitation needs every
   machine of the room to be new enough, and afterwards older ones are turned away.
 
+### Chats between people
+
+Two people of a room write to each other with `Event::Personal`, which names the person it is for
+(`None` is the owner). Its content is `PersonNote`: what was said, or a mark up to which entry of each
+author a person has everything (`Got`) or looked at it (`Read`). The marks come from the machines of
+the receiver, so "delivered" means that one of them has it, and not that it was sent.
+
+- **Who gets it.** `privacy::sight_of` gives the entry only to the machines of both people. Everybody
+  else gets the sealed entry without its body, and a machine passes on only what it can read, so no
+  third person can hand it on. Files follow the same rule (`may_fetch`).
+- **Agents.** `Engine::item` returns nothing for these entries. So no history, search, inbox, tool or
+  hook has them. `person_page` is the only way to them, and `human/people.rs` refuses each request of
+  an agent, besides the rule table. The status has counts and times, but no word of a chat. The list
+  of transfers calls their files "a file between people".
+- **Names.** The author of an entry is the machine that signed it, and its Human follows from the
+  membership. Nobody can write or mark something as read in the name of somebody else.
+- **Block.** `Event::Bond` is between the machines of one Human. After `PersonBond::Blocked`, they
+  show nothing newer of that person, fetch none of its files, make no sound and send no marks. The
+  other side is not told. After the end of the block, the marks and the messages come at once.
+- **Other versions.** Each machine says in its facts whether it knows these chats. A murmur before
+  that keeps the entries and shows them after its update. It cannot pass them on to other people's
+  machines, because it withholds what it cannot read.
+
+The page loads the chats as a script of their own (`page/persons/`), and the window has them in
+`persons.rs` and `views/persons.rs`. Messages with files go over `/api/person`, which takes uploads
+and never paths.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or

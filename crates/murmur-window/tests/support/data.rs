@@ -196,6 +196,7 @@ pub fn empty() -> State {
         rounds: 0,
         routing: Default::default(),
         shares: Default::default(),
+        persons: Default::default(),
         starting: super::starts::Starting::on("desk"),
     }
 }

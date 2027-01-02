@@ -4,7 +4,6 @@ use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use eframe::egui::{self, Ui};
 use murmur_core::{Address, Recipient};
-use murmur_proto::Failure;
 
 use crate::{
     Options, WindowError,
@@ -27,6 +26,7 @@ use crate::{
     names::Renames,
     notices::Notices,
     overlays::Overlay,
+    persons::Persons,
     place::{Place, Spot},
     prefs::Prefs,
     reads::Reads,
@@ -36,7 +36,6 @@ use crate::{
     share::Shares,
     shell,
     sounds::Presence,
-    text,
     texts::Texts,
     theme,
     views::{cards, clipboard::Clips, home::Home, talk::Talk},
@@ -86,6 +85,7 @@ pub struct App {
     pub(crate) board: Board,
     pub(crate) seek: Seek,
     pub(crate) shares: Shares,
+    pub(crate) persons: Persons,
     pub(crate) texts: Texts,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
@@ -115,12 +115,18 @@ impl App {
         let talk = place.open(&mut elsewhere);
         let router = kept.map(Router::load).unwrap_or_default();
         let texts = kept.map(Texts::take).unwrap_or_default();
+        let persons = kept.map(Persons::take).unwrap_or_default();
         let room = place.room.clone();
         let given = Given::new(kept);
         let drafts = elsewhere.values().chain([&talk]);
         let drafts = drafts.flat_map(|talk| talk.drafts.values());
-        let drafts = drafts.chain([&router.draft]);
-        given.clean(drafts.flat_map(|draft| draft.files.clone()).collect());
+        let others = persons.drafts.values().chain([&router.draft]);
+        given.clean(
+            drafts
+                .chain(others)
+                .flat_map(|draft| draft.files.clone())
+                .collect(),
+        );
         crate::viewer::clean(crate::viewer::folder(kept));
         Ok(Self {
             link: Link::start(&options, room.clone(), ctx.clone())?,
@@ -137,6 +143,7 @@ impl App {
                 View::Task => View::Tasks,
                 View::Machine => View::Machines,
                 View::Shared => View::Rooms,
+                View::Person => View::Messages,
                 view => view,
             },
             trail: Vec::new(),
@@ -160,6 +167,7 @@ impl App {
             board: Board::default(),
             seek: Seek::default(),
             shares: Shares::default(),
+            persons,
             texts,
             herdr: Herdr::default(),
             drag: Drag::default(),
@@ -191,6 +199,7 @@ impl App {
                     && let Some(result) = self.machine_answered(id, result)
                     && let Some(result) = self.viewer_answered(ctx, id, result)
                     && let Some(result) = self.share_answered(id, result)
+                    && let Some(result) = self.person_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -220,6 +229,7 @@ impl App {
             self.note_visit();
             cards::settle(self);
             self.share_is_stale();
+            self.persons.stale();
         }
         self.guard_work();
         self.open_waited();
@@ -301,6 +311,7 @@ impl App {
         self.tend_board();
         self.tend_machines(ui.ctx());
         self.tend_shares(ui.ctx());
+        self.tend_persons(ui.ctx());
         shell::show(self, ui);
         if self.view != before {
             marks::forget(ui.ctx());
@@ -366,26 +377,6 @@ impl App {
             .folder
             .clone()
             .unwrap_or_else(|| self.options.downloads.clone())
-    }
-
-    pub(crate) fn save_prefs(&mut self) {
-        let Some(path) = &self.options.preferences else {
-            return;
-        };
-        if let Err(error) = self.prefs.save(path) {
-            self.notices.problem(
-                "Your window settings apply now but were not saved".into(),
-                Failure {
-                    code: "window.preferences".into(),
-                    message: "the settings file could not be written".into(),
-                    why: error.to_string(),
-                    fix: format!(
-                        "check that you can write to {}",
-                        text::one_line(&path.display().to_string(), 200)
-                    ),
-                },
-            );
-        }
     }
 }
 

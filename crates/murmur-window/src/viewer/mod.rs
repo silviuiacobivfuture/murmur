@@ -32,7 +32,7 @@ use std::{
 };
 
 use eframe::egui::{Context, Ui};
-use murmur_core::Recipient;
+use murmur_core::{Label, Recipient};
 use murmur_proto::{Attachment, EntryId, Failure};
 
 use self::{content::Content, edit::Edit, load::Load};
@@ -50,6 +50,8 @@ pub enum Goal {
     Answer(Recipient, EntryId),
     /// Into the message that is written to somebody.
     Message(Recipient),
+    /// Into the message for another person.
+    Person(Label),
     /// Into the message that has no address yet.
     Unaddressed,
 }
@@ -58,7 +60,7 @@ impl Goal {
     fn word(&self) -> &'static str {
         match self {
             Self::Answer(..) => "Attach to answer",
-            Self::Message(_) | Self::Unaddressed => "Attach to message",
+            Self::Message(_) | Self::Person(_) | Self::Unaddressed => "Attach to message",
         }
     }
 
@@ -68,6 +70,11 @@ impl Goal {
         match self {
             Self::Answer(to, _) => sends(to).then_some("Your last message is being sent"),
             Self::Message(to) => sends(to).then_some("It is being sent"),
+            Self::Person(to) => {
+                let draft = app.persons.drafts.get(&(app.here(), to.clone()));
+                let is_sending = draft.is_some_and(|draft| draft.sending);
+                is_sending.then_some("It is being sent")
+            }
             Self::Unaddressed => app.router.is_busy().then_some("It is being sent"),
         }
     }
@@ -304,6 +311,7 @@ impl App {
                 self.talk.attach(with, vec![file]);
             }
             Goal::Message(with) => self.talk.attach(with, vec![file]),
+            Goal::Person(to) => self.attach_person(to.clone(), vec![file]),
             Goal::Unaddressed => self.router.draft.add([file]),
         }
     }

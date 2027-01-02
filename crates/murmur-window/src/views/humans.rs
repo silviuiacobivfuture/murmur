@@ -191,6 +191,7 @@ fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Act {
     Name,
+    Write,
     Access,
     End,
     Remove,
@@ -200,6 +201,7 @@ fn acts(app: &mut App, ui: &mut Ui, human: &HumanInfo, share: Option<&ShareInfo>
     let has_name = human.name.is_some();
     let all = [
         (Act::Name, human.is_you),
+        (Act::Write, !human.is_you && has_name),
         (Act::Access, !human.is_you && has_name),
         (Act::End, share.is_some()),
         (Act::Remove, !human.is_you && has_name && is_owner),
@@ -230,6 +232,13 @@ fn one_act(app: &mut App, ui: &mut Ui, human: &HumanInfo, share: Option<&ShareIn
     let Some(name) = &human.name else { return };
     match act {
         Act::Name => {}
+        Act::Write => {
+            let label = format!("Write to {name}");
+            let write = Button::new("Write").named(&label).icon(icons::CHAT_TEXT);
+            if ui.add(write.small()).clicked() {
+                app.open_person(name.clone());
+            }
+        }
         Act::Access => {
             let (label, long) = match share {
                 Some(_) => ("Change", format!("Change the access of {name}")),

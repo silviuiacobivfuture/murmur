@@ -68,6 +68,7 @@ impl App {
                 self.overlay = Some(Overlay::Finder(Finder::for_files(files)));
             }
             Some(to) => self.attach(to, files),
+            None if let Some(to) = self.person_shown() => self.attach_person(to, files),
             None => self.overlay = Some(Overlay::Finder(Finder::for_files(files))),
         }
     }
@@ -86,6 +87,9 @@ pub fn hint(app: &App, ctx: &egui::Context) {
             "Drop to attach to a message for {}",
             app.model.words_of(&to)
         ),
+        None if let Some(to) = app.person_shown() => {
+            format!("Drop to attach to a message for {to}")
+        }
         None => "Drop to choose who gets the files, or drop on an agent".into(),
     };
     let above = -24.0;
