@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 #[path = "../address/mod.rs"]
-mod address;
+pub mod address;
 
 use std::{
     fs,

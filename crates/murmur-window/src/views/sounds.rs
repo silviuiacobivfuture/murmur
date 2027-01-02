@@ -38,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui, state: &SoundState) {
             quiet(app, ui, state);
             let mut is_on = state.settings.not_in_front;
             kit::check(ui, &mut is_on, "No sound while I look at murmur");
-            if is_on != state.settings.not_in_front && app.model.is_online() {
+            if is_on != state.settings.not_in_front && app.may_now() {
                 let done = match is_on {
                     true => "No sound while you look at murmur",
                     false => "Sounds also while you look at murmur",
@@ -56,7 +56,7 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
         let options = [(true, "On"), (false, "Off")];
         if let Some(on) = segmented(ui, &options, Some(state.settings.on))
             && on != state.settings.on
-            && app.model.is_online()
+            && app.may_now()
         {
             let done = if on {
                 "Sounds are on"
@@ -88,13 +88,18 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
             word: "Pause",
             blocked: app.model.blocked(),
         };
+        let all = "On all your machines.";
         let choices = [
-            ("For 1 hour", "On all your machines."),
+            ("For 30 minutes", all),
+            ("For 1 hour", all),
+            ("For 4 hours", all),
             ("Until tomorrow", "Until 8:00, on all your machines."),
         ];
         let choices = choices.map(|(name, about)| (name.to_owned(), about.to_owned()));
         match pause.show(ui, &choices, None) {
-            Some(0) => app.pause_sounds(),
+            Some(0) => app.pause_for(30),
+            Some(1) => app.pause_sounds(),
+            Some(2) => app.pause_for(240),
             Some(_) => app.pause_until_tomorrow(),
             None => {}
         }
@@ -284,7 +289,7 @@ fn quiet(app: &mut App, ui: &mut Ui, state: &SoundState) {
     });
     if let Some(is_on) = picked
         && is_on != hours.is_some()
-        && app.model.is_online()
+        && app.may_now()
     {
         let night = QuietHours {
             from: 22 * 60,

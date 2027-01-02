@@ -3,7 +3,7 @@
 
 use std::{path::Path, process::Command};
 
-use super::{Action, Hotkeys};
+use super::{Action, Hotkeys, Sets, edited::differs};
 use crate::DesktopError;
 
 const KEYS: &str = "org.gnome.settings-daemon.plugins.media-keys";
@@ -71,6 +71,28 @@ fn set_list(run: Run<'_>, paths: &[String]) -> Result<(), DesktopError> {
 pub fn are_installed(run: Run<'_>) -> bool {
     let ours = path(Action::SendClipboard);
     listed(run).is_ok_and(|paths| paths.contains(&ours))
+}
+
+/// Whether the Human changed them in the settings of GNOME, see `hotkeys::edited`.
+pub fn is_edited(run: Run<'_>, sets: &Sets) -> Result<bool, DesktopError> {
+    let paths = listed(run)?;
+    let mut found = Vec::new();
+    for action in Action::ALL {
+        for path in [path(action), second(action)] {
+            if !paths.contains(&path) {
+                continue;
+            }
+            let schema = schema(&path);
+            let command = run(&["get", &schema, "command"])?;
+            let command = command.trim().trim_matches('\'');
+            if !command.ends_with(action.arguments()) {
+                return Ok(true);
+            }
+            let binding = run(&["get", &schema, "binding"])?;
+            found.push((action, sorted(binding.trim().trim_matches('\''))));
+        }
+    }
+    Ok(differs(&found, sets, |combo| sorted(&combo.for_gnome())))
 }
 
 /// Something of GNOME's that already uses one of the combinations.
@@ -256,6 +278,30 @@ mod tests {
             expected.insert(list, format!("{other}\n"));
             expected
         });
+    }
+
+    #[test]
+    fn a_key_that_was_changed_in_the_settings_is_seen() {
+        let fake = Fake::default();
+        let run = |arguments: &[&str]| fake.run(arguments);
+        let keys = Hotkeys::default();
+        let sets = keys.written(&[]);
+        install(&run, &keys, Path::new("/bin/murmur")).unwrap();
+        assert!(!is_edited(&run, &sets).unwrap());
+        let paste = schema(&path(Action::History));
+        // Written in another way, it is the same.
+        run(&["set", &paste, "binding", "'<Super><Primary><Alt>V'"]).unwrap();
+        assert!(!is_edited(&run, &sets).unwrap());
+        run(&["set", &paste, "binding", "'<Super>F9'"]).unwrap();
+        assert!(is_edited(&run, &sets).unwrap());
+        install(&run, &keys, Path::new("/bin/murmur")).unwrap();
+        run(&["set", &paste, "command", "'mine'"]).unwrap();
+        assert!(is_edited(&run, &sets).unwrap());
+        install(&run, &keys, Path::new("/bin/murmur")).unwrap();
+        let mut left = listed(&run).unwrap();
+        left.pop();
+        set_list(&run, &left).unwrap();
+        assert!(is_edited(&run, &sets).unwrap());
     }
 
     #[test]

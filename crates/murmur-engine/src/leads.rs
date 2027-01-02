@@ -1,23 +1,29 @@
 //! Who leads, from all that was ever said about it.
 //!
-//! The Human's latest choice is the root. What murmur did by itself since, because the lead
-//! was gone, counts only if it names that root. So it does not matter in which order
-//! entries arrive, and two sides of a split network agree as soon as they meet: the Human's
-//! word wins, and among what murmur did the latest.
+//! Only murmur chooses. What it did counts if it names the root, which is where that began:
+//! the lead that the room had when murmur took over, or nobody. So it does not matter in
+//! which order entries arrive, and two sides of a split network agree as soon as they meet:
+//! the latest one leads.
+//!
+//! Until 0.8 the Human chose, with `Event::Lead`, and the latest of those was the root. The
+//! first `LeadStep::Kept` in the log ends that: it names the one that still counts. Any
+//! other one has no effect, whoever wrote it, whatever its time is, and whenever it arrives.
 
+mod notes;
+mod place;
 mod removed;
 
 use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label, MachineId};
 use murmur_proto::{
-    AgentRef, EntryId, Event, Held, LeadChange, LeadGone, LeadNotes, LeadStep, MAX_LEAD_NOTES,
-    Packed, Refused, ShownNotes,
+    AgentRef, EntryId, Event, LEAD_BEGIN, LeadChange, LeadGone, LeadNotes, LeadStep,
+    MAX_LEAD_NOTES, Packed, Refused,
 };
 
 use crate::{Engine, EngineError, members::Moment};
 
-/// How a lead came to be one without the Human's choice.
+/// How murmur chose a lead.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Taken {
     after: EntryId,
@@ -35,7 +41,12 @@ pub(crate) struct Choice {
 
 /// All choices of a lead.
 #[derive(Debug, Default)]
-pub(crate) struct Choices(BTreeMap<Moment, Choice>, removed::Removals);
+pub(crate) struct Choices(
+    BTreeMap<Moment, Choice>,
+    removed::Removals,
+    /// What `LeadStep::Kept` said.
+    BTreeMap<Moment, Option<EntryId>>,
+);
 
 fn id_of((_, author, sequence): Moment) -> EntryId {
     EntryId { author, sequence }
@@ -81,14 +92,50 @@ impl Choices {
             let all = self.0.iter().rev();
             all.skip_while(move |(at, _)| end.is_some_and(|end| **at >= end))
         };
-        let (root, chosen) = known().find(|(_, choice)| choice.taken.is_none())?;
-        let id = id_of(*root);
-        let mut later = known().take_while(|(at, _)| *at > root);
-        let taken = later.find(|(_, choice)| {
-            choice.taken.as_ref().is_some_and(|one| one.after == id) && self.is_sound(choice)
-        });
-        let (at, choice) = taken.unwrap_or((root, chosen));
-        Some((*at, choice))
+        let root = self.root_at(end);
+        let id = root.map_or(LEAD_BEGIN, |(at, _)| id_of(at));
+        let counts = |at: Moment, choice: &Choice| {
+            choice.taken.as_ref().is_some_and(|one| one.after == id)
+                && root.is_none_or(|(root, _)| at > root)
+                && self.is_sound(choice)
+        };
+        let is_first = |choice: &Choice| {
+            let taken = choice.taken.as_ref();
+            taken.is_some_and(|one| one.replaces == LEAD_BEGIN)
+        };
+        let later = known().find(|(at, one)| counts(**at, one) && !is_first(one));
+        // There is only one first lead. A machine that did not know of it yet, and chose
+        // another one, must not replace whoever leads.
+        let first = || {
+            let all = known().filter(|(at, one)| counts(**at, one) && is_first(one));
+            all.last()
+        };
+        let taken = later.or_else(first).map(|(at, choice)| (*at, choice));
+        taken.or(root)
+    }
+
+    /// What ended the time in which the Human chose: the first one that can be true.
+    fn kept(&self) -> Option<(Moment, Option<(Moment, &Choice)>)> {
+        self.2.iter().find_map(|(at, choice)| match choice {
+            None => Some((*at, None)),
+            Some(id) => {
+                let root = self.named(*id).filter(|(_, one)| one.taken.is_none());
+                let root = root.filter(|(chosen, _)| chosen < at)?;
+                Some((*at, Some(root)))
+            }
+        })
+    }
+
+    fn root_at(&self, end: Option<Moment>) -> Option<(Moment, &Choice)> {
+        match self.kept() {
+            Some((at, root)) if end.is_none_or(|end| end > at) => root,
+            _ => {
+                let all = self.0.iter().rev();
+                let mut all = all.skip_while(|(at, _)| end.is_some_and(|end| **at >= end));
+                let root = all.find(|(_, choice)| choice.taken.is_none());
+                root.map(|(at, choice)| (*at, choice))
+            }
+        }
     }
 
     /// The latest one, whether it counts or not. What a lead does is signed later.
@@ -96,11 +143,9 @@ impl Choices {
         self.0.keys().next_back().copied()
     }
 
-    /// The Human's choice behind the present lead.
-    fn root(&self) -> Option<EntryId> {
-        let mut all = self.0.iter().rev();
-        let root = all.find(|(_, choice)| choice.taken.is_none());
-        root.map(|(at, _)| id_of(*at))
+    /// Where the choices of murmur begin.
+    fn root(&self) -> EntryId {
+        self.root_at(None).map_or(LEAD_BEGIN, |(at, _)| id_of(at))
     }
 
     fn all(&self) -> impl Iterator<Item = (&Moment, &Choice)> {
@@ -112,6 +157,8 @@ impl Choices {
 pub(crate) struct Leads {
     /// By the choice that they replace: who starts one, and when that arrived here.
     starts: BTreeMap<EntryId, BTreeMap<Moment, u64>>,
+    /// Why a machine started one in place of that choice.
+    places: place::Places,
     notes: BTreeMap<(MachineId, Label), (Moment, u64, String)>,
 }
 
@@ -169,6 +216,14 @@ impl Engine {
                 Ok(LeadStep::Removed { replaces }) => {
                     self.board.people.choices.end(replaces, at, received);
                 }
+                Ok(LeadStep::Placed {
+                    replaces,
+                    why,
+                    record,
+                }) => self.leads.places.note(at, replaces, (why, record)),
+                Ok(LeadStep::Kept { choice }) => {
+                    self.board.people.choices.2.insert(at, choice);
+                }
                 Err(_) => {}
             },
             Event::LeadNotes(notes) if self.members.is_owners(author) => {
@@ -188,7 +243,8 @@ impl Engine {
         self.lead = self.board.people.choices.at(None).map(Into::into);
     }
 
-    /// Why the present lead leads. `None` if the Human chose it.
+    /// Why the present lead leads. `None` if nobody led before it, or if the Human chose it
+    /// until 0.8.
     pub fn lead_change(&self) -> Option<LeadChange> {
         let choices = &self.board.people.choices;
         let (mut at, mut choice) = choices.at(None)?;
@@ -231,13 +287,42 @@ impl Engine {
     }
 
     fn step(&mut self, step: &LeadStep, now: u64) -> Result<EntryId, EngineError> {
+        // As later than all others, whatever the clock here says.
         let replaced = self.board.people.choices.last().map(|at| at.0);
         let step = Packed::new(step).map_err(|_| EngineError::Internal)?;
         self.record_over(replaced, Event::LeadStep(step), now)
     }
 
-    /// An agent here leads because the one before cannot. `replaces` is the choice that
-    /// whoever decided this looked at.
+    /// Whether `keep_lead` has something to do.
+    pub fn has_old_lead(&self) -> bool {
+        let choices = &self.board.people.choices;
+        let is_old = self.is_owners() && !self.has_router() && choices.kept().is_none();
+        is_old && choices.root_at(None).is_some()
+    }
+
+    /// Whether the Human chose the lead of this room once, and murmur went on with that one.
+    pub fn kept_old_lead(&self) -> bool {
+        let kept = self.board.people.choices.kept();
+        kept.is_some_and(|(_, root)| root.is_some())
+    }
+
+    /// From now on only murmur chooses here, and begins with the lead that the room has. If
+    /// it has none, only a machine that `is_sure` may say so, since it knows all of the log.
+    pub fn keep_lead(&mut self, is_sure: bool, now: u64) -> Result<(), EngineError> {
+        let choices = &self.board.people.choices;
+        // The router is no lead of a room.
+        if !self.is_owners() || self.has_router() || choices.kept().is_some() {
+            return Ok(());
+        }
+        let choice = choices.root_at(None).map(|(at, _)| id_of(at));
+        if choice.is_some() || is_sure {
+            self.step(&LeadStep::Kept { choice }, now)?;
+        }
+        Ok(())
+    }
+
+    /// An agent here leads because the one before cannot, or as the first one. `replaces` is
+    /// the choice that whoever decided this looked at.
     pub fn take_lead(
         &mut self,
         claude_session: &str,
@@ -248,9 +333,8 @@ impl Engine {
     ) -> Result<Address, EngineError> {
         self.require_owner()?;
         let address = self.address(claude_session)?;
-        let choices = &self.board.people.choices;
-        let after = choices.root().ok_or(EngineError::Internal)?;
-        if self.last_lead().map(|lead| lead.chosen) != Some(replaces) {
+        let after = self.board.people.choices.root();
+        if self.to_follow() != replaces {
             return Err(Refused::ChangeOutdated.into());
         }
         let step = LeadStep::Takes {
@@ -261,6 +345,7 @@ impl Engine {
             started,
         };
         self.transact(now, |engine| {
+            engine.keep_lead(false, now)?;
             engine.step(&step, now)?;
             engine.free_lead_names(now)?;
             engine.address(claude_session)
@@ -269,130 +354,17 @@ impl Engine {
 
     /// The lead here has another name.
     pub(crate) fn rename_lead(&mut self, agent: Label, now: u64) -> Result<(), EngineError> {
-        let replaces = self.last_lead().map(|lead| lead.chosen);
-        let both = self.board.people.choices.root().zip(replaces);
-        let (after, replaces) = both.ok_or(EngineError::Internal)?;
+        let replaces = self.to_follow();
+        let after = self.board.people.choices.root();
         let step = LeadStep::Renamed {
             agent,
             after,
             replaces,
         };
         self.transact(now, |engine| {
+            engine.keep_lead(false, now)?;
             engine.step(&step, now)?;
             engine.free_lead_names(now)
         })
-    }
-
-    /// Says that this machine starts a Claude in place of the present lead.
-    pub fn claim_lead_start(&mut self, why: LeadGone, now: u64) -> Result<(), EngineError> {
-        self.require_owner()?;
-        let Some(lead) = self.last_lead() else {
-            return Ok(());
-        };
-        let step = LeadStep::Starts {
-            replaces: lead.chosen,
-            why,
-        };
-        self.step(&step, now)?;
-        Ok(())
-    }
-
-    /// Which machines said that they start one in place of the present lead, the first one
-    /// first, and when that arrived here.
-    pub fn lead_starts(&self) -> Vec<(MachineId, u64)> {
-        let present = self.last_lead().map(|lead| lead.chosen);
-        let starts = present.and_then(|chosen| self.leads.starts.get(&chosen));
-        let starts = starts.into_iter().flatten();
-        let mut all: Vec<(MachineId, u64)> = Vec::new();
-        for (at, received) in starts {
-            if self.is_own_member(at.1) && !all.iter().any(|(one, _)| *one == at.1) {
-                all.push((at.1, *received));
-            }
-        }
-        all
-    }
-
-    /// How many leads murmur started for this room since then, by the clock of this machine.
-    pub fn lead_starts_since(&self, since: u64) -> usize {
-        let all = self.leads.starts.values().flat_map(BTreeMap::values);
-        all.filter(|received| **received >= since).count()
-    }
-
-    /// Replaces the notes of an agent here. Only one that leads or led has any: what it
-    /// knows must not be lost when it steps down.
-    pub fn write_lead_notes(
-        &mut self,
-        claude_session: &str,
-        text: &str,
-        now: u64,
-    ) -> Result<(), EngineError> {
-        let (agent, text) = (self.address(claude_session)?.agent, text.trim());
-        let own = self.id();
-        if !self.has_led(own, &agent) {
-            return Err(Refused::Held(Held::NotLeading).into());
-        }
-        if text.len() > MAX_LEAD_NOTES {
-            return Err(Refused::RoomText {
-                field: "text of the notes",
-                count: text.len(),
-                most: MAX_LEAD_NOTES,
-            }
-            .into());
-        }
-        let known = self.leads.notes.get(&(own, agent.clone()));
-        if known.is_some_and(|(.., before)| before == text) {
-            return Ok(());
-        }
-        let replaced = known.map(|(at, ..)| at.0);
-        let notes = LeadNotes {
-            agent,
-            text: text.to_owned(),
-        };
-        let notes = Packed::new(&notes).map_err(|_| EngineError::Internal)?;
-        self.record_over(replaced, Event::LeadNotes(notes), now)?;
-        Ok(())
-    }
-
-    fn has_led(&self, machine: MachineId, agent: &Label) -> bool {
-        let people = &self.board.people;
-        people.choices.all().any(|(at, one)| {
-            let named = AgentRef {
-                machine: one.machine,
-                agent: one.agent.clone(),
-            };
-            one.machine == machine
-                && (one.agent == *agent || people.present(&named, *at).agent == *agent)
-        })
-    }
-
-    /// What leads wrote down, the present one first and then the latest. Nothing on the
-    /// machines of guests.
-    pub fn lead_notes(&self) -> Vec<ShownNotes> {
-        if !self.is_owners() {
-            return Vec::new();
-        }
-        let lead = self.last_lead();
-        let all = self.leads.notes.iter();
-        let mut all: Vec<_> = all
-            .filter(|((machine, agent), (.., text))| {
-                !text.is_empty() && self.has_led(*machine, agent)
-            })
-            .collect();
-        all.sort_by_key(|((machine, agent), (at, ..))| {
-            let leads = |lead: &crate::Lead| lead.machine == *machine && lead.agent == *agent;
-            let is_present = lead.as_ref().is_some_and(leads);
-            (!is_present, std::cmp::Reverse(*at))
-        });
-        let shown = all
-            .into_iter()
-            .filter_map(|((machine, agent), (_, at, text))| {
-                let by = Address {
-                    agent: agent.clone(),
-                    machine: self.last_name(*machine)?,
-                };
-                let text = text.clone();
-                Some(ShownNotes { by, at: *at, text })
-            });
-        shown.collect()
     }
 }

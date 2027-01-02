@@ -189,7 +189,7 @@ murmur agents start
 murmur room agents
 ```
 
-This Claude session is now an agent, for example `api@desk`. The first agent of a room leads it.
+This Claude session is now an agent, for example `api@desk`. murmur chooses the lead of the room.
 
 If Claude Code does not know `/murmur`, add the plugin. `murmur plugin remove` takes it out
 again.
@@ -243,11 +243,8 @@ I want an agent to leave, so that nobody writes to it.
 murmur agents remove web@laptop
 ```
 
-If it is the lead, murmur asks who leads next: another agent, a new lead, or nobody for now.
-
-```
-murmur agents remove api@desk --next web@laptop
-```
+The lead stays, as a room always has one. Close its Claude first. Then murmur chooses another lead,
+and you can remove the old one.
 
 ### Give an agent another name
 
@@ -352,6 +349,67 @@ murmur agents run api@desk /compact
 
 You see in the chat when it runs, and what it said. If a command does not run from here, the list says
 why, and what to do in place of it.
+
+### See how much of my plan is left
+
+I want to see the use of my plan while I work, so that I am not surprised by the limit.
+
+1. Open the chat of an agent. The bars "5 h" and "7 d" are above the messages.
+2. Press them, or type `/usage`.
+
+```
+murmur agents usage api@desk
+```
+
+You see the percent, when each window begins again, and how old the value is. The value is for your
+whole Claude account.
+
+### Begin a new conversation in an agent
+
+I want an agent to forget an old subject, so that it has space for the next task.
+
+1. Open the chat of the agent.
+2. Type `/clear`, or choose "New conversation" from the three dots.
+3. Read what stays and what is lost. Then press "Begin it".
+
+```
+murmur agents clear api@desk
+```
+
+The agent keeps its name, room, roles, tasks and notes. If it works, this happens when its turn is over.
+
+### Give an agent a new tool with an MCP server
+
+I want an agent to read my shop database, so that I do not copy data into the chat.
+
+1. Open the chat of the agent, and type `/mcp`. Press "Add a server".
+2. Paste the line from the guide of the server, and press "Fill in the form".
+3. Press "Go on", and read which program runs.
+4. Type your murmur password, and press "Save it". Then press "Restart agent".
+
+```
+murmur agents mcp api@desk add db --env DB_KEY -- npx -y shop-db
+murmur agents restart api@desk
+```
+
+The list shows if the server is connected, and what to do if it is not. To test it again, press
+"Connect again".
+
+### Tell an agent how to work, for all its conversations
+
+I want an agent to follow a rule of my project, so that I do not write it again and again.
+
+1. Open the chat of the agent, and type `/memory`.
+2. Press "Open" or "Write it" at "CLAUDE.md of this folder".
+3. Write the rule, and press "Go on".
+4. Type your murmur password, and press "Save it". Then press "Restart agent".
+
+```
+murmur agents memory api@desk project --edit
+murmur agents restart api@desk
+```
+
+Each new Claude in that folder reads the rule.
 
 ### Write without an address
 
@@ -619,6 +677,20 @@ murmur questions answer 3f9c2a-9 1 2,3 "call it Finch" --note "1=only with a bac
 
 `--note` adds a note to one question. Without answers, the command asks you for each one.
 
+### Start agents without a window
+
+I want agents to work in the background, so that no window is in my way.
+
+- Screen: open Settings, Agents. Clear "Show a terminal window for new agents".
+
+```
+murmur config set agent-windows off
+murmur config set agent-windows on --on laptop
+```
+
+The first command is for all of your machines, the second for one. A machine that cannot run an agent
+without a window opens one in any case.
+
 ### Decide about a change
 
 I want to see the effect of a change first, so that no agent gets more freedom by surprise.
@@ -656,15 +728,17 @@ murmur send api@desk "Release 2.4. Tell me when all is done."
 
 The lead splits the work, gives out the parts, checks them, and gives you one answer.
 
-### Choose the lead
+### See who leads
 
-I want another agent to lead, so that the best one plans the work.
+I want to know who leads the room and why, so that I understand who plans the work.
 
-- Screen: open the room and choose the lead.
+- Screen: open the room, then "The lead".
 
 ```
-murmur lead api@desk
+murmur lead
 ```
+
+murmur chooses the lead and its machine by itself. You cannot choose, move or remove it.
 
 ### Let the work continue when the lead is gone
 
@@ -687,15 +761,7 @@ murmur lead
 murmur lead --notes
 ```
 
-You can also decide yourself:
-
-```
-murmur lead review@desk
-murmur lead --wait
-murmur lead --start laptop
-```
-
-`--start` opens a new Claude that leads, in a window on that machine.
+If murmur needs you for a start, the Inbox says it once, with one button.
 
 Details: `murmur docs work`.
 
@@ -793,10 +859,8 @@ Details: `murmur docs plane` and `murmur docs tasks`.
 
 I want murmur to use my Plane, so that agents take their tasks from there.
 
-1. Make an account for murmur in Plane.
-2. Add it only to the projects for your agents.
-3. Make a key with that account.
-4. Connect Plane, and turn on tasks for the room.
+1. Make a key in Plane, with your own account.
+2. Connect Plane, and turn on tasks for the room.
 
 - Screen: Settings, "Tasks and Plane", "Connect Plane". It leads you through the steps.
 
@@ -810,6 +874,19 @@ murmur room tasks on
 in Plane.
 
 You type the key on one machine, and all your machines get it.
+
+### See which agent did what
+
+I want to know what each agent did to my tasks, and when.
+
+- Screen: "Tasks", then "Who did what". Choose an agent under "By".
+
+```
+murmur history --tasks
+murmur history --tasks api@desk
+```
+
+In Plane, each task has one comment with the same steps.
 
 ### Use another Plane in another room
 
@@ -1016,6 +1093,8 @@ murmur tasks answer 1a2b3c4d added
 murmur tasks answer 1a2b3c4d joined SHOP-12
 murmur tasks answer 1a2b3c4d refused --why "We have this already"
 ```
+
+"Join" on the screen shows your open tasks. Choose the one that the proposal belongs to.
 
 The lead answers each proposal by itself. You only do it if you want to.
 

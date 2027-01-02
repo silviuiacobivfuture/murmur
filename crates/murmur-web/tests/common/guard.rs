@@ -154,7 +154,12 @@ pub fn changes(request: &Request) -> bool {
             | Request::Ssh(SshAsk::Look { .. } | SshAsk::Terminal { .. })
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
-            | Request::Drive(DriveAsk::Look { .. } | DriveAsk::Room)
+            | Request::Drive(
+                DriveAsk::Look { .. }
+                    | DriveAsk::Parts { .. }
+                    | DriveAsk::Memory { .. }
+                    | DriveAsk::Room
+            )
             | Request::Start(StartAsk::Look { .. } | StartAsk::Browse { .. })
     )
 }

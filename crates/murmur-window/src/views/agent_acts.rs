@@ -3,14 +3,20 @@
 
 use eframe::egui::{Context, Id, Pos2, Ui};
 use murmur_core::Recipient;
+use murmur_proto::ClaudeScreen;
 
-use super::{fleet, machines, starts, tuning};
+use super::{fleet, machines, plan, starts, tuning};
 use crate::{
     app::App,
+    driving::Later,
     icons,
     kit::{self, Entry},
     moving,
-    overlays::{Overlay, dismiss::Dismiss, moving::MoveSheet, rename::Rename},
+    overlays::{
+        Overlay,
+        moving::{LEAD_STAYS, MoveSheet},
+        rename::Rename,
+    },
     people,
 };
 
@@ -26,6 +32,9 @@ enum Does {
     Run(starts::Does),
     /// Its model and its effort.
     Tune,
+    /// Opens the panel with this part first.
+    Show(ClaudeScreen),
+    Later(Later),
 }
 
 struct Act {
@@ -59,6 +68,47 @@ impl Menu {
     }
 }
 
+/// The same as the commands of these names in Claude Code.
+fn driven() -> [([&'static str; 3], Does); 7] {
+    let compact = "A summary takes the place of its conversation (/compact).";
+    let fresh = "It forgets this one and keeps its name, tasks and notes (/clear).";
+    let usage = "Its context, your plan and the cost (/usage).";
+    let status = "Its model, folder, account and MCP servers (/status).";
+    let servers = "What gives it more tools (/mcp).";
+    let memory = "The files that tell it how to work (/memory).";
+    let skills = "What it can do on a word of yours (/skills).";
+    [
+        (
+            [icons::ARROWS_DOWN_UP, "Compact", compact],
+            Does::Later(Later::Compact),
+        ),
+        (
+            [icons::PLUS, "New conversation", fresh],
+            Does::Later(Later::Fresh),
+        ),
+        (
+            [icons::COINS, "Usage", usage],
+            Does::Show(ClaudeScreen::Usage),
+        ),
+        (
+            [icons::CLIPBOARD_TEXT, "Status", status],
+            Does::Show(ClaudeScreen::Status),
+        ),
+        (
+            [icons::WRENCH, "MCP servers", servers],
+            Does::Show(ClaudeScreen::Servers),
+        ),
+        (
+            [icons::FILE, "CLAUDE.md", memory],
+            Does::Show(ClaudeScreen::Memory),
+        ),
+        (
+            [icons::LIGHTNING, "Skills", skills],
+            Does::Show(ClaudeScreen::Skills),
+        ),
+    ]
+}
+
 fn acts(app: &App, with: &Recipient) -> Vec<Act> {
     let found = match with {
         Recipient::Agent(who) => app.model.agent(who).map(|found| (who, found)),
@@ -67,6 +117,8 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
     let blocked = app.model.blocked().map(str::to_owned);
     let theirs = found.and_then(|(_, (machine, _))| people::theirs(machine));
     let own = blocked.clone().or(theirs);
+    let leads = found.is_some_and(|(who, _)| app.model.is_lead(who));
+    let stays = leads.then(|| LEAD_STAYS.to_owned());
     let mut all = Vec::new();
     let mut add = |[glyph, name, about]: [&'static str; 3], blocked: Option<String>, does| {
         all.push(Act {
@@ -84,7 +136,11 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         add(words, own.clone(), Does::Open(Box::new(rename)));
         let moves = Overlay::Move(Box::new(MoveSheet::new(Some(who.clone()), None)));
         let words = [icons::STACK, moving::MOVE, moving::MOVE_ABOUT];
-        add(words, own.clone(), Does::Open(Box::new(moves)));
+        add(
+            words,
+            own.clone().or(stays.clone()),
+            Does::Open(Box::new(moves)),
+        );
         if !machine.is_foreign {
             let words = [
                 icons::LIGHTNING,
@@ -92,6 +148,9 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
                 "Which model it uses, and how hard it thinks.",
             ];
             add(words, blocked.clone(), Does::Tune);
+            for (words, does) in driven() {
+                add(words, blocked.clone(), does);
+            }
         }
         if fleet::can_restart(machine, agent) {
             let about = "Its Claude continues the conversation.";
@@ -108,22 +167,23 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         let words = [icons::X, "Hide chat", about];
         add(words, blocked, Does::Remove);
     }
-    if let Some((who, (machine, agent))) = found {
+    if let Some((_, (machine, agent))) = found {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
         let leaving = is_leaving.then(|| "murmur removes it when its machine is back".to_owned());
         let about = "Its Claude keeps running and can join again.";
-        let dismiss = match app.model.is_lead(who) {
-            true => Overlay::Dismiss(Dismiss::new(who.clone())),
-            false => Overlay::Confirm(machines::dismiss(machine, &agent.name)),
-        };
+        let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
         let words = [icons::TRASH, "Remove from the room", about];
-        add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
+        add(
+            words,
+            own.or(stays).or(leaving),
+            Does::Open(Box::new(dismiss)),
+        );
     }
     all
 }
 
 /// What comes first at the pointer: the place itself, and the address.
-fn first(app: &App, menu: &Menu) -> Vec<Act> {
+fn first(app: &App, with: &Recipient) -> Vec<Act> {
     let act = |[glyph, name, about]: [&'static str; 3], does| Act {
         glyph,
         name,
@@ -132,12 +192,12 @@ fn first(app: &App, menu: &Menu) -> Vec<Act> {
         does,
     };
     let mut all = Vec::new();
-    let about = match menu.with {
+    let about = match with {
         Recipient::Agent(_) => "Its messages.",
         Recipient::Group(_) => "The messages to all of them.",
     };
     all.push(act([icons::CHAT_TEXT, "Open the chat", about], Does::Talk));
-    if matches!(&menu.with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
+    if matches!(with, Recipient::Agent(who) if app.model.agent(who).is_some()) {
         let about = "What it did, and what it does now.";
         all.push(act([icons::WRENCH, "See its work", about], Does::Work));
         let about = "Role, project, text, and who can write to it.";
@@ -146,7 +206,7 @@ fn first(app: &App, menu: &Menu) -> Vec<Act> {
             Does::Settings,
         ));
     }
-    let about = match menu.with {
+    let about = match with {
         Recipient::Agent(_) => "As name@machine.",
         Recipient::Group(_) => "As you write it to an agent.",
     };
@@ -175,6 +235,16 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
             app.talk.copy = Some(with.to_string());
             app.notices.done(format!("Copied {with}"), None);
         }
+        Does::Show(first) => {
+            if let Some(seat) = app.seat(with) {
+                plan::open(app, seat, first);
+            }
+        }
+        Does::Later(later) => {
+            if let Some(seat) = app.seat(with) {
+                app.look_then(seat, later);
+            }
+        }
         Does::Tune => {
             if let Some(seat) = app.seat(with) {
                 tuning::open(app, seat, murmur_proto::TuneOf::Agent);
@@ -193,10 +263,8 @@ fn carry_out(app: &mut App, with: &Recipient, does: Does) {
 
 /// The button with three dots in an open chat and on the page of an agent.
 pub fn button(app: &mut App, ui: &mut Ui, with: &Recipient) {
-    let mut all = acts(app, with);
-    if all.is_empty() {
-        return;
-    }
+    let mut all = first(app, with);
+    all.extend(acts(app, with));
     let name = format!("More for {with}");
     if let Some(chosen) = kit::action_menu(ui, "talk menu", &name, &entries(&all)) {
         carry_out(app, with, all.swap_remove(chosen).does);
@@ -205,7 +273,7 @@ pub fn button(app: &mut App, ui: &mut Ui, with: &Recipient) {
 
 /// The menu of a right click. Returns it while it stays open.
 pub fn at_pointer(app: &mut App, ctx: &Context, mut menu: Menu) -> Option<Menu> {
-    let mut all = first(app, &menu);
+    let mut all = first(app, &menu.with);
     all.extend(acts(app, &menu.with));
     let mut is_open = true;
     let takes_focus = menu.from.is_some() && !menu.is_shown;

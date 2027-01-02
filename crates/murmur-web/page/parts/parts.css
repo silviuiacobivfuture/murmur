@@ -1,0 +1,8 @@
+/* What the Claude Code of an agent has beside its conversation. */
+
+.servers-sheet { display: flex; flex-direction: column; gap: var(--s4); }
+.server-list { gap: var(--s3); }
+dialog .server.well { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); border-radius: var(--r2); background: var(--card); min-width: 0; }
+.server-values { gap: var(--s2); }
+.server-value .field { flex: 1 1 140px; min-width: 0; }
+.memory-text { font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace; min-height: 12em; }

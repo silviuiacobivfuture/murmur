@@ -31,6 +31,63 @@ WantedBy=default.target
     assert_eq!(systemd_unit(r#"/opt/50% "a\b"/murmur"#), expected);
 }
 
+/// Each of them was written by a version of murmur, and only the path differs.
+#[tokio::test]
+async fn a_file_that_the_human_changed_stays() {
+    for manager in [Manager::Systemd, Manager::Launchd] {
+        let mut world = World::new();
+        world.env.service.manager = manager;
+        world.system(|line| match line {
+            "id -u" => ran(true, "501\n"),
+            other => healthy(other),
+        });
+        let (name, moved) = match manager {
+            Manager::Systemd => ("murmur.service", systemd_unit("/old place/murmur")),
+            _ => (
+                "murmur.daemon.plist",
+                launch_agent("/old&place/murmur", "/old/log"),
+            ),
+        };
+        let file = world.env.service.folder.join(name);
+        std::fs::create_dir_all(&world.env.service.folder).unwrap();
+        std::fs::write(&file, &moved).unwrap();
+        assert_eq!(world.alone(&["service", "restart"]).await, 0);
+        let own = std::fs::read_to_string(&file).unwrap();
+        assert!(own.contains("/opt/murmur") && !own.contains("old"), "{own}");
+
+        let changed = match manager {
+            Manager::Systemd => own.replace("RestartSec=1\n", "RestartSec=9\nNice=5\n"),
+            _ => own.replace("<integer>10<", "<integer>99<"),
+        };
+        assert_ne!(changed, own);
+        std::fs::write(&file, &changed).unwrap();
+        for action in ["restart", "start", "enable"] {
+            assert_eq!(world.alone(&["service", action]).await, 0);
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), changed, "{action}");
+        }
+        assert_eq!(world.alone(&["service"]).await, 0);
+        let said = world.out.text();
+        assert!(said.contains("You changed the service file"), "{said}");
+    }
+}
+
+/// What was pasted last is kept by a program, and systemd would end it with the service.
+#[tokio::test]
+async fn the_clipboard_leaves_the_service_before_a_restart() {
+    let mut world = World::new();
+    world.holders = vec![71, 72];
+    world.system(healthy);
+    assert_eq!(world.alone(&["service", "restart"]).await, 0);
+    let commands = world.commands.lock().unwrap();
+    let call = &commands[0];
+    assert!(
+        call.starts_with("busctl --user call org.freedesktop.systemd1")
+            && call.ends_with("fail 1 PIDs au 2 71 72 0"),
+        "{commands:?}"
+    );
+    assert!(commands.last().unwrap().ends_with("restart murmur.service"));
+}
+
 #[test]
 fn xml_files_have_the_path_escaped() {
     let agent = launch_agent("/Users/a&b/murmur", "/log<1>");

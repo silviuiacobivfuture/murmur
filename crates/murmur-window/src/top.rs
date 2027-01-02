@@ -194,11 +194,7 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
                 format!("Allow {from} to message {}?", app.words_in(room, &to))
             })
         }
-        Waiting::Leaderless { removed: true, .. } => "This room has no lead".into(),
-        Waiting::Leaderless { agent, .. } => {
-            let agent = app.words_in(room, agent);
-            format!("The lead {agent} is away")
-        }
+        Waiting::Leaderless { .. } => "This room has no lead".into(),
         Waiting::Question { item } => match &item.event {
             Event::Question(question) => {
                 let from = app.names_in(room).asker(item, &question.from);

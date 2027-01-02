@@ -92,6 +92,11 @@ impl AfarEdit {
         }
     }
 
+    /// Whether it changes this machine.
+    pub fn is_for(&self, machine: &Label) -> bool {
+        self.machine == *machine
+    }
+
     pub fn refused(&mut self, failure: Failure) {
         (self.failure, self.waiting) = (Some(failure), false);
     }

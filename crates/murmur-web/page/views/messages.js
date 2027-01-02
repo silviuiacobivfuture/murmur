@@ -33,6 +33,12 @@ function stayAtEnd() {
   if (list && talk.rests && list.hasAttribute('data-with')) list.scrollTop = list.scrollHeight;
 }
 
+// What is opened between the messages stays where it was pressed, also at the end.
+function holdChat() {
+  work.held = true;
+  talk.rests = false;
+}
+
 function noteScroll() {
   const list = document.getElementById('messages');
   if (!list) return null;

@@ -18,7 +18,7 @@ use crate::{
     names::Renames,
 };
 
-const BUSY_EVERY: Duration = Duration::from_secs(4);
+pub(super) const BUSY_EVERY: Duration = Duration::from_secs(4);
 const QUIET_EVERY: Duration = Duration::from_secs(15);
 /// The focus may only be passing by.
 const PASSING: Duration = Duration::from_millis(120);
@@ -41,6 +41,8 @@ pub struct Feeds {
     /// Whether the view of the work waits for news, and else when it asks again.
     waits: bool,
     due: Option<Instant>,
+    /// When the open chat asks again.
+    pub(super) chat_due: Option<Instant>,
 }
 
 impl Feeds {
@@ -122,7 +124,10 @@ impl App {
         }
         panes.retain(|who| self.may_read(who));
         let viewed = self.viewed_work(is_seen && !is_covered);
-        if panes.is_empty() && viewed.is_none() {
+        let chat = self.chat_agent();
+        let chat = chat.filter(|_| is_seen && !is_covered && self.has_view());
+        if panes.is_empty() && viewed.is_none() && chat.is_none() {
+            self.glance_chat(ctx, None, now);
             self.leave_work();
             return self.rest_feeds();
         }
@@ -132,6 +137,7 @@ impl App {
         self.follow_first(ctx, focused.as_ref(), now);
         self.go_round(ctx, &panes, focused.as_ref(), now);
         self.follow_viewed(ctx, viewed, now);
+        self.glance_chat(ctx, chat.as_ref(), now);
     }
 
     /// Whose work the open view shows, if that can be read.
@@ -263,7 +269,7 @@ impl App {
     }
 
     /// Asks what is new without waiting for it.
-    fn look_once(&mut self, who: &Address) {
+    pub(super) fn look_once(&mut self, who: &Address) {
         let Some(track) = self.work.track(&None) else {
             return;
         };

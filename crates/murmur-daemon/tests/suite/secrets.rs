@@ -50,6 +50,8 @@ fn marker() -> AgentInfo {
         folder: String::new(),
         activity: String::new(),
         since: 0,
+        joined: 0,
+        hue: None,
     }
 }
 

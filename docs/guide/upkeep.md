@@ -17,15 +17,51 @@ you about a version, when the disk is full, or when you do not want murmur any m
 | `murmur update --version 0.5.0` | Installs this version, also an older one |
 
 murmur installs only signed releases. If the new version does not start, the old one comes back by
-itself. After an update, start new Claude sessions, because Claude keeps the old plugin while it
-runs.
-
-An update also brings the keys and the Claude Code plugin in order, on every machine. `murmur
-update` shows one line for each, and says how many Claude sessions you must start again. If the
-keys fail, `murmur doctor` on that machine says why.
+itself.
 
 If a machine is away, it updates when it is back. On a machine with 0.1.0, you must type
 `murmur update` once by hand.
+
+### What each machine does after an update
+
+Each machine brings all of its parts to the new version by itself. This also works if an older
+murmur installed the update, and if nobody is at that machine.
+
+| Part | What murmur does | What you must do |
+|---|---|---|
+| Start with the computer | Keeps the service file | Nothing |
+| Boxes and notifications | Replaces the program that shows them | Nothing. If murmur cannot replace it, log out and in again |
+| Keys | Changes the old usual keys to the new ones. One notice shows the old and the new keys | On KDE and Hyprland, the desktop can keep the old keys. Change them in its settings |
+| Keys of other programs (Mac) | Looks if murmur may press keys | Switch murmur on in System Settings, Privacy & Security, Accessibility |
+| Claude Code plugin | Installs the new plugin | Nothing |
+| Open Claudes | Counts those that still use the old plugin | Start them again. murmur can do this for agents that it started |
+| Window of murmur | Counts the windows that still have the old version | Close the window and open murmur again |
+| Lead of the room | Keeps the lead that you chose before 0.9 | Nothing |
+
+To see what was done and what waits for you, run `murmur machines`, or open **Machines** in the window
+or on the page. A machine where something waits has a sign there. Open it to see the reason and the
+button.
+
+- **Try again** runs the parts that failed. `murmur doctor --fix --on laptop` does the same. murmur
+  also tries them again by itself, each half hour and when you log in.
+- **Restart** starts an agent again, in the same conversation.
+
+murmur does not replace what you changed yourself. If you chose other keys, edited the lines of murmur
+in the settings of your desktop, or edited the service file, your version stays. murmur tells you
+this, and how to get the usual one.
+
+If the computer stops during these steps, murmur goes on with them at the next start. Nothing is done
+twice.
+
+### Go back to the version before
+
+`murmur update --rollback` goes back on this machine. With `--on laptop`, it goes back on another
+machine of yours.
+
+Before 0.9, murmur kept the key of Plane in another place. If you go back to such a version, its
+rooms lose the connection to Plane on that machine. murmur names these rooms first, and asks you. No
+task is lost. To connect a room again, type the key of Plane again in that room. Or update the
+machine again.
 
 ### When murmur asks you
 
@@ -60,6 +96,8 @@ Until all machines have the same version:
   wait ("waits until laptop has 0.4.0"). After the update they arrive in order, and none is lost.
 - **murmur refuses these immediately:** a paste of what another version copied, the start or
   restart of an agent there, and the move of a role.
+- **The lead can look different:** a machine from before 0.9 can show another lead until it is
+  updated. The lead that the newer machines show is the right one.
 - **These work:** update, deny, remove a machine or a phone, and change the password or the PIN.
 
 If a machine never comes back, remove it with `murmur machines remove`. Only its owner can update a
@@ -186,6 +224,7 @@ machine has its own settings. To see or change those of another machine, see `mu
 |---|---|---|
 | `notifications` | `simple`, `buttons`, `off` | How murmur tells you that something waits. The default is `simple` |
 | `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
+| `agent-windows` | `on`, `off`, and with `--on` also `as-all` | If new agents get a terminal window. It is for all of your machines, and with `--on` for one. The default is `on` |
 | `terminal` | `auto`, or a program such as `kitty` | Which terminal opens for a new agent. The default is `auto`: murmur finds one |
 | `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
 | `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
@@ -196,6 +235,9 @@ murmur config set notifications buttons
 murmur config set cursor files
 murmur config set terminal kitty
 murmur config set update-check off
+murmur config set agent-windows off
+murmur config set agent-windows on --on desk
+murmur config set agent-windows as-all --on desk
 murmur config set fast-sending on
 ```
 

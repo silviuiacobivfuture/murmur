@@ -18,6 +18,8 @@ pub struct Timing {
     pub lead_takes: Duration,
     /// After a machine said that it starts a lead, others can say that they did so first.
     pub lead_settles: Duration,
+    /// The first wait before murmur starts one lead after another. Each next one is longer.
+    pub lead_again: Duration,
     /// A lead that works and shows nothing new for this long is stuck.
     pub lead_stuck: Duration,
     /// A machine that stood still this long was asleep: others may have replaced
@@ -76,6 +78,9 @@ pub struct PlaneTiming {
     pub per_minute: usize,
     /// Between two questions about the order of tasks, which takes one for each.
     pub order: Duration,
+    /// Between two changes of the comment that says who did what to a task. Between two of
+    /// these comments it is a sixth of that.
+    pub story: Duration,
     /// Another machine reads once the one that did was away this long.
     pub lease: Duration,
 }
@@ -93,6 +98,7 @@ impl PlaneTiming {
         answer: Duration::from_secs(30),
         per_minute: 56,
         order: Duration::from_secs(6),
+        story: Duration::from_secs(60),
         lease: Duration::from_secs(15),
     };
 }
@@ -106,6 +112,7 @@ impl Default for Timing {
             page_steady: Duration::from_secs(60),
             lead_takes: Duration::from_secs(180),
             lead_settles: Duration::from_secs(10),
+            lead_again: Duration::from_secs(120),
             lead_stuck: Duration::from_secs(60 * 60),
             asleep: Duration::from_secs(120),
             own_net: Duration::from_secs(60),

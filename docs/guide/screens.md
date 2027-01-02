@@ -142,7 +142,7 @@ Each request in the Inbox has a small picture, so you see what it is before you 
 | A shield | A task needs your yes before it starts |
 | A box with a tick | A task is ready, and you finish it |
 | A cross | Plane did not take a change |
-| A crown or a circle of arrows | The lead is away, or murmur has different versions |
+| A crown or a circle of arrows | murmur needs you to start a lead, or murmur has different versions |
 | A clipboard | A proposal for a text |
 | A person | Somebody asks for one of your agents, or to come into a room |
 
@@ -150,14 +150,19 @@ Red pictures need the most care. The words beside the picture say the same.
 
 ## What the colours mean
 
-The sign and the colour of a name tell you whose an agent is. They are the same everywhere: in
-Chats, in messages, in the Inbox and in the work of an agent. The help (F1) shows them too.
+The sign beside a name tells you whose an agent is. The colour tells you which agent it is. Each
+agent has one of 8 colours on its name, its sign and the edge of its messages. Its colour is the
+same on all machines and on your phone. With more than 8 agents in a room, some have the same colour.
+
+The signs are the same everywhere: in Chats, in messages, in the Inbox and in the work of an agent.
+The help (F1) shows them too.
 
 | Sign | Colour | Who |
 |---|---|---|
-| Crown | Gold | The lead. The lead of another person also has the sign and the name of that person |
-| Robot | Teal | Your other agents |
-| Person | Pink | Agents of other people, with the name of the person beside them |
+| Crown | Its own | The lead. The lead of another person also has the sign and the name of that person |
+| Robot | Its own | Your other agents |
+| Person | Its own | Agents of other people, with the name of the person beside them |
+| Person | Pink | Another person |
 | Person | Blue | You. Your own messages are at the right |
 | Person with a check | Violet | A room of somebody else that you may use for a time |
 
@@ -231,8 +236,10 @@ another, and Enter opens the marked one.
 
 1. Drag the agent. On a phone, hold it for a moment first. Your rooms then come up at the bottom.
 2. Drop it on a room. To leave the agent where it is, drop it anywhere else or press Escape.
-3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
+3. Read what changes: its task, open messages, roles and project, and who can reach it.
 4. Press "Move". Nothing happens before that.
+
+The lead cannot move, as a room always has one. The screen says that, and what you can do.
 
 You can also press `m`, or choose "Move to a room" in the menu of an agent, see above. The list then
 has all your rooms, also those that this machine does not serve yet. If you choose one of these, type
@@ -324,7 +331,7 @@ no.
 In the list of agents, a click opens the settings of an agent. On the page, a right click shows
 more: open its chat, see its work, or move it to a room. An agent has four parts:
 
-- **Work:** what it does now.
+- **Work:** what it did and does now. The chat shows the same steps between the messages.
 - **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
 - **Its settings:** what it does now, its roles and project, its text, and its machine and folder. It also
@@ -356,13 +363,14 @@ the one of the window.
   see its graph, for the last minutes or for the last day. Put the pointer or a finger on the graph to
   read a value. With the keyboard, use the arrow keys.
 - **Disk:** press "Scan the disk with your files" to see what fills a disk. The largest folders have
-  the largest areas. Press one to go into it. murmur shows also what it could not read. It never
+  the largest areas. Press one to go into it. To look at one folder only, type its path and press
+  "Scan this folder". murmur shows also what it could not read. It never
   deletes a file.
 - **Agents and programs:** what each agent uses, and the largest programs. "Move an agent" brings one
   into another room. "Add Claude sessions" shows those that are open there and not in murmur yet.
 - **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
 - **What it is:** its system, processor, memory, graphics card and disks.
-- **Settings:** its policy and version, when it warns, and all that you can set from another machine.
+- **Settings:** its policy and version, when it warns (press "Other" for a share of your own), and all that you can set from another machine.
   Here you also accept an invitation, see if the key of Plane is there, and choose if murmur starts at
   login. See `murmur docs afar`.
 
@@ -452,19 +460,15 @@ In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
 "Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane".
-Five steps lead you through it, with buttons that open the correct page of your Plane:
+Three steps lead you through it:
 
-1. Choose between an account for murmur and your own account. An account for murmur is better. You
-   see in Plane what your agents did, and its key opens only the projects that you choose.
-2. Paste the address of any page of your projects.
-3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
-   Gitea, GitHub, Google or a company login, murmur needs a user there first.
-4. Make a key with that account, and paste it. murmur never shows it again. All your machines
-   get it from there.
-5. Look at what murmur found, and connect. murmur warns you if the key is from your own account. It
-   also warns you if the key opens projects that agents do not need.
+1. Paste the address of any page of your projects.
+2. Make a key with your own account, and paste it. A button opens the correct page of your Plane.
+   murmur never shows the key again. All your machines get it from there.
+3. Look at what murmur found, and connect. If the account is yours, murmur knows who you are in
+   Plane. If not, it asks you.
 
-murmur sends nothing before the fourth step. After you connect:
+murmur sends nothing before the second step. After you connect:
 
 1. Open the room and turn on "Work on tasks".
 2. Open each agent, and choose its project under "Its settings".
@@ -529,6 +533,13 @@ work there too.
 
 Only one view is open at a time. A second pane with a view keeps its place and shows "Open it here".
 When the Inbox is beside an agent, the question of the agent is only in the Inbox.
+
+A pane with an agent also has what belongs to its Claude Code:
+
+- The bars for the context and the plan. Press them to open "Usage and status".
+- The commands after a `/`. `/usage`, `/status`, `/clear`, `/mcp`, `/memory` and `/skills` open the same sheets as in the usual
+  layout.
+- "Usage", "Status", "New conversation", "Compact", "MCP servers", "CLAUDE.md" and "Skills" in the menu of the agent.
 
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.

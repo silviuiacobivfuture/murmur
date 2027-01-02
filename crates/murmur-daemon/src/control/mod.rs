@@ -241,7 +241,7 @@ async fn here(
     by: By,
 ) -> Result<(Reply, After), DaemonError> {
     if !sure && matches!(kind, ControlKind::Cuts | ControlKind::Tries) {
-        let lines = there::warnings(room, &change, true)?;
+        let lines = there::warnings(house, room, &change, true)?;
         return Ok(shown(ControlReply::Warns { lines }));
     }
     if let (ControlKind::Tries, Request::ChangeNets { change, password }) = (kind, &change) {

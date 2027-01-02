@@ -44,7 +44,9 @@ pub fn list(state: &State) -> Reply {
         for (since, what) in super::board::waiting(status) {
             blocking.push(entry(since, what));
         }
-        if let Leading::Away { agent, since, .. } = &status.roles.leading {
+        if let Leading::Away { agent, since, .. } = &status.roles.leading
+            && status.roles.lead_asks.is_some()
+        {
             let (agent, since) = (agent.clone(), *since);
             blocking.push(entry(
                 since,

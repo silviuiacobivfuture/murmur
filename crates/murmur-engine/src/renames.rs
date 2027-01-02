@@ -38,8 +38,9 @@ impl Engine {
         })
     }
 
-    /// Enables a Claude that murmur started to lead, and gives it the role. Both
-    /// happen or none, so nobody else is ever called lead.
+    /// Enables a Claude that murmur started to lead, and gives it the role, whoever had it.
+    /// Both happen or none, so nobody else is ever called lead. For a room without a lead,
+    /// and for the router.
     pub fn enable_lead(
         &mut self,
         claude_session: &str,
@@ -55,13 +56,11 @@ impl Engine {
                 .enable(claude_session, None, Some(title), folder, true, now)?;
             engine.save_agents()?;
             engine.free_names(now)?;
-            let address = engine.address(claude_session)?;
-            engine.set_lead(&address, now)?;
-            Ok(address)
+            engine.lead_first(claude_session, true, now)
         })
     }
 
-    /// As `enable_lead`, by murmur itself, because the one of `replaces` cannot lead.
+    /// As `enable_lead`, by murmur itself, because the one of `replaces` cannot lead, or nobody did.
     pub fn start_lead(
         &mut self,
         claude_session: &str,
@@ -118,6 +117,16 @@ impl Engine {
             self.follow_lead(Some(&old.agent), &new.agent, now)?;
         }
         Ok(new)
+    }
+
+    /// The Human began a new conversation in the Claude of an agent. It stays the same agent:
+    /// its name, its roles, its tasks, its settings and the messages for it go with it.
+    pub fn carry_agent(&mut self, from: &str, to: &str, now: u64) -> Result<(), EngineError> {
+        self.transact(now, |engine| {
+            engine.agents.carry(from, to, now)?;
+            engine.carry_tasks(from, to)?;
+            engine.save_agents()
+        })
     }
 
     /// Its unfinished messages are rejected, since no one is left to read them.

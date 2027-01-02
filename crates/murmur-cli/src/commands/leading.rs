@@ -1,15 +1,11 @@
-//! `murmur lead`: who leads, choosing, starting or waiting for one. Also which machines
-//! may start one.
+//! `murmur lead`: who leads, where, and why murmur chose it. Also which machines may start
+//! one.
 
-use std::path::PathBuf;
-
-use murmur_core::{Address, Label};
-use murmur_proto::{
-    Leading, NewAgent, Reply, Request, RoleFacts, RoomAsk, Sender, StartAsk, Status,
-};
+use murmur_core::Label;
+use murmur_proto::{Leading, Reply, Request, RoleFacts, RoomAsk, Sender, StartAsk, Status};
 use serde_json::json;
 
-use super::{NO_ROOM, Outcome, finish, overview::who_leads, starting, welcome::foreign_owner};
+use super::{NO_ROOM, Outcome, finish, overview::who_leads, welcome::foreign_owner};
 use crate::{
     CliError, Env, Offer,
     args::{Lead, Switch},
@@ -24,18 +20,7 @@ pub async fn run(env: &mut Env, args: Lead) -> Outcome {
     if args.notes {
         return notes(env).await;
     }
-    if let Some(machine) = args.on {
-        return Err(CliError::Usage {
-            message: "new leads have no machine of their own any more".into(),
-            fix: format!("run `murmur lead --start {machine}` to start one there now"),
-        });
-    }
-    if args.agent.is_none() && args.start.is_none() && !args.wait {
-        return shown(env).await;
-    }
-    let mut daemon = Daemon::connect(env).await?;
-    let status = daemon.status().await?;
-    choose(env, &mut daemon, &status, args).await
+    shown(env).await
 }
 
 /// What the next lead goes on by, if this one is gone.
@@ -77,6 +62,7 @@ pub async fn shown(env: &mut Env) -> Outcome {
     if env.json {
         env.print_json(&json!({
             "lead": status.lead, "change": roles.lead_change, "leading": roles.leading,
+            "place": roles.lead_place, "asks": roles.lead_asks,
         }))?;
         return Ok(exit::OK);
     }
@@ -85,7 +71,7 @@ pub async fn shown(env: &mut Env) -> Outcome {
         return Ok(exit::OK);
     }
     if let Some(owner) = foreign_owner(&status) {
-        let text = format!("This room belongs to {owner}, who alone decides who leads there.");
+        let text = format!("This room belongs to {owner}. Only agents of {owner} lead there.");
         env.print(&text)?;
         return Ok(exit::OK);
     }
@@ -99,92 +85,18 @@ pub async fn shown(env: &mut Env) -> Outcome {
                 ..
             },
         ) => format!("{}\n", clean(missing)),
-        (_, Leading::Away { removed: true, .. }) => {
-            "Nobody gives out work in this room now.\n".into()
+        (change, _) => {
+            let change = change.as_ref().map(|change| &change.words);
+            let all = change.into_iter().chain(&roles.lead_place);
+            all.map(|words| format!("{}\n", clean(words))).collect()
         }
-        (Some(change), _) => format!("{}\n", clean(&change.words)),
-        (None, _) => String::new(),
     };
     let hint = look.hint(
-        "`murmur lead <agent@machine>` chooses another one, `murmur lead --start` starts a new \
-         one, and `murmur lead --notes` shows what leads wrote down. If the lead is gone, \
-         another one takes over by itself.",
+        "murmur chooses the lead and its machine by itself, and gives the room another one if \
+         it is gone. `murmur lead --notes` shows what leads wrote down.",
     );
     env.print(&format!("{title}{}\n{why}\n{hint}", words.concat()))?;
     Ok(exit::OK)
-}
-
-async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead) -> Outcome {
-    if let Some(agent) = args.agent {
-        let agent: Address = agent.parse()?;
-        let done = format!("{agent} is the lead of this room now.");
-        let request = Request::SetLead { agent };
-        let reply = daemon.perform(env, &request).await?;
-        return finish(env, &reply, &done);
-    }
-    if let Some(machine) = args.start {
-        let machine = match machine.as_str() {
-            "" => usual(status)?,
-            machine => machine.parse()?,
-        };
-        return start(
-            env,
-            daemon,
-            status,
-            (machine, args.folder, !args.no_window),
-            args.yes.yes,
-        )
-        .await;
-    }
-    wait(env, daemon, status).await
-}
-
-fn usual(status: &Status) -> Result<Label, CliError> {
-    this_machine(status)
-        .cloned()
-        .ok_or_else(|| CliError::Usage {
-            message: "this machine is in no room".into(),
-            fix: "run `murmur setup`".into(),
-        })
-}
-
-async fn start(
-    env: &mut Env,
-    daemon: &mut Daemon,
-    status: &Status,
-    (machine, folder, window): (Label, Option<PathBuf>, bool),
-    yes: bool,
-) -> Outcome {
-    if let (Leading::Here, Some(agent)) = (&status.roles.leading, &status.lead) {
-        let question = format!("{agent} leads now. Start a new one in its place?");
-        env.confirm(&question, yes)?;
-    }
-    let agent = NewAgent {
-        folder: folder.map(|path| starting::folder(env, status, &machine, &path)),
-        window,
-        lead: true,
-        ..NewAgent::default()
-    };
-    env.note("The new lead gets a summary of the open work.");
-    starting::begin(env, daemon, (machine, agent), None).await
-}
-
-async fn wait(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
-    let reply = daemon.perform(env, &Request::WaitForLead).await?;
-    let done = match &status.roles.leading {
-        Leading::Away { removed: true, .. } | Leading::Waiting { removed: true, .. } => {
-            "Nobody leads this room for now, and murmur asks no more. `murmur lead --start` \
-             starts a new lead."
-                .into()
-        }
-        Leading::Away { agent, .. } | Leading::Waiting { agent, .. } => format!(
-            "murmur asks no more about {agent} until it was back. As soon as it is, it leads \
-             again."
-        ),
-        Leading::Starting { machine } => format!("A new lead is starting on {machine}."),
-        Leading::Here | Leading::None => "The lead is not gone.".into(),
-    };
-    finish(env, &reply, &done)
 }
 
 pub async fn allow_start(

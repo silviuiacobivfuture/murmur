@@ -84,13 +84,11 @@ fn steps(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
     let mut stage = start(&[]);
     stage.open_plane();
     shots.save(&mut stage, &format!("plane1-{end}"));
-    stage.key(Key::Enter);
     stage.write("https://plane.example.com/shop");
     shots.save(&mut stage, &format!("plane2-{end}"));
     stage.key(Key::Enter);
     stage.settle();
     shots.save(&mut stage, &format!("plane3-{end}"));
-    stage.key(Key::Enter);
     stage.write(board::OWN_KEY);
     shots.save(&mut stage, &format!("plane4-{end}"));
     stage.key(Key::Enter);

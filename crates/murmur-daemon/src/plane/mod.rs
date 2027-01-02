@@ -25,6 +25,7 @@
 mod accounts;
 mod alone;
 mod asker;
+mod authors;
 mod budget;
 mod change;
 mod choose;
@@ -47,6 +48,7 @@ mod repair;
 mod setup;
 mod share;
 mod shelf;
+mod story;
 mod turn;
 mod write;
 

@@ -74,8 +74,8 @@ async fn led(world: &mut World, reply: impl FnMut(&Request) -> Reply + Send + 's
 #[tokio::test]
 async fn a_person_is_led_from_nothing_to_the_first_answer() {
     let mut world = World::new();
-    // Add open ones, both, who leads, write a message, to whom, its text, and nothing more.
-    world.person(&["2", "1 2", "1", "1", "1", "", "1"]);
+    // Add open ones, both, write a message, to whom, its text, and nothing more.
+    world.person(&["2", "1 2", "1", "1", "", "1"]);
     assert_eq!(led(&mut world, room("machines")).await, 0);
     let shown = world.out.text() + &world.err.text();
     for text in [
@@ -110,7 +110,7 @@ async fn the_first_agent_starts_in_a_folder_after_a_yes() {
                 id: "1a".into(),
                 name: Some(common::label("api")),
                 lead: false,
-                window: agent.window,
+                window: agent.window.unwrap_or(true),
                 folder: agent.folder.clone().unwrap(),
                 step: StartStep::Joined,
                 since: common::NOW,
@@ -151,7 +151,7 @@ async fn the_first_agent_starts_in_a_folder_after_a_yes() {
     let changes = world.changes();
     let starts = changes.iter().filter(|one| {
         matches!(one, Request::Start(StartAsk::New { agent, .. })
-            if agent.folder.as_ref() == Some(&folder) && agent.window)
+            if agent.folder.as_ref() == Some(&folder) && agent.window.is_none())
     });
     assert_eq!(starts.count(), 2, "{changes:?}");
     assert!(changes.iter().any(|one| {

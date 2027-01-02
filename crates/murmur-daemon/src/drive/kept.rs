@@ -8,8 +8,8 @@ use std::{
 
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentCommand, CommandRun, DriveOrder, Failure, KEPT_RUNS, PlanWindow, RunState, Tune, Tuned,
-    Tunes,
+    AgentCommand, CommandRun, DriveOrder, Failure, KEPT_RUNS, LiveParts, PlanWindow, RunState,
+    Tune, Tuned, Tunes,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
@@ -30,6 +30,9 @@ pub(super) struct Kept {
     /// It was set by a new start, so each next one has to get it as well.
     pub(super) by_restart: bool,
     pub(super) runs: Vec<CommandRun>,
+    /// The order for a new conversation that is on its way, and whether the Claude began
+    /// with it. Only that one can take the agent along.
+    pub(super) fresh: Option<(String, bool)>,
 }
 
 impl Kept {
@@ -37,6 +40,12 @@ impl Kept {
         self.runs.push(run);
         let over = self.runs.len().saturating_sub(KEPT_RUNS);
         self.runs.drain(..over);
+    }
+
+    pub(super) fn end(&mut self, id: &str, state: RunState) {
+        if let Some(run) = self.runs.iter_mut().find(|run| run.id == id) {
+            run.state = state;
+        }
     }
 
     /// Without the plugin in the Claude nobody can say any more how an open one went, for
@@ -52,6 +61,8 @@ impl Kept {
     /// Returns whether any was open. A later word about one still counts.
     pub(super) fn lose(&mut self) -> bool {
         let mut any = false;
+        // One that began is on disk, so its end counts also after murmur started again.
+        self.fresh.take_if(|(_, begun)| !*begun);
         for run in &mut self.runs {
             if run.state.is_open() {
                 any = true;
@@ -115,6 +126,21 @@ pub(super) fn change<T>(
     Ok(done)
 }
 
+/// The same agent in another Claude session.
+pub(super) fn carry(
+    engine: &Engine,
+    from: &str,
+    to: &str,
+    change_it: impl FnOnce(&mut Kept),
+) -> Result<(), DaemonError> {
+    let moved = load(engine)?.remove(from).unwrap_or_default();
+    change(engine, to, |kept| {
+        *kept = moved;
+        change_it(kept);
+        Ok(())
+    })
+}
+
 /// What a new start of this Claude has to get on its command line.
 pub(crate) fn flags(engine: &Engine, session: &str) -> Tune {
     let kept = of(engine, session).unwrap_or_default();
@@ -150,6 +176,7 @@ pub(super) struct Known {
     pub(super) commands: Vec<AgentCommand>,
     pub(super) subagents: BTreeMap<String, Tune>,
     pub(super) plan: Vec<PlanWindow>,
+    pub(super) parts: Option<LiveParts>,
     mark: u64,
 }
 
@@ -223,6 +250,13 @@ impl State {
         let known = all.entry(session.to_owned()).or_default();
         learn(known);
         known.mark = mark;
+    }
+
+    /// The listener of before ends. The module connects again with the new session.
+    pub(super) fn carry(&self, from: &str, to: &str) {
+        lock(&self.listeners).remove(from);
+        let known = lock(&self.known).remove(from);
+        self.learn(to, |now| *now = known.unwrap_or_default());
     }
 
     /// Screens look again.

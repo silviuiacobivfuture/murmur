@@ -44,7 +44,7 @@ impl RoleError {
                 "lead.away",
                 format!("the lead {name} is away"),
                 "it ended, or its machine cannot be reached",
-                "choose another one, start a new one, or wait",
+                "nothing; murmur gives the lead to another one",
             ),
             Self::StartNotAllowed(name) => (
                 "start.not_allowed",

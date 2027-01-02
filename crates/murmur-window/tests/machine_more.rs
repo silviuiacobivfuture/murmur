@@ -5,7 +5,10 @@
 mod support;
 
 use eframe::egui::Key;
-use murmur_proto::{Area, ControlAsk, Request, SshAsk, StartFolders};
+use egui_kittest::kittest::Queryable;
+use murmur_proto::{
+    Area, ControlAsk, DiskAsk, MachineAsk, MachineTopic, Request, SshAsk, StartFolders,
+};
 use support::{State, data, stage::Stage};
 
 const TALL: (f32, f32) = (1280.0, 4_000.0);
@@ -91,6 +94,10 @@ fn folders_for_new_agents_go_one_by_one() {
     stage.wait_for("Every folder");
     stage.click("Turn off: every folder");
     stage.wait_for("Agents cannot start in every folder on desk any more");
+    stage.click("Allow one more folder");
+    stage.write("/srv/three");
+    stage.click("Allow this folder");
+    stage.wait_for("Agents can start in /srv/three on desk now");
     let seen = stage.seen().into_iter();
     let kept: Vec<_> = seen
         .filter_map(|one| match one {
@@ -105,6 +112,53 @@ fn folders_for_new_agents_go_one_by_one() {
         .collect();
     let two = vec!["/srv/two".to_owned()];
     let starts = vec![Area::Starts];
-    let expected = [(starts.clone(), two.clone(), true), (starts, two, false)];
+    let three = vec!["/srv/two".to_owned(), "/srv/three".to_owned()];
+    let expected = [
+        (starts.clone(), two.clone(), true),
+        (starts.clone(), two, false),
+        (starts, three, false),
+    ];
     assert_eq!(kept, expected);
+}
+
+fn topics(stage: &Stage) -> Vec<MachineTopic> {
+    let seen = stage.seen().into_iter();
+    seen.filter_map(|one| match one {
+        Request::Machine(MachineAsk { about, .. }) => Some(about),
+        _ => None,
+    })
+    .collect()
+}
+
+#[test]
+fn another_share_warns_and_one_folder_is_scanned() {
+    let mut stage = Stage::new(Some(state()), TALL);
+    stage.machine("desk");
+    stage.wait_for("Warn me");
+    stage.click("Scan only one folder");
+    stage.write("projects");
+    stage.click("Scan this folder");
+    let is_scan = |one: &MachineTopic| matches!(one, MachineTopic::Disk(DiskAsk::Scan { place: Some(place) }) if place == "/srv/shop");
+    stage.ctrl(Key::A);
+    stage.write("/srv/shop");
+    stage.click("Scan this folder");
+    assert_eq!(topics(&stage).iter().filter(|one| is_scan(one)).count(), 1);
+    // That of a disk is above that of the memory.
+    let other = stage.window.get_all_by_label("Other").next().unwrap();
+    other.click();
+    stage.settle();
+    stage.click("Percent");
+    stage.write("95");
+    stage.click("Warn at this share");
+    stage.ctrl(Key::A);
+    stage.write("15");
+    stage.click("Warn at this share");
+    let set: Vec<_> = topics(&stage)
+        .into_iter()
+        .filter_map(|one| match one {
+            MachineTopic::SetWarnings(limits) => Some(limits.disk),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(set, [150]);
 }

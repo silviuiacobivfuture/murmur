@@ -2,7 +2,7 @@
 //! Claude of the agent has now. One that cannot run from here stays in it, with the reason.
 
 use eframe::egui::{Id, Key, Modifiers, RichText, ScrollArea, Stroke, StrokeKind, Ui};
-use murmur_proto::{AgentCommand, CommandSource, Typed, Usable, typed};
+use murmur_proto::{AgentCommand, ClaudeScreen, CommandSource, Typed, Usable, typed};
 
 use crate::{
     app::App,
@@ -46,7 +46,7 @@ fn part_of(text: &str) -> Option<String> {
 }
 
 /// Those that begin so first, then those that have it in their name or in what they do.
-fn fitting<'a>(all: &'a [AgentCommand], part: &str) -> Vec<&'a AgentCommand> {
+pub fn fitting<'a>(all: &'a [AgentCommand], part: &str) -> Vec<&'a AgentCommand> {
     let rank = |one: &AgentCommand| {
         let name = one.name.to_lowercase();
         match () {
@@ -57,19 +57,45 @@ fn fitting<'a>(all: &'a [AgentCommand], part: &str) -> Vec<&'a AgentCommand> {
         }
     };
     let mut all: Vec<_> = all.iter().filter(|one| rank(one) < 3).collect();
-    all.sort_by_key(|one| (rank(one), one.usable.is_blocked(), one.name.clone()));
+    all.sort_by_key(|one| (rank(one), is_blocked(one), one.name.clone()));
     all
 }
 
+/// murmur has a screen of its own for some.
+fn screen(one: &AgentCommand) -> Option<&'static str> {
+    Some(match one.screen? {
+        ClaudeScreen::Context => {
+            "Begins a new conversation. The agent keeps its name, room, roles, tasks and notes. \
+             murmur asks you first."
+        }
+        ClaudeScreen::Usage => "Shows the context, the use of your plan and the cost.",
+        ClaudeScreen::Status => "Shows the model, the folder, the account and the MCP servers.",
+        ClaudeScreen::Servers => {
+            "Shows the MCP servers. You add, change, test and turn them off there."
+        }
+        ClaudeScreen::Memory => "Shows the CLAUDE.md files. You read and change them there.",
+        ClaudeScreen::Skills => "Shows the skills and the commands that the agent has.",
+        _ => return None,
+    })
+}
+
+fn is_blocked(one: &AgentCommand) -> bool {
+    one.usable.is_blocked() && screen(one).is_none()
+}
+
 /// Why it cannot run from here, and what to do in place of it.
-fn why_not(one: &AgentCommand) -> Option<String> {
+pub fn why_not(one: &AgentCommand) -> Option<String> {
     match &one.usable {
+        _ if !is_blocked(one) => None,
         Usable::Blocked { why, instead } => Some(format!("{why} {instead}")),
         _ => None,
     }
 }
 
-fn about(one: &AgentCommand) -> String {
+pub fn about(one: &AgentCommand) -> String {
+    if let Some(about) = screen(one) {
+        return about.into();
+    }
     if let Some(why) = why_not(one) {
         return why;
     }
@@ -91,7 +117,7 @@ fn about(one: &AgentCommand) -> String {
 fn take(app: &mut App, one: &AgentCommand, text: &mut String) -> Option<usize> {
     if let Some(why) = why_not(one) {
         let words = format!("/{} does not run from here. {why}", one.name);
-        app.notices.done(words, None);
+        app.notices.refused(words);
         return None;
     }
     *text = format!("/{} ", one.name);
@@ -139,7 +165,7 @@ pub fn keys(app: &mut App, ui: &Ui, seat: &Seat, text: &mut String) -> Option<us
     }
     let one = &all[marked.index];
     // A whole name runs with Enter at once.
-    let is_whole = one.name.to_lowercase() == part && !one.usable.is_blocked();
+    let is_whole = one.name.to_lowercase() == part && !is_blocked(one);
     if pressed(Key::Tab) || (!is_whole && pressed(Key::Enter)) {
         return take(app, one, text);
     }
@@ -228,7 +254,7 @@ fn rows(app: &mut App, ui: &mut Ui, all: &[AgentCommand]) -> Option<usize> {
         for (at, one) in all.iter().enumerate() {
             let title = format!("/{}", one.name);
             let about = about(one);
-            let tone = match one.usable.is_blocked() {
+            let tone = match is_blocked(one) {
                 true => Tone::Warn,
                 false => Tone::Plain,
             };
@@ -240,11 +266,7 @@ fn rows(app: &mut App, ui: &mut Ui, all: &[AgentCommand]) -> Option<usize> {
             };
             let drawn = kit::tall_row(ui, &row, |ui| {
                 let p = Palette::of(ui);
-                let color = if one.usable.is_blocked() {
-                    p.soft
-                } else {
-                    p.text
-                };
+                let color = if is_blocked(one) { p.soft } else { p.text };
                 ui.label(
                     RichText::new(&title)
                         .font(theme::medium(theme::BODY))
@@ -270,7 +292,7 @@ fn rows(app: &mut App, ui: &mut Ui, all: &[AgentCommand]) -> Option<usize> {
 }
 
 fn sign(one: &AgentCommand) -> &'static str {
-    match one.usable.is_blocked() {
+    match is_blocked(one) {
         true => icons::PROHIBIT,
         false => icons::CARET_RIGHT,
     }
@@ -302,6 +324,7 @@ mod tests {
             about: about.into(),
             source,
             usable: usable(name, source),
+            screen: None,
         }
     }
 
@@ -320,6 +343,26 @@ mod tests {
         assert_eq!(names("con"), ["context", "clear", "compact"]);
         assert_eq!(names("xyz"), Vec::<&str>::new());
         assert_eq!(names("").len(), 4);
+    }
+
+    #[test]
+    fn one_with_a_screen_of_murmur_is_not_blocked() {
+        let mut clear = command("clear", "Start anew");
+        assert!(is_blocked(&clear) && why_not(&clear).is_some());
+        clear.screen = Some(ClaudeScreen::Context);
+        assert!(!is_blocked(&clear) && why_not(&clear).is_none());
+        let page = include_str!("../../../murmur-web/page/drive/usage.js");
+        for one in [
+            ClaudeScreen::Context,
+            ClaudeScreen::Usage,
+            ClaudeScreen::Status,
+            ClaudeScreen::Servers,
+            ClaudeScreen::Memory,
+            ClaudeScreen::Skills,
+        ] {
+            clear.screen = Some(one);
+            assert!(page.contains(&about(&clear)), "{one:?}");
+        }
     }
 
     #[test]

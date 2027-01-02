@@ -208,7 +208,9 @@ fn what_can_be_added_follows_the_room() {
         step(&now, Step::Machines).state,
         "In the room: desk, laptop."
     );
-    assert_eq!(step(&now, Step::Roles).action, Some("Choose the lead"));
+    assert_eq!(step(&now, Step::Roles).action, Some("Choose a worker"));
+    now.settings.lacks = vec![Lack::Lead];
+    assert_eq!(step(&now, Step::Roles).action, None);
     now.lead = Some("api@desk".parse().unwrap());
     now.settings.lacks = Vec::new();
     now.settings.approval = Some(Policy::Ask);

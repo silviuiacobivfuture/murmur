@@ -169,10 +169,7 @@ fn result(app: &mut App, ctx: &egui::Context) {
                         let words = egui::RichText::new(&done.text);
                         let words = words.font(theme::medium(theme::BODY));
                         let words = egui::Label::new(words);
-                        ui.add(match has_sheet {
-                            true => words.truncate(),
-                            false => words.wrap(),
-                        });
+                        ui.add(words.wrap());
                     });
                     if let Some(path) = &done.path {
                         let copy = Button::new("Copy path").icon(icons::COPY).small();

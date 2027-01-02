@@ -111,7 +111,7 @@ fn row(app: &mut App, ui: &mut Ui, human: &HumanInfo) {
             // Only an old room has such an owner.
             None => {
                 let words = "This person has no name yet. Ask them to choose one";
-                app.notices.done(words.into(), None);
+                app.notices.refused(words.into());
             }
         }
     }

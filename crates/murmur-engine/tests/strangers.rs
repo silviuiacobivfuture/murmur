@@ -74,20 +74,6 @@ fn a_project_under_the_name_of_another_shows_its_id() {
     assert!(notes.contains("Another project"), "{notes}");
 }
 
-/// Whoever asks can name any folder, and Claude reads instructions and settings there.
-#[test]
-fn a_new_lead_says_in_which_folder_it_starts() {
-    let (mut a, _b) = pair();
-    let folder = Some("/tmp/somebody-elses".into());
-    let start = NamedChange::StartLead {
-        machine: name("alpha"),
-        folder,
-    };
-    ask(&mut a.engine, Author::Agent(name("one")), start).unwrap();
-    let notes = a.engine.changes()[0].outcome.clone().unwrap().notes;
-    assert!(notes[0].contains("/tmp/somebody-elses"), "{notes:?}");
-}
-
 /// Characters that turn a line around, or end it, would show another address than
 /// the one that counts.
 #[test]

@@ -9,9 +9,9 @@ mod fake;
 use std::{collections::BTreeSet, fmt};
 
 use crate::{
-    Changes, Comment, Created, EstimatePoint, External, Id, InProject, InWorkspace, Label, Member,
-    Module, NewModule, NewWorkItem, PlaneError, Project, Relation, RelationKind, State, Watch,
-    WorkItem, WorkItemChange, Written,
+    Changes, Comment, Created, EstimatePoint, External, History, Id, InProject, InWorkspace, Label,
+    Member, Module, NewModule, NewWorkItem, PlaneError, Project, Relation, RelationKind, State,
+    Watch, WorkItem, WorkItemChange, Written,
 };
 
 #[cfg(any(test, feature = "false-board"))]
@@ -57,6 +57,18 @@ pub trait Board: Send + Sync {
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError>;
 
     fn add_to_module(&self, project: Id, module: Id, items: &[Id]) -> Result<(), BoardError>;
+
+    /// Changes a comment that [`Board::comment`] made.
+    fn change_comment(
+        &self,
+        project: Id,
+        item: Id,
+        comment: Id,
+        html: &str,
+    ) -> Result<Comment, BoardError>;
+
+    /// Who did what to a work item, the newest first. See [`InProject::history`].
+    fn history(&self, project: Id, item: Id) -> Result<History, BoardError>;
 
     /// The module with this external ID or name, which is created if there is none.
     fn module(&self, project: Id, new: &NewModule) -> Result<Created<Module>, BoardError>;
@@ -271,6 +283,22 @@ impl Board for PlaneBoard {
         let made = at.create_comment(item, html, Some(external))?;
         asked(made.value.item == item)?;
         Ok(made)
+    }
+
+    fn change_comment(
+        &self,
+        project: Id,
+        item: Id,
+        comment: Id,
+        html: &str,
+    ) -> Result<Comment, BoardError> {
+        let changed = self.at(project)?.change_comment(item, comment, html)?;
+        asked(changed.item == item && changed.id == comment)?;
+        Ok(changed)
+    }
+
+    fn history(&self, project: Id, item: Id) -> Result<History, BoardError> {
+        Ok(self.at(project)?.history(item)?)
     }
 
     fn has_comment(&self, project: Id, item: Id, external: &External) -> Result<bool, BoardError> {

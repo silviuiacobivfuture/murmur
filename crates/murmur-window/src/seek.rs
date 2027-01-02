@@ -8,7 +8,7 @@ use std::{
 };
 
 use eframe::egui::Context;
-use murmur_core::Timestamp;
+use murmur_core::{Address, Timestamp};
 use murmur_proto::{
     Failure, FindAsk, Findings, Item, MIN_FIND, Past, PastKind, PastLine, Reply, Request, TaskInfo,
 };
@@ -32,8 +32,11 @@ enum Asked {
     Words(String, bool),
     /// The words, in a room that is not shown.
     Room(String, String),
-    Past(Option<PastKind>, bool),
+    Past(Whose, bool),
 }
+
+/// Which part of the history: its kind and who did it. `None` for all.
+type Whose = (Option<PastKind>, Option<Address>);
 
 /// What a room has that is not shown.
 pub enum Elsewhere {
@@ -63,6 +66,8 @@ pub struct Seek {
     rooms: HashMap<String, (String, Elsewhere)>,
     /// `None` for all.
     pub kind: Option<PastKind>,
+    /// Only what this agent did.
+    pub agent: Option<Address>,
     pub lines: Option<Vec<PastLine>>,
     pub more: Option<Timestamp>,
     pub problem: Option<Failure>,
@@ -84,7 +89,7 @@ impl Seek {
     }
 
     pub fn is_loading(&self) -> bool {
-        let is_it = |one: &Asked| matches!(one, Asked::Past(kind, _) if *kind == self.kind);
+        let is_it = |one: &Asked| matches!(one, Asked::Past(whose, _) if *whose == self.whose());
         self.asked.values().any(is_it)
     }
 
@@ -96,8 +101,12 @@ impl Seek {
         self.typed = Some(Instant::now());
     }
 
-    pub fn choose(&mut self, kind: Option<PastKind>) {
-        (self.kind, self.lines) = (kind, None);
+    fn whose(&self) -> Whose {
+        (self.kind, self.agent.clone())
+    }
+
+    pub fn choose(&mut self, kind: Option<PastKind>, agent: Option<Address>) {
+        (self.kind, self.agent, self.lines) = (kind, agent, None);
         (self.more, self.problem) = (None, None);
     }
 }
@@ -113,6 +122,12 @@ impl App {
         }
         self.seek.focus = part == Part::Find;
         self.go(View::Search);
+    }
+
+    /// Who did what to tasks, by day.
+    pub(crate) fn open_who_did_what(&mut self) {
+        self.open_seek(None, Part::Past);
+        self.seek.choose(Some(PastKind::Task), None);
     }
 
     pub(crate) fn tend_seek(&mut self) {
@@ -193,15 +208,16 @@ impl App {
         if self.seek.is_loading() || !self.model.is_online() {
             return;
         }
-        let kind = self.seek.kind;
+        let whose = self.seek.whose();
         let ask = FindAsk::Past {
-            kind,
+            kind: whose.0,
+            agent: whose.1.clone(),
             before,
             limit: LINES,
         };
         if let Some(id) = self.link.ask(Request::Find(ask)) {
             self.seek.problem = None;
-            let asked = Asked::Past(kind, before.is_some());
+            let asked = Asked::Past(whose, before.is_some());
             self.seek.asked.insert(id, asked);
         }
     }
@@ -237,7 +253,7 @@ impl App {
                 }
             }
             (Some(Asked::Words(..)), Err(failure)) => seek.failure = Some(failure),
-            (Some(Asked::Past(kind, _)), _) if kind != seek.kind => {}
+            (Some(Asked::Past(whose, _)), _) if whose != seek.whose() => {}
             (Some(Asked::Past(_, is_more)), Ok(Reply::Past(past))) => {
                 let Past { lines, next } = past;
                 let before = seek.lines.take().filter(|_| is_more);

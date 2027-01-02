@@ -29,7 +29,6 @@ impl Action {
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
             Self::Restart(agent) => format!("{agent} was not restarted"),
-            Self::Lead(agent) => format!("{agent} did not become the lead"),
             Self::Change(Change::Decide { from, .. }) => {
                 format!("The message from {from} was not answered")
             }
@@ -55,6 +54,7 @@ impl Action {
             Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
             Self::LookForUpdates(_) => "Looking for new versions is unchanged".into(),
             Self::AgentsReadLog(_) => "Whether agents may read the log is unchanged".into(),
+            Self::StartWindows(_) => "How new agents start is unchanged".into(),
             Self::CheckUpdates => "murmur could not look for a new version".into(),
             Self::Net(NetChange::Use { net }) => format!("This machine did not switch to {net}"),
             Self::Net(_) => "The trusted nets are unchanged".into(),
@@ -78,7 +78,6 @@ impl Action {
             Self::LogIn => "You are not logged in".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
             Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
-            Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
             Self::Warnings(machine) => format!("The warnings of {machine} are unchanged"),
             Self::Afar { machine, .. } => format!("Nothing was changed on {machine}"),
@@ -114,7 +113,6 @@ impl Action {
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
             Self::Restart(agent) => format!("Restarting {agent}"),
-            Self::Lead(agent) => format!("{agent} is the lead now"),
             Self::Change(Change::Decide { from, allow, .. }) => match allow {
                 true => format!("Allowed the message from {from}"),
                 false => format!("Denied the message from {from}"),
@@ -161,6 +159,8 @@ impl Action {
             Self::LookForUpdates(false) => "murmur does not look any more".into(),
             Self::AgentsReadLog(true) => "Your agents may read the log".into(),
             Self::AgentsReadLog(false) => "Your agents may not read the log any more".into(),
+            Self::StartWindows(true) => "New agents get a terminal window".into(),
+            Self::StartWindows(false) => "New agents run in the background".into(),
             Self::CheckUpdates => updates::checked(reply),
             Self::Net(change) => net(change),
             Self::Web(true) => "The web page is on".into(),
@@ -204,7 +204,6 @@ impl Action {
                 DialogReply::Allow(true) => format!("Allowed it for {agent}"),
                 DialogReply::Allow(false) => format!("Denied it to {agent}"),
             },
-            Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
             Self::Warnings(machine) => format!("The warnings of {machine} are changed"),

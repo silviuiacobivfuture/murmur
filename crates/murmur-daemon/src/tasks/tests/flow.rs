@@ -67,10 +67,24 @@ async fn a_task_goes_through_work_and_review_by_messages_alone() {
 /// say that it should stop.
 #[tokio::test(flavor = "multi_thread")]
 async fn whoever_finished_a_task_is_not_told_that_it_is_in_review() {
-    let (a, b, _plane) = shop(timing()).await;
+    let (a, b, _plane) = shop(Timing {
+        lead_takes: Duration::from_millis(500),
+        lead_settles: Duration::from_millis(200),
+        ..timing()
+    })
+    .await;
     let key = begun(&a, &b).await;
-    let agent_eye = "eye@beta".parse().unwrap();
-    b.ask(Request::SetLead { agent: agent_eye }).await.unwrap();
+    // The reviewer is the only one that is free, so it follows.
+    let gone = Request::AgentOffline {
+        claude_session: "s-one".into(),
+    };
+    a.ask(gone).await.unwrap();
+    b.until("eye leads", |s| {
+        s.lead
+            .as_ref()
+            .is_some_and(|lead| lead.agent.as_str() == "eye")
+    })
+    .await;
     b.act(agent("api"), finish(&key)).await.unwrap();
     b.until("it has a reviewer", |s| s.tasks[0].reviewer.is_some())
         .await;

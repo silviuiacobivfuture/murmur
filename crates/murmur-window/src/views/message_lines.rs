@@ -35,11 +35,20 @@ impl Above {
 }
 
 /// For all messages, since the first one of a day can be anywhere.
-pub fn above(entries: &[Entry], fresh: Option<(Option<EntryId>, usize)>) -> Vec<Above> {
+/// Nothing stands above one that is folded away.
+pub fn above(
+    entries: &[Entry],
+    fresh: Option<(Option<EntryId>, usize)>,
+    is_hidden: impl Fn(usize) -> bool,
+) -> Vec<Above> {
     let now = text::now();
     let mut last = String::new();
     let mut all = Vec::with_capacity(entries.len());
-    for entry in entries {
+    for (index, entry) in entries.iter().enumerate() {
+        if is_hidden(index) {
+            all.push(Above::default());
+            continue;
+        }
         let at = entry.item.timestamp.millis;
         let day = text::day(at);
         let news = fresh.filter(|(first, _)| *first == Some(entry.id()));

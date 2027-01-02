@@ -9,6 +9,34 @@ use super::{
 };
 
 impl World {
+    /// As this person would do it.
+    pub fn edit_as(&mut self, who: u32, item: Id, name: &str, value: Value) {
+        self.item(item)["updated_by"] = json!(id(who));
+        self.edit(item, name, value);
+    }
+
+    /// Of several changes of a description in a row Plane keeps the first value.
+    pub fn remember(&mut self, item: &Value, by: Value, (name, value): (&str, Value), time: &str) {
+        let field = match name {
+            "name" | "state" | "labels" | "priority" => name,
+            "description_html" => "description",
+            _ => return,
+        };
+        let mut of_item = self.history.iter_mut().filter(|one| one["issue"] == *item);
+        if let Some(last) = of_item.next_back()
+            && field == "description"
+            && last["field"] == field
+            && last["actor"] == by
+        {
+            last["created_at"] = json!(time);
+            return;
+        }
+        self.history.push(
+            json!({"issue": item, "field": field, "new_value": value, "actor": by,
+            "created_at": time, "verb": "updated"}),
+        );
+    }
+
     pub fn labels(&mut self, method: &str, path: &[&str], query: &str, body: &Value) -> Reply {
         let same = self
             .labels
@@ -105,6 +133,11 @@ impl World {
                 (204, Value::Null)
             }
             (_, ["comments", rest @ ..]) => self.on_comment(method, own, rest, query, body),
+            ("GET", ["activities"]) => {
+                let of_item = self.history.iter().filter(|one| one["issue"] == item);
+                let newest: Vec<_> = of_item.rev().cloned().collect();
+                (200, page(&newest, query))
+            }
             ("GET", ["relations"]) => {
                 let mut all = json!({"blocking": [], "blocked_by": []});
                 let other = |kind: &str| match kind {

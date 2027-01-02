@@ -197,9 +197,6 @@ fn what_changes_nothing_is_no_request() {
         agent("api@alpha", None),
         include("api@alpha"),
         work("api@alpha", None),
-        murmur_proto::Change::Lead {
-            agent: "one@alpha".parse().unwrap(),
-        },
     ] {
         let refused = ask(&mut a.engine, Author::Human, change).unwrap_err();
         assert_eq!(refused.code(), "change.nothing");

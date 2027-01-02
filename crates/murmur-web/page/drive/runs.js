@@ -4,7 +4,7 @@ const runsOf = (who) => {
   const seat = seatOf(who);
   if (!seat || isLockedSeat(seat)) return [];
   const { state: now } = aboutSeat(seat);
-  return ((now && now.runs) || []).map((run) => ({ at: run.at, key: `run ${run.id}`, view: () => runView(run, () => putAgain(who, run)) }));
+  return ((now && now.runs) || []).map((run) => ({ at: run.at, key: `run ${run.id}`, typed: `/${run.command}${run.words ? ` ${run.words}` : ''}`, view: () => runView(run, () => putAgain(who, run)) }));
 };
 
 // A screen that was never opened with the PIN does not hide that there is something.

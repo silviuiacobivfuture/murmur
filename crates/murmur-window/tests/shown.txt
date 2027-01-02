@@ -159,6 +159,7 @@ talk | Not delivered in time
 talk | Send again
 talk | Taken back
 talk | To its subagent Explore
+talk | From another agent
 talk | Waits for its next tool use
 talk | It ended before this arrived
 talk | Send through
@@ -198,3 +199,4 @@ room | Save a template as a file
 room | Add from a file
 settings | Start murmur at login
 settings | You set it on the page of this machine, with the rest of its settings.
+settings | Show a terminal window for new agents

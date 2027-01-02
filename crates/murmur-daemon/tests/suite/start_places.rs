@@ -35,7 +35,7 @@ fn start_in(folder: &str, create: bool) -> Request {
         agent: NewAgent {
             folder: Some(folder.into()),
             create,
-            window: false,
+            window: Some(false),
             ..NewAgent::default()
         },
     })

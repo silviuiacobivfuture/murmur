@@ -76,7 +76,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 29] = [
+pub const ACTIONS: [Deed; 30] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -111,6 +111,13 @@ pub const ACTIONS: [Deed; 29] = [
         "",
         always,
         |app, _| app.open_seek(None, Part::Past),
+    ),
+    deed(
+        ("See who did what", "tasks agents steps history by day"),
+        icons::CHECK_SQUARE,
+        "",
+        always,
+        |app, _| app.open_who_did_what(),
     ),
     deed(
         (
@@ -275,10 +282,13 @@ pub const ACTIONS: [Deed; 29] = [
         ("Dismiss the shown problem", "error"),
         icons::X,
         "x",
-        |app| !app.notices.problems.is_empty(),
-        |app, _| {
-            app.notices.problems.remove(0);
+        // While nothing is connected the line says only that, so nothing unseen goes.
+        |app| {
+            let is_offline = matches!(app.model.connection, Connection::Offline(_));
+            let has_problem = !is_offline && !app.notices.problems.is_empty();
+            has_problem || !app.notices.warnings.is_empty()
         },
+        |app, _| app.dismiss(),
     ),
     deed(
         ("Connect again now", "reconnect"),

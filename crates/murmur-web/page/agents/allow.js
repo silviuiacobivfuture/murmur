@@ -84,9 +84,15 @@ function foldersView(sheet) {
   const isBad = /[\\/]/.test(typed) || typed.startsWith('.');
   const isThere = list.folders.some(({ name }) => name === typed);
   const path = typed ? `${list.path}${slash}${typed}` : list.path;
+  const given = (sheet.path || '').trim();
   const wrong = (isBad && 'This cannot be the name of a folder') || (isThere && 'This folder is there already');
   // One that is not there yet cannot be allowed, but the one around it can.
-  const use = () => chooseFolder(sheet, path, Boolean(typed), isAllowedIn(sheet, path) ? null : list.path);
+  const useGiven = () => {
+    const full = inFull(sheet, given);
+    sheet.path = '';
+    chooseFolder(sheet, full, false, isAllowedIn(sheet, full) ? null : full);
+  };
+  const use = () => (given ? useGiven() : chooseFolder(sheet, path, Boolean(typed), isAllowedIn(sheet, path) ? null : list.path));
   sheet.submit = null;
   return [
     h('header', { class: 'line' }, iconButton('ARROW_LEFT', 'Back', back), grow(h('h2', { id: 'overlay-title', class: 'overlay-title' }, `Folders on ${sheet.machine}`))),
@@ -98,9 +104,17 @@ function foldersView(sheet) {
       list.more && note('There are more than murmur shows.')),
     sheet.failure && h('div', { key: 'failure', role: 'alert', class: 'lines' }, failureLines(sheet.failure)),
     checkedField('start-made', 'Make a new folder in it', made, (value) => { sheet.made = value; }, { hint: 'Name', wrong: wrong ? { what: wrong } : null, maxlength: 100 }),
+    checkedField('start-path', 'Or type the path of a folder', sheet.path || '', (value) => { sheet.path = value; }, { hint: '~/projects/shop', autocapitalize: 'off' }),
     h('div', { key: 'end', class: 'line ends' }, button('Cancel', back, { id: 'confirm-cancel' }),
-      button(typed ? 'Make and use it' : 'Use this folder', use, { look: 'primary', blocked: blocked() || (list.isLoading && 'Reading the folder') || (!list.path && 'It is not known') || wrong || null })),
+      button(typed && !given ? 'Make and use it' : 'Use this folder', use, { look: 'primary', blocked: blocked() || (given ? !isPath(given) && UNCLEAR : (list.isLoading && 'Reading the folder') || (!list.path && 'It is not known') || wrong) || null })),
   ];
+}
+
+// With the home folder of the machine in place of `~`, as the machine lists its folders.
+function inFull({ place: { home } }, path) {
+  const full = home && path.startsWith('~') ? `${home}${path.slice(1)}` : path;
+  const cut = full.replace(/[\\/]+$/, '');
+  return !cut || cut.endsWith(':') ? full : cut;
 }
 
 // As far as the page can know it. The machine checks it in any case.

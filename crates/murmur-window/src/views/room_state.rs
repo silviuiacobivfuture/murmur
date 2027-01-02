@@ -126,7 +126,7 @@ fn ready(app: &mut App, ui: &mut Ui, status: &Status) {
         wrong(
             ui,
             match lack {
-                Lack::Lead => "It needs a lead, which splits up the work and gives it out.",
+                Lack::Lead => "It has no lead yet. murmur chooses one by itself.",
                 Lack::Worker => {
                     "It needs a worker, which does the tasks. The lead does not count as one."
                 }
@@ -155,13 +155,7 @@ fn lead(app: &mut App, ui: &mut Ui, status: &Status) {
                 people::badge(ui, machine);
             }
         },
-        |ui| {
-            let words = match lead {
-                Some(_) => ("Change", "Change the lead"),
-                None => ("Choose the lead", "Choose the lead"),
-            };
-            room_ready::choose_lead(app, ui, words.0, words.1, lead);
-        },
+        |ui| leads(ui, status, ("leads", "Show why it leads")),
     );
 }
 

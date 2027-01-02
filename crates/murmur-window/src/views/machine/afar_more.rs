@@ -4,7 +4,7 @@
 use eframe::egui::Ui;
 use murmur_proto::{
     AtLogin, ControlAsk, LocalAsk, LocalKey, LocalPlace, MachineInfo, MachineSettings, Request,
-    WaitingChange,
+    START_WINDOWS, WaitingChange,
 };
 
 use super::{
@@ -312,6 +312,7 @@ fn words(change: &WaitingChange) -> &'static str {
         Request::SetLimits { .. } => "What it keeps",
         Request::SetFileLimits { .. } => "Space for files",
         Request::SetFastSending { .. } => "Faster sending",
+        Request::Defaults(_) => START_WINDOWS,
         Request::Updates(_) => "Look for new versions",
         Request::Route(_) => "Messages without an address",
         Request::Local(LocalAsk::Screen { .. }) => "Boxes and card on its screen",

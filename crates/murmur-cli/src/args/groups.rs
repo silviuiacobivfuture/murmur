@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Args, Subcommand};
 
 use super::{
-    ALLOW_START, AllowStart, Asker, End, Limit, Model, On, POLICIES, Places, Resume, Run, Start,
-    Stop, Yes,
+    ALLOW_START, AllowStart, Asker, Clear, Compact, End, Limit, Mcp, Memory, Model, On, POLICIES,
+    Places, Resume, Run, Skills, Start, Stop, Yes,
 };
 
 /// A PIN is always typed on a terminal, so none of these takes one.
@@ -165,6 +165,26 @@ pub enum Agents {
     },
     /// Run a / command in an agent, as if you typed it in its terminal
     Run(Run),
+    /// Make the context of an agent smaller, with a summary of its conversation
+    Compact(Compact),
+    /// Begin a new conversation in an agent, which stays the same agent
+    Clear(Clear),
+    /// Show how full the context of an agent is, and the use of your plan
+    Usage {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+    },
+    /// Show the model, folder, account and MCP servers of an agent
+    Status {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+    },
+    /// List, add, change and turn off the MCP servers of an agent
+    Mcp(Mcp),
+    /// Show and change the CLAUDE.md files of an agent
+    Memory(Memory),
+    /// List the skills of an agent
+    Skills(Skills),
     /// Give an agent on any of your machines another name
     Rename {
         #[arg(value_name = "AGENT@MACHINE")]
@@ -181,12 +201,11 @@ pub enum Agents {
         room: String,
     },
     /// Remove an agent on any machine from the room
+    ///
+    /// The lead stays, as a room always has one.
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
-        /// Who leads next if it is the lead: an agent, `new` or `nobody`
-        #[arg(long, value_name = "AGENT@MACHINE")]
-        next: Option<String>,
         #[command(flatten)]
         yes: Yes,
     },
@@ -372,16 +391,4 @@ fn size(text: &str) -> Result<u64, String> {
         .checked_mul(unit)
         .and_then(|bytes| bytes.checked_add(u64::try_from(part).ok()?))
         .ok_or_else(wrong)
-}
-
-#[derive(Debug, Args)]
-pub struct Doctor {
-    /// Offer to fix what can be fixed, asking before each change
-    #[arg(long)]
-    pub fix: bool,
-    /// With --fix, make every change without asking
-    #[arg(long, short, requires = "fix")]
-    pub yes: bool,
-    #[command(flatten)]
-    pub on: On,
 }

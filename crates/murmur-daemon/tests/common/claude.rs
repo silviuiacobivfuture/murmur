@@ -2,11 +2,7 @@
 //! The tests do themselves what its hooks would do.
 
 use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
+    ffi::OsString, fs, os::unix::fs::PermissionsExt, path::PathBuf, sync::Arc, time::Duration,
 };
 
 use murmur_client::{Client, ClientError};
@@ -30,6 +26,19 @@ case "$1" in
   auth) [ ! -e "$here/logged-out" ] ;;
   agents) cat "$here/sessions" ;;
   stop) ;;
+  --version)
+    if [ -e "$here/version" ]; then cat "$here/version"; else echo "2.1.358 (Claude Code)"; fi ;;
+  mcp)
+    if [ -n "$CLAUDECODE" ] && [ "$4" = - ]; then
+      echo "Reading the JSON from stdin is refused inside a Claude Code session" >&2; exit 1
+    fi
+    echo "$CLAUDECODE" > "$here/around"
+    pwd > "$here/folder"
+    if [ "$2" = add-json ]; then
+      cat >> "$here/servers"
+      echo >> "$here/servers"
+      if [ -e "$here/refuses" ]; then cat "$here/refuses" >&2; rm "$here/refuses"; exit 1; fi
+    fi ;;
   -p)
     cat > "$here/asked"
     pwd > "$here/folder"
@@ -62,6 +71,15 @@ pub struct Claude {
 impl Claude {
     /// Lets a machine start Claudes from now on.
     pub async fn install(machine: &mut Machine, timing: Timing) -> Self {
+        Self::install_around(machine, timing, Vec::new()).await
+    }
+
+    /// The same, with what of a Claude is around the daemon.
+    pub async fn install_around(
+        machine: &mut Machine,
+        timing: Timing,
+        around: Vec<(&'static str, OsString)>,
+    ) -> Self {
         let folder = machine.folder.path().join("bin");
         fs::create_dir_all(&folder).unwrap();
         for (name, content) in [("claude", CLAUDE), ("systemd-run", SYSTEMD_RUN)] {
@@ -82,6 +100,7 @@ impl Claude {
             has_plugin: Arc::new(move || !plugin.exists()),
             trusted: Arc::new(move || vec![trusted.clone()]),
             recent: Arc::new(move || vec![recent.clone()]),
+            around,
             home: Some(machine.folder.path().to_owned()),
             murmur: "/opt/murmur".into(),
             background: true,
@@ -169,13 +188,6 @@ pub async fn human_code(machine: &Machine, request: Request) -> String {
     refused.unwrap_err().failure().code
 }
 
-pub fn start_on(name: &str, folder: Option<&Path>) -> Request {
-    Request::StartLead {
-        machine: name.parse().unwrap(),
-        folder: folder.map(|folder| folder.to_string_lossy().into_owned()),
-    }
-}
-
 pub fn offline(session: &str) -> Request {
     Request::AgentOffline {
         claude_session: session.into(),
@@ -226,13 +238,22 @@ pub fn is_starting(status: &Status, name: &str) -> bool {
     matches!(start, Some(Start::Running(_)))
 }
 
-/// `alpha`, whose agent `one` led and is gone, and `beta`, which can and may start
-/// a Claude. There is a PIN.
-pub async fn leaderless() -> (Machine, Machine, Claude) {
+/// As `quick`, and somebody follows a lead that is gone after a moment.
+pub fn follows() -> Timing {
+    Timing {
+        lead_takes: Duration::from_millis(500),
+        lead_settles: Duration::from_millis(200),
+        ..quick()
+    }
+}
+
+/// `alpha`, whose agent `one` leads, and `beta`, which can and may start a Claude. There is
+/// a PIN.
+pub async fn may_follow(timing: Timing) -> (Machine, Machine, Claude) {
     let (mut a, mut b) = pair().await;
-    let claude = Claude::install(&mut b, quick()).await;
+    let claude = Claude::install(&mut b, timing.clone()).await;
     a.stop().await;
-    a.timing = quick();
+    a.timing = timing;
     a.resume().await;
     a.enable("sa", "one").await;
     let set = Request::SetPin {
@@ -249,6 +270,12 @@ pub async fn leaderless() -> (Machine, Machine, Claude) {
         role_facts(s, "beta").is_some_and(|facts| facts.start_allowed && !facts.folders.is_empty())
     })
     .await;
+    (a, b, claude)
+}
+
+/// As `may_follow`, but `one` is gone, and nobody follows it for a long time.
+pub async fn leaderless() -> (Machine, Machine, Claude) {
+    let (a, b, claude) = may_follow(quick()).await;
     a.ask(offline("sa")).await.unwrap();
     for machine in [&a, &b] {
         machine.until("nobody leads", is_away).await;
@@ -256,10 +283,10 @@ pub async fn leaderless() -> (Machine, Machine, Claude) {
     (a, b, claude)
 }
 
-/// As `leaderless`, but the new one leads.
+/// As `leaderless`, but murmur started a new one, which leads.
 pub async fn led() -> (Machine, Machine, Claude) {
-    let (a, b, claude) = leaderless().await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    let (a, b, claude) = may_follow(follows()).await;
+    a.ask(offline("sa")).await.unwrap();
     let key = claude.key().await;
     claude.is_running(true);
     assert!(!report(&b, NEW, &key).await.is_empty());
@@ -270,4 +297,11 @@ pub async fn led() -> (Machine, Machine, Claude) {
             .await;
     }
     (a, b, claude)
+}
+
+pub fn leads(name: &str) -> impl Fn(&Status) -> bool {
+    move |status| {
+        let lead = status.lead.as_ref().map(ToString::to_string);
+        lead.as_deref() == Some(name) && status.roles.leading == Leading::Here
+    }
 }

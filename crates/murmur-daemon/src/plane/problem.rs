@@ -41,8 +41,8 @@ impl fmt::Display for PlaneProblem {
         match self {
             Self::Gone(name) => write!(f, "Plane has no project {name} for murmur any more"),
             Self::Archived(name) => write!(f, "the project {name} is in Plane's archive"),
-            Self::Out(name) => write!(f, "murmur's account is not in the project {name}"),
-            Self::Guest(name) => write!(f, "murmur's account is only a guest in {name}"),
+            Self::Out(name) => write!(f, "the account of the key is not in the project {name}"),
+            Self::Guest(name) => write!(f, "the account of the key is only a guest in {name}"),
             Self::NoProjects => f.write_str("this key opens no project where murmur could work"),
             Self::Wide(names) => write!(f, "the key also opens {}", some(names)),
             Self::Open(names) => write!(f, "everybody in the workspace sees {}", some(names)),
@@ -80,7 +80,7 @@ impl Diagnostic for PlaneProblem {
                 "agents reach only the projects that you gave them, but everybody who gets the key reaches them all"
             }
             Self::Open(_) => {
-                "these projects are public there; murmur's account can see that they exist, and can join them in Plane's own pages"
+                "these projects are public there; the account of the key can see that they exist, and can join them in Plane's own pages"
             }
             Self::Away(names) if names.is_empty() => {
                 "the room is connected, and no machine that has the key was on yet"
@@ -103,16 +103,16 @@ impl Diagnostic for PlaneProblem {
     fn fix(&self) -> String {
         match self {
             Self::Gone(_) => {
-                "take the project from its agents, or add murmur's account to it in Plane"
+                "take the project from its agents, or add the account of the key to it in Plane"
             }
             Self::Archived(_) => "restore it in Plane, or take it from its agents",
             Self::Out(_) | Self::NoProjects => {
-                "add murmur's account in Plane, in the project's settings under Members, as Member"
+                "add the account of the key in Plane, in the project's settings under Members, as Member"
             }
             Self::Guest(_) => "make it a Member in the project's settings, under Members",
             Self::Wide(_) => {
-                "take murmur's account out of the projects that agents do not need, or use an \
-                 account of its own"
+                "take the account of the key out of the projects that agents do not need, or use an \
+                 account only for murmur"
             }
             Self::Open(_) => {
                 "if agents do not need a project, make it private in its settings in Plane"

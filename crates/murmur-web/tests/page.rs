@@ -36,6 +36,11 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 }
 
 #[test]
+fn the_window_and_the_page_use_the_same_words() {
+    run("tests/words.mjs");
+}
+
+#[test]
 fn the_settings_have_tabs_and_a_search() {
     run("tests/settings.mjs");
 }
@@ -56,8 +61,18 @@ fn a_person_has_a_chat_apart_from_agents() {
 }
 
 #[test]
+fn what_agents_write_and_do_stands_in_their_chats() {
+    run("tests/steps.mjs");
+}
+
+#[test]
 fn what_people_ask_each_other_for_is_text_and_a_yes_needs_the_password() {
     run("tests/around.mjs");
+}
+
+#[test]
+fn a_machine_says_what_an_update_did_and_what_waits() {
+    run("tests/moved.mjs");
 }
 
 #[test]
@@ -182,6 +197,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
         why: text(),
     };
     vec![
+        (
+            "comment",
+            TaskAct::Comment {
+                task: task(),
+                text: text(),
+            },
+        ),
         (
             "edit",
             TaskAct::Edit {

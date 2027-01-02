@@ -181,9 +181,9 @@ pub struct PlaneCheck {
     /// Such as 1.4.1.
     pub version: String,
     pub account: PlanePerson,
-    /// It looks like the Human's own, or can manage the whole workspace. What
-    /// agents do there would look as if the Human did it.
+    /// It looks like the Human's own, by its name or its e-mail address.
     pub is_own_account: bool,
+    /// It can manage the whole workspace.
     pub is_admin: bool,
     pub projects: Vec<PlaneProject>,
     /// Everybody who could be the Human.
@@ -192,6 +192,20 @@ pub struct PlaneCheck {
     /// What is missing or too wide, with a way out for each.
     #[serde(default)]
     pub findings: Vec<Failure>,
+}
+
+impl PlaneCheck {
+    pub const KEY: &str = "The key can do all that its account can, but no agent gets it, and \
+                           agents act only in the projects of their room.";
+    pub const SECOND: &str = "For more separation, make a second account for murmur in Plane, \
+                              and make the key there.";
+    pub const MANAGES: &str = "This account manages the whole workspace, so keep its key as safe \
+                               as your password.";
+
+    /// The Human, if the key is their own. Else they say who they are.
+    pub fn you(&self) -> Option<&PlanePerson> {
+        self.is_own_account.then_some(&self.account)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

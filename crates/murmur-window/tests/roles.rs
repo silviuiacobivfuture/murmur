@@ -7,88 +7,76 @@ mod support;
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
-    ClaudeThere, LeadChange, LeadGone, LeadLack, Leading, NextLead, PageAsk, Request, RoomAsk,
+    ClaudeThere, LeadAsk, LeadChange, LeadGone, LeadLack, Leading, PageAsk, Request, RoomAsk,
     Sender, Tools,
 };
 use support::{
-    State, cards,
-    look::{SIZE, choose, hides, last, listed, shows},
+    cards,
+    look::{SIZE, hides, last, listed, shows},
     stage::Stage,
 };
 
-#[test]
-fn each_way_on_without_an_lead_is_offered_where_it_is_possible() {
-    let mut stage = listed(cards::away(true, Some(cards::not_logged_in())));
-    shows(
-        &stage,
-        &[
-            "The lead is away",
-            "docs@desk · for 7 min",
-            "The last start did not work",
-            "Claude Code is not logged in [start.not_logged_in]",
-            "Start a new one",
-        ],
-    );
-    // No list of machines: the sheet asks for what is missing.
-    hides(&stage, &["does not allow it yet", "build-box is offline"]);
-    let agent = "docs@desk".parse().unwrap();
-    stage.click("Start it again");
-    assert_eq!(last(&stage), Some(Request::RestartAgent { agent }));
-    choose(&mut stage, "Choose another agent as lead", "Code reviewer");
-    let agent = "reviewer@desk".parse().unwrap();
-    assert_eq!(last(&stage), Some(Request::SetLead { agent }));
-    stage.click("Start a new one");
-    shows(&stage, &["New lead"]);
-}
+/// What no screen offers any more.
+const CHOICES: [&str; 8] = [
+    "Choose another agent",
+    "Choose who leads",
+    "Choose the lead",
+    "Change the lead",
+    "Start a new one",
+    "Start a new lead",
+    "Wait for it",
+    "Nobody for now",
+];
 
 #[test]
-fn waiting_ends_the_question() {
-    let mut state = cards::away(false, None);
-    cards::forbid(&mut state.status);
-    let mut stage = listed(state);
-    // A yes that is missing is no reason: the sheet asks for it.
-    shows(&stage, &["Start a new one"]);
-    hides(&stage, &["Start it again", "You have to allow that once."]);
-    stage.click("Wait for it");
-    assert_eq!(last(&stage), Some(Request::WaitForLead));
-    shows(&stage, &["Nothing waits for you"]);
-    stage.room("home");
-    let last = stage.window.get_by_label("You are waiting for the lead");
-    last.scroll_to_me();
-    stage.settle();
-    shows(&stage, &["Choose another agent as lead"]);
-    hides(&stage, &["Wait for it"]);
-}
-
-fn removed(state: &mut State) {
-    if let Leading::Away { removed, .. } = &mut state.status.roles.leading {
-        *removed = true;
+fn a_room_without_a_lead_says_what_murmur_needs_and_offers_no_choice() {
+    let mut state = cards::away(true, Some(cards::not_logged_in()));
+    if let Leading::Away { missing, .. } = &mut state.status.roles.leading {
+        *missing = Some(LeadLack::NoAgent.words());
     }
-}
-
-#[test]
-fn a_removed_lead_is_not_away() {
-    let mut state = cards::away(false, None);
-    removed(&mut state);
     let mut stage = listed(state);
     shows(
         &stage,
         &[
             "This room has no lead",
-            "You removed docs@desk 7 min ago",
-            "Nobody gives out work here now.",
-            "Choose another agent",
+            "The last start did not work",
+            "Claude Code is not logged in [start.not_logged_in]",
+            "Open Machines",
         ],
     );
-    hides(&stage, &["The lead is away", "Wait for it"]);
-    stage.click("Start a new lead");
-    shows(&stage, &["New lead"]);
+    hides(&stage, &CHOICES);
+    hides(&stage, &["Start it again"]);
+    stage.room("home");
+    hides(&stage, &CHOICES);
 }
 
 #[test]
-fn if_no_machine_can_start_one_each_has_its_own_button() {
+fn a_yes_that_is_missing_is_one_press() {
     let mut state = cards::away(false, None);
-    removed(&mut state);
+    cards::forbid(&mut state.status);
+    state.status.roles.lead_asks = Some(LeadAsk::AllowStart);
+    let mut stage = listed(state);
+    stage.click("Allow starts on desk");
+    let asked = Request::AllowStart { allowed: true };
+    assert!(stage.seen().contains(&asked));
+}
+
+/// murmur looks after the lead, so nobody is asked while it does.
+#[test]
+fn while_murmur_helps_itself_nothing_waits() {
+    let mut state = cards::away(true, None);
+    state.status.roles.lead_asks = None;
+    let mut stage = listed(state);
+    shows(&stage, &["Nothing waits for you"]);
+    hides(&stage, &["This room has no lead"]);
+    stage.room("home");
+    shows(&stage, &["murmur looks for another lead."]);
+    hides(&stage, &CHOICES);
+}
+
+#[test]
+fn if_no_machine_can_start_one_the_way_out_is_there() {
+    let mut state = cards::away(false, None);
     for machine in &mut state.status.machines {
         machine.agents.clear();
         let facts = machine.facts.get_or_insert_default();
@@ -101,52 +89,36 @@ fn if_no_machine_can_start_one_each_has_its_own_button() {
     shows(
         &stage,
         &[
-            "No machine can start a new one now",
             "Claude Code on desk does not know murmur",
             "Copy murmur plugin install",
         ],
     );
-    // Nobody is there to choose, so there is no such button.
-    hides(&stage, &["Start a new lead", "Choose another agent"]);
+    hides(&stage, &CHOICES);
 }
 
-/// The sheet that removes the lead of the room asks who leads next.
-fn removing() -> Stage {
+/// The menu says why instead of a dialog that asks who leads next.
+#[test]
+fn the_lead_is_not_removed_and_not_moved() {
     let mut state = support::data::busy();
     state.status.lead = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
     stage.about("api-refactor@desk");
-    stage.act("More for api-refactor@desk", "Remove from the room");
-    shows(&stage, &["Who leads next?", "It is the lead."]);
-    stage
-}
-
-fn dismissed(stage: &Stage) -> Vec<Option<NextLead>> {
-    let next = |request| match request {
-        Request::DismissAgent { next, .. } => Some(next),
-        _ => None,
-    };
-    stage.seen().into_iter().filter_map(next).collect()
-}
-
-#[test]
-fn removing_the_lead_asks_who_leads_next() {
-    let mut stage = removing();
-    stage.click("Remove agent");
-    assert_eq!(dismissed(&stage), [], "first somebody is chosen");
-    stage.reach("Nobody for now");
-    stage.click("Remove agent");
-    assert_eq!(dismissed(&stage), [Some(NextLead::Nobody)]);
-
-    let mut stage = removing();
-    stage.reach("Start a new lead");
-    stage.click("Go on");
-    shows(&stage, &["New lead"]);
-    assert_eq!(dismissed(&stage), [], "it stays until there is a new one");
+    stage.click("More for api-refactor@desk");
+    shows(&stage, &["a room always has one"]);
+    for name in ["Remove from the room", "Move to another room"] {
+        let all = stage.window.query_all_by_label_contains(name);
+        for one in all {
+            one.click();
+        }
+    }
+    stage.settle();
+    hides(&stage, &["Who leads next?", "Remove agent"]);
+    let is_asked = |request: &Request| matches!(request, Request::DismissAgent { .. });
+    assert!(!stage.seen().iter().any(is_asked));
 }
 
 #[test]
-fn only_the_owner_of_a_room_chooses_another_lead() {
+fn a_guest_reads_whose_room_it_is_and_can_do_nothing() {
     let mut state = support::people::shared();
     let office = &mut state.elsewhere[0].1.status;
     office.roles = cards::away(true, None).status.roles;
@@ -159,10 +131,10 @@ fn only_the_owner_of_a_room_chooses_another_lead() {
     option.click();
     stage.wait_for("not yours");
     stage.ctrl(Key::Num1);
-    shows(&stage, &["The lead is away", "who alone decides about it"]);
+    shows(&stage, &["This room has no lead"]);
     hides(
         &stage,
-        &["Wait for it", "Start it again", "Start a new one"],
+        &["Open Machines", "Start it again", "Start a new one"],
     );
 }
 
@@ -228,7 +200,7 @@ fn what_is_missing_and_why_another_one_leads_is_said() {
         *missing = Some(LeadLack::NoPin.words());
     }
     let stage = listed(state);
-    shows(&stage, &["murmur found nobody to lead", "murmur pin set"]);
+    shows(&stage, &["This room has no lead", "murmur pin set"]);
 
     let mut state = cards::quiet();
     let lead = "docs@desk".parse().unwrap();
@@ -236,11 +208,17 @@ fn what_is_missing_and_why_another_one_leads_is_said() {
     let change = LeadChange::new(5, &lead, before, LeadGone::MachineAway, false);
     state.status.lead = Some(lead);
     state.status.roles.lead_change = Some(change);
+    let place = "murmur chose desk, as it is the most reliable.";
+    state.status.roles.lead_place = Some(place.into());
     let mut stage = listed(state);
     stage.room("home");
     shows(
         &stage,
-        &["laptop cannot be reached", "Notes for the next lead"],
+        &[
+            "laptop cannot be reached",
+            "the most reliable",
+            "Notes for the next lead",
+        ],
     );
     stage.reach("Show the notes");
     let ask = RoomAsk::LeadNotes {

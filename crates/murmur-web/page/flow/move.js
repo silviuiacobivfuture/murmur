@@ -30,6 +30,11 @@ function openMoves(task, moves = movesOf(task), at = null) {
   ] });
 }
 
+function tellNo(text) {
+  addNo(text);
+  draw();
+}
+
 // M opens the menu, and the arrows with Alt move it at once.
 function stepStage(event, task, moves) {
   if (event.isComposing || event.ctrlKey || event.metaKey) return;
@@ -39,8 +44,8 @@ function stepStage(event, task, moves) {
     const now_ = order.indexOf(task.state);
     const isOn = event.key === 'ArrowRight';
     const [, what, why] = moves.filter(([stage]) => (order.indexOf(stage) > now_) === isOn).at(isOn ? 0 : -1) || [];
-    if (!what) say(isOn ? 'It cannot go further now' : 'It cannot go back now');
-    else if (why) say(why);
+    if (!what) tellNo(isOn ? 'It cannot go further now' : 'It cannot go back now');
+    else if (why) tellNo(why);
     else runMove(task, what);
   } else return;
   event.preventDefault();
@@ -140,7 +145,7 @@ function dropTask(event) {
   if (isTouch && !hasMoved) return openMoves(task, moves, { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY });
   const move = moves.find(([stage]) => stage === over);
   if (!over || over === task.state) return undefined;
-  if (!move) return say(`${task.key} cannot go there now`);
+  if (!move) return tellNo(`${task.key} cannot go there now`);
   if (move[2]) return addProblem(`${task.key} cannot begin yet`, { message: move[2], why: 'the checks of this project hold it back', fix: 'open the task, and do what it says' });
   return runMove(task, move[1]);
 }

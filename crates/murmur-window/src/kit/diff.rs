@@ -1,6 +1,6 @@
 //! What differs between two texts, line by line, as in the page's `context/diff.js`.
 
-use eframe::egui::{Label, Layout, RichText, Ui};
+use eframe::egui::{FontId, Label, Layout, RichText, Ui};
 
 use super::details;
 use crate::{
@@ -106,11 +106,15 @@ pub fn diff(ui: &mut Ui, before: &str, after: &str) {
     let gone = (gone > 0).then(|| text::plural(gone, "line goes", "lines go"));
     let changes: Vec<_> = new.into_iter().chain(gone).collect();
     details(ui, changes.join(", "));
+    changed(ui, &folded(&lines), &theme::regular(theme::BODY));
+}
+
+/// The lines with their signs. What goes is also struck through.
+pub fn changed(ui: &mut Ui, lines: &[Line], font: &FontId) {
     let p = Palette::of(ui);
-    let font = theme::regular(theme::BODY);
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        for line in folded(&lines) {
+        for line in lines {
             let (sign, words, color) = match line {
                 Line::Same(words) => ("", words, p.text),
                 Line::Gone(words) => ("−", words, p.bad),

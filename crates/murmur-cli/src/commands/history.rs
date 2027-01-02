@@ -6,6 +6,7 @@ use murmur_proto::{Delivery, Event, FindAsk, Item, MIN_FIND, Reply, Request};
 use super::{
     NO_ROOM, Outcome,
     messages::{Names, block, is_visible},
+    who_did_what,
 };
 use crate::{CliError, Env, args, daemon::Daemon, error::exit, text::clean};
 
@@ -15,6 +16,9 @@ pub async fn run(env: &mut Env, args: args::History) -> Outcome {
     let limit = args.limit.limit;
     if let Some(words) = &args.find {
         return find(env, &mut daemon, words, before, &args).await;
+    }
+    if let Some(agent) = &args.tasks {
+        return who_did_what::show(env, &mut daemon, agent.as_deref(), before, limit).await;
     }
     let items = daemon.history(before, limit).await?;
     if env.json {

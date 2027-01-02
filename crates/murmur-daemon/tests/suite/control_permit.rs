@@ -80,7 +80,11 @@ async fn one_yes_opens_all_three_and_one_no_closes_them() {
     // It really counts, for each of them.
     let rule = Request::Route(RouteAsk::Set { always_ask: true });
     control(&mut human, on_beta(rule)).await;
-    human.request(&start_on("beta", None)).await.unwrap();
+    let new = Request::Start(StartAsk::New {
+        machine: beta(),
+        agent: NewAgent::default(),
+    });
+    human.request(&new).await.unwrap();
 
     // Another PIN pauses all of them, and the password goes on with all.
     a.set_pin(Some(PIN), Some("7071")).await;

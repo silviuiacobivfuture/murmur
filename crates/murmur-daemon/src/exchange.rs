@@ -27,7 +27,7 @@ use crate::{
     log, machine, own, page, plane,
     relay::{Known, announce, send_entries},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
-    sounds, tasks, versions, vitals,
+    sounds, start, tasks, versions, vitals,
 };
 
 const MAX_HINTS: usize = 256;
@@ -259,6 +259,7 @@ pub(crate) async fn receive_changes(
                 machine::heard(hub, peer.id);
                 sounds::heard(hub, peer.id)?;
                 log::heard(hub, peer.id)?;
+                start::windows::heard(hub, peer.id)?;
                 drive::heard(hub, peer.id)?;
                 page::heard(hub, peer.id)?;
                 hub.changed();

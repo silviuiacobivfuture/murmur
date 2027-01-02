@@ -101,6 +101,20 @@ pub(super) fn set_ended(engine: &Engine, session: &str, ended: bool) -> Result<(
     Ok(())
 }
 
+/// The same agent in a new conversation of the same Claude.
+pub(crate) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), DaemonError> {
+    for place in Place::BOTH {
+        let stored = engine.setting(place.key())?;
+        let stored = stored.and_then(|json| serde_json::from_slice::<Vec<Started>>(&json).ok());
+        let mut known = stored.unwrap_or_default();
+        if let Some(one) = known.iter_mut().find(|one| one.claude_session == from) {
+            to.clone_into(&mut one.claude_session);
+            save(engine, place, &known)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn forget(engine: &Engine, session: &str) -> Result<(), DaemonError> {
     if let Some(place) = place_of(engine, session) {
         let mut known = all(engine, place);

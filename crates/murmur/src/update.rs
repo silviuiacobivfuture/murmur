@@ -1,6 +1,7 @@
 //! `murmur update`: checks for, installs and rolls back releases.
 
 mod after;
+mod back;
 
 use std::{
     io::{IsTerminal, Write},
@@ -72,7 +73,7 @@ pub fn command() -> Command {
         .arg(
             flag("yes")
                 .short('y')
-                .requires("on")
+                .requires("rollback")
                 .help("Go back without asking"),
         )
         .arg(flag(spread::ASKED).hide(true))
@@ -196,6 +197,9 @@ async fn install(matches: ArgMatches) -> Result<(u8, Option<Failure>), Failure> 
         return Ok((exit::OK, None));
     }
 
+    if matches.get_flag("rollback") {
+        back::warn(&mut Env::real(), &program, matches.get_flag("yes")).await?;
+    }
     // Stopping halfway is safe, but would leave the rest for the next update.
     let ignoring = tokio::spawn(async {
         while tokio::signal::ctrl_c().await.is_ok() {
@@ -275,7 +279,7 @@ fn murmur(program: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
     output.status.success().then_some(output.stdout)
 }
 
-async fn running_version() -> Option<String> {
+pub(crate) async fn running_version() -> Option<String> {
     let ask = async {
         let mut client = Client::connect(&murmur_client::default_path()).await.ok()?;
         match client.request(&Request::Status).await.ok()? {

@@ -74,7 +74,7 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 run(`(() => { ${listed('src/chat.rs')} })()`);
-run(`(() => { ${listed('src/share.rs')}\n globalThis.part = { aroundPart, netCard, wishCard, askForAgent, lookAround }; })()`);
+run(`(() => { ${listed('src/share.rs')}\n globalThis.part = { loadWishes, wishes, wishLine, aroundPart, netCard, wishCard, askForAgent, lookAround }; })()`);
 
 const settled = () => quiet(12);
 const now = async (online = true) => {
@@ -107,6 +107,18 @@ write('wish-why', 'to check my plan');
 press(sheet(), 'Ask');
 await settled();
 assert.deepEqual(asked.at(-1), { ask: 'ask_agent', of: 'bo', why: 'to check my plan', millis: null });
+
+// The daemon names a lent agent in two parts.
+wishes = [{ id: id(6), person: 'bo', is_yours: false, why: 'tests', at: Date.now(), state: 'lent', since: Date.now(), agent: { agent: 'api', machine: 'desk' }, level: 'view', answer: '' }];
+run("state.status = { ...state.status }; part.loadWishes('')");
+await settled();
+context.lent_wish = run("part.wishes.rooms.get('').list[0]");
+has(draw('part.wishLine(lent_wish)'), 'bo asked you for an agent', 'api@desk');
+// Its end asks first, with the words of the other screen.
+buttons(draw('part.wishLine(lent_wish)')).find((one) => /^End$/m.test(one.text)).onclick({ currentTarget: new Node() });
+has(sheet(), 'End the access of bo to api@desk?', 'It counts at once:', 'bo cannot write to api@desk any more', 'To have it again, ask for it again', 'End access now');
+assert.ok(!asked.some((one) => one.ask === 'end'));
+run('state.overlay = null');
 
 // Nothing is shown to others before the Human read what they see.
 draw('part.aroundPart()');

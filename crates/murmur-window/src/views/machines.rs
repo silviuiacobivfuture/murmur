@@ -1,25 +1,30 @@
 //! The machines of the room at a glance: whether each is there, how busy it is and what
 //! needs a look. Each opens its page, where all that can be done with it is.
 
+mod leaving;
+
 use eframe::egui::{Align, CornerRadius, Id, Layout, Sense, Ui, vec2};
 use murmur_core::{Label as Name, MachineId};
 use murmur_proto::{Area, MachineInfo, Request, Status, Update, Warning, WarningKind};
 
+use self::leaving::{joins_again, remove_machine};
 use super::{fleet, home, offer, overview::ALONE, told, updates};
 use crate::{
     action::Action,
     app::App,
+    control::NEEDS_LOGIN,
     icons,
-    kit::{self, Button, Entry, Row},
+    kit::{self, Entry, Row},
     machines::values::{Metric, Now},
     outbox::Change,
-    overlays::{Overlay, confirm::Confirm, permit, pin::PinPrompt, rename::Rename},
+    overlays::{Overlay, confirm::Confirm, login, permit, pin::PinPrompt, rename::Rename},
     people, text,
     theme::{self, Palette, Tone},
 };
 
 /// Below this the buttons would leave no room for the name.
 pub const NARROW: f32 = 560.0;
+const LOG_IN: &str = "Log in with your murmur password to see how busy your machines are.";
 /// The widest that a value of a machine gets.
 const VALUE: f32 = 200.0;
 
@@ -31,18 +36,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Machines", &about, |_, _| {});
     kit::column(ui, "machines", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
+        // Said once, and not in each row.
         if app.model.is_locked() {
-            kit::controls(ui, |ui| {
-                kit::right(ui, |ui| {
-                    let unlock = Button::new("Unlock").icon(icons::LOCK_OPEN);
-                    if ui.add(unlock.blocked(app.model.blocked())).clicked() {
-                        app.overlay = Some(Overlay::Pin(PinPrompt::unlock()));
-                    }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::note(ui, "Unlock to see how busy your machines are.");
-                    });
-                });
-            });
+            if offer::first(
+                app,
+                ui,
+                "Unlock",
+                "Unlock to see how busy your machines are.",
+            ) {
+                app.overlay = Some(Overlay::Pin(PinPrompt::unlock()));
+            }
+        } else if status.machines.iter().any(|one| needs_login(app, one))
+            && offer::first(app, ui, "Log in", LOG_IN)
+        {
+            login::hold(&mut app.overlay, None, NEEDS_LOGIN[0]);
         }
         told::show(app, ui);
         offer::show(app, ui);
@@ -72,6 +79,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             },
         );
     });
+}
+
+/// Whether its values wait for the murmur password on this machine.
+fn needs_login(app: &App, machine: &MachineInfo) -> bool {
+    let known = app.gauges(machine.id).filter(|known| known.live.is_none());
+    let failure = known.and_then(|known| known.failure.as_ref());
+    app.silent(machine).is_none() && failure.is_some_and(|why| why.code == NEEDS_LOGIN[0])
 }
 
 /// What needs a look comes first, then the one that serves the page, and the others by name. While
@@ -128,8 +142,11 @@ fn trouble(app: &App, machine: &MachineInfo) -> Option<String> {
             more => format!("{words} and {more} more"),
         });
     }
-    let update = machine.facts.as_ref()?.update.as_ref()?;
-    matches!(update, Update::Failed(_)).then(|| "The update failed".into())
+    let facts = machine.facts.as_ref()?;
+    match facts.update {
+        Some(Update::Failed(_)) => Some("The update failed".into()),
+        _ => Some(text::one_line(&facts.moved.as_ref()?.in_short()?, 120)),
+    }
 }
 
 fn warning(warning: &Warning) -> String {
@@ -164,7 +181,8 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
             )
         })
         .unwrap_or_default();
-    let failure = known.filter(|known| known.live.is_none());
+    let waits = needs_login(app, machine);
+    let failure = known.filter(|known| known.live.is_none() && !waits);
     let failure = failure.and_then(|known| known.failure.as_ref());
     let failure = failure.map(|failure| match failure.code.as_str() {
         "machine.outdated" => "Needs a newer murmur".to_owned(),
@@ -179,7 +197,7 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
     let words = words.into_iter().chain([trouble.clone(), failure.clone()]);
     let words: Vec<_> = words.flatten().chain(said).collect();
     // The room for its values is there before they are, so that no row moves.
-    let has_bars = failure.is_none() && app.silent(machine).is_none();
+    let has_bars = !waits && failure.is_none() && app.silent(machine).is_none();
     let height = match (has_bars, &failure) {
         (true, _) => 88.0,
         (_, Some(_)) => 76.0,
@@ -327,7 +345,7 @@ pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         entries.push(Entry {
             glyph: icons::TRASH,
             name: "Remove from the room",
-            about: "It can join again with your murmur password.",
+            about: joins_again(machine),
             blocked: machine.is_this.then_some(own).or(blocked),
         });
     }
@@ -362,20 +380,6 @@ pub fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
         Request::DismissAgent {
             agent: address,
             next: None,
-        },
-    )
-}
-
-fn remove_machine(machine: &MachineInfo) -> Confirm {
-    Confirm::act(
-        format!("Remove {} from the room?", machine.name),
-        "This cannot be undone. The machine can join again with your murmur password. It keeps what it \
-         already received, but gets nothing new."
-            .into(),
-        "Remove machine",
-        Action::RemoveMachine(machine.name.clone()),
-        Request::RemoveMachine {
-            machine: machine.name.clone(),
         },
     )
 }

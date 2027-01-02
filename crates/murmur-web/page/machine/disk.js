@@ -28,11 +28,20 @@ async function askDisk(id, topic) {
   }
   known.diskBusy = false;
   draw();
+  if (known.diskNext) {
+    const next = known.diskNext;
+    known.diskNext = null;
+    showDisk(id, ...next);
+  }
 }
 
 function showDisk(id, place = null, under = []) {
   const known = gaugesOf(id);
-  if (known.diskBusy) return;
+  // It comes as soon as the answer on its way is there.
+  if (known.diskBusy) {
+    known.diskNext = [place, under];
+    return;
+  }
   const before = known.under;
   known.under = under;
   askDisk(id, { show: { place, under, levels: 2 } }).then(() => {
@@ -181,6 +190,15 @@ const groupsOf = (groups) => groups.length > 0 && h('div', { key: 'groups', clas
     h('div', { class: 'lines grow' }, h('span', { class: 'medium' }, KINDS[kind] || 'Other'), h('span', { class: 'small soft breaks' }, [plural(count, 'place', 'places'), largest.length && `largest ${oneLine(largest[0][0], 100)}`].filter(Boolean).join(', '))),
     h('span', { class: 'medium' }, size(bytes)))), note('murmur deletes nothing here. An agent on this machine can help you, if you ask it.'));
 
+// A scan of only one folder, which is quicker than that of a disk.
+function oneFolder(id, known) {
+  const folder = (known.typedFolder || '').trim();
+  const wrong = !folder ? 'Type a folder first' : /^([\\/]|[a-z]:[\\/])/i.test(folder) ? null : 'Begin with / or a drive, so that the folder is clear';
+  return h('div', { key: 'one folder', class: 'lines' },
+    checkedField('scan-typed', 'Scan only one folder', known.typedFolder || '', (value) => { known.typedFolder = value; }, { hint: '/home/ann/projects', autocapitalize: 'off' }),
+    line(button('Scan this folder', () => startScan(id, folder), { id: 'scan-folder', icon: 'MAGNIFYING_GLASS', blocked: blocked() || (known.diskBusy ? 'Wait a moment' : wrong) })));
+}
+
 function diskPart(machine) {
   const id = hex(machine.id);
   const known = gaugesOf(id);
@@ -203,5 +221,6 @@ function diskPart(machine) {
     found ? foundParts(id, known, found) : !running && !diskFailure && h('div', { key: 'none', class: 'block' }, note('A scan shows what fills the disk. It reads names and sizes only, and can take some minutes.'),
       line(button('Scan the disk with your files', scan(null), { id: 'scan', icon: 'MAGNIFYING_GLASS', look: 'primary', blocked: blocked() || (known.diskBusy ? 'Wait a moment' : null) }))),
     found && !running && line(button('Scan again', scan(found.place), { id: 'scan-again', icon: 'ARROWS_CLOCKWISE', blocked: blocked() })),
+    !running && oneFolder(id, known),
   ];
 }

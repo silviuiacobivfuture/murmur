@@ -53,6 +53,7 @@ impl House {
                     is_own,
                     is_shown,
                     has_page: Arc::ptr_eq(hub, &page.hub),
+                    has_plane: engine.allowed_plane().is_some(),
                     machines: engine.machines().len(),
                     online: links + 1,
                     waiting: inbox::waiting(self, hub, active),

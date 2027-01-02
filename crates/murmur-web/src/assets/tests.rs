@@ -84,7 +84,8 @@ fn every_page_file_is_served() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
     // These have lists of their own, or none yet.
     let apart = [
-        "agents", "app", "chat", "context", "herdr", "more", "room", "sheets", "sounds", "viewer",
+        "agents", "app", "chat", "context", "drive", "herdr", "more", "room", "sheets", "sounds",
+        "viewer",
     ]
     .map(|name| folder.join(name));
     let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
@@ -105,6 +106,10 @@ fn every_page_file_is_served() {
         settings::SCRIPT,
         log::SCRIPT,
         ways::SCRIPT,
+        crate::nets::SCRIPT,
+        crate::persons::SCRIPT,
+        crate::work_limits::SCRIPT,
+        crate::parts::SCRIPT,
         crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {
@@ -118,6 +123,8 @@ fn every_page_file_is_served() {
                     flow::STYLE,
                     share::STYLE,
                     log::STYLE,
+                    crate::persons::STYLE,
+                    crate::parts::STYLE,
                 ];
                 STYLE.contains(&text) || own.contains(&text.as_str())
             }

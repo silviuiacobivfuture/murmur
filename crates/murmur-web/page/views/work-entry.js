@@ -29,6 +29,10 @@ const DEEDS = {
   Task: ['agent', 'Subagent', 'description', ''],
   Agent: ['agent', 'Subagent', 'description', ''],
 };
+const GLYPHS = {
+  read: 'FILE', change: 'PENCIL_SIMPLE', run: 'TERMINAL_WINDOW', search: 'MAGNIFYING_GLASS', open: 'GLOBE', web: 'GLOBE',
+  message: 'PAPER_PLANE_RIGHT', ask: 'HAND_PALM', plan: 'CHECK_SQUARE', agent: 'TREE_STRUCTURE',
+};
 const COUNTED = {
   read: (count) => `read ${plural(count, 'file', 'files')}`,
   change: (count) => `changed ${plural(count, 'file', 'files')}`,
@@ -96,9 +100,10 @@ function blocksOf(track) {
       if (entry.kind === 'tool') step.tool = entry;
       else if (entry.kind === 'thinking') step.thought = entry;
       else step.results.push(entry);
-      if (step.tool && (entry.subagent || deedOf(entry)[0] === 'agent')) {
+      const what = step.tool && (entry.subagent ? 'agent' : { agent: 'agent', message: 'sent' }[deedOf(entry)[0]]);
+      if (what) {
         group = null;
-        blocks.push({ kind: 'agent', key: step.key, step });
+        blocks.push({ kind: what, key: step.key, step });
       } else add(step);
     } else {
       group = null;
@@ -154,20 +159,31 @@ function titleOfStep({ tool, thought }) {
   let about = field && !tool.sensitive ? oneLine(fieldOf(tool, field), 160) : '';
   // The end of a path says the most. All of it is in the input.
   if (field.endsWith('_path')) about = about.split('/').slice(-2).join('/');
-  return `${deed} ${about || otherwise}`.trim();
+  const change = !tool.sensitive && changeOf(tool);
+  return `${deed} ${about || otherwise}`.trim() + (change ? changeWords(change) : '');
+}
+
+// What kind of step it is, seen without reading.
+const glyphOfStep = ({ tool, thought }) => (thought ? 'CHAT_TEXT' : (tool && GLYPHS[deedOf(tool)[0]]) || 'WRENCH');
+
+// What the Human has to do before this step goes on.
+function waitsFor({ track }, step, runs) {
+  if (!runs || !isUnanswered(step) || track.id || !openDialogs().some((item) => dialogFrom(item) === workedBy(track.of))) return null;
+  return deedOf(step.tool)[0] === 'ask' ? 'Waits for your answer' : 'Waits for your yes';
 }
 
 // A line that opens what is below it. `at` is a path of keys, since a transcript
 // could name itself as its own subagent.
 function fold({ track: { of } }, at, look, body) {
   const open = of.opened.has(at);
-  const { glyph, tone, title, about, failed, waiting, time, kind = '' } = look;
+  const { glyph, tone, title, about, failed, waiting, asks, done, time, kind = '' } = look;
   return h('div', { key: at, class: `fold ${kind} ${open ? 'open' : ''}`, 'data-message': '' },
     h('button', { type: 'button', class: 'fold-line', 'aria-expanded': String(open), onclick: () => toggleWork(at, of) },
-      h('span', { class: 'caret' }), icon(glyph, 16, failed && !waiting ? 'bad' : tone),
+      h('span', { class: 'caret' }), icon(glyph, 16, asks ? 'warn' : failed && !waiting ? 'bad' : tone),
       h('span', { class: 'cut grow' }, title, about && h('span', { class: 'faint' }, ` ${about}`)),
       failed > 0 && h('span', { class: 'small medium bad' }, failed === true ? 'Failed' : `${failed} failed`),
-      waiting && h('span', { class: 'small medium accent' }, 'Running'),
+      asks ? h('span', { class: 'small medium warn' }, asks) : waiting ? h('span', { class: 'small medium accent' }, 'Running')
+        : done && !failed && h('span', { class: 'done' }, icon('CHECK', 14), h('span', { class: 'hidden' }, 'Done')),
       time && h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     open && h('div', { key: 'body', class: 'fold-body' }, body()));
 }
@@ -176,22 +192,32 @@ function stepsView(place, { key, steps }, runs) {
   if (steps.length === 1) return stepView(place, steps[0], runs);
   const failed = steps.filter(hasFailed).length;
   return fold(place, `${place.at}/${key}`, {
-    glyph: 'WRENCH', tone: 'tool', title: summaryOfSteps(steps), failed,
-    waiting: runs && isUnanswered(steps.at(-1)), time: steps.at(-1).at,
+    glyph: new Set(steps.map(glyphOfStep)).size === 1 ? glyphOfStep(steps[0]) : 'WRENCH', tone: 'tool', title: summaryOfSteps(steps), failed,
+    waiting: runs && isUnanswered(steps.at(-1)), asks: waitsFor(place, steps.at(-1), runs), done: !isUnanswered(steps.at(-1)), time: steps.at(-1).at,
   }, () => steps.map((step) => stepView(place, step, runs && step === steps.at(-1))));
 }
 
 function stepView(place, step, runs) {
   const { tool, thought, results } = step;
+  const asks = waitsFor(place, step, runs);
+  const isShown = tool && (!tool.sensitive || place.track.of.opened.has(`secret ${entryKey(tool)}`));
   return fold(place, `${place.at}/${step.key}`, {
-    glyph: thought ? 'CHAT_TEXT' : 'WRENCH', tone: 'tool', title: titleOfStep(step),
+    glyph: glyphOfStep(step), tone: 'tool', title: titleOfStep(step), asks, done: tool && results.length > 0,
     failed: hasFailed(step), waiting: runs && isUnanswered(step), time: step.at, kind: thought ? 'thought' : '',
   }, () => (thought ? entryText(place, thought) : [
+    isShown && changeOf(tool) && [partName('What changed'), changeView(changeOf(tool))],
     tool && [partName(`Input for ${toolName(tool.name)}`), entryText(place, tool)],
     partName(hasFailed(step) ? 'Result: failed' : 'Result', hasFailed(step) ? 'bad' : 'soft'),
     results.map((entry) => entryText(place, entry)),
-    !results.length && note(runs ? 'It is still running.' : 'No result was kept.'),
+    !results.length && note(asks ? 'It goes on once you have answered.' : runs ? 'It is still running.' : 'No result was kept.'),
   ]));
+}
+
+// A message to another agent, with all of its words below the line.
+function sentView(place, { step }, runs) {
+  const words = !step.tool.sensitive && sentWords(step.tool);
+  return h('div', { key: `${place.at}/${step.key}`, class: 'sent lines' }, stepView(place, step, runs),
+    words && h('div', { key: 'words', class: `between-box ${lookOf(workedBy(place.track.of) || 'agent@').paint}` }, plainEntry(words)));
 }
 
 const partName = (text, tone = 'soft') => h('h3', { key: text, class: `small medium ${tone}` }, text);
@@ -231,7 +257,7 @@ function entryText(place, entry) {
 // Who an entry is from: the kind, the name, more about it, and the look.
 function speakerOf(place, entry) {
   if (entry.actor === 'human') return ['human', 'You', null, lookOf(null)];
-  if (entry.actor === 'agent') return ['agent', place.name, null, lookOf(workedBy() || 'agent@')];
+  if (entry.actor === 'agent') return ['agent', place.name, null, lookOf(workedBy(place.track.of) || 'agent@')];
   const from = oneLine(entry.name, 130);
   // As murmur names another Human to Claude.
   const [person, isPerson] = from.split(', who is not your Human');
@@ -242,11 +268,13 @@ function speakerOf(place, entry) {
 }
 
 function textView(place, { key, entry }, isTask) {
-  const [actor, name, about, look] = isTask ? ['agent', 'Its task', null, lookOf(workedBy() || 'agent@')] : speakerOf(place, entry);
-  return h('article', { key: `${place.at}/${key}`, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
-    h('span', { class: `bar ${actor}` }),
+  const [actor, name, about, look] = isTask ? ['agent', 'Its task', null, lookOf(workedBy(place.track.of) || 'agent@')] : speakerOf(place, entry);
+  const isOther = ['peer', 'guest'].includes(actor);
+  return h('article', { key: `${place.at}/${key}`, class: `message ${actor === 'human' ? 'mine' : ''} ${isOther ? `between-box ${look.paint}` : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
+    !isOther && h('span', { class: `bar ${actor}` }),
+    isOther && badge('ARROWS_LEFT_RIGHT', 'From another agent', 'plain'),
     h('div', { class: `line said-by ${look.paint}` }, whoIcon(look),
-      grow(h('h2', { class: 'cut strong who-name' }, name), about && faint(about)),
+      grow(h('h2', { class: 'cut strong who-name' }, name), about && faint(about), place.track.of.inChat && actor === 'human' && faint('in the terminal')),
       entry.at && h('span', { class: 'faint', 'data-tip': exact(entry.at) }, when(entry.at))),
     entryText(place, entry));
 }
@@ -276,7 +304,7 @@ function subagentView(place, { step }, runs) {
   return fold(place, at, {
     glyph: 'TREE_STRUCTURE', tone: 'agent', kind: 'subagent', failed: hasFailed(step),
     title: h('span', { class: 'medium' }, name), about: tool.sensitive ? '' : oneLine(fieldOf(tool, 'description'), 160),
-    waiting: runs && isUnanswered(step), time: step.at,
+    waiting: runs && isUnanswered(step), done: !isUnanswered(step), time: step.at,
   }, () => {
     const track = id && trackOf(id, place.track.of);
     const isMissing = !track || track.missing;
@@ -302,11 +330,12 @@ function blockPart(place, block, isLast, runs) {
   // A single step has no group around it.
   const at = `${place.at}/${block.kind === 'steps' && steps.length === 1 ? steps[0].key : key}`;
   const make = () => blockView(place, block, isLast, runs);
-  if (track.of !== work || work.opened.has(at)) return make();
+  const { opened, inChat } = track.of;
+  if ((track.of !== work && !inChat) || opened.has(at)) return make();
   const time = entry ? entry.at : steps.at(-1).at;
-  const sign = ['block', at, place.name, namesNow(), blocked(), Boolean(chat.made), runs && isLast, runs && Boolean(step), time && when(time), steps.length, steps.filter(hasFailed).length,
+  const sign = ['block', at, place.name, namesNow(), blocked(), Boolean(chat.made), runs && isLast, runs && Boolean(step), runs && steps.length > 0 && waitsFor(place, steps.at(-1), true), time && when(time), steps.length, steps.filter(hasFailed).length,
     steps.length > 0 && isUnanswered(steps.at(-1)), !track.older && track.blocks[0] === block,
-    entry && [entry.text.length, entry.busy, entry.broken, entry.parts, work.opened.has(`secret ${entryKey(entry)}`)]].join('|');
+    entry && [entry.text.length, entry.busy, entry.broken, entry.parts, opened.has(`secret ${entryKey(entry)}`)], block.kind === 'sent' && [step.tool.text.length, opened.has(step.key)]].join('|');
   return part(block.kind === 'text' ? 'article' : 'div', at, sign, make);
 }
 
@@ -315,6 +344,7 @@ function blockView(place, block, isLast, runs) {
   if (block.kind === 'steps') return stepsView(place, block, runs && isLast);
   // Several subagents work at the same time.
   if (block.kind === 'agent') return subagentView(place, block, runs);
+  if (block.kind === 'sent') return sentView(place, block, runs && isLast);
   if (block.kind === 'notice') return noticeView(place, block);
   const { track } = place;
   return textView(place, block, track.id && !track.older && track.blocks[0] === block && block.entry.actor === 'agent');

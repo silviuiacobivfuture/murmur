@@ -1,12 +1,10 @@
-//! What a room needs before it can work: the menus to choose a lead and a worker,
-//! and the button to add agents.
+//! What a room needs before it can work: the menu to choose a worker, and the button to add agents.
 
 use eframe::egui::Ui;
 use murmur_core::Address;
-use murmur_proto::{Request, Status, WorkRole};
+use murmur_proto::{Status, WorkRole};
 
 use crate::{
-    action::Action,
     app::App,
     icons,
     kit::{Button, Select},
@@ -50,15 +48,6 @@ fn choose(
     };
     let chosen = menu.show(ui, &options, None)?;
     agents.get(chosen).cloned()
-}
-
-pub fn choose_lead(app: &mut App, ui: &mut Ui, word: &str, name: &str, now: Option<&Address>) {
-    let guest = app.model.guest();
-    let blocked = app.model.blocked().or(guest.as_deref());
-    let agents = own(app, now);
-    if let Some(agent) = choose(app, ui, (word, name), &agents, blocked) {
-        app.act(Action::Lead(agent.clone()), Request::SetLead { agent });
-    }
 }
 
 pub fn choose_worker(app: &mut App, ui: &mut Ui, status: &Status) {

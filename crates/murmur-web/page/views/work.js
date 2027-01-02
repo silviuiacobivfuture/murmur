@@ -60,9 +60,9 @@ function forgetWork() {
   Object.assign(work, newWork(), { subagent: work.subagent });
 }
 
-function stopWork() {
-  if (work.poll) work.poll.abort();
-  work.poll = null;
+function stopWork(of = work) {
+  if (of.poll) of.poll.abort();
+  of.poll = null;
 }
 
 // The agent that is shown, also after it got another name.
@@ -78,6 +78,7 @@ function trackOf(id, of = work) {
 function toggleWork(at, of) {
   if (!of.opened.delete(at)) of.opened.add(at);
   of.held = true;
+  if (of.inChat) holdChat();
   draw();
 }
 
@@ -99,6 +100,7 @@ function isStuck({ failure }, who) {
 
 // Called before every drawing: forgets, starts and stops.
 function tendWork() {
+  workScript.made?.tendChat();
   if (work.turn !== here.turn || state.phase === 'outside') {
     if (work.agent) forgetWork();
     Object.assign(work, { subagent: null, machine: null, agent: null, turn: here.turn });
@@ -128,22 +130,22 @@ const pause = (millis) => new Promise((ok) => { setTimeout(ok, millis); });
 
 // Asks for news, one question after the other, until the view is left. A request
 // that nobody waits for is ended, since browsers allow only a few at once.
-async function followWork() {
+async function followWork(of = work) {
   const poll = new AbortController();
-  work.poll = poll;
-  const track = trackOf(null);
-  while (work.poll === poll) {
+  of.poll = poll;
+  const track = trackOf(null, of);
+  while (of.poll === poll) {
     const began = Date.now();
     const count = track.version;
     const isNews = track.loaded && track.newer;
     try {
       const page = await askWork(track, isNews ? { after: track.newer } : 'newest', isNews ? workWait() : 0, poll);
-      if (work.poll !== poll) return;
+      if (of.poll !== poll) return;
       absorbWork(track, page, isNews ? 'after' : 'newest');
     } catch (failure) {
-      if (work.poll !== poll) return;
+      if (of.poll !== poll) return;
       failWork(track, failure);
-      work.poll = null;
+      of.poll = null;
       draw();
       return;
     }

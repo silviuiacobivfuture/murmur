@@ -6,7 +6,7 @@ mod support;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{Closed, DialogReply, Leading, PageAsk, Request};
+use murmur_proto::{Closed, DialogReply, LeadAsk, Leading, PageAsk, Request};
 use support::{
     State, cards, crowd, data, inbox,
     look::{SIZE, enabled, hides, listed, seen_in, shows, wait_until_steady},
@@ -100,26 +100,26 @@ fn leaderless(is_own: bool) -> State {
             restartable: false,
             failure: None,
         };
+        other.status.roles.lead_asks = Some(LeadAsk::Repair);
     });
     state.status.rooms[1].is_own = is_own;
     state
 }
 
 #[test]
-fn another_room_without_an_lead_can_wait_or_be_opened() {
+fn another_room_without_a_lead_can_be_opened() {
     let stage = listed(leaderless(false));
-    shows(&stage, &["The lead is away", "who alone decides about it"]);
+    shows(
+        &stage,
+        &["This room has no lead", "Only ann can change that"],
+    );
+    hides(&stage, &["See what it needs"]);
+
+    let mut stage = listed(leaderless(true));
     hides(&stage, &["Wait for it", "Choose who leads"]);
-
-    let mut stage = listed(leaderless(true));
-    stage.click("Wait for it");
-    stage.wait_for("Nothing waits for you");
-    assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForLead]);
-
-    let mut stage = listed(leaderless(true));
-    stage.click("Choose who leads");
+    stage.click("See what it needs");
     stage.wait_for("Choose a room, 2 waiting in others");
-    shows(&stage, &["From murmur", "The lead is away"]);
+    shows(&stage, &["From murmur", "This room has no lead"]);
 }
 
 #[test]

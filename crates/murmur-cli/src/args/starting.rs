@@ -55,7 +55,10 @@ pub struct Start {
     /// How hard it thinks [default: that of the room]
     #[arg(long, value_enum, value_name = "EFFORT")]
     pub effort: Option<EffortWord>,
-    /// Run it in the background instead of in a window
+    /// Open a window for it, whatever `murmur config` says
+    #[arg(long, conflicts_with = "no_window")]
+    pub window: bool,
+    /// Run it in the background, whatever `murmur config` says
     #[arg(long)]
     pub no_window: bool,
     /// Say yes to an agent that somebody asked for
@@ -95,7 +98,10 @@ pub struct Stop {
 pub struct Resume {
     #[arg(value_name = "AGENT@MACHINE")]
     pub agent: String,
-    /// Run it in the background instead of in a window
+    /// Open a window for it, whatever `murmur config` says
+    #[arg(long, conflicts_with = "no_window")]
+    pub window: bool,
+    /// Run it in the background, whatever `murmur config` says
     #[arg(long)]
     pub no_window: bool,
 }

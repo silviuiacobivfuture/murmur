@@ -23,13 +23,13 @@ fn in_file(arguments: &str) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_lead_gets_the_texts_in_a_file_that_only_the_human_can_read() {
-    let (a, b, claude) = leaderless().await;
+    let (a, b, claude) = may_follow(follows()).await;
     let write = async |of, text: &str| human(&a, set(of, text, None)).await.unwrap();
     write(ContextOf::Global, "speak Romanian").await;
     write(ContextOf::Room, "sell shoes").await;
     until_text(&b, ContextOf::Room, "sell shoes").await;
     until_text(&b, ContextOf::Global, "speak Romanian").await;
-    human(&a, start_on("beta", None)).await.unwrap();
+    a.ask(offline("sa")).await.unwrap();
     let key = claude.key().await;
     let call = &claude.calls("--bg")[0].clone();
     assert!(!call.contains("shoes") && !call.contains("Romanian"));
@@ -111,7 +111,7 @@ async fn every_agent_that_the_human_starts_gets_the_texts_too() {
     .await;
     let again = Request::Start(StartAsk::Again {
         agent: api(),
-        window: true,
+        window: Some(true),
     });
     let id = begin(&a, again).await;
     desktop.opens(&b, false, None).await;

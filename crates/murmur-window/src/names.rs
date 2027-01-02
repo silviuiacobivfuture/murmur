@@ -198,6 +198,8 @@ pub(crate) mod tests {
                         folder: (*folder).into(),
                         activity: String::new(),
                         since: 0,
+                        joined: 0,
+                        hue: None,
                     })
                     .collect(),
                 facts: None,

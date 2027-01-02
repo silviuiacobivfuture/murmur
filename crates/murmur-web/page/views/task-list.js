@@ -103,6 +103,7 @@ function taskFilters(all) {
     return menuButton(`tasks-${name}`, `${label}: ${text}`, text, options, board[name], choose(name));
   };
   return h('div', { key: 'filters', class: 'line wraps' }, menu('group', 'Which tasks', groups),
+    button('Who did what', () => openSeekView(null, 'did'), { icon: 'CLOCK' }),
     !board.project && planeAge());
 }
 

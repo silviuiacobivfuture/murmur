@@ -138,7 +138,7 @@ assert.match(drawn('extra.made.list()').text, /Tasks are off in this room.*Open 
 show({ settings: { ...known, projects: [] } });
 assert.match(drawn('extra.made.list()').text, /No agent has a project yet/);
 show({ settings: { ...known, lacks: ['lead'] } });
-assert.match(drawn('extra.made.list()').text, /The room is not ready: it needs a lead\. The lead gives out no tasks until then\./);
+assert.match(drawn('extra.made.list()').text, /The room is not ready: it needs a lead, which murmur chooses\. The lead gives out no tasks until then\./);
 show({ settings: { tasks: true, finisher: 'human', lead_begins: false, approval: null, language: 'en', lacks: [], agents: [{ agent: api, roles: ['reviewer', 'worker'], project: 'SHOP', counts: true }, { agent: web, roles: ['worker', 'reviewer'], project: 'SHOP', counts: true }], projects: [SHOP] } });
 assert.match(drawn('extra.made.list()').text, /No open tasks/);
 show({ tasks: all });
@@ -297,16 +297,18 @@ guide();
 await settled();
 wished();
 const KEY = 'plane_api_made-up';
-press(guide(), 'Go on');
+assert.ok(!/five|own account/i.test(guide().text));
+assert.match(find(guide(), 'Go on').attributes['data-tip'], /The address is missing/);
 write(guide(), 'plane-address', 'https://plane.example.com/shop');
 press(guide(), 'Go on');
 const links = guide().all.filter(({ nodeName }) => nodeName === 'a');
-assert.deepEqual(links.map(({ attributes }) => attributes.href), ['https://plane.example.com/shop/settings/members', 'https://plane.example.com/shop/settings/projects']);
+assert.deepEqual(links.map(({ attributes }) => attributes.href), ['https://plane.example.com/settings/profile/api-tokens']);
 assert.ok(links.every(({ attributes }) => attributes.rel === 'noopener noreferrer'));
-press(guide(), 'Go on');
+// What the key can do is said once, with the other way in one line.
+assert.match(guide().text, /The key can do all that its account can, but no agent gets it.*For more separation, make a second account/);
 assert.equal(byId(guide(), 'plane-key').attributes.type, 'password');
 write(guide(), 'plane-key', KEY);
-const check = { reply: 'plane_check', version: '1.4.1', account: { id: 'u', name: 'Ann' }, is_own_account: true, is_admin: false, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', writes: true, connected: false, started: [], review: null }], people: [{ id: 'u2', name: 'Ann' }], findings: [{ code: 'plane.wide', message: 'the key also opens Books', why: 'w', fix: 'take it out' }] };
+const check = { reply: 'plane_check', version: '1.4.1', account: { id: 'u', name: 'Ann' }, is_own_account: true, is_admin: false, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', writes: true, connected: false, started: [], review: null }], people: [{ id: 'u', name: 'Ann' }, { id: 'u2', name: 'Bob' }], findings: [{ code: 'plane.guest', message: 'the account is only a guest in Books', why: 'w', fix: 'make it a member' }] };
 atPlane(() => [200, check]);
 // With a PIN that is asked for first, and nothing is sent before.
 press(guide(), 'Look what it opens');
@@ -316,10 +318,10 @@ run('state.unlocked = true; state.overlay = null');
 guide();
 await settled();
 assert.deepEqual(wished(), [['asks/plane', { ask: 'check', address: 'https://plane.example.com', workspace: 'shop', key: KEY }]]);
-assert.match(guide().text, /This is your own account.*The key also opens Books\..*What to do: take it out\..*Never goes there/);
+assert.match(guide().text, /The key is that of Ann.*The account is only a guest in Books\..*What to do: make it a member\..*Never goes there/);
 assert.ok(!JSON.stringify(guide().all.map(({ attributes, data, value }) => [attributes, data, value])).includes(KEY), 'the key is not shown again');
-assert.match(find(guide(), 'Connect').attributes['data-tip'], /Say above/);
-byId(guide(), 'plane-sure').onchange({ target: { checked: true } });
+// It is their own account, so nothing is asked: who they are is known.
+find(guide(), 'Who are you there: Ann');
 atPlane(() => {
   Object.assign(status, { plane });
   accounts = [account('a1', 'shop', { here: true, rooms: ['home'] }), account('a2', 'team', { address: 'https://tasks.example.com' })];
@@ -327,7 +329,7 @@ atPlane(() => {
 });
 press(guide(), 'Connect');
 await settled();
-assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, you: { id: 'u2', name: 'Ann' }, own_account: true, name: null, switch: false });
+assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, you: { id: 'u', name: 'Ann' }, own_account: true, name: null, switch: false });
 assert.equal(inside.setup.key, '');
 show({ pin_set: false });
 guide();
@@ -388,7 +390,26 @@ press(guide(), 'Connect');
 await settled();
 assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, own_account: true, account: 'a1' });
 press(guide(), 'Connect another account');
-assert.match(guide().text, /Connect another account.*An account only for murmur/);
+assert.match(guide().text, /Connect another account.*Where is your Plane\?/);
+// A second account, or a name that murmur does not know: nobody is guessed.
+write(guide(), 'plane-address', 'https://tasks.example.com/home');
+press(guide(), 'Go on');
+write(guide(), 'plane-key', KEY);
+atPlane(() => [200, { ...check, account: { id: 'm', name: 'murmur' }, is_own_account: false, is_admin: true, people: [{ id: 'm', name: 'murmur' }, ...check.people], findings: [] }]);
+press(guide(), 'Look what it opens');
+await settled();
+wished();
+assert.match(guide().text, /This account manages the whole workspace, so keep its key as safe as your password\./);
+find(guide(), 'Who are you there: Choose');
+atPlane(() => [204]);
+press(guide(), 'Connect');
+await settled();
+assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://tasks.example.com', workspace: 'home', key: KEY, you: null, own_account: true, name: null, switch: false });
+// The accounts are read again.
+guide();
+await settled();
+wished();
+press(guide(), 'Connect another account');
 press(guide(), 'Back');
 guide();
 await settled();
@@ -496,6 +517,7 @@ write(proposed, 'proposal-1a2b3c4d', 'We have it already.');
 press(drawn('extra.made.list()'), 'Refuse it');
 await settled();
 assert.deepEqual(sent().map(([, body]) => body.act), [{ act: 'judge', proposal: '1a2b3c4d', verdict: 'refused', note: 'We have it already.' }]);
+assert.ok(find(drawn('extra.made.list()'), 'Join it with a task that is there'), 'one that is there already can take it');
 show({ proposals: [] });
 assert.doesNotMatch(drawn('extra.made.list()').text, /Proposed by agents/);
 

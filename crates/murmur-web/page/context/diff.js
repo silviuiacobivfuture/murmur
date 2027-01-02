@@ -70,7 +70,9 @@ function diffView(before, after, name) {
   const count = (which) => lineDiff(before, after).filter(([how]) => how === which).length;
   return h('div', { key: `diff ${name}`, class: 'lines' },
     h('p', { class: 'small soft' }, [count('+') && plural(count('+'), 'new line', 'new lines'), count('-') && plural(count('-'), 'line goes', 'lines go')].filter(Boolean).join(', ')),
-    h('div', { class: 'diff', role: 'group', 'aria-label': name }, lines.map(([how, text]) => (how === '='
-      ? h('p', { class: 'small faint' }, `${text} lines stay the same`)
-      : h('p', { class: { '-': 'gone', '+': 'new' }[how] || '' }, h('span', { class: 'sign', 'aria-hidden': 'true' }, how), h('span', { class: 'hidden' }, DIFF_WORDS[how]), h('span', { class: 'grow' }, text || ' '))))));
+    diffLines(lines, name));
 }
+
+const diffLines = (lines, name) => h('div', { class: 'diff', role: 'group', 'aria-label': name }, lines.map(([how, text]) => (how === '='
+      ? h('p', { class: 'small faint' }, `${text} lines stay the same`)
+      : h('p', { class: { '-': 'gone', '+': 'new' }[how] || '' }, h('span', { class: 'sign', 'aria-hidden': 'true' }, how), h('span', { class: 'hidden' }, DIFF_WORDS[how]), h('span', { class: 'grow' }, text || ' ')))));

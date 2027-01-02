@@ -24,7 +24,7 @@ const NEAR: f32 = 240.0;
 const END: f32 = 4.0;
 
 /// What the lines were made from.
-struct Sign {
+pub struct Sign {
     version: u64,
     /// Of the history, which has what was written to a subagent.
     history: u64,
@@ -33,7 +33,7 @@ struct Sign {
 }
 
 impl Sign {
-    fn of(app: &App) -> Self {
+    pub fn of(app: &App) -> Self {
         Self {
             version: app.work.version,
             history: match app.work.subagent {
@@ -44,7 +44,7 @@ impl Sign {
         }
     }
 
-    fn is_same(&self, other: &Self) -> bool {
+    pub fn is_same(&self, other: &Self) -> bool {
         let place = |sign: &Self| sign.status.as_ref().map(Arc::as_ptr);
         (self.version, self.history) == (other.version, other.history)
             && place(self) == place(other)
@@ -94,6 +94,11 @@ impl List {
 
     pub fn scroll_by(&mut self, by: f32) {
         self.wanted += by;
+    }
+
+    /// Those of a chat, which draws the lines itself.
+    pub fn watch(&mut self, subagents: Vec<String>) {
+        self.lines.subagents = subagents;
     }
 
     pub fn subagents(&self) -> &[String] {

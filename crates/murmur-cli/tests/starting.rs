@@ -125,7 +125,34 @@ async fn a_start_that_stops_says_why() {
     let Request::Start(StartAsk::New { agent, .. }) = &world.changes()[0] else {
         panic!("{:?}", world.changes());
     };
-    assert!(!agent.window);
+    assert_eq!(agent.window, Some(false));
+}
+
+#[tokio::test]
+async fn a_window_can_be_asked_for_and_is_not_by_itself() {
+    let failure = Failure {
+        code: "start.closed".into(),
+        message: "m".into(),
+        why: "w".into(),
+        fix: "f".into(),
+    };
+    for (flag, window) in [(None, None), (Some("--window"), Some(true))] {
+        let mut world = World::new();
+        let line: Vec<_> = ["agents", "start"].into_iter().chain(flag).collect();
+        world
+            .run(
+                &line,
+                steps(vec![StartInfo {
+                    failure: Some(failure.clone()),
+                    ..begun()
+                }]),
+            )
+            .await;
+        let Request::Start(StartAsk::New { agent, .. }) = &world.changes()[0] else {
+            panic!("{:?}", world.changes());
+        };
+        assert_eq!(agent.window, window);
+    }
 }
 
 #[tokio::test]

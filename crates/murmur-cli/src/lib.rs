@@ -34,7 +34,7 @@ pub use ask::Ask;
 pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Hotkeys, Level, Port, judge};
 pub use commands::{
     Extras, Program, afar, lead_on,
-    settings::{get as settings, view as settings_view},
+    settings::{get as settings, view as settings_view, windows as windows_word},
     there::{set as set_on, told},
 };
 pub use env::{Env, TYPED_IN, data_folder};
@@ -145,6 +145,10 @@ fn handles_secrets(args: &[OsString]) -> bool {
         let arg = arg.to_str()?;
         (!arg.starts_with('-')).then_some(arg)
     });
+    // The values of a server can be keys.
+    if command == Some("agents") && args.iter().any(|arg| arg == "mcp") {
+        return true;
+    }
     matches!(
         command,
         Some(

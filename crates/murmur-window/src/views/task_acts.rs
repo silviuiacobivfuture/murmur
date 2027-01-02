@@ -171,6 +171,8 @@ impl Act {
             _ if self == Self::PutAway => {
                 "The task stays as it is. murmur only hides what Plane refused."
             }
+            _ if self == Self::Accept => "It is done then. You can open it again.",
+            _ if self == Self::Allow => "Your agents may begin it then.",
             Some(words) => words.help,
             None => "Somebody who did not work on it looks at the result.",
         }

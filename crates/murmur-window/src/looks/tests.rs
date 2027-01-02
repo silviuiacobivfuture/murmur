@@ -64,3 +64,21 @@ fn a_group_and_one_who_is_gone_have_no_edge() {
     let edges = Whose::ALL.into_iter().filter(|whose| !whose.has_edge());
     assert_eq!(edges.collect::<Vec<_>>(), [Whose::Group, Whose::Gone]);
 }
+
+#[test]
+fn two_agents_of_one_kind_have_the_sign_of_it_and_two_colours() {
+    let mut model = model(Some("docs@desk"), None);
+    let status = Arc::make_mut(model.status.as_mut().unwrap());
+    murmur_proto::give_hues(&mut status.machines);
+    let [docs, api] = ["docs@desk", "api@desk"].map(|who| {
+        let look = model.look_of(&who.parse().unwrap(), None);
+        look.whose
+    });
+    assert!(matches!(docs, Whose::Agent(Kind::Lead, _)));
+    assert!(matches!(api, Whose::Agent(Kind::Own, _)));
+    assert_eq!((docs.icon(), api.icon()), (icons::CROWN, icons::ROBOT));
+    for is_dark in [true, false] {
+        let p = Palette::pick(is_dark);
+        assert_ne!(docs.color(&p), api.color(&p));
+    }
+}

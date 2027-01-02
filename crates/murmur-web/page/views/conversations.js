@@ -25,6 +25,10 @@ const newTalk = () => ({
   notes,
   // Messages that are shown in full.
   expanded: new Set(),
+  // Messages of a long exchange between agents that is not folded, and the time of the
+  // newest one when the chat was opened.
+  spread: new Set(),
+  until: 0,
   // How many of the latest messages can be scrolled to.
   shown: 60,
   // The first new message when it was opened, and how many were.
@@ -52,6 +56,7 @@ const isSplit = () => viewWidth() >= SPLIT;
 function selectConversation(who) {
   if (talk.selected !== who) {
     talk.expanded.clear();
+    talk.spread.clear();
     Object.assign(talk, { shown: STEP, fresh: null, away: false, jump: null, find: null, found: null, names: null });
   }
   talk.selected = who;
@@ -259,6 +264,7 @@ function conversation(who, alone) {
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     // A phone has room for the messages only. The page of the agent tells the rest.
     !isPhone() && whereIs(who),
+    latePart(driveScript, 'gauges', who),
     chat.made && chat.made.findBar(who),
     lateView(chat, 'messageList', who),
     chat.made && chat.made.jumpButton(who),

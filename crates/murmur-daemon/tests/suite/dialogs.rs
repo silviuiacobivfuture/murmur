@@ -226,11 +226,7 @@ async fn a_dialog_ends_with_what_asked_it() {
     let offline = Request::AgentOffline {
         claude_session: "sa".into(),
     };
-    let dismiss = Request::DismissAgent {
-        agent: "one@alpha".parse().unwrap(),
-        next: None,
-    };
-    let requests = [turn_ended, turn(true, true, None), offline, dismiss];
+    let requests = [turn_ended, turn(true, true, None), offline];
     for (round, request) in requests.into_iter().enumerate() {
         let waiting = hook(&a, "sa", &format!("k{round}")).await;
         asked(&a).await;

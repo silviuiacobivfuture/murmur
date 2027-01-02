@@ -8,7 +8,7 @@ use murmur_proto::{
     StartStep, Status, start_terms,
 };
 
-use super::{Outcome, finish, rooms, success, yes};
+use super::{Outcome, rooms, success, yes};
 use crate::{
     CliError, Env,
     args::{AllowStart, EffortWord, Places, Resume, Start, Stop, Switch},
@@ -21,6 +21,11 @@ use crate::{
 
 /// How often to look how far a start is.
 const LOOK: Duration = Duration::from_millis(400);
+
+/// `None` is what the Human chose for the machine.
+pub fn way(window: bool, no_window: bool) -> Option<bool> {
+    (window || no_window).then_some(window)
+}
 
 fn machine(status: &Status, on: Option<&str>) -> Result<Label, CliError> {
     match on {
@@ -96,7 +101,7 @@ pub async fn start(env: &mut Env, daemon: &mut Daemon, status: &Status, args: St
         project,
         model: args.model,
         effort: args.effort.map(EffortWord::effort),
-        window: !args.no_window,
+        window: way(args.window, args.no_window),
         lead: false,
     };
     begin(env, daemon, (machine, agent), args.wish).await
@@ -124,8 +129,6 @@ pub async fn begin(
 async fn follow(env: &mut Env, daemon: &mut Daemon, on: &Label, request: StartAsk) -> Outcome {
     let id = match daemon.request(env, &Request::Start(request)).await? {
         Reply::Start(StartReply::Begun { id }) => id,
-        // A script or an agent asked for a new lead, so the Human decides.
-        waits @ Reply::ChangeWaits { .. } => return finish(env, &waits, ""),
         _ => return Err(CliError::UnexpectedReply),
     };
     let mut told: Option<StartStep> = None;
@@ -170,7 +173,7 @@ async fn follow(env: &mut Env, daemon: &mut Daemon, on: &Label, request: StartAs
         }
         if is_over {
             let who = info.name.as_ref();
-            let who = who.map_or("The new lead".into(), |name| format!("{name}@{on}"));
+            let who = who.map_or("The new agent".into(), |name| format!("{name}@{on}"));
             return done(env, &format!("{who} is in the room now."));
         }
         tokio::time::sleep(LOOK).await;
@@ -220,7 +223,7 @@ pub async fn resume(env: &mut Env, daemon: &mut Daemon, args: Resume) -> Outcome
     let on = agent.machine.clone();
     let again = StartAsk::Again {
         agent,
-        window: !args.no_window,
+        window: way(args.window, args.no_window),
     };
     follow(env, daemon, &on, again).await
 }

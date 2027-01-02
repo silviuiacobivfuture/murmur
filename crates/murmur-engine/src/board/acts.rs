@@ -1,6 +1,6 @@
 //! Writes down what somebody does to a task.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
@@ -101,6 +101,13 @@ impl Engine {
             }
             engine.act_telling(by, act, None, sure, tell, now)
         })
+    }
+
+    /// The tasks whose text the Human allowed as it is now.
+    pub fn allowed_as_written(&self) -> BTreeSet<TaskId> {
+        let views = self.board.views().into_iter();
+        let allowed = views.filter(|view| view.fold.allowed.contains(&view.fold.seen));
+        allowed.map(|view| view.id).collect()
     }
 
     /// The Human wrote these tasks anew in Plane, before that is in the list. If
@@ -245,6 +252,18 @@ impl Engine {
     ) -> Result<EntryId, EngineError> {
         let packed = Packed::new(entry).map_err(|_| EngineError::Internal)?;
         self.record_over(latest, Event::Task(packed), now)
+    }
+
+    /// The same agent goes on in another Claude session, with what it began.
+    pub(crate) fn carry_tasks(&mut self, from: &str, to: &str) -> Result<(), EngineError> {
+        let mut sessions: Sessions = self.load(SESSIONS).unwrap_or_default();
+        let Some(begun) = sessions.remove(from) else {
+            return Ok(());
+        };
+        sessions.entry(to.to_owned()).or_default().extend(begun);
+        let json = serde_json::to_vec(&sessions).map_err(|_| EngineError::Internal)?;
+        self.pending.settings.push((SESSIONS, json));
+        Ok(())
     }
 
     /// Remembers which Claude began a task, for as long as the log has it.

@@ -214,56 +214,46 @@ assert.equal(run('newDevices().length'), 0);
 assert.ok(!run("deviceView({ key: '[7,7]' })"));
 run("state.phone = 'pixel'");
 
-// The lead is away: each way out, and only where it is possible.
-const away = (more, changes) => {
-  show({ roles: { ...status.roles, leading: leading('away', more) }, ...changes });
+// The room has no lead. murmur sees to it, and a card is there only if it needs the Human.
+const away = (more, changes, asks = 'repair') => {
+  show({ roles: { ...status.roles, leading: leading('away', more), lead_asks: asks }, ...changes });
   return draw('leadCard(rolesNow())');
 };
-let gone = away();
+const CHOICES = ['Wait for it', 'Choose another agent', 'Choose who leads', 'Start a new one', 'Start a new lead', 'Start it again', 'Nobody for now'];
+let gone = away({ missing: 'Other agents run, and all of them are busy.' });
 assert.equal(run("waitingIn('Home')"), 1);
-has(gone, 'The lead is away', 'lead@desk', 'Wait for it', 'Choose another agent', 'Start a new one', 'It gets a summary');
-// No list of machines: the sheet asks for what is missing.
-hasNot(gone, 'Start it again', 'does not allow it yet', 'needs a newer murmur');
-press(gone, 'Wait for it');
-assert.deepEqual([last().path, last().body], ['wait', {}]);
-press(away({ restartable: true }), 'Start it again');
-assert.deepEqual([last().path, last().body], ['restart', { agent: { agent: 'lead', machine: 'desk' } }]);
+has(gone, 'This room has no lead', 'all of them are busy', 'murmur gives a room its lead by itself', 'Open Machines');
+hasNot(gone, ...CHOICES);
 has(away({ failure: { code: 'start.folder', message: 'this folder cannot be used', why: 'it is gone', fix: 'choose another' } }), 'The last start did not work', 'choose another');
-// If no machine can start one, each says what it needs, with its own button.
+run('var silent = leadCard({ leading: { state: "away" }, lead_asks: undefined })');
+assert.equal(run('silent'), null);
+show({ roles: { ...status.roles, leading: leading('away') } });
+assert.equal(run("waitingIn('Home')"), 0);
+// What is missing on a machine has its own button.
 const bare = (name) => {
   const one = machine(name, {}, { agents: [] });
   one.facts.tools = { claude: 'no_plugin' };
   return one;
 };
-gone = away({ removed: true }, { machines: [bare('desk')] });
-has(gone, 'No machine can start a new one now', 'Claude Code on desk does not know murmur', 'murmur plugin install');
-hasNot(gone, 'Start a new lead', 'Choose another agent');
-// One that the Human removed is not away.
-gone = away({ removed: true });
-has(gone, 'This room has no lead', 'You removed lead@desk', 'Nobody gives out work here now.', 'Start a new lead', 'Choose another agent');
-hasNot(gone, 'The lead is away', 'Wait for it');
-press(gone, 'Nobody for now');
-assert.deepEqual([last().path, last().body], ['wait', {}]);
-gone = draw("leadCard(rolesNow(), 'b'.repeat(32))");
-has(gone, 'Choose who leads', 'Goes to home');
-hasNot(gone, 'Wait for it', 'Start a new one');
+gone = away({}, { machines: [bare('desk')] });
+has(gone, 'Claude Code on desk does not know murmur', 'murmur plugin install');
+hasNot(gone, ...CHOICES);
+gone = draw("leadCard({ leading: { state: 'away' }, lead_asks: 'repair' }, 'b'.repeat(32))");
+has(gone, 'See what it needs', 'Goes to home');
+hasNot(gone, ...CHOICES);
 gone = away({}, { rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
 has(gone, 'belongs to ann');
-hasNot(gone, 'Wait for it', 'Start a new one');
-// What is missing if nobody can lead, and why another one leads.
-show({ roles: { ...status.roles, leading: { ...leading('away'), missing: 'The room has no PIN.' } } });
-has(draw('leadCard(rolesNow())'), 'murmur found nobody to lead', 'The room has no PIN.');
-show({ roles: { ...status.roles, leading: { state: 'here' }, lead_change: { at: 5, before: { agent: 'api', machine: 'desk' }, why: 'machine_away', started: false, words: 'web@laptop leads. It took over as the lead, because desk cannot be reached.' } } });
-// The choice of a lead is a part of the page of a room.
-run('var chooseLead = () => null');
-has(draw('leadSettings()'), 'because desk cannot be reached', 'Show the notes');
+hasNot(gone, ...CHOICES, 'Open Machines');
+show({ roles: { ...status.roles, leading: { state: 'here' }, lead_change: { at: 5, before: { agent: 'api', machine: 'desk' }, why: 'machine_away', started: false, words: 'web@laptop leads. It took over as the lead, because desk cannot be reached.' }, lead_place: 'murmur chose laptop, as it is the most reliable.' } });
+has(draw('leadSettings()'), 'because desk cannot be reached', 'the most reliable', 'Show the notes');
 show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
 has(draw('homeView()'), 'A new lead is starting on laptop');
 
 // Settings: which machine serves the page, which may, and who is signed in.
 show({ roles: { ...status.roles, leading: leading('waiting') } });
 assert.equal(run("waitingIn('Home')"), 0);
-has(draw('leadSettings()'), 'another one takes over by itself', 'Notes for the next lead', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
+has(draw('leadSettings()'), 'another one takes over', 'Notes for the next lead', 'May start Claude on desk', 'laptop allows it.');
+hasNot(draw('leadSettings()'), ...CHOICES, 'Choose the lead');
 const web = (more = {}) => {
   show({ web: 'http://desk.example:47801/', phones: ['pixel', 'tablet'], devices: [{ name: 'tablet', since: 1, through: 'laptop', used: 2 }], visits: [], ...more });
   return draw('sheets.made.mobileSettings(state.status)');

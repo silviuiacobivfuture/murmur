@@ -24,6 +24,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         is_own: owner == "dan",
         is_shown: id == shown,
         has_page: id == HOME,
+        has_plane: false,
         machines: 4,
         online: 3,
         waiting,
@@ -303,7 +304,9 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
         {
             return failure("pair.rejected", "that is not the password");
         }
-        Request::Leave
+        // A text that the page copied, for the other machines.
+        Request::CopyText { .. }
+        | Request::Leave
         | Request::ChangePassword { .. }
         | Request::Context(_)
         | Request::Messages(_)
@@ -323,6 +326,7 @@ pub fn defaults(kept: &mut (Option<Secret>, Option<Secret>), ask: &DefaultsAsk) 
                 pin: kept.1.is_some(),
             };
         }
+        DefaultsAsk::Windows { .. } => return Reply::Done,
         DefaultsAsk::Password { new, current } => (&mut kept.0, new, current),
         DefaultsAsk::Pin { new, current } => (&mut kept.1, new, current),
     };

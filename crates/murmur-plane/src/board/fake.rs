@@ -1,84 +1,24 @@
 //! A board in memory. It refuses what the real one refuses.
 
+mod world;
+
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::BTreeMap,
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use self::world::World;
 use super::{Allowed, Board, BoardError, Lists, check_new, differs};
 use crate::{
-    Change, Changes, Comment, Created, External, Id, Label, Module, Moment, NewModule, NewWorkItem,
+    Changes, Comment, Created, External, History, Id, Label, Module, NewModule, NewWorkItem,
     PlaneError, Project, Relation, RelationKind, RichText, Role, Watch, WorkItem, WorkItemChange,
     Written,
 };
-
-#[derive(Default)]
-struct World {
-    lists: BTreeMap<Id, Lists>,
-    items: BTreeMap<Id, WorkItem>,
-    comments: Vec<(Id, Comment)>,
-    modules: Vec<(Id, Id)>,
-    /// Each comes after the second one.
-    after: Vec<(Id, Id)>,
-    next: u64,
-    faults: VecDeque<PlaneError>,
-    writes: usize,
-}
 
 /// Plane as tests need it. Its clock moves by a second with each change.
 pub struct FalseBoard {
     allowed: Allowed,
     world: Mutex<World>,
-}
-
-impl World {
-    fn tick(&mut self) -> Moment {
-        self.next += 1;
-        let seconds = i64::try_from(self.next).unwrap_or(i64::MAX / 2_000_000);
-        Moment::from_micros((1_800_000_000 + seconds) * 1_000_000)
-    }
-
-    fn id(&mut self) -> Result<Id, BoardError> {
-        self.next += 1;
-        Ok(format!("00000000-0000-4000-9000-{:012}", self.next).parse()?)
-    }
-
-    fn found(&self, project: Id, item: Id) -> Result<WorkItem, BoardError> {
-        let found = self.items.get(&item).filter(|one| one.project == project);
-        Ok(found
-            .cloned()
-            .ok_or(PlaneError::NotFound("this work item"))?)
-    }
-
-    fn change(&mut self, item: &mut WorkItem, new: &WorkItemChange) {
-        fn set<T: Clone>(old: &mut T, new: Option<&T>) {
-            if let Some(new) = new {
-                old.clone_from(new);
-            }
-        }
-        fn turn<T: Copy>(old: &mut Option<T>, new: Change<T>) {
-            match new {
-                Change::Keep => {}
-                Change::Clear => *old = None,
-                Change::To(new) => *old = Some(new),
-            }
-        }
-        set(&mut item.title, new.title.as_ref());
-        let text = new.description.clone().map(RichText::new);
-        set(&mut item.description, text.as_ref());
-        if new.state.is_some() {
-            item.state = new.state;
-        }
-        set(&mut item.priority, new.priority.as_ref());
-        set(&mut item.assignees, new.assignees.as_ref());
-        set(&mut item.labels, new.labels.as_ref());
-        turn(&mut item.parent, new.parent);
-        turn(&mut item.start, new.start);
-        turn(&mut item.target, new.target);
-        turn(&mut item.estimate, new.estimate);
-        item.updated = self.tick();
-        self.items.insert(item.id, item.clone());
-    }
 }
 
 fn written(item: WorkItem) -> Written {
@@ -238,6 +178,29 @@ impl Board for FalseBoard {
         let world = self.at(project)?;
         let mut all = world.comments.iter().filter(|(_, one)| one.item == item);
         Ok(all.any(|(_, one)| one.external.as_ref() == Some(external)))
+    }
+
+    fn change_comment(
+        &self,
+        project: Id,
+        item: Id,
+        comment: Id,
+        html: &str,
+    ) -> Result<Comment, BoardError> {
+        let mut world = self.at(project)?;
+        let updated = world.tick();
+        world.writes += 1;
+        let mut all = world.comments.iter_mut();
+        let found = all.find(|(at, one)| *at == project && one.item == item && one.id == comment);
+        let (_, found) = found.ok_or(PlaneError::NotFound("this comment"))?;
+        (found.text, found.updated) = (RichText::new(html.into()), updated);
+        Ok(found.clone())
+    }
+
+    /// Nobody has an account here, so it tells nothing.
+    fn history(&self, project: Id, item: Id) -> Result<History, BoardError> {
+        self.at(project)?.found(project, item)?;
+        Ok(History::default())
     }
 
     fn comment(

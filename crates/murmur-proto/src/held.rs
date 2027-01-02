@@ -48,6 +48,10 @@ pub enum Held {
     LeadFree,
     /// Notes for the next lead come only from one that leads or led.
     NotLeading,
+    /// This one leads, and a room always has a lead.
+    LeadStays(Label),
+    /// Who leads, and where, is for murmur alone.
+    LeadAlways,
     /// An agent has this task already: its key, and who.
     Taken(String, String),
     /// What is wrong with an answer to a proposal, as a sentence without a point.
@@ -106,6 +110,13 @@ impl fmt::Display for Held {
             ),
             Self::LeadFree => f.write_str("the lead takes no task and no goal"),
             Self::NotLeading => f.write_str("only a lead writes notes for the next lead"),
+            Self::LeadStays(agent) => {
+                write!(
+                    f,
+                    "{agent} leads this room, so it cannot be removed or moved"
+                )
+            }
+            Self::LeadAlways => f.write_str("nobody chooses, moves or removes a lead"),
             Self::Taken(key, agent) => write!(f, "{agent} has {key} already"),
             Self::Proposal(what) => f.write_str(what),
             Self::Proposals(count) => {
@@ -151,6 +162,8 @@ impl Diagnostic for Held {
             Self::LeadOnly => "task.lead_only",
             Self::LeadFree => "lead.no_tasks",
             Self::NotLeading => "lead.not_leading",
+            Self::LeadStays(_) => "lead.stays",
+            Self::LeadAlways => "lead.always",
             Self::Taken(..) => "task.taken",
             Self::Proposal(_) => "task.proposal",
             Self::Proposals(_) => "task.proposals_full",
@@ -178,6 +191,10 @@ impl Diagnostic for Held {
             Self::LeadOnly => "one agent has to know the whole plan",
             Self::LeadFree => "a lead with a task of its own does not see what waits",
             Self::NotLeading => "the next lead goes on by what is in them",
+            Self::LeadStays(_) => "a room always has a lead, and murmur looks after that",
+            Self::LeadAlways => {
+                "each room always has one lead, and murmur chooses it and its machine by itself"
+            }
             Self::Taken(..) => "two agents would do the same work",
             Self::Proposal(_) => "each proposal gets one answer, and the agent hears it",
             Self::Proposals(_) => "the lead has to read each of them",
@@ -224,6 +241,11 @@ impl Diagnostic for Held {
                  the room leads and works"
             }
             Self::NotLeading => "send what you know to the lead with `send`",
+            Self::LeadStays(_) => {
+                "nothing. If this Claude is not to run any more, close it: then murmur chooses \
+                 another lead, and you can remove this agent"
+            }
+            Self::LeadAlways => "nothing; `murmur lead` shows who leads, and why",
             Self::Taken(..) => "take another task that has no worker; `tasks` lists them",
             Self::Proposal(_) => "`tasks` lists the proposals that wait. Look at them again",
             Self::Proposals(_) => "wait for the answers, or put several into one proposal",

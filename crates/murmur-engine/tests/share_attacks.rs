@@ -138,7 +138,7 @@ fn the_history_names_the_guest_and_not_the_owner() {
         text: "The new one".into(),
     };
     act(&mut a.engine, &reply).unwrap();
-    let (lines, _) = a.engine.past(None, None, 50).unwrap();
+    let (lines, _) = a.engine.past(None, None, None, 50).unwrap();
     let line = lines.iter().find(|line| line.what.starts_with("answered"));
     let by = &line.unwrap().by;
     assert!(

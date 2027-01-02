@@ -10,7 +10,7 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{DialogReply, Event, Order, PeerAsk, PeerMessage, Update};
+use crate::{DialogReply, Event, Order, PeerAsk, PeerMessage, Update, moving::is_before_0_9};
 
 /// What happens to something between two machines with different versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +148,19 @@ pub struct Versions {
     /// All of the Human's machines that can are being updated.
     #[serde(default)]
     pub running: bool,
+}
+
+impl Versions {
+    /// Until 0.8 the Human chose the lead, and since 0.9 murmur does. An older machine keeps
+    /// what it cannot read, and follows it once it is updated.
+    pub fn about_lead(&self) -> Option<&'static str> {
+        let mut all = self.machines.iter();
+        let is_old = |one: &MachineVersion| one.version.as_deref().is_none_or(is_before_0_9);
+        (!is_before_0_9(&self.target) && all.any(is_old)).then_some(
+            "A machine from before 0.9 can show another lead until it is updated. The lead that \
+             the newer machines show is the right one.",
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

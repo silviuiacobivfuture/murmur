@@ -27,7 +27,7 @@ use crate::{
     house::{House, Room, hex},
     hub::{Hub, now},
     login::LoginError,
-    own, plane, start,
+    own, plane,
 };
 
 pub(crate) fn author(by: &By) -> Author {
@@ -100,9 +100,6 @@ pub(crate) fn check_typed(engine: &Engine, by: &By) -> Result<(), DaemonError> {
 fn check_here(house: &House, hub: &Hub, change: &NamedChange) -> Result<(), DaemonError> {
     match change {
         Change::RenameRoom { name } => _ = asks::check_room_name(house, hub, name)?,
-        Change::StartLead { machine, folder } => {
-            start::check_start(house, hub, machine, folder.clone())?;
-        }
         Change::Work {
             project: Some(project),
             ..
@@ -179,22 +176,16 @@ pub(crate) async fn make(
 ) -> Result<Reply, DaemonError> {
     let change = request.change().ok_or(EngineError::Internal)?;
     check_here(house, hub, &change)?;
-    start::may_ask(hub, &change, by)?;
-    let is_made = hub.update(|engine| {
+    hub.update(|engine| {
         let meant = engine.meant(change.clone())?;
         let outcome = match engine.preview(&meant) {
-            Err(EngineError::Refused(Refused::ChangeNothing)) => return Ok(false),
+            Err(EngineError::Refused(Refused::ChangeNothing)) => return Ok(()),
             outcome => outcome?,
         };
         check_yes(engine, by, &outcome)?;
         engine.make_change(author(by), meant, now())?;
-        Ok::<_, DaemonError>(true)
+        Ok::<_, DaemonError>(())
     })?;
-    if let Change::StartLead { machine, folder } = change
-        && is_made
-    {
-        start::start(house, hub, (&machine, folder), by).await?;
-    }
     Ok(Reply::Done)
 }
 
@@ -229,15 +220,11 @@ pub(crate) async fn answer(
     };
     let change = hub.with(|active| named(&active.engine))?;
     check_here(house, hub, &change)?;
-    start::may_ask(hub, &change, by)?;
     hub.update(|engine| {
         let outcome = engine.outcome(&engine.change_asked(id)?)?;
         check_yes(engine, by, &outcome)?;
         Ok::<_, DaemonError>(engine.answer_change(id, true, seen, now())?)
     })?;
-    if let Change::StartLead { machine, folder } = change {
-        start::start(house, hub, (&machine, folder), by).await?;
-    }
     Ok(Reply::Done)
 }
 

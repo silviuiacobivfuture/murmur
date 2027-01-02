@@ -5,14 +5,15 @@ use std::time::Duration;
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentCommand, AgentState, CommandRun, DriveAsk, DriveReply, DriveWay, FOOTER_NOTE, MODEL_NOTE,
-    Reply, Request, RunAsk, RunState, SetAsk, Tune, TuneOf, Typed, Usable, typed,
+    AgentCommand, AgentState, ClaudeScreen, CommandRun, DriveAsk, DriveReply, DriveWay,
+    FOOTER_NOTE, MODEL_NOTE, Reply, Request, RunAsk, RunState, SetAsk, Status, Tune, TuneOf, Typed,
+    Usable, typed,
 };
 
-use super::{Outcome, finish, success};
+use super::{Outcome, finish, memory, servers, success, usage};
 use crate::{
     CliError, Env,
-    args::{Model, RoomModel, Run},
+    args::{Clear, Model, RoomModel, Run},
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
@@ -32,7 +33,11 @@ pub fn words(tune: &Tune) -> String {
     }
 }
 
-async fn ask(env: &mut Env, daemon: &mut Daemon, ask: DriveAsk) -> Result<DriveReply, CliError> {
+pub(super) async fn ask(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    ask: DriveAsk,
+) -> Result<DriveReply, CliError> {
     match daemon.request(env, &Request::Drive(ask)).await? {
         Reply::Drive(reply) => Ok(reply),
         _ => Err(CliError::UnexpectedReply),
@@ -40,14 +45,18 @@ async fn ask(env: &mut Env, daemon: &mut Daemon, ask: DriveAsk) -> Result<DriveR
 }
 
 /// These are acts of the Human, so an agent cannot even wait for a yes to one.
-fn by_hand(env: &Env) -> Result<(), CliError> {
+pub(super) fn by_hand(env: &Env) -> Result<(), CliError> {
     match env.inside_claude {
         true => Err(Refused::ByHand.into()),
         false => Ok(()),
     }
 }
 
-async fn look(env: &mut Env, daemon: &mut Daemon, agent: &Address) -> Result<AgentState, CliError> {
+pub(super) async fn look(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    agent: &Address,
+) -> Result<AgentState, CliError> {
     let agent = agent.clone();
     match ask(env, daemon, DriveAsk::Look { agent }).await? {
         DriveReply::State(state) => Ok(*state),
@@ -185,12 +194,13 @@ pub async fn commands(
     Ok(exit::OK)
 }
 
-fn list(look: &Look, all: &[AgentCommand]) -> String {
+pub(super) fn list(look: &Look, all: &[AgentCommand]) -> String {
     let row = |one: &AgentCommand| {
         let (tone, can) = match &one.usable {
             Usable::Runs => (Tone::Good, "runs".to_owned()),
             Usable::Chooser => (Tone::Good, "murmur sets it".to_owned()),
             Usable::WithWords { why } => (Tone::Good, why.clone()),
+            Usable::Blocked { .. } if one.screen.is_some() => (Tone::Good, "runs".to_owned()),
             Usable::Blocked { why, instead } => (Tone::Quiet, format!("no: {why} {instead}")),
         };
         vec![
@@ -209,7 +219,7 @@ fn list(look: &Look, all: &[AgentCommand]) -> String {
     table(look, &columns, &all.iter().map(row).collect::<Vec<_>>())
 }
 
-pub async fn run(env: &mut Env, daemon: &mut Daemon, args: Run) -> Outcome {
+pub async fn run(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Run) -> Outcome {
     by_hand(env)?;
     let agent: Address = args.agent.parse()?;
     let text = args.command.join(" ");
@@ -219,7 +229,41 @@ pub async fn run(env: &mut Env, daemon: &mut Daemon, args: Run) -> Outcome {
             fix: "to write to the agent, use `murmur send`".into(),
         });
     };
-    let state = look(env, daemon, &agent).await?;
+    match ClaudeScreen::of_command(name) {
+        Some(ClaudeScreen::Context) => {
+            let asked = Clear {
+                agent: args.agent,
+                words: vec![words.to_owned()],
+                yes: args.yes,
+                no_wait: args.no_wait,
+            };
+            return usage::clear(env, daemon, asked).await;
+        }
+        Some(screen @ (ClaudeScreen::Usage | ClaudeScreen::Status)) if words.is_empty() => {
+            return usage::show(env, daemon, status, (&agent, screen)).await;
+        }
+        Some(ClaudeScreen::Servers) if words.is_empty() => {
+            return servers::show(env, daemon, &agent).await;
+        }
+        Some(ClaudeScreen::Memory) if words.is_empty() => {
+            return memory::show(env, daemon, &agent).await;
+        }
+        Some(ClaudeScreen::Skills) if words.is_empty() => {
+            return memory::list_skills(env, daemon, &agent, None).await;
+        }
+        _ => {}
+    }
+    start(env, daemon, &agent, (name, words, args.no_wait)).await
+}
+
+/// Runs it and waits for what it says.
+pub(super) async fn start(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    agent: &Address,
+    (name, words, no_wait): (&str, &str, bool),
+) -> Outcome {
+    let state = look(env, daemon, agent).await?;
     let run = DriveAsk::Run {
         agent: agent.clone(),
         run: RunAsk {
@@ -238,15 +282,19 @@ pub async fn run(env: &mut Env, daemon: &mut Daemon, args: Run) -> Outcome {
         }
         _ => return Err(CliError::UnexpectedReply),
     };
-    if args.no_wait {
+    if no_wait {
         let done = format!("/{name} waits for {agent}. What it says comes into the chat.");
         return finish(env, &Reply::Drive(DriveReply::Began { id }), &done);
     }
     if !env.json {
         env.busy(&format!("{agent} runs /{name} when its turn is over"));
     }
+    wait(env, daemon, agent, &id).await
+}
+
+pub(super) async fn wait(env: &mut Env, daemon: &mut Daemon, agent: &Address, id: &str) -> Outcome {
     loop {
-        let state = look(env, daemon, &agent).await?;
+        let state = look(env, daemon, agent).await?;
         let found = state.runs.into_iter().find(|run| run.id == id);
         let Some(run) = found else {
             // The conversation is another one.

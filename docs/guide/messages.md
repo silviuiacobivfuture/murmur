@@ -227,6 +227,18 @@ Open an agent in Chats, or press "Message" at the agent.
   Enter.
 - **What is new.** A line shows where the new messages start. The chat opens there. If you
   read further up, a round button brings you to the newest one, and shows how many are new.
+- **Messages between agents** have an outline on all sides and say "To another agent" or "From
+  another agent". You see who wrote the message, who gets it, the machines and the room. Press the
+  button in its corner to see the same message in the chat of the other agent.
+- **Long talks between two agents** become one line with the number of messages. The last two
+  messages stay open. New messages, and messages that wait for you, always stay open. Press the
+  line to open the talk, and press it again to close it.
+- **Steps.** Between the messages you see what the agent did, for example "Ran cargo test" or
+  "Changed src/routes.rs, +3 −1". A check means that the step worked. "Failed", "Running" and "Waits for
+  your yes" are in words. Press a step to see its input, its result, and the lines that changed. Equal
+  steps that follow each other are one line. "Load earlier steps" shows more.
+- **If there are no steps,** a line below the last message says why. For example, you see only the
+  steps of your own agents. If the room has a PIN, murmur asks for it.
 - **What the agent does.** The last line shows if it works, with its tool, or why it
   does not answer, what you can do, and who waits for it.
 - **Search.** Press the magnifying glass above the chat, or `f`. Enter goes to the next

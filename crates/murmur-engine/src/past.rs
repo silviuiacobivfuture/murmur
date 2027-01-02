@@ -19,17 +19,22 @@ use crate::{Engine, EngineError, log::id_of, versions::read_event};
 type Named = BTreeMap<EntryId, (String, String)>;
 
 impl Engine {
-    /// Newest first, with where to go on if there is more.
+    /// Newest first, with where to go on if there is more. With an agent only what that
+    /// one did.
     pub fn past(
         &self,
         kind: Option<PastKind>,
+        agent: Option<&Address>,
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<(Vec<PastLine>, Option<Timestamp>), EngineError> {
         let tasks = self.board.named_acts();
         let found = |shown: &Shown| {
             let line = self.past_line(shown, &tasks)?;
-            kind.is_none_or(|kind| line.kind == kind).then_some(line)
+            let is_its = agent.is_none_or(
+                |wanted| matches!(&line.by, PastBy::Agent { agent } if agent == wanted),
+            );
+            (is_its && kind.is_none_or(|kind| line.kind == kind)).then_some(line)
         };
         self.look_through(self.likely_past(before)?, before, limit, found)
     }

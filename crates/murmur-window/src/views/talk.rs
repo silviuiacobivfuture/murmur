@@ -9,7 +9,7 @@ use murmur_core::Recipient;
 use murmur_proto::EntryId;
 
 use super::{cards::Cards, messages, names_offered::Names};
-use crate::names::Renames;
+use crate::{names::Renames, work::Work};
 
 /// A message that gets other words.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -124,6 +124,13 @@ pub struct Talk {
     pub copy: Option<String>,
     /// The menu of this message opens.
     pub more: Option<EntryId>,
+    /// What its agent did, which stands between the messages.
+    pub work: Work,
+    /// Messages of a long exchange between agents that is not folded.
+    pub unfolded: HashSet<EntryId>,
+    /// The time of the newest message when it was opened. What comes later is never folded
+    /// away while it is read.
+    pub opened: u64,
     /// The list scrolls to the conversation that is open.
     pub reveal: bool,
 }
@@ -133,6 +140,7 @@ impl Talk {
         if self.selected.as_ref() != Some(&with) {
             self.layout = messages::Heights::default();
             self.expanded.clear();
+            self.unfolded.clear();
             (self.names, self.find, self.found) = (None, None, None);
             (self.seek, self.fresh, self.more) = (None, None, None);
         }

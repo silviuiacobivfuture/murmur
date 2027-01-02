@@ -2,7 +2,7 @@
 // wrong. Nothing happens before the last one, and that needs the murmur password.
 
 const STEPS = 4;
-const TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until I end it']];
+const TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until I end it'], ['other', null, ANOTHER]];
 const SOMEBODY = ' new';
 
 const CAN = {
@@ -23,7 +23,7 @@ function giving(name = null) {
     level: from ? from.level : 'view',
     // Ticked one by one. Only where there is no choice, it is made already.
     machines: new Set(from ? from.machines.filter((one) => own.includes(one)) : own.length === 1 ? own : []),
-    time: from ? 'kept' : 'hours', trusted: new Set(from ? from.trusted : []),
+    time: from ? 'kept' : 'hours', other: '', trusted: new Set(from ? from.trusted : []),
     typed: '', password: '', failure: null, waiting: false, sent: null,
   };
   edit.submit = () => goOnGiving(edit);
@@ -42,13 +42,17 @@ function goToGiving(edit, step) {
 
 const isSerious = ({ level }) => level !== 'view';
 const isNamed = ({ name, typed }) => typed.trim().toLowerCase() === name.toLowerCase();
-const millisOf = ({ time, from }) => (time === 'kept' ? from.until && Math.max(from.until - now(), 0) : TIMES.find(([id]) => id === time)[1]);
+const millisOf = ({ time, from, other }) => {
+  if (time === 'other') return readLength(other).millis;
+  return time === 'kept' ? from.until && Math.max(from.until - now(), 0) : TIMES.find(([id]) => id === time)[1];
+};
 
 // What is missing before the next step, or null.
 function missingIn(edit) {
   if (edit.waiting) return 'Working on it';
   if (edit.step === 1 && !edit.name) return 'Choose a person first';
   if (edit.step === 2 && !edit.machines.size) return 'Choose at least one machine';
+  if (edit.step === 3 && lacksLength(edit)) return NO_LENGTH;
   if (edit.step < STEPS) return null;
   if (edit.level === 'full' && !isNamed(edit)) return `Type ${edit.name} first`;
   return edit.password ? null : 'Enter your murmur password first';
@@ -110,7 +114,7 @@ function giveView(edit) {
 
 const FOR = { hour: 'for 1 hour', hours: 'for 8 hours', week: 'for 7 days', open: 'until you end it', kept: 'until the same time' };
 const GIVES = { view: 'Let NAME view', answer: 'Let NAME view and answer', full: 'Give NAME full access' };
-const giveLabel = ({ name, level, time, from }) => `${GIVES[level].replace('NAME', () => name)} ${time === 'kept' && !from.until ? FOR.open : FOR[time]}`;
+const giveLabel = ({ name, level, time, from, other }) => `${GIVES[level].replace('NAME', () => name)} ${time === 'other' ? `for ${(readLength(other) || { words: 'another time' }).words}` : time === 'kept' && !from.until ? FOR.open : FOR[time]}`;
 
 function personStep(edit) {
   const own = state.status.humans.find((human) => human.is_you);
@@ -151,7 +155,7 @@ function timeStep(edit) {
   const keep = (danger) => (isOn) => (isOn ? edit.trusted.delete(danger) : edit.trusted.add(danger));
   const times = [...(edit.from ? [['kept', null, edit.from.until ? `As it is now, until ${endOfAccess(edit.from.until)}` : 'As it is now, until I end it']] : []), ...TIMES.filter(([id]) => !(edit.from && !edit.from.until && id === 'open'))];
   return [
-    choiceOf('For how long?', 'radiogroup', times.map(([id, millis, label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, millis ? `${label}, until ${endOfAccess(now() + millis)}` : label))),
+    choiceOf('For how long?', 'radiogroup', times.map(([id, millis, label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, millis ? `${label}, until ${endOfAccess(now() + millis)}` : label)), edit.time === 'other' && lengthField(edit)),
     note('You can end it at any time.'),
     edit.level === 'full' && choiceOf('These still ask you', 'group',
       Object.entries(ASKED).map(([danger, about]) => offerOf('checkbox', 'asks', danger, !edit.trusted.has(danger), keep(danger), ASKS[danger],

@@ -29,7 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui, current: Popups) {
         ];
         if let Some(popups) = segmented(ui, &options, Some(current))
             && popups != current
-            && app.model.is_online()
+            && app.may_now()
         {
             app.act(Action::Popups(popups), Request::SetPopups { popups });
         }

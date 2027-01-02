@@ -8,6 +8,7 @@ use murmur_proto::EntryId;
 
 use super::{
     message::Wish,
+    message_between as between,
     painted::{self, Goes},
     ways::{self, Way},
 };
@@ -268,7 +269,8 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
         }
         let is_open = Popup::is_id_open(ui.ctx(), popup);
         ui.data_mut(|data| data.insert_temp(menu, is_open));
-        let is_open = is_open || app.talk.more == Some(id);
+        // The menu itself takes the click that opens it, so it has to be there then.
+        let is_open = is_open || more.clicked() || app.talk.more == Some(id);
         if let Some(chosen) = is_open.then(|| choices(app, &more, entry)).flatten() {
             *wish = Some(chosen);
         }
@@ -285,7 +287,8 @@ fn is_closed(app: &App) -> bool {
 }
 
 fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wish> {
-    let blocked = app.model.blocked();
+    let busy = app.is_busy_with(entry.id()).then_some("It is on its way");
+    let blocked = app.model.blocked().or(busy);
     let mut ways = vec![(Way::Copy, "Y")];
     if !is_closed(app) {
         ways.insert(0, (Way::Reply, "R"));
@@ -329,7 +332,22 @@ fn choices(app: &App, open: &eframe::egui::Response, entry: &Entry) -> Option<Wi
         about: to,
         blocked: None,
     }));
+    let other = app.talk.selected.as_ref();
+    let other = other.and_then(|with| between::across(app, with, entry));
+    let there = other.as_ref().map(|(with, _)| {
+        let whose = app.model.words_of(with);
+        format!("See it in the chat of {whose}")
+    });
+    list.extend(there.iter().map(|name| Choice {
+        glyph: icons::CHAT_TEXT,
+        name,
+        about: "",
+        blocked: None,
+    }));
     let chosen = kit::actions(open, &list)?;
+    if chosen == ways.len() + links.len() {
+        return other.map(|(with, id)| Wish::Across(with, id));
+    }
     Some(match ways.get(chosen) {
         Some((way, _)) => Wish::Way(entry.id(), *way),
         None => Wish::Go(Goes::Web(links.get(chosen - ways.len())?.clone())),

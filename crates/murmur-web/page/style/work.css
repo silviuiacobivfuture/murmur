@@ -36,6 +36,20 @@
 .entry-text pre { width: 100%; max-height: 340px; padding: 12px 14px; overflow: auto; }
 .thought .text { color: var(--soft); }
 .failed-notice { gap: 4px; }
+/* A message between two agents has a whole outline and no ground, unlike the Human and an answer. */
+.between { align-self: stretch; margin: 0 28px; }
+.between-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 816px; padding: 9px 13px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--who); }
+.fold-line > .done { color: var(--faint); }
+.no-steps { align-items: flex-start; }
+.diff { display: flex; flex-direction: column; font-size: .9375rem; line-height: 1.45; user-select: text; -webkit-user-select: text; }
+.diff > p { display: flex; gap: var(--s2); padding: 1px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.diff .grow { min-width: 0; }
+.diff .sign { flex: none; width: .75em; text-align: center; font-weight: 650; }
+.diff .gone { color: var(--bad); }
+.diff .gone .grow { text-decoration: line-through; }
+.diff .new { color: var(--good); }
+.change { max-height: 340px; overflow: auto; }
+.change .diff { font: .8125rem/1.5 "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
 
 @media (hover: hover) {
   .fold-line:hover { background: var(--raised); }
@@ -45,6 +59,7 @@
   .fold-body { margin-left: 12px; }
 }
 @media (max-width: 599.98px) {
+  .between { margin: 0; }
   /* What happened needs the room more than when. */
   .fold-line > .cut { white-space: normal; overflow-wrap: anywhere; }
   .fold-body .fold-line > .faint { display: none; }

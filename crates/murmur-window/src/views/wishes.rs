@@ -2,14 +2,16 @@
 //! of the room. Both sides see the same, and both can end it.
 
 use eframe::egui::{Label, RichText, Ui};
-use murmur_proto::{WishInfo, WishState};
+use murmur_core::Address;
+use murmur_proto::{PeopleAsk, Request, WishInfo, WishState};
 
 use super::cards;
 use crate::{
     app::App,
     icons,
     kit::{self, Button},
-    overlays::wish::WishSheet,
+    overlays::{Overlay, ask_first::AskFirst, wish::WishSheet},
+    persons::wishes::Wishing,
     share::words,
     text,
     theme::{self, Palette, Tone},
@@ -178,7 +180,35 @@ fn acts(app: &mut App, ui: &mut Ui, here: &str, wish: &WishInfo, who: &str) {
             .add(Button::new(label).small().blocked(blocked))
             .clicked()
         {
-            app.end_wish(wish.id, done);
+            match (&wish.agent, wish.state) {
+                (Some(agent), WishState::Lent) => ask_end(app, wish, who, agent, done),
+                _ => app.end_wish(wish.id, done),
+            }
         }
     });
+}
+
+/// The same question as for the access of a person, see `shared::ask_end`.
+fn ask_end(app: &mut App, wish: &WishInfo, who: &str, agent: &Address, done: String) {
+    let (title, first) = match wish.is_yours {
+        true => (
+            format!("End your use of {agent}?"),
+            format!("You cannot write to {agent} any more"),
+        ),
+        false => (
+            format!("End the access of {who} to {agent}?"),
+            format!("{who} cannot write to {agent} any more"),
+        ),
+    };
+    let lines = vec![
+        first,
+        "What was read or sent cannot be taken back".into(),
+        "Work that an agent began goes on. To stop it, stop the agent".into(),
+        "To have it again, ask for it again".into(),
+    ];
+    let request = Request::People(PeopleAsk::End { wish: wish.id });
+    app.overlay = Some(Overlay::AskFirst(Box::new(AskFirst {
+        effects: Some(("It counts at once:".into(), lines)),
+        ..AskFirst::new(title, "End access now", Wishing::End(done).into(), request)
+    })));
 }

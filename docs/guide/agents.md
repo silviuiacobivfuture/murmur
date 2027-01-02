@@ -154,7 +154,7 @@ murmur agents run api@laptop "/compact keep the API"
 
 - **If the agent works,** the command runs when its turn is over.
 - **Commands that do not run from here** stay in the list, with the reason and what to do in place of
-  them. Most of them open a panel in the terminal. `/clear` is one too: the agent would leave the room.
+  them. Most of them open a panel in the terminal.
 - **A message that starts with a slash:** put a space before it. A path, such as `/etc/hosts`, is always
   a message.
 - **If the conversation is another one by now,** nothing runs, and murmur tells you. Look at the chat,
@@ -165,6 +165,157 @@ murmur agents run api@laptop "/compact keep the API"
 - This needs Claude Code 2.1.287 or newer on the machine of the agent.
 - Only you can do this, with the PIN of the room. An agent cannot: text from an agent that starts with a
   slash stays text. A person with full access to the room can use it on your agents.
+
+## Usage, status and a new conversation
+
+Above the chat of an agent, and on its page, are small bars:
+
+- **Context:** how full the context of the agent is.
+- **5 h and 7 d:** how much of your Claude plan is used, in the 5 hours and in the 7 days. This is
+  the use of your whole account. So all agents with the same account show the same value.
+
+From 80 percent on, a bar gets another colour and a sign, and the words "nearly full". At 100 percent it
+says "full". Press the bars to open "Usage and status". There you also see when each window begins
+again, and how old the value is.
+
+These things are in the menu with three dots, in the menu of a right click, and as a command in the chat:
+
+| Menu | Command | What it does |
+|---|---|---|
+| Compact | `/compact` | A summary takes the place of the conversation. Words after it say what to keep |
+| New conversation | `/clear` | The agent forgets this conversation, and begins an empty one |
+| Usage | `/usage` | Shows the context, your plan and the cost |
+| Status | `/status` | Shows the model, effort, folder, version, account and MCP servers |
+| MCP servers | `/mcp` | Shows the MCP servers, and changes them |
+| CLAUDE.md | `/memory` | Shows the files with instructions, and changes them |
+| Skills | `/skills`, `/help` | Shows the skills and the commands |
+
+In a terminal:
+
+```
+murmur agents compact api@laptop keep the API
+murmur agents clear api@laptop
+murmur agents usage api@laptop
+murmur agents status api@laptop
+```
+
+- **A new conversation** keeps the agent in its room, with its name, roles, tasks and notes. If it is the
+  lead, it stays the lead. murmur tells you first what stays and what is lost, and asks you.
+- **If the agent works,** the new conversation begins when its turn is over.
+- **Words after `/clear`** are the first thing that the agent reads in the new conversation.
+- **The cost** is an estimate of Claude Code. On a plan you do not pay this amount.
+- **If a value is not known,** murmur says why:
+  - Claude did not answer yet, or a new window began. The next answer brings the value.
+  - The agent uses an API key or a cloud provider. Then it has no plan.
+  - Nobody is logged in to Claude on that machine. Type `/login` in the terminal of the agent.
+  - The Claude of the agent does not tell murmur. Run `claude update` there, then restart the agent.
+  - The machine is away. You see the last values, with their age.
+- **The bars need no PIN.** The cost and the status need it.
+- People with whom you share a room do not see your usage, your folder or your account.
+
+## MCP servers of an agent
+
+An MCP server gives an agent more tools. It is a program that runs on the machine of the agent, or a
+service that gets what the agent sends to it. To see the servers of an agent, do one of these:
+
+- Type `/mcp` in its chat.
+- Choose "MCP servers" in the menu with three dots.
+- Press "Open" in "Usage and status".
+
+For each server, you see how it stands:
+
+| State | What to do |
+|---|---|
+| Connected | Nothing. "Tools" shows what it gives to the agent |
+| It connects | Wait a moment, then press "Look again" |
+| Not connected | Look at its command, its address and its key. Then press "Connect again" |
+| It needs a login | Press "Log in". murmur shows a command. Run it in a terminal on that machine, because it opens a browser there |
+| Off | Press "Turn on" to use it |
+| It waits for a yes | It came with the project. Claude Code asks you in the terminal of the agent, at its next start |
+| Not known | Restart the agent. A server counts from the next start |
+
+To add a server:
+
+1. Press "Add a server".
+2. Paste what the guide of the server shows: a `claude mcp add` line, or JSON. Press "Fill in the form".
+   Or fill in the form yourself.
+3. Choose for whom it counts: this folder, this project, or all folders of that machine.
+4. Press "Go on". murmur shows the exact command or address.
+5. Type your murmur password, and press "Save it".
+6. Restart the agent. The server counts from its next start.
+
+In a terminal:
+
+```
+murmur agents mcp api@laptop
+murmur agents mcp api@laptop add db --env DB_KEY -- npx -y shop-db
+murmur agents mcp api@laptop add prices --url https://shop.example/mcp --header Authorization
+murmur agents mcp api@laptop paste
+murmur agents mcp api@laptop edit db --env DB_KEY
+murmur agents mcp api@laptop off db
+murmur agents mcp api@laptop on db
+murmur agents mcp api@laptop connect db
+murmur agents mcp api@laptop login prices
+murmur agents mcp api@laptop remove db
+```
+
+- **Keys:** Claude Code keeps them in its own settings on that machine. murmur never shows a key that is
+  there, and does not write it into its log. To change a key, type a new one. An empty field stays as
+  it is.
+- **In a project,** a key cannot be in the file, because others get the file too. Use `${DB_KEY}`, and set
+  that variable on each machine.
+- **To test a server,** press "Connect again". The state and the chat show the result.
+- **On, off and "Connect again"** need a running agent. They wait until its turn is over.
+- **A server that you did not add,** such as one of a plugin, you can turn on and off here. You cannot
+  change or remove it here.
+- **To add or change a server,** the machine of the agent needs Claude Code 2.1.327 or newer. If it is
+  older, murmur changes nothing and says so. Run `claude update` there, then try again.
+- **If murmur was started from inside a Claude,** Claude Code takes no server from it. Nothing changes.
+  Run `murmur service restart` on that machine, in a terminal outside of Claude Code.
+- **If Claude Code refuses a change,** murmur puts the old server back, and shows what Claude Code said.
+- **If the machine cannot be reached,** nothing changes. You keep what you typed.
+- Only you can do this. An agent cannot, and a person with whom you share a room cannot.
+
+## CLAUDE.md and the skills of an agent
+
+Claude Code reads files with instructions at its start. To read or change them, type `/memory` in the
+chat of an agent, or choose "CLAUDE.md" in the menu with three dots.
+
+| File | For whom |
+|---|---|
+| CLAUDE.md for all folders | Each Claude of yours on that machine |
+| CLAUDE.md of this folder | Everybody who has the project |
+| .claude/CLAUDE.md of this folder | Everybody who has the project |
+| CLAUDE.local.md of this folder | Only for you, in this folder |
+
+1. Press "Open", or "Write it" if there is no such file.
+2. Change the text, and press "Go on".
+3. Type your murmur password, and press "Save it".
+4. Restart the agent. The text counts from its next start.
+
+In a terminal:
+
+```
+murmur agents memory api@laptop
+murmur agents memory api@laptop project
+murmur agents memory api@laptop project --edit
+murmur agents memory api@laptop all --file my-rules.md
+```
+
+- **If you close the sheet,** your text stays until you close murmur or the page. murmur tells you that it
+  is not saved.
+- **If somebody changed the file meanwhile,** murmur does not write over it. Press "Show what is there now",
+  and put what you need of it into your text.
+- **If murmur cannot read a file,** because it is no text or longer than 256 kilobytes, it does not change it.
+
+To see the skills of an agent, type `/skills` or `/help`, or choose "Skills" in the menu. The list has your
+own skills, those of plugins and MCP servers, and the commands of Claude Code. Press "Use" to put one
+into the chat. There you can add words, and send it. In a terminal:
+
+```
+murmur agents skills api@laptop
+murmur agents run api@laptop /release
+```
 
 ## What others see
 
@@ -205,7 +356,7 @@ Then start as many agents as you want:
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
-This permission also lets murmur start a new lead there, if the lead of a room is gone. See
+This permission also lets murmur start a lead there, if the one of a room is gone. See
 `murmur docs work`.
 
 Did you give this permission before murmur started leads? Then murmur tells you once after the
@@ -220,9 +371,16 @@ says why and what to do.
 
 - **Machine:** `--on` names it. Without `--on`, the agent starts on this machine.
 - **Folder:** `murmur agents folders --on laptop` shows recent folders. Add a folder to look into
-  it. `--create` makes a new one. Without `--folder`, the agent works in murmur's own folder.
+  it. `--create` makes a new one. In the window and on the page, press "Choose another folder". Open it
+  there, or type its path. Without `--folder`, the agent works in murmur's own folder.
 - **More:** `--role worker`, `--project SHOP` and `--model opus`. Each is optional.
 - **Without a window:** `--no-window`. This works only on Linux with systemd.
+- **With a window:** `--window`. You need it only if you turned the windows off.
+
+To turn the windows off for all new agents, open Settings, Agents, and clear "Show a terminal window
+for new agents". The command is `murmur config set agent-windows off`. One machine can differ: set it
+on the page of that machine, or add `--on laptop`. "New agent" begins with this choice, and you can
+still change it for one agent.
 
 Good to know:
 
@@ -235,7 +393,7 @@ Good to know:
 - To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
   murmur find one.
 - To see the folders that you allowed, open the page of the machine and press "Show" beside "Folders
-  for new agents". You can remove them there one by one.
+  for new agents". You can remove them there one by one, or type the path of one more.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
 - `murmur machines allow on` gives this yes together with those for SSH and settings. See
@@ -310,7 +468,8 @@ written something there, "Copy the text" gives it back to you. A message that th
 says so, and you cannot send it again. "Start a new agent" in that chat starts one that can go on with
 the work.
 
-If the agent leads the room, murmur asks who leads next. See `murmur docs work`.
+The lead stays in its room, as a room always has one. You can close its Claude. Then murmur chooses
+another lead, and you can remove the old one. See `murmur docs work`.
 
 ## Machines
 

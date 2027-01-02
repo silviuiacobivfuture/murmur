@@ -1,17 +1,18 @@
 //! What can be set for one machine, and when it warns.
 
 use eframe::egui::{Align, Label, Layout, RichText, Ui, vec2};
-use murmur_proto::{MachineAsk, MachineInfo, MachineTopic, Request, WarningLimits};
+use murmur_core::MachineId;
+use murmur_proto::{ApprovalOf, MachineAsk, MachineInfo, MachineTopic, Request, WarningLimits};
 
 use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, segmented},
+    kit::{self, Button, Checked, segmented},
     machines::words::percent,
     text,
     theme::{self, Tone},
-    views::{fleet, machines::NARROW, policies, room_people},
+    views::{fleet, limits, machines::NARROW, policies, room_people},
 };
 
 pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
@@ -20,6 +21,9 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         kit::badge(ui, icons::WIFI_SLASH, words, Tone::Plain);
     }
     policies::of_machine(app, ui, machine);
+    if !machine.is_foreign {
+        limits::rules::lines(app, ui, &ApprovalOf::Machine(machine.name.clone()));
+    }
     kit::line(ui, 56.0, |ui| {
         kit::right(ui, |ui| {
             fleet::update_button(app, ui, machine);
@@ -64,23 +68,24 @@ fn warn(app: &mut App, ui: &mut Ui, machine: &MachineInfo, limits: &WarningLimit
     let room = text::size(limits.disk_bytes);
     let about = format!("Less than this is free, and less than {room}.");
     let mut new = limits.clone();
-    let disk = shares(limits.disk, &[50, 100, 200]);
-    let memory = shares(limits.memory, &[50, 100]);
     let heat = [(true, "On".to_owned()), (false, "Off".to_owned())];
     let mut is_changed = false;
-    if let Some(disk) = choice(ui, "When a disk is almost full", &about, &disk, limits.disk) {
+    let name = "When a disk is almost full";
+    let disk = (limits.disk, &[50, 100, 200][..]);
+    if let Some(disk) = share(app, ui, (machine.id, 0), (name, &about), disk) {
         (new.disk, is_changed) = (disk, true);
     }
     let name = "When little memory is left";
     let about = "Less than this is available.";
-    if let Some(memory) = choice(ui, name, about, &memory, limits.memory) {
+    let memory = (limits.memory, &[50, 100][..]);
+    if let Some(memory) = share(app, ui, (machine.id, 1), (name, about), memory) {
         (new.memory, is_changed) = (memory, true);
     }
     let about = "A sensor is as hot as the system allows.";
     if let Some(heat) = choice(ui, "When it is too hot", about, &heat, limits.heat) {
         (new.heat, is_changed) = (heat, true);
     }
-    if is_changed && app.model.blocked().is_none() {
+    if is_changed && app.may_now() {
         let ask = MachineAsk {
             machine: Some(machine.name.clone()),
             about: MachineTopic::SetWarnings(new),
@@ -92,7 +97,43 @@ fn warn(app: &mut App, ui: &mut Ui, machine: &MachineInfo, limits: &WarningLimit
     }
 }
 
-fn shares(now: u16, others: &[u16]) -> Vec<(u16, String)> {
+/// Which share is left when murmur warns: one of the usual ones, or another one from 1 to
+/// 90 %. `at` is the machine and which of its two shares this is.
+fn share(
+    app: &mut App,
+    ui: &mut Ui,
+    (id, at): (MachineId, usize),
+    (name, about): (&str, &str),
+    (now, usual): (u16, &[u16]),
+) -> Option<u16> {
+    let typed = app.machines.of(id).shares.get_mut(at)?;
+    let mut options: Vec<_> = shares(now, usual);
+    options.push((None, "Other".to_owned()));
+    let current = typed.is_none().then_some(now);
+    match choice(ui, name, about, &options, current) {
+        Some(None) => *typed = Some(String::new()),
+        Some(chosen) => {
+            *typed = None;
+            return chosen;
+        }
+        None => {}
+    }
+    let text = typed.as_mut()?;
+    Checked::new(("share", at), "Percent")
+        .hint("1 to 90")
+        .show(ui, text);
+    let percent = text.trim().trim_end_matches('%').trim().parse::<u16>().ok();
+    let percent = percent.filter(|percent| (1..=90).contains(percent));
+    let wrong = percent.is_none().then_some("Write a number from 1 to 90");
+    let set = Button::new("Warn at this share").blocked(wrong);
+    if ui.add(set).clicked() {
+        *typed = None;
+        return percent.map(|percent| percent * 10);
+    }
+    None
+}
+
+fn shares(now: u16, others: &[u16]) -> Vec<(Option<u16>, String)> {
     let mut all: Vec<_> = others.iter().copied().chain([0, now]).collect();
     all.sort_unstable();
     all.dedup();
@@ -100,7 +141,9 @@ fn shares(now: u16, others: &[u16]) -> Vec<(u16, String)> {
         0 => "Off".to_owned(),
         share => percent(share),
     };
-    all.into_iter().map(|share| (share, word(share))).collect()
+    all.into_iter()
+        .map(|share| (Some(share), word(share)))
+        .collect()
 }
 
 /// A setting with its choices beside it, or below on a phone.

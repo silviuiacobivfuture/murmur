@@ -109,7 +109,7 @@ const quickLine = (key, time, one) => h('article', { key, class: 'spoken whose o
   h('div', { class: 'bubble who-said' }, h('div', { class: 'said-text' }, chat.made ? chat.made.paintText(one.text) : one.text),
     one.files > 0 && faint(plural(one.files, 'file', 'files'))),
   h('div', { class: 'line', role: 'note' }, icon('ARROWS_LEFT_RIGHT', 16, 'accent'), h('span', { class: 'small medium grow' }, `Sent to ${at(one.to)} in ${one.room_name} without the router`),
-    button('Open', () => openHanded(one), { small: true, name: `Open the chat with ${at(one.to)}` })),
+    button('Open', () => openHanded(one), { small: true, 'aria-label': `Open the chat with ${at(one.to)}` })),
   h('div', { class: 'states foot' }, time));
 
 function routerLine(item, sent) {
@@ -123,7 +123,7 @@ function routerLine(item, sent) {
     if (!one || sent.get(idOf(one.message)) !== one) return null;
     return h('div', { key, class: 'line', role: 'note' }, icon('ARROWS_LEFT_RIGHT', 16, 'accent'),
       h('span', { class: 'lines grow' }, h('span', { class: 'small medium' }, `${one.by_human ? 'You sent it' : 'Sent'} to ${at(one.to)} in ${one.room_name}`), one.note && faint(oneLine(one.note, 300))),
-      button('Open', () => openHanded(one), { small: true, name: `Open the chat with ${at(one.to)}` }),
+      button('Open', () => openHanded(one), { small: true, 'aria-label': `Open the chat with ${at(one.to)}` }),
       button('Send elsewhere', () => openElsewhere(one.message), { small: true, icon: 'ARROWS_LEFT_RIGHT', blocked: blocked() }));
   }
   const message = event.message || event.answer;
@@ -139,12 +139,16 @@ function routerLine(item, sent) {
 function openHanded({ room, to }) {
   const known = rooms().find(({ id }) => id === room);
   if (!known) {
-    addDone(`${thisMachine()} is not in that room, so its chats are not here`);
+    addNo(`${thisMachine()} is not in that room, so its chats are not here`);
     draw();
     return;
   }
   if (room !== here.id) {
-    if (whyNotGo(room)) return;
+    if (whyNotGo(room)) {
+      addNo(whyNotGo(room));
+      draw();
+      return;
+    }
     switchRoom(room);
   }
   openConversation(at(to));

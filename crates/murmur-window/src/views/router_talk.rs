@@ -251,7 +251,7 @@ fn open(app: &mut App, ui: &Ui, (room, to): (&str, &Address)) {
     let mut rooms = status.into_iter().flat_map(|status| &status.rooms);
     if !rooms.any(|one| one.id == room) {
         let words = "This machine is not in that room, so its chats are not here";
-        app.notices.done(words.into(), None);
+        app.notices.refused(words.into());
         return;
     }
     let spot = Spot {

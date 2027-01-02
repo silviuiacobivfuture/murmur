@@ -15,7 +15,7 @@ use murmur_proto::{Failure, Request};
 use murmur_update::UpdateError;
 use serde_json::json;
 
-use crate::{Outcome, hotkeys, plugin_folder};
+use crate::{Outcome, hotkeys, plugin};
 
 /// How long the service may take to stop.
 const STOP: Duration = Duration::from_secs(15);
@@ -139,7 +139,7 @@ impl Done {
     }
 
     fn plugin(&mut self) -> Result<(), Failure> {
-        let folder = plugin_folder();
+        let folder = plugin::folder();
         if !folder.exists() {
             return Ok(());
         }

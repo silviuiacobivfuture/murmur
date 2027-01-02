@@ -10,8 +10,8 @@ use murmur_core::{Address, MachineId, NameCheck, Named};
 use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_proto::{
-    AgentStatus, Area, Author, Change, EntryId, Knows, NamedChange, NewAgent, PeerAnswer,
-    PeerAsked, Reply, Sender, StartAsk, StartReply, Tune, WishAnswer,
+    AgentStatus, Area, Knows, NewAgent, PeerAnswer, PeerAsked, Reply, Sender, StartAsk, StartReply,
+    WishAnswer,
 };
 
 use super::{
@@ -23,7 +23,7 @@ use super::{
     options::check_model,
     places,
     state::{Wanted, What},
-    told,
+    told, windows,
 };
 use crate::{
     DaemonError, RoleError, StartError,
@@ -98,42 +98,6 @@ pub(crate) async fn handle(
     Ok(Reply::Start(reply))
 }
 
-/// Before a yes is written down: whether the Human who says it can prove it to the
-/// machine where a lead is to start.
-pub(crate) fn may_ask(hub: &Hub, change: &NamedChange, by: &By) -> Result<(), DaemonError> {
-    let Change::StartLead { machine, .. } = change else {
-        return Ok(());
-    };
-    let name = hub.machine_name(hub.key.id());
-    match name.as_ref() == Some(machine) {
-        true => Ok(()),
-        false => human::carried(hub, Area::Starts, by).map(|_| ()),
-    }
-}
-
-/// Another machine of this Human asks for a lead. Nothing happens unless that is
-/// allowed here, and `replaces` is still the newest choice.
-pub(crate) async fn ordered(
-    hub: &Hub,
-    folder: Option<String>,
-    replaces: Option<EntryId>,
-    shown: Shown<'_>,
-) -> Result<(), DaemonError> {
-    human::decides(hub, Area::Starts, &shown).await?;
-    let wanted = Wanted {
-        machine: hub.key.id(),
-        folder,
-        what: What::Lead {
-            replaces,
-            tune: Tune::default(),
-            why: None,
-        },
-        window: false,
-    };
-    super::want(hub, wanted);
-    Ok(())
-}
-
 /// Does it on this machine, in the room of `hub`.
 pub(crate) async fn answer(
     house: &Arc<House>,
@@ -159,7 +123,10 @@ pub(crate) async fn answer(
             StartReply::Folders(tokio::task::block_in_place(list)?)
         }
         StartAsk::New { agent, .. } => new(house, &room, agent)?,
-        StartAsk::Again { agent, window } => again(house, &room, &agent, window)?,
+        StartAsk::Again { agent, window } => {
+            let window = window.unwrap_or_else(|| windows::shows(house, hub));
+            again(house, &room, &agent, window)?
+        }
         StartAsk::Show { agent } => show(house, &room, &agent)?,
         StartAsk::Stop { agent } => stop(house, hub, &agent).await?,
         StartAsk::Wish {
@@ -210,25 +177,19 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
     if let Some(model) = &agent.model {
         check_model(model)?;
     }
-    let what = match agent.lead {
-        true => What::Lead {
-            replaces: hub.with(|active| {
-                let chosen = active.engine.last_lead().map(|lead| lead.chosen);
-                Ok::<_, DaemonError>(chosen)
-            })?,
-            tune: agent.tune(),
-            why: None,
-        },
-        false => What::New(Box::new(agent.clone())),
-    };
+    if agent.lead {
+        // An older program. Who leads, and where, is for murmur alone.
+        return Err(super::nobody_chooses());
+    }
+    let what = What::New(Box::new(agent.clone()));
     let wanted = Wanted {
         machine: hub.key.id(),
         folder: agent.folder.clone(),
         what,
-        window: agent.window,
+        window: agent.window.unwrap_or_else(|| windows::shows(house, hub)),
     };
     check(house, hub, &wanted)?;
-    if let Some(name) = agent.name.as_ref().filter(|_| !agent.lead) {
+    if let Some(name) = &agent.name {
         let known = hub.with(|active| Ok::<_, DaemonError>(active.engine.agents()))?;
         let mut taken: Vec<_> = known.into_iter().map(|one| one.name).collect();
         taken.extend(hub.fleet.starts.names(hub.key.id()));
@@ -237,19 +198,7 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
             .check(name.as_str());
         name.map_err(EngineError::from)?;
     }
-    if agent.lead && hub.fleet.starts.is_lead_starting() {
-        return Err(RoleError::Running.into());
-    }
     let folder = places::usable(house, hub, agent.folder.as_deref(), agent.create)?;
-    if agent.lead {
-        // It leaves the same trace as any other choice of a lead, and ends a request of
-        // an agent for the same.
-        let change = Change::StartLead {
-            machine: hub.key.id(),
-            folder: agent.folder.clone(),
-        };
-        hub.update(|engine| engine.make_change(Author::Human, change, now()))?;
-    }
     begun(begin(house, room, wanted, &folder)?)
 }
 

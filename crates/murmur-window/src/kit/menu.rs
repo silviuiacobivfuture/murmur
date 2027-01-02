@@ -38,7 +38,13 @@ pub(super) fn entry(
     let left = 10.0 + theme::ICON + 8.0;
     let color = if enabled { p.text } else { p.faint };
     let painter = ui.painter();
-    let title = painter.layout_no_wrap(name.into(), theme::medium(theme::BODY), color);
+    // A long name takes a second line, so that all of it can be read.
+    let title = painter.layout(
+        name.into(),
+        theme::medium(theme::BODY),
+        color,
+        width - left - 10.0,
+    );
     let small = theme::regular(theme::SMALL);
     let color = if enabled { p.soft } else { p.faint };
     let about = painter.layout(about.into(), small, color, width - left - 10.0);

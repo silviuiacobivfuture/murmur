@@ -47,8 +47,15 @@ pub(crate) const TRIAL: &str = "trial.json";
 pub(crate) const LATER: &str = "later.json";
 /// The Human was asked what their other machines may do on this one.
 pub(crate) const OFFERED: &str = "offered.json";
+/// As `DEFAULTS`: how often this machine was there, see `start::record`.
+pub(crate) const RECORD: &str = "record.json";
 /// The Human knows that the yes for starts also starts leads, see `start::told`.
 pub(crate) const STARTS_TOLD: &str = "starts_told.json";
+/// What an update had to do here, see `moving`. Versions before 0.9 do not know it.
+pub(crate) const MOVING: &str = "moving-on.json";
+pub(crate) const MOVING_LOCK: &str = "moving-on.lock";
+/// What of it is in the log.
+pub(crate) const MOVING_TOLD: &str = "moving-on-told.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here, as versions long ago noted it. Now the group of the
 /// Human's machines knows that (`page::choice`).

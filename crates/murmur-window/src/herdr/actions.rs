@@ -62,6 +62,10 @@ impl App {
             Act::Keys => self.open_dialog(Dialog::keys()),
             Act::Settings => self.open_dialog(Dialog::Settings),
             Act::Detach => self.set_layout(Layout::Murmur),
+            Act::Reload if self.model.is_online() => {
+                let words = "murmur is connected. Nothing has to be loaded again";
+                self.notices.refused(words.into());
+            }
             Act::Reload => self.link.retry(),
             Act::Waiting => self.open_waiting(),
             Act::Sidebar => self.toggle_sidebar(),
@@ -136,7 +140,7 @@ impl App {
                 }
                 match self.pane_now().and_then(|pane| self.who_in(&pane)) {
                     Some(who) => self.open_work(who),
-                    None => self.notices.done("This pane has no agent".into(), None),
+                    None => self.notices.refused("This pane has no agent".into()),
                 }
             }
             Act::More(id) => {

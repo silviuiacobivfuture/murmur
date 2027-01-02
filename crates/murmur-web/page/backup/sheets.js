@@ -9,9 +9,10 @@ function backupSheet(what, more) {
     kind: 'backup', what, file: what === 'auto' ? auto.folder || '' : '', secret: '', repeated: '', password: '', others: '', on: true, copies: Boolean(auto.copies), files: what === 'auto' && Boolean(auto.files), renews: !(known && known.has_secret),
     machine: thisMachine(), areLost: null, named: new Set(), preview: null, found: null, done: null, failure: null, waiting: false, view: backupView, isSheet: true, ...more,
   };
-  if (what === 'lost') askBackup(sheet, 'look_lost', { ask: 'look_lost', machine: sheet.lost }, (found) => { sheet.found = found; });
+  if (what === 'lost') lookLost(sheet);
   return sheet;
 }
+const lookLost = (sheet) => askBackup(sheet, 'look_lost', { ask: 'look_lost', machine: sheet.lost }, (found) => { sheet.found = found; });
 
 const BACKUP_TEXTS = {
   look_lost: ['What this machine has is not known', null],
@@ -102,7 +103,8 @@ function backupView(sheet) {
   return [
     overlayTitle(title),
     h('div', { key: 'fields', class: 'scroll ask-about' }, done ? BACKUP_DONE[what](sheet) : BACKUP_FIELDS[what](sheet),
-      failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure))),
+      failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure),
+        what === 'lost' && !found && line(button('Try again', () => lookLost(sheet), { blocked: blocked() || (waiting ? 'murmur looks now' : null) })))),
     !done && h('p', { key: 'on', class: 'line soft' }, icon('DESKTOP'), h('span', null, waiting ? 'Working on it. This can take some minutes.' : `This is done on ${thisMachine()}.`)),
     done ? h('div', { class: 'line ends' }, button(isGone ? 'Close' : 'Done', closeOverlay, { look: isGone ? undefined : 'primary' }), isGone && button('Change the password', choosePasswordNow, { look: 'primary' }))
       : overlayButtons(button(label, sheet.submit, { look: what === 'lost' ? 'danger' : 'primary', blocked: reason })),

@@ -106,6 +106,7 @@ fn place(starting: &Starting, machine: &Label) -> StartPlace {
         terminal: starting.no_window.is_none().then(|| "ghostty".into()),
         no_window: starting.no_window.clone(),
         background: true,
+        usual_window: Some(true),
         missing: starting.missing.clone(),
         home: "/home/dev".into(),
         recent: vec![
@@ -221,18 +222,29 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
     Reply::Start(match ask {
         StartAsk::Look { machine } => StartReply::Place(Box::new(place(starting, machine))),
         StartAsk::Browse { folder, .. } => StartReply::Folders(browse(folder.as_deref())),
-        StartAsk::New { machine, agent } => {
-            begin(starting, machine, agent.name.as_ref(), agent.window)
-        }
-        StartAsk::Again { agent, window } => {
-            begin(starting, &agent.machine, Some(&agent.agent), *window)
-        }
+        StartAsk::New { machine, agent } => begin(
+            starting,
+            machine,
+            agent.name.as_ref(),
+            agent.window.unwrap_or(true),
+        ),
+        StartAsk::Again { agent, window } => begin(
+            starting,
+            &agent.machine,
+            Some(&agent.agent),
+            window.unwrap_or(true),
+        ),
         StartAsk::Show { agent } => begin(starting, &agent.machine, Some(&agent.agent), true),
         StartAsk::Answer {
             machine, id, agent, ..
         } => {
             let answered = match agent {
-                Some(agent) => begin(starting, machine, agent.name.as_ref(), agent.window),
+                Some(agent) => begin(
+                    starting,
+                    machine,
+                    agent.name.as_ref(),
+                    agent.window.unwrap_or(true),
+                ),
                 None => StartReply::Done,
             };
             if let Some(starts) = &mut facts(status, machine).starts {

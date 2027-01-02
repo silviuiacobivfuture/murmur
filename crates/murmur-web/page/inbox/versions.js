@@ -18,20 +18,26 @@ function versionMachine({ machine: name, version, is_newest: isNewest, online, s
 const answerUpdate = (version, answer, room, isNew = false) => act({ kind: 'update-answer', path: 'asks/updates', room, version, answer, isNew, body: { ask: 'answer', version, answer } });
 const updateTo = (list, room) => act({ kind: 'update', path: 'update', room, machine: list[0] || null, body: { machines: list } });
 
+// As `Versions::about_lead`.
+const isBefore09 = (version) => version === null || /^0\.[0-8]\./.test(version);
+const aboutLead = ({ target, machines: all }) => !isBefore09(target) && all.some(({ version }) => isBefore09(version ?? null))
+  && 'A machine from before 0.9 can show another lead until it is updated. The lead that the newer machines show is the right one.';
+
 function versionsCard(versions, room) {
   const { target, machines: all } = versions;
-  return versionList(all.map((machine) => versionMachine(machine, versions)), target, (choice, machine) => {
+  const lead = aboutLead(versions);
+  return [versionList(all.map((machine) => versionMachine(machine, versions)), target, (choice, machine) => {
     if (choice === 'all') updateTo([], room);
     else if (choice === 'later') answerUpdate(target, 'later', room);
     else if (choice === 'one') updateTo([machine.name], room);
     else askOwner(machine, target);
-  });
+  }), lead && note(lead)];
 }
 
 // murmur tells the other Human as well. A word from this one helps.
 function askOwner({ name, human }, target) {
-  copyText(`Please update murmur on ${name} to ${target}: press “Update all” in murmur there, or run \`murmur update\`. Until then our agents' messages wait.`, `Copied a message for ${human}. murmur on ${name} asks them too`);
-  versionsSeen.asked.add(`${name} ${target}`);
+  const isCopied = copyText(`Please update murmur on ${name} to ${target}: press “Update all” in murmur there, or run \`murmur update\`. Until then our agents' messages wait.`, `Copied a message for ${human}. murmur on ${name} asks them too`);
+  if (isCopied) versionsSeen.asked.add(`${name} ${target}`);
   draw();
 }
 

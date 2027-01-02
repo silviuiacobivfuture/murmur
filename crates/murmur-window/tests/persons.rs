@@ -141,6 +141,35 @@ fn a_wish_is_shown_and_refused_with_a_reason() {
     assert!(asked.iter().any(is_no), "{asked:?}");
 }
 
+#[test]
+fn the_end_of_a_lent_agent_asks_first() {
+    let mut state = people::shared();
+    persons::wish(&mut state.persons, "bob", "to check my plan");
+    let lent = &mut state.persons.wishes[0];
+    lent.state = murmur_proto::WishState::Lent;
+    lent.agent = Some("reviewer@desk".parse().unwrap());
+    lent.level = Some(murmur_proto::ShareLevel::View);
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Rooms");
+    stage.reach("Open home, ");
+    stage.reach("Open People: ");
+    stage.wait_for("bob asked you for an agent");
+    stage.reach("End");
+    shows(
+        &stage,
+        &[
+            "End the access of bob to reviewer@desk?",
+            "bob cannot write to reviewer@desk any more",
+            "To have it again, ask for it again",
+        ],
+    );
+    let is_end = |ask: &PeopleAsk| matches!(ask, PeopleAsk::End { .. });
+    assert!(!asked(&stage).iter().any(is_end));
+    stage.click("End access now");
+    stage.settle();
+    assert!(asked(&stage).iter().any(is_end));
+}
+
 fn near(stage: &mut Stage) {
     stage.view("Rooms");
     stage.wait_for("People on your net");

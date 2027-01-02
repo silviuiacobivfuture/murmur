@@ -87,22 +87,9 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
     let shown = app.model.status.as_ref().filter(|_| app.is_here(room));
     match change {
         Change::Approval { of, policy } => approval(app, room, of, *policy),
-        Change::Lead { agent } => {
-            let before = shown.and_then(|status| status.lead.as_ref());
-            Facts::new(
-                "The lead",
-                before.map(Address::to_string),
-                agent.to_string(),
-            )
-            .means(format!(
-                "{agent} then splits up work and gathers the results. It can allow nothing \
-                     for you."
-            ))
-        }
-        Change::StartLead { machine, .. } => {
-            Facts::new("A new lead", None, format!("starts on {machine}")).means(format!(
-                "A new Claude starts on {machine}, leads from then on and uses your Claude plan."
-            ))
+        // Only in old entries. No such request waits any more.
+        Change::Lead { .. } | Change::StartLead { .. } => {
+            Facts::new("The lead", None, "Stays as it is").means("murmur chooses it by itself.")
         }
         Change::Include { agent, .. } => {
             Facts::new(format!("{agent} counts too"), Some("No".into()), "Yes")

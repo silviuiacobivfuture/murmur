@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Area, ArrangeAsk, DefaultsAsk, DriveAsk, Failure, FirstPin, KeyAct, LocalAsk, LocalPlace,
     NetChange, Nets, Permits, Permitted, PlaneAsk, Pressed, Reply, Request, RouteAsk, Secret,
-    SoundAsk, StartFolders, Storage, StreamOf, Tune, UpdateAsk, room::is_false,
+    SoundAsk, StartFolders, StartWindows, Storage, StreamOf, Tune, UpdateAsk, room::is_false,
 };
 
 /// How long another network is tried before the machine goes back by itself.
@@ -172,6 +172,9 @@ pub struct MachineSettings {
     pub fast_sending: bool,
     /// Whether it looks for new versions.
     pub update_check: bool,
+    /// Whether new agents there get a window.
+    #[serde(default, skip_serializing_if = "StartWindows::is_default")]
+    pub start_windows: StartWindows,
     /// Whether the router asks before every message.
     pub always_ask: bool,
     /// The model and the effort of the router there. Empty is its own.
@@ -229,6 +232,7 @@ impl Request {
             Self::SetLimits { .. }
             | Self::SetFileLimits { .. }
             | Self::SetPopups { .. }
+            | Self::Defaults(DefaultsAsk::Windows { .. })
             | Self::Sounds(SoundAsk::Volume { .. })
             | Self::SetFastSending { .. }
             | Self::Updates(UpdateAsk::Look { .. })
@@ -243,7 +247,11 @@ impl Request {
             | Self::EnableAgent { .. }
             | Self::Sounds(SoundAsk::Test { .. })
             // For a conversation as it is now, so it is never done later.
-            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. })
+            | Self::Drive(DriveAsk::Set { .. } | DriveAsk::Run { .. } | DriveAsk::Fresh { .. })
+            // They name programs, addresses and texts of the Human, so they are more than a look.
+            | Self::Drive(
+                DriveAsk::Parts { .. } | DriveAsk::Memory { .. } | DriveAsk::Change { .. },
+            )
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
             | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects { .. })
@@ -357,6 +365,11 @@ impl Request {
             Self::Defaults(DefaultsAsk::Pin { new, current }) => {
                 *current = None;
                 (None, new.take())
+            }
+            // The proof stands in for it. A key of a server goes to the machine that gets it.
+            Self::Drive(DriveAsk::Change { password, .. }) => {
+                *password = None;
+                (None, None)
             }
             Self::ChangeNets { password, .. } => {
                 *password = Secret::default();

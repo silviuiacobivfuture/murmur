@@ -27,4 +27,10 @@ pub struct AgentInfo {
     pub activity: String,
     /// When `status` last changed, in Unix milliseconds.
     pub since: u64,
+    /// When it joined the room, in Unix milliseconds. 0 if its machine does not say.
+    #[serde(default)]
+    pub joined: u64,
+    /// Its colour, as `give_hues` says. Only in a status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hue: Option<u8>,
 }

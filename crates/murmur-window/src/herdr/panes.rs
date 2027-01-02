@@ -31,7 +31,7 @@ use crate::{
     look::policy,
     text::one_line,
     theme::{self, Palette},
-    views::{cards, work, work_lines::stamp},
+    views::{cards, plan, work, work_lines::stamp},
     whose::Named,
 };
 
@@ -215,6 +215,7 @@ impl View<'_> {
         let most = (area.height() * MOST_ASKED).min(above.height());
         let (feed, cards) = above.split_top_bottom_at_y(above.bottom() - asked.min(most));
         self.take_keys(app, ui, is_known);
+        let feed = self.gauges(app, ui, feed, who);
         self.feed(app, ui, feed, who, title);
         let now_asked = self.asked(app, ui, cards, who, title);
         let now_prompt = match is_known {
@@ -227,6 +228,19 @@ impl View<'_> {
             ui.ctx().request_repaint();
         }
         line
+    }
+
+    /// How full its context and the plan are, above what it did. Returns what is left.
+    fn gauges(&self, app: &mut App, ui: &mut Ui, area: Rect, who: &Address) -> Rect {
+        let height = plan::height(ui);
+        let seat = app.seat(&Recipient::Agent(who.clone()));
+        let Some(seat) = seat.filter(|_| area.height() > 4.0 * height) else {
+            return area;
+        };
+        let (bars, rest) = area.split_top_bottom_at_y(area.top() + height);
+        let bars = bars.shrink2(vec2(look::ch(ui), 0.0));
+        plan::gauges_in(app, ui, bars, &seat);
+        rest
     }
 
     fn take_keys(&self, app: &mut App, ui: &Ui, is_known: bool) {

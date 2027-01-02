@@ -25,7 +25,7 @@ use crate::{
     human, limits,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, page, plane,
+    machine, moving, news, no_answer, own, page, plane,
     profile::Profile,
     router, sounds, ssh, start, tasks, versions, vitals, work,
 };
@@ -33,8 +33,7 @@ use crate::{
 /// Starts `murmur update` outside the daemon, which it will restart.
 pub type Updater = Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>;
 
-/// An agent is not restarted long after the Human wanted it, for example when a
-/// laptop wakes up the next morning.
+/// An agent is not restarted long after the Human wanted it, as when a laptop wakes up later.
 const RESTART_WITHIN_MILLIS: u64 = 10 * 60 * 1000;
 /// An update that says nothing for this long has failed.
 const UPDATE_LIMIT: Duration = Duration::from_secs(15 * 60);
@@ -69,7 +68,7 @@ pub(crate) struct Fleet {
     /// for this to change.
     launchers: Mutex<HashMap<String, watch::Sender<Asked>>>,
     /// The launcher of each Claude session.
-    launched: Mutex<HashMap<String, String>>,
+    pub(crate) launched: Mutex<HashMap<String, String>>,
     /// Changes with every room of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,
@@ -87,6 +86,7 @@ pub(crate) struct Fleet {
     pub(crate) own: own::State,
     pub(crate) router: router::State,
     pub(crate) vitals: vitals::State,
+    pub(crate) moving: moving::State,
     pub(crate) no_answers: no_answer::State,
     pub(crate) accounts: plane::Accounts,
     pub(crate) drive: drive::State,
@@ -181,6 +181,7 @@ impl Fleet {
         let own = own::facts(&self.own, engine);
         Facts {
             people: true,
+            moved: self.moving.facts(engine, is_waiting),
             version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),
@@ -197,6 +198,7 @@ impl Fleet {
             starts: Some(self.starts.starts(engine)),
             sounds: sounds::facts(engine, own.as_ref().map(|own| own.group)),
             log_closed: log::closed(engine, own.as_ref().map(|own| own.group)),
+            start_windows: start::windows::facts(engine, own.as_ref().map(|own| own.group)),
             page: page::facts(engine, own.as_ref().map(|own| own.group)),
             own,
             tunes: drive::tuned(&self.drive, engine),

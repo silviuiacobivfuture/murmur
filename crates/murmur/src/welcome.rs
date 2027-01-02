@@ -8,7 +8,7 @@ use murmur_desktop::hotkeys::{Action, Place};
 use murmur_proto::Failure;
 use tokio::task::block_in_place;
 
-use crate::{hotkeys, install_plugin, settings::Settings};
+use crate::{hotkeys, plugin, settings::Settings};
 
 /// After every way to get into a room. Only for people: scripts pass options, and get no questions.
 /// Without any command, murmur offers setup itself.
@@ -93,7 +93,7 @@ fn offer_plugin(env: &mut Env) -> Result<(), CliError> {
     );
     if env.agree("Add murmur to Claude Code?", true, "a terminal")? {
         env.busy("Adding the plugin to Claude Code");
-        match install_plugin() {
+        match plugin::install() {
             Ok(done) => finished(env, done),
             Err(failure) => later(env, &failure, "murmur plugin install"),
         }

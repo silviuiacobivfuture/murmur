@@ -30,6 +30,9 @@ impl App {
             let answer = |app: &mut Self| app.work_answered(ctx, id, result);
             return self.with_feed(&who, answer).flatten();
         }
+        if self.talk.work.asked.contains_key(&id) {
+            return self.with_chat(|app| app.work_answered(ctx, id, result));
+        }
         let Some(asked) = self.work.asked.remove(&id) else {
             return self.others_answered(ctx, id, result);
         };

@@ -36,6 +36,8 @@ pub fn agent(name: &str, title: &str, status: AgentStatus, activity: &str) -> Ag
         folder: "/work/project".into(),
         activity: activity.into(),
         since: NOW - 190_000,
+        joined: 0,
+        hue: None,
     }
 }
 

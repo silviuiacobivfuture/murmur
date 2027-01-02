@@ -11,9 +11,9 @@ mod back;
 pub mod backup;
 pub mod bounds;
 pub mod change;
+pub mod claude;
 pub mod confirm;
 pub mod defaults;
-pub mod dismiss;
 mod elsewhere;
 pub mod files;
 pub mod finder;
@@ -25,6 +25,7 @@ pub mod help;
 mod help_keys;
 pub mod invite;
 mod keys;
+mod length;
 pub mod limits;
 pub mod login;
 pub mod members;
@@ -50,6 +51,7 @@ mod room_first;
 mod room_found;
 pub mod router;
 pub mod share_text;
+pub mod skills;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
@@ -57,11 +59,10 @@ mod task_times;
 pub mod template_file;
 pub mod timed;
 pub mod tune;
+pub mod usage;
 pub mod wish;
 
-use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Stroke, Ui, Vec2,
-};
+use eframe::egui::{self, Align2, CornerRadius, Frame, Id, Key, Margin, Modal, Ui, Vec2};
 use murmur_proto::PhoneId;
 
 use keys::{arrows, focus_once};
@@ -75,6 +76,7 @@ use crate::{
     views::{plane_accounts, serving},
 };
 
+pub(crate) use self::parts::{edge, shade};
 pub use self::{
     back::{opens, show},
     parts::{explained, failure_lines, is_entered, title},
@@ -116,6 +118,10 @@ pub enum Overlay {
     Timed(Box<timed::Timed>),
     /// The model and the effort of an agent.
     Tune(Box<tune::TuneSheet>),
+    Usage(Box<usage::UsageSheet>),
+    /// Its MCP servers and its files.
+    Claude(Box<claude::ClaudeSheet>),
+    Skills(Box<skills::SkillsSheet>),
     Net(net::NetEdit),
     NetMove(Box<net_move::MoveSheet>),
     OnPhone(on_phone::OnPhone),
@@ -131,7 +137,6 @@ pub enum Overlay {
     Problem(problem::Problem),
     Confirm(confirm::Confirm),
     /// For the lead of the room.
-    Dismiss(dismiss::Dismiss),
     Invite(invite::Invite),
     Accept(accept::Accept),
     Name(name::Name),
@@ -159,6 +164,7 @@ impl Overlay {
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
             Self::Permit(sheet) => sheet.renamed(renames),
+            Self::Invite(sheet) => sheet.renamed(renames),
             Self::Move(sheet) => sheet.renamed(renames),
             _ => {}
         }
@@ -174,6 +180,7 @@ impl Overlay {
                 | Self::LogIn(_)
                 | Self::Own(_)
                 | Self::Backup(_)
+                | Self::Claude(_)
                 | Self::Permit(_)
                 | Self::Move(_)
                 | Self::Give(_)
@@ -252,6 +259,7 @@ fn draw(app: &mut App, ctx: &egui::Context) {
         Overlay::Pin(pin) if close => pin.cancelled(app),
         Overlay::LogIn(login) if close => login.cancelled(app),
         Overlay::Permit(sheet) if close => sheet.close(app),
+        Overlay::Invite(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>
@@ -319,22 +327,6 @@ fn above<R>(
         })
 }
 
-/// What is over the window while a dialog is open.
-pub(crate) fn shade(ctx: &egui::Context) -> Color32 {
-    match ctx.global_style().visuals.dark_mode {
-        true => Color32::from_black_alpha(153),
-        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
-    }
-}
-
-/// A line around a dialog, where it would not be seen without one.
-pub(crate) fn edge(ui: &Ui) -> Stroke {
-    match crate::herdr::look::is_on(ui) {
-        true => Stroke::new(1.0, crate::herdr::look::edge(ui)),
-        false => Stroke::NONE,
-    }
-}
-
 /// A dialog of its own for something to decide, such as `kit::Ask`. Returns also
 /// whether it was left with Escape or by a click beside it.
 pub fn sheet<R>(ctx: &egui::Context, contents: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
@@ -369,6 +361,9 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Afar(sheet) => sheet.show(app, ui),
         Overlay::Folders(sheet) => sheet.show(app, ui),
         Overlay::Tune(sheet) => sheet.show(app, ui),
+        Overlay::Usage(sheet) => sheet.show(app, ui),
+        Overlay::Claude(sheet) => sheet.show(app, ui),
+        Overlay::Skills(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Bounds(sheet) => sheet.show(app, ui),
         Overlay::Timed(sheet) => sheet.show(app, ui),
@@ -385,7 +380,6 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Backup(sheet) => sheet.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
-        Overlay::Dismiss(dismiss) => dismiss.show(app, ui),
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
         Overlay::Name(name) => name.show(app, ui),

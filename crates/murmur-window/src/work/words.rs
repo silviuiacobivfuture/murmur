@@ -3,7 +3,10 @@
 use std::collections::HashSet;
 
 use super::track::{Step, Track};
-use crate::text::{one_line, plural};
+use crate::{
+    icons,
+    text::{one_line, plural},
+};
 
 /// What the use of a tool is.
 pub struct Deed {
@@ -116,10 +119,11 @@ pub fn field_of<'a>(text: &'a str, name: &str) -> &'a str {
 }
 
 /// Such as "Read 4 files, ran 2 commands".
-pub fn summary(track: &Track, steps: &[Step]) -> String {
+pub fn summary<'a>(track: &Track, steps: impl IntoIterator<Item = &'a Step>) -> String {
+    let steps: Vec<_> = steps.into_iter().collect();
     let mut counts: Vec<(&str, HashSet<&str>)> = Vec::new();
     let mut others = Vec::new();
-    for step in steps {
+    for step in &steps {
         let Some(tool) = step.tool.map(|place| &track.pieces[place]) else {
             continue;
         };
@@ -193,7 +197,55 @@ pub fn title(track: &Track, step: &Step) -> String {
     } else {
         &about
     };
-    format!("{} {about}", deed.done).trim_end().to_owned()
+    let words = format!("{} {about}", deed.done).trim_end().to_owned();
+    match step
+        .tool
+        .and_then(|place| track.pieces[place].change.as_ref())
+    {
+        // How long it is could not help to guess the secret, but nothing of it is said.
+        Some(_) if tool.sensitive => words,
+        Some(change) if change.is_whole => {
+            let lines = plural(change.added as u64, "line", "lines");
+            format!("{words}, {lines}")
+        }
+        Some(change) => format!("{words}, +{} −{}", change.added, change.removed),
+        None => words,
+    }
+}
+
+/// What kind of step it is, seen without reading.
+pub fn glyph(track: &Track, step: &Step) -> &'static str {
+    if step.thought.is_some() {
+        return icons::CHAT_TEXT;
+    }
+    let tool = step
+        .tool
+        .map(|place| track.pieces[place].entry.name.as_str());
+    match deed_of(tool.unwrap_or_default()).group {
+        "read" => icons::FILE,
+        "change" => icons::PENCIL_SIMPLE,
+        "run" => icons::TERMINAL_WINDOW,
+        "search" => icons::MAGNIFYING_GLASS,
+        "open" | "web" => icons::GLOBE,
+        "message" => icons::PAPER_PLANE_RIGHT,
+        "ask" => icons::HAND_PALM,
+        "plan" => icons::CHECK_SQUARE,
+        "agent" => icons::TREE_STRUCTURE,
+        _ => icons::WRENCH,
+    }
+}
+
+/// Steps with the same one that follow each other can be one line. `None` for what has to
+/// be seen on its own: what failed, and what is not over.
+pub fn alike(track: &Track, step: &Step) -> Option<String> {
+    let tool = &track.pieces[step.tool?].entry.name;
+    if step.is_unanswered() || track.has_failed(step) {
+        return None;
+    }
+    Some(match deed_of(tool).group {
+        "" => tool.clone(),
+        group => group.to_owned(),
+    })
 }
 
 #[cfg(test)]

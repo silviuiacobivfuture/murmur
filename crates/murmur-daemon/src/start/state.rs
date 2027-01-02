@@ -11,11 +11,10 @@ use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
 use murmur_proto::{
     EntryId, Failure, LeadGone, NewAgent, RoleFacts, Start, StartInfo, StartRun, StartStep, Starts,
-    Tune,
 };
 use tokio::{sync::Notify, time::Instant};
 
-use super::{asleep, claude, desk::Desk, follow, known, watch, wishes::Wish};
+use super::{asleep, claude, desk::Desk, follow, known, record, watch, wishes::Wish};
 use crate::{
     DaemonError, StartError,
     hub::{lock, now},
@@ -47,6 +46,8 @@ pub(crate) struct State {
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
     /// What follows when the lead of a room is gone.
     pub(super) follow: Mutex<BTreeMap<MachineId, follow::Follow>>,
+    /// What this machine counted about itself.
+    pub(super) record: record::Counted,
     pub(super) care: Mutex<HashMap<String, asleep::Care>>,
     pub(super) wishes: Mutex<Vec<Wish>>,
     pub(crate) desk: Desk,
@@ -57,10 +58,9 @@ pub(crate) struct State {
 pub(super) enum What {
     /// It takes over from the lead that was chosen in `replaces`.
     Lead {
-        replaces: Option<EntryId>,
-        tune: Tune,
-        /// murmur starts it by itself, because the one before cannot lead.
-        why: Option<LeadGone>,
+        replaces: EntryId,
+        /// Why the one before cannot lead. The router starts as if it had left.
+        why: LeadGone,
     },
     New(Box<NewAgent>),
     /// An agent that is offline, in its old conversation.
@@ -164,11 +164,12 @@ impl State {
             .cloned()
             .unwrap_or_default();
         facts.follows = true;
+        facts.record = self.record.told();
         facts.lead_gone = lock(&self.follow)
             .get(&engine.id())
             .and_then(follow::Follow::seen);
         let attempts = lock(&self.attempts);
-        let chosen = engine.last_lead().map(|lead| lead.chosen);
+        let chosen = engine.to_follow();
         let mut leads = attempts.iter().rev();
         let last = leads.find(|one| one.is_lead() && one.machine == engine.id());
         facts.start = last.and_then(|one| match (&one.what, &one.failure) {
@@ -196,12 +197,6 @@ impl State {
             agents: known::agents(engine),
             asked_for: Vec::new(),
         }
-    }
-
-    /// Whether a lead is starting here, for any room.
-    pub(super) fn is_lead_starting(&self) -> bool {
-        let attempts = lock(&self.attempts);
-        attempts.iter().any(|one| one.is_lead() && one.is_running())
     }
 
     /// Names that agents of a room will have in a moment.
@@ -310,18 +305,19 @@ impl State {
         found.map(|one| (one.id.clone(), one.machine))
     }
 
+    /// Another one is about to start for this room.
+    pub(super) fn forget_failed(&self, machine: MachineId) {
+        let mut attempts = lock(&self.attempts);
+        attempts.retain(|one| !one.is_lead() || one.is_running() || one.machine != machine);
+    }
+
     /// Why no lead was started, unless one is on its way.
-    pub(super) fn refuse(&self, machine: MachineId, replaces: Option<EntryId>, why: Failure) {
+    pub(super) fn refuse(&self, machine: MachineId, what: What, why: Failure) {
         let mut attempts = lock(&self.attempts);
         if attempts.iter().any(|one| one.is_lead() && one.is_running()) {
             return;
         }
         attempts.retain(|one| !one.is_lead());
-        let what = What::Lead {
-            replaces,
-            tune: Tune::default(),
-            why: None,
-        };
         attempts.push(Attempt {
             id: String::new(),
             machine,

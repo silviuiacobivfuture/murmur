@@ -56,7 +56,12 @@ pub fn reads(request: &Request) -> bool {
             | Request::Defaults(DefaultsAsk::Show)
             | Request::Room(RoomAsk::Templates)
             | Request::Route(RouteAsk::Show)
-            | Request::Drive(DriveAsk::Look { .. } | DriveAsk::Room)
+            | Request::Drive(
+                DriveAsk::Look { .. }
+                    | DriveAsk::Parts { .. }
+                    | DriveAsk::Memory { .. }
+                    | DriveAsk::Room
+            )
             | Request::Plane(PlaneAsk::Accounts | PlaneAsk::Projects { .. })
             | Request::Login(LoginAsk::Rooms | LoginAsk::Nets | LoginAsk::NetPreview { .. })
             | Request::Backup(BackupAsk::Show)
