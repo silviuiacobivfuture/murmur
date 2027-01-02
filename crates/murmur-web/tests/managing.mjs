@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { counted, quiet } from './quiet.mjs';
 
 class Node {
   constructor(data) {
@@ -61,7 +62,7 @@ const fetch = async (path, { body }) => {
   return { status: code, ok: code < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const context = vm.createContext({
-  Node, URL, console, fetch, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => new Node(), addEventListener() {},
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}), activeElement: { nodeName: 'BODY' },
@@ -96,7 +97,7 @@ const press = (view, label) => {
   found.onclick();
 };
 const byId = (view, name) => view.find((node) => node.attributes.id === name)[0];
-const settled = async () => { for (let i = 0; i < 15; i += 1) await later(); };
+const settled = () => quiet(15);
 const overlay = () => draw('overlayView(state.overlay)');
 const last = (name) => asked.filter(([path]) => path === name).at(-1)?.[1];
 const plain = (value) => JSON.parse(JSON.stringify(value));

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { counted, quiet } from './quiet.mjs';
 
 class Node {
   constructor(data) {
@@ -42,7 +43,7 @@ const fetch = async (path, { body }) => {
 };
 
 const context = vm.createContext({
-  Node, URL, console, fetch, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  Node, URL, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
     getElementById: () => new Node(), addEventListener() {},
@@ -69,7 +70,7 @@ const press = (view, label) => {
   assert.ok(found, `${label} in ${view.text}`);
   found.onclick();
 };
-const settled = async () => { for (let i = 0; i < 12; i += 1) await later(); };
+const settled = () => quiet(12);
 
 // The same address in both rooms, but another agent with another title.
 const entry = (author, sequence, event) => ({
