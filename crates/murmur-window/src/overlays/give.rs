@@ -16,7 +16,7 @@ pub(super) use self::{
     last::{explain, has_password, refusal},
     steps::{about, choice, one, tick},
 };
-use super::{Next, Overlay, pin};
+use super::{Next, Overlay, length, pin};
 use crate::{
     app::App,
     kit::{self, Button},
@@ -47,17 +47,19 @@ enum Time {
     Hours,
     Week,
     Open,
+    /// As it is written in the field.
+    Other,
 }
 
 impl Time {
-    const ALL: [Self; 4] = [Self::Hour, Self::Hours, Self::Week, Self::Open];
+    const ALL: [Self; 5] = [Self::Hour, Self::Hours, Self::Week, Self::Open, Self::Other];
 
     fn millis(self) -> Option<u64> {
         match self {
             Self::Hour => Some(HOUR),
             Self::Hours => Some(8 * HOUR),
             Self::Week => Some(7 * 24 * HOUR),
-            Self::Open | Self::Kept => None,
+            Self::Open | Self::Kept | Self::Other => None,
         }
     }
 
@@ -67,6 +69,7 @@ impl Time {
             Self::Hours => "8 hours",
             Self::Week => "7 days",
             Self::Open | Self::Kept => "Until I end it",
+            Self::Other => length::OTHER,
         }
     }
 
@@ -78,6 +81,7 @@ impl Time {
             Self::Week => "for 7 days",
             Self::Open => "until you end it",
             Self::Kept => "until the same time",
+            Self::Other => "for another time",
         }
     }
 }
@@ -93,6 +97,8 @@ pub struct Give {
     /// Ticked one by one. Only where there is no choice, it is made already.
     machines: BTreeSet<Label>,
     time: Time,
+    /// Another time, as it was typed.
+    other: String,
     trusted: Vec<Danger>,
     typed: String,
     password: String,
@@ -134,6 +140,7 @@ impl Give {
             } else {
                 Time::Hours
             },
+            other: String::new(),
             trusted: from.map(|from| from.trusted.clone()).unwrap_or_default(),
             from: from.cloned(),
             typed: String::new(),
@@ -167,6 +174,9 @@ impl Give {
             _ if self.is_waiting => Some("Working on it".into()),
             1 if self.whom.is_none() => Some("Choose a person first".into()),
             2 if self.machines.is_empty() => Some("Choose at least one machine".into()),
+            3 if self.time == Time::Other && length::read(&self.other).is_none() => {
+                Some(length::MISSING.into())
+            }
             LAST if !self.is_named() => Some(format!("Type {} first", self.name())),
             LAST if self.password.is_empty() => Some("Enter your murmur password first".into()),
             _ => None,
@@ -194,7 +204,10 @@ impl Give {
             Time::Kept if is_open => Time::Open,
             time => time,
         };
-        format!("{gives} {}", time.words())
+        match length::read(&self.other).filter(|_| time == Time::Other) {
+            Some((_, words)) => format!("{gives} for {words}"),
+            None => format!("{gives} {}", time.words()),
+        }
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
@@ -285,23 +298,25 @@ impl Give {
         app.act(Sharing::Password(with).into(), proof);
     }
 
-    fn ask(&self, with: Label) -> ShareAsk {
+    /// `None` if the time is not clear. Without one, the access would have no end.
+    fn ask(&self, with: Label) -> Option<ShareAsk> {
         let now = crate::text::now();
         let until = self.from.as_ref().and_then(|from| from.until);
         let trusted = match self.level {
             ShareLevel::Full => self.trusted.clone(),
             _ => Vec::new(),
         };
-        ShareAsk::Give {
+        Some(ShareAsk::Give {
             with,
             level: self.level,
             machines: self.machines.iter().cloned().collect(),
             millis: match self.time {
                 Time::Kept => until.map(|until| until.saturating_sub(now)),
+                Time::Other => Some(length::read(&self.other)?.0),
                 time => time.millis(),
             },
             trusted,
-        }
+        })
     }
 
     pub fn refused(&mut self, failure: Failure) {
@@ -320,7 +335,9 @@ pub fn proved(app: &mut App) {
     let Some(Whom::Known(with)) = sheet.whom.clone().filter(|_| sheet.is_waiting) else {
         return;
     };
-    let (level, ask) = (sheet.level, sheet.ask(with.clone()));
+    let (level, Some(ask)) = (sheet.level, sheet.ask(with.clone())) else {
+        return;
+    };
     app.act(Sharing::Give(with, level).into(), Request::Share(ask));
 }
 

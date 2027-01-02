@@ -30,6 +30,8 @@ pub enum Starting {
     Folders(Label),
     /// One folder less there, which has this name.
     Narrow(Label, String),
+    /// One more folder in which agents can start.
+    Widen(Label, String),
     /// Also the yes to a wish.
     New(Label),
     /// To the owner of a machine, who has this name.
@@ -61,12 +63,22 @@ impl Starting {
         )
     }
 
+    /// The machine, if it is for the sheet with the folders of it.
+    fn of_folders(&self) -> Option<&Label> {
+        match self {
+            Self::Folders(machine) | Self::Narrow(machine, _) | Self::Widen(machine, _) => {
+                Some(machine)
+            }
+            _ => None,
+        }
+    }
+
     pub fn failed(&self) -> String {
         match self {
             Self::Look(machine) | Self::Browse(machine, _) | Self::Folders(machine) => {
                 format!("{machine} did not say what it has")
             }
-            Self::Allow(machine) | Self::Narrow(machine, _) => {
+            Self::Allow(machine) | Self::Narrow(machine, _) | Self::Widen(machine, _) => {
                 format!("Nothing was changed on {machine}")
             }
             Self::New(machine) => format!("No agent was started on {machine}"),
@@ -86,6 +98,9 @@ impl Starting {
             Self::Look(_) | Self::Browse(..) | Self::Folders(_) => String::new(),
             Self::Narrow(machine, gone) => {
                 format!("Agents cannot start in {gone} on {machine} any more")
+            }
+            Self::Widen(machine, folder) => {
+                format!("Agents can start in {folder} on {machine} now")
             }
             Self::Allow(machine) => format!("Agents can start there on {machine} now"),
             Self::New(machine) => format!("Starting an agent on {machine}"),
@@ -138,7 +153,7 @@ impl App {
         starting: &Starting,
         failure: Failure,
     ) -> Option<Failure> {
-        if let Starting::Folders(machine) | Starting::Narrow(machine, _) = starting
+        if let Some(machine) = starting.of_folders()
             && let Some(Overlay::Folders(sheet)) = &mut self.overlay
             && sheet.is_on(machine)
         {
@@ -169,13 +184,13 @@ impl App {
             }
             return false;
         }
-        if let Starting::Folders(machine) | Starting::Narrow(machine, _) = &starting {
+        if let Some(machine) = starting.of_folders() {
             if let Some(Overlay::Folders(sheet)) = &mut self.overlay
                 && sheet.is_on(machine)
             {
                 sheet.answered(reply);
             }
-            return matches!(starting, Starting::Narrow(..));
+            return !matches!(starting, Starting::Folders(_));
         }
         let reply = match reply {
             Reply::Start(reply) => Some(reply),

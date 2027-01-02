@@ -164,6 +164,17 @@ assert.deepEqual([less.allowed, less.parts, less.folders, again.ask], [true, ['s
 press(sheet(), 'Turn off: every folder');
 await settled();
 assert.deepEqual(sent()[0][1].folders, { any: false, list: ['/srv/one', '/srv/two'] });
+// One more comes in by its path, next to those that are there.
+answers['asks/start'] = () => [200, place({ allowed: true, folders: { any: false, list: ['/srv/one'] } })];
+run("agentScript.made.openFolders('desk')");
+await settled();
+sent();
+write(sheet(), 'folders-typed', 'shop');
+assert.match(find(sheet(), 'Allow this folder').attributes['data-tip'], /Begin with/);
+write(sheet(), 'folders-typed', '/srv/two');
+press(sheet(), 'Allow this folder');
+await settled();
+assert.deepEqual(sent()[0][1].folders, { any: false, list: ['/srv/one', '/srv/two'] });
 answers['asks/start'] = () => [200, place({ allowed: true, is_paused: true, folders: { any: false, list: ['/srv/one'] } })];
 run("agentScript.made.openFolders('desk')");
 await settled();

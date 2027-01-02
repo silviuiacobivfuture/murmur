@@ -1,16 +1,17 @@
 //! The folders in which agents can start on a machine, one by one. Each can go. One comes
-//! in with the start of an agent there, see `new_agent_allow.rs`.
+//! in by its path here, or with the start of an agent there, see `new_agent_allow.rs`.
 
 use eframe::egui::{ScrollArea, Ui};
 use murmur_core::Label;
 use murmur_proto::{
-    Area, ControlAsk, Failure, Reply, Request, StartAsk, StartFolders, StartPlace, StartReply,
+    Area, ControlAsk, Failure, Reply, Request, Secret, StartAsk, StartFolders, StartPlace,
+    StartReply,
 };
 
 use super::{Next, failure_lines};
 use crate::{
     app::App,
-    kit::{self, Button},
+    kit::{self, Button, Checked},
     starting::Starting,
     text,
     views::fields::setting as row,
@@ -21,6 +22,11 @@ pub struct Folders {
     place: Option<StartPlace>,
     failure: Option<Failure>,
     waiting: bool,
+    /// One more folder.
+    typed: String,
+    /// The machine wants it before it opens more.
+    asks: bool,
+    password: String,
 }
 
 impl Folders {
@@ -30,6 +36,9 @@ impl Folders {
             place: None,
             failure: None,
             waiting: false,
+            typed: String::new(),
+            asks: false,
+            password: String::new(),
         }
     }
 
@@ -39,11 +48,18 @@ impl Folders {
 
     pub fn refused(&mut self, failure: Failure) {
         self.waiting = false;
+        self.asks |= matches!(
+            failure.code.as_str(),
+            "proof.password" | "proof.paused" | "proof.wrong_password"
+        );
         self.failure = Some(failure);
     }
 
     pub fn answered(&mut self, reply: Reply) {
         self.waiting = false;
+        if matches!(reply, Reply::Control(_)) {
+            self.typed.clear();
+        }
         // After a change it is read again, as the machine keeps it.
         self.place = match reply {
             Reply::Start(StartReply::Place(place)) => Some(*place),
@@ -58,17 +74,18 @@ impl Folders {
         self.waiting = app.ask_start(starting, StartAsk::Look { machine });
     }
 
-    /// What is left is sent as a whole, with the yes that is there. It never opens more.
-    fn keep(&mut self, app: &mut App, folders: StartFolders, gone: String) {
+    /// All of them are sent as a whole, with the yes that is there.
+    fn keep(&mut self, app: &mut App, folders: StartFolders, starting: Starting) {
+        // It is held no longer than needed.
+        let password = std::mem::take(&mut self.password);
         let ask = ControlAsk::Permit {
             machine: self.machine.clone(),
             allowed: true,
             parts: vec![Area::Starts],
             folders: Some(folders),
-            password: None,
+            password: Some(password).filter(|one| !one.is_empty()).map(Secret),
         };
         self.failure = None;
-        let starting = Starting::Narrow(self.machine.clone(), gone);
         self.waiting = app.act(starting.into(), Request::Control(ask));
     }
 
@@ -107,10 +124,69 @@ impl Folders {
             self.look(app);
         }
         if let Some((folders, gone)) = left {
-            self.keep(app, folders, gone);
+            let starting = Starting::Narrow(self.machine.clone(), gone);
+            self.keep(app, folders, starting);
         }
+        self.one_more(app, ui, blocked);
         Next::Stay
     }
+}
+
+impl Folders {
+    /// The field for one more folder, once it is known which there are.
+    fn one_more(&mut self, app: &mut App, ui: &mut Ui, blocked: Option<&'static str>) {
+        let place = self.place.as_ref();
+        let Some(place) = place.filter(|place| place.allowed && !place.is_paused) else {
+            return;
+        };
+        if place.folders.any {
+            return;
+        }
+        let mut folders = place.folders.clone();
+        let help = format!(
+            "Agents can then start in it and in everything inside, on {}.",
+            self.machine
+        );
+        Checked::new("one more folder", "Allow one more folder")
+            .hint("~/projects/shop")
+            .help(Some(&help))
+            .show(ui, &mut self.typed);
+        if self.asks {
+            Checked::new("folder password", "Murmur password")
+                .secret()
+                .help(Some("It goes with your yes, and is not kept."))
+                .show(ui, &mut self.password);
+        }
+        let typed = self.typed.trim().to_owned();
+        let blocked = blocked.or(match typed.is_empty() {
+            true => Some("Type a folder first"),
+            false if !is_path(&typed) => Some("Begin with / or ~, so that the folder is clear"),
+            false if folders.list.contains(&typed) => Some("This folder is there already"),
+            false if self.asks && self.password.is_empty() => Some("Type your murmur password"),
+            false => None,
+        });
+        let allow = Button::new("Allow this folder").blocked(blocked);
+        if ui.add(allow).clicked() {
+            folders.list.push(typed.clone());
+            let shown = text::one_line(&typed, 200);
+            self.keep(app, folders, Starting::Widen(self.machine.clone(), shown));
+        }
+    }
+}
+
+/// Whether it says by itself where it is, on Linux, a Mac or Windows.
+pub(crate) fn is_path(typed: &str) -> bool {
+    let is_drive = |typed: &str| {
+        let mut all = typed.chars();
+        all.next().is_some_and(|one| one.is_ascii_alphabetic())
+            && all.next() == Some(':')
+            && matches!(all.next(), Some('/' | '\\'))
+    };
+    typed == "~"
+        || typed.starts_with(['/', '\\'])
+        || typed.starts_with("~/")
+        || typed.starts_with("~\\")
+        || is_drive(typed)
 }
 
 /// Returns what stays if the Human took something away, and what that was.
@@ -159,9 +235,6 @@ fn lines(
     if !any && list.is_empty() {
         kit::note(ui, "You allowed no other folder.");
     }
-    kit::note(
-        ui,
-        "To allow one more, start an agent in it. Agents that run now go on.",
-    );
+    kit::note(ui, "Agents that run now go on.");
     left
 }

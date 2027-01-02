@@ -9,9 +9,9 @@ use super::{parts, title};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button},
+    kit::{self, Button, Checked},
     machines::words::full_share,
-    overlays::failure_lines,
+    overlays::{failure_lines, folders::is_path},
     text,
     theme::{self, Tone},
 };
@@ -80,6 +80,10 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         }
     }
     let place = found.map(|found| found.place.clone());
+    if running.is_none() {
+        let typed = &mut app.machines.of(machine.id).disk.typed;
+        wish = one_folder(ui, typed, busy).or(wish);
+    }
     if let Some(wish) = wish {
         act(app, machine.id, place, wish);
     }
@@ -93,6 +97,24 @@ fn act(app: &mut App, id: MachineId, place: Option<String>, wish: Wish) {
         Wish::Retry => app.retry_disk(id),
         Wish::All => app.machines.shows_all = true,
     }
+}
+
+/// A scan of only one folder, which is quicker than that of a disk.
+fn one_folder(ui: &mut Ui, typed: &mut String, blocked: Option<&str>) -> Option<Wish> {
+    ui.add_space(8.0);
+    Checked::new("scan folder", "Scan only one folder")
+        .hint("/home/ann/projects")
+        .show(ui, typed);
+    let path = typed.trim().to_owned();
+    let wrong = match path.is_empty() {
+        true => Some("Type a folder first"),
+        false => {
+            (!is_path(&path)).then_some("Begin with / or a drive, so that the folder is clear")
+        }
+    };
+    let scan = Button::new("Scan this folder").icon(icons::MAGNIFYING_GLASS);
+    let is_on = ui.add(scan.blocked(blocked.or(wrong))).clicked();
+    is_on.then_some(Wish::Scan(Some(path)))
 }
 
 /// How full a disk is. `scan` holds why it cannot be scanned now, if there is a button.

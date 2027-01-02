@@ -142,8 +142,8 @@ function soundLines(known) {
   const { settings } = known;
   const [glyph, tone, words] = whatPlays(known);
   const pause = menuButton('sound-pause', 'Pause sounds', 'Pause',
-    [['hour', 'For 1 hour', 'On all your machines.'], ['tomorrow', 'Until tomorrow', 'Until 8:00, on all your machines.']], null,
-    (how) => (how === 'hour' ? pauseSounds() : pauseUntil(untilTomorrow())));
+    [['half', 'For 30 minutes', 'On all your machines.'], ['hour', 'For 1 hour', 'On all your machines.'], ['hours', 'For 4 hours', 'On all your machines.'], ['tomorrow', 'Until tomorrow', 'Until 8:00, on all your machines.']], null,
+    (how) => pauseUntil(how === 'tomorrow' ? untilTomorrow() : Math.round(now()) + { half: HOUR / 2, hour: HOUR, hours: 4 * HOUR }[how]));
   return [
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');

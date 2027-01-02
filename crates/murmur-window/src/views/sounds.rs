@@ -88,13 +88,18 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
             word: "Pause",
             blocked: app.model.blocked(),
         };
+        let all = "On all your machines.";
         let choices = [
-            ("For 1 hour", "On all your machines."),
+            ("For 30 minutes", all),
+            ("For 1 hour", all),
+            ("For 4 hours", all),
             ("Until tomorrow", "Until 8:00, on all your machines."),
         ];
         let choices = choices.map(|(name, about)| (name.to_owned(), about.to_owned()));
         match pause.show(ui, &choices, None) {
-            Some(0) => app.pause_sounds(),
+            Some(0) => app.pause_for(30),
+            Some(1) => app.pause_sounds(),
+            Some(2) => app.pause_for(240),
             Some(_) => app.pause_until_tomorrow(),
             None => {}
         }

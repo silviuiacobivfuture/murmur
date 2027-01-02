@@ -12,8 +12,9 @@ use murmur_proto::{
 
 use super::{
     Next, Overlay,
-    give::{choice, has_password, one, refusal, tick},
-    wish::TIMES,
+    give::{has_password, refusal, tick},
+    length,
+    wish::usual,
 };
 use crate::{
     app::App,
@@ -43,6 +44,8 @@ pub struct AroundSheet {
     name: String,
     why: String,
     millis: Option<u64>,
+    /// Another time, as it was typed.
+    other: Option<String>,
     block: bool,
     password: String,
     failure: Option<Failure>,
@@ -71,6 +74,7 @@ impl AroundSheet {
             name,
             why: String::new(),
             millis: None,
+            other: None,
             block: false,
             password: String::new(),
             failure: None,
@@ -102,6 +106,7 @@ impl AroundSheet {
             _ if why.len() > MAX_WHY => Some("The text is too long"),
             What::Join(..) if why.is_empty() => Some("Say why you want to join first"),
             What::Agent(_) if why.is_empty() => Some("Say what the agent is for first"),
+            _ if length::lacks(self.other.as_ref()) => Some(length::MISSING),
             _ if self.needs_password() && self.password.is_empty() => {
                 Some("Enter your murmur password first")
             }
@@ -191,13 +196,8 @@ impl AroundSheet {
                 let source = source.unwrap_or_else(|| one.address.ip().to_string());
                 kit::small(ui, whose(&source));
                 self.reason(ui, "What do you need the agent for?");
-                choice(ui, "For how long?", |ui| {
-                    for (time, name) in TIMES {
-                        if one_time(ui, self.millis == time, name) {
-                            self.millis = time;
-                        }
-                    }
-                });
+                let all: Vec<_> = usual().collect();
+                length::times(ui, &all, &mut self.millis, &mut self.other);
             }
             What::Enter(_) => {
                 kit::note(
@@ -349,10 +349,6 @@ impl AroundSheet {
             }
         })
     }
-}
-
-fn one_time(ui: &mut Ui, is_it: bool, name: &str) -> bool {
-    one(ui, false, is_it, name, "")
 }
 
 /// The password was right, so it is done on the same connection.

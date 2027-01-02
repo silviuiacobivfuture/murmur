@@ -95,8 +95,8 @@ function useTemplate(name, now) {
 }
 
 const saveTemplate = () => nameEdit({
-  title: 'Save as a template', what: 'template', now: null, label: 'Save', taken: (state.templates || []).map(({ template }) => template.name), help: () => 'It has the texts, roles, limits and settings. No agent, project, PIN, password or message is in it.',
-  save: (name) => act({ kind: 'template', name, isNew: true, path: 'asks/room', body: { ask: 'save_template', from: { room: { name, about: `Like ${state.status.room}` } }, replace: false } }).then(loadTemplates),
+  title: 'Save as a template', what: 'template', now: null, label: 'Save', aboutLabel: 'What is it for?', taken: (state.templates || []).map(({ template }) => template.name), help: () => 'It has the texts, roles, limits and settings. No agent, project, PIN, password or message is in it.',
+  save: (name, about) => act({ kind: 'template', name, isNew: true, path: 'asks/room', body: { ask: 'save_template', from: { room: { name, about: about || `Like ${state.status.room}` } }, replace: false } }).then(loadTemplates),
 });
 
 Object.assign(CARD_TEXTS, {

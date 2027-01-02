@@ -356,13 +356,14 @@ the one of the window.
   see its graph, for the last minutes or for the last day. Put the pointer or a finger on the graph to
   read a value. With the keyboard, use the arrow keys.
 - **Disk:** press "Scan the disk with your files" to see what fills a disk. The largest folders have
-  the largest areas. Press one to go into it. murmur shows also what it could not read. It never
+  the largest areas. Press one to go into it. To look at one folder only, type its path and press
+  "Scan this folder". murmur shows also what it could not read. It never
   deletes a file.
 - **Agents and programs:** what each agent uses, and the largest programs. "Move an agent" brings one
   into another room. "Add Claude sessions" shows those that are open there and not in murmur yet.
 - **Terminal:** open a terminal of the machine, see `murmur docs ssh`.
 - **What it is:** its system, processor, memory, graphics card and disks.
-- **Settings:** its policy and version, when it warns, and all that you can set from another machine.
+- **Settings:** its policy and version, when it warns (press "Other" for a share of your own), and all that you can set from another machine.
   Here you also accept an invitation, see if the key of Plane is there, and choose if murmur starts at
   login. See `murmur docs afar`.
 

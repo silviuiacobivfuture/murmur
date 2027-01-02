@@ -90,7 +90,7 @@ function timedView(sheet) {
 
 // Below an approval setting: what ends by itself there, and the way to set one.
 function timedLines(of) {
-  const rules = (roomNow().timed || []).filter((rule) => sameOf(rule.of.machine ? 'machine' : rule.of, of));
+  const rules = (roomNow().timed || []).filter((rule) => sameOf(rule.of, of));
   return [
     rules.map((rule) => h('p', { key: ruleId(rule), class: 'line small wrapped' }, icon('CLOCK', 14, 'warn'), h('span', null, `It ${rule.at ? `ends ${exact(rule.at)}` : endWords(rule.ends)}. Then what was set before counts again.`))),
     line(button('Set for a time', () => openTimed(of), { icon: 'CLOCK', small: true, blocked: blocked() || guest(), 'aria-label': `Set a rule that ends by itself for ${placeWords(of)}` })),

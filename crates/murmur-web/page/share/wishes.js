@@ -143,15 +143,15 @@ const textOf_ = (edit, id, label, hint) => h('div', { key: id, class: 'checked' 
     },
   }));
 
-const WISH_TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until one of us ends it']];
-const timesOf = (edit, extra = []) => choiceOf('For how long?', 'radiogroup', [...extra, ...WISH_TIMES].map(([id, , label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, label)));
-const timeIn = (edit, extra = []) => [...extra, ...WISH_TIMES].find(([id]) => id === edit.time)[1];
+const WISH_TIMES = [['hour', HOUR, '1 hour'], ['hours', 8 * HOUR, '8 hours'], ['week', 7 * DAY, '7 days'], ['open', null, 'Until one of us ends it'], ['other', null, ANOTHER]];
+const timesOf = (edit, extra = []) => choiceOf('For how long?', 'radiogroup', [...extra, ...WISH_TIMES].map(([id, , label]) => offerOf('radio', 'time', id, edit.time === id, () => { edit.time = id; }, label)), edit.time === 'other' && lengthField(edit));
+const timeIn = (edit, extra = []) => (edit.time === 'other' ? readLength(edit.other).millis : [...extra, ...WISH_TIMES].find(([id]) => id === edit.time)[1]);
 
 // Asks a person of this room for an agent.
 function askForAgent(person) {
   const edit = wishForm({
     title: `Ask ${person} for an agent`, room: here.id || '', why: '', time: 'open', label: () => 'Ask',
-    missing: () => (edit.why.trim() ? null : 'Say what the agent is for first'),
+    missing: () => (!edit.why.trim() ? 'Say what the agent is for first' : lacksLength(edit) ? NO_LENGTH : null),
     body: () => [
       note(`${person} reads your reason. Then they say no, or choose one of their agents and what you can do with it.`),
       textOf_(edit, 'wish-why', 'What do you need the agent for?', 'For example: to check my plan for the shop'), timesOf(edit),

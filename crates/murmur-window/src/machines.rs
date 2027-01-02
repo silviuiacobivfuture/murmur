@@ -63,6 +63,8 @@ pub struct Gauges {
     pub disk: Scanned,
     pub ssh: Terminals,
     pub afar: afar::Afar,
+    /// Another share for the warnings of a disk and of the memory, as it was typed.
+    pub shares: [Option<String>; 2],
 }
 
 impl Gauges {
@@ -79,6 +81,8 @@ pub struct Scanned {
     pub under: Vec<String>,
     pub failure: Option<Failure>,
     pub is_busy: bool,
+    /// One folder to scan, as it was typed.
+    pub typed: String,
     next: Option<Instant>,
 }
 

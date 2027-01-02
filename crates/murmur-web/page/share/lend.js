@@ -21,7 +21,7 @@ function lending(wish, room) {
   const edit = wishForm({
     title: `Lend ${who} an agent`, room, agent: ownAgents().length === 1 ? ownAgents()[0].who : '', level: 'view', time: wish.millis ? 'asked' : 'open', trusted: new Set(), password: '',
     label: () => (edit.agent ? `Lend ${edit.agent}` : 'Lend'),
-    missing: () => (!edit.agent ? 'Choose an agent first' : edit.password ? null : 'Enter your murmur password first'),
+    missing: () => (!edit.agent ? 'Choose an agent first' : lacksLength(edit) ? NO_LENGTH : edit.password ? null : 'Enter your murmur password first'),
     body: () => lendBody(edit, wish, who, asked),
     send: () => {
       const { password } = edit;

@@ -220,7 +220,8 @@ says why and what to do.
 
 - **Machine:** `--on` names it. Without `--on`, the agent starts on this machine.
 - **Folder:** `murmur agents folders --on laptop` shows recent folders. Add a folder to look into
-  it. `--create` makes a new one. Without `--folder`, the agent works in murmur's own folder.
+  it. `--create` makes a new one. In the window and on the page, press "Choose another folder". Open it
+  there, or type its path. Without `--folder`, the agent works in murmur's own folder.
 - **More:** `--role worker`, `--project SHOP` and `--model opus`. Each is optional.
 - **Without a window:** `--no-window`. This works only on Linux with systemd.
 
@@ -235,7 +236,7 @@ Good to know:
 - To choose the terminal, run `murmur config set terminal kitty` on that machine. `auto` lets
   murmur find one.
 - To see the folders that you allowed, open the page of the machine and press "Show" beside "Folders
-  for new agents". You can remove them there one by one.
+  for new agents". You can remove them there one by one, or type the path of one more.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
 - `murmur machines allow on` gives this yes together with those for SSH and settings. See

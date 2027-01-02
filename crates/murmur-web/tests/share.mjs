@@ -146,6 +146,14 @@ tick('give-level-full');
 press(overlay(), 'Next');
 has(overlay(), '1 hour', '8 hours', '7 days', 'Until I end it', 'These still ask you', 'Start an agent', 'It starts the way it ran before, also without questions if it ran so', 'Make a policy less strict', 'Remove an agent');
 assert.equal(run('state.overlay.time'), 'hours');
+// Another time is as clear as the usual ones, or nothing goes on.
+tick('give-time-other');
+assert.ok(isOff(overlay(), 'Next'), 'without a time it would have no end');
+for (const [typed, wrong] of [['soon', true], ['0h', true], ['91d', true], ['90 min', false], ['3h', false]]) {
+  type(overlay(), 'share-length', typed);
+  assert.equal(Boolean(isOff(overlay(), 'Next')), wrong, typed);
+}
+tick('give-time-hours');
 for (const danger of ['start_unasked', 'remove_agent']) tick(`give-asks-${danger}`, false);
 has(overlay(), 'bo does this without you. It starts the way it ran before');
 press(overlay(), 'Next');
