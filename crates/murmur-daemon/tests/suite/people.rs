@@ -107,12 +107,14 @@ async fn an_agent_can_do_none_of_it_and_finds_nothing() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_a_blocked_person_writes_waits_until_they_may_write_again() {
-    let (a, _b, c) = office().await;
+    let (a, b, c) = office().await;
     let block = |blocked| {
         let who = "bo".parse().unwrap();
         Request::People(PeopleAsk::Block { who, blocked })
     };
     a.ask(block(true)).await.unwrap();
+    // What arrives on a machine that did not hear of it yet stays.
+    b.until("beta knows", |s| chat(s, "bo").is_blocked).await;
     c.ask(write("ann", "are you there")).await.unwrap();
     let back = a.ask(write("bo", "no")).await;
     assert!(back.is_err(), "{back:?}");

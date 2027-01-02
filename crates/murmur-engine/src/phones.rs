@@ -226,6 +226,15 @@ impl Engine {
         })
     }
 
+    /// Whether this machine named a phone that a machine let in which was removed. No other
+    /// one can take that name out of the list.
+    pub fn named_doubtful(&self, phone: PhoneId) -> bool {
+        let named = self.phones.names.get(&phone);
+        let mut passes = self.phones.passes.values().map(|pass| &pass.known);
+        named.is_some_and(|((_, by, _), _)| *by == self.id())
+            && passes.any(|pass| pass.phone == phone && self.members.removed_at(pass.by).is_some())
+    }
+
     /// Whether this machine gave the phone a pass after a machine was removed that
     /// had let it in, before it heard of that.
     pub fn gave_unaware(&self, phone: PhoneId) -> bool {

@@ -298,7 +298,7 @@ fn tend(house: &House, hub: &Arc<Hub>) -> Result<(), DaemonError> {
         hub.update(|engine| {
             let mut unaware = over
                 .iter()
-                .filter(|id| engine.gave_unaware(**id))
+                .filter(|id| engine.gave_unaware(**id) || engine.named_doubtful(**id))
                 .copied()
                 .collect::<Vec<_>>()
                 .into_iter();
@@ -323,9 +323,15 @@ fn tend(house: &House, hub: &Arc<Hub>) -> Result<(), DaemonError> {
     let (removed, unnamed) = hub.with(|active| {
         let engine = &active.engine;
         let known: BTreeSet<_> = engine.phones().into_iter().map(|(id, _)| id).collect();
+        // The machine that let it in can have been removed since the look above. Without its
+        // name it must not get a new one: the next look shuts it out.
+        let is_over = |id, phone: &Phone| {
+            let given = phone.given.as_ref();
+            given.is_some_and(|given| engine.is_doubtful(id, given.at))
+        };
         let ids = here
             .iter()
-            .filter_map(|phone| Some((phone.id?, &phone.name)));
+            .filter_map(|phone| Some((phone.id.filter(|id| !is_over(*id, phone))?, &phone.name)));
         let (removed, others): (Vec<_>, Vec<_>) =
             ids.partition(|(id, _)| before.contains(id) || engine.is_phone_removed(*id));
         let unnamed = others.into_iter().filter(|(id, _)| !known.contains(id));
