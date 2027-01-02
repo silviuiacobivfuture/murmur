@@ -144,7 +144,35 @@ def go(murmur, press, window, files_in):
         end()
         common.close(owner)
     with_copyq(murmur, copy, paste, files_in, fields["google-chrome"])
+    beside_moonlight(murmur, press, paste, window)
     murmur.log()
+
+
+def beside_moonlight(murmur, press, paste, window):
+    """With its settings, and a window that has its name."""
+    say("\nBeside Moonlight")
+    folder = os.path.join(os.path.expanduser("~/.config"), "Moonlight Game Streaming Project")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "Moonlight.conf"), "w", encoding="utf-8") as file:
+        file.write("[General]\ncapturesyskeys=0\n")
+    for command in ["hotkeys", "doctor"]:
+        shown = " ".join(murmur.run(command).stdout.split())
+        check(f"{command} says what to change in Moonlight",
+              '"Capture system keyboard shortcuts" to on' in shown, shown[-700:])
+    owner, before = own("text")
+    got = os.path.join(WORK, "stream")
+    process = window("xterm")(start(["xterm", "-class", "Moonlight", "-e", "sh", "-c",
+                                     f"cat > '{got}'"], env=murmur.env, stderr=subprocess.DEVNULL))
+    paste()
+    time.sleep(3)
+    press("Return")
+    time.sleep(1)
+    with open(got, encoding="utf-8") as file:
+        check("no key goes into the stream", file.read() == "\n")
+    is_same("a paste in the stream", before)
+    common.close(process)
+    common.close(owner)
+    shutil.rmtree(folder)
 
 
 def with_copyq(murmur, copy, paste, files_in, field):
