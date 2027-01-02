@@ -53,7 +53,15 @@ jobs:
       actions: read
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint cannot read the new form yet
 
-  # Runs beside the checks to save time. Nothing is published unless both pass.
+  # Its values are published too, so that the next release can be compared with them.
+  budgets:
+    name: Budgets
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/budgets.yml # zizmor: ignore[self-repository] actionlint cannot read the new form yet
+
+  # Runs beside the checks to save time. Nothing is published unless all pass.
   build:
     name: Build ${{ matrix.target }}
     needs: version
@@ -90,7 +98,7 @@ jobs:
 
   publish:
     name: Sign and publish
-    needs: [checks, build]
+    needs: [checks, build, budgets]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Holds the signing key, and can ask for approval first.

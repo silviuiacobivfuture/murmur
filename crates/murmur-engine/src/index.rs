@@ -66,10 +66,15 @@ fn place(mark: u64, words: usize) -> (usize, u64) {
 
 fn bits_of(texts: &[&str]) -> Box<[u64]> {
     let texts: Vec<_> = texts.iter().map(|text| text.to_lowercase()).collect();
-    let letters: usize = texts.iter().map(|text| text.chars().count()).sum();
-    let bits = letters.clamp(FEWEST_BITS, MOST_BITS).next_power_of_two();
+    let mut found: Vec<_> = texts.iter().flat_map(|text| marks(text)).collect();
+    found.sort_unstable();
+    found.dedup();
+    // At least half of the bits stay free, or each word would seem to be there.
+    let bits = (2 * found.len())
+        .clamp(FEWEST_BITS, MOST_BITS)
+        .next_power_of_two();
     let mut all = vec![0; bits / 64].into_boxed_slice();
-    for mark in texts.iter().flat_map(|text| marks(text)) {
+    for mark in found {
         let (word, bit) = place(mark, all.len());
         all[word] |= bit;
     }
@@ -212,7 +217,8 @@ mod tests {
     #[test]
     fn a_long_text_has_no_more_bits_than_allowed() {
         assert_eq!(bits_of(&[""]).len() * 64, FEWEST_BITS);
-        let long = "0123456789".repeat(50_000);
+        // Signs that never follow each other twice.
+        let long: String = ('\u{4e00}'..'\u{9e00}').collect();
         assert_eq!(bits_of(&[&long]).len() * 64, MOST_BITS);
     }
 }

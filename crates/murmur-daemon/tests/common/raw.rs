@@ -104,6 +104,21 @@ fn store_in(data: &Path) -> murmur_store::Store {
     murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap()
 }
 
+/// The state of a machine whose daemon has stopped.
+pub fn engine(machine: &Machine) -> murmur_engine::Engine {
+    #[derive(serde::Deserialize)]
+    struct Stored {
+        founder: MachineId,
+    }
+    let json = fs::read(data(machine).join("session.json")).unwrap();
+    let Stored { founder } = serde_json::from_slice(&json).unwrap();
+    let room = murmur_engine::RoomId {
+        id: room(machine),
+        founder,
+    };
+    murmur_engine::Engine::open(store(machine), key(machine), room).unwrap()
+}
+
 pub struct Raw {
     pub endpoint: Endpoint,
 }

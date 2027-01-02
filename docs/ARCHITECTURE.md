@@ -1413,7 +1413,7 @@ log in `take` and corrected in `clean`, and nowhere else:
 - `index.rs` is for the search and the history of decisions. Each entry with a text has a few bits for
   the letters that follow each other in it. A search compares these bits, and then decrypts only the
   entries that can have all of the words. The bits are only in memory, since they tell something
-  about the text. Of a text of 300 letters they are 64 bytes, and never more than 4 KiB.
+  about the text. Of an English text of 300 letters they are about 128 bytes, and never more than 4 KiB.
 - `Talks` has the entries of each agent, `History` the entries that mention a file, and `Messages` the
   questions without an answer and the messages of a task.
 - `Store::places` and `Store::shown_at` read a few known entries in the order of the history. With more
@@ -1424,6 +1424,16 @@ log in `take` and corrected in `clean`, and nowhere else:
 
 `Engine::entries_read` counts the entries that were decrypted. So a test can say what a request costs
 without a clock, see `tests/lookups.rs`.
+
+### Budgets
+
+`budgets.json` has the limits for what murmur may cost: a room with 100,000 messages and 50 agents, the
+size of the program and the first load of the page. `murmur-daemon/tests/budgets.rs` builds that room
+and measures, and `scripts/budgets.py` prints a table with the value, the limit and the value of the
+last release. The workflow `budgets.yml` does this before each release, and nothing is published if a
+value is over its limit. You can also start it by hand. The values are a file of the release,
+`budgets-values.json`. Where it is possible, a value is a count of work, such as entries read. Times
+have a wide limit, since computers differ.
 
 ## Tailscale and the first network
 
