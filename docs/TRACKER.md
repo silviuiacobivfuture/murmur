@@ -242,25 +242,25 @@ Asked on 2026-12-26.
 | 206 | The shortcuts on Pop!_OS and through Moonlight | Done | Asked for on 2027-01-01. In 0.7.0. Tried in the real desktops, in containers. GNOME 42, as on Pop!_OS 22.04: with 0.6.0, murmur that was open on another workspace did not come to the front at one press (0 of 5), and a press of 0.4 seconds did not hide it (0 of 5). Now the window asks the desktop which one is in use, and comes to the workspace of the Human. COSMIC of Pop!_OS 24.04: one press was enough in all tries, before and after. A second press within about half a second hid the window before it was seen (12 of 12). Since 0.7.1, a press while it opens does not hide it. During a stream, Moonlight takes the keys with Ctrl+Alt+Shift, and the computer at the other end had no others. Now both sets are set up on every desktop but macOS and the portal, and the guide says what to set in Moonlight. Open: a real stream, and a real Mac |
 | 207 | A way of work that knows the time, uses all of Plane, and is fast and easy to control | Agreed | Asked for on 2027-01-01. Agents know the time now, the age of their task and facts, the due date and the time left. Labels, modules, dates and states of Plane are used the same way each time, and the settings decide which states are skipped. Each check and test can be on, off or passed once, in the terminal and on the screens. An icon for each kind of request |
 | 208 | Paste a picture that is not a file, and show what is pasted in the message, with checks and messages | Done | Asked for on 2027-01-01. In 0.7.1. In the window and on the page: a card for each file with its picture, kind and size, what is wrong with it, a large view, and long texts as a file. Tested with made-up pastes. Open: a real clipboard of each system |
-| 209 | A viewer in the conversation for Markdown, pictures, PDF and other files, which can also change them, and is good on the phone | Agreed | Asked for on 2027-01-01. A changed file is a new file that goes with the answer |
+| 209 | A viewer in the conversation for Markdown, pictures, PDF and other files, which can also change them, and is good on the phone | Done | Asked for on 2027-01-01. A changed file is a new file that goes with the answer |
 | 210 | Clear messages about the temperature | Done | Asked for on 2027-01-01. In 0.7.1. The notice says which part is hot, how hot it is, its limit and what to do. All cores of a processor give one message |
 | 211 | A switch for each type of notification | Done | Asked for on 2027-01-01. In 0.7.1. 24 types in 7 groups. Each type has its own pop-up switch and its own sound, in the window, on the page and in the terminal |
 | 212 | Settings with tabs, in a clear order, where things are easy to find | Done | Asked for on 2027-01-01. In 0.7.1. Six tabs and a search, the same in the window and on the page |
 | 213 | "Chats" instead of "Messages", and a logical order of the menu | Done | Asked for on 2027-01-01. In 0.7.1. Home, Chats, Tasks, Agents; then Rooms, Machines; then Clipboard, Settings. Ctrl+1 to Ctrl+8 follow |
 | 214 | Full access to a room for another person | Agreed | Asked for on 2027-01-01. For 0.8.0, with the work on other people. One person in one room acts on all its agents as if they were their own: write, allow, answer, start, stop, rename, move in the room, roles, texts, tasks. Not: other rooms, password, PIN, clipboard, settings of machines, SSH, terminals, new invitations. Off at first, needs the password, can end by itself, can be taken back at once. The history names who did it |
-| 215 | Inbox: one place for all that the Human must answer, in clear groups | Agreed | Asked for on 2027-01-01. After 0.7.1. It replaces Home, and the map moves to Rooms. Claude's own questions first, with their real choices, then permissions, messages between agents, changes and tasks, and what murmur itself needs. Filters, next and previous, the same in window, page, phone and terminal |
-| 216 | An agent and its Claude conversation have one name | Agreed | Asked for on 2027-01-01. For 0.8.0. A name given in murmur becomes the title in Claude, and `/rename` in Claude names the agent. Tried with a real Claude |
+| 215 | Inbox: one place for all that the Human must answer, in clear groups | Done | Asked for on 2027-01-01. After 0.7.1. It replaces Home, and the map moves to Rooms. Claude's own questions first, with their real choices, then permissions, messages between agents, changes and tasks, and what murmur itself needs. Filters, next and previous, the same in window, page, phone and terminal |
+| 216 | An agent and its Claude conversation have one name | Done | Asked for on 2027-01-01. In 0.8.0. A name given in murmur becomes the title in Claude, and `/rename` in Claude names the agent. Tried with a real Claude |
 | 217 | See and change the net, and come back | Agreed | Asked for on 2027-01-01. For 0.8.0: murmur changes the net by itself for a room, asks before it does, and goes back. For 1.0: a list of all nets for each machine, add a net, and move a whole room to another net |
-| 218 | Machines are not in rooms, only agents | Agreed | Asked for on 2027-01-01. For 0.8.0. Every move offers all rooms. If the machine is not in the room yet, murmur asks for the password and adds it |
+| 218 | Machines are not in rooms, only agents | Done | Asked for on 2027-01-01. In 0.8.0. Every move offers all rooms. If the machine is not in the room yet, murmur asks for the password and adds it |
 | 219 | Say that both sets of shortcuts work, and that the second is for a stream | Agreed | Asked for on 2027-01-01. For 1.0 |
-| 220 | Removed agents in Chats: clear, small, and nothing to write | Agreed | Asked for on 2027-01-01. For 0.8.0 |
-| 221 | Chats shows machine, room and state of each agent, with a menu on a right click | Agreed | Asked for on 2027-01-01. For 0.8.0 |
-| 222 | A problem has its own name, not "A background task failed" | Agreed | Asked for on 2027-01-01. For 0.8.0 |
-| 223 | The lead, own agents and agents of others each have their look | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 220 | Removed agents in Chats: clear, small, and nothing to write | Done | Asked for on 2027-01-01. In 0.8.0 |
+| 221 | Chats shows machine, room and state of each agent, with a menu on a right click | Done | Asked for on 2027-01-01. In 0.8.0 |
+| 222 | A problem has its own name, not "A background task failed" | Done | Asked for on 2027-01-01. In 0.8.0 |
+| 223 | The lead, own agents and agents of others each have their look | Done | Asked for on 2027-01-01. In 0.8.0 |
 | 224 | Progress of every copy, download and paste on the screen | Agreed | Asked for on 2027-01-01. For 1.0 |
 | 225 | Choose where progress and pop-ups are on the screen | Agreed | Asked for on 2027-01-01. For 1.0 |
 | 226 | Notifications of murmur or of the system, as the Human likes | Agreed | Asked for on 2027-01-01. For 1.0 |
-| 227 | Say why a file stopped | Agreed | Asked for on 2027-01-01. For 0.8.0 |
+| 227 | Say why a file stopped | Done | Asked for on 2027-01-01. In 0.8.0 |
 | 228 | One log of all own machines, that agents can read too | Agreed | Asked for on 2027-01-01. For 0.9 |
 | 229 | Signs and critical records of each machine are on all others, also when it died | Agreed | Asked for on 2027-01-01. For 0.9 |
 | 230 | Plane from every own machine | Agreed | Asked for on 2027-01-02. For 0.9 |
@@ -275,16 +275,16 @@ Asked on 2026-12-26.
 | 239 | Rules with an end date, and templates for rooms | Agreed | Asked for on 2027-01-02. For 1.0 |
 | 240 | Change, take back and send again in the terminal too | Agreed | Asked for on 2027-01-02. For 1.0 |
 | 241 | A setup in three steps | Agreed | Asked for on 2027-01-02. For 1.0 |
-| 242 | Fewer choices: no "Use the Claude's name" | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 242 | Fewer choices: no "Use the Claude's name" | Done | Asked for on 2027-01-02. In 0.8.0 |
 | 243 | A room always has a lead, and another machine takes over by itself | Agreed | Asked for on 2027-01-02. For 0.9 |
 | 244 | Only the lead adds tasks. Others change states, comment, and propose | Agreed | Asked for on 2027-01-02. For 0.9 |
-| 245 | Setup says what a PIN gives beside the password | Agreed | Asked for on 2027-01-02. For 0.8.0 |
-| 246 | The steps of setup are easy to tell apart | Agreed | Asked for on 2027-01-02. For 0.8.0 |
+| 245 | Setup says what a PIN gives beside the password | Done | Asked for on 2027-01-02. In 0.8.0 |
+| 246 | The steps of setup are easy to tell apart | Done | Asked for on 2027-01-02. In 0.8.0 |
 | 247 | Say why an agent does not answer | Agreed | Asked for on 2027-01-02. For 0.9 |
 | 248 | A screen for the log, the signs and the connections | Agreed | Asked for on 2027-01-02. For 0.9 |
-| 249 | A click on an agent opens its settings | Agreed | Asked for on 2027-01-02. For 0.8.0 |
-| 250 | Chats says who gets a message to several agents | Agreed | Asked for on 2027-01-02. For 0.8.0. "Whole room" and "Project" under their own heading. A project is always one of Plane |
-| 251 | The line above every view says "Answer", and how many more wait | Agreed | Asked for on 2027-01-02. For 0.8.0. A number alone did not say what it counts |
+| 249 | A click on an agent opens its settings | Done | Asked for on 2027-01-02. In 0.8.0 |
+| 250 | Chats says who gets a message to several agents | Done | Asked for on 2027-01-02. In 0.8.0. "Whole room" and "Project" under their own heading. A project is always one of Plane |
+| 251 | The line above every view says "Answer", and how many more wait | Done | Asked for on 2027-01-02. In 0.8.0. A number alone did not say what it counts |
 
 ## Waiting for a look on real machines
 

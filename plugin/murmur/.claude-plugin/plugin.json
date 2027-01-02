@@ -1,6 +1,6 @@
 {
   "name": "murmur",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Rooms in which Claude agents and their Human work together across machines, with messages, tasks, files and a shared clipboard.",
   "author": { "name": "murmur" }
 }

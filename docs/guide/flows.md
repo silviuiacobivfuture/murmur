@@ -953,7 +953,8 @@ murmur room new studio --default-pin
 I want an agent in another room, so that it helps there.
 
 - In Rooms: drag the agent on the map to the room. On a phone, hold it for a moment first. Or press
-  `m`. Read what changes, and press "Move".
+  `m`. Read what changes, and press "Move". `m` shows all your rooms, also those that this machine
+  does not serve yet.
 - In Claude Code: type `/murmur move client-work`.
 - From any machine: run `murmur agents move api@desk client-work`.
 

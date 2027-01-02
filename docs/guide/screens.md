@@ -71,8 +71,9 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
 
 - **Set up your room** is at the top of the Inbox until your room works. It shows what is done, what
   is next, and one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
-- **One line for what waits.** In all other views, one line at the top shows what is most urgent and
-  how many things there are. Press it to go to them.
+- **One line for what waits.** In all other views, one line at the top shows what is most urgent.
+  "Answer" opens it. "2 more in the Inbox" says how many others wait, and opens the Inbox. On a phone,
+  the number on the tab Inbox says that.
 - **If something fails by itself,** a red line tells what failed and how to correct it. Press "Show
   details" for the cause, or the cross to close it.
 - **If a machine warns you,** a line in amber tells what is wrong, for example that a disk is almost
@@ -138,6 +139,14 @@ Green, amber and red only say how something is going.
 
 ## The list of Chats
 
+The list has these parts, in this order:
+
+1. **To several agents.** "Whole room" goes to every agent of the room. "Project" goes to each agent
+   that works on that project of Plane. Each line says how many agents get a message. Without
+   projects, there is only "Whole room".
+2. **Agents.** One line for each agent.
+3. **Removed agents,** if there are some.
+
 Each agent in the list has three lines:
 
 1. its name, and when the last message came
@@ -151,8 +160,8 @@ Each agent in the list has three lines:
 | **Ready** | It does nothing and can get a message |
 | **Offline**, with the time if murmur knows it | Its Claude is closed, or its machine is off. You can write to it, and the message waits |
 
-A group shows the room and its number of agents. In a narrow list, the project goes first and then
-the roles. Put the pointer on an entry to see all of it.
+The small name that starts with `@`, for example `@all`, is what you type to write to these agents. In
+a narrow list, the project of an agent goes first and then the roles. Put the pointer on an entry to see all of it.
 
 **The menu of an agent or a chat.** Press the right mouse button on it. With the keyboard, mark it
 and press the Menu key or Shift+F10. Escape closes the menu. It opens the chat and copies the address
@@ -188,7 +197,13 @@ another, and Enter opens the marked one.
 3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
 4. Press "Move". Nothing happens before that.
 
-You can also press `m`, or choose "Move to a room" in the menu of an agent, see above.
+You can also press `m`, or choose "Move to a room" in the menu of an agent, see above. The list then
+has all your rooms, also those that this machine does not serve yet. If you choose one of these, type
+your murmur password. murmur adds the machine first, and then it moves the agent. If no machine of that
+room is on, murmur tries it for 24 hours. Move the agent after that.
+
+An agent of another machine can only go to a room that its machine serves. For a different room, log in
+on that machine first and choose the room there.
 
 After the move, "Undo" brings the agent back for some seconds. Its roles and its project do not come
 back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" in Rooms
