@@ -6,16 +6,23 @@ use std::{
     path::PathBuf,
 };
 
+mod here;
+mod one_press;
+
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_desktop::clipboard::{self, Clip, Content};
+use murmur_desktop::clipboard::{self, Clip, Content, Source};
 use murmur_proto::{ClipboardUse, Failure, LogAsk, Pasted, Reply, Request, Status};
 use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure, start_again};
 
+pub(crate) use one_press::watch;
+
 const READY: &str = "ready";
+/// For the helper that keeps the clipboard.
+pub(crate) const MARKED: &str = "marked";
 
 pub async fn copy(matches: ArgMatches) -> Outcome {
     let act = if matches.get_flag("add") {
@@ -23,13 +30,16 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     } else {
         "copy"
     };
-    let mut found = String::new();
-    let outcome = copy_now(&matches, &mut found).await;
+    let Some(_turn) = one_press::turn(act, &matches) else {
+        return Ok(exit::OK);
+    };
+    let (mut found, mut source) = (String::new(), Source::Copied);
+    let outcome = copy_now(&matches, &mut found, &mut source).await;
     // Another question after a program that did not answer would only take longer.
     let is_silent = matches!(&outcome, Err(why) if why.code == "clipboard.timeout");
     let (through, offered) = match is_silent {
         true => ("", Vec::new()),
-        false => block_in_place(|| clipboard::offered(None)),
+        false => block_in_place(|| clipboard::offered(None, source)),
     };
     note(ClipboardUse {
         act: act.into(),
@@ -51,10 +61,15 @@ async fn note(used: ClipboardUse) {
 }
 
 /// `found` is what was on the clipboard, also if it could not be shared.
-async fn copy_now(matches: &ArgMatches, found: &mut String) -> Outcome {
+async fn copy_now(matches: &ArgMatches, found: &mut String, source: &mut Source) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
-    let clip = block_in_place(|| clipboard::read(None)).map_err(|error| failure(&error))?;
+    let read = block_in_place(|| match notify {
+        true => one_press::gather(add),
+        false => clipboard::read(None).map(|clip| (clip, Source::Copied)),
+    });
+    let (clip, from) = read.map_err(|error| failure(&error))?;
+    *source = from;
     *found = match &clip.content {
         Content::Text(text) => characters(text),
         Content::Files(files) => counted(files),
@@ -108,10 +123,12 @@ async fn copy_now(matches: &ArgMatches, found: &mut String) -> Outcome {
     };
     drop(image);
     // Here as well, so that pasting on this machine gives all of them.
-    let Reply::Pasted(all) = ask(&mut client, &Request::Paste { resume: false }).await? else {
+    let Reply::Pasted { content: all, .. } =
+        ask(&mut client, &Request::Paste { resume: false }).await?
+    else {
         return Err(unexpected());
     };
-    keep(&all)?;
+    keep(&all, false)?;
     let count = match files {
         1 => "1 file or folder is".into(),
         files => format!("{files} files and folders are"),
@@ -125,6 +142,9 @@ async fn copy_now(matches: &ArgMatches, found: &mut String) -> Outcome {
 }
 
 pub async fn paste(matches: ArgMatches) -> Outcome {
+    let Some(_turn) = one_press::turn("paste", &matches) else {
+        return Ok(exit::OK);
+    };
     let mut found = String::new();
     let outcome = paste_now(&matches, &mut found).await;
     if !matches.get_flag("forget") {
@@ -147,19 +167,27 @@ async fn paste_now(matches: &ArgMatches, found: &mut String) -> Outcome {
         println!("The interrupted paste was given up.");
         return Ok(exit::OK);
     }
+    let notify = matches.get_flag("notify");
+    // Before the files are fetched, which can take long. The Human may go on meanwhile.
+    let aim = notify.then(|| block_in_place(one_press::aim));
     let resume = matches.get_flag("continue");
-    let Reply::Pasted(content) = ask(&mut client, &Request::Paste { resume }).await? else {
+    let Reply::Pasted { content, from, at } = ask(&mut client, &Request::Paste { resume }).await?
+    else {
         return Err(unexpected());
     };
     *found = match &content {
         Pasted::Text(text) => characters(text),
         Pasted::Files(files) => counted(files),
     };
-    keep(&content)?;
+    if matches.get_flag("here") {
+        return block_in_place(|| here::run(&content));
+    }
+    keep(&content, aim.as_ref().is_some_and(one_press::wants_marked))?;
     println!("What you copied last is on this machine's clipboard. Paste it as usual.");
-    if matches.get_flag("notify") {
-        let title = format!("Ready to paste: {found}");
-        companion::tell_if_wanted(&title, |_| "Paste it here as usual.".into()).await;
+    if let Some(aim) = aim {
+        let what = format!("{found} {}", one_press::origin(from.as_ref(), at));
+        let (title, body) = block_in_place(|| one_press::paste(aim, &content, &what));
+        companion::tell_if_wanted(&title, |_| body.clone()).await;
     }
     Ok(exit::OK)
 }
@@ -207,11 +235,15 @@ fn whereto(status: Option<&Status>) -> String {
 }
 
 /// On X11 the clipboard's contents disappear with the program that provided
-/// them, so a helper stays behind until something else is copied.
-fn keep(content: &Pasted) -> Result<(), Failure> {
+/// them, so a helper stays behind until something else is copied. `marked`: it
+/// also takes the place of what is marked.
+fn keep(content: &Pasted, marked: bool) -> Result<(), Failure> {
     let failed = |error: std::io::Error| io("use the clipboard", &error);
     let json = serde_json::to_vec(content).map_err(|error| failed(error.into()))?;
     let mut process = start_again("hold").map_err(failed)?;
+    if marked {
+        process.arg(format!("--{MARKED}"));
+    }
     process.stdin(std::process::Stdio::piped());
     process.stdout(std::process::Stdio::piped());
     #[cfg(unix)]
@@ -235,7 +267,7 @@ fn keep(content: &Pasted) -> Result<(), Failure> {
     }
 }
 
-pub async fn hold(_: ArgMatches) -> Outcome {
+pub async fn hold(matches: ArgMatches) -> Outcome {
     let mut json = Vec::new();
     let failed = |error: std::io::Error| io("use the clipboard", &error);
     std::io::stdin().read_to_end(&mut json).map_err(failed)?;
@@ -249,6 +281,9 @@ pub async fn hold(_: ArgMatches) -> Outcome {
     };
     block_in_place(|| {
         let written = clipboard::Clipboard::new(None).and_then(|mut board| {
+            if matches.get_flag(MARKED) {
+                board.also_marked();
+            }
             board.write(clip)?;
             Ok(board)
         });

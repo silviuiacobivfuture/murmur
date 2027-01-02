@@ -49,7 +49,16 @@ pub enum Reply {
         tune: Tune,
     },
     /// Answers `Paste`.
-    Pasted(Pasted),
+    Pasted {
+        #[serde(flatten)]
+        content: Pasted,
+        /// The machine where it was copied. `None` if that was this one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Label>,
+        /// When it was copied, in Unix milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<u64>,
+    },
     /// Answers `AddFiles`: how many are on the shared clipboard now.
     Added {
         files: usize,

@@ -53,6 +53,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     let program = std::env::current_exe().ok();
     tokio::spawn(hotkeys::listener::keep());
     hotkeys::refresh::when_new();
+    crate::clip::watch();
     tokio::spawn(terminal::keep());
     tokio::spawn(sensing::keep());
     tokio::spawn(windows::keep(news.clone()));
