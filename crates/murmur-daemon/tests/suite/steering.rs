@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Delivery, EntryId, Event, Item, Reply, Request, Secret, Sender};
 
-use crate::common::{Machine, PATIENCE, items, pair};
+use crate::common::{Machine, PATIENCE, enable_both, items, pair};
 
 fn send(from: Sender, to: &str, together: bool) -> Request {
     Request::Send {
@@ -31,8 +31,7 @@ async fn sent(machine: &Machine, request: Request) -> EntryId {
 
 async fn agents() -> (Machine, Machine) {
     let (a, b) = pair().await;
-    a.enable("sa", "One").await;
-    b.enable("sb", "Two").await;
+    enable_both(&a, &b).await;
     a.until("both agents", |s| {
         s.machines.iter().all(|m| !m.agents.is_empty())
     })

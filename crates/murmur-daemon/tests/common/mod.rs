@@ -345,6 +345,13 @@ pub async fn pair() -> (Machine, Machine) {
     (a, b)
 }
 
+/// The one on `a` leads, and the one on `b` never did, so murmur has nothing to tell it.
+pub async fn enable_both(a: &Machine, b: &Machine) {
+    a.enable("sa", "One").await;
+    b.until("the lead", |s| s.lead.is_some()).await;
+    b.enable("sb", "Two").await;
+}
+
 pub fn all_online(count: usize) -> impl Fn(&Status) -> bool {
     move |status| status.machines.len() == count && status.machines.iter().all(|m| m.online)
 }

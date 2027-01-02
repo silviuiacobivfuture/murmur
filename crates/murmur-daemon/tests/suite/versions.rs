@@ -9,7 +9,7 @@ use murmur_proto::{
     WorkAsk,
 };
 
-use crate::common::{Addresses, Machine, all_online, items, pair};
+use crate::common::{Addresses, Machine, all_online, enable_both, items, pair};
 
 pub const NEW: &str = "9.1.0";
 pub const OLD: &str = "9.0.0";
@@ -33,9 +33,7 @@ pub async fn agents() -> (Machine, Machine) {
         policy: Some(Policy::Auto),
     });
     a.loosen(&[&b], &auto).await;
-    for (machine, claude, title) in [(&a, "sa", "One"), (&b, "sb", "Two")] {
-        machine.enable(claude, title).await;
-    }
+    enable_both(&a, &b).await;
     for machine in [&a, &b] {
         let seen = |s: &Status| s.machines.iter().all(|m| m.agents.len() == 1);
         machine.until("both agents", seen).await;
