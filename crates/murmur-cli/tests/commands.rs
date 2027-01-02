@@ -276,7 +276,7 @@ async fn destructive_commands_ask_first() {
         &["leave"][..],
         &["machines", "remove", "laptop"],
         &["agents", "remove", "reviewer@laptop"],
-        &["web", "revoke", "phone"],
+        &["web", "end", "phone"],
     ] {
         // Nobody can answer.
         let mut world = World::new();

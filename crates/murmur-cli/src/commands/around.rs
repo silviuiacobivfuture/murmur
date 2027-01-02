@@ -113,7 +113,7 @@ struct Mine {
 }
 
 async fn mine(env: &mut Env, daemon: &mut Daemon) -> Result<(Reply, Mine), CliError> {
-    let reply = daemon.perform(env, &ask(AroundAsk::Mine)).await?;
+    let reply = daemon.request(env, &ask(AroundAsk::Mine)).await?;
     let Reply::People(PeopleReply::Around(AroundReply::Mine {
         name,
         shown,
@@ -139,7 +139,7 @@ async fn found(
     daemon: &mut Daemon,
 ) -> Result<(Reply, Vec<NetPerson>, usize), CliError> {
     env.note("Looking on your net...");
-    let reply = daemon.perform(env, &ask(AroundAsk::Look)).await?;
+    let reply = daemon.request(env, &ask(AroundAsk::Look)).await?;
     match &reply {
         Reply::People(PeopleReply::Around(AroundReply::Found { people, silent })) => {
             let (people, silent) = (people.clone(), *silent);

@@ -255,7 +255,12 @@ impl World {
     /// Runs one command with no daemon.
     pub async fn alone(&mut self, line: &[&str]) -> u8 {
         let args = ["murmur"].iter().chain(line).map(OsString::from);
-        run_with(args, Vec::new(), &mut self.env).await
+        let code = run_with(args, Vec::new(), &mut self.env).await;
+        if code != 0 {
+            // Seen only if the test fails.
+            println!("{line:?} ended with {code}: {}", self.err.text());
+        }
+        code
     }
 
     /// The requests that change something.

@@ -7,7 +7,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "desktop.not_running",
         "The background service starts a second part of murmur on your desktop. It shows notifications, and on some desktops it waits for the hotkeys. That part does not run.",
         &[
-            "Run `murmur service restart` in a terminal of the desktop.",
+            "Run `murmur service restart` in a terminal of the desktop. If you start murmur by hand, run `murmur desktop` there as well.",
             "Wait a few seconds. Then run `murmur doctor`.",
         ],
     ),

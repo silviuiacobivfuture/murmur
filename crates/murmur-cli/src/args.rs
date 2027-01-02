@@ -159,7 +159,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Agents>,
     },
-    /// See who leads the other agents, choose another one, or start a new one
+    /// See who leads the other agents, and why
     Lead(Lead),
     /// Send a message to an agent, or to several
     Send(Send),

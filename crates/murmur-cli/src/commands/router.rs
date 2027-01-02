@@ -121,7 +121,7 @@ fn words(router: &RouterInfo) -> String {
 
 async fn turn(env: &mut Env, daemon: &mut Daemon, on: bool) -> Outcome {
     let reply = daemon
-        .perform(env, &Request::Route(RouteAsk::Turn { on }))
+        .request(env, &Request::Route(RouteAsk::Turn { on }))
         .await?;
     let text = match &reply {
         Reply::Router { router, .. } => words(router),
@@ -244,7 +244,7 @@ async fn elsewhere(
         room: target.room.clone(),
         to,
     };
-    let reply = daemon.perform(env, &Request::Route(ask)).await?;
+    let reply = daemon.request(env, &Request::Route(ask)).await?;
     let text = match &reply {
         Reply::Handed(done) => {
             let now = format!(

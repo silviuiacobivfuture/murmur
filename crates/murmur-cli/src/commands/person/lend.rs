@@ -36,7 +36,7 @@ pub async fn ask(env: &mut Env, person: &str, why: String, millis: Option<u64>) 
 
 async fn all(env: &mut Env, daemon: &mut Daemon) -> Result<(Reply, Vec<WishInfo>), CliError> {
     let request = Request::People(PeopleAsk::Wishes);
-    let reply = daemon.perform(env, &request).await?;
+    let reply = daemon.request(env, &request).await?;
     match &reply {
         Reply::People(PeopleReply::Wishes(all)) => {
             let all = all.clone();
@@ -301,7 +301,7 @@ pub async fn agent(env: &mut Env, id: &str, text: Option<String>) -> Outcome {
         machine: agent.machine.clone(),
         guest,
     });
-    let reply = daemon.perform(env, &request).await?;
+    let reply = daemon.request(env, &request).await?;
     let Reply::Share(ShareReply::Answer(answer)) = &reply else {
         return Err(CliError::UnexpectedReply);
     };
