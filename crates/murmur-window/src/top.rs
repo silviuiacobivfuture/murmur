@@ -141,7 +141,7 @@ fn most_urgent(app: &mut App, ui: &mut Ui, all: &[Thing], count: usize) {
             app.overlay = Some(Overlay::Takeover(*id));
         }
         Leads::Waiting(key) => keys::open_card(app, Some(key.clone())),
-        Leads::Machines => app.open_section(ui.ctx(), "people"),
+        Leads::Machines => app.open_section(ui.ctx(), "machines"),
     }
 }
 

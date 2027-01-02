@@ -11,7 +11,7 @@ use crate::{
     inbox::{self, Kind},
     overlays::{Overlay, finder::Finder},
     views::{
-        find_here, messages,
+        find_here, messages, shared,
         way::moves::{self, Press},
         ways::Way,
     },
@@ -63,7 +63,7 @@ fn asks_message(app: &App) -> bool {
 }
 
 fn asks_permission(app: &App) -> bool {
-    blocks(app, &[Kind::Permission])
+    blocks(app, &[Kind::Permission]) || shared::keys::may_answer(app)
 }
 
 fn asks_words(app: &App) -> bool {
@@ -73,7 +73,7 @@ fn asks_words(app: &App) -> bool {
         Kind::Permission,
         Kind::Choice,
     ];
-    blocks(app, &kinds)
+    blocks(app, &kinds) || shared::keys::may_answer(app)
 }
 
 fn is_talking(app: &App) -> bool {
@@ -138,7 +138,7 @@ const FIRST: &[Binding] = &[
         |app, ctx| answer::marked(app, ctx, false),
     ),
     told(Here, "1–9", "At a question of Claude: choose", |app| {
-        blocks(app, &[Kind::Choice])
+        blocks(app, &[Kind::Choice]) || shared::keys::may_answer(app)
     }),
     key(
         Here,

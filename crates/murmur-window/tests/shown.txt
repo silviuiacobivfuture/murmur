@@ -48,11 +48,12 @@ room | Without a PIN, an agent that runs commands could allow its own messages o
 room | The PIN is only for this room. Your murmur password is another thing: it is one for all your rooms and machines, and it is in Settings.
 room | The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with your murmur password.
 room | On any network
-room | Show the people and machines
+room | Show the machines and phones
 room | Show the tasks and projects
 room | Show the networks
 room | New leads
-room | People and machines
+room | People
+room | Machines and phones
 room | What it is for
 room | Name and leaving
 room | Networks

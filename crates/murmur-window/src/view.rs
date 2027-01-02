@@ -39,6 +39,8 @@ pub enum View {
     Search,
     /// What agents have to know, reached through the settings, a room and an agent.
     Text,
+    /// A room of somebody else, reached through the rooms and chats.
+    Shared,
 }
 
 impl View {
@@ -99,6 +101,7 @@ impl View {
             Self::Guide => "Set up your room",
             Self::Search => "Search",
             Self::Text => "Text for agents",
+            Self::Shared => "Shared room",
         }
     }
 
@@ -123,6 +126,7 @@ impl View {
             Self::Work => Self::Agents,
             Self::Task => Self::Tasks,
             Self::Machine => Self::Machines,
+            Self::Shared => Self::Rooms,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Text => Self::Settings,
             Self::Guide | Self::Search => Self::Home,
@@ -154,6 +158,7 @@ impl View {
             Self::Tasks | Self::Task | Self::Plane | Self::Guide => icons::CHECK_SQUARE,
             Self::Search => icons::MAGNIFYING_GLASS,
             Self::Text => icons::FILE,
+            Self::Shared => icons::USER_CHECK,
         }
     }
 }

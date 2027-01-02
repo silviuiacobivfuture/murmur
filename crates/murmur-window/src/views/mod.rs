@@ -21,6 +21,7 @@ pub mod file_line;
 pub mod find_here;
 pub mod fleet;
 pub mod given_cards;
+pub mod guests;
 pub mod guide;
 pub mod home;
 pub mod home_rows;
@@ -71,6 +72,7 @@ pub mod router;
 pub mod seek;
 pub mod sending;
 pub mod settings;
+pub mod shared;
 mod short_flows;
 pub mod sounds;
 pub mod starts;
@@ -147,6 +149,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Guide => guide::show(app, ui),
             View::Search => seek::show(app, ui),
             View::Text => texts::show(app, ui),
+            View::Shared => shared::show(app, ui),
         },
     });
 }

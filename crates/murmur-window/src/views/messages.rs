@@ -383,7 +383,8 @@ pub fn save(app: &mut App, file: &Attachment) {
 }
 
 fn save_to(app: &mut App, file: &Attachment, folder: &Path) {
-    app.act(
+    app.act_for(
+        app.loaded.room_of(&file.hash),
         Action::Save(text::one_line(&file.name, 80)),
         Request::SaveFile {
             hash: file.hash,

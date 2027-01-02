@@ -9,7 +9,8 @@ use murmur_core::{EVERYBODY, NameCheck, NameProblem, Named, Recipient};
 use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
 
 use super::{
-    home, nets, roles, room_about, room_agents, room_people, room_state, room_tasks, storage,
+    home, humans, nets, roles, room_about, room_agents, room_people, room_state, room_tasks,
+    storage,
 };
 use crate::{
     app::App,
@@ -23,7 +24,7 @@ use crate::{
 
 /// Those that are needed often come first and are open. The others say how things
 /// are while they are closed.
-fn parts(app: &App, status: &Status) -> [Part<'static>; 9] {
+fn parts(app: &App, status: &Status) -> [Part<'static>; 10] {
     let now = &status.settings;
     let purpose = match text::plain_line(&now.purpose.text, 80) {
         empty if empty.is_empty() => "Nothing written yet".into(),
@@ -43,7 +44,13 @@ fn parts(app: &App, status: &Status) -> [Part<'static>; 9] {
         part(
             "people",
             icons::USERS_THREE,
-            "People and machines",
+            "People",
+            Some(humans::in_short(app, status)),
+        ),
+        part(
+            "machines",
+            icons::LAPTOP,
+            "Machines and phones",
             Some(room_people::in_short(status)),
         ),
         part("about", icons::FILE, "What it is for", Some(purpose)),
@@ -108,7 +115,8 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         "state" => room_state::show(app, ui, status),
         "agents" => room_agents::show(app, ui, status),
         "tasks" => room_tasks::show(app, ui, status),
-        "people" => room_people::show(app, ui, status),
+        "people" => humans::show(app, ui, status),
+        "machines" => room_people::show(app, ui, status),
         "about" => room_about::show(app, ui, status),
         "leads" => roles::settings(app, ui, status),
         "nets" => kit::block(ui, |ui| nets::show(app, ui, status)),

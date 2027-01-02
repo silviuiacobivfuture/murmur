@@ -79,6 +79,8 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
   full. Nothing failed. Press "Show the machine" to see that machine. Two or more warnings are in one
   line, such as "3 warnings": press "Show them" to see each. A warning goes away by itself when its
   machine is better. See `murmur docs upkeep` for the limits.
+- **If somebody has access to your agents,** a violet line says who and for how long. "End now" ends
+  it. See `murmur docs rooms`.
 - **No connection.** The same line shows this, and how old the shown values are. Press it to see
   the cause and to try again.
 - To see the Reply button of a message on a computer, put the pointer over the message. On a phone,
@@ -95,6 +97,7 @@ The Inbox is the first view. It has all that you must answer, from all of your r
 | **Between agents** | Messages from one agent to another that wait for your yes |
 | **Changes and tasks** | What somebody wants to change, roles that are to move, and tasks that need you |
 | **From murmur** | New versions, and "Needs a look": tasks that cannot continue, machines that are off or have an old murmur, and a room without a lead or a worker |
+| **In shared rooms** | What waits in a room that somebody shared with you. See `murmur docs rooms` |
 
 ### Answer a question of Claude
 

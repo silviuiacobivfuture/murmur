@@ -6,6 +6,7 @@ use murmur_proto::{Item, MAX_HOPS, Message};
 
 use super::{
     home,
+    message::bubble,
     waiting::{self, is_answering, writer},
 };
 use crate::{
@@ -13,7 +14,7 @@ use crate::{
     icons, inbox,
     kit::{self, Button, Field},
     look,
-    looks::Who,
+    looks::{Who, Whose},
     people, text,
     theme::{self, Palette, Tone},
     threads,
@@ -84,24 +85,42 @@ fn is_long(text: &str) -> bool {
     lines.sum::<usize>() > LONG
 }
 
-fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
+pub fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
     let long = is_long(&message.text);
     let cut = long && !app.home.whole.contains(key);
-    kit::well(ui, |ui| {
-        let body = match text::clean(&message.text) {
-            body if body.trim().is_empty() => "(no text)".into(),
-            body => body,
-        };
-        let color = Palette::of(ui).text;
-        let mut body = LayoutJob::simple(body, theme::regular(theme::BODY), color, f32::INFINITY);
-        for section in &mut body.sections {
-            section.format.line_height = Some(theme::LINE);
-        }
-        if cut {
-            body.wrap.max_rows = CUT;
-        }
-        ui.add(Label::new(body).wrap().selectable(true));
+    kit::well(ui, |ui| words(ui, message, cut));
+    fold(app, ui, key, (long, cut));
+}
+
+/// The same on the ground of whoever wrote it.
+pub fn said_by(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message, whose: Whose) {
+    let long = is_long(&message.text);
+    let cut = long && !app.home.whole.contains(key);
+    let shown = (whose, false);
+    bubble(ui, &message.text, 48.0, shown, |ui| {
+        words(ui, message, cut);
     });
+    fold(app, ui, key, (long, cut));
+}
+
+fn words(ui: &mut Ui, message: &Message, cut: bool) {
+    let body = match text::clean(&message.text) {
+        body if body.trim().is_empty() => "(no text)".into(),
+        body => body,
+    };
+    let color = Palette::of(ui).text;
+    let mut body = LayoutJob::simple(body, theme::regular(theme::BODY), color, f32::INFINITY);
+    for section in &mut body.sections {
+        section.format.line_height = Some(theme::LINE);
+    }
+    if cut {
+        body.wrap.max_rows = CUT;
+    }
+    ui.add(Label::new(body).wrap().selectable(true));
+}
+
+/// Shows all of a long message, or less of it again.
+fn fold(app: &mut App, ui: &mut Ui, key: &inbox::Key, (long, cut): (bool, bool)) {
     if long {
         let label = match cut {
             true => "Show the whole message",

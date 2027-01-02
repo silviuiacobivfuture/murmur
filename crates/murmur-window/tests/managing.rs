@@ -145,7 +145,10 @@ fn a_found_room_is_joined_with_its_password() {
 fn a_room_is_renamed_in_place_and_left_after_a_question() {
     let mut stage = managing(None);
     stage.room("home");
-    shows(&stage, &["Overview", "People and machines", "Storage"]);
+    shows(
+        &stage,
+        &["Overview", "People", "Machines and phones", "Storage"],
+    );
     stage.reach("Edit Name");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("barn");

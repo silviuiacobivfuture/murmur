@@ -189,7 +189,7 @@ fn machines(ui: &mut Ui, status: &Status) {
         |ui| {
             kit::text(ui, words, theme::regular(theme::BODY), None);
         },
-        |ui| leads(ui, status, ("people", "Show the people and machines")),
+        |ui| leads(ui, status, ("machines", "Show the machines and phones")),
     );
 }
 

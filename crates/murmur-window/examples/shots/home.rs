@@ -5,7 +5,7 @@ use eframe::egui::{self, Key};
 use murmur_proto::{Leading, Role};
 
 use super::{
-    Shots, open,
+    LARGE, SMALL, Shots, open,
     support::{State, cards, data, inbox, people, stage::Stage},
 };
 
@@ -93,5 +93,18 @@ pub fn all(shots: &Shots) {
             state.status.role_requests = vec![cards::takeover(Role::Main)];
             save(&mut stage(state, height), "takeover");
         }
+    }
+}
+
+/// Before any agent has joined.
+pub fn joining(shots: &Shots) {
+    for (size, name) in [(LARGE, "joining"), (SMALL, "joining-small")] {
+        let mut stage = open(Some(data::empty()), size);
+        shots.save(&mut stage, &format!("{name}-overview"));
+        stage.ctrl(Key::Num4);
+        shots.save(&mut stage, &format!("{name}-conversations"));
+        stage.ctrl(Key::N);
+        stage.write("@desk");
+        shots.save(&mut stage, &format!("{name}-machine"));
     }
 }

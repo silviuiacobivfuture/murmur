@@ -66,6 +66,8 @@ pub struct Asked {
     marked: Option<Instant>,
     /// The button of a card that gets the focus: whether it is Allow.
     pub button: Option<(inbox::Key, bool)>,
+    /// The same for one of the answers that an agent offers.
+    pub option: Option<(inbox::Key, usize)>,
     /// The card in which something can be written.
     pub field: Option<inbox::Key>,
     pub rooms: bool,
@@ -83,6 +85,11 @@ impl Asked {
     pub fn takes_button(&mut self, key: &inbox::Key) -> Option<bool> {
         let button = self.button.take_if(|(card, _)| card == key);
         button.map(|(_, allow)| allow)
+    }
+
+    pub fn takes_option(&mut self, key: &inbox::Key) -> Option<usize> {
+        let option = self.option.take_if(|(card, _)| card == key);
+        option.map(|(_, place)| place)
     }
 
     /// No key answers for a moment, because another card came.

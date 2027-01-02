@@ -8,11 +8,12 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{LoginAsk, LoginReply, Reply, Request, Secret, Status};
+use murmur_proto::{LoginAsk, LoginReply, Reply, Request, Secret, ShareAsk, Status};
 use tokio::time::timeout;
 
 const ANSWER: Duration = Duration::from_secs(60);
 /// Requests that read or write whole files take longer.
+const GUEST_ANSWER: Duration = Duration::from_secs(80);
 const FILE_ANSWER: Duration = Duration::from_secs(30 * 60);
 /// The code of the answer when this machine is not in the room any more.
 const UNKNOWN: &str = "room.unknown";
@@ -160,6 +161,8 @@ pub async fn on(client: &mut Client, request: &Request) -> Result<Reply, ClientE
         Request::CopyFiles { .. } | Request::SaveFile { .. } | Request::Preview { .. } => {
             FILE_ANSWER
         }
+        // Another machine does it, and the daemon gives up before this.
+        Request::Share(ShareAsk::Guest { .. }) => GUEST_ANSWER,
         _ => ANSWER,
     };
     timeout(limit, client.request(request))

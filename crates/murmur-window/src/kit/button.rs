@@ -39,6 +39,8 @@ pub struct Button<'a> {
     icon_only: bool,
     round: bool,
     small: bool,
+    /// What it does can do harm.
+    grave: bool,
     /// As wide as its place.
     wide: bool,
     /// It opens a list, which an arrow at the right end tells.
@@ -58,6 +60,7 @@ impl<'a> Button<'a> {
             icon_only: false,
             round: false,
             small: false,
+            grave: false,
             wide: false,
             opens: false,
         }
@@ -77,6 +80,12 @@ impl<'a> Button<'a> {
     /// An action that takes something away.
     pub fn danger(mut self) -> Self {
         self.look = Look::Danger;
+        self
+    }
+
+    /// A main action that can do harm, in red.
+    pub fn grave(mut self) -> Self {
+        self.grave = true;
         self
     }
 
@@ -145,7 +154,11 @@ impl<'a> Button<'a> {
                 true => INK_PRESSED,
                 false => 1.0 - (1.0 - INK_HOVERED) * share,
             };
-            return (p.page.lerp_to_gamma(p.ink, left), p.on_ink);
+            let (ink, word) = match self.grave {
+                true => (p.bad, p.page),
+                false => (p.ink, p.on_ink),
+            };
+            return (p.page.lerp_to_gamma(ink, left), word);
         }
         let color = match self.look {
             Look::Danger => p.bad,

@@ -12,6 +12,8 @@ pub mod defaults;
 pub mod files;
 pub mod finder;
 pub mod found;
+pub mod give;
+pub mod guest_edit;
 pub mod help;
 pub mod invite;
 mod keys;
@@ -29,6 +31,7 @@ mod new_agent_form;
 mod new_agent_goes;
 pub mod own;
 pub mod pair;
+mod parts;
 pub mod permit;
 pub mod pin;
 pub mod problem;
@@ -43,26 +46,26 @@ pub mod task_plan;
 pub mod template_file;
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,
-    Ui, Vec2,
+    self, Align2, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Stroke, Ui, Vec2,
 };
-
-use murmur_proto::{EntryId, Failure};
+use murmur_proto::EntryId;
 
 use keys::{arrows, focus_once};
+use parts::buttons;
 
 use crate::{
     app::App,
-    icons,
-    kit::{self, icon_button},
+    kit,
     names::Renames,
-    text,
     theme::{self, Palette},
     viewer,
     views::{plane_now, takeovers},
 };
 
-pub use self::back::{opens, show};
+pub use self::{
+    back::{opens, show},
+    parts::{failure_lines, is_entered, title},
+};
 
 pub enum Overlay {
     Help,
@@ -77,6 +80,10 @@ pub enum Overlay {
     Room(Box<room::RoomEdit>),
     Members(members::Members),
     Move(Box<moving::MoveSheet>),
+    /// A room, to another person.
+    Give(Box<give::Give>),
+    /// An agent of somebody else.
+    GuestEdit(Box<guest_edit::GuestEdit>),
     Default(defaults::DefaultEdit),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
@@ -135,6 +142,7 @@ impl Overlay {
                 | Self::Own(_)
                 | Self::Permit(_)
                 | Self::Move(_)
+                | Self::Give(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -313,6 +321,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Room(edit) => edit.show(app, ui),
         Overlay::Members(members) => members.show(app, ui),
         Overlay::Move(sheet) => sheet.show(app, ui),
+        Overlay::Give(sheet) => sheet.show(app, ui),
+        Overlay::GuestEdit(edit) => edit.show(app, ui),
         Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
@@ -335,66 +345,4 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Herdr(dialog) => dialog.show(app, ui),
         Overlay::Takeover(request) => takeovers::overlay(app, ui, *request),
     }
-}
-
-/// Holding the key that opened a dialog chooses nothing in it.
-pub fn is_entered(input: &egui::InputState) -> bool {
-    input.events.iter().any(|event| {
-        let egui::Event::Key {
-            key,
-            pressed,
-            repeat,
-            ..
-        } = event
-        else {
-            return false;
-        };
-        *key == Key::Enter && *pressed && !*repeat
-    })
-}
-
-/// The title of a dialog. Returns true if its close button was pressed.
-pub fn title(ui: &mut Ui, title: &str) -> bool {
-    let size = theme::control(ui);
-    ui.horizontal_top(|ui| {
-        let width = ui.available_width() - size - 8.0;
-        let down = egui::Layout::top_down(egui::Align::Min);
-        let words = ui.allocate_ui_with_layout(Vec2::new(width, size), down, |ui| {
-            let font = theme::bold(theme::PAGE);
-            // Its first line is beside the button.
-            let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
-            ui.add_space((size - line) / 2.0);
-            let words = RichText::new(title).font(font);
-            ui.add(Label::new(words).wrap()).rect.width()
-        });
-        ui.add_space(width - words.inner);
-        icon_button(ui, icons::X, "Close (Escape)").clicked()
-    })
-    .inner
-}
-
-/// Why the last attempt failed.
-pub fn failure_lines(ui: &mut Ui, failure: &Failure) {
-    let line = format!("{} [{}]", text::clean(&failure.message), failure.code);
-    let color = Palette::of(ui).bad;
-    let line = RichText::new(line).font(theme::medium(theme::BODY));
-    ui.add(Label::new(line.color(color)).wrap());
-    kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
-    kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
-}
-
-/// The end of a dialog: whether the button was pressed, or Cancel.
-fn buttons(ui: &mut Ui, label: &str, blocked: Option<&str>) -> (bool, Next) {
-    ui.add_space(4.0);
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            let button = kit::Button::new(label).primary().blocked(blocked);
-            let pressed = ui.add(button).clicked();
-            let next = match ui.add(kit::Button::new("Cancel")).clicked() {
-                true => Next::Close,
-                false => Next::Stay,
-            };
-            (pressed, next)
-        })
-    })
 }
