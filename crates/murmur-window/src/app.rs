@@ -226,14 +226,6 @@ impl App {
         self.sort_inbox(ctx);
         self.show_entered(ctx);
         self.leave_room(ctx);
-        if let Some(Overlay::Pair(pair)) = &mut self.overlay
-            && let Some(status) = &self.model.status
-            && let Some(phone) = pair.newly_paired(&status.phones)
-        {
-            self.notices
-                .done(format!("Paired the device {phone}"), None);
-            self.overlay = None;
-        }
     }
 
     /// Takes what is about all rooms, and leaves what is about this one.

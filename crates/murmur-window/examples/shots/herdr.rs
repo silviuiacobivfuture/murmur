@@ -73,10 +73,10 @@ fn dialogs(shots: &Shots) {
     }
     stage.click("Menu of the pane Code reviewer on desk");
     shots.save(&mut stage, "menu");
-    let mut state = cards::moving(vec![cards::takeover(murmur_proto::Role::Main)]);
+    let mut state = cards::with_device();
     state.status.dialogs = vec![cards::question()];
     let mut stage = open(Some(state), LARGE, "dark", |builder| builder.wgpu());
-    shots.save(&mut stage, "takeover");
+    shots.save(&mut stage, "device");
 }
 
 fn phone(shots: &Shots) {

@@ -7,7 +7,7 @@ use std::{
 };
 
 use murmur_core::Recipient;
-use murmur_proto::{EndedRequest, EntryId, RoleEnd, Sender};
+use murmur_proto::{EntryId, Sender};
 use serde::{Deserialize, Serialize};
 
 use crate::{app::App, names::Renames, text, threads::Entry};
@@ -18,9 +18,6 @@ struct Room {
     since: u64,
     /// In Unix milliseconds.
     read: BTreeMap<String, u64>,
-    /// Requests that ended, and that the Human has seen.
-    #[serde(default)]
-    seen: Vec<EntryId>,
 }
 
 /// By the ID of the room.
@@ -132,31 +129,6 @@ impl App {
                 ..Room::default()
             },
         );
-        self.keep_reads();
-    }
-
-    /// Requests that ended without what the Human wanted, until they were seen.
-    pub(crate) fn ended_requests(&self) -> Vec<EndedRequest> {
-        let ended = self
-            .model
-            .status
-            .iter()
-            .flat_map(|status| &status.roles.ended);
-        let room = self.reads.0.get(&self.here());
-        let is_seen = |id| room.is_some_and(|room| room.seen.contains(id));
-        ended
-            .filter(|one| one.how != RoleEnd::Done && !is_seen(&one.id))
-            .cloned()
-            .collect()
-    }
-
-    pub(crate) fn see_ended(&mut self, id: EntryId) {
-        // The daemon tells of the last day only.
-        const MOST: usize = 50;
-        let room = self.reads.0.entry(self.here()).or_default();
-        room.seen.push(id);
-        let surplus = room.seen.len().saturating_sub(MOST);
-        room.seen.drain(..surplus);
         self.keep_reads();
     }
 

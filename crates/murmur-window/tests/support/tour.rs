@@ -239,7 +239,9 @@ pub const OVERLAYS: &[Stop] = &[
     stop("new-room", full, |stage| deed(stage, "New room")),
     stop("join-room", full, |stage| deed(stage, "Join a room")),
     stop("accept", full, |stage| deed(stage, "Accept an invitation")),
-    stop("pair", full, |stage| deed(stage, "Pair a phone")),
+    stop("on phone", full, |stage| {
+        deed(stage, "Open the page on a phone")
+    }),
     stop("login", failing, |stage| {
         password(stage);
         stage.reach("Enter it");

@@ -10,14 +10,14 @@ use murmur_proto::{
     Step,
 };
 
-use super::{home, humans, joining, room_ready};
+use super::{home, humans, joining, room_ready, serving};
 use crate::{
     action::{Action, PinChange},
     app::{App, View},
     icons,
     kit::{self, Button, Went, icon_button},
     manage::Manage,
-    overlays::{Overlay, finder::Finder, pair::Pair, pin::PinPrompt},
+    overlays::{Overlay, finder::Finder, on_phone::OnPhone, pin::PinPrompt},
     theme,
 };
 
@@ -310,12 +310,11 @@ fn press(app: &mut App, status: &Status, step: Step, word: &str) {
             Some(lead) => app.open(Recipient::Agent(lead)),
             None => app.overlay = Some(Overlay::Finder(Finder::write())),
         },
-        Step::Phone if status.web.is_none() => {
+        Step::Phone if serving::address(status).is_none() => {
             app.act(Action::Web(true), Request::SetWeb { enabled: true });
         }
         Step::Phone => {
-            app.overlay = Some(Overlay::Pair(Pair::new(status.phones.clone())));
-            app.act(Action::Pair, Request::PairPhone);
+            app.overlay = Some(Overlay::OnPhone(OnPhone::new(status.phones.clone())));
         }
         Step::Tasks => app.go(View::Plane),
         Step::Colleague => humans::invite_somebody(app),

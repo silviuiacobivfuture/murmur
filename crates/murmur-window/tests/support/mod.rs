@@ -372,12 +372,6 @@ impl State {
             Request::SetWeb { enabled } => {
                 self.status.web = enabled.then(|| "https://desk.tail1234.ts.net:8443".into());
             }
-            Request::PairPhone => {
-                return Reply::PairCode {
-                    url: "https://desk.tail1234.ts.net:8443/pair#k7Qm2xW9vT4pLr8s".into(),
-                    expires: data::now() + 119_500,
-                };
-            }
             _ => {
                 if let Some(reply) = chat::answer(request, self) {
                     return reply;

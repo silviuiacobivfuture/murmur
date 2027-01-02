@@ -29,8 +29,8 @@ mod new_agent_asks;
 mod new_agent_folders;
 mod new_agent_form;
 mod new_agent_goes;
+pub mod on_phone;
 pub mod own;
-pub mod pair;
 mod parts;
 pub mod permit;
 pub mod pin;
@@ -48,7 +48,7 @@ pub mod template_file;
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Stroke, Ui, Vec2,
 };
-use murmur_proto::EntryId;
+use murmur_proto::PhoneId;
 
 use keys::{arrows, focus_once};
 use parts::buttons;
@@ -58,7 +58,7 @@ use crate::{
     names::Renames,
     theme::{self, Palette},
     viewer,
-    views::{plane_accounts, takeovers},
+    views::{plane_accounts, serving},
 };
 
 pub use self::{
@@ -89,7 +89,7 @@ pub enum Overlay {
     Afar(Box<afar::AfarEdit>),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
-    Pair(pair::Pair),
+    OnPhone(on_phone::OnPhone),
     Permit(Box<permit::Permit>),
     /// The files of a message, large.
     Viewer(Box<viewer::Viewer>),
@@ -103,8 +103,8 @@ pub enum Overlay {
     Name(name::Name),
     Template(Box<template_file::TemplateFile>),
     Herdr(crate::herdr::dialogs::Dialog),
-    /// A request to move a role, which it closes with.
-    Takeover(EntryId),
+    /// A device that signed in on the page, until the Human says whether it is theirs.
+    Device(PhoneId),
 }
 
 /// Whether a dialog stays open.
@@ -157,7 +157,7 @@ impl Overlay {
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
-            | Self::Pair(_)
+            | Self::OnPhone(_)
             | Self::Pin(_)
             | Self::LogIn(_)
             | Self::Default(_)
@@ -328,7 +328,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Afar(sheet) => sheet.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
-        Overlay::Pair(pair) => pair.show(app, ui),
+        Overlay::OnPhone(sheet) => sheet.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
         // It has a frame of its own.
         Overlay::Viewer(_) => Next::Stay,
@@ -342,6 +342,6 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Name(name) => name.show(app, ui),
         Overlay::Template(file) => file.show(app, ui),
         Overlay::Herdr(dialog) => dialog.show(app, ui),
-        Overlay::Takeover(request) => takeovers::overlay(app, ui, *request),
+        Overlay::Device(device) => serving::device(app, ui, *device),
     }
 }

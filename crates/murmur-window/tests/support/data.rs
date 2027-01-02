@@ -176,7 +176,6 @@ pub fn empty() -> State {
             invitations: vec![],
             paste: None,
             roles: murmur_proto::Roles::default(),
-            role_requests: Vec::new(),
             dialogs: Vec::new(),
             settings: RoomSettings {
                 lacks: vec![Lack::Lead, Lack::Worker],

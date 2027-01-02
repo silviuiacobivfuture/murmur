@@ -2,7 +2,7 @@
 //! time on a small window, what was answered, and the map in Rooms.
 
 use eframe::egui::{self, Key};
-use murmur_proto::{Closed, Role};
+use murmur_proto::Closed;
 
 use super::{
     Shots, open,
@@ -19,7 +19,7 @@ fn full() -> State {
         cards::questions(),
         cards::permission(9, "cargo test --workspace", false),
     ];
-    state.status.role_requests = vec![cards::takeover(Role::Main)];
+    cards::add_device(&mut state.status);
     let answer = "The changelog is ready. Two entries still need a decision.";
     state
         .history

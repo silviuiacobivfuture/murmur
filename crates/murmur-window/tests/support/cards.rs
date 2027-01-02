@@ -1,10 +1,10 @@
-//! What the cards are about, as on the page: dialogs, takeovers, and a
-//! lead that is away.
+//! What the cards are about, as on the page: dialogs, a lead that is
+//! away, and a device that signed in on the page.
 
 use murmur_core::Label;
 use murmur_proto::{
-    Ask, Choice, Closed, Dialog, DialogReply, EntryId, Event, Facts, Failure, Holder, Holding,
-    Item, Leading, Offer, Permission, Request, Role, RoleFacts, RoleRequest, Roles, Status,
+    Ask, Choice, Closed, Dialog, DialogReply, Event, Facts, Failure, Item, Leading, Offer, PageAsk,
+    PageInfo, PageMachine, Permission, PhoneId, Request, RoleFacts, Roles, SignIn, Status,
 };
 
 use super::{
@@ -104,45 +104,46 @@ pub fn trick() -> Item {
     permission(503, &format!("python3 - <<'END'\n{lines}"), true)
 }
 
-/// From desk to laptop, in the window of desk.
-pub fn takeover(role: Role) -> RoleRequest {
-    RoleRequest {
-        id: EntryId {
-            author: LAPTOP,
-            sequence: 600 + u64::from(role == Role::Lead),
-        },
-        role,
-        from: label("laptop"),
-        holder: label("desk"),
-        to: label("laptop"),
+/// A tablet on which somebody typed the password.
+pub fn signed_in() -> SignIn {
+    SignIn {
         at: now() - 2 * MINUTE,
-        holder_accepted: false,
-        receiver_accepted: false,
-        is_side: true,
-        // The main machine serves the page, which changes nothing in a window.
-        is_page: true,
-        holder_away: false,
+        device: PhoneId([7; 16]),
+        name: label("tablet"),
+        from: "100.64.0.77".parse().unwrap(),
+        machine: label("laptop"),
     }
 }
 
-/// Nothing waits. desk is main and starts new leads, and laptop may start a Claude.
+/// desk serves the page, laptop could, and build-box is off.
+fn page() -> PageInfo {
+    let machines = ["desk", "laptop", "build-box"].map(|name| PageMachine {
+        name: label(name),
+        is_this: name == "desk",
+        online: name != "build-box",
+        url: Some(format!("http://{name}.tail1234.ts.net:47801/")),
+        able: name != "build-box",
+        never: false,
+    });
+    PageInfo {
+        on: true,
+        machine: Some(label("desk")),
+        is_here: true,
+        since: Some(now() - 9 * MINUTE),
+        picked: None,
+        machines: machines.into(),
+        new: Vec::new(),
+    }
+}
+
+/// Nothing waits. desk serves the page, and laptop may start a Claude.
 pub fn quiet() -> State {
     let mut state = busy();
     state.status.approvals.clear();
-    let holder = Holder {
-        machine: label("desk"),
-        is_chosen: false,
-        state: Holding::Here,
-        standing_in: None,
-    };
     state.status.roles = Roles {
-        lead_change: None,
-        main: Some(holder.clone()),
-        page_url: None,
-        order: vec![label("desk"), label("laptop"), label("build-box")],
-        lead_on: Some(holder),
+        page: Some(page()),
         leading: Leading::Here,
-        ended: Vec::new(),
+        ..Roles::default()
     };
     for machine in &mut state.status.machines {
         let roles = RoleFacts {
@@ -165,10 +166,16 @@ pub fn with(dialogs: Vec<Item>) -> State {
     state
 }
 
-pub fn moving(requests: Vec<RoleRequest>) -> State {
+pub fn with_device() -> State {
     let mut state = quiet();
-    state.status.role_requests = requests;
+    add_device(&mut state.status);
     state
+}
+
+pub fn add_device(status: &mut Status) {
+    let page = status.roles.page.get_or_insert_with(page);
+    page.new = vec![signed_in()];
+    status.phones.push(signed_in().name);
 }
 
 pub fn away(restartable: bool, failure: Option<Failure>) -> State {
@@ -200,15 +207,6 @@ pub fn forbid(status: &mut Status) {
     }
 }
 
-/// build-box is main but away, so desk does its work.
-pub fn replace(status: &mut Status) {
-    if let Some(main) = &mut status.roles.main {
-        main.machine = label("build-box");
-        main.state = Holding::Replaced;
-        main.standing_in = Some(label("desk"));
-    }
-}
-
 /// Ends all dialogs, as their machine does.
 pub fn close(state: &mut State, how: Closed) {
     for open in std::mem::take(&mut state.status.dialogs) {
@@ -225,10 +223,7 @@ pub fn close(state: &mut State, how: Closed) {
 pub fn protected(request: &Request) -> bool {
     match request {
         Request::AnswerDialog { reply, .. } => *reply != DialogReply::Allow(false),
-        Request::AnswerRole { allow, .. } => *allow,
-        Request::AskRole { .. }
-        | Request::CancelRole { .. }
-        | Request::SetMainOrder { .. }
+        Request::Page(_)
         | Request::StartLead { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. } => true,
@@ -238,19 +233,36 @@ pub fn protected(request: &Request) -> bool {
 
 /// What the daemon of desk does with an answer.
 pub fn answer(request: &Request, status: &mut Status) {
-    let requests = &mut status.role_requests;
     match request {
         Request::AnswerDialog { dialog, .. } => status.dialogs.retain(|item| item.id != *dialog),
-        Request::AskRole { role, .. } => requests.push(takeover(*role)),
-        Request::AnswerRole { id, allow: true } => {
-            for one in requests.iter_mut().filter(|one| one.id == *id) {
-                (one.holder_accepted, one.is_side) = (true, false);
+        Request::Page(ask) => {
+            let Some(page) = &mut status.roles.page else {
+                return;
+            };
+            match ask {
+                PageAsk::Move { to } => {
+                    page.picked.clone_from(to);
+                    page.machine = to.clone().or(Some(label("desk")));
+                }
+                PageAsk::Never { machine, never } => {
+                    for one in page.machines.iter_mut().filter(|one| one.name == *machine) {
+                        one.never = *never;
+                    }
+                }
+                PageAsk::Known { device } => page.new.retain(|one| one.device != *device),
+                PageAsk::EndAll { .. } => {
+                    page.new.clear();
+                    status.phones.clear();
+                }
+                PageAsk::SignIn { .. } => {}
             }
         }
-        Request::AnswerRole { id, .. } | Request::CancelRole { id } => {
-            requests.retain(|one| one.id != *id);
+        Request::RevokePhone { phone } => {
+            status.phones.retain(|one| one != phone);
+            if let Some(page) = &mut status.roles.page {
+                page.new.retain(|one| one.name != *phone);
+            }
         }
-        Request::SetMainOrder { order } => status.roles.order = order.clone(),
         Request::StartLead { machine, .. } => {
             let machine = machine.clone();
             status.roles.leading = Leading::Starting { machine };

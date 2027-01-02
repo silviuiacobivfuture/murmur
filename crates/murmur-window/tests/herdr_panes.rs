@@ -5,7 +5,7 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
-use murmur_proto::{DialogReply, Request, Role, WorkAsk};
+use murmur_proto::{DialogReply, Request, WorkAsk};
 use support::{
     Fake, State, cards, data,
     herdr::{LARGE, many, open, opened, state},
@@ -152,15 +152,14 @@ fn what_an_agent_asks_is_in_its_pane_and_no_key_allows_it() {
 }
 
 #[test]
-fn what_belongs_to_no_pane_has_a_bar_and_a_takeover_only_that() {
+fn what_belongs_to_no_pane_has_a_bar() {
     let mut state = asking();
-    state.status.role_requests = vec![cards::takeover(Role::Main)];
+    cards::add_device(&mut state.status);
     let mut stage = opened(state);
-    assert!(stage.shows("Make laptop the main machine?"));
-    assert!(!stage.shows("Accept for desk"), "only a bar");
-    // It is looked at where all of murmur is.
-    stage.click("Answer");
-    assert!(stage.shows("Accept for desk"));
+    assert!(stage.shows("tablet signed in on the page"));
+    assert!(!stage.shows("That was me"), "only a bar");
+    stage.click_on("tablet signed in on the page");
+    assert!(stage.shows("That was not me"));
 }
 
 #[test]

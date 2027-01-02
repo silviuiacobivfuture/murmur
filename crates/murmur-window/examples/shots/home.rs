@@ -2,7 +2,7 @@
 //! comparison with it.
 
 use eframe::egui::{self, Key};
-use murmur_proto::{Leading, Role};
+use murmur_proto::Leading;
 
 use super::{
     LARGE, SMALL, Shots, open,
@@ -91,8 +91,8 @@ pub fn all(shots: &Shots) {
             save(&mut one, "home-long");
             save(&mut stage(nothing(), height), "none");
             let mut state = nothing();
-            state.status.role_requests = vec![cards::takeover(Role::Main)];
-            save(&mut stage(state, height), "takeover");
+            cards::add_device(&mut state.status);
+            save(&mut stage(state, height), "device");
         }
     }
 }

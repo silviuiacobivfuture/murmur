@@ -1,11 +1,11 @@
 //! A phone outside the tailnet shows only a blank page. The window says before
-//! whether a phone can open the page, in the settings and above the pairing code.
+//! whether a phone can open the page, in the settings and above the picture of the address.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
 
-use murmur_proto::{Activity, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, Request};
+use murmur_proto::{Activity, NearPhone, PageReach, PhoneState, PhoneSystem, Reach};
 use support::{
     State, data,
     look::{SIZE, hides, shows},
@@ -52,8 +52,8 @@ fn a_phone_that_is_away_is_told_before_it_tries_and_the_line_follows_the_phone()
     shows(&stage, &[away, back, keep]);
     hides(&stage, &["Checked", "run `murmur web` in a terminal"]);
 
-    stage.reach("Pair a phone");
-    assert!(stage.seen().contains(&Request::PairPhone));
+    stage.reach("Open the page on a phone");
+    shows(&stage, &["http://100.64.0.1:47801/", "Copy address"]);
     shows(&stage, &["Scan this with the phone's camera.", away, back]);
 
     // The Human opens the Tailscale app. Nobody has to ask again.

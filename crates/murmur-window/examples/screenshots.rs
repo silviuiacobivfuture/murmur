@@ -284,11 +284,11 @@ fn dialogs(shots: &Shots) {
     stage.key(Key::Escape);
     stage.ctrl(Key::Num8);
     // Only what can be seen can be clicked.
-    let pair = stage.window.get_by_label("Pair a phone");
+    let pair = stage.window.get_by_label("Open the page on a phone");
     pair.scroll_to_me();
     stage.settle();
-    stage.click("Pair a phone");
-    shots.save(&mut stage, "23-pair-phone");
+    stage.click("Open the page on a phone");
+    shots.save(&mut stage, "23-on-a-phone");
     stage.key(Key::Escape);
     scroll(&mut stage, 700.0, 4_000.0);
     stage.machine("desk");

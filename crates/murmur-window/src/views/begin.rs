@@ -6,7 +6,7 @@ use murmur_proto::{Leading, MachineInfo, Request, Status};
 
 use super::{
     cards, lead,
-    roles::{facts, own},
+    serving::{facts, own},
 };
 use crate::{
     action::Action,
@@ -68,21 +68,15 @@ pub fn show(
     kit::text(ui, "Start a new one", theme::medium(theme::BODY), None);
     let reasons: Vec<_> = own(status).filter_map(cannot_start).collect();
     let fit: Vec<_> = own(status).filter(|machine| may_start(machine)).collect();
-    let usual = status.roles.lead_on.as_ref().map(|usual| &usual.machine);
     let named = |name: Option<&Label>| fit.iter().find(|machine| Some(&machine.name) == name);
-    let chosen = named(app.talk.cards.begin.machine.as_ref())
-        .or_else(|| named(usual))
-        .or(fit.first());
+    let chosen = named(app.talk.cards.begin.machine.as_ref()).or(fit.first());
     let Some(machine) = chosen.copied() else {
         return nowhere(app, ui, status, &reasons, blocked);
     };
     let options: Vec<_> = fit
         .iter()
         .map(|other| {
-            let about = match Some(&other.name) == usual {
-                true => "New leads start here",
-                false => "Is on and allows it",
-            };
+            let about = "Is on and allows it";
             (other.name.to_string(), about.to_owned())
         })
         .collect();

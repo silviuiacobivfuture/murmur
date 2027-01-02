@@ -72,7 +72,7 @@ fn no_row_of_the_machines_moves_when_their_values_arrive() {
 #[test]
 fn a_dialog_gives_the_focus_back() {
     let all = [
-        ("Access", "Pair a phone"),
+        ("Access", "Open the page on a phone"),
         ("Agents", "Set the default PIN"),
         ("Rooms", "New room"),
         ("Inbox", "New message"),

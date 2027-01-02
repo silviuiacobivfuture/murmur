@@ -4,7 +4,7 @@
 mod problem_line;
 
 use eframe::egui::{Align, Id, Layout, Ui, Vec2};
-use murmur_proto::{Ask, Event, InboxItem, Waiting};
+use murmur_proto::{Ask, Event, InboxItem, PhoneId, Waiting};
 
 use crate::{
     app::{App, View},
@@ -17,7 +17,7 @@ use crate::{
     text,
     theme::{self, Tone},
     views::{
-        changes, dialogs, roles, takeovers, tasks, updates,
+        changes, dialogs, serving, tasks, updates,
         waiting::{is_answering, writer},
     },
 };
@@ -27,7 +27,7 @@ const HEIGHT: f32 = 40.0;
 enum Leads {
     Offline,
     Waiting(inbox::Key),
-    Machines,
+    Device(PhoneId),
 }
 
 struct Thing {
@@ -56,14 +56,9 @@ fn things(app: &App) -> Vec<Thing> {
     }
     // The Inbox has the cards. The panes of herdr show what its agents wait for.
     if app.view != View::Home || app.herdr.is_open {
-        let takeovers = takeovers::entries(app);
         let open = app.inbox.open();
         let open = open.iter().filter(|_| !app.herdr.is_open);
-        for entry in takeovers
-            .iter()
-            .chain(open)
-            .filter(|entry| is_open(app, entry))
-        {
+        for entry in open.filter(|entry| is_open(app, entry)) {
             let mut text = title(app, entry);
             if app.rooms().len() > 1 {
                 text = format!("{text} · {}", entry.room_name);
@@ -76,8 +71,16 @@ fn things(app: &App) -> Vec<Thing> {
             );
         }
     }
-    if let Some(text) = app.model.status.as_deref().and_then(roles::stand_in) {
-        add(icons::DESKTOP, Tone::Warn, text, Leads::Machines);
+    // Somebody knows the password, so it is said on every view.
+    let status = app.model.status.as_deref();
+    for one in status.map_or(&[][..], serving::new_devices) {
+        let text = serving::device_title(one);
+        add(
+            icons::DEVICE_MOBILE,
+            Tone::Warn,
+            text,
+            Leads::Device(one.device),
+        );
     }
     all
 }
@@ -135,7 +138,7 @@ fn line(app: &mut App, ui: &mut Ui, first: &Thing) {
     let label = match first.leads {
         Leads::Offline => "Why",
         Leads::Waiting(_) => "Answer",
-        Leads::Machines => "Look at it",
+        Leads::Device(_) => "Look at it",
     };
     let end = if first.text.ends_with('?') { "" } else { "." };
     let name = format!("{}{end} {label}", first.text);
@@ -162,12 +165,8 @@ fn line(app: &mut App, ui: &mut Ui, first: &Thing) {
     }
     match &first.leads {
         Leads::Offline => app.overlay = Some(Overlay::Problem(Problem::Offline)),
-        // There is no Inbox there.
-        Leads::Waiting((_, Some(id))) if app.herdr.is_open => {
-            app.overlay = Some(Overlay::Takeover(*id));
-        }
         Leads::Waiting(key) => keys::open_card(app, Some(key.clone())),
-        Leads::Machines => app.open_section(ui.ctx(), "machines"),
+        Leads::Device(device) => app.overlay = Some(Overlay::Device(*device)),
     }
 }
 
@@ -181,7 +180,6 @@ fn is_open(app: &App, entry: &InboxItem) -> bool {
 fn glyph(entry: &InboxItem) -> &'static str {
     match &entry.what {
         Waiting::Versions { .. } => icons::ARROWS_CLOCKWISE,
-        Waiting::Role { .. } => icons::ARROWS_LEFT_RIGHT,
         Waiting::Dialog { item } => match &item.event {
             Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_)) => {
                 icons::SHIELD_CHECK
@@ -227,7 +225,6 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
         },
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
-        Waiting::Role { request } => takeovers::title(request, &entry.room_name),
-        Waiting::Answer { .. } => String::new(),
+        Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),
     }
 }

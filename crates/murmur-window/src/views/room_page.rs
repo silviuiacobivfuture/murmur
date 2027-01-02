@@ -1,5 +1,5 @@
 //! One room, with everything about how it works: an overview, its agents, tasks,
-//! people, what it is for, where new leads start, networks, storage, its name, and
+//! people, what it is for, the lead, networks, storage, its name, and
 //! leaving it.
 
 use std::sync::Arc;

@@ -44,8 +44,6 @@ pub struct Inbox {
     pub failure: Option<Failure>,
     /// What stands still until the Human answers, in the order to show it.
     open: Arc<[InboxItem]>,
-    /// Requests to move a role to another machine.
-    takeovers: Arc<[InboxItem]>,
     /// See `updates::is_quiet`.
     quiet: Arc<[InboxItem]>,
     /// Answers of agents that the Human has not read.
@@ -74,14 +72,13 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
         | Waiting::Question { item }
         | Waiting::Dialog { item }
         | Waiting::Answer { item } => Some(item.id),
-        Waiting::Role { request } => Some(request.id),
         Waiting::Change { change } => Some(change.id),
         Waiting::Context { proposal } => Some(proposal.id),
         // Not an entry, but it tells the tasks of a room apart.
         Waiting::Task { task, .. } => Some(made_up(&task.key)),
         Waiting::Versions { .. } => Some(made_up("versions")),
         Waiting::Update { .. } => Some(made_up("update")),
-        Waiting::Leaderless { .. } => None,
+        Waiting::Leaderless { .. } | Waiting::Role { .. } => None,
     }
 }
 
@@ -130,7 +127,7 @@ fn is_permission(entry: &InboxItem) -> bool {
     kind(entry) == Kind::Permission
 }
 
-/// Takeovers are not among them, since they have a place of their own.
+/// A request to move a role is of a murmur before 0.9, and nobody answers it any more.
 fn is_blocking(entry: &InboxItem) -> bool {
     !updates::is_quiet(&entry.what)
         && !matches!(entry.what, Waiting::Answer { .. } | Waiting::Role { .. })
@@ -192,10 +189,6 @@ impl Inbox {
 
     pub fn open(&self) -> Arc<[InboxItem]> {
         self.open.clone()
-    }
-
-    pub fn takeovers(&self) -> Arc<[InboxItem]> {
-        self.takeovers.clone()
     }
 
     pub fn quiet(&self) -> Arc<[InboxItem]> {
@@ -335,7 +328,5 @@ impl App {
         }
         self.inbox.new = new;
         self.inbox.quiet = quiet;
-        let is_takeover = |entry: &&InboxItem| matches!(entry.what, Waiting::Role { .. });
-        self.inbox.takeovers = items.iter().filter(is_takeover).cloned().collect();
     }
 }

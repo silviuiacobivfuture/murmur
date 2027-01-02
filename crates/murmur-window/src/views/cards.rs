@@ -1,4 +1,4 @@
-//! What the cards for dialogs, takeovers and the lead have in common.
+//! What the cards for dialogs and the lead have in common.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -139,7 +139,6 @@ pub fn settle(app: &mut App) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    let requests = status.role_requests.iter().map(|request| Some(request.id));
     let leading = is_leaderless(&status).then_some(None);
     let is_open = |id: EntryId| status.dialogs.iter().any(|item| item.id == id);
     // Kept from before the window was closed, and the dialog has ended since.
@@ -147,7 +146,7 @@ pub fn settle(app: &mut App) {
     let was_open = |id: EntryId| cards.listed.iter().any(|item| item.id == id);
     cards.drafts.retain(|id, _| is_open(*id) || was_open(*id));
     let dialogs = status.dialogs.iter().map(|item| Some(item.id));
-    let places: Vec<_> = requests.chain(leading).chain(dialogs).collect();
+    let places: Vec<_> = leading.into_iter().chain(dialogs).collect();
     if places == app.talk.cards.places {
         return;
     }

@@ -4,7 +4,7 @@ use eframe::egui::Ui;
 use murmur_core::Address;
 use murmur_proto::{AgentStatus, Failure, Leading, Request, Status};
 
-use super::{begin, cards, roles};
+use super::{begin, cards, serving};
 use crate::{
     action::Action,
     app::{App, View},
@@ -204,7 +204,7 @@ fn choices(app: &mut App, ui: &mut Ui, status: &Status, gone: &Gone) {
 fn another(app: &mut App, ui: &mut Ui, status: &Status, gone: &Address, blocked: Option<&str>) {
     let mut agents = Vec::new();
     let mut options = Vec::new();
-    for machine in roles::own(status).filter(|machine| machine.online) {
+    for machine in serving::own(status).filter(|machine| machine.online) {
         for agent in &machine.agents {
             let address = names::address(machine, agent);
             if agent.status != AgentStatus::Offline && address != *gone {

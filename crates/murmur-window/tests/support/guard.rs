@@ -97,7 +97,7 @@ pub fn protected(request: &Request) -> bool {
             | Request::RemoveMachine { .. }
             | Request::ChangePassword { .. }
             | Request::SetWeb { .. }
-            | Request::PairPhone
+            | Request::Page(_)
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
             | Request::Messages(_)

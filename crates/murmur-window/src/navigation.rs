@@ -130,7 +130,7 @@ fn tab(app: &App, ui: &mut Ui, size: Vec2, index: usize, view: View) -> bool {
 
 /// All that waits for an answer, also in rooms of other people.
 fn open(app: &App) -> usize {
-    let own = app.inbox.open().len() + views::takeovers::entries(app).len();
+    let own = app.inbox.open().len();
     own + app.shares.count()
 }
 
