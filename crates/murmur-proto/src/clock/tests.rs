@@ -93,7 +93,7 @@ fn days_are_the_same_in_both_directions() {
     ] {
         assert_eq!(day_end(day), Some(end), "{day}");
         assert_eq!(day_of(end), day);
-        assert_eq!(day_of(end - DAY + 1), day);
+        assert_eq!(day_of(end + 1 - DAY), day);
     }
     assert_eq!(day_end("2027-1-5"), day_end("2027-01-05"));
     for wrong in [

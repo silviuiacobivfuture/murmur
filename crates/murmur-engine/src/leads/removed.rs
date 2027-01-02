@@ -63,6 +63,15 @@ impl Engine {
         by: Author,
         now: u64,
     ) -> Result<(), EngineError> {
+        // Else the room would have a lead that is nowhere.
+        if let Change::Lead { agent } = &next {
+            let named = self.address_of(agent).ok_or(EngineError::RequestEnded)?;
+            self.require_agent(&named)?;
+            // Of a machine that was not heard since the start, only the log knows them.
+            if !self.all_agents().contains(agent) {
+                return Err(EngineError::UnknownAgent(named));
+            }
+        }
         self.transact(now, |engine| {
             // First, since a new lead can take the name of the old one away.
             engine.dismiss_agent(old, now)?;

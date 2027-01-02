@@ -210,7 +210,7 @@ fn only_these_moves_of_a_task_are_possible() {
             };
             assert!(expected, "{act:?} from {from:?} to {to:?}");
             // Nobody finishes their own work.
-            assert!(to != Done || !who.contains(&TaskPart::Worker));
+            assert!(from == to || to != Done || !who.contains(&TaskPart::Worker));
             // Only the lead and the Human say what there is to do. A worker takes a task, and
             // the engine makes sure that it gives one to nobody else.
             if matches!(

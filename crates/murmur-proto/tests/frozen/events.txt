@@ -196,6 +196,7 @@
 {"bond":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"bond":"{\"room_shown\":{\"shown\":true}}"}}
 {"bond":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"bond":"{\"source_blocked\":{\"source\":\"s\",\"name\":\"bo\",\"blocked\":true}}"}}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"priority\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"priority\":\"urgent\"}}"}
+{"task":"{\"by\":\"human\",\"saw\":\"in_work\",\"act\":{\"act\":\"gate\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"check\":\"proof\",\"set\":\"once\"}}"}
 {"routed":"{\"quick\":{\"text\":\"t\",\"files\":2,\"room\":\"07\",\"room_name\":\"home\",\"to\":{\"agent\":\"api\",\"machine\":\"desk\"},\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}"}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed\",\"of\":\"room\",\"policy\":\"auto\",\"ends\":{\"after\":{\"minutes\":120}}}"}}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"timed\",\"of\":{\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"}},\"policy\":\"auto\",\"ends\":{\"at\":{\"at\":5}},\"before\":\"ask\"}"}}

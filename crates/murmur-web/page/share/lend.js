@@ -27,7 +27,7 @@ function lending(wish, room) {
       const { password } = edit;
       // It is held no longer than needed.
       edit.password = '';
-      const body = { ask: 'lend', wish: wish.id, agent: edit.agent, level: edit.level, millis: timeIn(edit, asked), trusted: edit.level === 'full' ? [...edit.trusted] : [], password };
+      const body = { ask: 'lend', wish: wish.id, agent: address(edit.agent), level: edit.level, millis: timeIn(edit, asked), trusted: edit.level === 'full' ? [...edit.trusted] : [], password };
       sendWish(edit, wishAct('lend-agent', body, wish, room, { wish: idOf(wish.id), isSecret: true, patience: 60000 }));
     },
   });
