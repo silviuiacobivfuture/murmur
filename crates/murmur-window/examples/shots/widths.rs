@@ -40,7 +40,7 @@ pub fn steering(shots: &Shots) {
     shots.save(&mut stage, "steering-approvals");
     stage.ctrl(Key::Num8);
     shots.save(&mut stage, "steering-settings");
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     shots.save(&mut stage, "steering-conversations");
 }
 

@@ -108,7 +108,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
 #[test]
 fn a_change_in_the_room_appears_by_itself() {
     let mut stage = busy();
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.daemon.as_ref().unwrap().change(|state| {
         state.status.machines[0].agents[0].activity = "Writing the migration".into();
     });
@@ -148,7 +148,7 @@ fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) -> PathBuf {
 #[test]
 fn files_dropped_on_an_agent_are_attached_for_it() {
     let mut stage = busy();
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     let agent = stage
         .window
         .get_all_by_label_contains("Code reviewer, reviewer@desk")

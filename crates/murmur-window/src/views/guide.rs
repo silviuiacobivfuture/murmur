@@ -304,7 +304,8 @@ fn approve(app: &mut App, policy: Policy) {
 fn press(app: &mut App, status: &Status, step: Step, word: &str) {
     match step {
         Step::Passing if word == "Use Auto" => approve(app, Policy::Auto),
-        Step::Agents | Step::Roles => app.choose_members(),
+        Step::Agents if word == "Add open sessions" => app.choose_members(),
+        Step::Agents | Step::Roles => app.new_agent(),
         Step::Passing => approve(app, Policy::Ask),
         Step::Talk => match status.lead.clone() {
             Some(lead) => app.open(Recipient::Agent(lead)),

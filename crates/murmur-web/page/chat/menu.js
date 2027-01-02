@@ -24,7 +24,7 @@ function talkEntries(who) {
     },
     ...startEntries(found),
     who !== EVERYBODY && sorted.byName.has(who) && {
-      name: 'Remove chat', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
+      name: 'Hide chat', about: 'Only from this list. Nothing is deleted, and a new message shows it again.', icon: 'X', blocked: blocked(), run: () => removeTalk(who),
     },
     found && {
       name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
@@ -49,7 +49,7 @@ async function removeTalk(who) {
   if (!await send(false)) return;
   if (state.view === 'Work') goBack();
   if (talk.selected === who) talk.selected = null;
-  offerUndo(`Removed the chat with ${nameIn(who)}. Its messages stay until their time is over`, () => send(true), 'conversation-filter');
+  offerUndo(`The chat with ${nameIn(who)} is hidden. Nothing was deleted, and a new message shows it again`, () => send(true), 'conversation-filter');
 }
 
 function renameAgent(machine, agent) {
@@ -66,5 +66,5 @@ function renameAgent(machine, agent) {
 }
 
 Object.assign(CARD_TEXTS, {
-  conversation: [({ who }) => `The chat with ${who} is unchanged`, ({ who, undo }) => `${undo ? 'Put back' : 'Removed'} the chat with ${who}`],
+  conversation: [({ who }) => `The chat with ${who} is unchanged`, ({ who, undo }) => `${undo ? 'Showed' : 'Hid'} the chat with ${who}`],
 });

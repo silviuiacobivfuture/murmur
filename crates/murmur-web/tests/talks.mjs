@@ -104,7 +104,7 @@ const clicked = (who, more = {}) => {
 const byPointer = clicked('docs@desk');
 assert.deepEqual(byPointer.menu.at, { left: 50, right: 50, top: 60, bottom: 60 });
 assert.ok(byPointer.isStopped);
-assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Copy its address', 'Rename', 'Move to a room', 'Remove chat', 'Remove from the room']);
+assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Copy its address', 'Rename', 'Move to a room', 'Hide chat', 'Remove from the room']);
 const byKey = clicked('docs@desk', { pointerType: '', clientX: 0, clientY: 0 });
 assert.deepEqual(byKey.menu, { ...byPointer.menu, at: { left: 7, right: 200, top: 30, bottom: 90 } });
 run("onKey({ key: 'Escape' })");
@@ -115,7 +115,7 @@ assert.deepEqual(plain(run('state.menu.options.map(([name]) => name)')), byPoint
 run('state.menu = null');
 // A finger that rests lifts an agent. What cannot be lifted shows its menu at once.
 assert.equal(clicked('docs@desk', { pointerType: 'touch' }).menu, null);
-assert.deepEqual(clicked('old@desk', { pointerType: 'touch' }).menu.names, ['Open the chat', 'Copy its address', 'Remove chat']);
+assert.deepEqual(clicked('old@desk', { pointerType: 'touch' }).menu.names, ['Open the chat', 'Copy its address', 'Hide chat']);
 assert.deepEqual(clicked('@all').menu.names, ['Open the chat', 'Copy its address']);
 clicked('docs@desk');
 run("state.menu.choose('Copy its address'); state.menu = null");

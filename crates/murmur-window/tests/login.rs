@@ -87,3 +87,24 @@ fn some_things_need_the_password_each_time() {
     assert_eq!(removed(&stage), 2);
     hides(&stage, &["Murmur password"]);
 }
+
+/// The page of a machine is read, not pressed. So the error itself leads to the login.
+#[test]
+fn an_error_about_the_login_has_its_button() {
+    let mut state = support::data::busy();
+    for machine in &mut state.status.machines {
+        machine.online = true;
+    }
+    state.login.password = Some(PASSWORD);
+    let mut stage = Stage::new(Some(state), (1280.0, 4_000.0));
+    stage.view("Machines");
+    stage.reach("laptop");
+    stage.wait_for("you are not logged in here");
+    shows(&stage, &["It is not the PIN of a room"]);
+    hides(&stage, &["Try again"]);
+    stage.click("Log in");
+    stage.write(PASSWORD);
+    stage.key(Key::Enter);
+    stage.settle();
+    hides(&stage, &["you are not logged in here", "Murmur password"]);
+}

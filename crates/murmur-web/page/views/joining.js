@@ -23,7 +23,9 @@ function explainMissing({ on, name }) {
   if (name) return note('No agent or group has this name.');
   return h('div', { key: 'joining', class: 'joining' },
     h('p', { class: 'medium' }, on ? `No agent has joined on ${on}` : 'No agent has joined yet'),
-    note(on ? `On ${on}:` : 'On the machine where it should work:'),
+    button('New agent', () => startAgent(), { icon: 'ROBOT', look: 'primary', blocked: blocked() }),
+    note('You choose the machine, the folder, and a window or the background.'),
+    note(on ? `Or bring in a Claude. On ${on}:` : 'Or bring in a Claude. On its machine:'),
     joiningStep('1. Open a terminal and run `claude`.', 'claude'),
     joiningStep(`2. Type ${joinCommand()} in it.`, joinCommand()),
     note('It then appears here.'),

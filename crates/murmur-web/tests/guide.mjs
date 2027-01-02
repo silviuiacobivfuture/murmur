@@ -112,7 +112,7 @@ for (const [name, { steps }] of Object.entries(GUIDES)) {
 }
 
 // The buttons.
-await press(await at('machines'), 'Add agents');
+await press(await at('machines'), 'Add open sessions');
 assert.equal(run('state.overlay && state.overlay.kind'), 'members');
 await press(await at('empty', 'Guide'), 'Set a PIN');
 assert.equal(run('state.overlay.purpose'), 'set');

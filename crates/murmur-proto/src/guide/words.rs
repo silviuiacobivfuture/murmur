@@ -13,6 +13,11 @@ pub const INSTALL_WINDOWS: &str =
     "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex";
 const PLUGIN: &str = "murmur plugin install";
 
+const NEW: &str = "New agent";
+const NEW_AGENT: &str = "\"New agent\" starts one on any of your machines, in a window or in the background. In a \
+     terminal, type `murmur agents start`.";
+const OPEN_SESSION: &str = "For a Claude session that is open already, type this in it.";
+
 /// What speaks for each choice, and against it.
 pub const ASK: &str = "Ask: You read each message first. The work waits until you answer.";
 pub const AUTO: &str = "Auto: Messages arrive immediately, and the work goes on. An agent can start work that you \
@@ -31,7 +36,11 @@ pub(super) fn step(status: &Status, step: Step, mark: GuideMark) -> GuideStep {
         state: state(status, step, mark == GuideMark::Done),
         lines: lines(status, step, is_open),
         action: action(status, step, is_open),
-        other: (step == Step::Passing && is_open).then_some("Use Auto"),
+        other: match step {
+            Step::Passing if is_open => Some("Use Auto"),
+            Step::Agents if is_open => Some("Add open sessions"),
+            _ => None,
+        },
         can_skip: step.can_skip() && is_open,
         is_extra: step.is_extra(),
     }
@@ -191,9 +200,15 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
                 line("The machine appears here when it is in the room.", None),
             ]
         }
-        Step::Agents => own(status)
-            .filter_map(|machine| machine_line(status, machine))
-            .collect(),
+        Step::Agents => {
+            let all = own(status).filter_map(|machine| machine_line(machine));
+            let mut lines: Vec<_> = all.collect();
+            if is_open {
+                lines.push(line(NEW_AGENT, None));
+                lines.push(line(OPEN_SESSION, Some(&join(status))));
+            }
+            lines
+        }
         Step::Passing => vec![line(ASK, None), line(AUTO, None)],
         Step::Keys if is_open => {
             let names: Vec<_> = without_keys(status).map(|one| one.name.as_str()).collect();
@@ -207,8 +222,16 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
     }
 }
 
+/// What brings a Claude into the room that is shown.
+fn join(status: &Status) -> String {
+    match &status.room {
+        Some(room) if status.rooms.len() > 1 => format!("/murmur in {room}"),
+        _ => "/murmur".into(),
+    }
+}
+
 /// What a machine needs before a Claude there can take part.
-fn machine_line(status: &Status, machine: &MachineInfo) -> Option<GuideLine> {
+fn machine_line(machine: &MachineInfo) -> Option<GuideLine> {
     let name = &machine.name;
     match machine.agents.len() {
         0 => {}
@@ -219,10 +242,6 @@ fn machine_line(status: &Status, machine: &MachineInfo) -> Option<GuideLine> {
         return Some(line(format!("{name}: It is offline."), None));
     }
     let tools = machine.facts.as_ref().and_then(|facts| facts.tools);
-    let join = match &status.room {
-        Some(room) if status.rooms.len() > 1 => format!("/murmur in {room}"),
-        _ => "/murmur".into(),
-    };
     Some(match tools.map(|tools| tools.claude) {
         Some(ClaudeThere::Missing) => line(
             format!("{name}: Claude Code is not installed. Install it from this address."),
@@ -232,25 +251,22 @@ fn machine_line(status: &Status, machine: &MachineInfo) -> Option<GuideLine> {
             format!("{name}: Claude Code does not know murmur. Type this in a terminal there."),
             Some(PLUGIN),
         ),
-        Some(ClaudeThere::Ready) | None => line(
-            format!("{name}: Open Claude Code there, and type this in it."),
-            Some(&join),
-        ),
+        Some(ClaudeThere::Ready) | None => return None,
     })
 }
 
 fn action(status: &Status, step: Step, is_open: bool) -> Option<&'static str> {
     let lacks = &status.settings.lacks;
     Some(match step {
-        Step::Agents => "Add agents",
+        Step::Agents => NEW,
         _ if !is_open => return None,
         Step::Room => return None,
         Step::Machines if is_guest(status) => "Copy the command",
         Step::Machines => "Copy for Linux or macOS",
-        Step::Roles if agents(status) == 0 => "Add agents",
+        Step::Roles if agents(status) == 0 => NEW,
         Step::Roles if status.lead.is_none() || lacks.contains(&Lack::Lead) => "Choose the lead",
         // The lead alone cannot be the worker.
-        Step::Roles if workers(status).is_empty() => "Add agents",
+        Step::Roles if workers(status).is_empty() => NEW,
         Step::Roles => "Choose a worker",
         Step::Passing => "Keep Ask",
         Step::Talk if agents(status) == 0 => return None,

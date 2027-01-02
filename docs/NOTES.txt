@@ -1,25 +1,15 @@
-murmur 0.8.0
+murmur 0.8.1
 
 New
 
-- The Inbox replaces Home. It has all that waits for your answer, in clear groups: questions of Claude with their real choices, permissions, messages between agents, tasks and changes. Each answer goes to its own room.
-- Share one room with another person, at one of three levels: view only, view and answer, or full access. You both get a notice, you see what they did, and you can end it at any time. Read: murmur docs rooms
-- Look at every file in the chat: Markdown, pictures, PDF, tables and code. You can change text files and send them back as a new file.
-- murmur changes the net by itself when it opens a room of another net, and back.
-- Move an agent to any of your rooms, also to one that its machine is not in yet.
+- One press copies and one press pastes, on Linux with X11. Mark a text, also in a terminal, and press the copy key of murmur. On the other machine, click where it has to go, and press the paste key of murmur.
+- "murmur paste --here" puts copied files into the folder of your terminal.
+- "New agent" is now in each place that has no agent: in the Inbox, in Chats, on the map and in the search. You choose the machine, the folder, and a window or the background.
 
 Better
 
-- Chats shows for each agent its machine, room, roles, project and what it does now. The right click opens a menu. Removed agents are behind one line.
-- "Whole room" and "Project" in Chats say who gets a message to several agents.
-- An agent and its Claude conversation have the same name. If you change one, the other follows.
-- A click on an agent opens its settings. Its chat and its work are beside that.
-- The steps of the setup are easy to tell apart, and it says what a PIN gives you beside the password.
-- If a file stops, murmur says why and what to do.
-- After "murmur password forgot", the new password counts on every machine. Before, a machine that heard of it later could refuse it.
-- The guide, the README and the help texts are checked against the program.
-
-Update
-
-Run on one machine: murmur update --everywhere
-Machines with different versions do not work together. Messages wait, and arrive after the update.
+- Each message "you are not logged in here" in the window has a button "Log in", and says that it wants your murmur password, and not a PIN.
+- "Hide chat" replaces "Remove chat", and says what it does.
+- The chat of an agent that you remove closes.
+- Before you remove the lead, murmur says that the room then has no lead, and where you choose the next one.
+- The list at the left has a new order: Inbox, Chats, Tasks - Machines, Rooms, Agents - Clipboard, Settings. The number keys follow it.

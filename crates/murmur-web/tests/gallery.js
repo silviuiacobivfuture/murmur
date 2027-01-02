@@ -45,7 +45,7 @@ globalThis.gallery = (() => {
 
   const actions = () => actionMenu('shop-menu', 'More for shop', [
     { name: 'Rename', about: 'Messages and tasks stay with it', icon: 'PENCIL_SIMPLE', run: () => noted('rename') },
-    { name: 'Remove chat', about: 'Messages stay until their time to be kept is over', icon: 'TRASH', run: () => {
+    { name: 'Hide chat', about: 'Messages stay until their time to be kept is over', icon: 'TRASH', run: () => {
       noted('removed');
       offerUndo('Chat with @shop removed', () => noted('undone'), 'shop-menu');
     } },

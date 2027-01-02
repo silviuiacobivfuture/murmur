@@ -173,13 +173,13 @@ const { options, choose, isActions } = run('state.menu');
 assert.ok(isActions);
 assert.equal(options[2][4], 'Only possible at desk');
 run('closeMenu()');
-choose('Remove chat');
+choose('Hide chat');
 assert.equal(focused(), 'undo');
 press(view(), 'Undo');
 assert.equal(said(), 'removed,undone');
 assert.equal(run('state.undo'), null);
 // It goes by itself, but not from under the pointer.
-choose('Remove chat');
+choose('Hide chat');
 known.set('undo-line', Object.assign(new Node('DIV'), { matches: () => true }));
 timers.pop().run();
 assert.ok(run('state.undo'));

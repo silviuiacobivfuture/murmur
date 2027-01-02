@@ -145,8 +145,8 @@ fn a_conversation_is_taken_out_and_comes_back() {
     stage.view("Chats");
     stage.wait_for("Hello two");
     stage.reach("More for ");
-    stage.reach("Remove chat");
-    stage.wait_for("Removed the chat with");
+    stage.reach("Hide chat");
+    stage.wait_for("is hidden. Nothing was deleted");
     until(&mut real, "it is gone", |status| {
         status.removed_talks.len() == 1
     });

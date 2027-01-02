@@ -255,11 +255,11 @@ impl Stage {
     pub fn view(&mut self, name: &str) {
         let (key, is_part) = match name {
             "Inbox" => (Key::Num1, false),
-            "Agents" => (Key::Num4, false),
+            "Agents" => (Key::Num6, false),
             "Tasks" => (Key::Num3, false),
             "Chats" => (Key::Num2, false),
             "Rooms" => (Key::Num5, false),
-            "Machines" => (Key::Num6, false),
+            "Machines" => (Key::Num4, false),
             "Clipboard" | "Items" => (Key::Num7, name == "Items"),
             "Transfers" => (Key::Num7, true),
             "Settings" => (Key::Num8, false),

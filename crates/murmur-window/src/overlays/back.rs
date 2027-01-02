@@ -20,6 +20,13 @@ pub fn opens(app: &App, ctx: &egui::Context) {
 
 /// Shows the dialog. Once it is closed, the keys go on where they were before it.
 pub fn show(app: &mut App, ctx: &egui::Context) {
+    if super::parts::takes_login(ctx) {
+        if app.overlay.is_none() {
+            opens(app, ctx);
+        }
+        super::login::hold(&mut app.overlay, None, "");
+        ctx.request_repaint();
+    }
     draw(app, ctx);
     let was: Option<(Option<Id>, View)> = ctx.data(|data| data.get_temp(before()));
     let Some((was, view)) = was.filter(|_| app.overlay.is_none()) else {

@@ -96,6 +96,9 @@ pub struct Talk {
     pub filter: String,
     /// The list shows those too of whom only messages are left.
     pub with_removed: bool,
+    /// The Human opened this one although its agent was removed before. Any other chat is
+    /// closed when its agent goes.
+    pub past: Option<Recipient>,
     pub drafts: HashMap<Recipient, Draft>,
     /// For the cards of what Claude Code asks and of the lead.
     pub cards: Cards,

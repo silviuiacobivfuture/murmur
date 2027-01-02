@@ -501,12 +501,12 @@ run('state.overlay = null');
 
 // A conversation is taken away with a way back, and comes back with a message.
 run("sorted.byName.set('docs@desk', [{ item: { timestamp: { millis: 1, counter: 0 } } }])");
-fromMenu('docs@desk', 'Remove chat');
+fromMenu('docs@desk', 'Hide chat');
 await settled();
 run("sorted.byName.delete('docs@desk')");
 assert.deepEqual(last('asks/arrange'), { ask: 'remove_conversation', with: 'docs@desk', undo: false });
 view = draw('undoLine()');
-has(view, 'Removed the chat with docs on desk');
+has(view, 'The chat with docs on desk is hidden');
 press(view, 'Undo');
 assert.equal(last('asks/arrange').undo, true);
 await settled();

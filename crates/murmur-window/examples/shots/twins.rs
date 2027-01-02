@@ -20,7 +20,7 @@ pub fn all(shots: &Shots) {
             save(&mut stage, "home");
             stage.ctrl(Key::Num2);
             save(&mut stage, "agents");
-            stage.ctrl(Key::Num4);
+            stage.ctrl(Key::Num6);
             save(&mut stage, "messages");
             for (name, who) in [("conversation", "reviewer@desk"), ("long", "shop@laptop")] {
                 stage.ctrl(Key::N);

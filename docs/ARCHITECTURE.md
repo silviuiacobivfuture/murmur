@@ -2108,7 +2108,7 @@ The screen in the window is `crates/murmur-window/src/viewer`, with the same par
 
 ## Window
 
-- Eight views: Inbox, Chats, Tasks, Agents, Rooms, Machines, Clipboard with the transfers, and
+- Eight views: Inbox, Chats, Tasks, Machines, Rooms, Agents, Clipboard with the transfers, and
   Settings. Below 900 points the list at the left becomes a bar at the bottom with Inbox, Chats,
   Tasks, Agents and More. A control is in one place only.
 - `top.rs` (`topline.js` on the page) is the only line above a view. It takes the most urgent of all

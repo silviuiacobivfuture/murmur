@@ -66,7 +66,7 @@ fn open(stage: &mut Stage, view: &str) {
             stage.ctrl(Key::K);
             stage.write(TALK);
             stage.key(Key::Enter);
-            stage.ctrl(Key::Num4);
+            stage.ctrl(Key::Num6);
         }
         "Machine" => {
             stage.machine("desk");
@@ -106,7 +106,7 @@ fn main() {
                 "Work" => app.open_work(TALK.parse().unwrap()),
                 "Conversation" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num4),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num6),
                 "Inbox" => stage
                     .window
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num1),
@@ -118,7 +118,7 @@ fn main() {
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num7),
                 "Machines" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num6),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num4),
                 "Machine" => app.open_machine(&"desk".parse().unwrap()),
                 "Settings" => stage
                     .window

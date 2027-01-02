@@ -300,7 +300,7 @@ impl App {
         }
         self.talk.selected.take_if(|selected| *selected == with);
         let words = format!(
-            "Removed the chat with {}. Its messages stay until their time is over",
+            "The chat with {} is hidden. Nothing was deleted, and a new message shows it again",
             self.model.words_of(&with)
         );
         self.managing.undo = Some((Undo::new(words), Taken::Talk(with)));

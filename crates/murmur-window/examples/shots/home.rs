@@ -80,7 +80,7 @@ pub fn all(shots: &Shots) {
                 one.view(view);
                 save(&mut one, name);
             }
-            one.ctrl(Key::Num4);
+            one.ctrl(Key::Num6);
             save(&mut one, "messages");
             one.open_work("api-refactor@desk");
             save(&mut one, "work");
@@ -101,7 +101,7 @@ pub fn joining(shots: &Shots) {
     for (size, name) in [(LARGE, "joining"), (SMALL, "joining-small")] {
         let mut stage = open(Some(data::empty()), size);
         shots.save(&mut stage, &format!("{name}-overview"));
-        stage.ctrl(Key::Num4);
+        stage.ctrl(Key::Num6);
         shots.save(&mut stage, &format!("{name}-conversations"));
         stage.ctrl(Key::N);
         stage.write("@desk");

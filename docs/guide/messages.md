@@ -205,8 +205,8 @@ In `watch`, Enter opens what is marked. If a message waits, read all of it first
 allows it and `d` denies it. Without a terminal, `watch` prints a line for everything that
 happens.
 
-In the window and on the page, open the menu above a chat. "Remove chat"
-takes it out of the list. "Undo" brings it back at once, and a new message brings it back
+In the window and on the page, open the menu above a chat. "Hide chat"
+takes it out of the list. "Undo" shows it again at once, and a new message shows it again
 later. murmur deletes nothing: `murmur history` still shows the chat.
 
 ## Scripts

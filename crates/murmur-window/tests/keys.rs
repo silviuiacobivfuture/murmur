@@ -193,7 +193,7 @@ fn letters_can_be_turned_off() {
     std::fs::write(prefs, r#"{"letters":false}"#).unwrap();
     stage.reopen();
     steady(&mut stage);
-    for key in [Key::A, Key::D, Key::J, Key::Num4, Key::N] {
+    for key in [Key::A, Key::D, Key::J, Key::Num6, Key::N] {
         stage.key(key);
     }
     assert_eq!(decided(&stage), [false; 0]);
