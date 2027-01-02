@@ -21,6 +21,7 @@ WORK = tempfile.mkdtemp(prefix="murmur-desktop-")
 PASSWORD = b"correct horse battery\n"
 TEXT = "žluťoučký kůň 🐎\nsecond line\n  third, with \"quotes\""
 NAME = "a plan ž.txt"
+LINE = "a line with ž and 🐎"
 results = []
 
 
@@ -158,6 +159,9 @@ const timer = setInterval(ready, 200);
 </script>"""
 
 
+INPUT = PAGE.replace("<textarea id=t", "<input id=t").replace("></textarea>", ">") \
+    .replace("=== '/source'", "=== '/source-input'").replace("SOURCE;", "LINE;")
+
 RICH = """<!doctype html><meta charset=utf-8><title>murmur-rich</title>
 <body style="margin:0"><div id=t contenteditable=plaintext-only style="width:100%;height:90vh"></div>
 <script>
@@ -187,8 +191,9 @@ class Field:
 
         class Answers(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                page = RICH if self.path.startswith("/rich") else PAGE
-                body = page.replace("SOURCE", json.dumps(TEXT)).encode()
+                page = {"/rich": RICH, "/input": INPUT, "/source-input": INPUT}.get(self.path, PAGE)
+                page = page.replace("SOURCE", json.dumps(TEXT)).replace("LINE", json.dumps(LINE))
+                body = page.encode()
                 self.send_response(200)
                 self.send_header("content-type", "text/html; charset=utf-8")
                 self.end_headers()

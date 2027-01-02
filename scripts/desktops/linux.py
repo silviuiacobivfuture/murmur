@@ -8,6 +8,7 @@ import time
 
 import collect
 import common
+import kept
 from common import WORK, check, say, start, until
 
 display = ":77"
@@ -133,6 +134,8 @@ for name in ["google-chrome", "firefox"]:
     common.close(source)
     subprocess.run(["pkill", "-f", name], check=False)
 murmur.log()
+
+kept.go(murmur, press, window, files_in)
 
 say("\nWhat file managers offer, and what murmur makes of it")
 source = os.path.join(WORK, "here")

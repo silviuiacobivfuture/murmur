@@ -6,7 +6,7 @@ use murmur_cli::exit;
 use murmur_desktop::press::Unpressed;
 use murmur_proto::{ClipboardUse, Status};
 
-use super::one_press;
+use super::{one_press, passing::After};
 use crate::{
     Outcome,
     companion::{self, Heard},
@@ -70,6 +70,7 @@ pub(super) struct Shared {
     pub(super) why: Option<Unpressed>,
     /// When it was copied first, if it was shared before.
     pub(super) before: Option<u64>,
+    pub(super) after: After,
 }
 
 impl Shared {
@@ -82,11 +83,13 @@ impl Shared {
     }
 
     fn body(&self, status: Option<&Status>) -> String {
-        match (&self.why, self.before) {
+        let mut body = match (&self.why, self.before) {
             (Some(why), _) => format!("This is what you copied before. {why}"),
             (None, Some(_)) => NOTHING_NEW.into(),
             (None, None) => whereto(status),
-        }
+        };
+        self.after.add_to(&mut body);
+        body
     }
 
     pub(super) async fn tell(self, notify: bool, used: &mut ClipboardUse) -> Outcome {
@@ -140,6 +143,7 @@ mod tests {
             what: "1.svg".into(),
             why,
             before,
+            after: After::Same,
         };
         let new = shared(None, None);
         assert_eq!(new.title(), "Shared: 1.svg");

@@ -9,6 +9,12 @@ use crate::DesktopError;
 /// Set by KeePassXC, KWallet and others on contents they consider secret.
 const SECRET_HINT: &str = "x-kde-passwordManagerHint";
 
+/// CopyQ keeps no copy of what has these, and does not take it over.
+pub(super) const UNRECORDED: [(&str, &str); 2] = [
+    ("application/x-copyq-owner", "murmur"),
+    ("application/x-copyq-hidden", "1"),
+];
+
 const URI_LIST: &str = "text/uri-list";
 const GNOME_FILES: &str = "x-special/gnome-copied-files";
 const PNG: &str = "image/png";
@@ -22,6 +28,11 @@ const TEXTS: [&str; 5] = [
     "STRING",
 ];
 
+/// Whether a password manager marked it.
+pub(super) fn is_secret(formats: &[String]) -> bool {
+    formats.iter().any(|name| name == SECRET_HINT)
+}
+
 type Get<'a> = &'a dyn Fn(&str) -> Result<Option<Vec<u8>>, DesktopError>;
 
 /// Files if there are any, else text, else an image. `get` returns the contents
@@ -30,7 +41,7 @@ pub(super) fn choose(
     formats: &[String],
     get: impl Fn(&str) -> Result<Option<Vec<u8>>, DesktopError>,
 ) -> Result<Clip, DesktopError> {
-    let sensitive = formats.iter().any(|name| name == SECRET_HINT);
+    let sensitive = is_secret(formats);
     let offered = |wanted: &[&'static str]| -> Vec<&'static str> {
         let has = |name: &&'static str| formats.iter().any(|format| format == name);
         wanted.iter().copied().filter(has).collect()

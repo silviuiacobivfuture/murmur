@@ -1,5 +1,5 @@
-//! What a hotkey does beyond the command that it runs: the copy key takes what is marked,
-//! and the paste key pastes where the cursor is.
+//! What a hotkey does beyond the command that it runs: one press works once, and the paste key
+//! pastes where the cursor is.
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
@@ -10,19 +10,15 @@ use std::{
 
 use clap::ArgMatches;
 use murmur_core::Label;
-use murmur_desktop::{
-    DesktopError,
-    clipboard::{self, Clip, Source},
-    press::{self, Act, Focus, Kind, Unpressed},
-};
-use murmur_proto::Pasted;
+use murmur_desktop::press::{self, Act, Focus, Kind, Unpressed};
+use murmur_proto::{Failure, Pasted};
 
-use super::PICTURE;
+use super::{
+    PICTURE,
+    passing::{After, Passing},
+};
 use crate::settings::Settings;
 
-/// How long a program may take to copy after its key was pressed.
-const COPYING: Duration = Duration::from_secs(1);
-const LOOK: Duration = Duration::from_millis(20);
 /// A command that the same long press started needs this long to find out.
 const AFTER: Duration = Duration::from_millis(300);
 /// A paste that fetches files can take long. Another press then counts again.
@@ -81,87 +77,20 @@ pub(crate) fn watch() {
     {
         thread::spawn(|| {
             loop {
-                let _ = clipboard::watch(None);
+                let _ = murmur_desktop::clipboard::watch(None);
                 thread::sleep(WATCH_AGAIN);
             }
         });
     }
 }
 
-/// What the copy key takes.
-pub(super) struct Found {
-    pub(super) clip: Clip,
-    pub(super) source: Source,
-    /// Why murmur could not copy what is marked, if it had to try.
-    pub(super) why: Option<Unpressed>,
-    /// The key that murmur pressed made this copy.
-    pub(super) is_new: bool,
-}
-
-impl Found {
-    pub(super) fn plain(clip: Clip) -> Self {
-        Self {
-            clip,
-            source: Source::Copied,
-            why: None,
-            is_new: false,
-        }
-    }
-}
-
-/// What the Human marked or copied last. Where marks cannot be read, murmur presses the keys
-/// for copy first.
-/// `keys`, for the log, is there also with an error.
-pub(super) fn gather(keys: &mut String) -> Result<Found, DesktopError> {
-    let mut why = None;
-    if let Ok(focus) = press::focus(None)
-        && focus.can_press_copy()
-    {
-        let before = clipboard::stamp(None);
-        let pressed = press::press(None, &focus, Act::Copy);
-        *keys = logged(&focus, Act::Copy, &pressed);
-        match pressed {
-            Ok(()) if is_copied(before) => {
-                let clip = clipboard::read(None)?;
-                return Ok(Found {
-                    clip,
-                    source: Source::Copied,
-                    why,
-                    is_new: true,
-                });
-            }
-            Ok(()) => *keys += ", which copied nothing",
-            Err(reason) => why = Some(reason),
-        }
-    }
-    let (clip, source) = clipboard::latest(None)?;
-    Ok(Found {
-        clip,
-        source,
-        why,
-        is_new: false,
-    })
-}
-
 /// For the log: what was pressed in which program, or why nothing was.
-fn logged(focus: &Focus, act: Act, pressed: &Result<(), Unpressed>) -> String {
+pub(super) fn logged(focus: &Focus, act: Act, pressed: &Result<(), Unpressed>) -> String {
     match pressed {
         Ok(()) => format!("pressed {} in {}", focus.keys(act), focus.program),
         Err(Unpressed::Failed(detail)) => format!("press.failed in {}: {detail}", focus.program),
         Err(why) => format!("{} in {}", why.code(), focus.program),
     }
-}
-
-fn is_copied(before: Option<u64>) -> bool {
-    let begun = Instant::now();
-    while begun.elapsed() < COPYING {
-        thread::sleep(LOOK);
-        let now = clipboard::stamp(None);
-        if now.is_some() && now != before {
-            return true;
-        }
-    }
-    false
 }
 
 /// Where the cursor was when the key was pressed.
@@ -172,11 +101,6 @@ pub(super) fn aim() -> Aim {
         true => press::focus(None),
         false => Err(Unpressed::Off),
     }
-}
-
-/// Whether the program there pastes only what was marked.
-pub(super) fn wants_marked(aim: &Aim) -> bool {
-    aim.as_ref().is_ok_and(|focus| focus.kind.pastes_marked())
 }
 
 /// What a pasted thing is, as far as programs differ in what they take.
@@ -215,29 +139,65 @@ pub(super) struct Told {
     pub(super) offers: bool,
 }
 
-/// Pastes what is on the clipboard now. `about` is such as "1 file from laptop".
-pub(super) fn paste(aim: Aim, what: What, about: &str) -> Told {
+/// What the Human has to do if murmur presses no key. `about` is such as "1 file from laptop".
+pub(super) fn by_hand(aim: &Aim, what: What, about: &str) -> Option<Told> {
     let focus = match aim {
         Ok(focus) => focus,
         Err(why) => {
-            return Told {
+            return Some(Told {
                 title: ready(about),
                 body: format!("{why} Paste it as usual."),
                 keys: why.code().into(),
                 offers: false,
-            };
+            });
         }
     };
     if focus.kind.takes_only_text() && what != What::Text {
-        return Told {
+        return Some(Told {
             title: ready(about),
-            body: only_text(&focus, what),
+            body: only_text(focus, what),
             keys: format!("none in {}, which takes only text", focus.program),
             offers: true,
-        };
+        });
     }
-    let pressed = press::press(None, &focus, Act::Paste);
-    told(&focus, &pressed, about)
+    None
+}
+
+/// Pastes this with one press. The clipboard has the same as before after it, unless the
+/// Human still has to paste.
+pub(super) fn paste(
+    focus: &Focus,
+    mut passing: Passing,
+    content: &Pasted,
+    about: &str,
+) -> Result<Told, Failure> {
+    let saved = passing.saved()?;
+    let as_picture = is_picture(focus, content);
+    passing.offer(content, as_picture)?;
+    let pressed = press::press(None, focus, Act::Paste);
+    let mut told = told(focus, &pressed, about);
+    match pressed {
+        Ok(()) => passing.finish(just_pressed(), saved).add(&mut told),
+        Err(_) => passing.keep(),
+    }
+    Ok(told)
+}
+
+/// The key is pressed already, and a fast program may have read before this.
+pub(super) fn just_pressed() -> Instant {
+    let now = Instant::now();
+    now.checked_sub(press::PRESSING).unwrap_or(now)
+}
+
+pub(super) fn is_picture(focus: &Focus, content: &Pasted) -> bool {
+    what(&Ok(focus.clone()), content) == What::Picture
+}
+
+impl After {
+    pub(super) fn add(&self, told: &mut Told) {
+        self.add_to(&mut told.body);
+        self.log(&mut told.keys);
+    }
 }
 
 pub(super) fn ready(about: &str) -> String {
@@ -341,7 +301,8 @@ mod tests {
             Unpressed::NoFocus,
             Unpressed::Failed("x".into()),
         ] {
-            let told = paste(Err(why.clone()), What::Text, "1 file from laptop");
+            let aim = Err(why.clone());
+            let told = by_hand(&aim, What::Text, "1 file from laptop").unwrap();
             assert_eq!(told.title, "Ready to paste: 1 file from laptop");
             assert_eq!(told.body, format!("{why} Paste it as usual."));
             assert_eq!(told.keys, why.code());
@@ -370,8 +331,7 @@ mod tests {
             Kind::TextOnly,
         ] {
             for what in [What::Files, What::Picture] {
-                // No key is pressed for it, so this touches no desktop.
-                let told = paste(Ok(focus(kind)), what, "1 file from laptop");
+                let told = by_hand(&Ok(focus(kind)), what, "1 file from laptop").unwrap();
                 assert!(told.offers, "{kind:?}");
                 assert_eq!(told.title, "Ready to paste: 1 file from laptop");
                 assert!(
@@ -381,6 +341,7 @@ mod tests {
                 );
             }
         }
+        assert!(by_hand(&Ok(focus(Kind::Other)), What::Files, "1 file").is_none());
         assert!(!Kind::Other.takes_only_text() && !Kind::Files.takes_only_text());
     }
 }

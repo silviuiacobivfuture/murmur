@@ -233,7 +233,7 @@ fn extras() -> Vec<Extra> {
         extra(local::command(), local::run),
         extra(hidden(cards::NAME), cards::run),
         extra(
-            hidden("hold").args([clip::MARKED, clip::AS_PICTURE, clip::READS].map(flag)),
+            hidden("hold").args([clip::AS_PICTURE, clip::PASSING].map(flag)),
             clip::hold,
         ),
         extra(hidden("keys"), hotkeys::listener::run),

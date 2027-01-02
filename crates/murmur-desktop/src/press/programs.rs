@@ -16,6 +16,8 @@ pub enum Kind {
     TextOnly,
     /// As [`Kind::Other`], but one paste gives only the first of several files.
     OneFile,
+    /// It shows another computer, which reads what is on the clipboard only when it wants it.
+    Remote,
     Other,
 }
 
@@ -173,6 +175,33 @@ const ONE_FILE: &[&str] = &[
 #[cfg(not(target_os = "linux"))]
 const ONE_FILE: &[&str] = &[];
 
+const REMOTE: &[&str] = &[
+    "anydesk",
+    "com.parsecgaming.parsec",
+    "gnome-boxes",
+    "gnome-connections",
+    "krdc",
+    "looking-glass-client",
+    "nxplayer",
+    "nxplayer.bin",
+    "org.gnome.boxes",
+    "org.gnome.connections",
+    "org.kde.krdc",
+    "org.remmina.remmina",
+    "parsecd",
+    "remmina",
+    "remote-viewer",
+    "rustdesk",
+    "virt-manager",
+    "virt-viewer",
+    "virtualbox machine",
+    "virtualboxvm",
+    "vmware",
+    "vncviewer",
+    "wlfreerdp",
+    "xfreerdp",
+];
+
 /// By the names that the program gives its window.
 pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
     let lists = [
@@ -182,6 +211,7 @@ pub(super) fn kind<'a>(names: impl IntoIterator<Item = &'a str>) -> Kind {
         (FILES, Kind::Files),
         (TEXT_ONLY, Kind::TextOnly),
         (ONE_FILE, Kind::OneFile),
+        (REMOTE, Kind::Remote),
     ];
     let names: Vec<_> = names.into_iter().map(str::to_ascii_lowercase).collect();
     let is_in = |list: &[&str]| names.iter().any(|name| list.contains(&name.as_str()));

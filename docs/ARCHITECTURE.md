@@ -1798,6 +1798,14 @@ them.
 - A folder travels as one tar archive, so it resumes and is checked like any file. While
   unpacking, no entry can leave the folder: names are checked, links are made last, and
   only links that stay inside are made. It gets its name once it is complete.
+- The keys of murmur leave the clipboard of the system as it was (`clipboard/passing.rs` in
+  murmur-desktop, `clip/passing.rs` in murmur). Where a key of another program is needed, the helper
+  `murmur hold --passing` saves all formats in its own memory (at most 64 MB and 2 seconds), offers
+  the new contents, and offers the saved ones after the last read. On X11 only reads of the program
+  in front count: its window and the reading one belong to the same X client or process. So a
+  clipboard manager does not count. The saved contents keep the time of their first copy, so that
+  marked text stays the newest. If `murmur paste` ends early, the helper still puts them back. If the
+  helper itself is killed, X11 has nothing any more, as with every program that copied.
 - Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
   it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur
   sees a text file. An empty clip says that the clipboard was cleared. `ClipAsk` adds a text, takes

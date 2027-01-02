@@ -3,9 +3,11 @@
 
 mod again;
 mod collected;
+mod gather;
 mod here;
 mod hold;
 mod one_press;
+mod passing;
 mod words;
 
 use std::path::PathBuf;
@@ -13,7 +15,6 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_core::Label;
 use murmur_desktop::clipboard::{self, Content, Source};
 use murmur_proto::{ClipAsk, ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
@@ -22,9 +23,10 @@ use crate::{Outcome, companion, failure};
 
 use collected::Collected;
 use hold::keep;
-pub(crate) use hold::{AS_PICTURE, MARKED, READS, run as hold};
+pub(crate) use hold::{AS_PICTURE, PASSING, run as hold};
 pub(crate) use one_press::watch;
 use one_press::{Aim, What};
+use passing::Passing;
 use words::{Shared, characters, counted, named};
 
 /// The name of a copied picture while it travels as a file.
@@ -62,8 +64,8 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let add = matches.get_flag("add");
     let notify = matches.get_flag("notify");
     let read = block_in_place(|| match notify {
-        true => one_press::gather(&mut used.keys),
-        false => clipboard::read(None).map(one_press::Found::plain),
+        true => gather::gather(&mut used.keys),
+        false => clipboard::read(None).map(gather::Found::plain),
     });
     let read = read.map_err(|error| failure(&error));
     // Another question after a program that did not answer would only take longer.
@@ -95,6 +97,7 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         },
         why: taken.why,
         before: None,
+        after: taken.after,
     };
     // Kept until the daemon has read it.
     let mut _image = None;
@@ -136,24 +139,15 @@ async fn added(request: Request, notify: bool, shared: Shared, used: &mut Clipbo
     };
     let now = collected::both(texts, files);
     let count = if files + texts == 1 { "is" } else { "are" };
-    let now = format!("{now} {count} on the clipboard of your machines now.");
-    // Here as well, so that pasting on this machine gives all of them. Another machine may
-    // have a part of it and be away. That part comes with a later paste.
-    let why = match ask(&mut client, &Request::Paste { resume: false }).await {
-        Ok(Reply::Pasted { content, .. }) => keep(&content, &[]).err(),
-        Ok(_) => None,
-        Err(why) => Some(why),
-    };
+    let now = format!("{now} {count} on the shared clipboard now.");
     println!("Added. {now}");
     if notify {
         let title = format!("Added: {}", shared.what);
-        let body = match why {
-            Some(why) => format!("{now} They are not on this one yet: {}.", why.message),
-            None => match shared.why {
-                Some(old) => format!("{now} This is what you copied before. {old}"),
-                None => now,
-            },
+        let mut body = match shared.why {
+            Some(old) => format!("{now} This is what you copied before. {old}"),
+            None => now,
         };
+        shared.after.add_to(&mut body);
         words::note(
             used,
             companion::tell_if_wanted(&title, |_| body.clone()).await,
@@ -188,6 +182,11 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
     let notify = matches.get_flag("notify");
     // Before the files are fetched, which can take long. The Human may go on meanwhile.
     let aim = (notify && !matches.get_flag("save")).then(|| block_in_place(one_press::aim));
+    // What is on the clipboard is kept meanwhile.
+    let mut passing = match &aim {
+        Some(Ok(focus)) => Some(Passing::begin(focus)?),
+        _ => None,
+    };
     let resume = matches.get_flag("continue");
     let Reply::Pasted {
         content,
@@ -233,10 +232,18 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         (Pasted::Files(files), Some(aim)) if collected::goes_apart(&aim, &files) => {
             (None, files, aim)
         }
-        (content, aim) => return paste_one(content, aim, from, at, used).await,
+        (content, aim) => {
+            let from = one_press::origin(from.as_ref(), at);
+            return paste_one(content, aim, passing, &from, used).await;
+        }
     };
     let from = one_press::origin(from.as_ref(), at);
     let all = Collected { text, files, texts };
+    let aim = match (aim, passing.take()) {
+        (Ok(focus), Some(passing)) => Ok((focus, passing)),
+        (Ok(_), None) => return Err(unexpected()),
+        (Err(why), _) => Err(why),
+    };
     let told = block_in_place(|| all.paste(aim, &from))?;
     tell(told, used).await;
     Ok(exit::OK)
@@ -246,24 +253,35 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
 async fn paste_one(
     content: Pasted,
     aim: Option<Aim>,
-    from: Option<Label>,
-    at: Option<u64>,
+    passing: Option<Passing>,
+    from: &str,
     used: &mut ClipboardUse,
 ) -> Outcome {
     let what = aim.as_ref().map(|aim| one_press::what(aim, &content));
-    let mut how = Vec::new();
-    if aim.as_ref().is_some_and(one_press::wants_marked) {
-        how.push(MARKED);
-    }
     if what == Some(What::Picture) {
-        how.push(AS_PICTURE);
         used.found = "1 picture".into();
     }
-    keep(&content, &how)?;
-    println!("What you copied last is on this machine's clipboard. Paste it as usual.");
-    if let (Some(aim), Some(what)) = (aim, what) {
-        let about = format!("{} {}", used.found, one_press::origin(from.as_ref(), at));
-        let told = block_in_place(|| one_press::paste(aim, what, &about));
+    let about = format!("{} {from}", used.found);
+    let by_hand = match (&aim, what) {
+        (Some(aim), Some(what)) => one_press::by_hand(aim, what, &about),
+        _ => None,
+    };
+    let told = match (aim, passing) {
+        (Some(Ok(focus)), Some(passing)) if by_hand.is_none() => {
+            let paste = || one_press::paste(&focus, passing, &content, &about);
+            Some(block_in_place(paste)?)
+        }
+        (_, passing) => {
+            if let Some(passing) = passing {
+                passing.end();
+            }
+            let as_picture = what == Some(What::Picture);
+            keep(&content, if as_picture { &[AS_PICTURE] } else { &[] })?;
+            println!("What you copied last is on this machine's clipboard. Paste it as usual.");
+            by_hand
+        }
+    };
+    if let Some(told) = told {
         tell(told, used).await;
     }
     Ok(exit::OK)

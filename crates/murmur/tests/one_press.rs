@@ -55,6 +55,22 @@ fn take(home: &Home, selection: &str, text: &str) {
     assert!(xclip.wait().unwrap().success());
 }
 
+fn copied(home: &Home, format: &str, bytes: &[u8]) {
+    let mut xclip = home.seal("xclip", &["-selection", "clipboard", "-i", "-t", format]);
+    let xclip = xclip.stdin(Stdio::piped()).stdout(Stdio::null());
+    let mut xclip = xclip.stderr(Stdio::null()).spawn().unwrap();
+    xclip.stdin.take().unwrap().write_all(bytes).unwrap();
+    assert!(xclip.wait().unwrap().success());
+    wait_for("xclip copied nothing", || {
+        on_clipboard(home, format) == bytes
+    });
+}
+
+fn on_clipboard(home: &Home, format: &str) -> Vec<u8> {
+    let given = ["-selection", "clipboard", "-o", "-t", format];
+    home.seal("xclip", &given).output().unwrap().stdout
+}
+
 /// A window that writes what it receives into a file.
 fn window(home: &Home, class: &str, file: &str) -> Running {
     let script = format!("cat > {}", home.path(file).display());
@@ -96,10 +112,14 @@ fn a_marked_text_arrives_where_the_cursor_is() {
             return;
         };
         let text = format!("žluťoučký 🐎 for {class}");
+        // What the Human has on the clipboard is there after each key, just as before.
+        let (html, old) = ("text/html", b"<b>their own</b>");
+        copied(&home, html, old);
         take(&home, "primary", &text);
         press(&home, COPY);
         let shared = format!("Shared: text, {} characters", text.chars().count());
         notice(&home, &shared);
+        assert_eq!(on_clipboard(&home, html), old);
         // Something else is marked since, which must not be what arrives.
         take(&home, "primary", "wrong");
 
@@ -118,6 +138,9 @@ fn a_marked_text_arrives_where_the_cursor_is() {
         let all = typed();
         let seen = String::from_utf8_lossy(&all);
         assert_eq!(seen, format!("{text}x\n"), "{all:x?}");
+        wait_for("the clipboard is another one", || {
+            on_clipboard(&home, html) == old
+        });
     }
 }
 

@@ -80,8 +80,12 @@ fn keys(act: Act, kind: Kind) -> &'static [Key] {
         (Act::Paste, Kind::Terminal) => &[Control, Shift, V],
         (Act::Copy, Kind::OldTerminal | Kind::Editor) => &[Control, Insert],
         (Act::Paste, Kind::OldTerminal | Kind::Editor) => &[Shift, Insert],
-        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Other) => &[Control, C],
-        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Other) => &[Control, V],
+        (Act::Copy, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Remote | Kind::Other) => {
+            &[Control, C]
+        }
+        (Act::Paste, Kind::Files | Kind::TextOnly | Kind::OneFile | Kind::Remote | Kind::Other) => {
+            &[Control, V]
+        }
     }
 }
 
@@ -146,6 +150,11 @@ impl Focus {
     pub fn keys(&self, act: Act) -> String {
         let names: Vec<_> = keys(act, self.kind).iter().map(|key| key.name()).collect();
         names.join("+")
+    }
+
+    /// Its window, for the clipboard, which tells when its program reads.
+    pub fn window(&self) -> u64 {
+        self.id
     }
 
     /// For tests in other crates. No window has this number.
