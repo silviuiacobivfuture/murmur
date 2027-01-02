@@ -897,6 +897,31 @@ The first command shows all types and their names.
 
 - Screen: Settings, "Notifications", "What murmur tells you". "All off" turns off a whole group.
 
+### See how far my files are
+
+I want to see how long a large copy needs, while I work in another program.
+
+```
+murmur notifications progress on
+```
+
+A card at the edge of the screen shows each file, the speed and the time that is left. Press "Stop" on
+it to end the transfer. If something stops by itself, the card says why.
+
+- Screen: Settings, "Notifications", "Progress of files". The screen "Transfers" has the same files.
+
+### Put the notifications where they do not disturb me
+
+I want murmur's own boxes at the top left, because my work is at the right.
+
+```
+murmur notifications style murmur
+murmur notifications place boxes top-left
+murmur notifications test
+```
+
+- Screen: Settings, "Notifications", "Look of the boxes" and "Place on the screen".
+
 ### Find a setting
 
 I want to change something, but I do not know where it is.

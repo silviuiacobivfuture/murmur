@@ -165,6 +165,7 @@ fn approvals_are_asked_answered_and_withdrawn() {
     let folder = tempfile::tempdir().unwrap();
     let (answers, answered) = mpsc::channel::<Decision>();
     let options = Options {
+        cards: None,
         display: Some("127.0.0.1:59".into()),
         cursor: CursorMode::All,
         folder: folder.path().into(),
@@ -245,6 +246,7 @@ fn approvals_are_asked_answered_and_withdrawn() {
     }
     let (opens, opened) = mpsc::channel();
     let options = Options {
+        cards: None,
         display: Some("127.0.0.1:59".into()),
         cursor: CursorMode::All,
         folder: folder.path().into(),

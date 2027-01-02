@@ -28,6 +28,9 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = "0.14"
 
+[target.'cfg(windows)'.dependencies]
+winsafe = { version = "0.0.29", features = ["kernel", "user"] }
+
 # The versions eframe uses. They reach what winit has no words for, without unsafe code.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSScreen", "NSWindow"] }

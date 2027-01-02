@@ -12,18 +12,21 @@ const tabsOfSettings = () => {
     setting('Start murmur at login', 'You set it on the page of this machine, with the rest of its settings.', button('Open', () => openMachine(own), { id: 'at-login', 'aria-label': 'Open: Start murmur at login' })),
     line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines'))),
   ];
+  const ownPart = (which) => lateView(machinesScript, 'ownPart', which);
   const textForAll = () => setting('How your agents work', 'All of your agents read it, in all of your rooms.', button('Open the text', () => openText('global')));
   return [
     ['general', 'GEAR', 'General', [
       ['guide', 'First steps', 'What is done, and what is left until your room works.', () => lateView(lazy, 'guideSettings'), [[GUIDE, 'guide list begin help']]],
-      ['page', 'This page', 'For this browser only.', () => [pageSettings(), letterSettings()], [
+      ['page', 'This page', 'For this browser only. How it looks, and where it saves files.', () => [pageSettings(), letterSettings()], [
         ['Theme', 'dark light system colours'], ['Layout', 'herdr side by side'], ['Save files to', 'download folder'], ['Keys of one letter', 'keyboard shortcuts speak'],
       ]],
-      ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
     ]],
     ['notifications', 'BELL_RINGING', 'Notifications', [
-      ['popups', 'Pop-ups', 'How murmur tells you that an agent needs you.', () => popupSettings(status.popups), [['Pop-ups', 'notifications simple buttons allow deny off']]],
-      ['news', 'What murmur tells you', 'On all your machines. What you turn off here stays in murmur.', () => lateView(soundScript, 'newsSettings'), NEWS.map(([, , title, about]) => [title, `${about} notification alert`])],
+      ['news', 'What murmur tells you', 'Counts on all your machines. What you turn off here stays in murmur.', () => lateView(soundScript, 'newsSettings'), NEWS.map(([, , title, about]) => [title, `${about} notification alert`])],
+      ['popups', 'Pop-ups', `Counts on ${own} only. Whether a notification appears, and its buttons.`, () => popupSettings(status.popups), [['Pop-ups', 'notifications simple buttons allow deny off']]],
+      ['boxes', 'Look of the boxes', `Counts on ${own} only. Who draws the notifications.`, () => ownPart('boxes'), [['Who shows the boxes', 'notification style own system desktop']]],
+      ['place', 'Place on the screen', `Counts on ${own} only. Click the place in the picture of the screen.`, () => ownPart('place'), [['Notification boxes', 'position corner edge move'], ['See it on the screen', 'test sample try']]],
+      ['progress', 'Progress of files', `Counts on ${own} only. What you see while files are on their way.`, () => ownPart('progress'), [['Card with the progress', 'copy download paste speed time stop'], ['Badge beside the pointer', 'cursor mouse copy']]],
       ['sounds', 'Sounds', 'They count on all your machines. Each machine has its own volume.', () => lateView(soundScript, 'soundSettings'), [
         ['Pause sounds', 'mute silence'], ['Machine that plays', 'speaker'], ['Volume', 'loud quiet speaker'],
       ]],
@@ -44,7 +47,10 @@ const tabsOfSettings = () => {
     ['tasks', 'CHECK_SQUARE', 'Tasks', [
       ['plane', 'Tasks and Plane', 'For all of your rooms: what your agents work on, in a list that you see too.', planeSettings, [['Plane', 'connect project checks']]],
     ]],
-    ['advanced', 'TREE_STRUCTURE', 'Advanced', [
+    // Its ID is from before 0.8, and links have it.
+    ['advanced', 'DESKTOP', 'This machine', [
+      ['hotkeys', 'Hotkeys', `For ${own}: copy, paste and open murmur from any program.`, () => ownPart('hotkeys'), [['Hotkeys', 'keyboard shortcuts copy paste keys second set Moonlight stream']]],
+      ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
       ['sending', 'Faster sending', `For ${own}, if it has a poor connection.`, () => sendingSettings(status.fast_sending), [['Faster sending on poor connections', 'speed slow network standard']]],
     ]],
   ];

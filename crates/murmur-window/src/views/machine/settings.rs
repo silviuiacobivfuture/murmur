@@ -100,7 +100,7 @@ fn shares(now: u16, others: &[u16]) -> Vec<(u16, String)> {
 }
 
 /// A setting with its choices beside it, or below on a phone.
-pub(super) fn choice<T: Copy + PartialEq>(
+pub(in crate::views) fn choice<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
     about: &str,
@@ -149,7 +149,12 @@ fn words(ui: &mut Ui, name: &str, about: &str) {
 const BUTTON: f32 = 100.0;
 
 /// A setting with a short button at the right.
-pub(super) fn row<T>(ui: &mut Ui, name: &str, about: &str, end: impl FnOnce(&mut Ui) -> T) -> T {
+pub(in crate::views) fn row<T>(
+    ui: &mut Ui,
+    name: &str,
+    about: &str,
+    end: impl FnOnce(&mut Ui) -> T,
+) -> T {
     if ui.available_width() >= NARROW {
         return ui.push_id(name, |ui| wide(ui, name, about, end)).inner;
     }

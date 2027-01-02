@@ -297,3 +297,8 @@
 {"request":"log","ask":"why","machine":"desk"}
 {"request":"log","ask":"not_shown","failure":{"code":"c","message":"m","why":"w","fix":"f"}}
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":null,"title":null,"answer":null,"end":{"error":{"kind":"rate_limit","until":"resets 3pm"}}}
+{"request":"local","ask":"screen","change":{"set":"style","style":"murmur"}}
+{"request":"local","ask":"screen","change":{"set":"progress","on":false}}
+{"request":"local","ask":"screen","change":{"set":"place","part":"boxes","place":{"spot":"top_right","monitor":"pointer","edge":24}}}
+{"request":"local","ask":"screen","change":{"set":"reset"}}
+{"request":"local","ask":"try_screen"}

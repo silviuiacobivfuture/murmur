@@ -3,6 +3,7 @@
 
 mod background;
 mod begin;
+mod cards;
 mod clip;
 mod companion;
 mod hotkeys;
@@ -83,7 +84,7 @@ fn for_claude(arguments: &[String]) -> Option<ForClaude<'_>> {
 
 /// Threads take longer to start and end than most commands take to run.
 fn runtime(arguments: &[String]) -> Builder {
-    const LONG: [&str; 3] = ["daemon", "desktop", "ui"];
+    const LONG: [&str; 4] = ["cards", "daemon", "desktop", "ui"];
     if for_claude(arguments).is_some() {
         return Builder::new_current_thread();
     }
@@ -208,6 +209,7 @@ fn extras() -> Vec<Extra> {
             started::run,
         ),
         extra(local::command(), local::run),
+        extra(hidden(cards::NAME), cards::run),
         extra(hidden("hold"), clip::hold),
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
@@ -347,7 +349,7 @@ fn show_missed_notices() {
     use std::io::IsTerminal;
     let first = std::env::args().nth(1).unwrap_or_default();
     let for_programs = [
-        "bar", "daemon", "desktop", "hold", "hook", "local", "mcp", "skill",
+        "bar", "cards", "daemon", "desktop", "hold", "hook", "local", "mcp", "skill",
     ];
     if for_programs.contains(&first.as_str()) || !std::io::stderr().is_terminal() {
         return;

@@ -7,6 +7,7 @@ use eframe::egui::{Align, Context, Id, Key, Layout, Ui, vec2};
 use murmur_proto::{ContextOf, Status};
 
 use self::places::{TABS, find, tab_of};
+use super::on_screen;
 use crate::{
     action::show_path,
     app::{App, View},
@@ -123,14 +124,11 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             part(ui, "guide", "First steps", about, |ui| {
                 super::guide::setting(app, ui)
             });
-            let about = format!("For this window on {own} only.");
+            let about =
+                format!("For this window on {own} only. How it looks, and where it saves files.");
             part(ui, "window", "This window", &about, |ui| {
                 window(app, ui);
                 letters(app, ui);
-            });
-            let about = format!("The murmur on {own}, and when it starts.");
-            part(ui, "version", "Version", &about, |ui| {
-                version(app, ui, status)
             });
         }
         "notifications" => super::news::show(app, ui, status),
@@ -172,6 +170,15 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             });
         }
         _ => {
+            let about = format!("For {own}: copy, paste and open murmur from any program.");
+            let local = on_screen::of_this_machine(app);
+            part(ui, "hotkeys", "Hotkeys", &about, |ui| {
+                on_screen::part_of(app, ui, &local, super::machine::hotkeys);
+            });
+            let about = format!("The murmur on {own}, and when it starts.");
+            part(ui, "version", "Version", &about, |ui| {
+                version(app, ui, status)
+            });
             let about = format!("For {own}, if it has a poor connection.");
             part(ui, "sending", "Faster sending", &about, |ui| {
                 super::sending::show(app, ui, status.fast_sending);

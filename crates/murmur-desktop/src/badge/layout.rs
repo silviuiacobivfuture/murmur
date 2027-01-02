@@ -73,7 +73,7 @@ pub(super) fn text_width(text: &str) -> f32 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Rect {
+pub(crate) struct Rect {
     pub x: i32,
     pub y: i32,
     pub width: i32,
@@ -81,7 +81,7 @@ pub(super) struct Rect {
 }
 
 impl Rect {
-    fn contains(self, (x, y): (i32, i32)) -> bool {
+    pub fn contains(self, (x, y): (i32, i32)) -> bool {
         (self.x..self.x + self.width).contains(&x) && (self.y..self.y + self.height).contains(&y)
     }
 

@@ -13,6 +13,12 @@ mod settings;
 mod specs;
 mod terminal;
 
+pub(super) use self::{
+    afar::ON_OFF,
+    afar_more::hotkeys,
+    settings::{choice, row},
+};
+
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::MachineInfo;
 

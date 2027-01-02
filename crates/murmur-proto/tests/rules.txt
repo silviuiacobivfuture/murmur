@@ -90,8 +90,10 @@ local remove_keys: login passes manages
 local repair: login passes manages
 local restart: login passes manages
 local rollback: login passes manages
+local screen: login passes manages
 local terminal: login passes manages
 local test_keys: login passes manages
+local try_screen: login passes manages
 log by_agent: nothing passes
 log not_shown: nothing passes
 log reaches: nothing passes

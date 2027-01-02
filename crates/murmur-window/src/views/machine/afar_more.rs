@@ -18,6 +18,7 @@ use crate::{
     kit::{self, Button, Entry},
     overlays::{afar::What, failure_lines},
     text,
+    views::on_screen::{self, Asked},
 };
 
 /// Whether murmur is there after the machine was off. What does that on a system can be
@@ -42,16 +43,7 @@ fn at_login(ui: &mut Ui, now: &AtLogin) -> Option<Wish> {
 /// What the program there keeps: the keys, the badge and the window for new agents.
 pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
     let mut wish = now.at_login.as_ref().and_then(|now| at_login(ui, now));
-    let local = |ask, done| Some(Wish::Set(Request::Local(ask), done));
-    let shows = ["off", "files", "clips", "all"].map(str::to_owned);
-    let words = ["Off", "Files", "Clips", "All"];
-    let options: Vec<_> = shows.iter().map(String::as_str).zip(words).collect();
-    let name = "Badge beside the pointer";
-    let about = "Shows what you copied on another machine.";
-    if let Some(shows) = choice(ui, name, about, &options, now.cursor.as_str()) {
-        let shows = shows.to_owned();
-        wish = local(LocalAsk::Cursor { shows }, "Badge changed");
-    }
+    let as_wish = |asked: Asked| asked.map(|(request, done)| Wish::Set(request, done));
     let program = now.terminal.as_deref();
     let program = program.map(|name| text::one_line(name, 60));
     let program = program.unwrap_or_else(|| "murmur finds one".into());
@@ -63,6 +55,24 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
     if is_pressed {
         wish = Some(Wish::Edit(What::Terminal));
     }
+    wish = as_wish(hotkeys(ui, now)).or(wish);
+    ui.add_space(8.0);
+    title(ui, "On its screen");
+    let mut set = |asked: Asked| wish = as_wish(asked).or(wish.take());
+    set(on_screen::badge(ui, now));
+    if let Some(screen) = &now.screen {
+        on_screen::problem(ui, screen);
+        set(on_screen::progress(ui, screen));
+        set(on_screen::style(ui, screen));
+        set(on_screen::places(ui, screen));
+    }
+    wish
+}
+
+/// Which keys there are, whether they work, and what can be done about them.
+pub(in crate::views) fn hotkeys(ui: &mut Ui, now: &LocalPlace) -> Asked {
+    let local = |ask, done| Some((Request::Local(ask), done));
+    let mut wish = None;
     let Some(keys) = &now.keys else {
         row(ui, "Hotkeys", "There is no desktop on this machine", |_| {});
         return wish;
@@ -97,6 +107,12 @@ pub(super) fn desktop(ui: &mut Ui, now: &LocalPlace) -> Option<Wish> {
         Some(1) => wish = local(LocalAsk::TestKeys { seconds: 20 }, "Hotkeys tested"),
         Some(_) => wish = local(LocalAsk::RemoveKeys, "Hotkeys removed"),
         None => {}
+    }
+    if keys.second {
+        kit::note(
+            ui,
+            "Both sets of keys work. The second set is for a Moonlight stream.",
+        );
     }
     if let Some(problem) = &keys.problem {
         failure_lines(ui, problem);
@@ -290,6 +306,8 @@ fn words(change: &WaitingChange) -> &'static str {
         Request::SetFastSending { .. } => "Faster sending",
         Request::Updates(_) => "Look for new versions",
         Request::Route(_) => "Messages without an address",
+        Request::Local(LocalAsk::Screen { .. }) => "Boxes and card on its screen",
+        Request::Local(LocalAsk::Terminal { .. }) => "Program for new agents",
         Request::Local(_) => "Badge beside the pointer",
         Request::Arrange(_) => "An agent moves to another room",
         _ => "A change",

@@ -71,6 +71,16 @@ fn monitor(window: &Window, pointer: Option<eframe::egui::Pos2>) -> Option<(Rect
     })
 }
 
+/// The main screen, or the one with the window if the system names none.
+#[cfg(not(target_os = "macos"))]
+fn main_one(window: &Window) -> Option<(Rect, f32)> {
+    let found = window.primary_monitor();
+    let monitor = found.or_else(|| window.current_monitor())?;
+    let (corner, size) = (monitor.position(), monitor.size());
+    let rect = in_pixels((corner.x, corner.y), (size.width, size.height));
+    Some((rect, monitor.scale_factor() as f32))
+}
+
 #[cfg(not(target_os = "macos"))]
 fn put_in_pixels(window: &Window, place: Rect) {
     use winit::dpi::{PhysicalPosition, PhysicalSize};

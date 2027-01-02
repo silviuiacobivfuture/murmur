@@ -6,7 +6,7 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_cli::{CliError, Env, exit};
 use murmur_core::Popups;
 use murmur_desktop::{hotkeys::Hotkeys, notify::CursorMode};
-use murmur_proto::{Failure, LocalAsk, Reply, Request, UpdateAsk};
+use murmur_proto::{Failure, LocalAsk, Reply, Request, ScreenChange, ScreenSettings, UpdateAsk};
 use serde::{Deserialize, Serialize};
 
 use crate::{Outcome, failure};
@@ -21,6 +21,8 @@ pub struct Settings {
     /// The terminal for the windows of new agents. Without one, murmur finds it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub terminal: Option<String>,
+    /// murmur's own boxes and the card with the files: whether, and where.
+    pub screen: ScreenSettings,
 }
 
 pub(crate) fn path() -> PathBuf {
@@ -194,6 +196,14 @@ pub(crate) fn set_cursor(value: &str) -> Result<(), Failure> {
     Ok(())
 }
 
+pub(crate) fn set_screen(change: ScreenChange) -> Result<(), Failure> {
+    let mut settings = Settings::read()?;
+    settings.screen.change(change);
+    settings.save()?;
+    println!("Saved. It applies from the next event on.");
+    Ok(())
+}
+
 pub(crate) fn set_terminal(value: &str) -> Result<(), Failure> {
     let mut settings = Settings::read()?;
     settings.terminal = Some(value.trim())
@@ -277,7 +287,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         let (fast, looks) = (word(fast), word(looks));
         let terminal = settings.terminal.as_deref().unwrap_or("auto");
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\n\nHotkeys: murmur hotkeys"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\nterminal       {terminal}\n\nHotkeys: murmur hotkeys\nBoxes, places and progress of files: murmur notifications"
         );
     }
     Ok(exit::OK)

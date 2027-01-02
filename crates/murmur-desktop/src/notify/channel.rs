@@ -50,6 +50,8 @@ impl FromStr for CursorMode {
 #[serde(rename_all = "snake_case")]
 pub enum Channel {
     CursorBadge,
+    /// murmur's own box, or the card with the files.
+    Card,
     SystemNotification,
     StatusBar,
     NextCommand,
@@ -59,6 +61,7 @@ impl fmt::Display for Channel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::CursorBadge => "cursor badge",
+            Self::Card => "murmur's own box",
             Self::SystemNotification => "system notification",
             Self::StatusBar => "status bar",
             Self::NextCommand => "next command",
@@ -67,7 +70,8 @@ impl fmt::Display for Channel {
 }
 
 /// What the Human is asked to decide about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Subject {
     /// Whether a message may be delivered.
     Message(EntryId),
@@ -120,6 +124,9 @@ pub(super) trait BadgeChannel: Send {
 
 pub(super) trait SystemChannel: Send {
     fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError>;
+    /// Says how far the files are, in one notification that changes. `None` takes it away.
+    /// Only for desktops that have no place for a card.
+    fn progress(&mut self, _words: Option<(&str, &str)>) {}
     /// Withdraws a question, where the platform allows it.
     fn close(&mut self, subject: Subject);
     fn check(&mut self) -> Result<(), DesktopError>;

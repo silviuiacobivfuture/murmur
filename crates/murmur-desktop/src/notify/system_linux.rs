@@ -21,6 +21,8 @@ use crate::DesktopError;
 
 /// How long a question is shown, in milliseconds.
 const QUESTION: i32 = 15_000;
+/// How long progress is shown without news, in milliseconds.
+const PROGRESS: i32 = 10_000;
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const PATIENCE: Duration = Duration::from_secs(2);
@@ -54,6 +56,8 @@ pub(super) struct System {
     open: Open,
     decide: Decide,
     window: Option<OpenWindow>,
+    /// The one that says how far the files are.
+    progress: Option<u32>,
 }
 
 impl System {
@@ -63,6 +67,7 @@ impl System {
             open: Open::default(),
             decide,
             window,
+            progress: None,
         }
     }
 
@@ -162,6 +167,33 @@ impl System {
         );
         Ok(block_on(link.service.call("Notify", &message))?)
     }
+
+    fn say_progress(&mut self, title: &str, detail: &str) -> Result<u32, DesktopError> {
+        let before = self.progress.unwrap_or(0);
+        let link = self.link(true)?;
+        let body = match link.markup {
+            true => escape(detail),
+            false => detail.to_owned(),
+        };
+        let hints = HashMap::from([
+            ("urgency", Variant::from(0u8)),
+            ("desktop-entry", Variant::from("murmur")),
+            // It is worth nothing later, so no list keeps it.
+            ("transient", Variant::from(true)),
+        ]);
+        let none: Vec<&str> = Vec::new();
+        let message = (
+            "murmur",
+            before,
+            "",
+            title,
+            body.as_str(),
+            none,
+            hints,
+            PROGRESS,
+        );
+        Ok(block_on(link.service.call("Notify", &message))?)
+    }
 }
 
 impl SystemChannel for System {
@@ -176,6 +208,20 @@ impl SystemChannel for System {
         };
         lock(&self.open).insert(number, notice.approval);
         Ok(())
+    }
+
+    fn progress(&mut self, words: Option<(&str, &str)>) {
+        self.progress = match words {
+            // Without it, the files still arrive.
+            Some((title, detail)) => self.say_progress(title, detail).ok(),
+            None => {
+                if let (Some(number), Some(link)) = (self.progress, &self.link) {
+                    let _: zbus::Result<()> =
+                        block_on(link.service.call("CloseNotification", &(number,)));
+                }
+                None
+            }
+        };
     }
 
     fn close(&mut self, subject: Subject) {
@@ -203,16 +249,15 @@ impl SystemChannel for System {
         self.link(true).map(|_| ())
     }
 
-    /// Asks dunst, without starting it. Other services have no such question.
+    /// Asks dunst and KDE, without starting them. Others have no such question.
     fn is_paused(&mut self) -> bool {
         let Ok(link) = self.link(false) else {
             return false;
         };
-        let paused = async {
+        let ask = async |what: (&str, &str)| {
             let connection = link.service.connection().clone();
             let properties = "org.freedesktop.DBus.Properties";
             let service = Proxy::new_owned(connection, SERVICE, PATH, properties).await?;
-            let what = ("org.dunstproject.cmd0", "paused");
             service
                 .call_with_flags::<_, _, zbus::OwnedVariant>(
                     "Get",
@@ -221,10 +266,12 @@ impl SystemChannel for System {
                 )
                 .await
         };
-        match block_on(paused) {
+        // KDE keeps quiet by itself, but it cannot do so for cards of murmur.
+        let all = [("org.dunstproject.cmd0", "paused"), (SERVICE, "Inhibited")];
+        all.into_iter().any(|what| match block_on(ask(what)) {
             Ok(Some(value)) => bool::try_from(value).unwrap_or(false),
             _ => false,
-        }
+        })
     }
 }
 

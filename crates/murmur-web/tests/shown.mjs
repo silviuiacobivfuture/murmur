@@ -48,6 +48,14 @@ const items = [{ kind: 'approval', item: message }, { kind: 'change', change }, 
 const answers = {
   status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items, more: false }),
   'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/route': () => ({ reply: 'router', always_ask: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
+  'asks/control': () => ({
+    result: 'settings', control: 'no', starts: 'no', ssh: 'no', popups: 'simple', fast_sending: false, update_check: true, always_ask: false, rooms: [], phones: [], nets: null, page: null,
+    storage: { limits: {}, received: 0, files: { space: 1, automatic: 1 } },
+    local: {
+      cursor: 'files', terminal: null, at_login: null, keys: { desktop: 'i3', installed: true, loaded: true, keys: [], problem: null, second: true },
+      screen: { settings: { style: 'system', progress: true, boxes: { spot: 'top_right', monitor: 'pointer', edge: 24 }, files: { spot: 'bottom_right', monitor: 'pointer', edge: 24 } } },
+    },
+  }),
   'asks/sounds': () => ({
     reply: 'sounds', sounds: 'state', settings: { on: true, chosen: {}, quiet: null, not_in_front: false, paused_until: 0 }, chosen: null, silence: null, plays: { machine: 'desk', why: 'used' },
     machines: [{ name: 'desk', is_this: true, online: true, volume: 60 }, { name: 'laptop', online: true, volume: 60, problem: { message: 'The speakers are muted' } }],
@@ -96,7 +104,7 @@ for (const [screen, open] of Object.entries(SCREENS)) {
 }
 
 // The settings show one tab at a time, so one part of each is opened.
-for (const part of ['guide', 'popups', 'password', 'router', 'plane', 'sending']) {
+for (const part of ['guide', 'popups', 'boxes', 'place', 'progress', 'hotkeys', 'password', 'router', 'plane', 'sending']) {
   run(`openSettings('${part}')`);
   draw();
   await settled();

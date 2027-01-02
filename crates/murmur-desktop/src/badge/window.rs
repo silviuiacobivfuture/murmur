@@ -27,9 +27,9 @@ use crate::{
 const MAX_WINDOWS: usize = 512;
 
 /// A connection to the display, before anything is shown on it.
-pub(super) struct Display {
-    connection: RustConnection,
-    root: Id,
+pub(crate) struct Display {
+    pub connection: RustConnection,
+    pub root: Id,
     screen: usize,
     pub scale: f32,
 }
@@ -109,7 +109,7 @@ impl Display {
     }
 
     /// The ARGB visual, if a compositor will blend windows that use it.
-    fn blended_visual(&self) -> Result<Option<Visualid>, XError> {
+    pub fn blended_visual(&self) -> Result<Option<Visualid>, XError> {
         let name = format!("_NET_WM_CM_S{}", self.screen);
         let manager = x11::atom(&self.connection, &name)?;
         let owner = self.connection.get_selection_owner(manager)?.reply()?;
@@ -125,7 +125,7 @@ impl Display {
             .map(|visual| visual.visual_id))
     }
 
-    fn monitors(&self) -> Result<Vec<Rect>, XError> {
+    pub fn monitors(&self) -> Result<Vec<Rect>, XError> {
         let request = self.connection.randr_get_monitors(self.root, true)?;
         let monitors: Vec<_> = request
             .reply()
@@ -151,15 +151,13 @@ impl Display {
         }])
     }
 
-    /// Shows a drawn badge in a new window beside the pointer.
-    pub fn show(self, picture: &Pixmap) -> Result<Window, XError> {
+    /// The depth of a window that is drawn here, and its visual if it will be blended.
+    pub fn format(&self) -> Result<(u8, Option<Visualid>), XError> {
         let blended = self.blended_visual()?;
-        let screen = self.screen()?;
         let setup = self.connection.setup();
-        let depth = if blended.is_some() {
-            32
-        } else {
-            screen.root_depth
+        let depth = match blended {
+            Some(_) => 32,
+            None => self.screen()?.root_depth,
         };
         let is_32_bit = setup
             .pixmap_formats
@@ -168,7 +166,12 @@ impl Display {
         if !is_32_bit || setup.image_byte_order != ImageOrder::LSB_FIRST {
             return Err(XError(format!("colour depth {depth} is not supported")));
         }
+        Ok((depth, blended))
+    }
 
+    /// Shows a drawn badge in a new window beside the pointer.
+    pub fn show(self, picture: &Pixmap) -> Result<Window, XError> {
+        let (depth, blended) = self.format()?;
         let connection = &self.connection;
         let window = connection.generate_id()?;
         // Being override-redirect keeps the window manager from placing,
@@ -235,7 +238,7 @@ impl Display {
 }
 
 /// Closing the connection when this is dropped removes the window.
-pub(super) struct Window {
+pub(crate) struct Window {
     pub display: Display,
     window: Id,
     gc: Gcontext,
@@ -272,12 +275,7 @@ impl Window {
             // Its new size may not fit where it was.
             self.position = None;
         }
-        // Both sides use premultiplied colours; X wants blue first.
-        let pixels: Vec<u8> = picture
-            .pixels()
-            .iter()
-            .flat_map(|p| [p.blue(), p.green(), p.red(), p.alpha()])
-            .collect();
+        let pixels = pixels(picture);
         let format = ImageFormat::Z_PIXMAP;
         connection.put_image(
             format,
@@ -325,7 +323,14 @@ impl Window {
     }
 }
 
-fn dimensions(picture: &Pixmap) -> (u16, u16) {
+/// Both sides use premultiplied colours; X and Wayland want blue first.
+pub(crate) fn pixels(picture: &Pixmap) -> Vec<u8> {
+    let all = picture.pixels().iter();
+    all.flat_map(|p| [p.blue(), p.green(), p.red(), p.alpha()])
+        .collect()
+}
+
+pub(crate) fn dimensions(picture: &Pixmap) -> (u16, u16) {
     let pixels = |length: u32| u16::try_from(length).unwrap_or(u16::MAX);
     (pixels(picture.width()), pixels(picture.height()))
 }

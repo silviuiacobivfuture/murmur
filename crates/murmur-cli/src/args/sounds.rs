@@ -26,11 +26,19 @@ pub const NOTIFICATIONS: &str = "\
 The switches count on all your machines. A type without a pop-up stays in murmur.
 To turn off all pop-ups of one machine: murmur config set notifications off
 
+The look, the places and the progress card are settings of one machine. Add --on MACHINE
+to change them on another one.
+
 Examples:
   murmur notifications                  See every type, with its pop-up and sound
   murmur notifications too_hot off      No pop-up if a machine is too hot
   murmur notifications machines off     None for this whole group
-  murmur sounds set too_hot off         No sound for it";
+  murmur sounds set too_hot off         No sound for it
+  murmur notifications style murmur     Use murmur's own boxes, not those of the desktop
+  murmur notifications place boxes top  Show them at the top of the screen
+  murmur notifications place progress bottom-left --edge 40
+  murmur notifications progress off     Show no card while files are on their way
+  murmur notifications test             See both places for a few seconds";
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Sounds {

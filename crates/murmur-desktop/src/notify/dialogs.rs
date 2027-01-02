@@ -130,7 +130,7 @@ impl Notifier {
         for (notice, popups) in self.dialogs.take_due(now) {
             self.popups = popups;
             // It falls back by itself; what is left is for `murmur doctor`.
-            if !self.is_hidden(&notice) && !self.pop_up(&notice) {
+            if !self.is_hidden(&notice) && self.pop_up(&notice).is_none() {
                 let _ = self.leave(&notice);
             }
         }

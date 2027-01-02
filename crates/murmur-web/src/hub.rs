@@ -223,6 +223,7 @@ mod tests {
         for done in 0..=100 {
             let transfer = Transfer {
                 picture: None,
+                set: None,
                 cancelled: false,
                 why: None,
                 id: 1,

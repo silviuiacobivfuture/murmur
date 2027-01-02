@@ -1,10 +1,12 @@
 //! Telling the Human what happened, through the best channel that works:
 //! cursor badge, system notification, status bar, then the next CLI command.
 
+mod cards;
 mod channel;
 mod dialogs;
 mod notice;
 mod pending;
+mod report;
 mod roles;
 mod shared;
 #[cfg(target_os = "linux")]
@@ -23,7 +25,8 @@ use std::{
 use murmur_core::Popups;
 use murmur_proto::{Activity, Failure, Item, NewsKind, PasteInfo, Status};
 
-use crate::{DesktopError, text::one_line};
+use crate::{DesktopError, overlay::CardOptions, text::one_line};
+use cards::Cards;
 #[cfg(not(target_os = "linux"))]
 use channel::NoBadge;
 use channel::{BadgeChannel, Decide, Missed, SystemChannel};
@@ -51,12 +54,15 @@ pub struct Options {
     pub folder: PathBuf,
     /// Opens murmur's window, if this desktop can show it.
     pub window: Option<OpenWindow>,
+    /// For murmur's own cards. `None` in a program that ends at once.
+    pub cards: Option<CardOptions>,
 }
 
 /// Sends every event to the best channel. Calls can take a moment.
 pub struct Notifier {
     badge: Box<dyn BadgeChannel>,
     system: Box<dyn SystemChannel>,
+    cards: Cards,
     pending: Pending,
     cursor: CursorMode,
     popups: Popups,
@@ -78,9 +84,12 @@ impl Notifier {
     /// `decide` is called from another thread when the Human answers an approval
     /// request in a system notification.
     pub fn new(options: Options, decide: impl Fn(Decision) + Send + Sync + 'static) -> Self {
+        let decide: Decide = Arc::new(decide);
+        let window = options.window;
         Self::with(
             platform_badge(options.display.as_deref()),
-            Box::new(System::new(Arc::new(decide), options.window)),
+            Box::new(System::new(decide.clone(), window.clone())),
+            Cards::new(options.display, options.cards, decide, window),
             options.cursor,
             &options.folder,
         )
@@ -89,12 +98,14 @@ impl Notifier {
     fn with(
         badge: Box<dyn BadgeChannel>,
         system: Box<dyn SystemChannel>,
+        cards: Cards,
         cursor: CursorMode,
         folder: &Path,
     ) -> Self {
         Self {
             badge,
             system,
+            cards,
             pending: Pending::new(folder),
             cursor,
             popups: Popups::default(),
@@ -124,6 +135,7 @@ impl Notifier {
         self.paused = paused;
         if paused {
             self.badge.hide();
+            self.cards.clear();
         }
     }
 
@@ -144,14 +156,22 @@ impl Notifier {
             | Activity::OpenSsh { .. }
             | Activity::Sound { .. } => Ok(Vec::new()),
             Activity::Moved(transfer) if self.hidden.contains(&notice::of_transfer(transfer)) => {
+                if transfer.failed {
+                    // What is on the card already still has to end.
+                    self.progress(transfer, true);
+                }
                 Ok(Vec::new())
             }
             Activity::Moved(transfer) => {
+                let is_on_card = self.progress(transfer, false);
                 if self.cursor.covers(transfer.what)
                     && !self.is_paused()
                     && self.badge.moved(transfer).is_ok()
                 {
                     return Ok(vec![Channel::CursorBadge]);
+                }
+                if is_on_card {
+                    return Ok(vec![Channel::Card]);
                 }
                 match notice::transfer(transfer) {
                     Some(notice) => Ok(self.fall_back(&notice)?.into_iter().collect()),
@@ -186,8 +206,8 @@ impl Notifier {
                 }
                 // The badge disappears, so it is not enough on its own.
                 used.push(match self.pop_up(&notice) {
-                    true => Channel::SystemNotification,
-                    false => self.leave(&notice)?,
+                    Some(channel) => channel,
+                    None => self.leave(&notice)?,
                 });
                 Ok(used)
             }
@@ -221,6 +241,7 @@ impl Notifier {
     /// Withdraws a question that was answered, here or elsewhere.
     pub fn answered(&mut self, subject: Subject) {
         self.system.close(subject);
+        self.cards.close(subject);
     }
 
     fn is_paused(&mut self) -> bool {
@@ -240,15 +261,21 @@ impl Notifier {
         paused
     }
 
-    fn pop_up(&mut self, notice: &Notice) -> bool {
+    fn pop_up(&mut self, notice: &Notice) -> Option<Channel> {
         if self.popups == Popups::Off {
-            return false;
+            return None;
         }
-        let sent = self.system.send(notice, self.popups);
-        if let Err(error) = &sent {
-            self.missed = Some(Failure::from(error));
+        // While paused, the system applies its own rules, which a box of murmur has not.
+        if !self.is_paused() && self.cards.show(notice, self.popups) {
+            return Some(Channel::Card);
         }
-        sent.is_ok()
+        match self.system.send(notice, self.popups) {
+            Ok(_) => Some(Channel::SystemNotification),
+            Err(error) => {
+                self.missed = Some(Failure::from(&error));
+                None
+            }
+        }
     }
 
     /// For the log of murmur. Takes it.
@@ -265,8 +292,10 @@ impl Notifier {
         if self.is_hidden(notice) {
             return Ok(None);
         }
-        if !self.is_paused() && self.pop_up(notice) {
-            return Ok(Some(Channel::SystemNotification));
+        if !self.is_paused()
+            && let Some(channel) = self.pop_up(notice)
+        {
+            return Ok(Some(channel));
         }
         self.leave(notice).map(Some)
     }
@@ -280,64 +309,12 @@ impl Notifier {
         self.pending.add(&line)?;
         Ok(Channel::NextCommand)
     }
+}
 
-    /// Checks every channel, for `murmur doctor`. Shows nothing.
-    pub fn report(&mut self) -> Vec<ChannelReport> {
-        self.pause_checked = None;
-        let paused = self.is_paused().then(|| {
-            Missed::new(
-                "notifications are paused",
-                "resume them, for example with `dunstctl set-paused false`",
-            )
-        });
-        let badge = if self.cursor == CursorMode::Off {
-            Err(Missed::new(
-                "it is turned off",
-                "run `murmur config set cursor all`",
-            ))
-        } else {
-            paused.clone().map_or_else(|| self.badge.check(), Err)
-        };
-        let system = match self.popups {
-            Popups::Off => Err(Missed::new(
-                "you turned notifications off",
-                "run `murmur config set notifications simple`",
-            )),
-            _ => self.system.check().map_err(|error| Missed::from(&error)),
-        };
-        let bar = if self.pending.has_bar() {
-            Ok(())
-        } else {
-            Err(Missed::new(
-                "no status bar has asked murmur for its line",
-                "add `murmur bar` to i3blocks or py3status; this is optional",
-            ))
-        };
-        let results = [
-            (Channel::CursorBadge, badge),
-            (Channel::SystemNotification, paused.map_or(system, Err)),
-            (Channel::StatusBar, bar),
-            (Channel::NextCommand, Ok(())),
-        ];
-        let active = results
-            .iter()
-            .find(|(_, result)| result.is_ok())
-            .map(|(channel, _)| *channel);
-        results
-            .into_iter()
-            .map(|(channel, result)| {
-                let works = result.is_ok();
-                let missed = result.err().unwrap_or_else(|| Missed::new("", ""));
-                ChannelReport {
-                    channel,
-                    works,
-                    active: active == Some(channel),
-                    why: missed.why,
-                    fix: missed.fix,
-                }
-            })
-            .collect()
-    }
+/// Title and text about a problem, as a notification has them.
+pub fn words(failure: &Failure) -> (String, String) {
+    let notice = notice::problem(failure);
+    (notice.title, notice.body)
 }
 
 /// Takes the notices that no other channel could show. Every CLI command should

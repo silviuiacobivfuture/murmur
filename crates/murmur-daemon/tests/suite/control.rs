@@ -105,6 +105,7 @@ pub fn program() -> (murmur_daemon::Program, Arc<Mutex<Vec<LocalAsk>>>) {
                     terminal: None,
                     keys: None,
                     at_login: None,
+                    screen: None,
                 });
             }
             LocalAsk::TestKeys { seconds } => reply.text = format!("{seconds} seconds"),

@@ -6,6 +6,7 @@ mod action;
 mod actions;
 mod app;
 mod board;
+pub mod cards;
 mod chrome;
 mod control;
 mod drafts;
@@ -76,6 +77,7 @@ mod work_link;
 use std::path::PathBuf;
 
 pub use app::App;
+pub use eframe::egui;
 pub use error::WindowError;
 #[doc(hidden)]
 pub use herdr::use_own_fonts_only;

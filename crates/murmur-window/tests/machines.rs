@@ -230,7 +230,7 @@ fn what_ends_something_is_asked_twice() {
 #[test]
 fn murmur_starts_at_login_or_not() {
     let mut stage = Stage::new(Some(state()), TALL);
-    stage.view("Settings");
+    stage.setting("This machine");
     stage.reach("Open: Start murmur at login");
     stage.wait_for("If this is off, the machine is away after a restart");
     let row = stage.window.get_by_label("Start murmur at login").rect();

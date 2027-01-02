@@ -343,6 +343,7 @@ pub fn preview(hash: &[u8; 32]) -> Reply {
 pub fn transfer(done: u64) -> Transfer {
     Transfer {
         picture: None,
+        set: None,
         cancelled: false,
         why: None,
         id: 71,

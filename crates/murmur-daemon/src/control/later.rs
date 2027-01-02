@@ -19,8 +19,8 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_proto::{
-    ArrangeAsk, ControlReply, Errand, Failure, Knows, MAX_WAITING, PeerControl, Request, Secret,
-    WAITS_MILLIS, WaitingChange,
+    ArrangeAsk, ControlReply, Errand, Failure, Knows, LocalAsk, MAX_WAITING, PeerControl, Request,
+    ScreenChange, Secret, WAITS_MILLIS, WaitingChange,
 };
 use serde::{Deserialize, Serialize};
 use tokio::{
@@ -131,8 +131,27 @@ impl Waits {
                 ) => {
                     matches!(other, ArrangeAsk::MoveAgent { agent: one, .. } if one == agent)
                 }
+                (Request::Local(one), Request::Local(other)) => is_same_local(one, other),
                 (one, other) => discriminant(one) == discriminant(other),
             }
+    }
+}
+
+/// The settings of the program are several in one request.
+fn is_same_local(one: &LocalAsk, other: &LocalAsk) -> bool {
+    match (one, other) {
+        (LocalAsk::Screen { change: one }, LocalAsk::Screen { change: other }) => {
+            match (one, other) {
+                (
+                    ScreenChange::Place { part, .. },
+                    ScreenChange::Place {
+                        part: other_part, ..
+                    },
+                ) => part == other_part,
+                (one, other) => discriminant(one) == discriminant(other),
+            }
+        }
+        (one, other) => discriminant(one) == discriminant(other),
     }
 }
 

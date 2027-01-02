@@ -6,9 +6,9 @@
 
 mod draw;
 mod glyphs;
-mod layout;
+pub(crate) mod layout;
 mod state;
-mod window;
+pub(crate) mod window;
 
 use std::{
     sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel},

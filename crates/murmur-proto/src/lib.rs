@@ -33,6 +33,7 @@ mod messages;
 mod net;
 mod no_answer;
 mod old;
+mod on_screen;
 mod own;
 mod packed;
 mod paste;
@@ -144,6 +145,10 @@ pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use no_answer::{Cause, NoAnswer, Words, YOU};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
+pub use on_screen::{
+    BoxStyle, LocalScreen, MAX_EDGE, OnMonitor, ScreenChange, ScreenPart, ScreenPlace,
+    ScreenSettings, Spot,
+};
 pub use own::{
     FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, Guessed, LoginAsk, LoginInfo,
     LoginReply, MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
@@ -225,7 +230,7 @@ pub use terminal::{
     TerminalReply, TerminalSaid,
 };
 pub use title::TitleAsk;
-pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, TransferSet, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use typed::{MAX_OPEN_TYPED, MAX_TYPED_AN_HOUR, TYPED_MILLIS};

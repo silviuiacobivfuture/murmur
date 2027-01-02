@@ -10,7 +10,7 @@ const TABS: [&str; 6] = [
     "Access",
     "Agents",
     "Tasks",
-    "Advanced",
+    "This machine",
 ];
 
 pub fn all(shots: &Shots) {

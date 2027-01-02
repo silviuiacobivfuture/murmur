@@ -109,10 +109,18 @@ settings | Can play
 settings | Find a setting
 settings | General
 settings | Access
-settings | Advanced
+settings | This machine
+settings | Look of the boxes
+settings | Who shows the boxes
+settings | Place on the screen
+settings | See it on the screen
+settings | Progress of files
+settings | Card with the progress
+settings | Badge beside the pointer
+settings | Hotkeys
 settings | Pop-ups
 settings | What murmur tells you
-settings | On all your machines. What you turn off here stays in murmur.
+settings | Counts on all your machines. What you turn off here stays in murmur.
 settings | A machine is too hot
 settings | A machine has little memory left
 settings | An agent needs you

@@ -3123,8 +3123,11 @@ dependencies = [
  "png",
  "serde",
  "serde_json",
+ "skrifa 0.50.0",
  "tempfile",
  "tiny-skia",
+ "wayland-client",
+ "wayland-protocols-wlr",
  "winit",
  "winsafe",
  "wl-clipboard-rs",
@@ -3323,6 +3326,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "winit",
+ "winsafe",
  "x11rb 0.14.0",
 ]
 

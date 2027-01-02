@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 mod requests;
+mod screen;
 mod setup;
 
 use std::{

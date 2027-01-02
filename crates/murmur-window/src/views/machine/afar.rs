@@ -198,7 +198,7 @@ pub(super) fn forbid(machine: &MachineInfo, part: Area, name: &str) -> Overlay {
     }))
 }
 
-pub(super) const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
+pub(in crate::views) const ON_OFF: [(bool, &str); 2] = [(true, "On"), (false, "Off")];
 
 /// Settings with few choices.
 fn usual(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {
