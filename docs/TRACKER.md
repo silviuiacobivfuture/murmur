@@ -306,6 +306,7 @@ Asked on 2026-12-26.
 | 270 | Start a new agent from every place that has none, in a window or in the background. Typing `/murmur` is only for a Claude that is open | Agreed | Asked for on 2027-01-02. "New agent" has it since 0.7.0, but the Inbox, the empty lists and the map did not offer it. For 0.9 |
 | 271 | A canvas to build with: rooms, machines, agents, projects and entries of Plane, and the lines between them. By drag and drop, live, with the state of each | Agreed | Asked for on 2027-01-02. It takes the place of the map in Rooms. Positions are the same on all machines of the Human. Budget: 16 ms for a frame with 100 agents and 1,000 entries |
 | 272 | A lead that the Human removed is not "away": the Inbox says that the room has no lead, and one button starts a new one. The dialog that removes a lead asks who leads next | Agreed | Reported on 2027-01-02. For 0.9 |
+| 273 | A pasted file arrives as a file, also where a program takes only text: `murmur paste --here` puts it in the folder of the terminal, and the notice about a paste can save it | Agreed | Reported on 2027-01-02: a program pasted the name of the file as text. The cause is not known yet. For 0.9 |
 
 ## Waiting for a look on real machines
 
