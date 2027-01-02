@@ -276,6 +276,13 @@ pub async fn choose_machine(
         return Ok(check_name(Named::Machine, name)?);
     }
     let suggested = suggestion(env, taken).await;
+    // Setup does not ask for what it can find out.
+    if let (true, Some((name, source))) = (env.has_plan(), &suggested) {
+        env.note(&format!(
+            "This machine gets the name {name}, {source}. `murmur machines rename` changes it."
+        ));
+        return Ok(name.clone());
+    }
     if env.can_ask() {
         let example = suggested
             .as_ref()

@@ -1,10 +1,8 @@
-//! A made-up Tailscale client that can be logged in to networks, and `sudo`.
+//! A made-up Tailscale client. What a person does to it happens while murmur waits.
 
-use std::{fs, io, path::Path};
+use std::{fs, path::PathBuf, time::Duration};
 
-use murmur_cli::Ran;
-
-use super::{CONNECTED, World, healthy, ran, script};
+use super::{CONNECTED, World, script};
 
 /// How the client begins.
 pub enum Start {
@@ -13,6 +11,7 @@ pub enum Start {
     State(&'static str),
 }
 
+/// It writes down what it was asked, and does nothing else.
 const CLIENT: &str = r#"
 echo "$*" >> calls
 state=$(cat state)
@@ -24,64 +23,44 @@ case "$*" in
       *) echo "{\"BackendState\":\"$state\"}" ;;
     esac ;;
   "debug prefs") echo "{\"ControlURL\":\"$(cat server)\"}" ;;
-  "switch --list --json") echo '[{"id":"0ld1","selected":true},{"id":"c3d4"}]' ;;
-  "switch "*) echo Running > state; echo Success. ;;
-  up) echo Running > state ;;
-  login*) echo empty > state; . ./login ;;
 esac"#;
 
-/// Prints an address, and is let in.
-pub const ACCEPTED: &str = r#"
-printf '\nTo authenticate, visit:\n\n\thttps://sign.example/a/123\n\n' >&2
-echo Running > state"#;
-
 impl World {
-    /// `login` is what `tailscale login` does.
-    pub fn network(&mut self, start: Start, login: &str) {
+    pub fn network(&mut self, start: Start) {
         let folder = self.folder.path();
         let put = |name: &str, text: &str| fs::write(folder.join(name), text).unwrap();
         put("connected", CONNECTED);
         put("server", "https://controlplane.tailscale.com");
-        put("login", login);
         put("calls", "");
         let home = format!("cd '{}'", folder.display());
         script(&folder.join("prepared"), &format!("{home}{CLIENT}"));
-        let sudo = format!(
-            "(cd '{}'; echo \"sudo $*\" >> calls)\nexec \"$@\"",
-            folder.display()
-        );
-        script(&folder.join("sudo"), &sudo);
         put(
             "state",
-            if let Start::State(state) = start {
-                state
-            } else {
-                "down"
+            match start {
+                Start::State(state) => state,
+                Start::Missing => "Running",
             },
         );
         if matches!(start, Start::State(_)) {
             fs::rename(folder.join("prepared"), folder.join("client")).unwrap();
         }
         self.env.tailnet = murmur_tailnet::Client::with_program(folder.join("client"));
-        self.env.sudo = folder.join("sudo");
     }
 
-    /// Answers system commands: the server at `good` exists, and `installer`
-    /// puts the client in place.
-    pub fn internet(&mut self, good: &'static str, installer: &'static str) {
+    /// What a person does a moment later, in another window.
+    pub fn meanwhile(&self, act: impl FnOnce(PathBuf) + Send + 'static) {
         let folder = self.folder.path().to_owned();
-        self.system(move |line| answer(&folder, good, installer, line));
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            act(folder);
+        });
     }
 
-    /// What the client was asked to change.
+    /// What the client was asked to change, which murmur never does.
     pub fn calls(&self) -> Vec<String> {
         let calls = fs::read_to_string(self.folder.path().join("calls")).unwrap();
-        let reads = |line: &&str| {
-            line.contains("status") || line.contains("prefs") || line.contains("--list")
-        };
-        let calls = calls
-            .lines()
-            .filter(|line| !reads(line) && !line.starts_with("sudo "));
+        let reads = |line: &&str| ["status --json", "debug prefs"].contains(line);
+        let calls = calls.lines().filter(|line| !reads(line));
         calls.map(str::to_owned).collect()
     }
 
@@ -92,37 +71,11 @@ impl World {
     pub fn shown(&self) -> String {
         self.out.text() + &self.err.text()
     }
-}
 
-fn answer(folder: &Path, good: &str, installer: &str, line: &str) -> io::Result<Ran> {
-    if line == "id -u" {
-        return ran(true, "1000\n");
+    /// The states that setup left for the log.
+    pub fn met(&self) -> Vec<String> {
+        let text = fs::read_to_string(self.env.data.join(murmur_proto::SETUP_LOG));
+        let text = text.unwrap_or_default();
+        text.lines().map(str::to_owned).collect()
     }
-    if line == "id -un" {
-        return ran(true, "ana\n");
-    }
-    if line.contains("/key?v=") {
-        return if line.contains(&format!("{good}/key?v=")) {
-            ran(true, r#"{"legacyPublicKey":"","publicKey":"mkey:00"}"#)
-        } else if line.contains("other.example") {
-            ran(true, "<html>welcome</html>")
-        } else {
-            let mut failed = ran(false, "")?;
-            failed.stderr = "curl: (6) Could not resolve host: nowhere.example\n".into();
-            Ok(failed)
-        };
-    }
-    if !installer.is_empty() && line.starts_with(installer) {
-        fs::rename(folder.join("prepared"), folder.join("client"))?;
-    }
-    if line.contains("enable --now tailscaled") || line == "open -a Tailscale" {
-        fs::write(folder.join("state"), "NeedsLogin")?;
-    }
-    if line.starts_with("pkgutil") {
-        return ran(
-            true,
-            "1. Developer ID Installer: Tailscale Inc. (W5364U7YZB)\n",
-        );
-    }
-    healthy(line)
 }

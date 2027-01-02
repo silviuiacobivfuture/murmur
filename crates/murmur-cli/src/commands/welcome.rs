@@ -21,7 +21,7 @@ pub struct Extras {
     pub hotkey: Option<String>,
 }
 
-const MORE: &str = "`murmur setup` shows this list again. `murmur ui` opens the window. `murmur --help` \
+const MORE: &str = "`murmur setup` goes on with this list. `murmur ui` opens the window. `murmur --help` \
                     lists all commands. If something does not work, run `murmur fix`.";
 
 /// Says what was achieved and what to do next.
@@ -36,7 +36,7 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
     let machine = this_machine(&status).map_or("unnamed", Label::as_str);
     let done = format!("This machine is {machine} in room {room}.");
     if env.more_follows && env.has_plan() {
-        // Said already, and again on the last page.
+        // Said already.
         env.entered = Some(status);
         return Ok(exit::OK);
     }

@@ -3,7 +3,6 @@
 
 mod client;
 mod error;
-mod login;
 mod profiles;
 #[cfg(unix)]
 #[cfg(test)]
@@ -13,6 +12,5 @@ mod when;
 
 pub use client::Client;
 pub use error::TailnetError;
-pub use login::{Login, Progress};
 pub use profiles::{Profile, TAILSCALE_SERVER, server_address};
 pub use status::{Node, Status};

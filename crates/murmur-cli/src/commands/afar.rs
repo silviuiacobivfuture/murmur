@@ -25,7 +25,7 @@ fn is_quiet(repair: Repair) -> bool {
         | Repair::Plugin
         | Repair::Hotkeys
         | Repair::ReloadI3 => true,
-        Repair::AllowIncoming | Repair::Firewall | Repair::Tailscale => false,
+        Repair::AllowIncoming | Repair::Firewall => false,
     }
 }
 

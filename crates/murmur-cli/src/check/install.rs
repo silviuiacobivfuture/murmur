@@ -129,9 +129,14 @@ impl Host {
         }
     }
 
-    /// Whether murmur has a `Plan` for this system.
-    pub fn can_install_tailscale(&self) -> bool {
-        !matches!(self.os, Os::Linux(Packages::Nix) | Os::Other)
+    /// For one server, or for that of Tailscale itself.
+    pub fn sign_in(&self, server: Option<&str>) -> String {
+        let sudo = match self.os {
+            Os::Linux(_) => "sudo ",
+            _ => "",
+        };
+        let server = server.map(|url| format!(" --login-server={url}"));
+        format!("{sudo}tailscale login{}", server.unwrap_or_default())
     }
 
     pub fn allow_incoming(&self) -> &'static str {

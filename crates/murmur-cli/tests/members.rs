@@ -145,10 +145,8 @@ async fn a_script_is_not_asked() {
 async fn a_new_room_asks_for_its_agents() {
     let mut world = World::new();
     world.person(&[
-        "",
         "3",
         "",
-        "tower",
         "correct horse",
         "correct horse",
         "n",

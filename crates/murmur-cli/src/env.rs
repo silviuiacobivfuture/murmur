@@ -16,6 +16,7 @@ use crate::{
     CliError,
     ask::{Ask, ControllingTerminal, Terminal},
     check::{Host, Hotkeys},
+    commands::Extras,
     json,
     look::{Look, Tone},
     service::{Service, System, Tools},
@@ -29,6 +30,14 @@ pub(crate) const PASSWORD_STDIN: &str = "--password-stdin";
 /// The session of the Claude where a command was typed, from the program that runs it there.
 /// An agent can set it too, so it only leads to a question.
 pub const TYPED_IN: &str = "MURMUR_TYPED_IN";
+
+/// See `Env::program`.
+#[derive(Clone, Copy)]
+pub struct Program {
+    pub extras: fn() -> Extras,
+    /// Shows the hotkeys, and asks before it sets them up.
+    pub hotkeys: fn(&mut Env) -> Result<(), CliError>,
+}
 
 pub struct Env {
     /// The daemon's socket.
@@ -83,8 +92,6 @@ pub struct Env {
     /// Looks at the hotkeys of this machine, which only the program knows. It is
     /// told whether the daemon runs. `None` where there can be none.
     pub hotkeys: fn(bool) -> Option<Hotkeys>,
-    /// Starts the client with the rights to change networks, on Linux.
-    pub sudo: PathBuf,
     /// The daemon's UDP port and folder.
     pub port: u16,
     pub data: PathBuf,
@@ -92,12 +99,16 @@ pub struct Env {
     /// Whether this is a graphical session of that kind.
     pub x11: bool,
     pub wayland: bool,
+    /// What only the program itself can do at the end of setup.
+    pub program: Option<Program>,
     /// Setup goes on after this command, which then says what to do next.
     pub more_follows: bool,
     /// The room that this command led to, for what follows.
     pub entered: Option<murmur_proto::Status>,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
+    /// How long setup waits until a person has brought this machine on its net.
+    pub net_patience: Duration,
     /// Where a longer conversation is, such as setup.
     pub talk: Talk,
 }
@@ -149,15 +160,17 @@ impl Env {
             editor: crate::editor::program(),
             has_plugin: true,
             hotkeys: |_| None,
-            sudo: "sudo".into(),
             port: PORT,
             data: data_folder(),
             host: host(),
             x11: set("DISPLAY") && !set("WAYLAND_DISPLAY"),
             wayland: set("WAYLAND_DISPLAY"),
+            program: None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(10),
+            // Somebody may have to ask an administrator meanwhile.
+            net_patience: Duration::from_secs(10 * 60),
             talk: Talk::default(),
         }
     }
@@ -362,8 +375,7 @@ fn many_colours() -> bool {
         || var("TERM_PROGRAM") == "Apple_Terminal"
 }
 
-/// Where the client is now, which changes when setup installs it.
-pub fn tailscale_program() -> String {
+fn tailscale_program() -> String {
     let program = murmur_tailnet::Client::default().program();
     program.to_string_lossy().into_owned()
 }

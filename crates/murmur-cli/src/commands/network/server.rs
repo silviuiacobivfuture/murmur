@@ -1,19 +1,9 @@
-//! The address of a private network's server, such as Headscale.
+//! The address of a private network's server, such as Headscale. It becomes a part of a
+//! command that a person copies, so nothing but an address gets through.
 
 use std::net::Ipv6Addr;
 
-use super::install::fetcher;
-use crate::{
-    CliError, Env,
-    check::Fetcher,
-    text::{clean, fit},
-};
-
-/// Seconds. The server only has to send a short public key.
-const LIMIT: &str = "8";
-/// Every server for the Tailscale client answers this, and refuses clients
-/// that are too old. The number is higher than any version so far.
-const KEY: &str = "/key?v=9999";
+use crate::CliError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Server {
@@ -82,56 +72,6 @@ pub fn parse(typed: &str) -> Result<Server, CliError> {
         url: murmur_tailnet::server_address(&url),
         encrypted,
     })
-}
-
-/// Asks the server for its public key, so that a wrong address is noticed
-/// before the client leaves its current network.
-pub fn reach(env: &mut Env, server: &Server) -> Result<(), CliError> {
-    let Some(fetcher) = fetcher(env) else {
-        env.note("The address was not tried first, because curl and wget are both missing.");
-        return Ok(());
-    };
-    env.note(&format!("Trying {} ...", server.url));
-    let url = format!("{}{KEY}", server.url);
-    let ran = match fetcher {
-        Fetcher::Curl => {
-            // Square brackets are part of an address, not a pattern.
-            let mut args = vec!["-sS", "--globoff", "--max-time", LIMIT];
-            args.extend(["--max-filesize", "65536", "--proto"]);
-            args.push(if server.encrypted { "=https" } else { "=http" });
-            args.push(&url);
-            env.system.run("curl", &args)
-        }
-        Fetcher::Wget => {
-            let limit = format!("--timeout={LIMIT}");
-            let args = [
-                "-nv",
-                "--tries=1",
-                "--max-redirect=0",
-                &limit,
-                "-O",
-                "-",
-                &url,
-            ];
-            env.system.run("wget", &args)
-        }
-    };
-    let failed = |detail: String| CliError::ServerUnreachable {
-        server: server.url.clone(),
-        detail,
-    };
-    let ran = ran.map_err(|error| failed(error.to_string()))?;
-    let answer: Option<serde_json::Value> = serde_json::from_str(&ran.stdout).ok();
-    if answer.is_some_and(|answer| answer["publicKey"].is_string()) {
-        return Ok(());
-    }
-    // The rest explains how to use curl.
-    let said = ran.stderr.trim().lines().next().unwrap_or_default();
-    Err(failed(if ran.success || said.is_empty() {
-        "something answers there, but it is not such a server".into()
-    } else {
-        fit(&clean(said), 200)
-    }))
 }
 
 #[cfg(test)]

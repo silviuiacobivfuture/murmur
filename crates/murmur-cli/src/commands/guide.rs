@@ -1,16 +1,18 @@
-//! The list of what a room still needs, at the end of setup: `murmur_proto::Guide`, which
-//! the window and the page show with the same words. At a terminal it leads from step to
-//! step, and each step is one that another command does as well.
+//! The last step of setup, and the list of what can be added after it:
+//! `murmur_proto::Guide`, which the window and the page show with the same words. At a
+//! terminal it leads from step to step, and another command does each of them as well.
+
+mod first;
 
 use std::time::Duration;
 
-use murmur_core::{Address, Recipient};
+use murmur_core::Address;
 use murmur_proto::{
-    ArrangeAsk, GUIDE, Guide, GuideMark, GuideStep, Request, Sender, Status, Step, WorkRole,
+    ArrangeAsk, GUIDE, Guide, GuideMark, GuideStep, Request, START, Status, Step, WorkRole,
 };
 use tokio::time::sleep;
 
-use super::{Outcome, members, pin, policy, rooms, send};
+use super::{Outcome, members, pin, policy, rooms, welcome};
 use crate::{
     CliError, Env,
     args::{self, Asker, RoleWord, Target, Writer},
@@ -24,7 +26,6 @@ use crate::{
 
 const FLAG: &str = "a terminal";
 const PAUSE: Duration = Duration::from_secs(1);
-const FIRST_WORDS: &str = "Say in one sentence what is in your folder.";
 
 /// The whole list. The step that is next also says how to do it.
 pub fn view(look: &Look, guide: &Guide) -> String {
@@ -40,7 +41,9 @@ pub fn view(look: &Look, guide: &Guide) -> String {
             _ => String::new(),
         };
     }
-    text += &format!("\n{}", look.heading("If you want"));
+    if guide.steps.iter().any(|step| step.is_extra) {
+        text += &format!("\n{}", look.heading("If you want"));
+    }
     for step in guide.steps.iter().filter(|step| step.is_extra) {
         text += &heading(look, step, "-");
         if step.mark == GuideMark::Optional {
@@ -53,6 +56,7 @@ pub fn view(look: &Look, guide: &Guide) -> String {
 
 /// For the overview: what is next, as long as the room does not work.
 pub fn next(status: &Status) -> Option<&'static str> {
+    status.room.as_ref()?;
     let guide = Guide::of(status).filter(Guide::is_on_home)?;
     guide.now().map(|step| step.title)
 }
@@ -102,9 +106,11 @@ fn how(look: &Look, step: &GuideStep) -> String {
 #[derive(Clone, Copy)]
 enum Choice {
     Do,
-    Auto,
+    /// The second button of the window and the page.
+    Other,
     Look,
     Skip,
+    Back,
     Stop,
     Hide,
 }
@@ -125,57 +131,131 @@ pub async fn lead(env: &mut Env) -> Outcome {
 
 async fn walk(env: &mut Env) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
-    let mut is_first = true;
+    // Setup counted the steps already, so the whole list would only repeat them.
+    let mut is_first = !env.has_plan();
     loop {
         let status = daemon.status().await?;
         let Some(guide) = Guide::of(&status) else {
             return Ok(exit::OK);
         };
-        let now = guide.now().cloned();
+        let Some(step) = guide.now().cloned() else {
+            return rest(env, &mut daemon).await;
+        };
         let look = env.err_look();
-        match &now {
-            Some(step) if !is_first => {
-                let progress = look.paint(Tone::Quiet, &guide.progress());
-                env.note(&format!(
-                    "\n{progress}\n{}{}",
-                    heading(&look, step, "→"),
-                    how(&look, step)
-                ));
-            }
-            _ => env.note(&format!("\n{}", view(&look, &guide))),
+        if is_first {
+            env.note(&format!("\n{}", view(&look, &guide)));
+        } else {
+            env.note(&format!("\n{}", how(&look, &step)));
         }
         is_first = false;
-        let Some(step) = now else {
-            env.note("Your room works. `murmur` shows what is there and what waits for you.");
-            return Ok(exit::OK);
-        };
         if !env.can_ask() {
             return Ok(exit::OK);
         }
-        let (offers, choices) = offers(&step);
+        let (offers, choices) = offers(&step, false);
         let choice = choices[env.choose("What do you want to do?", &offers, FLAG)?];
-        let result = match choice {
+        match choice {
             Choice::Stop => return Err(CliError::Declined),
             Choice::Hide => {
                 set(env, &mut daemon, &status, true, None).await?;
                 env.note("The list is hidden. `murmur setup` shows it again.");
                 return Ok(exit::OK);
             }
-            Choice::Skip => set(env, &mut daemon, &status, guide.hidden, Some(step.step)).await,
-            Choice::Look => Ok(()),
-            Choice::Auto => auto(env, &status).await,
-            Choice::Do => act(env, &mut daemon, &status, &step).await,
-        };
-        match result {
-            Ok(()) => {}
-            Err(error @ (CliError::Interrupted | CliError::Declined)) => return Err(error),
-            // The step is still there, and can be tried again.
-            Err(error) => env.warn(&error.failure()),
+            choice => {
+                let result = chosen(env, &mut daemon, (&status, &step), choice).await;
+                told(env, result)?;
+            }
         }
     }
 }
 
-fn offers(step: &GuideStep) -> (Vec<Offer>, Vec<Choice>) {
+/// What can be added to a room that works, in one list. Nobody has to.
+async fn rest(env: &mut Env, daemon: &mut Daemon) -> Outcome {
+    let status = daemon.status().await?;
+    if let Some(program) = env.program {
+        let extras = (program.extras)();
+        let page = welcome::last_page(&env.err_look(), &status, &extras);
+        env.note(&format!("\n{page}"));
+    }
+    env.note("\nYour room works. `murmur` shows what is there and what waits for you.");
+    loop {
+        let status = daemon.status().await?;
+        let Some(guide) = Guide::of(&status) else {
+            return Ok(exit::OK);
+        };
+        let open = |step: &GuideStep| step.is_extra && step.mark != GuideMark::Done;
+        let steps: Vec<_> = guide.steps.into_iter().filter(open).collect();
+        if steps.is_empty() || !env.can_ask() {
+            return Ok(exit::OK);
+        }
+        let mut offers = vec![Offer::new(
+            "Nothing now",
+            "`murmur setup` shows this list again.",
+        )];
+        offers.extend(steps.iter().map(|step| Offer::new(step.title, step.why)));
+        let place = env.choose("Do you want to add something?", &offers, FLAG)?;
+        let Some(step) = place.checked_sub(1).and_then(|place| steps.get(place)) else {
+            return Ok(exit::OK);
+        };
+        let result = add(env, daemon, &status, step).await;
+        told(env, result)?;
+    }
+}
+
+/// The step is still there after an error, and can be tried again.
+fn told(env: &mut Env, result: Result<(), CliError>) -> Result<(), CliError> {
+    match result {
+        Err(error @ (CliError::Interrupted | CliError::Declined)) => Err(error),
+        Err(error) => {
+            env.warn(&error.failure());
+            Ok(())
+        }
+        Ok(()) => Ok(()),
+    }
+}
+
+async fn add(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    status: &Status,
+    step: &GuideStep,
+) -> Result<(), CliError> {
+    let look = env.err_look();
+    match (step.step, env.program) {
+        (Step::Pin, _) => return pin::run(env, args::Pin::Set).await.map(|_| ()),
+        (Step::Keys, Some(program)) => return (program.hotkeys)(env),
+        (Step::Machines | Step::Agents | Step::Roles | Step::Passing, _) => {}
+        _ => {
+            let command = format!("Run `{}`. It leads you.", command(step.step));
+            env.note(&format!("\n{}{command}", how(&look, step)));
+            return Ok(());
+        }
+    }
+    env.note(&format!("\n{}", how(&look, step)));
+    let (offers, choices) = offers(step, true);
+    let choice = choices[env.choose("What do you want to do?", &offers, FLAG)?];
+    chosen(env, daemon, (status, step), choice).await
+}
+
+async fn chosen(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    (status, step): (&Status, &GuideStep),
+    choice: Choice,
+) -> Result<(), CliError> {
+    match choice {
+        Choice::Do => act(env, daemon, status, step).await,
+        Choice::Other if step.step == Step::Passing => auto(env, status).await,
+        Choice::Other => members::add_now(env, daemon).await,
+        Choice::Skip => {
+            let hidden = status.guide.as_ref().is_some_and(|facts| facts.hidden);
+            set(env, daemon, status, hidden, Some(step.step)).await
+        }
+        Choice::Look | Choice::Back | Choice::Stop | Choice::Hide => Ok(()),
+    }
+}
+
+/// `is_rest`: the room works already, so there is a list to go back to.
+fn offers(step: &GuideStep, is_rest: bool) -> (Vec<Offer>, Vec<Choice>) {
     let mut all = Vec::new();
     match step.step {
         Step::Machines => all.push((
@@ -190,30 +270,46 @@ fn offers(step: &GuideStep) -> (Vec<Offer>, Vec<Choice>) {
                 "You read each message first. The work waits until you answer.",
             ));
             all.push((
-                Choice::Auto,
+                Choice::Other,
                 "Use Auto",
                 "Messages arrive immediately, and the work goes on. Auto needs a PIN.",
             ));
         }
+        Step::Talk => {
+            let about = match step.action {
+                Some(START) => "You choose its folder. murmur opens it in a window.",
+                _ => "The answer shows that all works.",
+            };
+            all.extend(step.action.map(|action| (Choice::Do, action, about)));
+            let about = "A Claude session that runs on this machine now.";
+            all.extend(step.other.map(|other| (Choice::Other, other, about)));
+        }
         _ => all.extend(step.action.map(|action| (Choice::Do, action, ""))),
     }
-    if matches!(step.step, Step::Agents | Step::Roles | Step::Talk) {
+    if matches!(
+        step.step,
+        Step::Net | Step::Agents | Step::Roles | Step::Talk
+    ) {
         let about = "After you did it on another machine or in another window.";
         all.push((Choice::Look, "Look again", about));
     }
     if step.can_skip {
         all.push((Choice::Skip, "Skip", "You can do it later."));
     }
-    all.push((
-        Choice::Stop,
-        "Stop here",
-        "`murmur setup` goes on from here.",
-    ));
-    all.push((
-        Choice::Hide,
-        "Stop, and hide the list",
-        "`murmur status` then does not name the next step.",
-    ));
+    if is_rest {
+        all.push((Choice::Back, "Back", "To the list of what you can add."));
+    } else {
+        all.push((
+            Choice::Stop,
+            "Stop here",
+            "`murmur setup` goes on from here.",
+        ));
+        all.push((
+            Choice::Hide,
+            "Stop, and hide the list",
+            "`murmur status` then does not name the next step.",
+        ));
+    }
     let choices = all.iter().map(|(choice, ..)| *choice).collect();
     let offers = all.iter().map(|(_, name, about)| Offer::new(*name, *about));
     (offers.collect(), choices)
@@ -267,7 +363,8 @@ async fn act(
         }
         Step::Agents | Step::Roles => members::add_now(env, daemon).await,
         Step::Passing => approve(env, "ask").await,
-        Step::Talk => talk(env, daemon, status).await,
+        Step::Talk if step.action == Some(START) => first::start(env, daemon, status).await,
+        Step::Talk => first::talk(env, daemon, status).await,
         _ => Ok(()),
     }
 }
@@ -315,35 +412,6 @@ async fn auto(env: &mut Env, status: &Status) -> Result<(), CliError> {
         pin::run(env, args::Pin::Set).await?;
     }
     approve(env, "auto").await
-}
-
-async fn talk(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Result<(), CliError> {
-    let to = match &status.lead {
-        Some(lead) => lead.clone(),
-        None => choose(env, status, "Who gets the message?")?,
-    };
-    let prompt = format!("Your message to {to} [{FIRST_WORDS}] ");
-    let text = env.ask_line(&prompt, "a message", FLAG)?;
-    let text = match text.trim() {
-        "" => FIRST_WORDS.into(),
-        text => text.to_owned(),
-    };
-    let request = Request::Send {
-        from: Sender::User,
-        to: Recipient::Agent(to.clone()),
-        text,
-        files: Vec::new(),
-        reply_to: None,
-        why: String::new(),
-        next: String::new(),
-        together: true,
-    };
-    send::deliver(env, daemon, &request).await?;
-    let waiting = format!("Waiting for the answer of {to}. Ctrl+C stops");
-    let has_talked = |status: &Status| status.guide.as_ref().is_some_and(|guide| guide.talked);
-    wait(env, daemon, &waiting, has_talked).await?;
-    done(env, "The answer came. `murmur history` shows it.");
-    Ok(())
 }
 
 async fn wait(

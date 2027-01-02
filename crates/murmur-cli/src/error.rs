@@ -83,15 +83,9 @@ pub enum CliError {
     FirewallFailed,
     /// Why murmur could not be added to Claude Code.
     PluginFailed(String),
-    /// Why Tailscale could not be installed.
-    InstallFailed(String),
     /// Why the address of a private network cannot be used. Never repeats it,
     /// since it may hold a password.
     ServerAddress(&'static str),
-    ServerUnreachable {
-        server: String,
-        detail: String,
-    },
     Output(String),
     /// The same error, with a better guess at what to do.
     Meant {
@@ -112,10 +106,7 @@ impl From<ClientError> for CliError {
 
 impl From<TailnetError> for CliError {
     fn from(error: TailnetError) -> Self {
-        match error {
-            TailnetError::LoginCancelled => Self::Interrupted,
-            error => Self::Tailnet(error),
-        }
+        Self::Tailnet(error)
     }
 }
 
@@ -206,15 +197,8 @@ impl fmt::Display for CliError {
             Self::SettingFailed(_) => f.write_str("the Tailscale setting was not changed"),
             Self::FirewallFailed => f.write_str("the firewall was not changed"),
             Self::PluginFailed(_) => f.write_str("murmur was not added to Claude Code"),
-            Self::InstallFailed(_) => f.write_str("Tailscale could not be installed"),
             Self::ServerAddress(_) => {
                 f.write_str("the address of the network's server cannot be used")
-            }
-            Self::ServerUnreachable { server, .. } => {
-                write!(
-                    f,
-                    "{server} does not answer as a Tailscale or Headscale server"
-                )
             }
             Self::Output(_) | Self::OutputClosed => f.write_str("the result could not be written"),
         }
@@ -265,9 +249,7 @@ impl Diagnostic for CliError {
             Self::SettingFailed(_) => "tailnet.setting_failed",
             Self::FirewallFailed => "system.firewall_failed",
             Self::PluginFailed(_) => "claude.plugin_failed",
-            Self::InstallFailed(_) => "setup.install_failed",
             Self::ServerAddress(_) => "setup.server_address",
-            Self::ServerUnreachable { .. } => "setup.server_unreachable",
             Self::Output(_) | Self::OutputClosed => "cli.output",
         }
     }
@@ -287,8 +269,6 @@ impl Diagnostic for CliError {
             | Self::ServiceFailed(detail)
             | Self::SettingFailed(detail)
             | Self::PluginFailed(detail)
-            | Self::InstallFailed(detail)
-            | Self::ServerUnreachable { detail, .. }
             | Self::Output(detail) => return detail.clone(),
             Self::UnknownRoom { why, .. } | Self::NoRooms(why) => return why.clone(),
             Self::FirewallFailed => "macOS did not accept it, or the password was not given",
@@ -382,14 +362,7 @@ impl Diagnostic for CliError {
             Self::SettingFailed(_) => "run `sudo tailscale set --shields-up=false`",
             Self::FirewallFailed => "allow murmur in System Settings, Network, Firewall, Options",
             Self::PluginFailed(_) => "run `murmur plugin install`, which says more",
-            Self::InstallFailed(_) => {
-                "install it from https://tailscale.com/download, then run `murmur setup` again"
-            }
             Self::ServerAddress(_) => "enter an address such as https://headscale.example.com",
-            Self::ServerUnreachable { .. } => {
-                "check the address with the person who runs the server, and this machine's \
-                 internet connection"
-            }
             Self::ServiceFailed(_) => "run `murmur doctor`",
             Self::Output(_) | Self::OutputClosed => {
                 "check that the disk is not full and the terminal is open"

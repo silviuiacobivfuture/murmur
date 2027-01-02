@@ -6,7 +6,7 @@ use murmur_proto::Status;
 use super::{Outcome, doctor, room, setup, success};
 use crate::{
     CliError, Env, args,
-    check::{self, Check, Level, Repair},
+    check::{self, Check, Level},
     daemon::Daemon,
     error::exit,
     explain,
@@ -83,12 +83,7 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
         let known = check.code.and_then(explain::find);
         let does = match (&check.fix, known) {
             // What it could repair was refused, or failed.
-            _ if check
-                .repair
-                .is_some_and(|repair| repair != Repair::Tailscale) =>
-            {
-                "Run `murmur fix` again and answer yes.".to_owned()
-            }
+            _ if check.repair.is_some() => "Run `murmur fix` again and answer yes.".to_owned(),
             (Some(fix), _) => format!("What to do: {fix}"),
             (None, Some(known)) => known.steps.join(" "),
             (None, None) => String::new(),

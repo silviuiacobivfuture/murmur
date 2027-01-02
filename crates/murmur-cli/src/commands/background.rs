@@ -3,14 +3,19 @@
 use std::time::Duration;
 
 use murmur_client::ClientError;
+use murmur_proto::SetupState;
 use tokio::time::{Instant, sleep};
 
-use crate::{CliError, Env, args, daemon::Daemon, service::Action, talk::or_interrupted};
+use super::{doctor, setup_log::met};
+use crate::{
+    CliError, Env, args, check::Repair, daemon::Daemon, service::Action, talk::or_interrupted,
+};
 
 pub async fn ensure(env: &mut Env, args: &args::Setup) -> Result<Daemon, CliError> {
     let missing = match Daemon::connect(env).await {
         Err(error @ CliError::Client(ClientError::NotRunning)) => error,
-        result => return result,
+        Err(error) => return Err(error),
+        Ok(daemon) => return current(env, daemon, args).await,
     };
     let (question, action) = if args.no_autostart {
         ("murmur is not running. Start it now?", Action::Start)
@@ -46,6 +51,47 @@ pub async fn ensure(env: &mut Env, args: &args::Setup) -> Result<Daemon, CliErro
     or_interrupted(wait(env)).await
 }
 
+/// murmur runs already. After an update by hand it can be the version from before, which
+/// does not know the same steps.
+async fn current(
+    env: &mut Env,
+    mut daemon: Daemon,
+    args: &args::Setup,
+) -> Result<Daemon, CliError> {
+    let version = daemon.status().await?.version;
+    if !is_older(&version, env!("CARGO_PKG_VERSION")) {
+        return Ok(daemon);
+    }
+    met(env, SetupState::OldVersion);
+    let words = SetupState::OldVersion.words();
+    env.note(&format!("\n{} {}", words.what, words.why));
+    let question = "Start murmur again now, in the new version?";
+    let is_wanted = match args.yes.yes {
+        true => true,
+        false => env.can_ask() && env.agree(question, true, "--yes")?,
+    };
+    if is_wanted {
+        match doctor::apply(env, Repair::RestartService).await {
+            Ok(()) => return wait(env).await,
+            Err(error) => env.warn(&error.failure()),
+        }
+    }
+    env.note(words.fix);
+    Ok(daemon)
+}
+
+fn is_older(version: &str, than: &str) -> bool {
+    let numbers = |text: &str| -> Option<Vec<u32>> {
+        let parts = text.split('-').next()?.split('.');
+        parts.map(|part| part.parse().ok()).collect()
+    };
+    match (numbers(version), numbers(than)) {
+        (Some(version), Some(than)) => version < than,
+        // Nobody knows which one is newer.
+        _ => false,
+    }
+}
+
 /// Waits for a daemon that was just started.
 pub async fn wait(env: &Env) -> Result<Daemon, CliError> {
     let deadline = Instant::now() + env.start_timeout;
@@ -59,7 +105,7 @@ pub async fn wait(env: &Env) -> Result<Daemon, CliError> {
     }
 }
 
-/// Setup has already succeeded here, so a problem is shown but not returned.
+/// murmur runs here already, so a problem is shown but not returned.
 pub fn autostart(env: &mut Env, args: &args::Setup) -> Result<(), CliError> {
     if args.no_autostart {
         return Ok(());
@@ -87,4 +133,24 @@ pub fn autostart(env: &mut Env, args: &args::Setup) -> Result<(), CliError> {
         env.warn(&error.failure());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_older_version_is_started_again() {
+        for (version, is_old) in [
+            ("0.9.9", true),
+            ("0.10.0", false),
+            ("0.10.1", false),
+            ("1.0.0", false),
+            ("0.2", true),
+            ("new", false),
+            ("", false),
+        ] {
+            assert_eq!(is_older(version, "0.10.0"), is_old, "{version}");
+        }
+    }
 }

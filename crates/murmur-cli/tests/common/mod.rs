@@ -169,7 +169,6 @@ impl World {
             },
             tailnet: murmur_tailnet::Client::with_program(tailscale(path, CONNECTED)),
             tailscale: "tailscale".into(),
-            sudo: path.join("no-sudo"),
             port: 0,
             data: path.join("data"),
             host: Host::new(
@@ -184,9 +183,11 @@ impl World {
             editor: "false".into(),
             has_plugin: true,
             hotkeys: |_| None,
+            program: None,
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(3),
+            net_patience: Duration::from_secs(3),
             talk: Talk::default(),
         };
         Self {

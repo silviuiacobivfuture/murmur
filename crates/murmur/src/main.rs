@@ -107,15 +107,15 @@ async fn command(arguments: &[String]) -> ExitCode {
     let mut env = Env::real();
     env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
-    if matches!(command, None | Some("doctor" | "fix" | "setup")) {
+    if matches!(
+        command,
+        None | Some("accept" | "doctor" | "fix" | "join" | "setup")
+    ) {
         equip(&mut env);
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
-    if code == exit::OK
-        && env.more_follows
-        && let Some(status) = env.entered.take()
-    {
-        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
+    if code == exit::OK && env.more_follows && env.entered.take().is_some() {
+        let goes_on = tokio::task::block_in_place(|| welcome::offer(&mut env));
         if goes_on && let Err(error) = murmur_cli::lead_on(&mut env).await {
             env.report(&error);
         }
@@ -129,6 +129,7 @@ fn equip(env: &mut Env) {
         env.claude = claude.to_string_lossy().into_owned();
     }
     env.has_plugin = murmur_agent::is_plugin_installed();
+    env.program = Some(welcome::PROGRAM);
     env.hotkeys = |daemon_runs| tokio::task::block_in_place(|| hotkeys::report(daemon_runs));
 }
 

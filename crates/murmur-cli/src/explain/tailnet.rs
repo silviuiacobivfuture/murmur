@@ -12,37 +12,19 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "tailnet.login_cancelled",
-        "The login ended before the network accepted this machine. If Tailscale was connected to another network before, murmur has switched back to it.",
-        &["Run `murmur setup` to try again."],
-    ),
-    entry(
-        "tailnet.login_failed",
-        "The Tailscale client or the network's server refused the login. The reason is in the message.",
-        &[
-            "Check the address of the server. Then run `murmur setup` again.",
-            "On a private network, ask the server's administrator whether this machine may join.",
-        ],
-    ),
-    entry(
-        "tailnet.login_timed_out",
-        "The login needs a person who opens the address and signs in. On a private network an administrator may also have to approve the machine. That did not happen in time.",
-        &["Run `murmur setup` again. It shows a new address."],
-    ),
-    entry(
         "tailnet.not_connected",
         "Tailscale is installed but not logged in or turned off. murmur reaches your other machines only through it.",
         &[
-            "Run `murmur setup`, which asks for the network and logs in.",
-            "Or do it yourself: `tailscale login`, and for Headscale add --login-server=<your server URL>.",
+            "Run `tailscale login`. For Headscale, add --login-server=<your server URL>.",
+            "If it is only turned off, run `tailscale up`. On Linux, type `sudo` before both.",
         ],
     ),
     entry(
         "tailnet.not_installed",
         "murmur connects your machines over Tailscale or Headscale, and the `tailscale` command was not found.",
         &[
-            "Run `murmur setup` in a terminal. It offers to install Tailscale and to log in.",
-            "Or run `murmur doctor` for the install command, and log in with the same account as on your other machines.",
+            "Run `murmur doctor`. It shows the command that installs Tailscale on this machine.",
+            "Sign in with the same account as on your other machines. Then run `murmur setup`.",
         ],
     ),
     entry(
@@ -72,7 +54,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The Tailscale client did not change to the other network. It says why.",
         &[
             "Run `tailscale switch --list` to see the networks it knows.",
-            "Run `murmur setup` to log in to one that is missing.",
+            "Run `tailscale login` to add one that is missing.",
         ],
     ),
     entry(
