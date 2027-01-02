@@ -159,6 +159,22 @@ pub(super) fn never(house: &House, name: &Label, never: bool) -> Result<(), Daem
     })
 }
 
+/// What the Human chose after `began`, while this machine was between both groups. Which
+/// machine they chose has another ID there, so only whether there is a page goes along.
+pub(crate) fn carry_late(before: &Hub, after: &Hub, began: u64) -> Result<(), DaemonError> {
+    let late = before.with(|active| load(&active.engine))?;
+    let Some((_, late)) = late.filter(|(at, _)| *at >= began) else {
+        return Ok(());
+    };
+    let known = after.with(|active| load(&active.engine))?;
+    let mut choice = known.map_or_else(PageChoice::default, |(_, choice)| choice);
+    if choice.on == late.on {
+        return Ok(());
+    }
+    choice.on = late.on;
+    shared::change_here(after, NAME, text(&choice)?)
+}
+
 /// This machine goes to another group. Whatever that one wants wins.
 pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     let Some((_, choice)) = before.with(|active| load(&active.engine))? else {

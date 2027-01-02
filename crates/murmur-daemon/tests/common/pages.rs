@@ -138,6 +138,7 @@ pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
     let all = machines_in::<N>(timing).await;
     until_one_group(&all.iter().collect::<Vec<_>>()).await;
     // Whoever had it first keeps it, except that the group began anew.
+    tokio::time::sleep(quick().look * 3).await;
     if serves(&all[0].status().await) != Some("alpha") {
         move_to(&all[0], Some("alpha")).await;
         until_served(&all.iter().collect::<Vec<_>>(), "alpha").await;

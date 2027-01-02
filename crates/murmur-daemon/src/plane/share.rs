@@ -127,7 +127,7 @@ pub(crate) fn take_accounts(
         return Ok(());
     };
     let may = hub.with(|active| Ok::<_, DaemonError>(may_share(hub, &active.engine, peer)))?;
-    if may && own::is_place(hub) {
+    if may && own::is_or_will_be_place(hub) {
         lock(&hub.fleet.accounts.heard).insert(peer, said);
         // `own` looks at it then.
         hub.changed();
@@ -182,19 +182,55 @@ pub(crate) fn take_list(
         return Ok(());
     }
     let is_new = hub.update_from(peer, |engine| {
-        if !may_share(hub, engine, peer)
-            || hub.fleet.accounts.now().kept.of(engine) == Link::Nothing
-        {
+        if !may_share(hub, engine, peer) {
             return Ok(false);
         }
+        let text = said.as_str().to_owned();
+        let is_off = hub.fleet.accounts.now().kept.of(engine) == Link::Nothing;
         let mut live = lock(&hub.plane.live);
         // For a while two can ask. Whoever does so knows best what it wrote.
-        if live.elected == Elected::Own {
+        if is_off || live.elected == Elected::Own {
+            live.refused.insert(peer, (list, text));
             return Ok(false);
         }
-        adopt(engine, &mut live, list, said.as_str().to_owned(), &[])
+        live.refused.remove(&peer);
+        adopt(engine, &mut live, list, text, &[])
     });
     is_new.map(|_| ())
+}
+
+/// The list of the machine that reads now, if it came while this one still read itself. It
+/// is told only once, and the next one can be minutes away.
+pub(super) fn take_refused(engine: &mut Engine, live: &mut Live) -> Result<bool, DaemonError> {
+    let Elected::Other(reader) = live.elected else {
+        return Ok(false);
+    };
+    let found = live.refused.remove(&reader);
+    live.refused.clear();
+    load(engine, live);
+    let known = live.list.as_ref().map(|known| known.list.plane.at);
+    // It can have come long ago.
+    match found.filter(|(list, _)| known.is_none_or(|at| at <= list.plane.at)) {
+        Some((list, text)) => adopt(engine, live, list, text, &[]),
+        None => Ok(false),
+    }
+}
+
+/// This machine reads itself at the moment when another one tells the same list, read a
+/// second later. Returns when that was.
+#[cfg(test)]
+pub(crate) fn hear_while_it_reads(hub: &Hub, peer: MachineId) -> Result<u64, DaemonError> {
+    let (at, said) = {
+        let mut live = lock(&hub.plane.live);
+        live.elected = Elected::Own;
+        let known = live.list.as_ref().ok_or(DaemonError::NoRoom)?;
+        let mut list = known.list.clone();
+        let at = list.plane.at.unwrap_or(0) + 1000;
+        list.plane.at = Some(at);
+        (at, Packed::new(&list).map_err(|_| DaemonError::NoRoom)?)
+    };
+    take_list(hub, peer, &said)?;
+    Ok(at)
 }
 
 /// Makes a list the present one. `own` are tasks as murmur itself left them.

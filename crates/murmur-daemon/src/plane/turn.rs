@@ -78,7 +78,10 @@ impl Asker {
                 share::forget(engine, &mut live)?;
             }
             self.choose(&mut live, hub, &link, &machines, timing);
-            let is_new = before != (live.elected, live.reads);
+            let mut is_new = before != (live.elected, live.reads);
+            if link != Link::Nothing {
+                is_new |= share::take_refused(engine, &mut live)?;
+            }
             let Link::Here(one, key) = link else {
                 return Ok::<_, DaemonError>((None, is_new));
             };

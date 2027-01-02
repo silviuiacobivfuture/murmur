@@ -37,7 +37,7 @@ use self::{
     rule::{Part, Seat, View},
 };
 pub(crate) use self::{
-    choice::carry_over,
+    choice::{carry_late, carry_over},
     sign::{facts, heard, signed_in},
 };
 use crate::{

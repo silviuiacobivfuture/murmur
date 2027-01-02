@@ -178,7 +178,7 @@ pub(crate) fn keep(house: &House) {
 
 /// What to tell a machine now. `None` for one that may not know or would not understand it.
 pub(crate) fn for_peer(hub: &Hub, peer: MachineId) -> Option<Packed<SignsTold>> {
-    if !own::is_group(hub) {
+    if !own::is_or_will_be_place(hub) {
         return None;
     }
     let is_same =
@@ -189,7 +189,7 @@ pub(crate) fn for_peer(hub: &Hub, peer: MachineId) -> Option<Packed<SignsTold>> 
 
 /// Another machine told how it is. It speaks only for itself, whatever it says of others.
 pub(crate) fn heard(hub: &Hub, peer: MachineId, told: &Packed<SignsTold>) {
-    if !own::is_group(hub) || told.as_str().len() > MAX_BYTES {
+    if !own::is_or_will_be_place(hub) || told.as_str().len() > MAX_BYTES {
         return;
     }
     let Ok(told) = told.read() else { return };

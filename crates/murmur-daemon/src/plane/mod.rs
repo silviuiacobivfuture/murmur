@@ -63,13 +63,17 @@ use std::{
 
 use murmur_core::MachineId;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{Failure, PlaneInfo, PlanePerson, PlaneSeat, Refused};
+use murmur_proto::{Failure, PlaneInfo, PlanePerson, PlaneSeat, Refused, SharedTasks};
 use tokio::sync::{Notify, oneshot};
 
 pub(crate) use self::news::{Happened, News};
 pub use self::problem::PlaneProblem;
+#[cfg(test)]
+pub(crate) use self::share::hear_while_it_reads;
 pub(crate) use self::{
-    accounts::{State as Accounts, accounts_here, carry_over, forget_holders, only_on, settle},
+    accounts::{
+        State as Accounts, accounts_here, carry_late, carry_over, forget_holders, only_on, settle,
+    },
     choose::{disconnect, list as list_accounts, rename, use_here},
     setup::{Wanted, check, connect, projects, typed},
     share::{ForPeer, Told, for_peer, may_share, take_accounts, take_list, take_seat, tell},
@@ -102,6 +106,8 @@ struct Live {
     /// What the others said about their part.
     seats: BTreeMap<MachineId, PlaneSeat>,
     list: Option<Arc<Shared>>,
+    /// Lists with their text that came while this machine read itself.
+    refused: BTreeMap<MachineId, (SharedTasks, String)>,
     is_loaded: bool,
     /// When Plane last answered here.
     at: Option<u64>,

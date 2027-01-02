@@ -1,7 +1,7 @@
 //! Two machines that just met come into one group, and the one of before ends. What the
 //! Human types in that moment must not end with it.
 
-use murmur_proto::{FirstPin, NetChange, NetId};
+use murmur_proto::{FirstPin, NetChange, NetId, PlaneAsk};
 
 use super::*;
 use crate::{
@@ -123,4 +123,57 @@ async fn many_machines_can_ask_for_a_place_at_the_same_moment() {
     // One that the Human makes for a machine is the only one of its kind.
     crate::invite::issue(&place, None, false).await.unwrap();
     assert_eq!(open(), 1);
+}
+
+/// The key of an account is lost for ever otherwise, and nobody reads Plane.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_human_sets_while_two_groups_become_one_stays() {
+    let fake = super::plane::plane();
+    let machine = start().await;
+    let house = machine.hub.fleet.house().unwrap();
+    let connect = PlaneAsk::Connect {
+        address: fake.address.clone(),
+        workspace: "team".into(),
+        key: Secret(fake.key.clone()),
+        you: None,
+        own_account: true,
+        name: None,
+        account: None,
+        switch: false,
+    };
+    let count = || crate::plane::accounts_here(&house);
+    assert_eq!(count(), 0);
+    let before = house.own.group().unwrap();
+    move_during(&house, async {
+        // The machines there tell their keys at once, and only once.
+        let next = house.own.places().pop().unwrap();
+        assert!(!crate::own::is_place(&next.hub));
+        assert!(crate::own::is_or_will_be_place(&next.hub));
+        assert!(!crate::own::is_or_will_be_place(&machine.hub));
+        machine.ask(Request::Plane(connect)).await.unwrap();
+        crate::trust::set(&house, &machine.hub, true)?;
+        machine
+            .ask(Request::SetWeb { enabled: false })
+            .await
+            .unwrap();
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert!(!Arc::ptr_eq(&before, &house.own.group().unwrap()));
+    crate::plane::settle(&house).unwrap();
+    assert_eq!(count(), 1, "the account is lost");
+    let roles = || crate::hub::lock(&machine.hub.fleet.roles).clone();
+    for _ in 0..3000 {
+        if roles().trust.is_some_and(|trust| trust.wanted) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        roles().trust.unwrap().wanted,
+        "the certificate is off again"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(machine.status().await.web.is_none(), "the page is on again");
 }

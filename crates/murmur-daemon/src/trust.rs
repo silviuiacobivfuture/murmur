@@ -198,6 +198,17 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     })
 }
 
+/// What the Human chose while this machine was between both groups.
+pub(crate) fn carry_late(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+    let late = before.with(|active| kept::load(&active.engine))?;
+    after.with(
+        |active| match late.changed > kept::load(&active.engine)?.changed {
+            true => kept::save(&active.engine, &late),
+            false => Ok(()),
+        },
+    )
+}
+
 /// Takes over what the Human wants, if another machine heard of it later.
 fn hear(hub: &Hub) -> Result<Kept, DaemonError> {
     hub.with(|active| {

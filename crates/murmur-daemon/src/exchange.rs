@@ -79,7 +79,7 @@ pub(crate) async fn send_changes(
     let mut signs = hub.fleet.vitals.news.subscribe();
     let mut told_signs = 0;
     // Rooms stay at rest.
-    let has_signs = own::is_group(hub);
+    let has_signs = own::is_or_will_be_place(hub);
     loop {
         changes.borrow_and_update();
         // First, because it tells the other machine what it need not send.

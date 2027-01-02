@@ -8,7 +8,7 @@
 //! - Which account a room uses is in the log of that room, with the Human's yes.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex},
 };
 
@@ -117,6 +117,19 @@ fn picture(engine: &Engine, kept: Kept) -> Now {
     }
 }
 
+/// The machines of a group that this one is about to be in.
+fn coming(house: &House, group: &Arc<Hub>) -> BTreeSet<MachineId> {
+    let places = house.own.places().into_iter();
+    let next = places.filter(|place| !Arc::ptr_eq(&place.hub, group));
+    let members = next.filter_map(|place| {
+        let all = place
+            .hub
+            .with(|active| Ok::<_, DaemonError>(active.engine.machines()));
+        all.ok()
+    });
+    members.flatten().map(|(id, _)| id).collect()
+}
+
 /// Brings together what this machine, the others and the rooms of before have. Called
 /// after each change, and every half minute.
 pub(crate) fn settle(house: &House) -> Result<(), DaemonError> {
@@ -133,13 +146,15 @@ pub(crate) fn settle(house: &House) -> Result<(), DaemonError> {
         return Ok(());
     }
     let rooms = old::gather(house)?;
+    let coming = coming(house, &group);
     let picture = group.with(|active| {
         let engine = &active.engine;
         let before = load(engine)?;
         let mut kept = before.clone();
         let mut heard = lock(&state.heard);
-        heard.retain(|id, _| engine.is_member(*id));
-        for said in heard.values() {
+        // Nobody says it twice, so what comes from the next group waits for it.
+        heard.retain(|id, _| engine.is_member(*id) || coming.contains(id));
+        for (_, said) in heard.iter().filter(|(id, _)| engine.is_member(**id)) {
             kept.merge(said, now());
         }
         for room in &rooms {
@@ -212,6 +227,10 @@ pub(super) fn change<T>(
         save(engine, &kept)?;
         Ok(done)
     })?;
+    // This machine may have come into another group just now.
+    if let Some(new) = house.own.group().filter(|new| !Arc::ptr_eq(new, &group)) {
+        carry_late(&group, &new)?;
+    }
     settle(house)?;
     Ok(done)
 }
@@ -238,6 +257,28 @@ pub(crate) fn forget_holders(engine: &Engine) -> Result<(), DaemonError> {
         one.holders.clear();
     }
     save(engine, &kept)
+}
+
+/// What the Human chose while this machine was between both groups.
+pub(crate) fn carry_late(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+    let late = before.with(|active| load(&active.engine))?;
+    let mut late = SharedAccounts {
+        accounts: late.accounts,
+        off: late.off,
+        ..SharedAccounts::default()
+    };
+    for one in &mut late.accounts {
+        one.holders.clear();
+    }
+    after.with(|active| {
+        let known = load(&active.engine)?;
+        let mut kept = known.clone();
+        kept.merge(&late, now());
+        match kept == known {
+            true => Ok(()),
+            false => save(&active.engine, &kept),
+        }
+    })
 }
 
 /// What a machine takes along when its group becomes one with another.

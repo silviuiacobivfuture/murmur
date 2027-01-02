@@ -195,10 +195,10 @@ pub(crate) async fn change(
     password: Secret,
 ) -> Result<After, DaemonError> {
     guard::check_password(hub, password.clone()).await?;
-    if own::is_our_net(house, hub, &change) {
+    if own::is_our_net(house, hub, &change).await {
         return own::change_nets(house, hub, change, password).await;
     }
-    // In a room of somebody else, and where there is no password for all rooms yet.
+    // In a room of somebody else, and where there is no list for all rooms yet.
     match change {
         NetChange::Add { name } => {
             // Its profile is noted too, to come back to it later.

@@ -63,7 +63,7 @@ pub(crate) fn facts(engine: &Engine, group: Option<[u8; 16]>) -> Option<PageFact
 
 /// Another machine said something about itself.
 pub(crate) fn heard(hub: &Hub, peer: MachineId) -> Result<(), DaemonError> {
-    if !own::is_group(hub) || !hub.trusts(peer) {
+    if !own::is_or_will_be_place(hub) || !hub.trusts(peer) {
         return Ok(());
     }
     let Some(facts) = hub.fleet.of(peer).and_then(|facts| facts.page) else {

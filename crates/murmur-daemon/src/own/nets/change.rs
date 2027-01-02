@@ -1,10 +1,11 @@
 //! Changes the list, with the password that was checked before.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
 use murmur_proto::{NetChange, NetId, Secret};
+use tokio::time::{Instant, sleep};
 
 use super::{in_step, look, moving, told};
 use crate::{
@@ -16,8 +17,39 @@ use crate::{
     requests::After,
 };
 
-/// Whether the one list is meant, and not that of a room of somebody else.
-pub(crate) fn is_ours(house: &House, hub: &Hub, change: &NetChange) -> bool {
+/// How long the log of a group may take to come.
+const ARRIVES: Duration = Duration::from_secs(5);
+
+/// Whether the log of the group is here. A machine that just came into it has an empty one
+/// for a moment. If it was stopped just then, and the others are on another net now, it
+/// stays empty. Then only the room knows the way there, and the list learns of it later.
+async fn has_arrived(house: &House) -> bool {
+    let until = Instant::now() + ARRIVES;
+    loop {
+        let is_in = house.own.group().is_some_and(|group| {
+            let is_in = group.with(|active| {
+                let engine = &active.engine;
+                Ok::<_, DaemonError>(engine.is_member(engine.id()))
+            });
+            is_in.unwrap_or(false)
+        });
+        if is_in || Instant::now() >= until {
+            return is_in;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Whether the one list is meant, and not that of a room.
+pub(crate) async fn is_ours(house: &House, hub: &Hub, change: &NetChange) -> bool {
+    is_meant(house, hub, change)
+        && (matches!(
+            change,
+            NetChange::MoveRoom { .. } | NetChange::MoveBack | NetChange::AddFound { .. }
+        ) || has_arrived(house).await)
+}
+
+fn is_meant(house: &House, hub: &Hub, change: &NetChange) -> bool {
     let Some(group) = house.own.group() else {
         return false;
     };

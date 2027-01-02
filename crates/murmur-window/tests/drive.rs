@@ -174,7 +174,7 @@ fn what_came_of_a_command_stands_in_the_chat() {
     // The chat moves to its end first.
     stage.settle();
     stage.click("Put it in the field again");
-    assert!(stage.holds("/release 9"));
+    stage.wait_until_holds("/release 9");
 }
 
 #[test]

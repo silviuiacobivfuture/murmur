@@ -209,7 +209,14 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
         drop(lock(&port.held).take());
         let started = match what {
             Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
-            _ => Server::start(config, paired).await,
+            _ => match Server::start(config.clone(), paired.clone()).await {
+                // Any port will do, and another program took the one of before.
+                Err(WebError::AddressInUse) if !matches!(hub.network, Network::Tailnet { .. }) => {
+                    let listen = (Ipv4Addr::LOCALHOST, 0).into();
+                    Server::start(Config { listen, ..config }, paired).await
+                }
+                started => started,
+            },
         };
         // A signpost is of use only where the page was, so it tries the same port again.
         let started = started.inspect_err(|_| {

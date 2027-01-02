@@ -289,12 +289,36 @@ pub(super) async fn go_on(house: &House) -> Result<bool, DaemonError> {
 async fn confirm(group: &Hub, machine: MachineId, id: &str) -> Option<MoveState> {
     let asked = PeerAsked::Own(PeerOwn::Net(PeerNet::Keep { id: id.to_owned() }));
     let answer = timeout(ASKED, human::ask(group, machine, &asked, None)).await;
-    match answer.ok()? {
+    arrived(answer.ok()?)
+}
+
+/// What a machine says that is asked over the new net, and so is on it. If it tries no net
+/// any more, it was told to stay before, and only its answer got lost.
+fn arrived<T>(answer: Result<T, Unheard>) -> Option<MoveState> {
+    match answer {
         Ok(_) => Some(MoveState::There),
         Err(Unheard::Other(error)) => {
             let over = DaemonError::from(ControlError::NoTrial).failure().code;
-            (error.failure().code == over).then_some(MoveState::WentBack)
+            (error.failure().code == over).then_some(MoveState::There)
         }
         Err(Unheard::Away) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_machine_whose_first_answer_got_lost_did_not_go_back() {
+        let refused = |error: ControlError| Err::<(), _>(Unheard::Other(error.into()));
+        assert_eq!(arrived(Ok(())), Some(MoveState::There));
+        assert_eq!(
+            arrived(refused(ControlError::NoTrial)),
+            Some(MoveState::There)
+        );
+        // It is asked again: it opens its connections at this moment, or is not there yet.
+        assert_eq!(arrived(refused(ControlError::NotYet)), None);
+        assert_eq!(arrived(Err::<(), _>(Unheard::Away)), None);
     }
 }

@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, net::SocketAddr, sync::Arc};
 use murmur_core::Label;
 use murmur_engine::EngineError;
 use murmur_net::NetError;
+use murmur_pair::PairError;
 use murmur_proto::{
     FoundHuman, HostMessage, JoinerMessage, LoginReply, PeerOwnAnswer, Reply, Secret,
 };
@@ -12,7 +13,7 @@ use tokio::{task::JoinSet, time::timeout};
 
 use super::{adopt, in_rooms, password, told};
 use crate::{
-    DaemonError, OwnError,
+    DaemonError, InvitationError, OwnError,
     find::{self, SEARCH_TIMEOUT},
     house::{House, Room},
     invite, join,
@@ -142,4 +143,45 @@ pub(super) async fn come(room: &Room) -> Result<PeerOwnAnswer, DaemonError> {
         return Err(EngineError::Internal.into());
     };
     Ok(PeerOwnAnswer::Come(code))
+}
+
+/// Whether the same attempt can work a few seconds later. Many machines can ask one at the
+/// same time, and it can itself just go to another group.
+pub(super) fn is_over_soon(error: &DaemonError) -> bool {
+    match error {
+        DaemonError::NoRoom
+        | DaemonError::Net(_)
+        | DaemonError::JoinIncomplete
+        | DaemonError::NotOffered
+        | DaemonError::Pair(PairError::Throttled { .. })
+        | DaemonError::Invitation(InvitationError::Gone) => true,
+        error => error.failure().code == DaemonError::NoRoom.failure().code,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_passes_by_itself_is_tried_again_at_once() {
+        let throttled = PairError::Throttled {
+            retry_after_secs: 2,
+        };
+        for error in [
+            DaemonError::NoRoom,
+            DaemonError::JoinIncomplete,
+            InvitationError::Gone.into(),
+            throttled.into(),
+        ] {
+            assert!(is_over_soon(&error), "{error:?}");
+        }
+        for error in [
+            OwnError::OtherPassword.into(),
+            DaemonError::from(PairError::Rejected),
+            EngineError::Internal.into(),
+        ] {
+            assert!(!is_over_soon(&error), "{error:?}");
+        }
+    }
 }

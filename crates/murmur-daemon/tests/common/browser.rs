@@ -1,9 +1,12 @@
 //! A browser on a phone that is signed in, which talks to the real page.
 
+use std::time::Duration;
+
 use murmur_proto::EntryId;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
+    time::sleep,
 };
 
 use super::{Machine, PASSWORD, pages::page_of};
@@ -13,19 +16,32 @@ pub struct Browser {
     cookie: String,
 }
 
-async fn post(host: &str, cookie: &str, path: &str, body: &str) -> (u16, String) {
+/// `None` if the page went away meanwhile.
+async fn try_post(host: &str, cookie: &str, path: &str, body: &str) -> Option<(u16, String)> {
     let request = format!(
         "POST /api/{path} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n\
          Cookie: {cookie}\r\nContent-Type: application/json\r\n\
          Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    let mut stream = TcpStream::connect(host).await.unwrap();
-    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut stream = TcpStream::connect(host).await.ok()?;
+    stream.write_all(request.as_bytes()).await.ok()?;
     let mut answer = String::new();
-    stream.read_to_string(&mut answer).await.unwrap();
-    let code = answer.split(' ').nth(1).unwrap().parse().unwrap();
-    (code, answer)
+    stream.read_to_string(&mut answer).await.ok()?;
+    let code = answer.split(' ').nth(1)?.parse().unwrap();
+    Some((code, answer))
+}
+
+/// The page begins again when the machine comes into the group of another one, so somebody
+/// who signs in just then does it again.
+async fn post(host: &str, cookie: &str, path: &str, body: &str) -> (u16, String) {
+    for _ in 0..100 {
+        if let Some(answer) = try_post(host, cookie, path, body).await {
+            return answer;
+        }
+        sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the page stayed away: {path}");
 }
 
 impl Browser {

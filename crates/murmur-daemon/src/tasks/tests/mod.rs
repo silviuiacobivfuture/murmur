@@ -182,7 +182,12 @@ impl Machine {
         };
         match timeout(PATIENCE, search).await {
             Ok(status) => status,
-            Err(_) => panic!("never happened: {what}; {:#?}", self.status().await.tasks),
+            Err(_) => {
+                let status = self.status().await;
+                let (tasks, plane) = (status.tasks, status.plane);
+                let log = std::fs::read_to_string(self.folder.path().join("data/log/log.jsonl"));
+                panic!("never happened: {what}; {tasks:#?}\n{plane:#?}\n{log:?}")
+            }
         }
     }
 

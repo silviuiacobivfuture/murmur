@@ -217,13 +217,7 @@ pub(super) async fn come_together(house: &Arc<House>) {
             }
             match go(house, &room.hub, machine).await {
                 Ok(()) => return,
-                // Many can ask it at once, and then some have to wait.
-                Err(
-                    DaemonError::NoRoom
-                    | DaemonError::Net(_)
-                    | DaemonError::Pair(PairError::Throttled { .. })
-                    | DaemonError::Invitation(crate::InvitationError::Gone),
-                ) => {
+                Err(error) if enter::is_over_soon(&error) => {
                     house.own.try_soon(machine, facts.group);
                 }
                 // It is asked again in a minute.
@@ -304,9 +298,12 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     Ok(())
 }
 
-/// The Human can type the password while this machine is between both groups, and that is
-/// noted in the one of before.
-fn carry_late(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
+/// The Human can type the password or change something while this machine is between both
+/// groups, and that is noted in the one of before.
+fn carry_late(before: &Hub, after: &Hub, began: u64) -> Result<(), DaemonError> {
+    plane::carry_late(before, after)?;
+    trust::carry_late(before, after)?;
+    page::carry_late(before, after, began)?;
     let (known, key) = before.with(|active| {
         let engine = &active.engine;
         Ok::<_, DaemonError>((proven(engine)?, password::key(engine)?))
@@ -327,6 +324,7 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
     is_same: bool,
     enter: impl FnOnce(Arc<Room>) -> F,
 ) -> Result<(), DaemonError> {
+    let began = now();
     house.login.load(house)?;
     let place = house.open_own(&folder::new(house)).await?;
     lock(&house.own.places).push(place.clone());
@@ -340,7 +338,11 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
     };
     if let Some(old) = old {
         if is_same && entered.is_ok() {
-            carry_late(&old.hub, &place.hub)?;
+            carry_late(&old.hub, &place.hub, began)?;
+            // The others may have sent their keys already.
+            plane::settle(house)?;
+            // What only the group is told was kept back until now.
+            place.hub.changed();
         }
         // First, because murmur can end while the old one closes.
         house.login.save(house)?;

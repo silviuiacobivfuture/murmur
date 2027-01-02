@@ -69,7 +69,7 @@ pub(crate) fn facts(engine: &Engine, group: Option<[u8; 16]>) -> Option<(u64, bo
 
 /// Another machine said something about itself. The newest choice wins.
 pub(crate) fn heard(hub: &Hub, peer: MachineId) -> Result<(), DaemonError> {
-    if !own::is_group(hub) {
+    if !own::is_or_will_be_place(hub) {
         return Ok(());
     }
     let Some(new) = hub.fleet.of(peer).and_then(|facts| facts.start_windows) else {

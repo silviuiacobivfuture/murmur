@@ -45,6 +45,7 @@ const CLEAN_EVERY: Duration = Duration::from_secs(60);
 const MAX_HEADERS: usize = 64;
 const BUFFER: usize = 32 * 1024;
 
+#[derive(Clone)]
 pub struct Config {
     /// This machine's tailnet address. A wildcard is refused.
     pub listen: SocketAddr,

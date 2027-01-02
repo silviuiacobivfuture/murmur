@@ -357,3 +357,27 @@ async fn a_task_opens_again_also_if_the_last_look_is_from_before_it_ended() {
         assert!(!is_in(25), "{what}");
     }
 }
+
+/// Two can begin to read at the same moment. The one that stops needs the list of the other
+/// one, and that is told only once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_that_comes_while_both_read_is_used_once_one_stops() {
+    let addresses = Addresses::default();
+    let (a, b, _fake) = connected(&addresses).await;
+    b.until("both have the key", |status| {
+        let plane = status.plane.as_ref();
+        plane.is_some_and(|plane| plane.keepers.len() == 2)
+    })
+    .await;
+    let reader = b.status().await.plane.unwrap().asker.unwrap();
+    let (from, to) = match reader.as_str() {
+        "alpha" => (&a, &b),
+        _ => (&b, &a),
+    };
+    let at = crate::plane::hear_while_it_reads(&to.hub, from.hub.key.id()).unwrap();
+    to.until("the list of the other one", |status| {
+        let plane = status.plane.as_ref();
+        plane.is_some_and(|plane| plane.at >= Some(at))
+    })
+    .await;
+}
