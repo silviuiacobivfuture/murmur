@@ -203,8 +203,21 @@ fn version(app: &mut App, ui: &mut Ui, status: &Status) {
         let open = Button::new("Open").named("Open: Start murmur at login");
         ui.add(open).clicked()
     });
-    if open {
+    let about = "You set it on the page of this machine too.";
+    let program = super::fields::setting(ui, "Program for new agents", about, |ui| {
+        let open = Button::new("Open").named("Open: Program for new agents");
+        ui.add(open).clicked()
+    });
+    if open || program {
         app.open_this_machine();
+    }
+    let about = "How long murmur keeps messages and files. You set it on the page of the room.";
+    let keeps = super::fields::setting(ui, "History and files", about, |ui| {
+        let open = Button::new("Open").named("Open: History and files");
+        ui.add(open).clicked()
+    });
+    if keeps {
+        app.open_section(ui.ctx(), "storage");
     }
     let version = text::one_line(&status.version, 40);
     let words = format!("murmur {version} on {}", app.this_machine_name());

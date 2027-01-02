@@ -10,6 +10,8 @@ const tabsOfSettings = () => {
   const { NEWS = [] } = soundScript.made || {};
   const version = () => [
     setting('Start murmur at login', 'You set it on the page of this machine, with the rest of its settings.', button('Open', () => openMachine(own), { id: 'at-login', 'aria-label': 'Open: Start murmur at login' })),
+    setting('Program for new agents', 'You set it on the page of this machine too.', button('Open', () => openMachine(own), { id: 'new-program', 'aria-label': 'Open: Program for new agents' })),
+    setting('History and files', 'How long murmur keeps messages and files. You set it on the page of the room.', button('Open', () => openPart('storage'), { id: 'keeps', 'aria-label': 'Open: History and files' })),
     line(word(`murmur ${oneLine(status.version, 40)} on ${own}`), h('span', { class: 'grow' }), button('Machines', () => openView('Machines'))),
   ];
   const ownPart = (which) => lateView(machinesScript, 'ownPart', which);
@@ -50,7 +52,7 @@ const tabsOfSettings = () => {
     // Its ID is from before 0.8, and links have it.
     ['advanced', 'DESKTOP', 'This machine', [
       ['hotkeys', 'Hotkeys', `For ${own}: copy, paste and open murmur from any program.`, () => ownPart('hotkeys'), [['Hotkeys', 'keyboard shortcuts copy paste keys second set Moonlight stream']]],
-      ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update']]],
+      ['version', 'Version', `The murmur on ${own}, and when it starts.`, version, [['Start murmur at login', 'autostart boot begin update'], ['Program for new agents', 'terminal kitty window start'], ['History and files', 'storage keep delete old messages days limit disk space']]],
       ['sending', 'Faster sending', `For ${own}, if it has a poor connection.`, () => sendingSettings(status.fast_sending), [['Faster sending on poor connections', 'speed slow network standard']]],
     ]],
   ];

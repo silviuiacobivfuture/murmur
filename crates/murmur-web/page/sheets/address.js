@@ -4,7 +4,7 @@
 function openOnPhone() {
   const overlay = { kind: 'address', known: state.status.phones, url: null, code: null, failure: null };
   openOverlay(overlay);
-  readAddress(overlay);
+  if (state.status.web) readAddress(overlay);
 }
 
 async function readAddress(overlay) {
@@ -21,6 +21,11 @@ const addressView = (overlay) => [overlayTitle('Open the page on a phone'), addr
 
 function addressBody(overlay) {
   const { known, url, code, failure } = overlay;
+  // Once the page is on, this sheet shows the address.
+  if (!state.status.web) {
+    return [note('The web page is off. Turn it on to use murmur on your phone. Only devices in your tailnet can open it, and each has to sign in with the password.'),
+      line(button('Turn on and show', () => act({ ...setPage(true), after: () => readAddress(overlay) }), { icon: 'QR_CODE', look: 'primary', blocked: blocked() || (isPending((action) => action.kind === 'page') ? 'The page starts now' : null) }))];
+  }
   if (failure) return [failureLines(failure), line(button('Try again', () => readAddress(overlay)))];
   if (!url) return note('Reading the address');
   const fresh = state.status.phones.filter((phone) => !known.includes(phone));

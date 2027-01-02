@@ -19,7 +19,7 @@ use crate::{
     },
     prefs::Look,
     seek::Part,
-    views::{home, serving},
+    views::home,
 };
 
 pub struct Deed {
@@ -184,10 +184,7 @@ pub const ACTIONS: [Deed; 28] = [
         ),
         icons::QR_CODE,
         "",
-        |app| {
-            let status = app.model.status.as_ref();
-            may_work(app) && status.is_some_and(|status| serving::address(status).is_some())
-        },
+        may_work,
         |app, _| {
             if let Some(status) = app.model.status.clone() {
                 let sheet = OnPhone::new(status.phones.clone());

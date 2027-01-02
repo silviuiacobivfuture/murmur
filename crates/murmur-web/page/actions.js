@@ -30,7 +30,7 @@ const ACTIONS = [
   ['New room', 'create', 'STACK', '', () => inTheRoom(({ roomEdit }) => roomEdit('create')), () => !whyNotManage()],
   ['Join a room', 'password', 'SIGN_IN', '', () => inTheRoom(({ roomEdit }) => roomEdit('join')), () => !whyNotManage()],
   ['Accept an invitation', 'code join', 'SIGN_IN', '', () => withScript(sheets, ({ acceptEdit }) => openWithPin(acceptEdit())), () => !blocked()],
-  ['Open the page on a phone', 'device browser address code sign in', 'QR_CODE', '', () => withScript(sheets, ({ openOnPhone }) => openOnPhone()), () => mayWork() && Boolean(state.status.web)],
+  ['Open the page on a phone', 'device browser address code sign in', 'QR_CODE', '', () => withScript(sheets, ({ openOnPhone }) => openOnPhone()), mayWork],
   ['Share a text', 'clipboard copy paste phone link code', 'TEXT_T', '', () => withScript(ways, ({ openText: open }) => open()), mayWork],
   ['Share files', 'clipboard upload', 'PAPERCLIP', '', () => pickFiles(shareFiles), mayWork],
   ['Update every machine', 'version install', 'DOWNLOAD_SIMPLE', '', () => askUpdate([]), mayWork],

@@ -279,3 +279,9 @@ for (const kind of Object.keys(plain(run('CARD_TEXTS')))) {
   context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, to: 'laptop', machine: 'laptop', allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1' };
   for (const said of [run('failedText(action)'), run('doneText(action, null)')]) assert.ok(said && !/undefined|null|PIN/.test(said), `${kind}: ${said}`);
 }
+
+// The sheet for the phone: while the page is off, one press turns it on and shows it.
+show({ web: null });
+run('sheets.made.openOnPhone()');
+press(draw('sheets.made.addressView(state.overlay)'), 'Turn on and show');
+assert.deepEqual([last().path, last().body], ['page', { enabled: true }]);
