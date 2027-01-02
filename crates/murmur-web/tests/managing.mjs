@@ -29,7 +29,7 @@ const failure = (code) => [409, { code, message: `it says ${code}`, why: 'w', fi
 const agents = (...names) => names.map((name) => ({ name, title: name, status: 'idle', folder: `/${name}`, activity: '', since: 1, policy: { policy: 'ask', source: 'default' } }));
 const status = {
   version: '0.4.0', room: 'home', pin_set: true, transfers: [], phones: [], questions: [], approvals: [], changes: [], removed_talks: [], humans: [], invitations: [], popups: 'simple',
-  lead: { agent: 'api', machine: 'desk' },
+  lead: { agent: 'api', machine: 'desk' }, roles: { order: [], leading: { state: 'here' } },
   machines: [
     { id: [1], name: 'desk', online: true, is_this: true, facts: null, round_trip_micros: null, queued: 0, agents: agents('api', 'docs') },
     { id: [2], name: 'laptop', online: false, facts: { version: '0.3.1' }, round_trip_micros: null, queued: 0, agents: agents('web') },
@@ -175,6 +175,7 @@ press(overlay(), 'Create');
 assert.equal(last('create').pin, 'none');
 await settled();
 // It can begin with a template of this room, which goes to the new one in full.
+answers.create = () => [200, { room: 'c'.repeat(32) }];
 show({ login: { has_password: true } });
 run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'garden'");
 await settled();

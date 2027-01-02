@@ -23,7 +23,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = { status: () => [200, context.given] };
+const answers = { status: () => [200, { now: Date.now(), phone: 'phone', unlocked: run('state.unlocked'), here: false, problems: [], status: run('state.status') }] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -88,7 +88,6 @@ let now_ = {
   runs: [{ id: 'r0', command: 'context', at: now - 5000, state: { done: { text: '81k of 200k', at: now } } }],
 };
 let next = () => [200, { reply: 'drive', drive: 'began', id: 'r1' }];
-answers.status = () => [204];
 answers['asks/drive'] = (body) => (body.ask === 'look' ? [200, { reply: 'drive', drive: 'state', ...now_ }] : next(body));
 run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = false');
 vm.runInContext(`(() => { ${text(listed('src/chat.rs'))} })()`, context);

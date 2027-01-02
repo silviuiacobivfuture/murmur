@@ -23,7 +23,7 @@ class Node {
   get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
 }
 const asked = [];
-const answers = { status: () => [200, context.given] };
+const answers = { status: () => [200, { now: Date.now(), phone: 'phone', unlocked: run('state.unlocked'), here: false, problems: [], status: run('state.status') }] };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -66,7 +66,7 @@ const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) ||
 const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
 const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
 // What the page asks about an error is not what the Human sends.
-const sent = () => asked.splice(0).filter(([name]) => name !== 'explain');
+const sent = () => asked.splice(0).filter(([name, body]) => name !== 'explain' && !(name === 'asks/share' && body.ask === 'show'));
 
 
 const agent = (name) => ({ name, title: '', activity: '', folder: '/w', since: 5, status: 'idle', policy: { policy: 'ask', source: 'default' } });
@@ -74,14 +74,13 @@ const answer = (id, name, more = {}) => ({ id, name, since: Date.now() - 60000, 
 context.given = {
   room: 'home', version: '0.4.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: null, pin_set: false,
   machines: [
-    { id: [1], name: 'desk', online: true, is_this: true, agents: [agent('api')], facts: { subagents: {}, starts: { now: [], asked_for: [answer('x', 'never', { answer: 'no' })] } } },
+    { id: [1], name: 'desk', online: true, is_this: true, agents: [agent('api')], facts: { subagents: {}, starts: { now: [], agents: [], asked_for: [answer('x', 'never', { answer: 'no' })] } } },
     { id: [2], name: 'laptop', online: true, is_this: false, is_foreign: true, human: 'bob', agents: [agent('web')],
-      facts: { subagents: {}, starts: { now: [], asked_for: [answer('a', 'texts'), answer('b', 'translator', { answer: 'yes' }), answer('c', 'tests', { answer: 'no' })] } } },
+      facts: { subagents: {}, starts: { now: [], agents: [], asked_for: [answer('a', 'texts'), answer('b', 'translator', { answer: 'yes' }), answer('c', 'tests', { answer: 'no' })] } } },
   ],
   settings: { tasks: false, lacks: [], agents: [], projects: [] }, tasks: [], plane: null,
 };
 run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = true');
-answers.status = () => [204];
 vm.runInContext(`(() => { ${text(listed('src/chat.rs'))} })()`, context);
 vm.runInContext(`(() => { ${text(listed('src/agents.rs'))} })()`, context);
 
@@ -197,8 +196,8 @@ run(`state.status.machines[0].facts.turns = { api: { end: { error: { kind: 'rate
 assert.match(run("stoppedOf(machines()[0], machines()[0].agents[0]).about"), /Claude says: resets 3pm/);
 const going = () => run("h('div', null, ways.made.goOnPart('api@desk'))");
 sent();
-press(going(), 'Go on: api');
-assert.match(find(going(), 'Go on: api').text, /Asked it to go on/);
+press(going(), 'Go on');
+assert.match(find(going(), 'Go on').text, /Asked it to go on/);
 await settled();
 assert.deepEqual(sent().map(([path, { to, text: said }]) => [path, to, said]), [['send', 'api@desk', 'Go on where you stopped.']]);
 assert.ok(!going().text.includes('did not go on'));
