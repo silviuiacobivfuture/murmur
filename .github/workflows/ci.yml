@@ -29,9 +29,39 @@ env:
   AWS_LC_SYS_PREBUILT_NASM: 1
 
 jobs:
+  # The Linux x86_64 jobs run on the shared office workers, inside murmur's own
+  # image, when both variables are set. Without them, and for a pull request
+  # from a fork, they run on GitHub's computers as before.
+  runner:
+    name: Pick the Linux computer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.pick.outputs.linux }}
+      image: ${{ steps.pick.outputs.image }}
+    steps:
+      - id: pick
+        env:
+          WORKERS: ${{ vars.MURMUR_CI_RUNNER }}
+          IMAGE: ${{ vars.MURMUR_CI_IMAGE }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [[ -n $IMAGE && $IMAGE != *@sha256:* ]]; then
+            echo "::error::MURMUR_CI_IMAGE must name the image by its digest"
+            exit 1
+          fi
+          if [[ -n $WORKERS && -n $IMAGE && $FORK != true ]]; then
+            echo "linux=$WORKERS" >> "$GITHUB_OUTPUT"
+            echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          else
+            echo "linux=ubuntu-24.04" >> "$GITHUB_OUTPUT"
+          fi
+
   style:
     name: Style
-    runs-on: ubuntu-24.04
+    needs: runner
+    runs-on: ${{ needs.runner.outputs.linux }}
+    container: ${{ needs.runner.outputs.image }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +89,9 @@ jobs:
           - { name: Linux, os: ubuntu-24.04 }
           - { name: macOS, os: macos-15 }
           - { name: Windows, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+    needs: runner
+    runs-on: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.linux || matrix.os }}
+    container: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.image || '' }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,7 +118,9 @@ jobs:
           - { name: macOS rest, os: macos-15, part: test_rest }
           - { name: Windows screens, os: windows-2025, part: test_screens }
           - { name: Windows rest, os: windows-2025, part: test_rest }
-    runs-on: ${{ matrix.os }}
+    needs: runner
+    runs-on: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.linux || matrix.os }}
+    container: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.image || '' }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,7 +155,9 @@ jobs:
           - { name: Linux, os: ubuntu-24.04 }
           - { name: macOS, os: macos-15 }
           - { name: Windows, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+    needs: runner
+    runs-on: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.linux || matrix.os }}
+    container: ${{ matrix.os == 'ubuntu-24.04' && needs.runner.outputs.image || '' }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,7 +179,9 @@ jobs:
 
   oldest-rust:
     name: Oldest supported Rust
-    runs-on: ubuntu-24.04
+    needs: runner
+    runs-on: ${{ needs.runner.outputs.linux }}
+    container: ${{ needs.runner.outputs.image }} # zizmor: ignore[unpinned-images] the runner job takes only an image named by its digest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +206,7 @@ jobs:
   passed:
     name: CI passed
     if: always()
-    needs: [style, clippy, test, installers, oldest-rust, dependencies]
+    needs: [runner, style, clippy, test, installers, oldest-rust, dependencies]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

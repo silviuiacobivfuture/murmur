@@ -1,0 +1,43 @@
+name: CI image
+
+# Builds the image that the Linux x86_64 jobs use on the shared office workers.
+# After a run, put the address it prints in the variable MURMUR_CI_IMAGE.
+on:
+  push:
+    branches: [main]
+    paths: [.github/ci-image/**, .github/workflows/ci-image.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-image
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, publish and name the image by its content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-ci"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker build --tag "$image:$GITHUB_SHA" .github/ci-image
+          docker push "$image:$GITHUB_SHA"
+          address=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")
+          echo "MURMUR_CI_IMAGE: \`$address\`" >> "$GITHUB_STEP_SUMMARY"
