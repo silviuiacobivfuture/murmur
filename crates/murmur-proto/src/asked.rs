@@ -65,6 +65,8 @@ impl Event {
             | Self::RoleAnswered { .. }
             | Self::RoleClosed { .. }
             | Self::LeadWait { .. }
+            | Self::LeadStep(_)
+            | Self::LeadNotes(_)
             | Self::Phone { .. }
             | Self::PhonePass { .. }
             | Self::Dialog(_)

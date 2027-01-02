@@ -27,6 +27,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
         | Event::LeadWait { .. }
+        | Event::LeadStep(_)
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::TeamSet { .. }
@@ -57,6 +58,8 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::DialogAnswer { .. }
         | Event::DialogClosed { .. }
         | Event::Task(_)
+        // `Leads::is_needed` says for how long.
+        | Event::LeadNotes(_)
         | Event::GuestDid { .. }
         // So only what is not lasting itself can be in it.
         | Event::Later { .. } => false,

@@ -1,7 +1,7 @@
 //! Pages of the room's history, without what an agent may not read.
 
 use murmur_core::{Address, MachineId};
-use murmur_proto::{Event, Item, Message, Sender, Status};
+use murmur_proto::{Event, Item, LeadStep, Message, Sender, Status};
 
 use crate::{frame, identity::Identity, ids, text};
 
@@ -94,6 +94,8 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
         | Event::LeadWait { .. }
+        // The tool `room` shows them to those who need them.
+        | Event::LeadNotes(_)
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)
@@ -130,6 +132,12 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         Event::Lead { machine: id, agent } => {
             format!("{agent}@{} became the lead", machine(*id))
         }
+        Event::LeadStep(step) => match step.read() {
+            Ok(LeadStep::Takes { agent, .. }) => {
+                format!("{agent}@{} took over as the lead", item.machine)
+            }
+            _ => return String::new(),
+        },
         Event::MachineJoined { name, .. } => format!("{name} joined the room"),
         Event::MachineRemoved { machine: id, .. } => {
             format!("{} left or was removed", machine(*id))

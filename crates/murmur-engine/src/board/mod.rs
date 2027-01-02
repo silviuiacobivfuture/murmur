@@ -5,9 +5,9 @@
 //! the acts on top that are not in it yet. Who works on it and reviews it is only
 //! in the log.
 //!
-//! `state` folds the acts of one task, `people` knows who led when, `view` puts
+//! `state` folds the acts of one task, `may` says whether each counts, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, `free` is for projects without checks, `proof` for what a
+//! after messages about tasks, `proposals` for what agents propose, `free` is for projects without checks, `proof` for what a
 //! reviewer has to say, `plan` and `planning` for goals and the order of tasks, `refusals` knows what Plane did not take, and `review` says what
 //! follows as time goes by.
 
@@ -17,12 +17,14 @@ mod consent;
 mod copy;
 mod flow;
 mod free;
+mod may;
 mod moved;
 mod notes;
 mod people;
 mod plan;
 mod planning;
 mod proof;
+mod proposals;
 mod refusals;
 mod review;
 mod seats;
@@ -41,6 +43,7 @@ use murmur_proto::{
 pub use self::{
     flow::{FlowRoom, LEAD_AWAY, flow},
     plan::Parts,
+    proposals::Judging,
     refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
@@ -64,6 +67,7 @@ pub(crate) struct Board {
     acts: BTreeMap<EntryId, (Moment, TaskEntry)>,
     carried: BTreeMap<EntryId, BTreeMap<Moment, Said>>,
     pub(crate) people: People,
+    proposals: proposals::Proposals,
     /// The last list from Plane. It is not in the log.
     plane: Option<SharedTasks>,
     /// A newer one, for which entries are still on their way.
@@ -107,9 +111,13 @@ impl Board {
         self.carried.clear();
         self.logged_keys.clear();
         self.people = People::default();
+        self.proposals = proposals::Proposals::default();
     }
 
     pub(crate) fn learn(&mut self, at: Moment, entry: TaskEntry) {
+        let Some(entry) = self.proposals.learn(at, entry) else {
+            return;
+        };
         match entry.act {
             TaskAct::Carried {
                 entry,
@@ -224,6 +232,7 @@ impl Board {
                 }
             }
         }
+        self.keep_proposals(&mut kept, now, is_old);
         kept
     }
 
@@ -251,6 +260,7 @@ impl Board {
     }
 
     pub(crate) fn forget(&mut self, id: EntryId) {
+        self.proposals.forget(id);
         self.acts.remove(&id);
         self.logged_keys.remove(&id);
         self.carried.retain(|_, said| {

@@ -1,6 +1,6 @@
 //! What was done to tasks.
 
-use murmur_proto::{PastKind, TaskAct, TaskEntry, TaskState};
+use murmur_proto::{Judged, PastKind, TaskAct, TaskEntry, TaskState};
 
 use super::words::{Said, quoted, said, with};
 use crate::Engine;
@@ -51,6 +51,19 @@ impl Engine {
                 with(Decision, format!("did not understand {task}"), what)
             }
             TaskAct::Allow { .. } => said(Decision, format!("allowed {task}")),
+            TaskAct::Comment { text, .. } => with(Task, format!("commented on {task}"), text),
+            TaskAct::Propose { draft, .. } => {
+                said(Task, format!("proposed {}", quoted(&draft.title)))
+            }
+            TaskAct::Judge { verdict, note, .. } => {
+                let what = match verdict {
+                    Judged::Added => "added a proposal as a task",
+                    Judged::Changed => "changed a task for a proposal",
+                    Judged::Joined => "joined a proposal with a task",
+                    Judged::Refused => "refused a proposal",
+                };
+                with(Decision, what.to_owned(), note)
+            }
             TaskAct::Checked { .. }
             | TaskAct::Follow { .. }
             | TaskAct::Carried { .. }

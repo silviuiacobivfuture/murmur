@@ -33,6 +33,7 @@ impl Engine {
             engine.expire_overdue(now)?;
             let short_of = engine.disk_short_of();
             let (messages, dialogs) = (&engine.messages, &engine.dialogs);
+            let leads = &engine.leads;
             // Nobody closes those of a machine that left.
             let members = &engine.members;
             let (history, releases) = (&engine.history, &engine.releases);
@@ -41,6 +42,7 @@ impl Engine {
                 messages.is_open(id)
                     || releases.is_needed(id)
                     || tasks.needed.contains(&id)
+                    || leads.is_needed(id)
                     || (dialogs.is_open(id) && members.contains(id.author))
             });
             // All about a task goes at once, or the rest would tell something else.

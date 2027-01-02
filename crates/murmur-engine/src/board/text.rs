@@ -2,7 +2,7 @@
 //! left of what somebody said about it.
 
 use murmur_core::Address;
-use murmur_proto::{AgentRef, DONE_WHEN, NOT_PART, TaskAct, TaskDraft};
+use murmur_proto::{AgentRef, COMMENTED, DONE_WHEN, NOT_PART, TaskAct, TaskDraft};
 
 /// A task's text, as it is shown and as Plane gets it.
 pub fn task_text(draft: &TaskDraft) -> String {
@@ -40,6 +40,7 @@ pub(super) fn note(act: &TaskAct) -> String {
         TaskAct::GiveBack { missing, .. } => missing,
         TaskAct::Wait { what, .. } | TaskAct::Unclear { what, .. } => what,
         TaskAct::Stop { why, .. } | TaskAct::Move { why, .. } | TaskAct::Cancel { why, .. } => why,
+        TaskAct::Comment { text, .. } => text,
         TaskAct::Plan { note, .. } => note,
         TaskAct::Risk { risk, .. } => risk.words(),
         _ => "",
@@ -74,6 +75,7 @@ impl Did {
             } => Self::Other("The checks passed"),
             TaskAct::Checked { .. } => Self::Other("murmur could not see the checks"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
+            TaskAct::Comment { .. } => Self::Other(COMMENTED),
             TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
             TaskAct::Wait { .. } => Self::Other("Waits"),
             _ => Self::Moved,

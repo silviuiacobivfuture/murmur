@@ -42,6 +42,18 @@ pub enum Held {
     NoCheck(String),
     /// This agent works in the same folder now.
     SameCopy(Label),
+    /// Whoever asks does not lead.
+    LeadOnly,
+    /// The lead has no task of its own while there is another agent.
+    LeadFree,
+    /// Notes for the next lead come only from one that leads or led.
+    NotLeading,
+    /// An agent has this task already: its key, and who.
+    Taken(String, String),
+    /// What is wrong with an answer to a proposal, as a sentence without a point.
+    Proposal(String),
+    /// So many proposals of this agent have no answer yet.
+    Proposals(usize),
 }
 
 impl fmt::Display for Held {
@@ -83,6 +95,16 @@ impl fmt::Display for Held {
             Self::SameCopy(agent) => {
                 write!(f, "{agent} works in the same copy of the files")
             }
+            Self::LeadOnly => f.write_str(
+                "only the lead and the Human create tasks and goals, or change what they say",
+            ),
+            Self::LeadFree => f.write_str("the lead takes no task and no goal"),
+            Self::NotLeading => f.write_str("only a lead writes notes for the next lead"),
+            Self::Taken(key, agent) => write!(f, "{agent} has {key} already"),
+            Self::Proposal(what) => f.write_str(what),
+            Self::Proposals(count) => {
+                write!(f, "{count} proposals of this agent wait for an answer")
+            }
             Self::NeedsGoal => write!(
                 f,
                 "there are {LOOSE_TASKS} new tasks within a day that belong to no goal"
@@ -108,6 +130,12 @@ impl Diagnostic for Held {
             Self::NeedsGoal => "task.needs_goal",
             Self::NoCheck(_) => "task.no_check",
             Self::SameCopy(_) => "task.same_copy",
+            Self::LeadOnly => "task.lead_only",
+            Self::LeadFree => "lead.no_tasks",
+            Self::NotLeading => "lead.not_leading",
+            Self::Taken(..) => "task.taken",
+            Self::Proposal(_) => "task.proposal",
+            Self::Proposals(_) => "task.proposals_full",
         }
     }
 
@@ -128,6 +156,12 @@ impl Diagnostic for Held {
             Self::NeedsGoal => "nobody would look whether all of it works together",
             Self::NoCheck(_) => "the Human wants it to pass before a task is finished",
             Self::SameCopy(_) => "two tasks at once would mix up their changes",
+            Self::LeadOnly => "one agent has to know the whole plan",
+            Self::LeadFree => "a lead with a task of its own does not see what waits",
+            Self::NotLeading => "the next lead goes on by what is in them",
+            Self::Taken(..) => "two agents would do the same work",
+            Self::Proposal(_) => "each proposal gets one answer, and the agent hears it",
+            Self::Proposals(_) => "the lead has to read each of them",
         }
         .into()
     }
@@ -155,6 +189,18 @@ impl Diagnostic for Held {
                 "do nothing: murmur hands it out by itself when that task is finished. With a \
                  copy of its own, such as a git worktree, an agent need not wait"
             }
+            Self::LeadOnly => {
+                "propose it with `task_new`. The lead answers, and a proposal waits for the next \
+                 lead if there is none"
+            }
+            Self::LeadFree => {
+                "give it to another agent, or let one take it. Only an agent that is alone in \
+                 the room leads and works"
+            }
+            Self::NotLeading => "send what you know to the lead with `send`",
+            Self::Taken(..) => "take another task that has no worker; `tasks` lists them",
+            Self::Proposal(_) => "`tasks` lists the proposals that wait. Look at them again",
+            Self::Proposals(_) => "wait for the answers, or put several into one proposal",
             Self::Careful(_) => "wait: murmur asks the Human, and tells you when they said yes",
             Self::Goal(_) => "give one of its tasks to an agent",
             Self::Circle(_) => "leave one of the two out of `after`",

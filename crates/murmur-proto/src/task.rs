@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, PlaneId, Risk, room::is_false};
+use crate::{AgentRef, Author, EntryId, Judged, PlaneId, Risk, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -90,7 +90,7 @@ pub struct TaskDraft {
 // `default` below is about options, and asks nothing of what is in them.
 #[serde(bound(deserialize = "A: Deserialize<'de>, T: Deserialize<'de>"))]
 pub enum TaskAct<A = AgentRef, T = TaskId> {
-    /// By an agent that is not the lead, it is a wish that the lead gets.
+    /// By an agent that is not the lead, it becomes `Propose`.
     New {
         /// Until 0.4 a task was for a team. Only read, to know that it was one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -107,7 +107,8 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         task: T,
         draft: TaskDraft,
     },
-    /// To a worker, with a message for it only.
+    /// To a worker, with a message for it only. An agent can also take one for itself that
+    /// nobody has.
     Give {
         task: T,
         to: A,
@@ -229,6 +230,34 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         key: Option<String>,
     },
+    /// A remark for everybody who follows the task. It changes nothing.
+    Comment {
+        task: T,
+        text: String,
+    },
+    /// By an agent that does not lead: what should be a task, or what one should say. It
+    /// waits until the lead or the Human answers, also for the next lead.
+    Propose {
+        /// `None` if the room has only one.
+        project: Option<PlaneId>,
+        draft: TaskDraft,
+        /// The task that should say this, instead of a new one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        about: Option<T>,
+    },
+    /// The answer to a proposal. The first one counts.
+    Judge {
+        /// The entry of `Propose`, as `TaskId::New`.
+        proposal: T,
+        verdict: Judged,
+        /// What it is about now. Of a proposal that is added or changed as it is, murmur
+        /// fills it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<T>,
+        /// The reason, if it is refused.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
     /// The Human read what Plane refused, and wants to see it no longer.
     PutAway {
         task: T,
@@ -295,7 +324,8 @@ impl<A, T> TaskAct<A, T> {
             (Self::New { later: true, .. }, _) => (LEADS, Later),
             (Self::New { .. }, _) => (LEADS, ToDo),
             (Self::Edit { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
-            (Self::Give { .. }, ToDo) => (LEADS, ToDo),
+            // A worker only to itself, and only what nobody has. The engine knows that.
+            (Self::Give { .. }, ToDo) => (&[Human, Lead, Worker], ToDo),
             (Self::Begin { .. }, ToDo) => (&[Murmur], InWork),
             (Self::Finish { .. }, InWork) => (&[Human, Worker], Review),
             (Self::GiveBack { .. }, Review) => (&[Human, Reviewer], InWork),
@@ -321,6 +351,12 @@ impl<A, T> TaskAct<A, T> {
             (Self::Cancel { .. }, Later | ToDo | InWork | Review) => (LEADS, Cancelled),
             (Self::Unclear { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
             (Self::Allow { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
+            (Self::Comment { .. }, Later | ToDo | InWork | Review) => {
+                (&[Human, Lead, Worker, Reviewer], from)
+            }
+            // Any agent. It is about no task yet.
+            (Self::Propose { .. }, _) => (&[Worker, Reviewer], from),
+            (Self::Judge { .. }, _) => (LEADS, from),
             (Self::Carried { .. }, _) => (&[Murmur], from),
             (Self::PutAway { .. }, _) => (&[Human], from),
             _ => return None,

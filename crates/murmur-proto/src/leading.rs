@@ -1,0 +1,163 @@
+//! Who leads next when the lead is gone. murmur does that by itself, so the log says why.
+//!
+//! The Human's own choice is `Event::Lead`. Whatever murmur does about it names that choice
+//! in `after`, and counts only as long as it is the Human's latest one. So machines that
+//! were apart agree afterwards, and the Human always wins.
+
+use murmur_core::{Address, Label};
+use serde::{Deserialize, Serialize};
+
+use crate::EntryId;
+
+/// Of the notes of a lead, in bytes.
+pub const MAX_LEAD_NOTES: usize = 4 * 1024;
+
+/// Why the lead cannot lead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadGone {
+    /// Its machine is off, asleep, or on the other side of a network that is split.
+    MachineAway,
+    /// Its Claude ended.
+    Closed,
+    /// It was removed from the room.
+    Left,
+    /// Claude Code says that the account is at its limit.
+    Limit,
+    /// Its last turn ended with this error, and no other one came.
+    Failed(String),
+    /// It works for very long without doing anything that murmur sees.
+    Stuck,
+}
+
+impl LeadGone {
+    /// By what Claude Code calls the error.
+    pub fn of_error(kind: &str) -> Self {
+        let kind = kind.to_ascii_lowercase();
+        let is_limit = ["limit", "billing", "quota", "credit"];
+        match is_limit.iter().any(|word| kind.contains(word)) {
+            true => Self::Limit,
+            false => Self::Failed(kind),
+        }
+    }
+
+    /// After "because".
+    pub fn words(&self, agent: &Address) -> String {
+        match self {
+            Self::MachineAway => format!("{} cannot be reached", agent.machine),
+            Self::Closed => format!("the Claude of {agent} is closed"),
+            Self::Left => format!("{agent} is not in the room any more"),
+            Self::Limit => format!("the Claude account of {agent} is at its limit"),
+            Self::Failed(kind) => format!("{agent} was stopped by an error ({kind})"),
+            Self::Stuck => format!("{agent} does nothing more"),
+        }
+    }
+}
+
+/// What murmur does about the lead, written by the machine where it happens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum LeadStep {
+    /// An agent of this machine leads now.
+    Takes {
+        agent: Label,
+        /// The Human's latest choice, or the first lead of the room.
+        after: EntryId,
+        /// The choice that was in force until now.
+        replaces: EntryId,
+        why: LeadGone,
+        /// murmur started it for this.
+        started: bool,
+    },
+    /// The lead is here and has another name.
+    Renamed {
+        agent: Label,
+        after: EntryId,
+        replaces: EntryId,
+    },
+    /// This machine is about to start a Claude in place of the lead of `replaces`. The first
+    /// one counts, so that only one starts.
+    Starts { replaces: EntryId, why: LeadGone },
+}
+
+/// What a lead knows that the next one needs. The latest ones of each agent count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeadNotes {
+    pub agent: Label,
+    pub text: String,
+}
+
+/// Why the present one leads, if murmur chose it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadChange {
+    /// In Unix milliseconds.
+    pub at: u64,
+    /// Who led until then, by the last known name.
+    pub before: Address,
+    pub why: LeadGone,
+    /// murmur started it for this.
+    pub started: bool,
+    /// All of it in one or two sentences.
+    pub words: String,
+}
+
+impl LeadChange {
+    pub fn new(at: u64, now: &Address, before: Address, why: LeadGone, started: bool) -> Self {
+        let how = match started {
+            true => "murmur started it as the new lead",
+            false => "It took over as the lead",
+        };
+        let words = format!("{now} leads. {how}, because {}.", why.words(&before));
+        Self {
+            at,
+            before,
+            why,
+            started,
+            words,
+        }
+    }
+}
+
+/// Why nobody could take over. Each one has what the Human can do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeadLack {
+    /// Nothing can start without one.
+    NoPin,
+    /// No machine that is on allows that Claudes start there.
+    NotAllowed,
+    /// One started, or should have, and it did not become the lead. Another one would cost
+    /// again, so the Human decides.
+    StartFailed(Label),
+    /// So many were started within an hour.
+    TooMany(usize),
+    /// No other agent runs, or all of them are stopped by an error.
+    NoAgent,
+}
+
+impl LeadLack {
+    pub fn words(&self) -> String {
+        match self {
+            Self::NoPin => "The room has no PIN, so murmur may start no Claude. Set a PIN in the \
+                            settings, or with `murmur pin set`."
+                .into(),
+            Self::NotAllowed => {
+                "No machine that is on lets murmur start a Claude. Allow it in the \
+                                 settings of a machine, or with `murmur start allow`."
+                    .into()
+            }
+            Self::StartFailed(machine) => format!(
+                "A new lead did not start on {machine}. Look there, and then start one yourself."
+            ),
+            Self::TooMany(count) => format!(
+                "murmur started {count} leads within one hour, so it waits. Look why they stop, \
+                 or start one yourself."
+            ),
+            Self::NoAgent => {
+                "No other agent of yours can lead now. Open a Claude and type `/murmur` in it."
+                    .into()
+            }
+        }
+    }
+}
