@@ -28,8 +28,6 @@ const LATE: Duration = Duration::from_millis(700);
 /// Where nobody can tell whether it was read, as on macOS and Windows. Too early would paste
 /// the wrong thing.
 pub(super) const BLIND: Duration = Duration::from_millis(1500);
-/// The same for a file manager there, which takes its time. Explorer was slower than BLIND.
-const BLIND_FILES: Duration = Duration::from_secs(6);
 /// On Wayland, others can read again and again, and nobody can tell who it is.
 const ENOUGH: Duration = Duration::from_secs(4);
 /// The helper needs no longer for anything.
@@ -93,7 +91,6 @@ pub(super) struct Passing {
     /// What murmur presses there.
     keys: String,
     reads_late: bool,
-    blind: Duration,
 }
 
 impl Passing {
@@ -125,10 +122,6 @@ impl Passing {
             program: focus.program.clone(),
             keys: focus.keys(Act::Paste),
             reads_late: focus.kind == Kind::Remote,
-            blind: match focus.kind {
-                Kind::Files => BLIND_FILES,
-                _ => BLIND,
-            },
         };
         passing.ask(&Ask::Begin {
             window: focus.window(),
@@ -207,7 +200,7 @@ impl Passing {
             return self.back(None);
         } else {
             // The notice does not have to wait for it.
-            let after = u64::try_from(self.blind.as_millis()).unwrap_or(u64::MAX);
+            let after = u64::try_from(BLIND.as_millis()).unwrap_or(u64::MAX);
             return match self.ask(&Ask::Later { after }) {
                 Ok(()) => After::Same,
                 Err(failure) => After::New(failure.message),

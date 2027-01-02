@@ -55,7 +55,10 @@ pub(super) fn serve() {
                     offers = true;
                     say(&Say::Ready { tells });
                 }
-                Err(error) => say(&Say::Failed(failure(&error))),
+                Err(error) => {
+                    offers = true;
+                    say(&Say::Failed(failure(&error)));
+                }
             },
             Ask::Back { seen } => {
                 match board.put_back(seen) {

@@ -1810,7 +1810,7 @@ them.
   reads, but not who. What murmur offers there has the format `application/x-murmur-passing`, so the
   watcher does not count it as a copy. On macOS and Windows, `raw_macos.rs` and `raw_windows.rs` keep
   all formats, and the system stores them again. Nothing tells when a program reads there, so murmur
-  waits 1.5 seconds, and 6 in a file manager. `passing.lock` lets only one helper have the clipboard. On Windows, pictures of the old kind (`CF_BITMAP`, metafiles) and the private
+  waits 1.5 seconds. `passing.lock` lets only one helper have the clipboard. On Windows, pictures of the old kind (`CF_BITMAP`, metafiles) and the private
   formats of a program are not kept. Windows makes a bitmap again from the other formats.
 - Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
   it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur

@@ -191,7 +191,7 @@ If you or a program copy something at that moment, that stays. A password that a
 marked stays on the clipboard for 10 more seconds, and then murmur removes it.
 
 X11 and sway tell murmur when a program reads the clipboard. macOS and Windows do not. There, murmur
-puts the old contents back 1.5 seconds after the key, and 6 seconds after it in a file manager. So a slow program can paste the old contents. Then
+puts the old contents back 1.5 seconds after the key. So a slow program can paste the old contents. Then
 switch off "Paste where the cursor is", and press Ctrl+V yourself.
 
 On GNOME, KDE and COSMIC with Wayland, murmur can press no keys. So the new contents stay on your
