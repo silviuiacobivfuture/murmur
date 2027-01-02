@@ -285,6 +285,12 @@ Asked on 2026-12-26.
 | 249 | A click on an agent opens its settings | Done | Asked for on 2027-01-02. In 0.8.0 |
 | 250 | Chats says who gets a message to several agents | Done | Asked for on 2027-01-02. In 0.8.0. "Whole room" and "Project" under their own heading. A project is always one of Plane |
 | 251 | The line above every view says "Answer", and how many more wait | Done | Asked for on 2027-01-02. In 0.8.0. A number alone did not say what it counts |
+| 252 | Full control of each agent from its chat: model, effort and all / commands, also for leads, the router and subagents. Subagents stand below their agent in Chats | Agreed | Asked for on 2027-01-02. The router is chosen by the same rules as the lead |
+| 253 | Ask another person on the net for an agent, with a reason | Agreed | Asked for on 2027-01-02. The reverse of 214: the owner decides, and says what is allowed |
+| 254 | Anyone can ask to join a room. Each room has a description, and its lead keeps it up to date | Agreed | Asked for on 2027-01-02. The owner decides about each request |
+| 255 | Chat between people, with sounds of its own | Agreed | Asked for on 2027-01-02 |
+| 256 | The screen in herdr does all that the page does | Agreed | Asked for on 2027-01-02 |
+| 257 | Check README and guide against the code again: complete and true | Agreed | Asked for on 2027-01-02. After the parts that are being written are joined, so that it is true for them too |
 
 ## Waiting for a look on real machines
 
