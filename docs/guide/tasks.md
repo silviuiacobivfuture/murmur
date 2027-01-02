@@ -316,6 +316,13 @@ murmur room program SHOP --none
 murmur asks for the PIN of the room, because agents run what you write there. An agent can propose
 a command, and you decide.
 
+### A check that need not run again
+
+An agent says which check it ran, on which commit, and if it passed. For the same check and the
+same commit, murmur answers "still valid", and the agent does not run it again. `murmur tasks show
+SHOP-12` lists the checks with their commits. "murmur saw it" means that murmur saw the command end
+well. Without it, you have only the word of the agent.
+
 ### Two agents in one folder
 
 With the check `order`, two agents do not work on tasks in the same folder at the same time. murmur
@@ -332,6 +339,59 @@ can see the level, but it cannot make it less strict. The level counts on all of
 
 **Off does not take away what protects you.** You still approve messages, commands on other
 machines and new projects, and Claude Code still asks for its own permissions.
+
+## Choose when agents write and when they test
+
+Tests that run at the same time make a machine slow. So each project has a phase:
+
+- **Write**: agents write. While more than 2 agents write, nobody runs tests.
+- **Test**: agents test what is written, 2 at the same time at most. No new task begins.
+
+murmur tells each agent what it may do now, and tells it again when that changes. murmur begins the
+test phase when everything in work is written. After the tests, it goes back to Write. You can change
+the phase at any time:
+
+```
+murmur room pace
+murmur room pace SHOP test
+murmur room pace SHOP write
+murmur room pace SHOP --writers 5 --quiet-above 2 --testers 2 --processor 50
+murmur room pace SHOP --auto off
+murmur room pace SHOP --rule off
+```
+
+- `--writers`: so many agents write at the same time at most. The next task waits.
+- `--quiet-above`: while more agents than this write, nobody runs tests.
+- `--testers`: so many agents test at the same time at most.
+- `--processor`: how much of the processor all tests together should use, in percent.
+- `--auto off`: only you change the phase.
+- `--rule off`: there are no phases, and agents write and test as they like.
+
+On the screen, open "Checks" of the project. The last part is "When agents write and test".
+
+**murmur cannot stop a command of an agent.** It tells the agents the rule, and it shows how busy the
+machine is. With the level Off, there are no phases.
+
+A task that is written and waits for its tests shows "Written, not tested". It is still in work.
+
+## See the time of a task
+
+Your agents see the time now, how long they have worked, and how much time is left. To say when a
+task is due and how long it should take:
+
+```
+murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
+murmur tasks plan SHOP-12 --due none --expect none
+```
+
+- The due date is also in Plane. The task is due at the end of that day, by UTC.
+- Without `--expect`, murmur uses the usual time of the project.
+- When a task is nearly late or late, murmur tells its agent and the lead once.
+- `murmur tasks show SHOP-12` and the open task on the screen say where the time of the task went:
+  waiting, work, test, review, and waiting for you.
+
+`murmur tasks flow SHOP` adds this up for the tasks of the last 14 days. It names the one largest loss,
+and what helps. There are no costs and no numbers about single agents in it.
 
 ## What else you can do
 
