@@ -43,6 +43,7 @@ mod fleet;
 mod humans;
 mod inbox;
 mod levels_login;
+mod log;
 mod login;
 mod login_attacks;
 #[cfg(unix)]

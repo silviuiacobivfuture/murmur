@@ -17,6 +17,7 @@ murmur-cert.workspace = true
 murmur-client.workspace = true
 murmur-core.workspace = true
 murmur-engine.workspace = true
+murmur-log.workspace = true
 murmur-machine.workspace = true
 murmur-net.workspace = true
 murmur-pair.workspace = true

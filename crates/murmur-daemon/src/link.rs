@@ -16,7 +16,7 @@ use crate::{
     hold::{USEFUL, is_lasting},
     host::{hear, say},
     hub::{Hub, lock, now},
-    nets,
+    log, nets,
     relay::Known,
 };
 
@@ -93,6 +93,7 @@ pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
 
 /// Closes a connection, and decides when to try again.
 fn finish(hub: &Hub, peer: &Peer, error: Option<DaemonError>) {
+    let why = error.clone();
     let problem = match error {
         Some(DaemonError::Net(NetError::Lost(_) | NetError::Unreachable)) => {
             // The other machine may have said why it closed the connection.
@@ -114,8 +115,11 @@ fn finish(hub: &Hub, peer: &Peer, error: Option<DaemonError>) {
             .is_some_and(|link| link.peer.connection.stable_id() == stable);
         is_current.then(|| links.remove(&peer.id)).flatten()
     };
-    if ended.is_some() {
+    if let Some(link) = &ended {
         hub.fleet.left(peer.id);
+        if link.protocol.is_some() {
+            hub.log_end(peer.id, link.since.elapsed(), why.as_ref());
+        }
     }
     if problem == Some(DaemonError::Removed) {
         if !hub.told_removed.swap(true, Ordering::Relaxed) {
@@ -209,6 +213,8 @@ async fn greet(
             if let Some(link) = lock(&hub.links).get_mut(&peer.id) {
                 link.protocol = Some(protocol);
             }
+            let name = hub.machine_name(peer.id);
+            hub.log(log::connected(name, peer_dialled(hub, peer)));
             // For those who wait in `protocol`.
             hub.changes.send_modify(|count| *count += 1);
             Ok((send, receive, protocol, known))
@@ -218,6 +224,12 @@ async fn greet(
             Err(NetError::Outdated { here }.into())
         }
     }
+}
+
+fn peer_dialled(hub: &Hub, peer: &Peer) -> bool {
+    lock(&hub.links)
+        .get(&peer.id)
+        .is_some_and(|link| link.dialled)
 }
 
 /// What this machine and the other one agreed on. Waits for it if the connection

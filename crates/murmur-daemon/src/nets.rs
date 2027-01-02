@@ -30,6 +30,7 @@ pub(crate) async fn refresh(hub: &Hub) -> Option<NetId> {
     let found = identify(hub).await.ok();
     let changed = std::mem::replace(&mut *lock(&hub.active_net), found.clone()) != found;
     if changed {
+        hub.fleet.journal.net(found.as_ref());
         hub.changed();
     }
     found

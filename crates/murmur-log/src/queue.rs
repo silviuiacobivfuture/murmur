@@ -58,13 +58,18 @@ impl Log {
         }
     }
 
-    /// Can take a moment: it reads files.
-    pub fn read(&self, wanted: &Wanted) -> io::Result<Vec<LogRecord>> {
+    /// Waits until everything before it is written, but not for ever.
+    pub fn flush(&self) {
         let (done, written) = sync_channel(1);
         if self.jobs.send(Job::Flush(done)).is_ok() {
-            // What is on the disk is better than nothing.
             let _ = written.recv_timeout(Duration::from_secs(2));
         }
+    }
+
+    /// Can take a moment: it reads files.
+    pub fn read(&self, wanted: &Wanted) -> io::Result<Vec<LogRecord>> {
+        // What is on the disk is better than nothing.
+        self.flush();
         files::read(&self.folder, wanted)
     }
 }

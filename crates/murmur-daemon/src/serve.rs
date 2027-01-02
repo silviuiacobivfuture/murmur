@@ -4,9 +4,10 @@ use std::{net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use murmur_client::{Listener, Stream};
 use murmur_net::{Accepted, Handshake, NetError, Port};
-use murmur_proto::{Failure, Reply, Request};
+use murmur_proto::{Failure, LogLevel, LogPart, Reply, Request};
 use tokio::{
     sync::Semaphore,
+    task::block_in_place,
     time::{Instant, sleep, timeout},
 };
 
@@ -18,6 +19,7 @@ use crate::{
     house::House,
     lines::Lines,
     link,
+    log::{self, Journal},
     news::Checker,
     slots::Slots,
     sounds::Speaker,
@@ -87,19 +89,29 @@ pub(crate) async fn run_shown(
 ) -> Result<(), DaemonError> {
     let mut listener = Listener::bind(&config.socket).await?;
     tokio::pin!(shutdown);
+    let (journal, mut no_log) = Journal::open(&config.folder);
+    block_in_place(|| journal.started(&config.version));
     let mut patience = Duration::ZERO;
     loop {
         let port = listen(config.network.listen_address(), patience).await?;
         patience = PORT_FREE;
-        let house = House::open(&config, port).await?;
+        let house = House::open(&config, port, journal.clone()).await?;
+        if let Some(problem) = no_log.take() {
+            house.first().hub.problem(&problem);
+        }
         show(&house);
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
                 house.close().await;
+                block_in_place(|| journal.stopped());
                 return Ok(());
             }
             // This machine is on another net now.
-            () = house.reopen.notified() => false,
+            () = house.reopen.notified() => {
+                let text = "The net changed, so murmur opens its connections again".into();
+                journal.write(log::record(LogLevel::Info, LogPart::Nets, text));
+                false
+            }
             // Nobody can reach this machine until it is opened again.
             () = accept_machines(&house) => true,
             error = accept_clients(&house, &mut listener) => {

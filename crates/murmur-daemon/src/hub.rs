@@ -16,7 +16,7 @@ use std::{
 use murmur_core::{Entry, Label, MachineId};
 use murmur_engine::{Engine, RoomId};
 use murmur_net::{Endpoint, MachineKey};
-use murmur_proto::{Activity, EntryId, Failure, Item, NetId, Transfer, decode};
+use murmur_proto::{Activity, EntryId, Item, NetId, Transfer, decode};
 use murmur_store::{Blobs, Hash, Store};
 use tokio::{
     sync::{Notify, broadcast, watch},
@@ -329,20 +329,6 @@ impl Hub {
         }
         // Fails only when nobody is listening.
         let _ = self.activity.send(activity);
-    }
-
-    pub(crate) fn problem(&self, error: &DaemonError) {
-        self.tell(Activity::Problem(Failure::from(error)));
-    }
-
-    /// Records a transfer's progress, and forgets it once it has ended.
-    pub(crate) fn moved(&self, transfer: Transfer) {
-        if transfer.failed || transfer.done >= transfer.total {
-            lock(&self.transfers).remove(&transfer.id);
-        } else {
-            lock(&self.transfers).insert(transfer.id, transfer.clone());
-        }
-        self.tell(Activity::Moved(transfer));
     }
 
     pub(crate) fn next_id(&self) -> u64 {

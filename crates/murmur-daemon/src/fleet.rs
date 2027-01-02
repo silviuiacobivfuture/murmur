@@ -24,9 +24,8 @@ use crate::{
     hub::{Hub, lock, now},
     human,
     lines::Lines,
-    machine, news, own, sounds, ssh, start, tasks,
-    versions::{self, compare},
-    work,
+    log::Journal,
+    machine, news, own, sounds, ssh, start, tasks, versions, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -55,13 +54,14 @@ pub(crate) struct Fleet {
     house: OnceLock<Weak<House>>,
     updater: Option<Updater>,
     /// From other machines.
-    facts: Mutex<BTreeMap<MachineId, Facts>>,
+    pub(crate) facts: Mutex<BTreeMap<MachineId, Facts>>,
     /// When each last said something about itself.
     heard: Mutex<HashMap<MachineId, Instant>>,
     /// When each was last connected, by the clock of this machine.
     left: Mutex<HashMap<MachineId, u64>>,
     /// Which murmur runs here.
     version: String,
+    pub(crate) journal: Journal,
     pub(crate) news: news::State,
     update: Mutex<Option<(Update, Instant)>>,
     /// `murmur claude` processes by the ID they gave their Claude. Each waits
@@ -95,8 +95,10 @@ impl Fleet {
         updater: Option<Updater>,
         version: String,
         claude: Option<FindClaude>,
+        journal: Journal,
     ) -> Self {
         Self {
+            journal,
             helps: help::State::new(claude),
             updater,
             version,
@@ -140,14 +142,6 @@ impl Fleet {
     /// 0 for one that was not here since the daemon started.
     pub(crate) fn left_at(&self, machine: MachineId) -> u64 {
         lock(&self.left).get(&machine).copied().unwrap_or(0)
-    }
-
-    /// The newest version that can be installed, as far as any machine knows.
-    pub(crate) fn released(&self) -> Option<String> {
-        let facts = lock(&self.facts);
-        let told = facts.values().filter_map(|facts| facts.release.clone());
-        let all = told.chain(self.news.found()).map(|release| release.version);
-        all.max_by(|one, other| compare(one, other))
     }
 
     /// Whether what is known about a machine is not from before `since`.

@@ -19,6 +19,7 @@ use serde::Deserialize;
 
 use crate::{
     DaemonError, files,
+    fleet::Fleet,
     hub::{Active, Hub, lock, now},
 };
 
@@ -292,5 +293,15 @@ fn explain(
             Some(Update::Failed(Failure::from(&refused)))
         }
         update => update,
+    }
+}
+
+impl Fleet {
+    /// The newest version that can be installed, as far as any machine knows.
+    pub(crate) fn released(&self) -> Option<String> {
+        let facts = lock(&self.facts);
+        let told = facts.values().filter_map(|facts| facts.release.clone());
+        let all = told.chain(self.news.found()).map(|release| release.version);
+        all.max_by(|one, other| compare(one, other))
     }
 }

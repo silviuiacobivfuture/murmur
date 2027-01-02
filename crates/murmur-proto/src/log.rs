@@ -63,6 +63,16 @@ pub struct LogRecord {
     pub times: u32,
 }
 
+impl LogRecord {
+    #[must_use]
+    pub fn about(self, about: &str) -> Self {
+        Self {
+            about: about.into(),
+            ..self
+        }
+    }
+}
+
 fn once() -> u32 {
     1
 }

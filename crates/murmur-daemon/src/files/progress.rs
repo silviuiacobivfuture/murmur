@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{Attachment, Direction, Failure, Moving, Transfer};
 
-use crate::{DaemonError, hub::Hub};
+use crate::{DaemonError, hub::Hub, log::Carried};
 
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
@@ -13,6 +13,7 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 pub(super) struct Progress<'a> {
     hub: &'a Hub,
     transfer: Option<Transfer>,
+    carried: Option<Carried>,
     reported: Instant,
 }
 
@@ -37,9 +38,11 @@ impl<'a> Progress<'a> {
             why: None,
             picture: file.media_type.starts_with("image/").then_some(file.hash),
         });
+        let carried = transfer.as_ref().map(|it| Carried::begin(hub, it, file));
         Self {
             hub,
             transfer,
+            carried,
             reported: Instant::now(),
         }
     }
@@ -74,8 +77,15 @@ impl<'a> Progress<'a> {
     pub(super) fn finish(mut self) {
         if let Some(mut transfer) = self.transfer.take() {
             transfer.done = transfer.total;
-            self.hub.moved(transfer);
+            self.ended(transfer);
         }
+    }
+
+    fn ended(&self, transfer: Transfer) {
+        if let Some(carried) = &self.carried {
+            carried.end(self.hub, &transfer);
+        }
+        self.hub.moved(transfer);
     }
 }
 
@@ -88,7 +98,7 @@ impl Drop for Progress<'_> {
                 let lost = NetError::Lost("the connection ended".into());
                 transfer.why = Some(Box::new(Failure::from(&DaemonError::from(lost))));
             }
-            self.hub.moved(transfer);
+            self.ended(transfer);
         }
     }
 }

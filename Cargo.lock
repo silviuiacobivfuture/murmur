@@ -3084,6 +3084,7 @@ dependencies = [
  "murmur-client",
  "murmur-core",
  "murmur-engine",
+ "murmur-log",
  "murmur-machine",
  "murmur-net",
  "murmur-pair",

@@ -35,6 +35,7 @@ mod invite;
 mod join;
 mod lines;
 mod link;
+mod log;
 mod login;
 mod machine;
 mod main_role;

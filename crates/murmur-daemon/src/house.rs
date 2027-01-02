@@ -3,6 +3,7 @@
 //! socket, the web page, and what is known about running Claude instances.
 
 mod list;
+mod members;
 
 use std::{
     path::{Path, PathBuf},
@@ -10,8 +11,8 @@ use std::{
     time::Duration,
 };
 
-use murmur_core::{Label, MachineId};
-use murmur_net::{Members, Port};
+use murmur_core::Label;
+use murmur_net::Port;
 use murmur_proto::Activity;
 use tokio::{
     sync::{Mutex as AsyncMutex, MutexGuard, Notify, Semaphore},
@@ -27,6 +28,7 @@ use crate::{
     guide,
     hub::{Hub, Net, lock, now},
     human,
+    log::Journal,
     login::Logins,
     machine, main_role, nets,
     news::{self, Checker},
@@ -92,17 +94,12 @@ pub(crate) struct House {
     tasks: Mutex<JoinSet<()>>,
 }
 
-/// Lets the endpoint ask about membership.
-struct Membership(std::sync::Weak<Hub>);
-
-impl Members for Membership {
-    fn contains(&self, machine: &MachineId) -> bool {
-        self.0.upgrade().is_some_and(|hub| hub.trusts(*machine))
-    }
-}
-
 impl House {
-    pub(crate) async fn open(config: &Config, port: Arc<Port>) -> Result<Arc<Self>, DaemonError> {
+    pub(crate) async fn open(
+        config: &Config,
+        port: Arc<Port>,
+        journal: Journal,
+    ) -> Result<Arc<Self>, DaemonError> {
         config.network.bound(port.local_address()?);
         let house = Arc::new(Self {
             folder: config.folder.clone(),
@@ -112,6 +109,7 @@ impl House {
                 config.updater.clone(),
                 config.version.clone(),
                 config.find_claude.clone(),
+                journal,
             )),
             port,
             rooms: Mutex::default(),
@@ -230,7 +228,7 @@ impl House {
             self.socket.clone(),
             self.fleet.clone(),
         )?;
-        let members = Arc::new(Membership(Arc::downgrade(&hub)));
+        let members = Arc::new(members::Membership(Arc::downgrade(&hub)));
         let net = Arc::new(match is_hidden {
             true => self.port.open_hidden(hub.key.clone(), members),
             false => self.port.open(hub.key.clone(), members),
