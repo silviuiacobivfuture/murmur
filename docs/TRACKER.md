@@ -325,6 +325,7 @@ Asked on 2026-12-26.
 | 289 | Real terminals in tabs, in the window, on the page and in the command line, on each machine of the Human. What was begun on one computer goes on at another. All colours and programs work as in a normal terminal, and scripts are shown with syntax colours | Agreed | Asked for on 2027-01-02. In the menu: Clipboard, Vault, Terminals, Log, Settings. After 0.9 |
 | 290 | Write a script and run it on several chosen machines. It always has a part that does it and a part that takes it back. Agents can ask for it, and the Human answers each time | Agreed | Asked for on 2027-01-02. First on one machine, then on the others. murmur can check that the second part runs, but not that it takes everything back. After 0.9 |
 | 291 | After an update, each machine has all of the new version: keys, services, the plugin, settings and rooms are changed by murmur itself, and each machine says what was done and what waits for the Human | Agreed | Asked for on 2027-01-02. What the Human chose stays. Machines that are off do it when they come back. For 0.9 |
+| 292 | A checkbox in the settings says if new agents show a terminal window or run in the background. One agent can still differ | Agreed | Asked for on 2027-01-02. The choice was only in "New agent" until now. For 0.9 |
 
 ## Waiting for a look on real machines
 
