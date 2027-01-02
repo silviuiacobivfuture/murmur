@@ -303,8 +303,11 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     // After compaction everything is told again.
     set_back(&fake);
     let compact = json!({"source": "compact"});
+    let before = turns(&fake).len();
     let text = said(&hook(HookEvent::SessionStart, &fake, compact).await);
     assert!(text.contains("As a reviewer"), "{text}");
+    // After `/compact` no turn runs, so it is not at work.
+    assert_eq!(turns(&fake).len(), before);
 }
 
 fn set_back(fake: &Fake) {

@@ -190,12 +190,17 @@ async fn a_guest_needs_full_access() {
     // What the owner used, and where it runs, is not for them.
     assert!(seen.used.is_none() && seen.about.is_none());
     assert!(seen.commands.iter().all(|one| one.screen.is_none()));
-    assert_ne!(ask(act("clear")).await, GuestAnswer::Done);
+    // It renames the conversation of the owner, so it is not among those for guests.
+    for command in ["clear", "rename"] {
+        let refused = Request::Share(ShareAsk::Guest {
+            machine: "alpha".parse().unwrap(),
+            guest: act(command),
+        });
+        assert_eq!(c.code(refused).await, "drive.blocked", "{command}");
+    }
     assert_eq!(ask(act("compact")).await, GuestAnswer::Done);
     let order = plugin.next().await;
     assert!(matches!(order, DriveOrder::Run { .. }), "{order:?}");
-    // It renames the conversation of the owner, so it is not among those for guests.
-    assert_ne!(ask(act("rename")).await, GuestAnswer::Done);
     let runs = state(&a, "one@alpha").await.runs;
     assert!(runs.iter().all(|run| run.by.is_some()), "{runs:?}");
     plugin.silence().await;

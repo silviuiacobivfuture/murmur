@@ -323,7 +323,8 @@ fn ended(env: &mut Env, run: CommandRun) -> Outcome {
             murmur_client::ClientError::Refused(failure),
         )),
         RunState::Done { text, .. } if text.trim().is_empty() => {
-            let line = success(env, &format!("/{} is done. It said nothing.", run.command));
+            let ran = clean(&format!("/{} {}", run.command, run.words));
+            let line = success(env, &format!("{} is done. It said nothing.", ran.trim()));
             env.print(&line)?;
             Ok(exit::OK)
         }

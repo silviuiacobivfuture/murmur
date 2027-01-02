@@ -1370,6 +1370,8 @@ Where each number comes from. murmur makes up none of them:
   kind of the account, its ID and the time of the last answer. The daemon keeps a short hash of the ID
   and nothing else of the account (`limits/plans.rs`). `plan_of` takes the newest value of all
   Claudes with the same hash, on all machines of the Human. So each agent of the account shows the same.
+  Claude Code 2.1.358 keeps the account from plugins. murmur does not look for it in another place.
+  Then each agent shows what its own Claude said, and the account is "Claude Code does not say it".
   The last value stays after a new start, with its age. A window that ended has no number until the
   next answer. `plan_use.rs` has the words for each state.
 - **Money.** murmur has no prices. The amount is Claude Code's own estimate, and each screen says

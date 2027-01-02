@@ -47,8 +47,8 @@ mod tests {
     #[test]
     fn the_notes_are_those_of_the_other_screens() {
         use murmur_proto::{
-            AccountKind, FOOTER_NOTE, MODEL_NOTE, MODELS, NEARLY, NoPlan, OLD_PLAN_NOTE, PLAN_NOTE,
-            PLAN_WINDOWS, ROUTER_NOTE, WindowNow,
+            AccountKind, FOOTER_NOTE, MODEL_NOTE, MODELS, NEARLY, NO_WINDOW, NoPlan, OLD_PLAN_NOTE,
+            PLAN_NOTE, PLAN_WINDOWS, ROUTER_NOTE, WindowNow,
         };
         for note in [MODEL_NOTE, FOOTER_NOTE, ROUTER_NOTE] {
             assert!(SCRIPT.contains(note), "{note}");
@@ -56,6 +56,7 @@ mod tests {
         for note in [
             PLAN_NOTE,
             OLD_PLAN_NOTE,
+            NO_WINDOW,
             &WindowNow::Over.words(|_| String::new()),
         ] {
             assert!(SCRIPT.contains(note), "{note}");
@@ -79,6 +80,7 @@ mod tests {
             AccountKind::Key,
             AccountKind::Cloud,
             AccountKind::Nobody,
+            AccountKind::Unknown,
         ] {
             assert!(SCRIPT.contains(kind.words()), "{}", kind.words());
         }

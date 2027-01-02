@@ -48,13 +48,10 @@ export const tuneOf = (model, effort) => ({
 
 /** With which kind of account it is logged in. murmur keeps no name and no address. */
 export async function account($, answered) {
-  try {
-    const { kind, accountId } = await $.session.identity()
-    return kind ? { account: { kind, ...(accountId ? { id: accountId } : {}), ...(answered ? { answered } : {}) } } : {}
-  } catch {
-    // A version that does not know it.
-    return {}
-  }
+  // Claude Code can keep it from plugins. That is its decision, and murmur asks nowhere else.
+  const { kind, accountId } = await read(() => $.session.identity(), {})
+  if (!kind && !answered) return {}
+  return { account: { kind: kind ?? '', ...(accountId ? { id: accountId } : {}), ...(answered ? { answered } : {}) } }
 }
 
 /** One that this version does not know is left out. */
@@ -73,7 +70,7 @@ export async function look($) {
   if (!servers) return undefined
   const plugins = await read(async () => (await $.state.get({ plugin: 'engine', key: 'plugins' }))?.value, [])
   const mode = await read(async () => (await $.state.get({ plugin: 'engine', key: 'mode' }))?.value, '')
-  const version = await read(() => $.session.version(), '')
+  const version = (await read(() => $.session.version()))?.version ?? ''
   const tools = {}
   for (const { name } of await read(() => $.tool.list(), [])) {
     const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? []

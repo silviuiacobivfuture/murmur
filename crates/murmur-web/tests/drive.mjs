@@ -35,8 +35,8 @@ const fetch = async (path, { body }) => {
   return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
-const context = vm.createContext({ TextEncoder,
-  Node, URL, crypto, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+const context = vm.createContext({
+  Node, URL, TextEncoder, crypto, console, fetch: counted(fetch), AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
   document: {
     hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
     createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),
@@ -74,9 +74,9 @@ context.given = {
   room: 'home', version: '0.9.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: null, pin_set: true,
   machines: [
     { id: [1], name: 'desk', online: true, is_this: true, is_foreign: false, agents: [agent('api')],
-      facts: { starts: { now: [], asked_for: [] }, tunes: { api: { tune: { model: 'sonnet' }, mark: 1 } },
+      facts: { restartable: [], starts: { now: [], asked_for: [], agents: [] }, tunes: { api: { tune: { model: 'sonnet' }, mark: 1 } },
         subagents: { api: [{ id: 'a1', kind: 'Explore', task: 'Look', doing: '', since: now }] }, ended_subagents: {} } },
-    { id: [2], name: 'laptop', online: true, is_this: false, is_foreign: true, human: 'bob', agents: [agent('web')], facts: { subagents: {}, restartable: [] } },
+    { id: [2], name: 'laptop', online: true, is_this: false, is_foreign: true, human: 'bob', agents: [agent('web')], facts: { restartable: [], starts: { now: [], asked_for: [], agents: [] }, subagents: {} } },
   ],
   settings: { tasks: false, lacks: [], agents: [], projects: [] }, tasks: [], plane: null,
 };
@@ -195,7 +195,9 @@ assert.equal(run('conversationLines().filter((one) => one.of && one.one)[0].one.
 assert.ok(run('listedConversations().every((one) => typeof one === "string")'));
 
 // The context and the plan stand in the head, without a PIN and without a question to the machine.
-const facts = Object.assign(run('state.status.machines[0].facts'), { restartable: [], starts: { now: [], agents: [] } });
+// An answer of the daemon took its place meanwhile.
+run('state.status = given');
+const facts = run('given.machines[0].facts');
 const bars = () => drawn('driveScript.made.gauges("api@desk")');
 assert.match(bars().text, /Context.*not known.*Plan.*not known yet/);
 const five = (percent, resets = Date.now() + 3600000) => ({ kind: 'five_hour', percent, resets });
@@ -220,7 +222,7 @@ const { tunes } = facts;
 facts.tunes = {};
 assert.match(bars().text, /not told/);
 facts.tunes = tunes;
-facts.used.plans.api = plan([five(41)], { at: Date.now() - 2 * 3600000 - 60000 });
+facts.used.plans.api = plan([five(41)], { at: Date.now() - 2.5 * 3600000 });
 assert.match(bars().text, /2 h ago/);
 assert.equal(run('driveScript.made.gauges("web@laptop")'), null);
 

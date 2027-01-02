@@ -36,6 +36,11 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 }
 
 #[test]
+fn the_module_in_claude_code_reads_what_claude_code_gives() {
+    run("tests/told.mjs");
+}
+
+#[test]
 fn the_window_and_the_page_use_the_same_words() {
     run("tests/words.mjs");
 }

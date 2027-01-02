@@ -153,6 +153,17 @@ mod tests {
         assert_eq!(of(u64::MAX), 10 * MINUTE);
     }
 
+    /// Claude Code keeps the account from plugins.
+    #[test]
+    fn without_the_account_the_plan_and_its_age_are_known() {
+        let of = |answered| told("", "", Some(5), Some(answered));
+        let first = next(&PlanUse::default(), &of(3 * MINUTE), 10 * MINUTE);
+        assert_eq!(first.kind, AccountKind::Unknown);
+        assert_eq!((first.at, first.windows.len()), (3 * MINUTE, 1));
+        // The same number, said again later.
+        assert_eq!(next(&first, &of(7 * MINUTE), 10 * MINUTE).at, 7 * MINUTE);
+    }
+
     #[test]
     fn nobody_learns_the_account() {
         let one = next(
