@@ -161,7 +161,7 @@ pub(super) const WITH_WORDS: [(&str, &str); 11] = [
     ("project", "Add the ID of a project, or clear."),
     ("rename", "Add the new name."),
     ("subtask", "Add the task."),
-    ("tags", "Add your tags, such as team=shop, or clear."),
+    ("tags", "Add your tags, such as area=shop, or clear."),
 ];
 
 /// Why not, and what to do in place of it.

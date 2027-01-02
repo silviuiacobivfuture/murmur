@@ -11,7 +11,7 @@ const CONNECT: &str = "\
 Examples:
   murmur plane connect
   murmur plane connect https://plane.example.com/shop --key-file ~/plane-key
-  murmur plane connect https://plane.example.com/team --name team --switch
+  murmur plane connect https://plane.example.com/shop --name shop --switch
 
 murmur leads you through it in three steps. The key is typed without being shown, or
 read from the first line of a file. It cannot be given on the command line, where

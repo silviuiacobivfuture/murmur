@@ -279,7 +279,7 @@ mod tests {
         "files/defaults.json",
         "files/context.json",
         "own/0000000000001/room",
-        "rooms/0000000000002/room",
+        "sessions/0000000000002/room",
     ];
 
     /// A restore that is complete, beside the data of before.
@@ -291,8 +291,8 @@ mod tests {
             fs::write(path, part).unwrap();
         }
         fs::write(data.path().join("defaults.json"), "before").unwrap();
-        fs::create_dir_all(data.path().join("rooms/0000000000000")).unwrap();
-        fs::write(data.path().join("rooms/0000000000000/room"), "before").unwrap();
+        fs::create_dir_all(data.path().join("sessions/0000000000000")).unwrap();
+        fs::write(data.path().join("sessions/0000000000000/room"), "before").unwrap();
         if is_ready {
             fs::write(data.path().join(STAGE).join(READY), "").unwrap();
         }
@@ -308,7 +308,7 @@ mod tests {
             let found = fs::read_to_string(place(data, part)).unwrap();
             assert_eq!(found, part);
         }
-        let other = fs::read_to_string(data.join("rooms/0000000000000/room"));
+        let other = fs::read_to_string(data.join("sessions/0000000000000/room"));
         assert_eq!(other.unwrap(), "before");
         assert!(!data.join(STAGE).exists());
     }

@@ -133,7 +133,7 @@ assert.equal(reach('machine'), 'for agents without their own');
 const before = done().length;
 const offs = (node) => all(node, (one) => one.onclick && one.text.trim() === 'Off');
 assert.match(part(0).text, /Start murmur at login\s+If this is off, the machine is away after a restart/);
-offs(part(0))[5].onclick();
+offs(part(0)).find((one) => /^Start murmur at login/.test(one.attributes['aria-label'] || one.attributes.id || '')).onclick();
 await settled2();
 assert.match(shown(), /Do not start murmur at login on desk\?[^]*This does not stop it/);
 run('state.overlay.run()');

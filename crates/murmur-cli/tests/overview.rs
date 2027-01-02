@@ -149,6 +149,7 @@ async fn the_overview_says_who_is_gone_and_does_not_flood() {
         failure: None,
         missing: Some("The room has no PIN. Set one with `murmur pin set`.".into()),
     };
+    status.roles.lead_asks = Some(murmur_proto::LeadAsk::Repair);
     status.web = None;
     let page = status.roles.page.as_mut().unwrap();
     (page.machine, page.is_here) = (None, false);

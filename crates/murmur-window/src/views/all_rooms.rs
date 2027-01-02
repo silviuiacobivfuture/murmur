@@ -50,9 +50,19 @@ fn list(app: &mut App, ui: &mut Ui, status: &Status, opened: &mut Option<String>
         rooms.extend(room_of(status));
     }
     for room in &rooms {
-        if card(app, ui, room, rooms.len() > 1) {
-            *opened = Some(room.id.clone());
-        }
+        // Beside the card, which is a button itself.
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            let start = format!("New agent in {}", room.name);
+            let blocked = app.model.blocked().or(app.cannot_go(&room.id));
+            if kit::icon_button_if(ui, icons::PLUS, &start, blocked).clicked() {
+                app.new_agent_in(ui.ctx(), &room.id);
+            }
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                if card(app, ui, room, rooms.len() > 1) {
+                    *opened = Some(room.id.clone());
+                }
+            });
+        });
     }
     kit::note(
         ui,

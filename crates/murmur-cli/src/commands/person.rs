@@ -105,7 +105,7 @@ async fn write(
         files,
         reply_to,
     });
-    let reply = daemon.perform(env, &request).await?;
+    let reply = daemon.request(env, &request).await?;
     let Reply::People(PeopleReply::Written { .. }) = &reply else {
         return Err(CliError::UnexpectedReply);
     };
@@ -150,7 +150,7 @@ async fn page(
         before: None,
         limit,
     });
-    let reply = daemon.perform(env, &request).await?;
+    let reply = daemon.request(env, &request).await?;
     match &reply {
         Reply::People(PeopleReply::Talk { lines, more }) => {
             let (lines, more) = (lines.clone(), *more);

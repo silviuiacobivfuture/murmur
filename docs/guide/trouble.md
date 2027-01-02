@@ -224,18 +224,8 @@ The Inbox shows it at "Needs a look", and the chat shows the reason. It does not
 On the screen: open "Log". "Connections" says where the cause is, and "Machines" shows the last signs
 of each machine. In the terminal:
 
-1. Look at all your machines:
-
-   ```
-   murmur reach
-   ```
-
-   It shows which machine reaches which, how fast, and how busy each one is.
-2. Ask for the cause. Use the name of your machine:
-
-   ```
-   murmur why desk
-   ```
+1. Run `murmur reach`. It shows which machine reaches which, how fast, and how busy each one is.
+2. Ask for the cause with `murmur why desk`. Use the name of your machine.
 
 murmur compares what your machines saw last. It can say, for example, that the computer was switched
 off, that its memory was full, or that only this machine has no connection. Below the cause you see

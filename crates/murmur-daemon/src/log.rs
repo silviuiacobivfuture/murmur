@@ -208,8 +208,8 @@ impl Hub {
     /// Writes it into the log as something of this room.
     pub(crate) fn log(&self, mut record: LogRecord) {
         // The group of the own machines is no room for the Human.
-        let room = self.room().filter(|_| !own::is_group(self));
-        record.room = room.map(|(_, name)| name.to_string());
+        let name = self.name_at_last().filter(|_| !own::is_place(self));
+        record.room = name.map(|name| name.to_string());
         self.fleet.journal.write(record);
     }
 

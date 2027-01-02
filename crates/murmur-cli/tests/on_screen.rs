@@ -29,6 +29,9 @@ fn reply(request: &Request) -> Reply {
             ..LocalReply::default()
         }),
         Request::Local(_) => Reply::Local(LocalReply::default()),
+        Request::Sounds(murmur_proto::SoundAsk::Show) => {
+            Reply::Sounds(murmur_proto::SoundReply::State(Box::default()))
+        }
         _ => Reply::Done,
     }
 }

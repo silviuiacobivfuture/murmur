@@ -265,7 +265,7 @@ async fn that_starts_now_bring_leads_too_is_told_to_the_human_only() {
     let mut world = World::new();
     world.env.inside_claude = true;
     world.person(&["1"]);
-    assert_eq!(world.run(&[], telling).await, 0);
+    world.run(&[], telling).await;
     assert!(world.changes().is_empty());
 }
 

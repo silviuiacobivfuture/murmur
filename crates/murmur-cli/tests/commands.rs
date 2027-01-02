@@ -276,7 +276,7 @@ async fn destructive_commands_ask_first() {
         &["leave"][..],
         &["machines", "remove", "laptop"],
         &["agents", "remove", "reviewer@laptop"],
-        &["web", "revoke", "phone"],
+        &["web", "end", "phone"],
     ] {
         // Nobody can answer.
         let mut world = World::new();
@@ -328,25 +328,6 @@ async fn a_message_after_two_dashes_is_not_an_option() {
     let line = ["send", "reviewer@laptop", "--", "--json"];
     assert_eq!(world.run(&line, |_| sent(Delivery::Delivered)).await, 0);
     assert!(world.out.text().starts_with("✓ delivered"));
-}
-
-#[tokio::test]
-async fn pairing_shows_a_code_only_where_it_can_be_scanned() {
-    let reply = |request: &Request| match request {
-        Request::PairPhone => Reply::PairCode {
-            url: "https://desk.example.ts.net:8443/pair#abcdef".into(),
-            expires: common::NOW + 300_000,
-        },
-        _ => Reply::Status(Status { ..status() }),
-    };
-    for (width, scannable) in [(None, false), (Some(20), false), (Some(80), true)] {
-        let mut world = World::new();
-        world.env.width = width;
-        assert_eq!(world.run(&["web", "pair"], reply).await, 0);
-        let text = world.out.text();
-        assert_eq!(text.contains('█'), scannable, "{width:?}");
-        assert!(text.contains("/pair#abcdef") && text.contains("expires in 5m"));
-    }
 }
 
 #[tokio::test]

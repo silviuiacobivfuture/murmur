@@ -93,7 +93,11 @@ fn check_plugin(plugin: &str) -> Result<(), ClaudeRefused> {
 fn check_market(source: &str) -> Result<(), ClaudeRefused> {
     let is_url = source.starts_with("https://") && !source.contains(char::is_whitespace);
     let short = source.split_once('/');
-    let is_short = short.is_some_and(|(owner, name)| is_plain(owner) && is_plain(name));
+    // A folder of that machine, such as `../x`, is no market.
+    let is_short = short.is_some_and(|(owner, name)| {
+        let is_folder = owner.starts_with('.') || [".", ".."].contains(&name);
+        is_plain(owner) && is_plain(name) && !is_folder
+    });
     let is_good = is_word(source) && (is_url || is_short);
     is_good.then_some(()).ok_or(ClaudeRefused::Market)
 }
@@ -237,6 +241,8 @@ mod tests {
             "a/b/c",
             "https://a b",
             "../x",
+            "./x",
+            "shop/..",
             "",
         ] {
             let source = source.to_owned();

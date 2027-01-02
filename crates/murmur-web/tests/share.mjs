@@ -394,7 +394,7 @@ await look(borrowed('full'));
 guestSays = () => [200, { reply: 'share', answer: { asks_owner: 'remove_agent' } }];
 inMenu('Remove from the room');
 has(overlay(), 'ann must say yes first');
-assert.deepEqual(await sent(() => press(overlay(), 'Ask ann')), { remove: { agent: 'docs' } });
+assert.deepEqual(await sent(() => press(overlay(), 'Ask the owner')), { remove: { agent: 'docs' } });
 has(page(), 'Waits for ann', 'Remove docs@desk', 'only ann can allow this');
 // Once the agent is gone, it waits no more.
 await look(borrowed('full', { open: view('full', { agents: [view('full').agents[0]], dialogs: [], questions: [] }) }));

@@ -246,7 +246,14 @@ async fn fixing_asks_before_each_change() {
 
 /// What looks like a code in the sources and is none: file names, and what older
 /// machines call some codes.
-const NOT_CODES: [&str; 12] = [
+const NOT_CODES: [&str; 19] = [
+    "claude.ai",
+    "main.not_in_room",
+    "nxplayer.bin",
+    "org.alacritty",
+    "org.tabby",
+    "passing.lock",
+    "past.new",
     "claude.js",
     "log.jsonl",
     "kern.bootsessionuuid",

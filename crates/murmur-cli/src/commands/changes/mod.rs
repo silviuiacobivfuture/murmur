@@ -116,7 +116,8 @@ pub async fn make(
             env.note(AGAIN);
             show(env, status, &change, &now);
             if !env.agree("Change this?", false, "a terminal")? {
-                say(env, daemon, &waits).await?;
+                let no = answer(&waits, false, String::new());
+                daemon.perform(env, &no).await?;
                 return Err(CliError::Declined);
             }
             effect = now;

@@ -189,7 +189,7 @@ answers.clip = () => [400, { code: 'clipboard.full', message: 'there is no room'
 run('state.overlay = null; ways.made.openText()');
 sheet();
 await settled();
-assert.match(sheet().text, /On desk, press Super\+Alt\+Shift\+V to paste it/);
+assert.match(sheet().text, /On desk, press Ctrl\+Alt\+Super\+V to paste it/);
 assert.match(find(sheet(), 'Share').attributes['data-tip'], /Write or paste a text first/);
 write(sheet(), 'shared-text', 'https://shop.example');
 sent();

@@ -220,7 +220,7 @@ await settled();
 assert.deepEqual(change2().change, { set: 'style', style: 'murmur' });
 run("openSettings('hotkeys')");
 await drawn();
-assert.ok(tree.text.includes('In a Moonlight stream, the keys of murmur work there.'));
+assert.ok(tree.text.includes('When Moonlight shows another machine of yours, the keys of murmur work there.'));
 byId('set-keys-change').onclick();
 await drawn();
 const hotkeySheet = () => run("h('div', null, state.overlay.view(state.overlay))");

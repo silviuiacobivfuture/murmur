@@ -32,7 +32,7 @@ const context = vm.createContext({
   Node, URL, console, AbortController, fetch: () => new Promise(() => {}), AbortSignal: {}, setInterval() {}, setTimeout: () => 0, clearTimeout,
   document: {
     hidden: false, activeElement: new Node(), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [],
-    createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: () => null,
+    createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data), getElementById: (id) => (['pick', 'menu', 'overlay'].includes(id) ? new Node() : null),
     documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), head: new Node(),
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
@@ -43,7 +43,7 @@ context.window = context;
 const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 const code = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
 // The last one starts the page, which needs a whole browser.
-vm.runInContext(`${code(listed('src/assets.rs').slice(0, -1))}\nfunction draw() {}`, context);
+vm.runInContext(`${code(listed('src/assets.rs').slice(0, -1))}\nfunction draw() {}\nvar trail = [];`, context);
 for (const file of ['src/chat.rs', 'src/work.rs']) vm.runInContext(`(() => { ${code(listed(file))} })()`, context);
 const run = (text) => vm.runInContext(text, context);
 
@@ -104,14 +104,17 @@ context.serve = (path, body) => {
   return answer ? Promise.resolve(answer) : new Promise(() => {});
 };
 run('call = serve');
+// What was asked before this, nobody answers: two drawings without the chat end it.
+run('workScript.made.tendChat(); workScript.made.tendChat()');
 const settle = async () => { for (let n = 0; n < 10; n += 1) await Promise.resolve(); };
 const edit = 'file_path: src/routes.rs\nnew_string:\none\ntwo\nold_string: one';
 const secret = 'file_path: src/key.rs\nnew_string: abc\nold_string: x';
 context.answer = { older: 'c0', newer: 'end', state: 'ok', skipped: 0, entries: [
   ...used('a', 'Read', 'file_path: src/a.rs'), ...used('b', 'Read', 'file_path: src/b.rs'), ...used('e', 'Edit', edit),
-  entry('agent', 'tool', secret, { name: 'Edit', call: 's', sensitive: true }), entry('agent', 'result', 'fine', { call: 's' }),
   ...used('m', 'mcp__plugin_murmur_murmur__send', 'text: Which port is it?\nto: web@desk\nwhy: x'),
-  ...used('f', 'Bash', 'command: cargo clippy', { failed: true }), entry('agent', 'text', 'I look at the tests now.'), entry('agent', 'text', 'Port 8080.'),
+  ...used('f', 'Bash', 'command: cargo clippy', { failed: true }),
+  entry('agent', 'tool', secret, { name: 'Edit', call: 's', sensitive: true }), entry('agent', 'result', 'fine', { call: 's' }),
+  entry('agent', 'text', 'I look at the tests now.'), entry('agent', 'text', 'Port 8080.'),
   entry('agent', 'tool', 'command: cargo test', { name: 'Bash', call: 'last' }),
 ] };
 const chatOf = async (more) => {

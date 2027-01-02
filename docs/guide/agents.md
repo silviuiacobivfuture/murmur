@@ -340,8 +340,8 @@ their results.
 You can start a new agent without going to its machine. A terminal window opens there, Claude
 starts in it, and joins the room by itself. You do not type `/murmur`.
 
-In the window and on the page, also on your phone, open "Agents" and press "New agent". The same in
-a terminal:
+In the window and on the page, also on your phone, open "Agents" and press "New agent". Or press the
+plus next to the name of a room: "Rooms" has one for each of them. The same in a terminal:
 
 First, allow it once for each machine. murmur shows what this allows, and asks for the PIN. From
 another machine, it also asks for your murmur password the first time:

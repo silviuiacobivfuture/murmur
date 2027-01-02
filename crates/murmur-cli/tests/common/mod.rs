@@ -255,7 +255,12 @@ impl World {
     /// Runs one command with no daemon.
     pub async fn alone(&mut self, line: &[&str]) -> u8 {
         let args = ["murmur"].iter().chain(line).map(OsString::from);
-        run_with(args, Vec::new(), &mut self.env).await
+        let code = run_with(args, Vec::new(), &mut self.env).await;
+        if code != 0 {
+            // Seen only if the test fails.
+            println!("{line:?} ended with {code}: {}", self.err.text());
+        }
+        code
     }
 
     /// The requests that change something.
@@ -267,6 +272,9 @@ impl World {
                 Request::Status
                     | Request::History { .. }
                     | Request::FindRooms
+                    | Request::Nets
+                    | Request::Inbox
+                    | Request::People(murmur_proto::PeopleAsk::Wishes)
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
                     | Request::Login(
                         // It only says who sits there.
@@ -315,6 +323,8 @@ pub async fn serve(
             while let Ok(Some(request)) = lines.read::<Request>().await {
                 requests.lock().unwrap().push(request.clone());
                 let answer = match (&request, (reply.lock().unwrap())(&request)) {
+                    // Commands about an agent look first who is there.
+                    (Request::Status, Reply::Done) => Reply::Status(data::status()),
                     // Nothing is kept, unless a test says so.
                     (Request::Defaults(DefaultsAsk::Show), Reply::Done) => Reply::Defaults {
                         password: false,

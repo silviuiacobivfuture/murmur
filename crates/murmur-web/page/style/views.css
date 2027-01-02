@@ -111,6 +111,7 @@ pre {
 .picture.whole { align-self: flex-start; max-height: 480px; }
 .why-waits { align-self: flex-start; }
 .room-card { padding-top: 10px; padding-bottom: 10px; }
+.room-entry > .room-card { flex: 1; min-width: 0; width: auto; }
 .message-title > .who-name { flex: 0 1 auto; min-width: min-content; max-width: 60%; }
 .state { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .route { flex: 0 1 auto; gap: 6px; }

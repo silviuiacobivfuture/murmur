@@ -7,6 +7,11 @@ const DOCTOR: &str = "Run `murmur doctor`.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
+        "window.agent",
+        "The machine of this agent answered with something that this version of murmur cannot read.",
+        &["Run `murmur update --everywhere`, so that all your machines have the same version."],
+    ),
+    entry(
         "window.already_open",
         "The murmur window is open, but i3 could not bring it to the front.",
         &["Close the window. Then open it again."],

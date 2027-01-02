@@ -16,7 +16,7 @@ const context = vm.createContext({
     createElement: () => thing(''), createElementNS: () => thing(''), createTextNode: () => thing(''), addEventListener() {},
     getElementById: (id) => (isReady ? known.get(id) ?? null : thing(id)), querySelectorAll: () => strong,
   },
-  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, innerWidth: 1280,
+  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, innerWidth: 1280, innerHeight: 800,
   navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', href: 'https://desk.example/' },
 });
 context.window = context;
@@ -74,7 +74,7 @@ context.document.body = body;
 run('show = () => {}');
 const box = Object.assign(thing('menu'), { hidden: true, parentNode: body, getBoundingClientRect: () => ({ width: 200, height: 100 }) });
 const opener = (id, parent) => Object.assign(thing(id), { closest: () => parent, getBoundingClientRect: () => ({ left: 0, right: 40, top: 0, bottom: 40 }) });
-known.set('menu', box).set('task-who', opener('task-who', dialog)).set('rooms', opener('rooms', null));
+known.set('said', {}).set('menu', box).set('task-who', opener('task-who', dialog)).set('rooms', opener('rooms', null));
 run("state.overlay = { kind: 'task' }; state.menu = { id: 'task-who', options: [], choose() {} }; drawMenu()");
 assert.ok(!box.hidden);
 assert.equal(box.parentNode, dialog);
@@ -82,8 +82,8 @@ run("state.overlay = null; state.menu = { id: 'rooms', options: [], choose() {} 
 assert.equal(box.parentNode, body);
 // Escape closes the menu alone. The browser would close the dialog too.
 let prevented = 0;
-context.press = { key: 'Escape', preventDefault: () => { prevented += 1; } };
-run("state.phase = 'ready'; state.overlay = { kind: 'task' }; state.menu = { id: 'task-who', options: [] }; onKey(press)");
+context.escape = { key: 'Escape', preventDefault: () => { prevented += 1; } };
+run("state.phase = 'ready'; state.overlay = { kind: 'task' }; state.menu = { id: 'task-who', options: [] }; onKey(escape)");
 assert.equal(run('state.menu'), null);
 assert.equal(run('state.overlay.kind'), 'task');
 assert.equal(prevented, 1);

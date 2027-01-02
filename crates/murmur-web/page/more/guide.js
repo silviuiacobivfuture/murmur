@@ -8,13 +8,13 @@ const setGuide = (hidden, skipped) => act({ kind: 'guide', path: 'asks/arrange',
 const copyThere = (text) => copyText(text, 'Copied. Paste it there');
 
 // Where this machine is in no room yet.
-const openRoom = (what) => openOverlay(roomEdit(what));
+const askRoom = (what) => openOverlay(roomEdit(what));
 const setupView = () => [
   empty('LAPTOP', 'This machine is not in a room yet',
     'A room connects your machines and their agents. Three steps lead to the first answer of an agent.'),
   column('setup', WIDEST, state.guide
     ? section('guide', GUIDE, faint(state.guide.progress), block(null, guideSteps(state.guide.steps, false)))
-    : line(button('Create a room', () => openRoom('create'), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => openRoom('join'), { blocked: whyNotManage() })),
+    : line(button('Create a room', () => askRoom('create'), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => askRoom('join'), { blocked: whyNotManage() })),
   line(acceptButton())),
 ];
 
@@ -79,7 +79,7 @@ const withRooms = (name) => lateView(roomScript, name);
 // Each opens the dialog that is there for it anyway. It gets the word on the button, for
 // steps with two of them.
 const GUIDE_DOES = {
-  room: (word) => (word === 'Log in there' ? withScript(ownScript, ({ findOwn }) => findOwn()) : openRoom(word === 'Create a room' ? 'create' : 'join')),
+  room: (word) => (word === 'Log in there' ? withScript(ownScript, ({ findOwn }) => findOwn()) : askRoom(word === 'Create a room' ? 'create' : 'join')),
   passing: (word) => approveIn(word === 'Use Auto' ? 'auto' : 'ask'),
   talk: () => (state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'))),
   phone: () => (state.status.web ? withScript(sheets, ({ openOnPhone }) => openOnPhone()) : openSettings('web')),

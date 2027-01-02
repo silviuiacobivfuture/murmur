@@ -213,6 +213,8 @@ pub struct Managing {
     left: Option<String>,
     /// A room was just created, so its agents are to be chosen.
     pub(crate) is_new: bool,
+    /// A new agent is wanted in the shown room, as soon as its machines are known.
+    pub(crate) starts: bool,
     /// What the room that is being created begins with.
     pub(crate) begins: Option<Template>,
     /// Claudes that join next, by name.

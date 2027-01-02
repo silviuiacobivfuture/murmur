@@ -75,7 +75,9 @@ const FILES: [(&str, How); 47] = [
     ),
     (
         "authorized_keys",
-        Reads("murmur writes no line into it; one that `murmur ssh` needed ends with its session"),
+        Reads(
+            "murmur writes no line into it; one that `murmur ssh` needed ends with its Claude session",
+        ),
     ),
 ];
 

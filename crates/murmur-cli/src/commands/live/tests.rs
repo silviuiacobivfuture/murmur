@@ -104,7 +104,7 @@ fn opened(model: &mut Model, place: usize) -> View {
 fn nothing_is_allowed_before_its_end_was_on_the_screen() {
     let long = "One line of it.\n".repeat(40);
     // The dialog, and the message.
-    for place in [1, 2] {
+    for place in [0, 1] {
         let mut model = model(&long);
         let mut view = opened(&mut model, place);
         assert!(matches!(
