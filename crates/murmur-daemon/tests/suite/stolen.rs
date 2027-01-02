@@ -34,6 +34,14 @@ fn remove(name: &str) -> Request {
     }
 }
 
+/// "This machine is lost": out of all rooms, and out of the group where the devices are.
+fn lost(name: &str) -> Request {
+    Request::Login(LoginAsk::Remove {
+        machine: name.parse().unwrap(),
+        password: Secret(PASSWORD.into()),
+    })
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn it_allows_nothing_that_is_asked_later() {
     let (mut a, b, _claude) = led().await;
@@ -113,12 +121,12 @@ async fn until_out(phone: &Browser) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn it_leaves_no_phone_behind() {
-    let [a, mut b] = with_page().await;
+    let [mut a, mut b] = with_page().await;
     let page = page_of(&a).await;
     let honest = Browser::pair(&a, "pixel").await;
     b.until("the phone", |s| s.phones.len() == 1).await;
     b.stop().await;
-    b.as_own = true;
+    (a.as_own, b.as_own) = (true, true);
     let mut liar = Liar::instead_of(&b, &a).await;
     let thief = let_in(&mut liar, &a, &page).await;
     assert_eq!(thief.status().await, 200);
@@ -129,10 +137,9 @@ async fn it_leaves_no_phone_behind() {
         .map(|one| (one.name.as_str(), one.through.as_ref().map(Label::as_str)))
         .collect();
     assert_eq!(through, [("pixel", None), ("tablet", Some("beta"))]);
-    a.ask(remove("beta")).await.unwrap();
+    a.ask(lost("beta")).await.unwrap();
     until_out(&thief).await;
     assert_eq!(honest.status().await, 200);
-    let mut a = a;
     a.stop().await;
     a.resume().await;
     let page = page_of(&a).await;
@@ -149,7 +156,7 @@ async fn nor_one_that_went_on_to_another_page() {
     c.until("the phone", |s| s.phones.len() == 1).await;
     let good = honest.until_pass_for("gamma").await;
     b.stop().await;
-    b.as_own = true;
+    (a.as_own, b.as_own) = (true, true);
     let mut liar = Liar::instead_of(&b, &a).await;
     let thief = let_in(&mut liar, &a, &page).await;
     let pass = thief.until_pass_for("gamma").await;
@@ -163,7 +170,7 @@ async fn nor_one_that_went_on_to_another_page() {
     assert_eq!(thief.status().await, 200);
     // Perhaps only `alpha` knows that the phone came through `beta`. It then ends
     // that as soon as it is back.
-    c.ask(remove("beta")).await.unwrap();
+    c.ask(lost("beta")).await.unwrap();
     a.resume().await;
     until_out(&thief).await;
     assert_eq!(honest.status().await, 200);

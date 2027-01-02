@@ -4,7 +4,8 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    Event, PageAsk, PageFacts, PageRank, PageTry, Pass, PhoneId, Request, RoleFacts, Status,
+    Event, LoginAsk, PageAsk, PageFacts, PageRank, PageTry, Pass, PhoneId, Request, RoleFacts,
+    Status,
 };
 
 use crate::common::{
@@ -234,8 +235,7 @@ async fn what_another_machine_says_shuts_nobody_out_for_ever() {
         }],
         ..PageFacts::default()
     };
-    liar.pretend_page(boasts("http://127.0.0.1:1/"), facts)
-        .await;
+    liar.pretend_page(RoleFacts::default(), facts).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     page_of(&a).await;
     let phone = Browser::pair(&a, PIXEL).await;
@@ -273,8 +273,12 @@ async fn a_machine_that_was_removed_has_no_part_in_the_page() {
     let thief = Browser::enter(&pass).await.unwrap();
     assert_eq!(thief.status().await, 200);
 
-    let machine = "gamma".parse().unwrap();
-    b.ask(Request::RemoveMachine { machine }).await.unwrap();
+    // Out of the group that has the page, and not only out of a room.
+    let lost = LoginAsk::Remove {
+        machine: "gamma".parse().unwrap(),
+        password: password().unwrap(),
+    };
+    b.ask(Request::Login(lost)).await.unwrap();
     let out = async {
         while thief.status().await != 401 {
             tokio::time::sleep(Duration::from_millis(20)).await;

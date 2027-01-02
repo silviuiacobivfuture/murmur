@@ -120,6 +120,27 @@ fn what_a_removed_machine_gave_away_opens_nothing() {
     assert!(!a.engine.is_phone_removed(phone(1)));
 }
 
+/// Whoever stole a machine could name devices with it, and they stayed in the list of the
+/// Human for ever.
+#[test]
+fn a_name_goes_with_the_machine_that_gave_it_until_another_one_gives_it() {
+    let (mut a, mut b, _) = trio();
+    b.engine.set_phone(phone(1), name("thief"), 1_000).unwrap();
+    b.engine.set_phone(phone(2), name("pixel"), 1_000).unwrap();
+    sync(&mut a.engine, &mut b.engine);
+    assert_eq!(names(&a.engine), ["pixel", "thief"]);
+    let machines = a.engine.machines().into_iter();
+    let mut second = machines.filter(|(id, _)| *id == key(2).id());
+    let (_, second) = second.next().unwrap();
+    a.engine.remove(&second, 2_000).unwrap();
+    assert_eq!(names(&a.engine), [""; 0]);
+    // It is signed in here too.
+    a.engine.set_phone(phone(2), name("pixel"), 3_000).unwrap();
+    assert_eq!(names(&a.engine), ["pixel"]);
+    let a = a.restart();
+    assert_eq!(names(&a.engine), ["pixel"]);
+}
+
 #[test]
 fn a_guest_can_neither_let_a_phone_in_nor_shut_one_out() {
     let (mut a, mut b, _) = office();
