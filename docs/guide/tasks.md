@@ -183,8 +183,8 @@ murmur tasks new "A receipt arrives by email" --project SHOP --part-of SHOP-10 -
   that goal, murmur asks the lead once for a lesson. The lead can then propose one sentence for the
   [text of the room](context.md). It counts only after your yes.
 
-To change this for a task that is there already, open it and choose "Goal, order, time and risk" in its
-menu. In a terminal:
+To change this for a task that is there already, open it. Choose "Goal, order, priority, time and risk"
+in its menu. In a terminal:
 
 ```
 murmur tasks plan SHOP-12 --part-of SHOP-10

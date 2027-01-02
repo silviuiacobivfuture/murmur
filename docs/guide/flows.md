@@ -509,7 +509,8 @@ murmur messages again 3f9c2a-7
 
 I know some words, but not the room, so I want to look in all of them.
 
-- Screen: press Alt+F, type the words, and choose "All rooms". Press a room to see what is in it.
+- Screen: press Alt+F, type the words, and choose "All rooms". Press a room to see what is in it. Or
+  press Ctrl+K, type the words, and choose "Look for".
 
 ```
 murmur history --find "price list"
@@ -530,29 +531,11 @@ murmur transfers
 
 A message to a machine that is off waits. It arrives when the machine is back.
 
-### Take back or change a message
-
-I want to stop or correct a message that no agent has yet, so that nobody works on the wrong thing.
-
-- Screen: press "Take back" or "Edit" below the message.
-
-### Send a message again
-
-I want to send a message again that did not arrive, so that I do not write it twice.
-
-- Screen: press "Send again" below the message.
-
 ### Search in a chat
 
 I want to find what an agent wrote, so that I do not read all of it.
 
 - Screen: open the chat and press `f`, or the magnifying glass.
-
-### Search in everything
-
-I want to find a message, a task or a file, so that I do not have to know where it was.
-
-- Screen: press Alt+F and type a word. Or press Ctrl+K, type it, and choose "Look for".
 
 ### See what was decided
 
@@ -1704,7 +1687,7 @@ murmur version
 
 `--rollback` goes back to the version before.
 
-Machines with different versions do not work together. Messages wait until the update.
+Machines with different versions stay connected, but messages wait until both have the same version.
 
 ### Decide later about a new version
 
@@ -1753,7 +1736,8 @@ My computer broke, and I want my rooms on the new one.
 murmur restore desk.murmur-backup
 ```
 
-If another machine of mine runs, the rooms come from there, with everything newer.
+If another machine of mine runs, the rooms come from there, with everything newer. If that machine does
+not answer after the log-in, nothing comes back. Then I run the command again.
 
 ## Repair and removal
 

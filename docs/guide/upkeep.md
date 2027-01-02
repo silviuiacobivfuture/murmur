@@ -36,7 +36,7 @@ murmur installed the update, and if nobody is at that machine.
 | Claude Code plugin | Installs the new plugin | Nothing |
 | Open Claudes | Counts those that still use the old plugin | Start them again. murmur can do this for agents that it started |
 | Window of murmur | Counts the windows that still have the old version | Close the window and open murmur again |
-| Lead of the room | Keeps the lead that you chose before 0.9 | Nothing |
+| Lead of the room | Keeps the present lead. From now on, murmur chooses each new one | Nothing |
 
 To see what was done and what waits for you, run `murmur machines`, or open **Machines** in the window
 or on the page. A machine where something waits has a sign there. Open it to see the reason and the
@@ -44,7 +44,8 @@ button.
 
 - **Try again** runs the parts that failed. `murmur doctor --fix --on laptop` does the same. murmur
   also tries them again by itself, each half hour and when you log in.
-- **Restart** starts an agent again, in the same conversation.
+- **Start them again** starts the agents again, each in the same conversation. On the page, each agent
+  has its own button **Restart**.
 
 murmur does not replace what you changed yourself. If you chose other keys, edited the lines of murmur
 in the settings of your desktop, or edited the service file, your version stays. murmur tells you
@@ -81,9 +82,8 @@ agent. To update from there, type `/murmur update` yourself.
 
 ## Machines with different versions
 
-Machines work together only if they have the same version of murmur. When two versions differ,
-murmur asks you once for all machines. You can see each machine with its version, and update them
-all:
+Machines with different versions of murmur stay connected, but work between them waits. murmur asks
+you once for all machines. You can see each machine with its version, and update them all:
 
 ```
 murmur machines
@@ -136,7 +136,7 @@ also see the largest programs, and how much each agent uses. `--live` shows it a
 
 - Swap has the name that the system uses: swap or zram on Linux, swap on a Mac, page file on
   Windows.
-- "Not available" is always followed by the reason. murmur never shows a guess. For example, most
+- After "not available", you always see the reason. murmur never shows a guess. For example, most
   Windows machines tell their heat only to an administrator.
 - murmur measures often only while somebody looks. At other times it looks once a minute, for the
   history of the last 24 hours. The history starts again when murmur starts again.
@@ -158,8 +158,8 @@ result, with its time. `--again` scans again. `--stop` stops the scan that runs.
 - The sizes are what the files take on the disk. On Windows, they are the lengths of the files.
 - "Things that you may know" are, for example, build results, caches and models. They can be in
   many folders, and are part of the sizes above.
-- "Not found by murmur" is the space that is used, but that no file explains. It is in folders that
-  murmur cannot read, in snapshots, or used by the system.
+- The line "not found by murmur" is the space that is used, but that no file explains. It is in
+  folders that murmur cannot read, in snapshots, or used by the system.
 - murmur leaves out network drives and other disks. Scan each disk by itself.
 - To scan another machine, the room needs a PIN, because names of files can say much about you.
 - A Mac can ask on its screen if murmur may read some folders. You can say no.
@@ -226,6 +226,8 @@ machine has its own settings. To see or change those of another machine, see `mu
 | `cursor` | `all`, `files`, `clips`, `off` | What the small badge beside the pointer shows, on Linux with i3. The default is `all` |
 | `agent-windows` | `on`, `off`, and with `--on` also `as-all` | If new agents get a terminal window. It is for all of your machines, and with `--on` for one. The default is `on` |
 | `terminal` | `auto`, or a program such as `kitty` | Which terminal opens for a new agent. The default is `auto`: murmur finds one |
+| `paste-at-cursor` | `on`, `off` | If the key for paste also pastes where the cursor is. The default is `on` |
+| `stream-keys` | `on`, `off` | If the keys work on the computer that Moonlight shows. The default is `on` |
 | `update-check` | `on`, `off` | If this machine looks for a new version once a day. The default is `on` |
 | `fast-sending` | `on`, `off` | Faster files over poor connections (experimental). The default is `off` |
 
@@ -234,6 +236,8 @@ murmur config
 murmur config set notifications buttons
 murmur config set cursor files
 murmur config set terminal kitty
+murmur config set paste-at-cursor off
+murmur config set stream-keys off
 murmur config set update-check off
 murmur config set agent-windows off
 murmur config set agent-windows on --on desk

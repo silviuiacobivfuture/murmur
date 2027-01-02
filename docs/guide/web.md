@@ -46,7 +46,7 @@ device, its address and the time.
 - **That was not me:** murmur signs the device out. Then change your password. See
   `murmur docs login`.
 
-After 3 wrong passwords, the device must wait. The time becomes longer with each wrong password, up
+After 4 wrong passwords, the device must wait. The time becomes longer with each wrong password, up
 to 15 minutes. All of your machines count together, so another address does not help.
 
 ## See who is signed in

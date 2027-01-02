@@ -84,6 +84,10 @@ murmur restore desk.murmur-backup --through laptop
 If murmur does not find a machine of yours that runs, give its tailnet address. On the screens, type it
 in "Address of one of your machines".
 
+After the log-in, murmur asks your machines which rooms they have. If none of them answers, murmur brings
+nothing back, and shows the error `net.unreachable`. So a room never comes back twice. Make sure that
+one of these machines is on, then run the command again.
+
 ### If no machine is left
 
 The rooms go on from the backup on this computer. Their machines from before are out, and cannot come
