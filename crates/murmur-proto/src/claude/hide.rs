@@ -28,19 +28,29 @@ fn looks_like_a_key(word: &str) -> bool {
         && word.chars().any(|c| c.is_ascii_alphabetic())
 }
 
-/// Arguments without the keys in them. A key can stand after an option such as `--api-key`, or
-/// in an address.
+/// Where the value begins in `--token=abc`, `API_KEY=abc` or `Authorization: Bearer abc`.
+fn value_of_a_key(arg: &str) -> Option<usize> {
+    let head = arg.split("://").next().unwrap_or_default();
+    // The colon of an address is no sign before a value.
+    let mut signs = head.match_indices(['=', ':']);
+    let found = signs.find(|(at, _)| names_a_key(&head[..*at]));
+    found.map(|(at, sign)| at + sign.len())
+}
+
+/// Arguments without the keys in them. A key can stand after an option such as `--api-key`,
+/// in a header, or in an address.
 pub fn hide_keys(args: &[String]) -> Vec<String> {
     let mut is_next = false;
     let hide = |arg: &String| {
-        let is_option = arg.starts_with('-');
+        // A key can begin with a hyphen too.
+        let is_option = arg.starts_with("--") || (arg.starts_with('-') && arg.len() <= 2);
         if std::mem::take(&mut is_next) && !is_option {
             return KEY_MASK.to_owned();
         }
-        if let Some((name, _)) = arg.split_once('=').filter(|(name, _)| names_a_key(name)) {
-            return format!("{name}={KEY_MASK}");
+        if let Some(at) = value_of_a_key(arg) {
+            return format!("{}{KEY_MASK}", &arg[..at]);
         }
-        is_next = is_option && names_a_key(arg);
+        is_next = arg.starts_with('-') && names_a_key(arg);
         match arg.contains("://") {
             true => hide_in_url(arg),
             false if looks_like_a_key(arg) => KEY_MASK.to_owned(),
@@ -50,6 +60,19 @@ pub fn hide_keys(args: &[String]) -> Vec<String> {
     args.iter().map(hide).collect()
 }
 
+/// Where the host begins. Somebody can type a password with signs in it that end a host.
+fn host_of(rest: &str) -> usize {
+    let first = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let port = first.split_once(':').map_or("", |(_, port)| port);
+    let is_port = first.starts_with('[') || port.chars().all(|c| c.is_ascii_digit());
+    let before = if first.contains('@') || is_port {
+        first
+    } else {
+        rest
+    };
+    before.rfind('@').map_or(0, |at| at + 1)
+}
+
 /// Without a password before the host, without all values after the question mark, and without
 /// parts of the path that look like a key.
 pub(super) fn hide_in_url(url: &str) -> String {
@@ -57,16 +80,19 @@ pub(super) fn hide_in_url(url: &str) -> String {
         Some((scheme, rest)) => (format!("{scheme}://"), rest),
         None => (String::new(), url),
     };
+    let at = host_of(rest);
+    let who = if at > 0 {
+        format!("{KEY_MASK}@")
+    } else {
+        String::new()
+    };
+    let rest = &rest[at..];
     let rest = rest.split('#').next().unwrap_or_default();
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
     let (host, path) = path
         .split_once('/')
         .map_or((path, None), |(host, path)| (host, Some(path)));
-    let host = match host.rsplit_once('@') {
-        Some((_, host)) => format!("{KEY_MASK}@{host}"),
-        None => host.to_owned(),
-    };
-    let mut shown = start + &host;
+    let mut shown = start + &who + host;
     if let Some(path) = path {
         let parts = path.split('/').map(|part| match looks_like_a_key(part) {
             true => KEY_MASK,
@@ -109,11 +135,33 @@ mod tests {
                 "https://shop.example/s/•••/mcp",
             ),
             (
+                "--url=https://me:pw@shop.example/v1?key=abc",
+                "--url=https://•••@shop.example/v1?key=•••",
+            ),
+            ("db://me:p/w?x#y@shop:5432/all", "db://•••@shop:5432/all"),
+            ("db://me:p/w@shop/all?a=b", "db://•••@shop/all?a=•••"),
+            (
+                "http://shop:80/@ann/list http://[::1]:80/@ann",
+                "http://shop:80/@ann/list http://[::1]:80/@ann",
+            ),
+            ("--token -abc run", "--token ••• run"),
+            (
                 "-y @shop/server-files ~/code",
                 "-y @shop/server-files ~/code",
             ),
         ] {
             assert_eq!(hide_keys(&words(typed)).join(" "), shown);
+        }
+    }
+
+    #[test]
+    fn no_header_shows_its_key() {
+        for (typed, shown) in [
+            ("Authorization: Bearer a=b", "Authorization:•••"),
+            ("--header=X-Api-Key: abc", "--header=X-Api-Key:•••"),
+            ("Accept: text/html", "Accept: text/html"),
+        ] {
+            assert_eq!(hide_keys(&[typed.to_owned()]), [shown]);
         }
     }
 }

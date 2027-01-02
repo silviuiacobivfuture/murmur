@@ -315,6 +315,8 @@ pub async fn serve(
             while let Ok(Some(request)) = lines.read::<Request>().await {
                 requests.lock().unwrap().push(request.clone());
                 let answer = match (&request, (reply.lock().unwrap())(&request)) {
+                    // Commands about an agent look first who is there.
+                    (Request::Status, Reply::Done) => Reply::Status(data::status()),
                     // Nothing is kept, unless a test says so.
                     (Request::Defaults(DefaultsAsk::Show), Reply::Done) => Reply::Defaults {
                         password: false,
