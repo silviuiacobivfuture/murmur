@@ -30,6 +30,8 @@ case "$1" in
   auth) [ ! -e "$here/logged-out" ] ;;
   agents) cat "$here/sessions" ;;
   stop) ;;
+  --version)
+    if [ -e "$here/version" ]; then cat "$here/version"; else echo "2.1.358 (Claude Code)"; fi ;;
   mcp)
     pwd > "$here/folder"
     if [ "$2" = add-json ]; then

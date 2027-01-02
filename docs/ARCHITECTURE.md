@@ -1278,7 +1278,8 @@ never get it. In the code this is `drive`.
 - **MCP servers** (`drive/parts.rs`, `murmur-proto/src/claude`). `DriveAsk::Parts` puts together the files of
   Claude Code and what its module says: the files know the command, the Claude knows the state. To add
   or remove a server, the daemon starts `claude mcp add-json` or `claude mcp remove` in the folder of
-  the agent. The JSON goes to its input, because other programs can see arguments. On and off and a
+  the agent. The JSON goes to its input, because other programs can see arguments. Claude Code reads it there
+  from 2.1.327 on, so the daemon looks at the version before it changes anything. On and off and a
   new connection are the command `/mcp` in the running Claude.
   - **Keys.** They stay in the files of Claude Code. An answer has only the names of variables and
     headers. In arguments and addresses a key stands as `•••`. Who changes a server sends `Kept`, and

@@ -526,6 +526,13 @@ work there too.
 Only one view is open at a time. A second pane with a view keeps its place and shows "Open it here".
 When the Inbox is beside an agent, the question of the agent is only in the Inbox.
 
+A pane with an agent also has what belongs to its Claude Code:
+
+- The bars for the context and the plan. Press them to open "Usage and status".
+- The commands after a `/`. `/usage`, `/status`, `/clear` and `/mcp` open the same sheets as in the usual
+  layout.
+- "Usage", "Status", "New conversation", "Compact" and "MCP servers" in the menu of the agent.
+
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.
 

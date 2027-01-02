@@ -266,6 +266,8 @@ murmur agents mcp api@laptop remove db
 - **On, off and "Connect again"** need a running agent. They wait until its turn is over.
 - **A server that you did not add,** such as one of a plugin, you can turn on and off here. You cannot
   change or remove it here.
+- **To add or change a server,** the machine of the agent needs Claude Code 2.1.327 or newer. If it is
+  older, murmur changes nothing and says so. Run `claude update` there, then try again.
 - **If Claude Code refuses a change,** murmur puts the old server back, and shows what Claude Code said.
 - **If the machine cannot be reached,** nothing changes. You keep what you typed.
 - Only you can do this. An agent cannot, and a person with whom you share a room cannot.

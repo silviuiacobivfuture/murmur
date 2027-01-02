@@ -53,6 +53,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "parts.old",
+        "murmur saves an MCP server through Claude Code. It gives the keys through the input, so that no other program sees them. Claude Code can read them there from 2.1.327 on.",
+        &[
+            "Run `claude update` on that machine. With Homebrew or WinGet, upgrade it there.",
+            "Then save the server again.",
+        ],
+    ),
+    entry(
         "parts.outdated",
         "Somebody changed the file after you opened it. murmur did not write over that change.",
         &["Open the file again.", "Put your change into the new text."],
