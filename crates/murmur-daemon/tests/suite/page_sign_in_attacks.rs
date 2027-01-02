@@ -4,7 +4,8 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    Event, PageAsk, PageFacts, PageRank, PageTry, Pass, PhoneId, Request, RoleFacts, Status,
+    Event, LoginAsk, PageAsk, PageFacts, PageRank, PageTry, Pass, PhoneId, Request, RoleFacts,
+    Status,
 };
 
 use crate::common::{
@@ -182,7 +183,7 @@ fn boasts(url: &str) -> RoleFacts {
 /// there, and the page stays where it is.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_browser_is_sent_to_an_address_that_is_not_one_of_the_human() {
-    let [a, b, mut c] = with_page().await;
+    let [mut a, b, mut c] = with_page().await;
     let first = page_of(&a).await;
     let post = {
         let page = a.status().await.roles.page.unwrap();
@@ -190,7 +191,7 @@ async fn no_browser_is_sent_to_an_address_that_is_not_one_of_the_human() {
         host(beta.unwrap().url.as_ref().unwrap())
     };
     c.stop().await;
-    c.as_own = true;
+    (a.as_own, c.as_own) = (true, true);
     let mut to_a = Liar::instead_of(&c, &a).await;
     for url in [
         "http://192.0.2.7:47801/",
@@ -213,9 +214,9 @@ async fn no_browser_is_sent_to_an_address_that_is_not_one_of_the_human() {
 /// ever.
 #[tokio::test(flavor = "multi_thread")]
 async fn what_another_machine_says_shuts_nobody_out_for_ever() {
-    let [a, mut b] = with_page().await;
+    let [mut a, mut b] = with_page().await;
     b.stop().await;
-    b.as_own = true;
+    (a.as_own, b.as_own) = (true, true);
     let mut liar = Liar::instead_of(&b, &a).await;
     let far = raw::now() + 400 * 24 * 60 * 60 * 1000;
     let from = "127.0.0.1".parse().unwrap();
@@ -234,8 +235,7 @@ async fn what_another_machine_says_shuts_nobody_out_for_ever() {
         }],
         ..PageFacts::default()
     };
-    liar.pretend_page(boasts("http://127.0.0.1:1/"), facts)
-        .await;
+    liar.pretend_page(RoleFacts::default(), facts).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     page_of(&a).await;
     let phone = Browser::pair(&a, PIXEL).await;
@@ -273,8 +273,12 @@ async fn a_machine_that_was_removed_has_no_part_in_the_page() {
     let thief = Browser::enter(&pass).await.unwrap();
     assert_eq!(thief.status().await, 200);
 
-    let machine = "gamma".parse().unwrap();
-    b.ask(Request::RemoveMachine { machine }).await.unwrap();
+    // Out of the group that has the page, and not only out of a room.
+    let lost = LoginAsk::Remove {
+        machine: "gamma".parse().unwrap(),
+        password: password().unwrap(),
+    };
+    b.ask(Request::Login(lost)).await.unwrap();
     let out = async {
         while thief.status().await != 401 {
             tokio::time::sleep(Duration::from_millis(20)).await;

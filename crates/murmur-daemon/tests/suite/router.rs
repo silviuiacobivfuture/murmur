@@ -42,7 +42,8 @@ pub(super) async fn say(machine: &Machine, text: &str) -> EntryId {
         files: Vec::new(),
         reply_to: None,
     });
-    match machine.ask(say).await.unwrap() {
+    // As each message of the Human in a room with a PIN.
+    match human(machine, say).await.unwrap() {
         Reply::Sent { messages } => messages[0].id,
         other => panic!("unexpected {other:?}"),
     }
@@ -69,7 +70,9 @@ pub(super) fn hand_on(message: EntryId, target: &RouteTarget, session: &str) -> 
 }
 
 pub(super) async fn turn_on(machine: &Machine, on: bool) -> RouterInfo {
-    match machine.ask(route(RouteAsk::Turn { on })).await.unwrap() {
+    // It can start a Claude, so it wants the PIN.
+    let turn = route(RouteAsk::Turn { on });
+    match human(machine, turn).await.unwrap() {
         Reply::Router { router, .. } => router,
         other => panic!("unexpected {other:?}"),
     }
@@ -198,7 +201,7 @@ async fn a_message_goes_on_word_for_word_with_the_note_beside_it() {
         room: other.room.clone(),
         to: other.to.clone(),
     });
-    let Reply::Handed(done) = a.ask(elsewhere).await.unwrap() else {
+    let Reply::Handed(done) = human(&a, elsewhere).await.unwrap() else {
         panic!("not handed on");
     };
     assert!(done.handed.by_human && done.handed.note.is_empty());
@@ -247,14 +250,12 @@ async fn turned_off_it_ends_and_the_quick_way_stays() {
     assert_eq!(info, RouterInfo::default());
     b.until("no router", |s| !s.router.is_on()).await;
     claude.until_called("stop", 1).await;
-    let refused = a
-        .ask(route(RouteAsk::Say {
-            text: "x".into(),
-            files: Vec::new(),
-            reply_to: None,
-        }))
-        .await;
-    assert_eq!(refused.unwrap_err().failure().code, "route.away");
+    let say = route(RouteAsk::Say {
+        text: "x".into(),
+        files: Vec::new(),
+        reply_to: None,
+    });
+    assert_eq!(human_code(&a, say).await, "route.away");
     let found = a.ask(find("the search is slow")).await.unwrap();
     assert!(matches!(found, Reply::Routed(_)));
     sleep(Duration::from_secs(2)).await;

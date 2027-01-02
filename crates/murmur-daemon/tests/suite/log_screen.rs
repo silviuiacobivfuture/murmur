@@ -6,7 +6,11 @@ use murmur_client::{ClientError, place::Place};
 use murmur_proto::*;
 use tokio::time::{Instant, sleep};
 
-use crate::common::{browser::Browser, pages::turn as page, *};
+use crate::common::{
+    browser::Browser,
+    pages::{turn as page, until_one_group},
+    *,
+};
 
 fn ask(ask: LogAsk) -> Request {
     Request::Log(ask)
@@ -111,7 +115,9 @@ async fn an_agent_cannot_open_the_log_even_with_the_password() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_reads_only_where_the_password_was_typed() {
-    let (a, _b) = pair().await;
+    let (a, b) = pair().await;
+    // The page closes once when the groups of the two machines become one.
+    until_one_group(&[&a, &b]).await;
     page(&a, true).await;
     let phone = Browser::pair(&a, "phone").await;
     let tablet = Browser::pair(&a, "tablet").await;

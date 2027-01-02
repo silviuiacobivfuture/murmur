@@ -1,16 +1,17 @@
 //! Https on the pages of several machines, with whole daemons.
 
-use murmur_proto::{Request, Status};
+use murmur_proto::{LoginAsk, Request, Secret, Status};
 
 use crate::common::{https::*, pages::*, phone::Browser, *};
 
 /// What is stored on a machine whose daemon has stopped, as its own program reads it.
-fn stored(machine: &Machine) -> String {
+fn stored(machine: &mut Machine) -> String {
+    machine.as_own = true;
     #[derive(serde::Deserialize)]
     struct Stored {
         storage_key: [u8; 32],
     }
-    let data = machine.folder.path().join("data");
+    let data = crate::common::raw::data(machine);
     let json = std::fs::read(data.join("session.json")).unwrap();
     let stored: Stored = serde_json::from_slice(&json).unwrap();
     let store = murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap();
@@ -52,7 +53,7 @@ async fn all_pages_get_https_from_one_authority_that_is_gone() {
     b.until("all have theirs", is_done).await;
 
     a.stop().await;
-    let kept: serde_json::Value = serde_json::from_str(&stored(&a)).unwrap();
+    let kept: serde_json::Value = serde_json::from_str(&stored(&mut a)).unwrap();
     assert_eq!(kept["asked"], serde_json::Value::Null);
     let certificates = kept["certificates"].as_array().unwrap();
     assert_eq!(certificates.len(), 1);
@@ -104,14 +105,17 @@ async fn a_new_machine_changes_nothing_for_the_others() {
     assert_eq!(until_secure(&a, "beta").await, second);
 
     // One that was removed has no https any more, and keeps nothing of it.
-    let machine = "gamma".parse().unwrap();
-    a.ask(Request::RemoveMachine { machine }).await.unwrap();
+    let lost = LoginAsk::Remove {
+        machine: "gamma".parse().unwrap(),
+        password: Secret(PASSWORD.into()),
+    };
+    a.ask(Request::Login(lost)).await.unwrap();
     let is_removed = |s: &Status| s.problems.iter().any(|p| p.code == "room.removed");
     c.until("it was removed", is_removed).await;
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     let mut c = c;
     c.stop().await;
-    assert_eq!(stored(&c), "");
+    assert_eq!(stored(&mut c), "");
     assert_eq!(until_secure(&a, "beta").await, second);
 }
 

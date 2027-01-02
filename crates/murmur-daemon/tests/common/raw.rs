@@ -186,10 +186,14 @@ pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry
                 millis: now(),
                 counter: sequence as u32,
             },
-            // The other kinds that tests write are deleted one day.
+            // The other kinds that tests write are deleted one day. An entry that says
+            // something else about its kind is refused.
             lasting: matches!(
                 event,
-                Event::MachineRemoved { .. } | Event::ChangeAsked { .. }
+                Event::MachineRemoved { .. }
+                    | Event::ChangeAsked { .. }
+                    | Event::Main { .. }
+                    | Event::RoleAsked { .. }
             ),
             hash: *blake3::hash(&body).as_bytes(),
             signature: [0; 64],

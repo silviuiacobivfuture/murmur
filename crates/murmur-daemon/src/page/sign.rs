@@ -5,7 +5,9 @@ use std::net::{IpAddr, SocketAddr};
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{MAX_SIGN_INS, NEW_SIGN_IN_MILLIS, PageFacts, PageTry, PhoneId, Secret, SignIn};
+use murmur_proto::{
+    MAX_SIGN_INS, MAX_TRIES, NEW_SIGN_IN_MILLIS, PageFacts, PageTry, PhoneId, Secret, SignIn,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::{choice, home, pause};
@@ -19,7 +21,11 @@ use crate::{
 };
 
 const TRIES: &str = "page_tries";
+/// What the other machines said of theirs. They may be off after a restart of this one.
+const THEIRS: &str = "page_tries_of_others";
 const SIGN_INS: &str = "page_sign_ins";
+
+type Theirs = Vec<(MachineId, Vec<PageTry>)>;
 
 /// The newest sign-ins on all machines, and those that the Human knows.
 #[derive(Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +69,7 @@ pub(crate) fn heard(hub: &Hub, peer: MachineId) -> Result<(), DaemonError> {
     let Some(facts) = hub.fleet.of(peer).and_then(|facts| facts.page) else {
         return Ok(());
     };
+    keep(hub, peer, &facts.tries)?;
     if let Some(new) = &facts.choice {
         choice::adopt(hub, peer, new)?;
     }
@@ -156,14 +163,32 @@ pub(crate) fn signed_in(
     })
 }
 
+/// Keeps what another machine counted, so that a restart helps nobody who guesses.
+fn keep(hub: &Hub, peer: MachineId, tries: &[PageTry]) -> Result<(), DaemonError> {
+    hub.with(|active| {
+        let engine = &active.engine;
+        let mut theirs: Theirs = load(engine, THEIRS)?;
+        let tries = &tries[..tries.len().min(MAX_TRIES)];
+        let before = theirs.iter().find(|(id, _)| *id == peer);
+        if before.map_or(&[][..], |(_, before)| before) == tries {
+            return Ok(());
+        }
+        let own = crate::seen::machines(active);
+        theirs.retain(|(id, _)| *id != peer && own.contains_key(id));
+        theirs.push((peer, tries.to_vec()));
+        save(engine, THEIRS, &theirs)
+    })
+}
+
 /// What the other machines of the Human counted, also those that are away by now.
 fn others(hub: &Hub) -> Result<Vec<PageTry>, DaemonError> {
     hub.with(|active| {
         let engine = &active.engine;
-        let own = crate::seen::machines(active).into_keys();
-        let others = own.filter(|id| *id != engine.id());
-        let tries = others.filter_map(|id| hub.fleet.of(id)?.page);
-        Ok::<_, DaemonError>(tries.flat_map(|facts| facts.tries).collect())
+        let own = crate::seen::machines(active);
+        let theirs: Theirs = load(engine, THEIRS)?;
+        let others = theirs.into_iter();
+        let others = others.filter(|(id, _)| *id != engine.id() && own.contains_key(id));
+        Ok::<_, DaemonError>(others.flat_map(|(_, tries)| tries).collect())
     })
 }
 

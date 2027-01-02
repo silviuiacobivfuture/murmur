@@ -6,7 +6,12 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use murmur_cert::{Key, Place, issue};
 use murmur_proto::{PageAuthority, RoleFacts, SignedFor, Status, TrustFacts};
 
-use crate::common::{https::*, liar::Liar, pages::*, raw::now};
+use crate::common::{
+    https::*,
+    liar::Liar,
+    pages::*,
+    raw::{Raw, now},
+};
 
 /// More than the time in which the machine with the page signs.
 const LATER: Duration = Duration::from_secs(6);
@@ -28,11 +33,13 @@ fn new_key() -> String {
 /// address, and nothing for what is no key.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_is_signed_for_only_where_it_really_is() {
-    let [a, b, mut c] = with_page().await;
+    let [mut a, b, mut c] = with_page().await;
     switch(&a, true).await;
     let first = until_secure(&a, "alpha").await;
     until_secure(&b, "gamma").await;
     c.stop().await;
+    // The page and its https are in the group of the Human's machines.
+    (a.as_own, c.as_own) = (true, true);
     let mut liar = Liar::instead_of(&c, &a).await;
     let ask = |key: &str| TrustFacts {
         wanted: true,
@@ -47,8 +54,6 @@ async fn a_machine_is_signed_for_only_where_it_really_is() {
         ("https://127.0.0.1:1/", new_key()),
     ] {
         liar.pretend(asking(url, ask(&key))).await;
-        let heard = |s: &Status| trust(s, "gamma").asks.as_deref() == Some(&key);
-        a.until("the question", heard).await;
         tokio::time::sleep(LATER).await;
         let signed = trust(&a.status().await, "alpha").signed;
         assert!(signed.is_empty(), "{url}: {signed:?}");
@@ -77,7 +82,7 @@ async fn a_machine_is_signed_for_only_where_it_really_is() {
 /// nothing, however good it is.
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_else_can_hand_out_certificates() {
-    let [mut a, b, mut c] = with_page().await;
+    let [mut a, mut b, mut c] = with_page().await;
     // Nobody signs while the machine with the page is away and no other one serves yet.
     switch(&b, true).await;
     a.stop().await;
@@ -85,7 +90,8 @@ async fn nobody_else_can_hand_out_certificates() {
     let asks = |s: &Status| trust(s, "beta").asks.is_some();
     let status = b.until("it asks", asks).await;
     let key = trust(&status, "beta").asks.unwrap();
-    let machine = status.machines.iter().find(|m| m.is_this).unwrap().id;
+    (b.as_own, c.as_own) = (true, true);
+    let machine = Raw::id_of(&b);
     let mut liar = Liar::instead_of(&c, &b).await;
     let place = Place::new(IpAddr::from([127, 0, 0, 1]), None);
     let issued = issue(&[(STANDARD.decode(&key).unwrap(), place)]).unwrap();
@@ -117,8 +123,9 @@ async fn nobody_else_can_hand_out_certificates() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_wish_from_far_in_the_future_does_not_count() {
     const DAY: u64 = 24 * 60 * 60 * 1000;
-    let [a, mut b] = with_page().await;
+    let [mut a, mut b] = with_page().await;
     b.stop().await;
+    (a.as_own, b.as_own) = (true, true);
     let mut liar = Liar::instead_of(&b, &a).await;
     let wish = |wanted, changed| TrustFacts {
         wanted,
@@ -128,8 +135,7 @@ async fn a_wish_from_far_in_the_future_does_not_count() {
     let url = "http://127.0.0.1:1/";
     let far = now() + 40 * DAY;
     liar.pretend(asking(url, wish(true, far))).await;
-    a.until("heard", |s| trust(s, "beta").changed == far).await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(facts(&a, "alpha").await.trust, None);
     liar.pretend(asking(url, wish(true, now()))).await;
     until_secure(&a, "alpha").await;

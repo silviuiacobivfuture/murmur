@@ -88,11 +88,18 @@ impl Phones {
 }
 
 impl Engine {
+    /// Whether the machine that named a phone is still there. If it was removed, the phone
+    /// is in the list only once another machine, where it is signed in too, names it again.
+    /// Else one that a thief let in stays in the list for ever.
+    fn has_namer(&self, (_, by, _): &Moment) -> bool {
+        !self.members.is_removed(*by)
+    }
+
     /// Phones that are paired, by name.
     pub fn phones(&self) -> Vec<(PhoneId, Label)> {
         let named = self.phones.names.iter();
         let mut phones: Vec<_> = named
-            .filter(|(phone, _)| !self.is_phone_removed(**phone))
+            .filter(|(phone, (at, _))| !self.is_phone_removed(**phone) && self.has_namer(at))
             .map(|(phone, (_, name))| (*phone, name.clone()))
             .collect();
         phones.sort_by(|(a, a_name), (b, b_name)| (a_name, a).cmp(&(b_name, b)));
@@ -126,7 +133,9 @@ impl Engine {
         match &name {
             Some(_) if is_removed => return Err(EngineError::PhoneRemoved),
             None if is_removed => return Ok(()),
-            Some(name) if known.is_some_and(|(_, known)| known == name) => return Ok(()),
+            Some(name) if known.is_some_and(|(at, n)| n == name && self.has_namer(at)) => {
+                return Ok(());
+            }
             _ => {}
         }
         let replaced = known.map(|((at, ..), _)| *at);

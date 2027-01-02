@@ -118,6 +118,17 @@ pub async fn until_signpost(host: &str, to: &str) -> String {
     found.unwrap_or_else(|_| panic!("no signpost to {to}"))
 }
 
+/// The group of the own machines comes together a moment after the room.
+pub async fn until_one_group(all: &[&Machine]) {
+    let knows_all = |status: &Status| {
+        let page = status.roles.page.as_ref();
+        page.is_some_and(|page| page.machines.iter().filter(|one| one.able).count() == all.len())
+    };
+    for machine in all {
+        machine.until("all can serve the page", knows_all).await;
+    }
+}
+
 /// The page is on in `alpha`, and everybody knows.
 pub async fn with_page<const N: usize>() -> [Machine; N] {
     with_page_in(quick()).await
@@ -125,14 +136,7 @@ pub async fn with_page<const N: usize>() -> [Machine; N] {
 
 pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
     let all = machines_in::<N>(timing).await;
-    // The group of the own machines comes together a moment after the room.
-    for machine in &all {
-        let knows_all = |status: &Status| {
-            let page = status.roles.page.as_ref();
-            page.is_some_and(|page| page.machines.iter().filter(|one| one.able).count() == N)
-        };
-        machine.until("all can serve the page", knows_all).await;
-    }
+    until_one_group(&all.iter().collect::<Vec<_>>()).await;
     // Whoever had it first keeps it, except that the group began anew.
     if serves(&all[0].status().await) != Some("alpha") {
         move_to(&all[0], Some("alpha")).await;

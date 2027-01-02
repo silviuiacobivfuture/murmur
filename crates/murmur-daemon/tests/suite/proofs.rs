@@ -204,10 +204,6 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
             machine: beta(),
             folder: None,
         }),
-        PeerAsked::Lead {
-            folder: None,
-            replaces: None,
-        },
         PeerAsked::Wake {
             agent: agent.agent.clone(),
         },
@@ -216,6 +212,12 @@ async fn nothing_starts_or_ends_without_a_proof_of_the_pin() {
         let answer = thief.ask(ask, None).await;
         assert_eq!(problem(&answer), "proof.missing", "{ask:?}");
     }
+    // Nobody chooses a lead, with a proof or without one.
+    let lead = PeerAsked::Lead {
+        folder: None,
+        replaces: None,
+    };
+    assert_eq!(problem(&thief.ask(&lead, None).await), "lead.always");
     let guess = Some((Knows::Pin, "0000"));
     assert_eq!(
         problem(&thief.ask(&asks[0], guess).await),

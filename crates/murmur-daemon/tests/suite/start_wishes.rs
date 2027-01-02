@@ -37,6 +37,8 @@ fn only_answers(status: &Status) {
     });
     let version = std::mem::take(&mut facts.version);
     assert!(!version.is_empty());
+    // That it knows chats between people, as its version would say too.
+    assert!(std::mem::take(&mut facts.people));
     assert_eq!(facts, Facts::default());
     let written = serde_json::to_string(&asked_for).unwrap();
     for own in ["/", "code", "secret", "own", "why", "somebody"] {

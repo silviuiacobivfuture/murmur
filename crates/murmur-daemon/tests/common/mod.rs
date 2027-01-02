@@ -239,7 +239,13 @@ impl Machine {
         };
         match timeout(PATIENCE, search).await {
             Ok(status) => status,
-            Err(_) => panic!("never happened: {what}; {:#?}", self.status().await),
+            Err(_) => {
+                let log = self.folder.path().join("data/log/log.jsonl");
+                let log = std::fs::read_to_string(log).unwrap_or_default();
+                let last = log.len().saturating_sub(6000);
+                let log = log.get(last..).unwrap_or(&log);
+                panic!("never happened: {what}; {:#?}\n{log}", self.status().await)
+            }
         }
     }
 
