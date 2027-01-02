@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use winsafe::{GetAsyncKeyState, HPROCESS, HWND, HwKbMouse, KEYBDINPUT, SendInput, co, prelude::*};
+use winsafe::{GetAsyncKeyState, HPROCESS, HWND, HwKbMouse, KEYBDINPUT, SendInput, co};
 
 use super::{Act, Down, Focus, Key, RELEASE, Unpressed, keys, programs, wait_for_release};
 

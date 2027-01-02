@@ -66,7 +66,8 @@ def files_in(program):
 
 field = common.Field(common.chrome())
 common.text_and_files(murmur, field, lambda: press("ctrl+alt+shift+c"),
-                      lambda: press("ctrl+alt+shift+v"), files_in("thunar"))
+                      lambda: press("ctrl+alt+shift+v"), files_in("thunar"),
+                      lambda: press("ctrl+a"))
 murmur.log()
 
 say("\nWhat file managers offer, and what murmur makes of it")

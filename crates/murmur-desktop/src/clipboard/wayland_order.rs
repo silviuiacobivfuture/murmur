@@ -144,11 +144,9 @@ impl Dispatch<ZwlrDataControlDeviceV1, ()> for Watcher {
         _: &QueueHandle<Self>,
     ) {
         match event {
-            device::Event::Selection { id } => {
-                if let Some(offer) = id {
-                    watcher.note(false);
-                    offer.destroy();
-                }
+            device::Event::Selection { id: Some(offer) } => {
+                watcher.note(false);
+                offer.destroy();
             }
             device::Event::PrimarySelection { id } => match id {
                 Some(offer) => {

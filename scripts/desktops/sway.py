@@ -71,11 +71,15 @@ def opened(command):
     return process
 
 
+def mark():
+    subprocess.run(["wtype", "-M", "ctrl", "a", "-m", "ctrl"], env=murmur.env, check=True)
+    time.sleep(0.5)
+
+
 def files(folder, name):
     process = opened(["dbus-run-session", "thunar", folder])
     if name:
-        subprocess.run(["wtype", "-M", "ctrl", "a", "-m", "ctrl"], env=murmur.env, check=True)
-        time.sleep(0.5)
+        mark()
 
     def end():
         subprocess.run(["pkill", "-f", "thunar"], check=False)
@@ -86,7 +90,7 @@ def files(folder, name):
 allowed = murmur.run("hotkeys").stdout
 check("murmur may press keys on sway", "does not let" not in allowed, allowed)
 field = common.Field(common.chrome())
-common.text_and_files(murmur, field, lambda: hotkey("c"), lambda: hotkey("v"), files)
+common.text_and_files(murmur, field, lambda: hotkey("c"), lambda: hotkey("v"), files, mark)
 murmur.run("clip", "copy", stdin=TEXT.encode())
 out = os.path.join(WORK, "foot")
 terminal = opened(["foot", "sh", "-c", f"cat > {out}"])

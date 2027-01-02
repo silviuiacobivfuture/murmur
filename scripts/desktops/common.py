@@ -218,10 +218,13 @@ def close(process):
     time.sleep(1)
 
 
-def text_and_files(murmur, field, copy, paste, folder_window):
+def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None):
     """The same on each system: a marked text goes into a field of a browser, a marked file
     goes into a field and into another folder. Nobody presses anything but murmur's keys."""
     source = field.open("source")
+    # On Linux, a page that marks its own text does not count as a person who does.
+    mark()
+    time.sleep(0.5)
     check("a marked text is shared", murmur.new_clip(copy), murmur.clips()[-200:])
     close(source)
     target = field.open("target")
