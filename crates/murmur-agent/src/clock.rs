@@ -61,15 +61,19 @@ pub(crate) fn of_task(info: &TaskInfo, now: Option<u64>) -> String {
         };
     }
     out += &format!(", last news {}", ago(info.since, now));
-    let is_active = matches!(info.state, TaskState::InWork | TaskState::Review);
-    if is_active && now.saturating_sub(info.since) > STALE_MILLIS {
+    if is_old(info, now) {
         out += ", which is old: ask before you rely on it";
     }
     out
 }
 
-/// For each turn of an agent that has a task open. Empty for all others.
-pub(crate) fn of_turn(status: &Status, me: &Address, now: u64) -> String {
+fn is_old(info: &TaskInfo, now: u64) -> bool {
+    let is_active = matches!(info.state, TaskState::InWork | TaskState::Review);
+    is_active && now.saturating_sub(info.since) > STALE_MILLIS
+}
+
+/// The tasks that an agent works on or reviews now.
+fn mine<'a>(status: &'a Status, me: &Address) -> impl Iterator<Item = &'a TaskInfo> {
     let is_mine = |task: &&TaskInfo| match task.state {
         TaskState::InWork => task.worker.as_ref() == Some(me),
         TaskState::Review => task.reviewer.as_ref() == Some(me),
@@ -77,8 +81,32 @@ pub(crate) fn of_turn(status: &Status, me: &Address, now: u64) -> String {
     };
     let mine = status.tasks.iter().filter(is_mine);
     let mine = mine.filter(|task| !status.settings.is_free(&task.project));
-    let lines: Vec<_> = mine
-        .take(3)
+    mine.take(3)
+}
+
+/// What makes the time worth a new line: another step, another limit, or one that is over.
+pub(crate) fn signs(status: &Status, me: &Address, now: u64) -> String {
+    let of = |task: &TaskInfo| {
+        let time = &task.place.time;
+        let step = time.now.map(|(step, _)| step);
+        let limits = (time.due, time.expect);
+        let over = (
+            time.is_over(now),
+            time.is_nearly_late(now),
+            time.is_late(now),
+        );
+        format!(
+            "{} {step:?} {limits:?} {over:?} {}",
+            task.key,
+            is_old(task, now)
+        )
+    };
+    mine(status, me).map(of).collect::<Vec<_>>().join("; ")
+}
+
+/// How the tasks of an agent stand in time. Empty if it has none open.
+pub(crate) fn of_turn(status: &Status, me: &Address, now: u64) -> String {
+    let lines: Vec<_> = mine(status, me)
         .map(|task| format!(" {}{}.", frame::key(&task.key), of_task(task, Some(now))))
         .collect();
     match lines.is_empty() {

@@ -472,8 +472,10 @@ murmur tasks plan SHOP-12 --priority none
 
 ## See the time of a task
 
-Your agents see the time now, how long they have worked, and how much time is left. To say when a
-task is due and how long it should take:
+Your agents see the time now, how long they have worked, and how much time is left. murmur tells
+them again when a task is late, nearly late, longer than expected, or without news for a long time.
+If nothing of that is new, it tells them each half hour. To say when a task is due and how long it
+should take:
 
 ```
 murmur tasks plan SHOP-12 --due 2027-01-05 --expect 2h
