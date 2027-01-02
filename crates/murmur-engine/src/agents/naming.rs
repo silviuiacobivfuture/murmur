@@ -35,6 +35,19 @@ impl Agent {
 }
 
 impl Agents {
+    /// Forgets those in other folders, and returns their names and folders.
+    pub(crate) fn keep_those(&mut self, is_kept: impl Fn(&str) -> bool) -> Vec<(Label, String)> {
+        let mut gone = Vec::new();
+        self.by_session.retain(|_, agent| {
+            let stays = is_kept(&agent.folder);
+            if !stays {
+                gone.push((agent.name.clone(), agent.folder.clone()));
+            }
+            stays
+        });
+        gone
+    }
+
     /// Follows the Claude session's own name. Returns whether it changed. Whichever
     /// name the Human gave last counts. So a title that comes after the conversation
     /// got the chosen name is a new name, and one from before is only an old title.

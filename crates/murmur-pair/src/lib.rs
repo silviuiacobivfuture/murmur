@@ -2,6 +2,7 @@
 //! only a verifier. Built on OPAQUE (RFC 9807).
 
 mod attempts;
+mod backup;
 mod context;
 mod error;
 mod handshake;
@@ -10,6 +11,7 @@ mod suite;
 mod weak;
 
 pub use attempts::Attempts;
+pub use backup::{backup_key, check_backup_password};
 pub use context::{Asking, Bind, Context};
 pub use error::PairError;
 pub use handshake::{Joiner, MIN_PASSWORD_CHARS, Pending, SharedKey, Verifier};

@@ -246,7 +246,11 @@ impl Engine {
     }
 
     /// Does what other machines asked of this one, and remembers that it did.
-    fn carry_out(&mut self, requests: Vec<(EntryId, Event)>, now: u64) -> Result<(), EngineError> {
+    pub(crate) fn carry_out(
+        &mut self,
+        requests: Vec<(EntryId, Event)>,
+        now: u64,
+    ) -> Result<(), EngineError> {
         self.refresh(now)?;
         for (id, event) in requests {
             let is_own = self.is_same_human(id.author);

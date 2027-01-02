@@ -17,13 +17,13 @@ use crate::{
 
 pub(crate) type LogKey = ([u8; 32], u64);
 
-const LOG: TableDefinition<LogKey, &[u8]> = TableDefinition::new("log");
-const HEADS: TableDefinition<[u8; 32], u64> = TableDefinition::new("heads");
-const SETTINGS: TableDefinition<&str, &[u8]> = TableDefinition::new("settings");
+pub(crate) const LOG: TableDefinition<LogKey, &[u8]> = TableDefinition::new("log");
+pub(crate) const HEADS: TableDefinition<[u8; 32], u64> = TableDefinition::new("heads");
+pub(crate) const SETTINGS: TableDefinition<&str, &[u8]> = TableDefinition::new("settings");
 /// How much was deleted since the file was last compacted.
 const RELEASED: TableDefinition<(), u64> = TableDefinition::new("released");
 
-const KEY_CHECK: &str = "internal.key_check";
+pub(crate) const KEY_CHECK: &str = "internal.key_check";
 /// The value of `KEY_CHECK`. Raised when older versions could not use the data;
 /// a version that raises it must also convert the older form.
 const FORMAT: &[u8] = b"1";
@@ -63,8 +63,8 @@ pub struct Shown {
 }
 
 pub struct Store {
-    held: Held,
-    sealer: Sealer,
+    pub(crate) held: Held,
+    pub(crate) sealer: Sealer,
 }
 
 impl Store {
@@ -354,7 +354,7 @@ impl Store {
         })
     }
 
-    fn seal(&self, entry: &Entry, received: u64) -> Result<Vec<u8>, StoreError> {
+    pub(crate) fn seal(&self, entry: &Entry, received: u64) -> Result<Vec<u8>, StoreError> {
         let place = log_place(entry.author.0, entry.sequence);
         self.sealer.seal(&place, &encode(entry, received))
     }
@@ -367,10 +367,10 @@ impl Store {
     }
 }
 
-fn log_place(author: [u8; 32], sequence: u64) -> Vec<u8> {
+pub(crate) fn log_place(author: [u8; 32], sequence: u64) -> Vec<u8> {
     [b"log".as_slice(), &author, &sequence.to_le_bytes()].concat()
 }
 
-fn setting_place(name: &str) -> Vec<u8> {
+pub(crate) fn setting_place(name: &str) -> Vec<u8> {
     [b"setting", name.as_bytes()].concat()
 }

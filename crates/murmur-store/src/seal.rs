@@ -20,6 +20,11 @@ impl Sealer {
         Self(XChaCha20Poly1305::new(key.into()))
     }
 
+    /// The same key once more, for somebody who reads beside the store.
+    pub(crate) fn again(&self) -> Self {
+        Self(self.0.clone())
+    }
+
     /// `place` names where the value is stored, so a value moved elsewhere in
     /// the file no longer opens.
     pub(crate) fn seal(&self, place: &[u8], value: &[u8]) -> Result<Vec<u8>, StoreError> {
