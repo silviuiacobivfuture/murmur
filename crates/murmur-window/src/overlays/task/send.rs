@@ -82,7 +82,7 @@ impl TaskSheet {
                     project: self.project_for(app).map(|one| one.id.clone()),
                     draft,
                     module: None,
-                    later: false,
+                    later: self.is_later(),
                 };
                 // Its place goes together with it, so that it happens as a whole.
                 let ask = match self.plan.is_empty() {
@@ -104,7 +104,12 @@ impl TaskSheet {
         let Some(ask) = ask else {
             return;
         };
+        let to = self.gets_it().filter(|_| key.is_none());
+        let action = match to {
+            Some(to) => Action::NewTask { to },
+            None => Action::Task { key, said },
+        };
         self.failure = None;
-        self.waiting = app.act_in(&self.room, Action::Task { key, said }, Request::Task(ask));
+        self.waiting = app.act_in(&self.room, action, Request::Task(ask));
     }
 }

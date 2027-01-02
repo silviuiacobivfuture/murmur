@@ -1,6 +1,7 @@
 //! Shows what came of the actions that `pending.rs` starts.
 
-use murmur_proto::{Failure, Reply};
+use murmur_core::Address;
+use murmur_proto::{Failure, Reply, Request, Sender, TaskAct, TaskAsk};
 
 use crate::{
     action::Action,
@@ -94,6 +95,14 @@ impl App {
             Action::Task { key, .. } => {
                 if let Some(Overlay::Task(sheet)) = &mut self.overlay
                     && sheet.is_for(key.as_deref())
+                {
+                    sheet.refused(failure);
+                    return;
+                }
+            }
+            Action::NewTask { .. } => {
+                if let Some(Overlay::Task(sheet)) = &mut self.overlay
+                    && sheet.is_for(None)
                 {
                     sheet.refused(failure);
                     return;
@@ -314,6 +323,14 @@ impl App {
                 let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));
                 self.overlay.take_if(is_done);
             }
+            Action::NewTask { to } => {
+                self.overlay
+                    .take_if(|open| matches!(open, Overlay::Task(sheet) if sheet.is_for(None)));
+                // One message says both, once the agent has it.
+                if let Reply::Task(task) = &reply {
+                    return self.give_new(room, task.info.key.clone(), to);
+                }
+            }
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
                 self.loaded.want_nets();
@@ -321,5 +338,20 @@ impl App {
             _ => {}
         }
         self.notices.done(done, path);
+    }
+
+    fn give_new(&mut self, room: Option<String>, key: String, to: Address) {
+        let act = TaskAct::Give {
+            task: key.clone(),
+            to: to.clone(),
+            note: String::new(),
+        };
+        let ask = TaskAsk::Act {
+            from: Sender::User,
+            act,
+            sure: false,
+        };
+        let room = room.unwrap_or_else(|| self.here());
+        self.act_in(&room, Action::GiveNew { key, to }, Request::Task(ask));
     }
 }

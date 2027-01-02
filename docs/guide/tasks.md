@@ -120,10 +120,16 @@ murmur asks you for the goal, the reason, and how anybody can tell that the task
 ```
 murmur tasks new
 murmur tasks new "Customers can pay by card" --project SHOP --why "Many give up at the bank transfer" --done "A paid order shows as paid"
+murmur tasks new "Customers can pay by card" --project SHOP --to api@desk
 ```
 
 - `--not` says what is not part of the task.
 - `--later` puts the task into Later, so that nobody begins it now.
+- `--to` gives the task to an agent at once. Without it, the lead decides.
+
+On the screens, "Who does it?" in the sheet "New task" has the same choices: "The lead decides", "Nobody
+yet, keep it in Later", or one of the workers of the project. If an agent works on another task, it
+gets this one next. If murmur cannot give the task to the agent, the task stays in To do.
 
 **Do not write passwords or private things into a task.** Everybody in the project can read it in
 Plane. If the text is difficult to understand, or if a similar task exists, murmur tells you. You

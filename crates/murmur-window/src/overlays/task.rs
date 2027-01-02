@@ -5,10 +5,11 @@ use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Address;
 use murmur_proto::{
     Failure, MAX_TITLE, MIN_TITLE, PlaneId, Planned, ProjectInfo, Request, Sender, TaskAct,
-    TaskAsk, TaskDraft, TaskInfo, Work, WorkRole,
+    TaskAsk, TaskDraft, TaskInfo, TaskState, Work, WorkRole,
 };
 
 mod send;
+mod who;
 
 use super::{
     Next, focus_once,
@@ -54,6 +55,8 @@ pub struct TaskSheet {
     done_when: String,
     not: String,
     who: Option<Address>,
+    /// Who does a new one.
+    next: who::Who,
     project: Option<PlaneId>,
     plan: Plan,
     failure: Option<Failure>,
@@ -71,6 +74,7 @@ impl TaskSheet {
             done_when: String::new(),
             not: String::new(),
             who: None,
+            next: who::Who::default(),
             project: None,
             plan: Plan::default(),
             failure: None,
@@ -329,6 +333,7 @@ impl TaskSheet {
             self.project = Some(projects[chosen].id.clone());
         }
         if let Some(key) = self.project_for(app).map(|one| one.key.clone()) {
+            self.who_fields(app, ui, &key);
             self.plan.show(app, ui, &key, None);
         }
         kit::note(

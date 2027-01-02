@@ -79,6 +79,15 @@ pub enum Action {
         key: String,
         said: String,
     },
+    /// A new one, which this agent gets next.
+    NewTask {
+        to: Address,
+    },
+    /// The second half of that.
+    GiveNew {
+        key: String,
+        to: Address,
+    },
     RefreshTasks,
     /// An account in Plane.
     Plane(Tied),
@@ -201,7 +210,8 @@ impl Action {
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
             Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
-            Self::Task { .. } => "The task was not created".into(),
+            Self::Task { .. } | Self::NewTask { .. } => "The task was not created".into(),
+            Self::GiveNew { key, .. } => format!("{key} is there, but nobody has it yet"),
             Self::Level { key, .. } => format!("The checks of {key} are unchanged"),
             Self::RefreshTasks => "murmur did not look in Plane".into(),
             Self::Plane(tied) => tied.failed(),
@@ -298,6 +308,8 @@ impl Action {
             } => format!("{said} {key}"),
             Self::Level { said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
+            Self::NewTask { .. } => "Created the task".into(),
+            Self::GiveNew { key, to } => format!("Created {key} and gave it to {to}"),
             Self::RefreshTasks => "Looking in Plane".into(),
             Self::Plane(tied) => tied.succeeded(),
             Self::AnswerUpdate {

@@ -8,6 +8,7 @@ use crate::short::without_comments;
 /// A module, so that its names stay apart from those of the page. It uses what the page
 /// has. Only `start.js`, which tells the page what there is, must be last.
 pub(crate) const SCRIPT: &str = concat!(
+    include_str!("../page/seek/rooms.js"),
     include_str!("../page/seek/find.js"),
     include_str!("../page/seek/past.js"),
     include_str!("../page/seek/guide.js"),

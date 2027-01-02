@@ -238,6 +238,7 @@ murmur looks into texts, documents and PDF files in a separate process, away fro
 ```
 murmur history
 murmur history --full
+murmur history --find "price list"
 murmur history --limit 50
 murmur inbox
 murmur inbox api --all

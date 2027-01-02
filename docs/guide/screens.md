@@ -268,6 +268,10 @@ files. All of your words must be in the text, in any order.
 - Press a message to open its chat at that place.
 - Press the arrow beside a file to save it.
 - "Look further back" goes on with older messages.
+- "All rooms" also says how much there is in each of your other rooms. Press a room to open it with
+  the same search.
+
+In a terminal, `murmur history --find "price list"` does the same for one room.
 
 "What was decided" shows what somebody allowed, answered or changed, with the newest first. Each line
 says who did it, when, on which machine and why. You can choose "Decisions", "Tasks", "Agents" or

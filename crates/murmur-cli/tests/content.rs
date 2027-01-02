@@ -4,8 +4,8 @@
 mod common;
 
 use common::{LAPTOP, World, daemon, file, item, label, message, status};
-use murmur_core::Policy;
-use murmur_proto::{Event, Item, Reply, Request};
+use murmur_core::{Policy, Timestamp};
+use murmur_proto::{Event, Findings, Item, Reply, Request};
 
 #[tokio::test]
 async fn files_are_saved_by_hash_into_an_existing_folder() {
@@ -56,6 +56,38 @@ async fn searching_reads_older_pages_until_it_has_enough() {
     let mut world = World::new();
     world.run(&["inbox"], daemon(status(), items)).await;
     assert!(world.out.text().contains("the oldest entry"));
+}
+
+#[tokio::test]
+async fn history_finds_words_and_says_how_to_go_on() {
+    let found = |next| {
+        move |request: &Request| match request {
+            Request::Find(_) => Reply::Found(Findings {
+                items: vec![message(7, "The price list is ready")],
+                tasks: Vec::new(),
+                next,
+            }),
+            _ => Reply::Status(status()),
+        }
+    };
+    let next = Some(Timestamp {
+        millis: 90,
+        counter: 2,
+    });
+    let mut world = World::new();
+    let line = ["history", "--find", "it's price", "-n", "5"];
+    assert_eq!(world.run(&line, found(next)).await, 0);
+    let text = world.out.text();
+    assert!(text.contains("The price list is ready"), "{text}");
+    // It can be copied into a shell as it is.
+    let older = r"murmur history --find 'it'\''s price' --before 90.2";
+    assert!(text.contains(older), "{text}");
+
+    // A search for one letter would find everything.
+    let mut world = World::new();
+    let line = ["history", "--find", " a "];
+    assert_eq!(world.run(&line, found(None)).await, 2);
+    assert!(world.err.text().contains("too short"));
 }
 
 #[tokio::test]

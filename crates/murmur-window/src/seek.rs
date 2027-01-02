@@ -30,7 +30,16 @@ pub enum Part {
 enum Asked {
     /// The words, and whether it goes on further back.
     Words(String, bool),
+    /// The words, in a room that is not shown.
+    Room(String, String),
     Past(Option<PastKind>, bool),
+}
+
+/// What a room has that is not shown.
+pub enum Elsewhere {
+    Asked,
+    Found(Findings),
+    Failed(Failure),
 }
 
 #[derive(Default)]
@@ -48,6 +57,10 @@ pub struct Seek {
     /// Where to look further back.
     pub next: Option<Timestamp>,
     pub failure: Option<Failure>,
+    /// Whether the other rooms are looked at too.
+    pub in_all: bool,
+    /// By room, with the words that were looked for.
+    rooms: HashMap<String, (String, Elsewhere)>,
     /// `None` for all.
     pub kind: Option<PastKind>,
     pub lines: Option<Vec<PastLine>>,
@@ -73,6 +86,10 @@ impl Seek {
     pub fn is_loading(&self) -> bool {
         let is_it = |one: &Asked| matches!(one, Asked::Past(kind, _) if *kind == self.kind);
         self.asked.values().any(is_it)
+    }
+
+    pub fn elsewhere(&self, room: &str) -> Option<&Elsewhere> {
+        self.rooms.get(room).map(|(_, found)| found)
     }
 
     pub fn typed(&mut self) {
@@ -105,6 +122,7 @@ impl App {
                 part: self.seek.part,
                 text: std::mem::take(&mut self.seek.text),
                 focus: self.seek.focus,
+                in_all: self.seek.in_all,
                 ..Seek::default()
             };
         }
@@ -143,6 +161,34 @@ impl App {
         seek.asked.insert(id, Asked::Words(text, before.is_some()));
     }
 
+    /// Looks in the other rooms for what was looked for here, once for each.
+    pub(crate) fn look_elsewhere(&mut self) {
+        if self.seek.looked != self.seek.words() || !self.model.is_online() {
+            return;
+        }
+        let text = self.seek.looked.clone();
+        let here = self.here();
+        let all = self.rooms().iter().map(|room| room.id.clone());
+        let all: Vec<_> = all.filter(|id| *id != here).collect();
+        for room in all {
+            let known = self.seek.rooms.get(&room);
+            if known.is_some_and(|(words, _)| *words == text) {
+                continue;
+            }
+            let ask = FindAsk::Words {
+                text: text.clone(),
+                before: None,
+                limit: FOUND,
+            };
+            let Some(id) = self.link.ask_in(Some(room.clone()), Request::Find(ask)) else {
+                return;
+            };
+            let waits = (text.clone(), Elsewhere::Asked);
+            self.seek.rooms.insert(room.clone(), waits);
+            self.seek.asked.insert(id, Asked::Room(text.clone(), room));
+        }
+    }
+
     pub(crate) fn load_past(&mut self, before: Option<Timestamp>) {
         if self.seek.is_loading() || !self.model.is_online() {
             return;
@@ -169,6 +215,17 @@ impl App {
         let seek = &mut self.seek;
         match (seek.asked.remove(&id), result) {
             (None, result) => return Some(result),
+            (Some(Asked::Room(words, room)), result) => {
+                let found = match result {
+                    Ok(Reply::Found(found)) => Elsewhere::Found(found),
+                    Err(failure) => Elsewhere::Failed(failure),
+                    Ok(_) => return None,
+                };
+                let known = seek.rooms.get_mut(&room);
+                if let Some(known) = known.filter(|(asked, _)| *asked == words) {
+                    known.1 = found;
+                }
+            }
             // Something else was typed meanwhile.
             (Some(Asked::Words(words, _)), _) if words != seek.looked => {}
             (Some(Asked::Words(_, is_more)), Ok(Reply::Found(found))) => {

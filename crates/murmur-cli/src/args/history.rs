@@ -31,4 +31,7 @@ pub struct History {
     /// Show long texts in full
     #[arg(long)]
     pub full: bool,
+    /// Show only tasks, messages, texts and files with all of these words
+    #[arg(long, value_name = "WORDS")]
+    pub find: Option<String>,
 }
