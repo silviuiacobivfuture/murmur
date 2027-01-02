@@ -207,10 +207,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 fn draw(app: &mut App, ui: &mut Ui, lines: &[Line]) {
     for one in lines {
         let is_pressed = line(ui, one);
-        if let To::Agent(who) = &one.to {
-            if let Some(press) = ways::go_on(app, ui, who) {
-                press.carry_out(app);
-            }
+        if let To::Agent(who) = &one.to
+            && let Some(press) = ways::go_on(app, ui, who)
+        {
+            press.carry_out(app);
         }
         if !is_pressed {
             continue;

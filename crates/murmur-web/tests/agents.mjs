@@ -24,6 +24,7 @@ class Node {
 }
 const asked = [];
 const answers = { status: () => [200, { now: Date.now(), phone: 'phone', unlocked: run('state.unlocked'), here: false, problems: [], status: run('state.status') }] };
+answers.explain = ({ code }) => [200, code === 'start.folder' ? { code, meaning: 'It may not be used.', steps: ['Allow it.', 'Choose another one.'] } : null];
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const settled = () => quiet(8);
 const fetch = async (path, { body }) => {
@@ -196,8 +197,8 @@ run(`state.status.machines[0].facts.turns = { api: { end: { error: { kind: 'rate
 assert.match(run("stoppedOf(machines()[0], machines()[0].agents[0]).about"), /Claude says: resets 3pm/);
 const going = () => run("h('div', null, ways.made.goOnPart('api@desk'))");
 sent();
-press(going(), 'Go on');
-assert.match(find(going(), 'Go on').text, /Asked it to go on/);
+press(going(), 'Go on: api on desk');
+assert.match(find(going(), 'Go on: api on desk').text, /Asked it to go on/);
 await settled();
 assert.deepEqual(sent().map(([path, { to, text: said }]) => [path, to, said]), [['send', 'api@desk', 'Go on where you stopped.']]);
 assert.ok(!going().text.includes('did not go on'));
@@ -209,7 +210,6 @@ run(`state.status.machines[0].facts.turns.api = { end: { error: { kind: 'authent
 assert.equal(run("ways.made.goOnPart('api@desk')"), null);
 
 // What an error means is asked for once, and one without an entry has no button.
-answers.explain = ({ code }) => [200, code === 'start.folder' ? { code, meaning: 'It may not be used.', steps: ['Allow it.', 'Choose another one.'] } : null];
 const told = (code) => run(`h('div', null, ways.made.explainPart('${code}'))`);
 told('start.folder');
 told('a.b');
@@ -217,6 +217,6 @@ await settled();
 assert.equal(told('a.b').text, '');
 press(told('start.folder'), 'More about this');
 assert.match(told('start.folder').text, /It may not be used\..*Allow it\..*Choose another one\./);
-assert.equal(sent().filter(([path]) => path === 'explain').length, 2);
+assert.equal(asked.filter(([path]) => path === 'explain').filter(([, { code }]) => code === 'a.b').length, 1);
 console.log('The rows for new agents and the short ways work');
 process.exit(0);

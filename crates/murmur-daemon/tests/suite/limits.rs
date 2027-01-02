@@ -12,7 +12,7 @@ use super::{
     changes::{PIN, answer, ask, seen, waits, with_pin},
     commands::{By, done, refused},
 };
-use crate::common::{Machine, claude::turn, inbox};
+use crate::common::{Machine, asking::turn, inbox};
 
 /// Types a command and shows the PIN.
 const HUMAN: By = By::Human(&["y"], &[PIN]);
