@@ -185,7 +185,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
     // What was looked for may be among the removed ones.
     let missing = missing.filter(|missing| !has_removed || *missing != Missing::Name);
     if let Some(missing) = missing {
-        joining::explain(ui, &missing, &joining::command(&app.model));
+        joining::explain(app, ui, &missing);
     }
     if all.is_empty() {
         return;

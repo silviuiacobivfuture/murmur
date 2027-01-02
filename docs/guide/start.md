@@ -124,9 +124,9 @@ Good to know:
 An agent is a Claude session in the room. Setup first asks if it can add murmur to Claude Code.
 Then choose one of these:
 
-- **Start my first agent:** type its folder. murmur opens Claude Code there in a window. This needs
+- **New agent:** type its folder. murmur opens Claude Code there in a window. This needs
   your permission for that folder, and a PIN.
-- **Add an open Claude:** choose a Claude session that runs on this machine now.
+- **Add a Claude that is open:** choose a Claude session that runs on this machine now.
 - **Look again:** you typed `/murmur` in Claude Code yourself. See part 5.
 
 Then press Enter to send the first message. Setup waits for the answer. When it comes, your room

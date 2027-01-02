@@ -6,13 +6,12 @@ use super::{
     ClaudeThere, GuideLine, GuideMark, GuideStep, SetupState, Step, agents, chosen, own,
     without_keys, workers,
 };
-use crate::{Lack, MachineInfo, Status};
+use crate::{ADD_CLAUDE, Lack, MachineInfo, NEW_AGENT, StartLack, Status};
 
 /// What installs murmur, and starts its setup.
 pub const INSTALL: &str = "curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh";
 pub const INSTALL_WINDOWS: &str =
     "irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex";
-const PLUGIN: &str = "murmur plugin install";
 
 /// What speaks for each choice, and against it.
 pub const ASK: &str = "Ask: You read each message first. The work waits until you answer.";
@@ -23,8 +22,8 @@ pub const AUTO: &str = "Auto: Messages arrive immediately, and the work goes on.
 pub const CREATE: &str = "Create a room";
 pub const JOIN: &str = "Join a room";
 pub const LOG_IN: &str = "Log in there";
-pub const START: &str = "Start my first agent";
-pub const ADD_OPEN: &str = "Add an open Claude";
+pub const START: &str = NEW_AGENT;
+pub const ADD_OPEN: &str = ADD_CLAUDE;
 
 pub(super) fn step(status: &Status, step: Step, mark: GuideMark) -> GuideStep {
     // What was left out can still be done.
@@ -200,6 +199,12 @@ fn other(status: &Status, step: Step) -> Option<&'static str> {
         Step::Talk if status.room.is_some() && agents(status) == 0 && !needs_claude(status) => {
             Some(ADD_OPEN)
         }
+        Step::Agents => Some(ADD_OPEN),
+        Step::Roles
+            if agents(status) == 0 || workers(status).is_empty() && status.lead.is_some() =>
+        {
+            Some(ADD_OPEN)
+        }
         _ => None,
     }
 }
@@ -281,8 +286,7 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
 }
 
 fn on_machines(status: &Status) -> Vec<GuideLine> {
-    let lines = own(status).filter_map(|machine| machine_line(status, machine));
-    lines.collect()
+    own(status).filter_map(machine_line).collect()
 }
 
 /// The person does all of this. murmur changes nothing in Tailscale.
@@ -320,42 +324,23 @@ fn room_line(status: &Status) -> &'static str {
     }
 }
 
-/// What a machine needs before a Claude there can take part.
-fn machine_line(status: &Status, machine: &MachineInfo) -> Option<GuideLine> {
+/// What a machine needs before an agent can start there. One that is ready has the button,
+/// and needs no line.
+fn machine_line(machine: &MachineInfo) -> Option<GuideLine> {
     let name = &machine.name;
     match machine.agents.len() {
         0 => {}
         1 => return Some(line(format!("{name}: 1 agent."), None)),
         count => return Some(line(format!("{name}: {count} agents."), None)),
     }
-    if !machine.online {
-        return Some(line(format!("{name}: It is offline."), None));
-    }
-    let tools = machine.facts.as_ref().and_then(|facts| facts.tools);
-    let join = match &status.room {
-        Some(room) if status.rooms.len() > 1 => format!("/murmur in {room}"),
-        _ => "/murmur".into(),
-    };
-    Some(match tools.map(|tools| tools.claude) {
-        Some(ClaudeThere::Missing) => line(
-            format!("{name}: Claude Code is not installed. Install it from this address."),
-            Some("https://claude.com/claude-code"),
-        ),
-        Some(ClaudeThere::NoPlugin) => line(
-            format!("{name}: Claude Code does not know murmur. Type this in a terminal there."),
-            Some(PLUGIN),
-        ),
-        Some(ClaudeThere::Ready) | None => line(
-            format!("{name}: Open Claude Code there, and type this in it."),
-            Some(&join),
-        ),
-    })
+    let lack = StartLack::of(machine)?;
+    Some(line(lack.words(name), lack.copy()))
 }
 
 fn action(status: &Status, step: Step, is_open: bool) -> Option<&'static str> {
     let lacks = &status.settings.lacks;
     Some(match step {
-        Step::Agents => "Add agents",
+        Step::Agents => START,
         _ if !is_open => return None,
         Step::Net => return None,
         Step::Room => match status.guide.as_ref()?.elsewhere.is_empty() {
@@ -364,10 +349,10 @@ fn action(status: &Status, step: Step, is_open: bool) -> Option<&'static str> {
         },
         Step::Machines if is_guest(status) => "Copy the command",
         Step::Machines => "Copy for Linux or macOS",
-        Step::Roles if agents(status) == 0 => "Add agents",
+        Step::Roles if agents(status) == 0 => START,
         Step::Roles if status.lead.is_none() || lacks.contains(&Lack::Lead) => "Choose the lead",
         // The lead alone cannot be the worker.
-        Step::Roles if workers(status).is_empty() => "Add agents",
+        Step::Roles if workers(status).is_empty() => START,
         Step::Roles => "Choose a worker",
         Step::Passing => "Keep Ask",
         Step::Talk if status.room.is_none() || agents(status) == 0 && needs_claude(status) => {

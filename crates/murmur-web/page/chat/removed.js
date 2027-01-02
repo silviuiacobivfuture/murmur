@@ -1,12 +1,19 @@
 // A chat with an agent that was removed from the room. It can be read, but nothing can be
 // sent there, so a few words take the place of the field.
 
+// Where the one before worked, if that is still there.
+function machineNamed(who) {
+  const { machine } = address(who);
+  return machines().some(({ name }) => name === machine) ? { machine } : {};
+}
+
 function goneBlock(who) {
   const { text, files } = draftFor(who);
   const left = files.length > 0 && plural(files.length, 'file', 'files');
   return h('div', { key: 'gone', class: 'gone-block', role: 'note' },
     h('p', { class: 'medium' }, whyNobody(who)),
-    !isGroup(who) && h('p', { class: 'small soft' }, withCode('To write to it again, type `/murmur` in its Claude.')),
+    !isGroup(who) && h('div', { key: 'next', class: 'line wraps' }, grow(h('p', { class: 'small soft' }, 'A new agent can go on with its work.')),
+      button('Start a new agent', () => startAgent(machineNamed(who)), { icon: 'PLUS', small: true, blocked: blocked() })),
     (text.trim() || left) && h('div', { key: 'draft', class: 'line wraps' }, grow(h('p', { class: 'small soft' }, text.trim() ? `Not sent: ${oneLine(text, 120)}${left ? ` (${left})` : ''}` : `Not sent: ${left}`)),
       text.trim() && button('Copy the text', () => copyText(text, 'Copied the text'), { icon: 'COPY', small: true })));
 }

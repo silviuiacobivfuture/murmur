@@ -80,26 +80,23 @@ const withRooms = (name) => lateView(roomScript, name);
 // steps with two of them.
 const GUIDE_DOES = {
   room: (word) => (word === 'Log in there' ? withScript(ownScript, ({ findOwn }) => findOwn()) : openRoom(word === 'Create a room' ? 'create' : 'join')),
-  agents: () => openWithPin(membersEdit()),
-  roles: () => openWithPin(membersEdit()),
   passing: (word) => approveIn(word === 'Use Auto' ? 'auto' : 'ask'),
-  talk: (word) => {
-    if (word === 'Start my first agent') return startAgent();
-    if (word === 'Add an open Claude') return openWithPin(membersEdit());
-    return state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'));
-  },
+  talk: () => (state.status.lead ? openConversation(at(state.status.lead)) : openOverlay(finder('write'))),
   phone: () => (state.status.web ? withScript(sheets, ({ openOnPhone }) => openOnPhone()) : openSettings('web')),
   pin: () => openOverlay(pinPrompt('set')),
   tasks: () => openView('Plane'),
   colleague: () => withScript(sheets, ({ inviteHuman }) => openWithPin(inviteHuman((state.status.humans.find((human) => human.is_you) || {}).name))),
 };
 
+// The two ways to an agent are the same in each step.
+const START_WAYS = { 'New agent': () => startAgent(), 'Add a Claude that is open': () => openWithPin(membersEdit()) };
+
 function guideButtons({ step, mark, action, other, lines }) {
   if (!action) return null;
   if (action === 'Choose the lead') return withRooms('leadChoice');
   if (action === 'Choose a worker') return withRooms('workerChoice');
   const look = mark === 'now' ? 'primary' : undefined;
-  const does = GUIDE_DOES[step];
+  const does = START_WAYS[action] ? (word) => (START_WAYS[word] || GUIDE_DOES[step])(word) : GUIDE_DOES[step];
   // Copying works without the daemon.
   if (!does) return button(action, () => copyThere(lines.find(({ copy }) => copy).copy), { look });
   const reason = (step === 'room' ? whyNotManage() : blocked()) || (step === 'pin' && guest() ? 'In a room of somebody else, run `murmur pin set` on the computer' : null);

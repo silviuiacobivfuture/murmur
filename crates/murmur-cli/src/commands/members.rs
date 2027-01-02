@@ -66,8 +66,9 @@ pub fn lacks(status: &Status) -> Option<String> {
     let what = missing(status)?;
     let join = join_command(status);
     Some(format!(
-        "The room is not ready yet: it needs {what}. `murmur room agents` adds Claude sessions \
-         of this machine. On your other machines, type `{join}` in Claude Code."
+        "The room is not ready yet: it needs {what}. `murmur agents start` starts an agent on any \
+         machine of yours, with `--on <machine>`. `murmur room agents` adds Claude sessions that \
+         are open on this one. Or type `{join}` in a Claude Code session."
     ))
 }
 
@@ -90,7 +91,7 @@ async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     );
     let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
-        env.note("No Claude session is open there now.");
+        env.note("No Claude session is open there now. `murmur agents start` starts an agent.");
         return Ok(());
     }
     let question = "Add agents to the room now?";
@@ -104,7 +105,7 @@ async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
 pub async fn add_now(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
-        env.note("No Claude session is open there now.");
+        env.note("No Claude session is open there now. `murmur agents start` starts an agent.");
         return Ok(());
     }
     pick(env, daemon, &claudes).await

@@ -122,7 +122,16 @@ fn here(app: &mut App, ui: &mut Ui, waiting: &WaitingAgents) {
     legend(ui, &counts);
     draw(app, ui, &groups, &talks);
     if count == 0 {
-        joining::explain(ui, &Missing::Agents, &joining::command(&app.model));
+        joining::explain(app, ui, &Missing::Agents);
+    } else {
+        // Each machine without one has its own button.
+        let empty = status.machines.iter().filter(|one| one.agents.is_empty());
+        for machine in empty.filter(|one| !one.is_foreign) {
+            ui.add_space(8.0);
+            let title = format!("No agent on {}", machine.name);
+            kit::text(ui, title, theme::medium(theme::BODY), None);
+            joining::begin(app, ui, Some(machine));
+        }
     }
     ui.add_space(12.0);
 }

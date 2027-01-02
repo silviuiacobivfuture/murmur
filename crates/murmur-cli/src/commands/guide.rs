@@ -220,10 +220,11 @@ fn offers(step: &GuideStep, is_rest: bool) -> (Vec<Offer>, Vec<Choice>) {
                 "Messages arrive immediately, and the work goes on. Auto needs a PIN.",
             ));
         }
-        Step::Talk => {
+        Step::Talk | Step::Agents | Step::Roles => {
             let about = match step.action {
                 Some(START) => "You choose its folder. murmur opens it in a window.",
-                _ => "The answer shows that all works.",
+                _ if step.step == Step::Talk => "The answer shows that all works.",
+                _ => "",
             };
             all.extend(step.action.map(|action| (Choice::Do, action, about)));
             let about = "A Claude session that runs on this machine now.";
@@ -306,9 +307,8 @@ async fn act(
             rooms::role(env, &agent.to_string(), &roles, &writer).await?;
             Ok(())
         }
-        Step::Agents | Step::Roles => members::add_now(env, daemon).await,
         Step::Passing => approve(env, "ask").await,
-        Step::Talk if step.action == Some(START) => first::start(env, daemon, status).await,
+        _ if step.action == Some(START) => first::start(env, daemon, status).await,
         Step::Talk => first::talk(env, daemon, status).await,
         _ => Ok(()),
     }

@@ -122,8 +122,6 @@ a.button { text-decoration: none; }
 .start-form .folder { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
 .happens { gap: var(--s1); }
 .happens .icon, .state-note > .icon { margin-top: 3px; }
-.start-window { min-height: 44px; }
-.start-window input { margin-top: 5px; }
 .start-fold > .icon { width: 16px; height: 16px; flex: none; }
 .start-more { margin-top: var(--s2); display: flex; flex-direction: column; gap: var(--s3); padding-left: 28px; }
 .step > .icon { width: 24px; }

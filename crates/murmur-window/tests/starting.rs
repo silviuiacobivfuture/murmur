@@ -58,6 +58,9 @@ fn an_agent_starts_in_a_recent_folder() {
     unlock(&mut stage);
     stage.wait_for("Choose another folder");
     assert!(stage.holds("shop"));
+    // Both ways are there at once, each with what it means.
+    assert!(stage.shows("In a window") && stage.shows("In the background"));
+    assert!(stage.shows("You can watch it and type to it on desk."));
     assert!(stage.shows("Claude starts in a window on desk, in ~/projects/shop."));
     stage.click("Start agent");
     stage.wait_for("Starting shop@desk");

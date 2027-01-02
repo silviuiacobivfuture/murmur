@@ -332,8 +332,8 @@ fn press(app: &mut App, status: &Status, step: Step, word: &str) {
         Step::Room if word == LOG_IN => app.open_own(own::What::Find),
         Step::Room if word == CREATE => app.edit_room(room::What::Create),
         Step::Room => app.edit_room(room::What::Join),
-        Step::Talk if word == START => app.new_agent(),
-        Step::Talk if word == ADD_OPEN => app.choose_members(),
+        _ if word == START => app.new_agent(),
+        _ if word == ADD_OPEN => app.choose_members(),
         Step::Agents | Step::Roles => app.choose_members(),
         Step::Passing => approve(app, Policy::Ask),
         Step::Talk => match status.lead.clone() {

@@ -114,8 +114,14 @@ const offered = (purpose, query) => {
   context.query = query;
   return JSON.parse(run(`JSON.stringify(find({ ...finder('${purpose}'), query }))`)).filter(({ router }) => !router).map(({ to }) => to);
 };
-const explains = (text) => {
-  for (const part of ['1. Open a terminal and run claude.', '2. Type /murmur in it.', 'It then appears here.',
+// The button is first. What can be typed stands behind another one.
+const explains = (view) => {
+  const closed = textOf(view);
+  assert.ok(closed.includes('New agent') && closed.includes('Add a Claude that is open') && !closed.includes('Type /murmur'), closed);
+  run("openWays.add('').add('studio')");
+  const text = textOf(view);
+  run('openWays.clear()');
+  for (const part of ['1. Open a terminal there and run claude.', '2. Type /murmur in it.', 'It then appears here.',
     'run murmur plugin install on that machine. Then start claude again', 'Copy /murmur']) assert.ok(text.includes(part), `${part} in ${text}`);
 };
 
@@ -124,16 +130,21 @@ show([machine('desk'), machine('studio')]);
 for (const view of ["finderView(finder('write'))", 'conversationList()']) {
   const text = textOf(view);
   assert.ok(text.includes('No agent has joined yet'), text);
-  explains(text);
+  explains(view);
 }
-assert.ok(run('joiningHint(machines()[1])').includes('No agent has joined yet. Open a terminal on that machine'));
+// One that is off says so, and another one is offered.
+run('state.status.machines[1].online = false');
+assert.ok(textOf('beginAgent(machines()[1])').includes('studio is offline. Turn it on.'));
+assert.ok(textOf('beginAgent(machines()[1])').includes('Start one on desk'));
+run('state.status.machines[1].online = true');
 
 // The name of a machine is never taken for a project.
 for (const typed of ['@studio', 'studio', 'STU']) {
   assert.deepEqual(offered('write', typed), []);
-  const text = textOf('finderView({ ...finder("write"), query })');
+  const view = 'finderView({ ...finder("write"), query })';
+  const text = textOf(view);
   assert.ok(text.includes('No agent has joined on studio'), text);
-  explains(text);
+  explains(view);
 }
 
 // It is named too when other machines have agents.
@@ -210,7 +221,8 @@ run("state.status.room = 'office'; state.status.rooms = [{ id: home, is_shown: t
 assert.ok(textOf('roomScript.made.roomPage()').includes('Of others'));
 assert.ok(textOf("roomScript.made.aboutView('design@annpc')").includes('Only ann decides about it.'));
 foreign.agents = [];
-assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
+assert.ok(textOf('beginAgent(machines()[1])').includes('Only ann starts agents there.'));
+assert.ok(textOf('beginAgent(machines()[1])').includes('Ask ann for an agent'));
 
 // A message to a closed Claude says that it waits, and never that it wakes it.
 show([machine('desk', ['docs', 'web']), { ...machine('studio', ['mail']), online: false }]);

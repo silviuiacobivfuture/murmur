@@ -104,7 +104,8 @@ function detailsOf(known) {
 const moreAgents = (machine) => h('div', { key: 'more', class: 'line wraps' },
   machine.agents.length > 0 && menuButton('move-from', 'Move an agent of this machine to another room', 'Move an agent', machine.agents.map((agent) => [`${agent.name}@${machine.name}`, titleOfAgent(agent), agent.name]), null,
     (who) => withScript(mapScript, ({ openMove }) => openMove(who))),
-  button('Add Claude sessions', () => withScript(lazy, ({ membersEdit }) => openWithPin(membersEdit(machine.name))), { id: 'add-claudes', icon: 'ROBOT', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }));
+  machine.agents.length > 0 && button('New agent', () => startAgent({ machine: machine.name }), { icon: 'PLUS', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }),
+  machine.agents.length > 0 && button('Add Claude sessions', () => withScript(lazy, ({ membersEdit }) => openWithPin(membersEdit(machine.name))), { id: 'add-claudes', icon: 'ROBOT', blocked: blocked() || (machine.online ? null : `${machine.name} is offline`) }));
 
 // Agents with what they and their programs use, and the largest programs.
 function agentsOn(machine, known) {
@@ -114,7 +115,7 @@ function agentsOn(machine, known) {
   const programs = live && valueOf(live.processes);
   return [
     machine.agents.length ? h('div', { key: 'agents', class: 'rows' }, machine.agents.map((agent) => agentSettings(machine, agent, loads.get(agent.name), isComing)))
-      : note('No agent of this room is on this machine.'),
+      : [note('No agent of this room is on this machine.'), beginAgent(machine)],
     live && live.agents.missing && note(missingWords(live.agents, 'the load of agents', specs)),
     moreAgents(machine),
     isComing && programsGhost(),
