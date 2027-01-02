@@ -238,7 +238,7 @@ would undo what the others decided.
   (`backup.newer`), because that could have entries that this one reads wrongly.
 - **Nothing is used before the whole file was read once and was right.** Names in it never choose a
   path: only known names are written.
-- It is written as a hidden temporary file in the same folder, synced, and then gets its name. An
+- It is written under its name with `.part` in the same folder, synced, and then gets its own name. An
   existing file is never replaced.
 - The stores are read in one transaction for each room, so a room is from one moment. Two rooms can
   be from different moments.

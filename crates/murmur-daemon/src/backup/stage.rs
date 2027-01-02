@@ -270,3 +270,87 @@ fn moves(root: &Path, folder: &Path) -> std::io::Result<Vec<(PathBuf, PathBuf)>>
     }
     Ok(all)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PARTS: [&str; 4] = [
+        "files/defaults.json",
+        "files/context.json",
+        "own/0000000000001/room",
+        "rooms/0000000000002/room",
+    ];
+
+    /// A restore that is complete, beside the data of before.
+    fn staged(is_ready: bool) -> tempfile::TempDir {
+        let data = tempfile::tempdir().unwrap();
+        for part in PARTS {
+            let path = data.path().join(STAGE).join(part);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, part).unwrap();
+        }
+        fs::write(data.path().join("defaults.json"), "before").unwrap();
+        fs::create_dir_all(data.path().join("rooms/0000000000000")).unwrap();
+        fs::write(data.path().join("rooms/0000000000000/room"), "before").unwrap();
+        if is_ready {
+            fs::write(data.path().join(STAGE).join(READY), "").unwrap();
+        }
+        data
+    }
+
+    fn place(data: &Path, part: &str) -> PathBuf {
+        data.join(part.strip_prefix("files/").unwrap_or(part))
+    }
+
+    fn is_back(data: &Path) {
+        for part in PARTS {
+            let found = fs::read_to_string(place(data, part)).unwrap();
+            assert_eq!(found, part);
+        }
+        let other = fs::read_to_string(data.join("rooms/0000000000000/room"));
+        assert_eq!(other.unwrap(), "before");
+        assert!(!data.join(STAGE).exists());
+    }
+
+    #[test]
+    fn what_was_not_ready_changes_nothing() {
+        let data = staged(false);
+        assert!(!settle(data.path()).unwrap());
+        let found = fs::read_to_string(data.path().join("defaults.json"));
+        assert_eq!(found.unwrap(), "before");
+        assert!(!data.path().join("own").exists() && !data.path().join(STAGE).exists());
+        // Nothing is left to do.
+        assert!(!settle(data.path()).unwrap());
+    }
+
+    /// The computer stops after each of the moves, and murmur starts again.
+    #[test]
+    fn a_crash_at_any_move_is_finished_by_the_next_start() {
+        let moved = moves(&staged(true).path().join(STAGE), Path::new("x"));
+        let count = moved.unwrap().len();
+        assert_eq!(count, PARTS.len());
+        for done in 0..=count {
+            let data = staged(true);
+            let root = data.path().join(STAGE);
+            for (from, to) in moves(&root, data.path()).unwrap().into_iter().take(done) {
+                fs::create_dir_all(to.parent().unwrap()).unwrap();
+                fs::rename(from, to).unwrap();
+            }
+            assert!(settle(data.path()).unwrap(), "after {done}");
+            is_back(data.path());
+        }
+    }
+
+    /// It stops between the last move and the end of the cleaning up.
+    #[test]
+    fn a_crash_while_it_cleans_up_brings_nothing_back_twice() {
+        let data = staged(true);
+        assert!(settle(data.path()).unwrap());
+        fs::write(data.path().join("defaults.json"), "changed since then").unwrap();
+        fs::create_dir_all(data.path().join(STAGE).join("files")).unwrap();
+        assert!(!settle(data.path()).unwrap());
+        let found = fs::read_to_string(data.path().join("defaults.json"));
+        assert_eq!(found.unwrap(), "changed since then");
+    }
+}

@@ -25,6 +25,7 @@ const TIMING: Timing = Timing {
     news: secs(600),
     forgotten: secs(600),
     pin_kept: secs(600),
+    backup: Duration::from_secs(24 * 60 * 60),
     plane: crate::PlaneTiming::USUAL,
 };
 

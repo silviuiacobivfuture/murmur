@@ -219,7 +219,7 @@ fn make(house: &House, book: &Book) -> Result<(), DaemonError> {
         shelf::ready(house, &folder)?;
         let path = folder.join(shelf::automatic(&machine, at));
         let made = write(house, &path, &key, book.auto.files)?;
-        shelf::tidy(&folder, at)?;
+        shelf::tidy(&folder, Some(&machine), at)?;
         Ok::<_, DaemonError>(made)
     })?;
     log(

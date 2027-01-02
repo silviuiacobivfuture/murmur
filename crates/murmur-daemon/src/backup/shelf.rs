@@ -79,16 +79,22 @@ fn staying(all: &[u64], now: u64) -> BTreeSet<u64> {
     all.into_iter().collect()
 }
 
-/// Deletes automatic ones that are too old. The newest one always stays.
-pub(super) fn tidy(folder: &Path, now: u64) -> std::io::Result<()> {
+/// Deletes automatic ones that are too old. The newest one always stays. `own`: only those
+/// of this machine, since several can use one folder, such as one on the network. Then also
+/// what a crash left there unfinished.
+pub(super) fn tidy(folder: &Path, own: Option<&Label>, now: u64) -> std::io::Result<()> {
     let mut all = Vec::new();
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with(AUTOMATIC)
-            && let Some(at) = made(&name)
-        {
-            all.push((at, entry.path()));
+        let whole = name.strip_suffix(".part").unwrap_or(&name);
+        let is_its = own.is_none_or(|own| named(Path::new(whole)).as_ref() == Some(own));
+        let Some(at) = made(whole).filter(|_| is_its && whole.starts_with(AUTOMATIC)) else {
+            continue;
+        };
+        match whole == name {
+            true => all.push((at, entry.path())),
+            false => fs::remove_file(entry.path())?,
         }
     }
     let times: Vec<_> = all.iter().map(|(at, _)| *at).collect();
@@ -200,12 +206,32 @@ mod tests {
             fs::write(folder.path().join(name), "x").unwrap();
         }
         let count = || fs::read_dir(folder.path()).unwrap().count();
-        tidy(folder.path(), NOW + 100 * DAY).unwrap();
+        tidy(folder.path(), None, NOW + 100 * DAY).unwrap();
         assert_eq!(count(), 3);
         let new = automatic(&desk, NOW + 100 * DAY);
         fs::write(folder.path().join(&new), "x").unwrap();
-        tidy(folder.path(), NOW + 100 * DAY).unwrap();
+        tidy(folder.path(), None, NOW + 100 * DAY).unwrap();
         assert_eq!(count(), 3);
         assert!(!folder.path().join(&old[0]).exists() && folder.path().join(new).exists());
+    }
+
+    /// Two machines that save to one folder. Each one tidies up only after itself.
+    #[test]
+    fn what_another_machine_left_in_the_same_folder_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let [desk, other]: [Label; 2] = ["desk", "desk-2"].map(|name| name.parse().unwrap());
+        let files = [
+            automatic(&desk, NOW),
+            automatic(&desk, NOW + 100 * DAY),
+            automatic(&other, NOW),
+            format!("{}.part", automatic(&desk, NOW + DAY)),
+            format!("{}.part", automatic(&other, NOW + DAY)),
+        ];
+        for name in &files {
+            fs::write(folder.path().join(name), "x").unwrap();
+        }
+        tidy(folder.path(), Some(&desk), NOW + 100 * DAY).unwrap();
+        let is_there = files.map(|name| folder.path().join(name).exists());
+        assert_eq!(is_there, [false, true, true, false, true]);
     }
 }

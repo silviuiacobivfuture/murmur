@@ -46,3 +46,9 @@ jobs:
         env:
           MURMUR_SOAK_SECONDS: 1800
           MURMUR_TEST_DEBUGGER: sudo gdb
+      - name: Lose and restore machines at random
+        run: >
+          cargo test --locked --package murmur-daemon --test suite
+          --target-dir target/test -- --nocapture backup_random
+        env:
+          MURMUR_BACKUP_RUNS: 25

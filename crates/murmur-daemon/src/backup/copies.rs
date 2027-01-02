@@ -199,7 +199,7 @@ fn take(folder: &Path, name: &Label, piece: &BackupPiece, now: u64) -> Result<u6
     }
     fs::rename(&part, &whole)?;
     sync(folder)?;
-    shelf::tidy(folder, now)?;
+    shelf::tidy(folder, None, now)?;
     Ok(after)
 }
 
