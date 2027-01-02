@@ -171,6 +171,8 @@ impl Wishes {
 /// Where a template that is saved comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// It is sent at once and never stored in bulk, so its size is no concern.
+#[allow(clippy::large_enum_variant)]
 pub enum TemplateFrom {
     /// The texts and roles that the room has now.
     Room { name: Label, about: String },
