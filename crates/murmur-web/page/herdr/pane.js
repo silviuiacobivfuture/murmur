@@ -57,7 +57,8 @@ function feedView(pane, who, found) {
   const feed = feedOf(pane);
   const id = `feed-${pane.id}`;
   const track = trackOf(null, feed);
-  const reason = whyNoWork(who) || whyNoTrack(who, track);
+  const { whyNoWork, whyNoTrack, trackView } = workScript.made || {};
+  const reason = trackView ? whyNoWork(who) || whyNoTrack(who, track) : lateView(workScript);
   const sign = reason ? '' : signOf(feed, who);
   // To draw hundreds of lines in each pane for every letter that is typed is slow.
   // `held` tells that something was just opened.
@@ -93,8 +94,8 @@ function scrolled(feed, list) {
 
 function showEarlier(feed) {
   const track = trackOf(null, feed);
-  if (track.failure || !track.loaded) return;
-  if (blocksOf(track).length > feed.shown) {
+  if (track.failure || !track.loaded || !workScript.made) return;
+  if (workScript.made.blocksOf(track).length > feed.shown) {
     feed.shown += WORK_STEP;
     draw();
   } else loadWork(track);

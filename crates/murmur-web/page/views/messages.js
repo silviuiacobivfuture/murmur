@@ -8,7 +8,7 @@ function moreMessages() {
   const list = document.getElementById('messages');
   if (!list || list.scrollTop > 240 || list.hasAttribute('data-shared')) return;
   if (list.hasAttribute('data-work')) {
-    moreWork(list.getAttribute('data-work'));
+    workScript.made?.moreWork(list.getAttribute('data-work'));
     return;
   }
   const all = sorted.byName.get(list.getAttribute('data-with')) || [];

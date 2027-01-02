@@ -84,6 +84,7 @@ mod upload;
 mod view;
 mod viewer;
 mod visits;
+mod work;
 
 pub use device::{Given, Phone, PhoneStore};
 pub use error::WebError;

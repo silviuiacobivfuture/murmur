@@ -1673,9 +1673,9 @@ in the browser.
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
   an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
-- The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
+- The first load is about 120 kB, and must stay below 128. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/inbox.js`, `/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
+  `/machines.js`, `/agents.js`, `/work.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
   `/first.js` is not counted: it only says why the page did not start.

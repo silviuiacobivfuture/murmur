@@ -34,8 +34,9 @@ const context = vm.createContext({
   innerWidth: 1280,
 });
 context.window = context;
-const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
-listed.pop();
+const filesOf = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+// The last one starts the page, and what draws the work comes later.
+const listed = [...filesOf('src/assets.rs').slice(0, -1), ...filesOf('src/work.rs')];
 vm.runInContext(`${listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n')}
   function draw() {}
   const trail = [];`, context);
@@ -255,4 +256,17 @@ const bars = talks.map((node) => node.all((kid) => (kid.attributes.class || '').
 assert.deepEqual(bars, ['bar human', 'bar human', 'bar peer', 'bar agent']);
 run("work.talks.filter = 'agents'");
 assert.equal(shown().all((node) => node.tag === 'article').length, 2);
+
+// What draws the work comes as a script of its own. Until then the head and the field to
+// write are in their places, and a script that does not come can be asked for again.
+run("work.talks.filter = 'all'; work.tab = 'work'; here.drawn = workScript.made; Object.assign(workScript, { made: null, loading: Promise.resolve() })");
+for (const tab of ['work', 'with']) {
+  run(`work.tab = '${tab}'; tendWork()`);
+  assert.match(shown().text, /With others[^]*Opening/);
+  assert.ok(shown().all((node) => node.tag === 'textarea').length, 'the field to write stays');
+}
+run('Object.assign(workScript, { loading: null, failure: OFFLINE })');
+assert.match(shown().text, /This page was not loaded[^]*Try again/);
+run('Object.assign(workScript, { failure: null, made: here.drawn })');
+assert.ok(!/Opening|Try again/.test(shown().text));
 process.exit(0);

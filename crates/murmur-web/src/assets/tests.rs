@@ -93,6 +93,7 @@ fn every_page_file_is_served() {
         machines::SCRIPT,
         machines::TERMINAL,
         agents::SCRIPT,
+        work::SCRIPT,
         map::SCRIPT,
         flow::SCRIPT,
         inbox::SCRIPT,
