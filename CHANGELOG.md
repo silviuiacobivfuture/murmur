@@ -9,6 +9,22 @@ together. Messages wait, and arrive after the update.
 Old words: before 0.4.0, a room was called a session, and the lead was called the orchestrator. Teams
 ended with 0.5.0.
 
+## 0.8.1 (2027-01-02)
+
+### New
+
+- One press copies and one press pastes, on Linux with X11. Mark a text, also in a terminal, and press the copy key of murmur. On the other machine, click where it has to go, and press the paste key of murmur.
+- "murmur paste --here" puts copied files into the folder of your terminal.
+- "New agent" is now in each place that has no agent: in the Inbox, in Chats, on the map and in the search. You choose the machine, the folder, and a window or the background.
+
+### Better
+
+- Each message "you are not logged in here" in the window has a button "Log in", and says that it wants your murmur password, and not a PIN.
+- "Hide chat" replaces "Remove chat", and says what it does.
+- The chat of an agent that you remove closes.
+- Before you remove the lead, murmur says that the room then has no lead, and where you choose the next one.
+- The list at the left has a new order: Inbox, Chats, Tasks - Machines, Rooms, Agents - Clipboard, Settings. The number keys follow it.
+
 ## 0.8.0 (2027-01-02)
 
 ### New
