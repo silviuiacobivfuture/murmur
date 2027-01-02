@@ -41,6 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
     kit::column(ui, "checks", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         levels(app, ui, &project, blocked);
+        way(app, ui, &project);
         ui.add_space(APART);
         each(app, ui, &project, blocked);
         ui.add_space(APART);
@@ -97,6 +98,13 @@ fn levels(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&st
             }
         }
     });
+}
+
+/// Which states a task goes through then.
+fn way(app: &App, ui: &mut Ui, project: &ProjectInfo) {
+    if let Some(now) = app.model.settings() {
+        kit::note(ui, now.rules_of(&project.key).way_words());
+    }
 }
 
 fn each(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&str>) {

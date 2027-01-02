@@ -285,6 +285,11 @@ checks count at once.
 
 A new project begins with Normal. A project that you had before this version has Light.
 
+The level also decides which states a task skips. Without the check `review`, a task goes from In work
+to Done. Without `you-finish`, no task waits for you at the end, except goals and risky tasks.
+`murmur room level SHOP` shows the way of a task and what is skipped. Your agents read the same, so
+they do not wait for a review that nobody does.
+
 You can also turn each check on or off. The project then has your own choice of checks.
 
 ```

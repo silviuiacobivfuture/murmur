@@ -111,6 +111,7 @@ fn full(look: &Look, one: &ProjectLevel) -> String {
     if rules.is_off() {
         return text;
     }
+    text += &indent(&rules.way_words(), 2, look.width);
     for check in Check::ALL {
         let is_on = rules.has(check);
         let word = if is_on { "on " } else { "off" };

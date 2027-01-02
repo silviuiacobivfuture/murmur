@@ -234,6 +234,11 @@ fn steps(status: &Status, me: &Address) -> Option<String> {
     if said.is_empty() {
         return None;
     }
+    said.extend(
+        rules
+            .as_ref()
+            .and_then(murmur_proto::FlowRules::way_for_agents),
+    );
     said.push(ALL.into());
     Some(said.join("\n"))
 }

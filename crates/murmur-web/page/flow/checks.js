@@ -70,7 +70,8 @@ function checksView(key) {
         return h('button', { key: preset, type: 'button', id: `level-${preset}`, class: `row bleed level ${isNow ? 'chosen' : ''}`, role: 'radio', 'aria-checked': String(isNow), 'aria-disabled': reason ? 'true' : null, 'data-tip': reason,
           onclick: reason || isNow ? null : () => chooseLevel(key, preset === 'own' ? { preset, checks: on } : { preset }) },
         icon(isNow ? 'CHECK_CIRCLE' : 'CIRCLE_DASHED', 20, isNow ? 'accent' : 'plain'), h('span', { class: 'lines grow' }, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, preset === 'own' && !isNow ? 'Choose each check below.' : about)));
-      }))),
+      })),
+      note(wayWords((check) => on.includes(check) || (check === 'you_finish' && isForced), level.preset === 'off'))),
     section('checks', 'Each check', null, level.preset === 'off'
       ? note('All checks are off. Turn one on, and this becomes your own choice.')
       : note('Turn one on or off, and this becomes your own choice.'),

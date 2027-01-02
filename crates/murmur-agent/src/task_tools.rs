@@ -380,5 +380,8 @@ fn whole(task: &Task, me: &Identity) -> String {
     if !checks.is_empty() {
         out += &format!("What counts here: {}.\n", checks.join("; "));
     }
+    if let Some(way) = rules.way_for_agents() {
+        out += &format!("{way}\n");
+    }
     out + &frame::task(task, Some(&me.address), frame::TOOL_BUDGET / 2, now)
 }

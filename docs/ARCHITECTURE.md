@@ -1805,6 +1805,8 @@ entries of one task in the order of their time, so every machine comes to the sa
   the background counts as nothing. murmur never runs it: an agent can change what the command
   does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
   one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Which states are skipped** follows from the checks (`FlowRules::states`, `skips.rs`). The same
+  function gives the words for the Human and for agents, so nobody waits for a state that is off.
 - **Checks with a commit** (`murmur_proto::still_valid`): `TaskAct::Ran` names a command, a commit and
   how it ended. The tool `task_check` asks first, and says "still valid" if the same command passed on
   the same commit. Only the daemon can set `seen`, for a command that it saw end well.

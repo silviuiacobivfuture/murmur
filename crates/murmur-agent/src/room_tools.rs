@@ -354,7 +354,11 @@ fn whole(me: &Identity, max: usize) -> String {
             one.open,
             one.level.preset.word()
         );
-        let runs = settings.rules_of(&one.key).has(Check::Program);
+        let rules = settings.rules_of(&one.key);
+        if let Some(way) = rules.way_for_agents() {
+            out += &format!("    {way}\n");
+        }
+        let runs = rules.has(Check::Program);
         if let Some(program) = one.program.as_ref().filter(|_| runs) {
             out += &format!(
                 "    run before you finish a task of it: {}\n",

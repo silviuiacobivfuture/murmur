@@ -52,6 +52,7 @@ mod route;
 mod rules;
 mod scope;
 mod share;
+mod skips;
 mod sounds;
 mod ssh;
 mod ssh_problem;
