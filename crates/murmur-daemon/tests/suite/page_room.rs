@@ -6,10 +6,7 @@ use std::time::Duration;
 use murmur_client::Client;
 use murmur_proto::*;
 
-use super::{
-    rooms::with,
-    takeover::{answer, ask, shown},
-};
+use super::rooms::with;
 use crate::common::{pages::*, phone::Browser, *};
 
 const PIN: &str = "4711";
@@ -54,15 +51,6 @@ async fn code_of(client: &mut Client, request: &Request) -> String {
     refused.failure().code.clone()
 }
 
-async fn paired(client: &mut Client, page: &str) -> Browser {
-    let made = client.request(&Request::PairPhone).await.unwrap();
-    let Reply::PairCode { url, .. } = made else {
-        panic!("no code");
-    };
-    let code = url.split_once("#pair=").unwrap().1;
-    Browser::redeem(page, code, "pixel").await.unwrap()
-}
-
 /// Its ID comes first, since that decided once. What is random can only be tried.
 async fn stranger_before(own: &str) -> Machine {
     let addresses = Addresses::default();
@@ -85,7 +73,7 @@ async fn another_room_cannot_take_the_page_away() {
     home.request(&pin(None, Some(PIN))).await.unwrap();
     let unlock = Request::Unlock { pin: secret(PIN) };
     home.request(&unlock).await.unwrap();
-    let phone = paired(&mut home, &page).await;
+    let phone = Browser::pair(&a, "pixel").await;
     let own = a.status().await.rooms[0].id.clone();
 
     // A program that knows no PIN has a murmur of its own with a page, and lets
@@ -97,10 +85,11 @@ async fn another_room_cannot_take_the_page_away() {
     assert_eq!(page_of(&a).await, page);
     assert_eq!(phone.status().await, 200);
     let mut there = with(&a, "evil").await;
-    for request in [Request::PairPhone, on(false), on(true)] {
+    let end_all = Request::Page(PageAsk::EndAll { keep: None });
+    for request in [end_all, on(false), on(true)] {
         assert_eq!(code_of(&mut there, &request).await, "web.elsewhere");
     }
-    paired(&mut home, &page).await;
+    assert_eq!(phone.status().await, 200);
 
     // It is still so after a restart, and without that other murmur.
     drop(evil);
@@ -120,7 +109,7 @@ async fn another_room_cannot_take_the_page_away() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(a.status().await.web, None);
     there.request(&on(true)).await.unwrap();
-    // The next look at the roles moves it.
+    // The next look moves it.
     let is_there = |status: &Status| {
         let mut rooms = status.rooms.iter();
         rooms.any(|one| one.has_page && one.name.as_str() == "evil")
@@ -133,33 +122,23 @@ async fn another_room_cannot_take_the_page_away() {
 async fn a_lost_phone_needs_the_pin_of_the_room_with_the_page() {
     let addresses = Addresses::default();
     let a = Machine::start_timed(&addresses, quick()).await;
-    as_before(&a, a.create("alpha")).await;
+    a.create("alpha").await;
+    turn(&a, false).await;
     let desk = Machine::start_timed(&addresses, quick()).await;
     desk.ask(create("office")).await.unwrap();
     page_of(&desk).await;
     enter(&a, &desk).await;
     desk.until("both", all_online(2)).await;
-    let able = |s: &Status| role_facts(s, "alpha").is_some_and(|facts| facts.able);
-    desk.until("alpha can", able).await;
-    // The Human moves the page to alpha.
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    desk.ask(ask(Role::Main, "alpha")).await.unwrap();
-    let id = shown(&desk, Role::Main).await.id;
-    desk.ask(answer(id, true)).await.unwrap();
+    // The Human turns it on here in that room, and moves the page to alpha.
     let mut office = with(&a, "office").await;
-    let accepted = async {
-        while office.request(&answer(id, true)).await.is_err() {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    };
-    tokio::time::timeout(PATIENCE, accepted).await.unwrap();
-    let here = is("alpha", Holding::Here, None);
-    desk.until("alpha has the page", here).await;
-    let page = page_of(&a).await;
+    let on = Request::SetWeb { enabled: true };
+    office.request(&on).await.unwrap();
+    let to = Some("alpha".parse().unwrap());
+    let here = Request::Page(PageAsk::Move { to });
+    office.request(&here).await.unwrap();
+    a.until("alpha has the page", |s| s.web.is_some()).await;
     office.request(&pin(None, Some(PIN))).await.unwrap();
-    let unlock = Request::Unlock { pin: secret(PIN) };
-    office.request(&unlock).await.unwrap();
-    let lost = paired(&mut office, &page).await;
+    let lost = Browser::pair(&a, "pixel").await;
 
     let status = a.status().await;
     let id_of = |name: &str| {
@@ -175,7 +154,7 @@ async fn a_lost_phone_needs_the_pin_of_the_room_with_the_page() {
         (format!("/api/{office}/accept"), invitation),
         (format!("/api/{home}/accept"), invitation),
         (format!("/api/{home}/pin"), first),
-        (format!("/api/{home}/pairing"), "{}"),
+        (format!("/api/{home}/web"), r#"{"ask":"move","to":null}"#),
     ] {
         let (status, said) = lost.post(&path, body).await;
         assert_eq!(status, 409, "{path} {said}");

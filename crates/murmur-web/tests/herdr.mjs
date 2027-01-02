@@ -83,7 +83,7 @@ const room = (id, name, shown) => ({ id, name, is_shown: shown, is_own: true, wa
 const HOME = '0'.repeat(32);
 const OFFICE = 'f'.repeat(32);
 context.given = {
-  room: 'home', rooms: [room(HOME, 'home', true), room(OFFICE, 'office', false)], pin_set: false, approvals: [], questions: [], dialogs: [], transfers: [], role_requests: [],
+  room: 'home', rooms: [room(HOME, 'home', true), room(OFFICE, 'office', false)], pin_set: false, approvals: [], questions: [], dialogs: [], transfers: [],
   machines: [machine(1, 'desk', [agent('api', 'working'), agent('web')]), machine(2, 'laptop', [agent('docs'), agent('tests'), agent('notes'), agent('lint')]), machine(3, 'away', [agent('old')], { online: false })],
 };
 run(`show = () => {}; call = serve; act = (action) => acted.push(action); const acted = [];

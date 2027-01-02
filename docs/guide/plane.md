@@ -298,7 +298,7 @@ less with it.
 
 ### From murmur 0.8 or older
 
-There, only the main machine and the machines that could replace it had the key. After the update,
+There, only some of your machines had the key. After the update,
 the connection moves by itself, and you type nothing. Your room keeps its projects and tasks.
 
 If the machine with the key is off at that time, murmur shows `plane.key_away`. It continues when

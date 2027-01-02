@@ -34,7 +34,7 @@ const text = (written, before = null) => ({ text: written, by: 'human', machine:
 const ROOM = 'a'.repeat(32);
 const plane = { address: 'https://plane.example.com', workspace: 'shop', account: { id: 'u', name: 'murmur' }, you: null, asker: 'desk', keepers: ['desk'], at: 5, unsent: 0, problem: null };
 const status = {
-  version: '0.5.0', room: 'home', pin_set: true, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], role_requests: [], changes: [change], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', plane, tasks,
+  version: '0.5.0', room: 'home', pin_set: true, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], changes: [change], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', plane, tasks,
   machines: [machine(1, 'desk', ['api', 'web', 'tests']), machine(2, 'laptop', ['texts'], { online: false, queued: 2 })],
   rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: [], pin_set: true }],
   login: { has_password: true, logged_in: true, is_behind: true, others: ['tablet'], forgotten: [{ machine: 'laptop', counts_at: 1900000000000 }], guessed: { machine: 'laptop', from: '192.0.2.7', at: 1899913600000 }, machines: [{ name: 'desk', is_this: true, online: true }, { name: 'laptop', is_this: false, online: true }] },

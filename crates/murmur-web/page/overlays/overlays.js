@@ -3,7 +3,7 @@
 // An open dialog is an object with its kind, what was typed in it, and for a
 // question about the PIN the dialog that was open before.
 
-const OVERLAY_WIDTHS = { help: 820, confirm: 420, pair: 420, pin: 420, default: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
+const OVERLAY_WIDTHS = { help: 820, confirm: 420, address: 420, pin: 420, default: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, device: 420 };
 
 function openOverlay(overlay) {
   state.overlay = overlay;
@@ -19,7 +19,7 @@ const OVERLAY_FOCUS = {
   rename: () => 'new-name',
   room: ({ what }) => ({ create: 'room-edit-name', join: 'room-edit-address', password: hasPassword() ? 'room-edit-current' : 'room-edit-password' }[what]),
   members: () => null,
-  pair: () => null,
+  address: () => null,
   limits: () => 'limit-messages',
   space: () => 'limit-space',
   pin: (overlay) => (['set', 'forgot'].includes(overlay.purpose) ? 'pin-password' : 'pin-current'),
@@ -28,7 +28,7 @@ const OVERLAY_FOCUS = {
   accept: () => 'invitation',
   problem: () => 'problem-copy',
   name: () => 'your-name',
-  takeover: () => null,
+  device: () => null,
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
   ask: () => 'ask-later',
@@ -50,12 +50,12 @@ function overlayView(overlay) {
     case 'help': return lateView(seekScript, 'helpView');
     case 'finder': return finderView(overlay);
     case 'rename': return renameView(overlay);
-    case 'pair': return lateView(sheets, 'pairView', overlay);
+    case 'address': return lateView(sheets, 'addressView', overlay);
     case 'pin': return pinView(overlay);
     case 'invite': return lateView(sheets, 'inviteView', overlay);
     case 'accept': return lateView(sheets, 'acceptView', overlay);
     case 'name': return nameView(overlay);
-    case 'takeover': return takeoverView(overlay);
+    case 'device': return deviceView(overlay);
     // Sheets and the layout herdr bring their own.
     default: return overlay.view ? overlay.view(overlay) : confirmView(overlay);
   }

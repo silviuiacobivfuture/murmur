@@ -127,6 +127,11 @@ messages take_back: login passes
 name_human: login passes
 nets: nothing passes
 open_dialog: nothing passes
+page end_all: login passes
+page known: login passes
+page move: login passes
+page never: login passes
+page sign_in: proof passes
 pair_phone: login passes
 paste: nothing refused
 phone_passes: proof passes

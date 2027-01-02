@@ -9,7 +9,7 @@ use std::time::Duration;
 use murmur_core::MachineId;
 use murmur_proto::is_same_version;
 
-use crate::{hub::Hub, main_role::reach};
+use crate::{hub::Hub, seen::reach};
 
 /// Who reads, as seen from here.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

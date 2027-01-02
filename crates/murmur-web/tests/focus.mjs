@@ -43,7 +43,7 @@ assert.equal(run('state.overlay.kind'), 'nobody wrote this one');
 assert.equal(run('focusNext'), null);
 
 // Without the server the line above the views still says how old the view is.
-run("state.connection = 'offline'; state.status = { machines: [], rooms: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [] }; state.view = 'Home'; takeovers = () => []; state.seen = now() - 5 * MINUTE");
+run("state.connection = 'offline'; state.status = { machines: [], rooms: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [] }; state.view = 'Home'; state.seen = now() - 5 * MINUTE");
 assert.match(run('topThings()[0][2]'), /^Not connected\. You see how it was 5 min ago$/);
 
 // One strong button: the first that can be pressed now.

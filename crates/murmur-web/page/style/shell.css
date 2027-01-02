@@ -114,7 +114,7 @@ dialog::backdrop { background: var(--dim); }
 .shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 32px; }
 .shortcuts dt { flex: none; width: 132px; }
 
-.pairing-code { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.address-code { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .reach { display: flex; align-items: flex-start; gap: var(--s2); margin-top: var(--s2); }
 .reach > .icon { flex: none; margin-top: 1px; }
 .reach p { text-wrap: pretty; }

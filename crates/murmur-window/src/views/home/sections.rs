@@ -8,7 +8,6 @@ use crate::{
     icons,
     inbox::{self, Kind},
     theme::Tone,
-    views::takeovers,
 };
 
 /// In the order in which they are shown.
@@ -103,11 +102,10 @@ impl Section {
     }
 }
 
-/// All that the Inbox has: what stands still, and machines that take over.
+/// All that the Inbox has: what stands still.
 pub fn all(app: &App) -> Vec<InboxItem> {
     let open = app.inbox.open();
     let mut all: Vec<_> = open.iter().cloned().collect();
-    all.extend(takeovers::entries(app));
     // Inside of a group the order by urgency stays.
     all.sort_by_key(Section::of);
     all

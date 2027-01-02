@@ -1,9 +1,9 @@
-//! What is in a room: machines and phones, and the main machine.
+//! What is in a room: machines and phones.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{MachineInfo, Status};
 
-use super::{all_rooms, overview, roles};
+use super::{all_rooms, overview};
 use crate::{
     app::{App, View},
     icons,
@@ -51,7 +51,6 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             kit::note(ui, overview::ALONE);
         }
     });
-    kit::block(ui, |ui| roles::main(app, ui, status));
 }
 
 fn machine_line(ui: &mut Ui, machine: &MachineInfo) {

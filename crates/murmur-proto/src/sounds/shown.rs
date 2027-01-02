@@ -75,11 +75,11 @@ pub struct SoundPlace {
 pub enum SoundWhy {
     /// The Human chose this machine.
     Chosen,
-    /// The Human used it last.
+    /// The Human used it last, however long ago.
     Used,
-    /// Nobody used any of them just now, and it is the main machine.
+    /// Only from a machine with murmur from before 0.9. It counts as the next one.
     Main,
-    /// Neither, but none of the others can play.
+    /// Nothing says when somebody used it, and no better one can play.
     Left,
     /// It cannot play, and asks only so that another one does.
     Mute,
@@ -90,8 +90,7 @@ impl SoundWhy {
         match self {
             Self::Chosen => "you chose it",
             Self::Used => "you used it last",
-            Self::Main => "it is your main machine, and you used none in the last 5 minutes",
-            Self::Left => "no better one can play now",
+            Self::Main | Self::Left => "no better one can play now",
             Self::Mute => "it cannot play",
         }
     }

@@ -188,15 +188,10 @@ impl<'a> Named<'a> {
     }
 
     fn page(&self) -> String {
-        let main = self.status.roles.main.as_ref();
-        match (self.page, main) {
-            (Some(page), Some(main)) => {
-                format!("{} on {}, your main machine", clean(page), main.machine)
-            }
+        match (self.page, self.status.page_holder()) {
+            (Some(page), Some(machine)) => format!("{} on {}", clean(page), machine.name),
             (Some(page), None) => clean(page),
-            (None, _) => "off. `murmur web enable` shows murmur on your phone. The machine that \
-                          serves it is your main machine"
-                .into(),
+            (None, _) => "off. `murmur web enable` shows murmur on your phone".into(),
         }
     }
 }

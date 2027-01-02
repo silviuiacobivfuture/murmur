@@ -233,18 +233,14 @@ assert.ok(alone.includes('Show the whole message'));
 answers.inbox = inbox;
 
 // The cards of both rooms, in groups: Claude's questions, permissions, messages between
-// agents, changes with takeovers, and what murmur needs. Other views have a bar.
+// agents, and what murmur needs. Other views have a bar.
 run('forgetInbox()');
 const dialog = (author, sequence, ask) => entry(author, sequence, { dialog: { from: 'docs', ask } });
 const colour = { questions: [{ text: 'Which red?', header: 'Red', several: false, options: [{ label: 'Dark', description: '' }] }], permission: null };
 const command = { permission: { tool: 'Bash', detail: 'echo hello', is_cut: false } };
 world[OFFICE].waiting = [['dialog', dialog(2, 30, colour)], ['dialog', dialog(2, 31, command)]];
-const request = {
-  id: { author: [2], sequence: 32 }, role: 'home', from: 'lap', holder: 'lap', to: 'desk', at: Date.now(),
-  holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true,
-};
 const away = { agent: { agent: 'lead', machine: 'lap' }, since: Date.now() };
-const extra = [['role', { request }], ['leaderless', away]].map(([kind, more]) => ({ room: OFFICE, room_name: 'office', what: { kind, ...more } }));
+const extra = [['leaderless', away]].map(([kind, more]) => ({ room: OFFICE, room_name: 'office', what: { kind, ...more } }));
 answers.inbox = async () => {
   const [status, reply] = await inbox();
   return [status, { ...reply, items: [...reply.items, ...extra] }];
@@ -255,22 +251,22 @@ assert.equal(run('here.id'), HOME);
 assert.deepEqual(JSON.parse(run('JSON.stringify(blocking().map(({ what }) => what.kind))')), ['dialog', 'approval', 'dialog', 'leaderless']);
 context.innerWidth = 1280;
 const cards = viewOf('homeView()').text;
-const order = ['Which red?', 'The whole command', 'docs at home', 'Start new leads of the room office on desk?', 'belongs to ann, who alone'].map((text) => cards.indexOf(text));
+const order = ['Which red?', 'The whole command', 'docs at home', 'belongs to ann, who alone'].map((text) => cards.indexOf(text));
 assert.deepEqual(order, order.toSorted((a, b) => a - b), cards);
-assert.ok(order[0] > 0 && cards.includes('All 5') && cards.includes('Rooms: all 5'), cards);
-assert.equal(run('waitingIn("Home")'), 5);
+assert.ok(order[0] > 0 && cards.includes('All 4') && cards.includes('Rooms: all 4'), cards);
+assert.equal(run('waitingIn("Home")'), 4);
 for (const [view, width] of [['Agents', 390], ['Agents', 1280]]) {
   context.innerWidth = width;
   run(`state.view = '${view}'`);
-  assert.ok(viewOf('topLine()').text.includes('Start new leads of the room office on desk?'), view);
+  assert.ok(viewOf('topLine()').text.includes('docs on lap wants to run a command'), view);
 }
 context.innerWidth = 390;
 // One line for all of it, the most urgent first.
 const lines = JSON.parse(run('JSON.stringify(topThings().map(([, , text]) => text))'));
-assert.deepEqual([lines.length, lines[1]], [5, 'docs on lap wants to run a command · office']);
+assert.deepEqual([lines.length, lines[0]], [4, 'docs on lap wants to run a command · office']);
 assert.ok(!viewOf('topLine()').text.includes('Inbox'), viewOf('topLine()').text);
 context.innerWidth = 1280;
-assert.ok(viewOf('topLine()').text.includes('4 more in the Inbox'), viewOf('topLine()').text);
+assert.ok(viewOf('topLine()').text.includes('3 more in the Inbox'), viewOf('topLine()').text);
 // Each answer goes to its own room, though another one is shown.
 answers.answer = () => [204];
 answers.dialog = (id, body) => {
@@ -278,14 +274,12 @@ answers.dialog = (id, body) => {
   return [204];
 };
 asked.length = 0;
-press(viewOf('topLine()'), 'Answer');
-press(viewOf('takeoverView(state.overlay)'), 'Accept for both machines');
-run('cardsMoved = 0; closeOverlay()');
+run("state.view = 'Home'; cardsMoved = 0");
 press(viewOf('homeView()'), 'Allow once');
 await settled();
 const sent = asked.filter(([, name]) => ['answer', 'dialog'].includes(name));
 assert.deepEqual(JSON.parse(JSON.stringify(sent)), [
-  [OFFICE, 'answer', { id: request.id, allow: true }], [OFFICE, 'dialog', { dialog: { author: [2], sequence: 31 }, reply: { allow: true } }],
+  [OFFICE, 'dialog', { dialog: { author: [2], sequence: 31 }, reply: { allow: true } }],
 ]);
 const after = viewOf('homeView()').text;
 assert.ok(!after.includes('The whole command') && after.includes('Allowed once here'), after);
@@ -360,12 +354,15 @@ assert.deepEqual([run('state.view'), run('talk.selected')], ['Messages', 'web@la
 startWith('localStorage', { view: 'constructor', room: '../x', talks: { y: 1 }, recent: [{ room: '../x', who: 'a@b' }, { room: HOME, who: 5 }] });
 assert.deepEqual([run('state.view'), run('here.id'), run('here.recent.length')], ['Home', null, 0]);
 
-// A pairing link is read as before.
+// A link with a code from before 0.9 says what to do now, and sends nothing.
 context.location.hash = `#pair=${'7'.repeat(32)}&name=ann`;
-run('takeCode()');
-assert.deepEqual([run('welcome.code'), run('welcome.name')], ['7'.repeat(32), 'ann']);
+asked.length = 0;
+run('takeOldCode()');
+assert.ok(viewOf('welcomeView()').text.includes('a device needs no code any more'));
+assert.equal(asked.length, 0);
+run('welcome.failure = null');
 
 // Nothing of any room stays on a device that has no access any more.
-run('unpair()');
+run('signOut()');
 assert.deepEqual([run('inbox.items'), run('here.recent.length'), context.localStorage.kept.size], [null, 0, 0]);
 process.exit(0);

@@ -264,8 +264,9 @@ pub enum Request {
     SetWeb {
         enabled: bool,
     },
-    /// Creates a single-use code that pairs one phone.
+    /// Of versions before 0.9. Nobody needs a code any more: the page asks for the password.
     PairPhone,
+    /// Signs a device out of the page.
     RevokePhone {
         phone: Label,
     },
@@ -293,12 +294,11 @@ pub enum Request {
         #[serde(default)]
         with: Option<Address>,
     },
-    /// Asks the Human to move a role, on the holder and on the receiver.
+    /// Of versions before 0.9, as the next three. `PageAsk` is in their place.
     AskRole {
         role: Role,
         to: Label,
     },
-    /// The Human's answer. Whether the page gives it says for which side it counts.
     AnswerRole {
         id: EntryId,
         allow: bool,
@@ -306,7 +306,6 @@ pub enum Request {
     CancelRole {
         id: EntryId,
     },
-    /// Who stands in for the main machine, first choice first.
     SetMainOrder {
         order: Vec<Label>,
     },
@@ -393,4 +392,5 @@ pub enum Request {
     Title(TitleAsk),
     Log(LogAsk),
     Drive(DriveAsk),
+    Page(PageAsk),
 }

@@ -4,7 +4,7 @@ mod net;
 mod sent;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
+use murmur_proto::{DialogReply, EntryId, NetChange, PageAsk, Reply, UpdateAnswer};
 
 use crate::{
     driving::Doing,
@@ -90,8 +90,9 @@ pub enum Action {
     CheckUpdates,
     AgentsReadLog(bool),
     Net(NetChange),
-    Pair,
     Revoke(Label),
+    /// Which machine serves the page, and which devices are signed in there.
+    Page(PageAsk),
     RemoveMachine(Label),
     /// Of another Human, or of a machine of this one.
     Invite(Option<Label>),
@@ -111,19 +112,6 @@ pub enum Action {
         agent: String,
         reply: DialogReply,
     },
-    /// Asks whether a machine gets a role, which is named here.
-    Role {
-        to: Label,
-        role: String,
-    },
-    AnswerRole {
-        id: EntryId,
-        to: Label,
-        role: String,
-        allow: bool,
-    },
-    CancelRole(EntryId),
-    MainOrder,
     /// A new lead on this machine.
     Start(Label),
     /// For the lead to come back.
@@ -222,8 +210,12 @@ impl Action {
             Self::Net(_) => "The trusted nets are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
             Self::Web(false) => "The web page was not turned off".into(),
-            Self::Pair => "No pairing code was created".into(),
-            Self::Revoke(phone) => format!("{phone} was not removed"),
+            Self::Revoke(phone) => format!("{phone} is still signed in"),
+            Self::Page(ask) => match ask {
+                PageAsk::Known { .. } => "The notice stays".into(),
+                PageAsk::EndAll { .. } => "The devices are still signed in".into(),
+                _ => "The machine that serves the page is unchanged".into(),
+            },
             Self::RemoveMachine(machine) => format!("{machine} was not removed"),
             Self::Invite(_) => "No invitation was created".into(),
             Self::CancelInvitation(whom) => {
@@ -236,10 +228,6 @@ impl Action {
             Self::LogIn => "You are not logged in".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
             Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
-            Self::Role { to, role } => format!("{to} was not proposed as {role}"),
-            Self::AnswerRole { to, .. } => format!("Your answer about {to} did not count"),
-            Self::CancelRole(_) => "The request was not withdrawn".into(),
-            Self::MainOrder => "The order is unchanged".into(),
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
@@ -321,8 +309,19 @@ impl Action {
             Self::Net(change) => net(change),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),
-            Self::Pair => "Pairing code created".into(),
-            Self::Revoke(phone) => format!("Removed the device {phone}"),
+            Self::Revoke(phone) => format!("{phone} is signed out"),
+            Self::Page(ask) => match ask {
+                PageAsk::Move { to: Some(to) } => {
+                    format!("{to} gets the page. This takes some seconds")
+                }
+                PageAsk::Move { to: None } => "murmur picks the machine".into(),
+                PageAsk::Never { machine, never } => match never {
+                    true => format!("{machine} does not serve the page any more"),
+                    false => format!("{machine} may serve the page"),
+                },
+                PageAsk::EndAll { .. } => "All devices are signed out".into(),
+                PageAsk::Known { .. } | PageAsk::SignIn { .. } => "The device is yours".into(),
+            },
             Self::RemoveMachine(machine) => format!("Removed {machine} from the room"),
             Self::Invite(whom) => format!("Invited {}", invited(whom.as_ref())),
             Self::CancelInvitation(whom) => {
@@ -349,15 +348,6 @@ impl Action {
                 DialogReply::Allow(true) => format!("Allowed it for {agent}"),
                 DialogReply::Allow(false) => format!("Denied it to {agent}"),
             },
-            Self::Role { .. } => "Asked. Now accept it above, or nothing moves".into(),
-            Self::AnswerRole {
-                to, role, allow, ..
-            } => {
-                let word = if *allow { "Accepted" } else { "Refused" };
-                format!("{word}: {to} as {role}")
-            }
-            Self::CancelRole(_) => "Request withdrawn. Nothing moves".into(),
-            Self::MainOrder => "Order changed".into(),
             Self::Start(machine) => format!("Starting a new lead on {machine}"),
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),

@@ -69,7 +69,7 @@ fn write_anything(engine: &mut Engine, dice: &mut Dice) {
 
 #[test]
 fn any_order_of_delivery_leads_to_the_same_roles() {
-    let (mut open, mut answered) = (0, 0);
+    let (mut open, mut pages) = (0, 0);
     for seed in 1..=6 {
         let mut dice = Dice::new(seed);
         let (mut a, _, _) = office();
@@ -77,11 +77,8 @@ fn any_order_of_delivery_leads_to_the_same_roles() {
         a.engine.admit(id(4), delta, 1_000).unwrap();
         write_anything(&mut a.engine, &mut dice);
         let expected = view(&a.engine);
-        for asked in a.engine.roles_asked() {
-            open += 1;
-            let sides = asked.by_holder.is_some() || asked.by_receiver.is_some();
-            answered += usize::from(sides);
-        }
+        open += usize::from(a.engine.asked_for_role(0));
+        pages += usize::from(a.engine.old_page().is_some());
         for own in [1, 3, 1, 3] {
             let (disk, engine) = shuffled(&a.engine, own, &mut dice);
             assert_eq!(view(&engine), expected, "seed {seed}, machine {own}");
@@ -91,5 +88,5 @@ fn any_order_of_delivery_leads_to_the_same_roles() {
         }
     }
     // The test is of no use if nothing ever happens.
-    assert!(open >= 6 && answered >= 3, "{open} {answered}");
+    assert!(open >= 3 && pages >= 3, "{open} {pages}");
 }

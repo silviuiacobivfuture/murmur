@@ -7,15 +7,14 @@
 use murmur_core::MachineId;
 use murmur_engine::Engine;
 use murmur_proto::{
-    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, Reply, RoleRequest,
-    Waiting,
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, Reply, Waiting,
 };
 
 use crate::{
     DaemonError, changes, contexts,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
-    news, start, takeover, tasks, versions,
+    news, start, tasks, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -41,11 +40,9 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         let since = move |item: Item| (item.timestamp.millis, what(item));
         items.into_iter().map(since)
     };
-    let role = |request: RoleRequest| (request.at, Waiting::Role { request });
     let mut open: Vec<_> = items(engine.approvals(), |item| Waiting::Approval { item })
         .chain(items(engine.questions(), |item| Waiting::Question { item }))
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
-        .chain(takeover::requests(house, hub, active).into_iter().map(role))
         .chain(tasks::waiting(hub, active))
         .chain(contexts::waiting(engine))
         .chain(leaderless(start::leading(house, hub, active)))

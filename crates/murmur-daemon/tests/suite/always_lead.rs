@@ -265,7 +265,7 @@ async fn of_two_machines_only_one_starts_a_claude() {
 
 /// The one that takes over is gone itself before it leads.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_takeover_that_dies_is_taken_over() {
+async fn a_start_that_dies_is_taken_over() {
     let (a, mut b, claude) = allowed().await;
     a.enable("sc", "web").await;
     a.ask(offline("sa")).await.unwrap();

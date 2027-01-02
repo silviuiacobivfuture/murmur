@@ -7,7 +7,7 @@ mod machines;
 mod waiting;
 
 use murmur_core::{Address, Label};
-use murmur_proto::{EntryId, Failure, Holding, Leading, Status};
+use murmur_proto::{EntryId, Failure, Leading, Status};
 
 use super::{files, guide, members, rooms, status, welcome::foreign_owner};
 use crate::{
@@ -196,20 +196,20 @@ fn head(rows: &mut Rows, status: &Status) {
         let line = rows.label("This machine").put(Tone::Strong, this.as_str());
         rows.push(line, None);
     }
-    if let Some(main) = &status.roles.main {
-        let mut line = rows
-            .label("Main machine")
-            .put(Tone::Strong, main.machine.as_str());
-        if Some(&main.machine) == this {
-            line = line.put(Tone::Quiet, "  this one");
-        }
-        let (tone, state) = holding(main.state, main.standing_in.as_ref());
-        rows.push(line.put(tone, &state), None);
-    }
     let page = status.web.as_ref().or(status.roles.page_url.as_ref());
     let line = rows.label("Page");
     let line = match page {
-        Some(page) => line.put(Tone::Code, &clean(page)),
+        Some(page) => {
+            let line = line.put(Tone::Code, &clean(page));
+            match status.page_holder() {
+                Some(machine) => line.put(Tone::Quiet, &format!("  on {}", machine.name)),
+                None => line,
+            }
+        }
+        // It is on, and no machine serves it just now.
+        None if let Some(why) = status.roles.page.as_ref().and_then(|page| page.nobody()) => {
+            line.put(Tone::Warn, why)
+        }
         None if rows.live => line.put(Tone::Quiet, "off"),
         None => line
             .put(Tone::Quiet, "off  ")
@@ -269,19 +269,6 @@ pub fn who_leads(status: &Status) -> [(Tone, String); 2] {
     };
     let name = agent.map_or(String::new(), ToString::to_string);
     [(Tone::Lead, name), (tone, about)]
-}
-
-/// How the main machine is doing, after its name.
-pub fn holding(state: Holding, standing_in: Option<&Label>) -> (Tone, String) {
-    match (state, standing_in) {
-        (Holding::Replaced, Some(other)) => {
-            (Tone::Warn, format!("  is gone. {other} stands in for it"))
-        }
-        (Holding::Replaced | Holding::Missing, _) => (Tone::Warn, "  cannot be reached".into()),
-        (Holding::Returning, _) => (Tone::Warn, "  is back, and asks for its role soon".into()),
-        (Holding::Moving, _) => (Tone::Move, "  the role is moving".into()),
-        (Holding::Here | Holding::Unknown, _) => (Tone::Quiet, String::new()),
-    }
 }
 
 fn problems(rows: &mut Rows, problems: &[Failure]) {

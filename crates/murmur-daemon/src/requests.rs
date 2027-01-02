@@ -13,13 +13,13 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    human, invite, join, log, login, messages, nets, own, phones, preview, route, router, search,
+    human, invite, join, log, login, messages, nets, own, preview, route, router, search,
     shared::{self, POPUPS},
     sounds, ssh, start,
     status::status,
     subagents,
     tasks::turns,
-    upkeep, web,
+    upkeep,
 };
 
 const MAX_HISTORY: u16 = 500;
@@ -341,15 +341,13 @@ pub(crate) async fn handle(
             upkeep::set_fast_sending(house, enabled)?;
             return Ok((Reply::Done, After::Reconnect));
         }
-        Request::PairPhone => web::pair(house, hub).await?,
-        Request::RevokePhone { phone } => {
-            phones::remove(&*web::home(house, hub)?, &phone)?;
-            Reply::Done
-        }
         request @ (Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
+        | Request::PairPhone
+        | Request::RevokePhone { .. }
+        | Request::Page(_)
         | Request::SetWeb { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }

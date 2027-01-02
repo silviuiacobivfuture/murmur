@@ -9,8 +9,8 @@ use murmur_proto::{NewsKind, QuietHours, SoundKind};
 use super::Switch;
 
 pub const SOUNDS: &str = "\
-Exactly one machine plays: the one that you used last. If you used none in the last
-5 minutes, it is your main machine.
+Exactly one machine plays: the one that you used last, however long ago. One that is off or
+has no loudspeaker is left out.
 
 Examples:
   murmur sounds                      See if they are on, and which machine plays now

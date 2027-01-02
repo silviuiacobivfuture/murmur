@@ -5,12 +5,12 @@
 //! while the page is turned on. The server is an ordinary client of the daemon:
 //! it forwards a fixed list of requests and can do nothing else.
 //!
-//! - `phones`, `codes`: which phones are paired, and how one becomes paired.
+//! - `phones`, `signin`: which devices are signed in, and how one gets in.
 //! - `gate`: checks made before any request is answered.
 //! - `https`: https on the port of http, with a certificate from the daemon.
 //! - `signature`: requests that a phone signed with a key of its own.
 //! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
-//! - `signpost`: what a machine shows that served the page before.
+//! - `signpost`: what a machine shows while another one serves the page.
 //! - `pictures`: small copies of pictures.
 //! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `files`, `view`, `media`: what the viewer shows of a file, and plays.
@@ -30,6 +30,7 @@ mod chat;
 mod codes;
 mod context;
 mod daemon;
+mod device;
 mod download;
 mod drive;
 mod early;
@@ -70,6 +71,7 @@ mod share;
 mod sheets;
 mod short;
 mod signature;
+mod signin;
 mod signpost;
 mod sounds;
 mod squeeze;
@@ -79,11 +81,12 @@ mod view;
 mod viewer;
 mod visits;
 
+pub use device::{Given, Phone, PhoneStore};
 pub use error::WebError;
 pub use https::Https;
 pub use passes::{Book, Found, Ticket, hash_of, mark_of, new_code, seal_of};
-pub use phones::{Given, Phone, PhoneStore, Phones};
-pub use server::{Config, PairCode, Server};
+pub use phones::Phones;
+pub use server::{Config, Server};
 pub use signature::PhoneKey;
 pub use signpost::Signpost;
 pub use unlocked::CLOSED;

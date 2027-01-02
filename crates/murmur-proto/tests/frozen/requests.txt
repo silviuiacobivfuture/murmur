@@ -340,3 +340,10 @@
 {"request":"drive","ask":"tell","claude_session":"claude-1"}
 {"request":"drive","ask":"ran","claude_session":"claude-1","id":"abcd","how":"done","text":"t"}
 {"request":"route","ask":"tune","tune":{"model":"opus","effort":"high"}}
+{"request":"page","ask":"sign_in","password":"p","name":"pixel","from":"100.64.0.9"}
+{"request":"page","ask":"move","to":"desk"}
+{"request":"page","ask":"move","to":null}
+{"request":"page","ask":"never","machine":"desk","never":true}
+{"request":"page","ask":"known","device":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7]}
+{"request":"page","ask":"end_all"}
+{"request":"page","ask":"end_all","keep":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7]}

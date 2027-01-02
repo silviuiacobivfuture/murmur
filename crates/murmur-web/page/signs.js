@@ -19,7 +19,6 @@ const SIGNS = {
   allow: ['SHIELD_CHECK', 'warn'],
   finish: ['CHECK_SQUARE', 'good'],
   refused: ['X_CIRCLE', 'bad'],
-  role: ['ARROWS_LEFT_RIGHT', 'warn'],
   lead: ['CROWN', 'warn'],
   versions: ['ARROWS_CLOCKWISE', 'accent'],
   text: ['CLIPBOARD_TEXT', 'accent'],

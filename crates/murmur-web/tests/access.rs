@@ -6,13 +6,14 @@ mod common;
 
 use std::time::Duration;
 
-use common::{http::*, setup};
+use common::{http::*, nets::PASSWORD, setup};
 use murmur_core::Diagnostic;
 use murmur_web::{Config, Https, Phones, Server, WebError};
+use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[tokio::test]
-async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
+async fn a_device_that_is_not_signed_in_gets_the_page_and_nothing_else() {
     let setup = setup(0).await;
     let page = setup.get("/", "").await;
     assert_eq!(page.status, 200);
@@ -38,7 +39,7 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
         for cookie in ["", "murmur=1", "other=2"] {
             let answer = setup.get(path, cookie).await;
             assert_eq!(answer.status, 401, "{path}");
-            assert!(answer.text().contains("web.not_paired"));
+            assert!(answer.text().contains("web.signed_out"));
             assert_eq!(answer.header("cache-control"), Some("no-store"));
         }
     }
@@ -50,6 +51,9 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
         "send",
         "machine",
         "dismiss",
+        "web",
+        "revoke",
+        "passes",
     ] {
         let answer = setup.post(&format!("/api/{path}"), "", "{}").await;
         assert_eq!(answer.status, 401, "{path}");
@@ -58,65 +62,78 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
 }
 
 #[tokio::test]
-async fn a_code_pairs_exactly_one_phone() {
+async fn the_password_signs_a_device_in() {
     let setup = setup(0).await;
-    let code = setup.code();
-    let answer = setup.redeem(&code).await;
+    let answer = setup.type_in(PASSWORD).await;
     let cookie = answer.header("set-cookie").unwrap();
     assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"));
+    assert!(!answer.text().contains(PASSWORD) && !cookie.contains(PASSWORD));
     let cookie = cookie.split(';').next().unwrap();
     assert_eq!(setup.get("/api/status", cookie).await.status, 200);
 
-    let again = setup.redeem(&code).await;
-    assert_eq!(again.status, 403);
-    assert!(again.text().contains("web.bad_code"));
-    assert!(again.header("set-cookie").is_none());
-
-    // Only a hash is stored.
+    // Only a hash is stored, and nothing of the password.
     let token = cookie.split_once('=').unwrap().1;
     let stored = serde_json::to_string(&*setup.store.0.lock().unwrap()).unwrap();
     assert!(stored.contains("pixel") && !stored.contains(token));
+    assert!(!stored.contains(PASSWORD));
     assert_eq!(setup.phones.list().len(), 1);
 }
 
+/// It would stay in histories, and in what a proxy writes down.
 #[tokio::test]
-async fn two_phones_racing_for_one_code_cannot_both_win() {
+async fn the_password_is_taken_only_from_the_body() {
     let setup = setup(0).await;
-    let code = setup.code();
-    let (a, b, c) = tokio::join!(
-        setup.redeem(&code),
-        setup.redeem(&code),
-        setup.redeem(&code)
+    let query = format!(
+        "/api/signin?password={}&name=pixel",
+        PASSWORD.replace(' ', "+")
     );
-    let won = [a, b, c].iter().filter(|x| x.status == 200).count();
-    assert_eq!((won, setup.phones.list().len()), (1, 1));
-}
-
-#[tokio::test]
-async fn an_expired_code_is_refused() {
-    let setup = setup(0).await;
-    let code = setup.code();
-    tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(5 * 60)).await;
-    tokio::time::resume();
-    let answer = setup.redeem(&code).await;
-    assert_eq!(answer.status, 403);
+    assert_eq!(setup.get(&query, "").await.status, 401);
+    assert_ne!(setup.post(&query, "", "{}").await.status, 200);
+    for body in [
+        json!({"password": PASSWORD}),
+        json!({"password": PASSWORD, "name": ""}),
+        json!({"password": PASSWORD, "name": "pixel", "id": "0".repeat(32)}),
+        json!({"password": "x".repeat(2000), "name": "pixel"}),
+    ] {
+        let answer = setup.post("/api/signin", "", &body.to_string()).await;
+        assert_eq!(answer.status, 400, "{}", answer.text());
+        assert!(answer.header("set-cookie").is_none());
+    }
     assert!(setup.phones.list().is_empty());
 }
 
 #[tokio::test]
-async fn guessing_is_slowed_but_a_paired_phone_keeps_working() {
+async fn guessing_is_slowed_but_a_signed_in_device_keeps_working() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     for _ in 0..10 {
-        assert_eq!(setup.redeem(&"0".repeat(32)).await.status, 403);
+        let wrong = setup.type_in("a guess").await;
+        assert_eq!(wrong.status, 409);
+        assert!(wrong.text().contains("pair.rejected"));
+        assert!(wrong.header("set-cookie").is_none());
     }
-    let blocked = setup.redeem(&setup.code()).await;
+    // Also the right one waits now.
+    let blocked = setup.type_in(PASSWORD).await;
     assert_eq!(blocked.status, 429);
     assert!(blocked.header("retry-after").is_some());
     let name = cookie.split_once('=').unwrap().0;
     let wrong = setup.get("/api/status", &format!("{name}=0")).await;
     assert_eq!(wrong.status, 429);
+    assert_eq!(setup.get("/api/status", &cookie).await.status, 200);
+}
+
+/// 30 days without use, and the cookie is worth nothing, also to who copied it.
+#[tokio::test]
+async fn a_cookie_that_was_not_used_for_long_is_over() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let mut kept = setup.phones.list();
+    kept[0].used = 1;
+    let store = common::Memory::default();
+    *store.0.lock().unwrap() = kept;
+    let phones = Phones::open(Box::new(store.clone())).unwrap();
+    phones.tidy().unwrap();
+    assert!(phones.list().is_empty() && store.0.lock().unwrap().is_empty());
     assert_eq!(setup.get("/api/status", &cookie).await.status, 200);
 }
 
@@ -159,7 +176,7 @@ async fn other_hosts_and_origins_are_refused() {
         Some("http://evil.example"),
         Some(other_port),
     ] {
-        for path in ["/api/send", "/api/pair"] {
+        for path in ["/api/send", "/api/signin"] {
             let answer = setup
                 .post_from(&setup.host, origin, path, &cookie, body)
                 .await;

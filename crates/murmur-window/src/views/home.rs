@@ -15,7 +15,7 @@ use murmur_proto::{Event, InboxItem, Item, Waiting};
 
 use super::{
     approvals, changes, dialogs, guide, home_rows, lead, map, overview, places, questions, shared,
-    takeovers, task_card, tasks, texts, updates,
+    task_card, tasks, texts, updates,
 };
 use crate::{
     app::{App, View},
@@ -275,7 +275,7 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
         Waiting::Context { proposal } => texts::card(app, ui, entry, proposal),
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
-        Waiting::Role { request } => takeovers::show(app, ui, request.id),
-        Waiting::Answer { .. } | Waiting::Update { .. } => {}
+        // `Role` is of a murmur before 0.9. Nothing asks for it any more.
+        Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }
 }

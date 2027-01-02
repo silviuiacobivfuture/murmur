@@ -73,7 +73,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// What needs a look comes first, then the main machine, and the others by name. While
+/// What needs a look comes first, then the one that serves the page, and the others by name. While
 /// the view is open the order stays, so that no row moves under the pointer.
 fn in_order<'a>(
     app: &App,
@@ -91,7 +91,7 @@ fn in_order<'a>(
     let rank = |machine: &MachineInfo| {
         if trouble(app, machine).is_some() {
             0
-        } else if is_main(status, machine) {
+        } else if serves(status, machine) {
             1
         } else if machine.online {
             2
@@ -110,9 +110,9 @@ fn in_order<'a>(
     all
 }
 
-fn is_main(status: &Status, machine: &MachineInfo) -> bool {
-    let main = status.roles.main.as_ref();
-    main.is_some_and(|main| main.machine == machine.name)
+fn serves(status: &Status, machine: &MachineInfo) -> bool {
+    let page = status.roles.page.as_ref();
+    page.is_some_and(|page| page.machine.as_ref() == Some(&machine.name))
 }
 
 /// What is wrong with a machine now, in short.
@@ -232,8 +232,8 @@ fn line(app: &mut App, ui: &mut Ui, status: &Status, machine: &MachineInfo) {
 fn about(status: &Status, machine: &MachineInfo) -> String {
     let state = if machine.online { "Online" } else { "Offline" };
     let mut all = vec![state.to_owned()];
-    if is_main(status, machine) {
-        all.push("main machine".into());
+    if serves(status, machine) {
+        all.push("serves the page".into());
     }
     if machine.is_this {
         all.push("this machine".into());

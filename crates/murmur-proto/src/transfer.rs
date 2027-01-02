@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::Failure;
+use crate::{Failure, PhoneId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -91,7 +91,7 @@ pub enum TransferAsk {
     Again { id: u64 },
 }
 
-/// The last time a device reached the web page, paired or not.
+/// The last time a device reached the web page, signed in or not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Visit {
     pub address: IpAddr,
@@ -99,7 +99,7 @@ pub struct Visit {
     pub at: u64,
 }
 
-/// A paired phone or browser.
+/// A phone or browser that is signed in on the page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
     pub name: Label,
@@ -107,6 +107,11 @@ pub struct Device {
     pub since: u64,
     /// The machine whose code or pass let it in, if it was another one.
     pub through: Option<Label>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<PhoneId>,
+    /// When it last asked for something, in Unix milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used: Option<u64>,
 }
 
 #[cfg(test)]

@@ -26,7 +26,7 @@ const asFailure = (failure) => (failure && failure.why ? failure : UNREADABLE);
 
 async function ask(path, signal) {
   const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin', signal }).catch(() => { throw OFFLINE; });
-  if (response.status === 401) unpair();
+  if (response.status === 401) signOut();
   if (!response.ok) throw await response.json().catch(() => OFFLINE);
   return response;
 }

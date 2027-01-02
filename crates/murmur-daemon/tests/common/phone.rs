@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use murmur_proto::{Pass, Reply, Request, Secret};
+use murmur_proto::{Pass, Secret};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
 };
 
-use super::{Machine, PATIENCE, pages::host, pages::page_of};
+use super::{Machine, PASSWORD, PATIENCE, pages::host, pages::page_of};
 
 #[derive(Debug, Clone)]
 pub struct Browser {
@@ -98,33 +98,19 @@ impl Browser {
         }
     }
 
-    /// With a code from the machine that has the page.
+    /// Signs in on the page of a machine, as the Human does.
     pub async fn pair(machine: &Machine, name: &str) -> Self {
-        let Reply::PairCode { url, .. } = machine.ask(Request::PairPhone).await.unwrap() else {
-            panic!("no code");
-        };
-        let code = url.split_once("#pair=").unwrap().1;
-        Self::redeem(&page_of(machine).await, code, name)
-            .await
-            .unwrap()
+        let page = page_of(machine).await;
+        Self::sign_in(&page, PASSWORD, name).await.unwrap()
     }
 
     /// Fails with the code of the error.
-    pub async fn redeem(host: &str, code: &str, name: &str) -> Result<Self, String> {
-        let body = format!(r#"{{"code":"{code}","name":"{name}"}}"#);
-        let paired = Self::with_token(host, "").come("/api/pair", &body).await?;
-        Ok(paired.expect("no cookie"))
-    }
-
-    /// A code from another machine takes a moment to arrive.
-    pub async fn until_redeemed(host: &str, code: &str, name: &str) -> Self {
-        for _ in 0..8 {
-            if let Ok(phone) = Self::redeem(host, code, name).await {
-                return phone;
-            }
-            tokio::time::sleep(Duration::from_millis(300)).await;
-        }
-        panic!("the code never arrived");
+    pub async fn sign_in(host: &str, password: &str, name: &str) -> Result<Self, String> {
+        let body = serde_json::json!({ "password": password, "name": name }).to_string();
+        let new = Self::with_token(host, "")
+            .come("/api/signin", &body)
+            .await?;
+        Ok(new.expect("no cookie"))
     }
 
     pub async fn enter(pass: &Pass) -> Result<Self, String> {

@@ -5,6 +5,7 @@ mod files;
 mod help;
 mod machine;
 mod own;
+mod page;
 mod role;
 mod route;
 mod sound;
@@ -26,8 +27,8 @@ use murmur_web::WebError;
 
 pub use self::{
     control::ControlError, defaults::DefaultsError, drive::DriveError, help::HelpError,
-    machine::MachineError, own::OwnError, role::RoleError, route::RouteError, sound::SoundError,
-    start::StartError, work::WorkError,
+    machine::MachineError, own::OwnError, page::PageError, role::RoleError, route::RouteError,
+    sound::SoundError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -60,6 +61,7 @@ pub enum DaemonError {
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Page(PageError),
     Defaults(DefaultsError),
     Drive(DriveError),
     Control(ControlError),
@@ -146,6 +148,7 @@ wrap!(
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Page(PageError),
     Defaults(DefaultsError),
     Drive(DriveError),
     Own(OwnError),
@@ -341,7 +344,7 @@ impl DaemonError {
             Self::PageOff => (
                 "web.off",
                 "the web page is off",
-                "a phone can only be paired while the page is on",
+                "a device can only open it while it is on",
                 "run `murmur web enable`",
             ),
             Self::Io(detail) => {
@@ -364,12 +367,10 @@ impl fmt::Display for DaemonError {
             let name = machine.as_ref().map_or("the other machine", Label::as_str);
             return match error.as_ref() {
                 Self::Net(NetError::NotMember) => write!(f, "{name} refused this machine"),
-                Self::Net(NetError::Outdated { here: true }) => {
-                    write!(f, "murmur here is too old to talk to {name}")
-                }
-                Self::Net(NetError::Outdated { here: false }) => {
-                    write!(f, "murmur on {name} is too old to talk to this machine")
-                }
+                Self::Net(NetError::Outdated { here }) => match here {
+                    true => write!(f, "murmur here is too old to talk to {name}"),
+                    false => write!(f, "murmur on {name} is too old to talk to this machine"),
+                },
                 other => write!(f, "{name}: {other}"),
             };
         }
@@ -392,7 +393,7 @@ impl Diagnostic for DaemonError {
     }
 
     fn fix(&self) -> String {
-        let inner = self.inner();
-        inner.map_or_else(|| self.parts().3.into(), |e| e.fix())
+        self.inner()
+            .map_or_else(|| self.parts().3.into(), |e| e.fix())
     }
 }

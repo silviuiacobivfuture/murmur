@@ -14,12 +14,12 @@ use crate::{
     keys,
     model::Connection,
     overlays::{
-        Overlay, accept::Accept, files::FilePicker, finder::Finder, pair::Pair, pin, room::What,
-        task::TaskSheet,
+        Overlay, accept::Accept, files::FilePicker, finder::Finder, on_phone::OnPhone, pin,
+        room::What, task::TaskSheet,
     },
     prefs::Look,
     seek::Part,
-    views::home,
+    views::{home, serving},
 };
 
 pub struct Deed {
@@ -178,17 +178,20 @@ pub const ACTIONS: [Deed; 27] = [
         },
     ),
     deed(
-        ("Pair a phone", "device browser code"),
+        (
+            "Open the page on a phone",
+            "device browser address code sign in",
+        ),
         icons::QR_CODE,
         "",
         |app| {
             let status = app.model.status.as_ref();
-            may_work(app) && status.is_some_and(|status| status.web.is_some())
+            may_work(app) && status.is_some_and(|status| serving::address(status).is_some())
         },
         |app, _| {
             if let Some(status) = app.model.status.clone() {
-                app.overlay = Some(Overlay::Pair(Pair::new(status.phones.clone())));
-                app.act(Action::Pair, Request::PairPhone);
+                let sheet = OnPhone::new(status.phones.clone());
+                app.overlay = Some(Overlay::OnPhone(sheet));
             }
         },
     ),

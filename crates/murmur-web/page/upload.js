@@ -63,7 +63,7 @@ const upload = (file) => new Promise((resolve, reject) => {
     } catch {
       // Not from the server.
     }
-    if (request.status === 401) unpair();
+    if (request.status === 401) signOut();
     if (request.status === 200) resolve(reply);
     else reject(reply && reply.message ? reply : OFFLINE);
   };

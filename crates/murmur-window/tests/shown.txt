@@ -41,7 +41,6 @@ room | Who finishes a task
 room | Tasks that others write
 room | Open in Plane
 room | In rooms: 
-room | Main machine
 room | No PIN
 room | Set a PIN
 room | Without a PIN, an agent that runs commands could allow its own messages or write as you.

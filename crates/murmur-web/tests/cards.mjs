@@ -1,4 +1,4 @@
-// Presses the buttons of the cards for dialogs, takeovers and the lead,
+// Presses the buttons of the cards for dialogs, new devices and the lead,
 // and checks what the page then asks the computer for. Only what these views
 // need of a browser is imitated.
 
@@ -39,6 +39,7 @@ const listed = filesOf('src/assets.rs');
 assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext([...listed, ...filesOf('src/inbox.rs'), 'page/room/leading.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
+for (const script of ['src/own.rs', 'src/sheets.rs']) run(`(() => { ${filesOf(script).map((path) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // Every action that was started, instead of sending it.
@@ -61,15 +62,18 @@ const machine = (name, roles, more = {}) => ({
   facts: facts(roles && { able: true, start_allowed: false, asks_permission: true, ...roles }),
   agents: [{ name: 'api', title: '', status: 'idle', folder: `/home/ann/${name}`, policy: { policy: 'ask', source: 'default' } }], ...more,
 });
-const holder = (name, more = {}) => ({ machine: name, is_chosen: true, state: 'here', standing_in: null, ...more });
+const serving = (name, more = {}) => ({ name, is_this: name === 'desk', online: true, url: `http://${name}.example:47801/`, able: true, never: false, ...more });
+const page = (more = {}) => ({
+  on: true, machine: 'desk', is_here: true, since: 1, picked: null, machines: [serving('desk'), serving('laptop'), serving('nas', { online: false })], new: [], ...more,
+});
 const leading = (state, more) => ({ state, agent: { agent: 'lead', machine: 'desk' }, since: 1, restartable: false, failure: null, ...more });
 let status;
 const show = (changes = {}) => {
   status = {
-    room: 'office', pin_set: false, approvals: [], questions: [], phones: [], transfers: [], dialogs: [], role_requests: [],
+    room: 'office', pin_set: false, approvals: [], questions: [], phones: [], transfers: [], dialogs: [],
     machines: [machine('desk', {}), machine('laptop', { start_allowed: true }), machine('nas', null)],
     rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: true }, { id: 'b'.repeat(32), name: 'home', is_own: true }],
-    roles: { main: holder('desk'), page_url: null, order: ['laptop', 'nas'], home: holder('desk'), leading: { state: 'here' } }, ...changes,
+    roles: { page_url: null, page: page(), leading: { state: 'here' } }, ...changes,
   };
   context.given = status;
   run("Object.assign(state, { connection: 'online', phase: 'ready', status: given, view: 'Home', unlocked: false }); here.id = 'a'.repeat(32); settleDialogs(given); cardsMoved = 0");
@@ -181,56 +185,34 @@ const { text } = cards();
 assert.ok(text.indexOf('You do not see everything') < text.indexOf('Allow anyway'), text);
 has(cards(), 'wants to use constructor', 'Only a part of', 'invisible characters', 'Needs your PIN');
 
-// A takeover is in the Inbox, and above every other page.
-const request = (more) => ({
-  id: { author: [7], sequence: 3 }, role: 'main', from: 'laptop', holder: 'desk', to: 'laptop', at: Date.now() - 60000,
-  holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true, ...more,
-});
-const takeover = (more) => {
-  show({ role_requests: [request(more)] });
-  return draw('takeoverCard(state.status.role_requests[0])');
-};
-let moving = takeover();
-has(moving, 'Make laptop the main machine?', 'laptop serves it, and desk does not', 'open for about 9 more min', 'Accept for both machines', 'Nothing changes', 'An agent can also ask');
-press(moving, 'Accept for both machines');
-assert.deepEqual([last().path, last().body], ['answer', { id: request().id, allow: true }]);
-press(moving, 'Refuse');
-assert.equal(last().body.allow, false);
-has(draw('homeView()'), 'Changes and tasks', 'Make laptop the main machine?', 'Accept for both machines');
-assert.equal(run("waitingIn('Home')"), 1);
-assert.equal(run('topLine()'), null);
+// A device that signed in is told in the Inbox, and above every other page.
+const device = { at: Date.now() - 120000, device: [7, 7], name: 'tablet', from: '100.64.0.77', machine: 'laptop' };
+const signedIn = (more = {}) => show({ phones: ['pixel', 'tablet'], roles: { page_url: null, page: page({ new: [device] }), leading: { state: 'here' } }, ...more });
+signedIn();
+run("state.phone = 'pixel'");
+has(draw('needsLook()'), 'tablet signed in on the page', 'from 100.64.0.77', 'If that was not you');
 for (const view of ['Agents', 'Settings']) {
   run(`state.view = '${view}'`);
   // One line everywhere. What it means is behind that.
   for (const width of [390, 1280]) {
     context.innerWidth = width;
-    has(draw('topLine()'), 'Make laptop the main machine?', 'Answer');
+    has(draw('topLine()'), 'tablet signed in on the page', 'Look at it');
   }
 }
 context.innerWidth = 390;
-has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
-assert.ok(!run("takeoverView({ key: 'gone' })"));
-moving = takeover({ role: 'home', is_page: false });
-has(moving, 'Start new leads of the room office on laptop?', 'Accept for desk', 'until you accept it in murmur on laptop too');
-hasNot(moving, 'Accept for both');
-has(takeover({ is_page: false, receiver_accepted: true }), 'laptop accepted already');
-moving = takeover({ is_page: false, is_side: false, holder_accepted: true });
-has(moving, 'Accept it in murmur on laptop.', 'cannot accept it here');
-hasNot(moving, 'Accept for', 'Refuse');
-press(moving, 'Withdraw');
-assert.equal(last().path, 'cancel');
-// The main machine is gone, and the phone is on the page of its stand-in.
-moving = takeover({ holder_away: true });
-has(moving, 'Accept without desk', 'desk cannot be reached', 'it finds laptop in its place', 'An agent can also ask');
-hasNot(moving, 'Accept for both');
-press(moving, 'Accept without desk');
-assert.deepEqual([last().path, last().body.allow], ['answer', true]);
-moving = takeover({ holder_away: true, is_page: false, is_side: false });
-has(moving, 'on the page of laptop', 'Withdraw');
-hasNot(moving, 'Accept without', 'Refuse');
-moving = takeover({ holder_accepted: true, receiver_accepted: true });
-has(moving, 'It is moving now');
-hasNot(moving, 'Accept for', 'Refuse');
+run('openDevice(newDevices()[0])');
+const told = draw('deviceView(state.overlay)');
+has(told, 'typed the password of murmur', 'at the address of laptop', 'choose a new password');
+press(told, 'That was me');
+assert.deepEqual([last().path, last().body], ['web', { ask: 'known', device: [7, 7] }]);
+press(draw('deviceView(state.overlay)'), 'That was not me');
+assert.deepEqual([last().path, last().body], ['revoke', { phone: 'tablet' }]);
+// A device cannot say about itself that the Human knows it.
+signedIn();
+run("state.phone = 'tablet'");
+assert.equal(run('newDevices().length'), 0);
+assert.ok(!run("deviceView({ key: '[7,7]' })"));
+run("state.phone = 'pixel'");
 
 // The lead is away: each way out, and only where it is possible.
 const away = (more, changes) => {
@@ -269,25 +251,31 @@ has(draw('leadSettings()'), 'because desk cannot be reached', 'Show the notes');
 show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
 has(draw('homeView()'), 'A new lead is starting on laptop');
 
-// Settings: who can have a role, the order, and what happens during a request.
+// Settings: which machine serves the page, which may, and who is signed in.
 show({ roles: { ...status.roles, leading: leading('waiting') } });
 assert.equal(run("waitingIn('Home')"), 0);
-let settings = draw('[mainSettings(), leadSettings()]');
-has(settings, 'Main machine desk', 'another one takes over by itself', 'Notes for the next lead', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
-press(settings, 'Move to');
-assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), ['laptop']);
+has(draw('leadSettings()'), 'another one takes over by itself', 'Notes for the next lead', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
+const web = (more = {}) => {
+  show({ web: 'http://desk.example:47801/', phones: ['pixel', 'tablet'], devices: [{ name: 'tablet', since: 1, through: 'laptop', used: 2 }], visits: [], ...more });
+  return draw('sheets.made.mobileSettings(state.status)');
+};
+let settings = web();
+has(settings, 'Served by desk', 'murmur picked it', 'takes over in about 10 seconds', 'http://laptop.example:47801/', 'Signed-in devices', 'on laptop', 'This device');
+settings.all((node) => node.attributes.id === 'page-machine')[0].onclick();
+assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), [null, 'desk', 'laptop', 'nas']);
 run("state.menu.choose('laptop')");
-assert.deepEqual([last().path, last().body], ['role', { role: 'main', to: 'laptop' }]);
-settings.all((node) => node.attributes['aria-label'] === 'Move laptop down')[0].onclick();
-assert.deepEqual(last().body, { order: ['nas', 'laptop'] });
-show({ role_requests: [request()] });
-has(draw('mainSettings()'), 'Answer the request');
-show({ roles: { ...status.roles, main: holder('laptop', { state: 'replaced', standing_in: 'desk' }) } });
-has(draw('topLine()'), 'desk stands in for laptop');
+assert.deepEqual([last().path, last().body], ['web', { ask: 'move', to: 'laptop' }]);
+settings.all((node) => node.attributes.id === 'may-laptop')[0].onchange({ target: { checked: false } });
+assert.deepEqual([last().path, last().body], ['web', { ask: 'never', machine: 'laptop', never: true }]);
+press(web(), 'End all others');
+press(draw('confirmView(state.overlay)'), 'End all others');
+assert.deepEqual([last().path, last().body], ['web', { ask: 'end_all' }]);
+web().all((node) => node.attributes['aria-label'] === 'End tablet')[0].onclick();
+press(draw('confirmView(state.overlay)'), 'End device');
+assert.deepEqual([last().path, last().body], ['revoke', { phone: 'tablet' }]);
 
 // Every kind of action says what became of it.
-context.request = request();
 for (const kind of Object.keys(plain(run('CARD_TEXTS')))) {
-  context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, role: 'home', to: 'laptop', machine: 'laptop', request: context.request, allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1' };
+  context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, to: 'laptop', machine: 'laptop', allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1' };
   for (const said of [run('failedText(action)'), run('doneText(action, null)')]) assert.ok(said && !/undefined|null|PIN/.test(said), `${kind}: ${said}`);
 }

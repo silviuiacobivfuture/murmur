@@ -166,7 +166,7 @@ impl Uploads {
         tokio::select! {
             // Nothing is kept that the phone did not sign.
             written = write(file.into(), body, size) => paired.vouch_hash(&written?)?,
-            _ = paired.revoked.changed() => return Err(WebError::NotPaired),
+            _ = paired.revoked.changed() => return Err(WebError::SignedOut),
         }
         let id = UploadId(random_hex::<16>()?);
         self.kept().push(Upload {

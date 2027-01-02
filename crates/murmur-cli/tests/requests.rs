@@ -72,7 +72,7 @@ async fn requests_show_changes_and_tasks() {
     assert_eq!(json["changes"][0]["room"], "home");
     assert_eq!(json["tasks"][0]["wish"], "finish");
     assert_eq!(json["tasks"][1]["wish"], "allow");
-    assert_eq!(json["requests"].as_array().unwrap().len(), 0);
+    assert!(json.get("requests").is_none(), "{json}");
 }
 
 /// It is no entry of the room, so its number is 0.

@@ -1,9 +1,9 @@
-//! The cards for dialogs, takeovers and the lead, named and sized as
+//! The cards for dialogs, new devices and the lead, named and sized as
 //! the pictures of the page, for a comparison with it.
 
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{Closed, Role};
+use murmur_proto::Closed;
 
 use super::{
     Shots, open,
@@ -47,7 +47,7 @@ pub fn all(shots: &Shots) {
         for look in ["dark", "light"] {
             let series = Series { shots, width, look };
             dialogs(&series);
-            takeovers(&series);
+            device(&series);
             lead(&series);
             settings(&series);
         }
@@ -87,27 +87,12 @@ fn dialogs(series: &Series) {
     series.one(state, 800.0, OTHER, "bar-questions");
 }
 
-fn takeovers(series: &Series) {
-    let main = cards::takeover(Role::Main);
-    let state = cards::moving(vec![main.clone()]);
-    series.one(state, 844.0, LIST, "takeover-main");
-    let mut home = cards::takeover(Role::Lead);
-    home.receiver_accepted = true;
-    let state = cards::moving(vec![home]);
-    series.one(state, 844.0, LIST, "takeover-other-accepted");
-    let mut stage = series.stage(cards::moving(vec![main.clone()]), 844.0, OTHER);
-    // A small window has only a line for it, which is pressed as a whole.
-    match stage.shows("Look at it") {
-        true => stage.click("Look at it"),
-        false => stage.click_on("Make laptop"),
-    }
-    series.save(&mut stage, "takeover-overlay");
-    stage.click("Accept for desk");
-    series.save(&mut stage, "takeover-one-side");
-    let daemon = stage.daemon.as_ref().unwrap();
-    daemon.change(|state| state.status.role_requests[0].receiver_accepted = true);
-    series.save(&mut stage, "takeover-moving");
-    let mut state = cards::moving(vec![main]);
+fn device(series: &Series) {
+    series.one(cards::with_device(), 844.0, LIST, "device-line");
+    let mut stage = series.stage(cards::with_device(), 844.0, OTHER);
+    stage.click_on("tablet signed in");
+    series.save(&mut stage, "device");
+    let mut state = cards::with_device();
     state.status.dialogs = vec![cards::trick()];
     series.one(state, 844.0, OTHER, "bar-both");
 }
@@ -127,7 +112,7 @@ fn lead(series: &Series) {
 
 fn settings(series: &Series) {
     let mut state = cards::away(false, None);
-    cards::replace(&mut state.status);
+    cards::add_device(&mut state.status);
     let mut stage = series.stage(state, 1_300.0, LIST);
     stage.click("Wait for it");
     stage.room("home");

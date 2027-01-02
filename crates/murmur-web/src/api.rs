@@ -1,4 +1,4 @@
-//! What a paired phone may ask for at any time. Each request has its own type here, so the
+//! What a signed-in phone may ask for at any time. Each request has its own type here, so the
 //! page can never pass anything else on to the daemon.
 
 use std::time::{Duration, SystemTime};

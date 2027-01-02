@@ -4,7 +4,7 @@ use super::{Explanation, entry};
 
 const AGAIN: &str = "Try again.";
 const DOCTOR: &str = "Run `murmur doctor`.";
-const NEW_CODE: &str = "Run `murmur web pair` on a machine. Then scan the new code.";
+const SIGN_IN: &str = "Open the page again. Then type the password of murmur.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
@@ -233,7 +233,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "ui.browser",
         "Where the window of murmur cannot open, murmur is a page in your browser. The browser did not start.",
         &[
-            "Run `murmur web pair`. Open the link that it shows.",
+            "Run `murmur web`. Open the address that it shows.",
             "Or name a browser in the environment variable MURMUR_BROWSER.",
         ],
     ),
@@ -248,9 +248,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur ui` in a terminal once."],
     ),
     entry(
-        "ui.reply",
-        "The daemon answered with something this program does not know, usually because only one of them was updated.",
-        &["Run `murmur service restart`."],
+        "ui.page_starts",
+        "Where murmur's window cannot open, it is a page in your browser. No machine of yours serves that page at the moment. Another one takes it over within seconds if it can.",
+        &[
+            "Run `murmur web` to see why.",
+            "Then run `murmur ui` again.",
+        ],
     ),
     entry(
         "web.address_in_use",
@@ -263,14 +266,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Connect Tailscale. Then run `murmur web enable`."],
     ),
     entry(
-        "web.bad_code",
-        "Pairing codes work once and expire after a few minutes. A newer code also replaces them.",
-        &[NEW_CODE],
-    ),
-    entry(
         "web.bad_pass",
-        "A phone gets into the page of another machine with a pass, which works once and for 90 days. This one was used, is too old, or its phone was removed.",
-        &[NEW_CODE],
+        "A phone gets into the page of another machine with a pass, which works once and for 30 days. This one was used, is too old, or its phone was signed out.",
+        &[SIGN_IN],
     ),
     entry(
         "web.busy",
@@ -288,6 +286,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[AGAIN, DOCTOR],
     ),
     entry(
+        "web.no_codes",
+        "Before murmur 0.9, a device needed a code to open the page. Now the page asks for your password.",
+        &[
+            "Open the address of the page on the device. `murmur web phone` shows it as a picture. Then type the password.",
+        ],
+    ),
+    entry(
         "web.no_phone",
         "A phone reaches the web page only through Tailscale. This machine sees no phone in your tailnet that belongs to you.",
         &["Install Tailscale on the phone. Sign in with the same user as here."],
@@ -298,9 +303,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Use the murmur command there."],
     ),
     entry(
-        "web.not_paired",
-        "This device was never paired, or its access was removed.",
-        &[NEW_CODE],
+        "web.signed_out",
+        "This device never signed in, somebody signed it out, or it was not used for 30 days.",
+        &[SIGN_IN],
     ),
     entry(
         "web.not_reached",
@@ -315,8 +320,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.off",
-        "You can pair a phone only while the web page is on.",
-        &["Run `murmur web pair`, which offers to turn it on."],
+        "The web page is off on all of your machines.",
+        &["Run `murmur web enable`."],
     ),
     entry(
         "web.open_address",
@@ -330,9 +335,9 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.page_silent",
-        "This machine sent a request over the tailnet to the page on your main machine and got no answer. A phone gets none either, and shows a blank page.",
+        "This machine sent a request over the tailnet to the machine that serves the page, and got no answer. A phone gets none either, and shows a blank page.",
         &[
-            "Make sure that the main machine is on and awake.",
+            "Make sure that this machine is on and awake. `murmur web` shows which one it is.",
             "Let TCP port 47801 in from the tailnet in its firewall, for example with `sudo ufw allow in on tailscale0`.",
             "If your tailnet has its own access rules, let your devices reach that port.",
         ],
@@ -354,13 +359,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.store",
-        "The list of paired devices could not be read or saved.",
+        "The list of signed-in devices could not be read or saved.",
         &[DOCTOR],
     ),
     entry(
         "web.throttled",
         "There were too many failed attempts from this device.",
-        &["Wait for the time shown. Then scan a new code."],
+        &["Wait for the time shown. Then try again."],
     ),
     entry(
         "web.too_large",
@@ -369,13 +374,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.too_many_phones",
-        "No more devices can be paired.",
-        &["Remove one with `murmur web revoke <device>`."],
+        "No more devices can sign in. The limit is 64.",
+        &["Sign one out with `murmur web end <device>`."],
     ),
     entry("web.too_slow", "The request took too long.", &[AGAIN]),
     entry(
         "web.unknown_phone",
-        "No paired device has that name.",
+        "No signed-in device has that name.",
         &["Run `murmur web devices` to see the names."],
     ),
     entry(

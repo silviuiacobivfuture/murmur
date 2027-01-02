@@ -7,14 +7,16 @@
 
 const PLACES = 'murmur-places';
 // What `call` says of a machine that only leads to another one.
-const MOVED = 'main.elsewhere';
-// The daemon renews a pass after 30 days. A machine that nobody saw for this
+const MOVED = 'page.elsewhere';
+// The daemon renews a pass after 10 days. A machine that nobody saw for this
 // long is forgotten.
 const FORGET_AFTER = 90 * 24 * 3600 * 1000;
 const MAX_PLACES = 8;
 const PROBE_PATIENCE = 5000;
-// Long enough to read what happens.
-const LEAD_AFTER = 2500;
+// Long enough to see what happens.
+const LEAD_AFTER = 800;
+// What goes along in the address. Browsers take much more.
+const MAX_ALONG = 32000;
 // A computer that sleeps does not refuse a connection, it only stays silent.
 const SILENT_AFTER = 4000;
 
@@ -28,7 +30,7 @@ const places = {
   known: null,
   // Where this device goes now: { place, isGood, why }.
   found: null,
-  // The page is on another machine, says this one.
+  // The page is on another machine, says this one: { machine, url, why, fix }.
   moved: null,
   seeking: false,
   // Machines that did not answer when the Human wanted to go there.
@@ -96,7 +98,7 @@ async function askForPasses() {
   recallPlaces();
   const held = places.list.filter((place) => !place.used).map(({ mark }) => mark);
   const passes = await call('passes', { held }, 15000, '');
-  if (state.phase === 'unpaired' || !Array.isArray(passes)) return;
+  if (state.phase === 'outside' || !Array.isArray(passes)) return;
   const at = Date.now();
   const fresh = passes.map(({ machine, url, code, mark, seal }) => {
     const old = places.list.find((place) => place.mark === mark);
@@ -126,13 +128,13 @@ async function probe(place) {
 // Looks for a machine that serves the page, while this one does not.
 async function seek() {
   if (places.seeking || places.found || places.leaving || document.hidden || state.turnedOff) return;
-  if (state.phase === 'unpaired' || isOnline() || !places.list.length) return;
+  if (state.phase === 'outside' || isOnline() || !places.list.length) return;
   places.seeking = true;
   recallPlaces();
   const answers = await Promise.all(places.list.map(probe));
   places.seeking = false;
   const found = answers.find(Boolean);
-  if (!found || isOnline() || state.phase === 'unpaired') return;
+  if (!found || isOnline() || state.phase === 'outside') return;
   // It may still be silent, and not known to be gone.
   if (state.connection !== 'offline') Object.assign(state, { connection: 'offline', offline: OFFLINE });
   leadTo(found);
@@ -141,11 +143,59 @@ async function seek() {
 function leadTo(mine) {
   places.found = mine;
   draw();
-  // Whoever is writing decides when to go.
+  // What cannot go along stays until the Human decides.
   setTimeout(() => {
-    if (places.found === mine && !isOnline() && !document.hidden && !unsentDrafts()) goToPlace(mine);
+    if (places.found === mine && !isOnline() && !document.hidden && !leavesBehind(mine)) goToPlace(mine);
     else if (places.found === mine && document.hidden) places.found = null;
   }, LEAD_AFTER);
+}
+
+// What goes along: the place on the screen, and for each room the texts that were not
+// sent and up to when it was read. Only with a pass, so it reaches no other machine.
+function along() {
+  noteSeen();
+  const place = noted ? JSON.parse(noted) : null;
+  const some = (one) => Object.keys(one.drafts || {}).length || Object.keys(one.read || {}).length;
+  const all = Object.fromEntries(Object.entries(kept.rooms).filter(([, one]) => some(one)));
+  const draft = unaddressed.draft;
+  const free = draft && !draft.files.length ? draft.text : '';
+  if (!place && !free && !Object.keys(all).length) return '';
+  const packed = (what) => encodeURIComponent(JSON.stringify(what));
+  const whole = packed({ place, rooms: all, free });
+  if (whole.length <= MAX_ALONG) return whole;
+  const unread = Object.fromEntries(Object.entries(all).map(([id, { drafts }]) => [id, { drafts }]));
+  const less = packed({ place, rooms: unread, free });
+  return less.length <= MAX_ALONG ? less : null;
+}
+
+// Files, changed messages and half an answer cannot go along.
+function leavesBehind({ isGood }) {
+  const free = unaddressed.draft && !isEmptyDraft(unaddressed.draft) && !unaddressed.draft.files.length ? 1 : 0;
+  if (unsentDrafts(true) > free) return true;
+  return unsentDrafts() > 0 && (!isGood || along() === null);
+}
+
+// Puts what came along in its place. It came from a page of the Human, which had a pass.
+function unpack(text) {
+  try {
+    const { place, rooms: all, free } = JSON.parse(text);
+    // An open page stays where it is.
+    if (place && typeof place === 'object' && !state.status) {
+      sessionStorage.setItem(REMEMBERED, JSON.stringify(place));
+      recallPlace();
+    }
+    for (const [id, one] of Object.entries(all || {})) {
+      if (!/^[0-9a-f]{32}$/.test(id) || !one) continue;
+      const own = kept.rooms[id] || { since: now(), read: {}, drafts: {} };
+      const read = Object.entries(one.read || {}).filter(([who, at]) => Number.isFinite(at) && !(own.read[who] > at));
+      const drafts = Object.entries(one.drafts || {}).filter(([who, draft]) => typeof draft === 'string' && !own.drafts[who]);
+      kept.rooms[id] = { ...own, read: { ...own.read, ...Object.fromEntries(read) }, drafts: { ...own.drafts, ...Object.fromEntries(drafts) } };
+    }
+    if (typeof free === 'string' && free && !unaddressed.draft) unaddressed.draft = { ...newDraft(), text: free };
+    talk.isRestored = false;
+  } catch {
+    // Damaged. What was written is still kept by the browser for the page it came from.
+  }
 }
 
 // The Human wants to go there now. If they insist although it did not answer,
@@ -164,6 +214,8 @@ function goToPlace({ place, isGood }) {
   const parts = [];
   if (isGood) {
     parts.push(`pass=${place.code}`);
+    const more = along();
+    if (more) parts.push(`with=${more}`);
     place.used = true;
     keepPlaces();
   }
@@ -176,11 +228,13 @@ function goToPlace({ place, isGood }) {
 }
 
 // This machine says that another one serves the page. It still gives passes.
-async function follow({ machine, url }) {
-  places.moved = { machine, url };
+async function follow({ machine, url, why, fix }) {
+  places.moved = { machine, url, why, fix };
   const isKnown = () => places.list.some((place) => place.machine === machine && !place.used);
-  if (!isKnown()) await askForPasses().catch(() => {});
-  seek();
+  if (!isKnown() && state.phase !== 'outside') await askForPasses().catch(() => {});
+  // Nobody is signed in here, so there is nothing to take along.
+  if (!places.list.length && isPageUrl(url)) location.replace(url);
+  else seek();
 }
 
 // Says in place of the usual error what this device does about it.
@@ -201,10 +255,11 @@ function awayNotice() {
   const open = (place) => button(`Open ${place.machine}${isSilent(place) ? ' anyway' : ''}`, () => (found ? goToPlace(found) : tryPlace(place)),
     { key: place.machine, look: found ? 'primary' : '' });
   const others = places.list.filter((place) => !found || place === found.place);
-  const title = moved ? `The page is on ${goes || moved.machine} now` : `${here} does not answer.${goes ? ` ${goes} has taken over` : ''}`;
-  let about = `Your other machines wait about 2 minutes before one takes over. This page looks for it and goes there by itself.`;
-  if (found) about = unsentDrafts() ? 'What you wrote here is not sent yet, and does not come along.' : 'Opening it.';
-  else if (moved) about = others.length ? 'This page goes there by itself as soon as it answers.' : 'A device that was never paired there needs a new code.';
+  const title = moved ? (moved.machine ? `${goes || moved.machine} serves the page now` : 'No machine serves the page now') : `${here} does not answer.${goes ? ` ${goes} serves the page now` : ''}`;
+  let about = 'Another one of your machines takes the page over in about 10 seconds. This page finds it and goes there by itself.';
+  if (found) about = leavesBehind(found) ? 'Something that you wrote or chose here is not sent yet, and cannot go along.' : unsentDrafts() ? 'It opens now, with what you wrote.' : 'It opens now.';
+  else if (moved && moved.machine) about = 'This page goes there by itself as soon as it answers.';
+  else if (moved) about = `${sentence(oneLine(moved.why, 300))}. This page goes on by itself once a machine serves it.`;
   const silent = others.filter(isSilent).map(({ machine }) => machine);
   return h('section', { key: 'away', class: 'notice warn', role: 'status', 'aria-label': title },
     h('div', { class: 'line' }, icon(goes ? 'ARROWS_DOWN_UP' : 'PLUGS', 18, 'warn'), h('h2', { class: 'strong' }, title)),
@@ -217,13 +272,13 @@ function awayNotice() {
       !goes && button('Try now', retryNow)));
 }
 
-// Shown in the settings, for a browser that did not keep this page.
+// All addresses of the page, for a browser that did not keep it.
 function addressLines() {
-  const pages = otherPages();
+  const pages = ((pageNow() || {}).machines || []).filter(({ url }) => url && isPageUrl(url)).map(({ name, url }) => ({ machine: name, url }));
   if (!pages.length) return null;
   return [
-    word('If this machine is off', 'medium'),
-    note('Paired devices then find the machine that took over by themselves. If a browser only shows its own error, open one of these. You can put them on the home screen as well.'),
+    word('Addresses of the page', 'medium'),
+    note('Each leads to the machine that serves the page. If a browser shows only its own error, that machine is off. Then open another address.'),
     pages.map(({ machine, url }) => h('div', { key: machine, class: 'line' }, icon('DESKTOP', 18),
       grow(word(machine), faint(url)),
       button('Copy', () => copyText(url, `Copied the address of ${machine}`), { icon: 'COPY', small: true, 'aria-label': `Copy the address of ${machine}` }))),
@@ -231,14 +286,20 @@ function addressLines() {
 }
 
 // How this device got here: { code, why, from }.
-const arrival = { code: null, why: null, from: null };
-const ARRIVED = /^#(?:pass=([0-9a-f]{64}))?&?(?:(away|moved)=([a-z0-9-]{1,63}))?$/;
+const arrival = { code: null, along: null, why: null, from: null };
+const ARRIVED = /^#(?:pass=([0-9a-f]{64}))?(?:&with=([^&]*))?&?(?:(away|moved)=([a-z0-9-]{1,63}))?$/;
 
 // Takes the pass out of the address at once, so it does not stay in the history.
 function takePass() {
-  const [all, code, why, from] = ARRIVED.exec(location.hash) || [];
+  const [all, code, more, why, from] = ARRIVED.exec(location.hash) || [];
   if (!all || all === '#') return false;
-  Object.assign(arrival, { code: code || arrival.code, why, from });
+  let text = null;
+  try {
+    text = more ? decodeURIComponent(more) : null;
+  } catch {
+    // Cut off on the way.
+  }
+  Object.assign(arrival, { code: code || arrival.code, along: code ? text : arrival.along, why, from });
   history.replaceState(null, '', '/');
   return true;
 }
@@ -250,19 +311,21 @@ async function arrive() {
   try {
     await call('enter', { pass: code }, 25000, '');
     welcome.failure = null;
+    // Only now: a link of somebody else has no pass, and puts nothing here.
+    if (arrival.along) unpack(arrival.along);
   } catch (failure) {
     if (failure === OFFLINE) return;
     // This device may have been let in here before, so this need not matter.
     welcome.failure = failure;
   }
-  if (arrival.code === code) arrival.code = null;
+  if (arrival.code === code) Object.assign(arrival, { code: null, along: null });
 }
 
 function tellArrival() {
   const { why, from } = arrival;
   if (!why || !state.status) return;
   const own = thisMachine();
-  addDone(why === 'away' ? `${from} does not answer. ${own} has taken over` : `The page moved from ${from} to ${own}`);
+  addDone(why === 'away' ? `${from} does not answer. ${own} serves the page now` : `The page moved from ${from} to ${own}`);
   Object.assign(arrival, { why: null, from: null });
 }
 

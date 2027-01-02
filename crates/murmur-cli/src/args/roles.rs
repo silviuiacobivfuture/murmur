@@ -1,19 +1,10 @@
-//! Commands about what only one machine or agent can be.
+//! Commands about who leads, and about what waits for a yes.
 
 use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand, ValueEnum};
 
 use super::Yes;
-
-const MAIN: &str = "\
-Examples:
-  murmur main                       Which machine it is, and who stands in for it
-  murmur main laptop                Ask to make laptop the main machine
-  murmur main order laptop server   Who takes over first
-
-Asking moves nothing yet. You accept it on both machines with `murmur requests`,
-or once on the page or your phone.";
 
 pub const REQUESTS: &str = "\
 Examples:
@@ -22,38 +13,15 @@ Examples:
   murmur requests deny SHOP-12 \"Not this month\"
 
 Only you can answer, by hand in a terminal, in the window, or on the page or your
-phone. A request to move a role counts in a terminal for this machine alone, and
-ends by itself after 10 minutes. After a no to a change, agents cannot ask for the
-same for a day.";
+phone. After a no to a change, agents cannot ask for the same for a day.";
 
 const LEAD: &str = "\
 Examples:
-  murmur lead                   Who leads, and where a new one starts
+  murmur lead                   Who leads
   murmur lead api@desk          This agent leads from now on
   murmur lead --start laptop    Start a new Claude that leads, on laptop
-  murmur lead --on laptop       Ask that new ones start on laptop from now on
 
-Asking with --on moves nothing yet. You accept it on both machines with `murmur
-requests`, or once on the page or your phone.";
-
-#[derive(Debug, Args)]
-#[command(args_conflicts_with_subcommands = true, after_help = MAIN)]
-pub struct Main {
-    #[command(subcommand)]
-    pub command: Option<MainCommand>,
-    /// Ask to make this machine the main one; leave it out to see how things are
-    pub machine: Option<String>,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum MainCommand {
-    /// Choose which machines take over first when the main one is away
-    Order {
-        /// The first choice first; leave them out to see the order
-        #[arg(value_name = "MACHINE")]
-        machines: Vec<String>,
-    },
-}
+If the lead is gone, murmur starts another one by itself.";
 
 #[derive(Debug, Subcommand)]
 pub enum Requests {
@@ -75,7 +43,7 @@ pub enum Requests {
         /// For a task or a text about how agents work: what is missing, or why not
         why: Option<String>,
     },
-    /// Take back your own request to move a role, or your proposal for a text
+    /// Put away your proposal for a text, or an answer to it
     Withdraw { id: String },
 }
 
@@ -88,8 +56,8 @@ pub struct Lead {
     /// This agent leads from now on
     #[arg(value_name = "AGENT@MACHINE")]
     pub agent: Option<String>,
-    /// Start a new Claude that leads, on this machine [default: where new
-    /// ones start]
+    /// Start a new Claude that leads, on this machine [default: where you
+    /// type it]
     #[arg(long, value_name = "MACHINE", num_args = 0..=1, default_missing_value = "")]
     pub start: Option<String>,
     /// With --start: a folder that `murmur agents folders` lists
@@ -105,7 +73,7 @@ pub struct Lead {
     /// Show what leads wrote down for the next one
     #[arg(long, conflicts_with_all = ["agent", "start", "wait", "on"])]
     pub notes: bool,
-    /// Ask that new ones start on this machine if you name no other
+    /// Before 0.9 you chose a machine for new leads. Now this says what to do instead.
     #[arg(long, value_name = "MACHINE", hide = true)]
     pub on: Option<String>,
     #[command(flatten)]

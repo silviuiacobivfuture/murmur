@@ -1,4 +1,5 @@
-//! `murmur web`: what it says about a phone that cannot connect.
+//! `murmur web`: who serves the page, moving it, the devices, and a phone that cannot
+//! connect.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -6,7 +7,8 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Facts, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, Reply, Request, RoleFacts, Status,
+    Facts, NearPhone, PageAsk, PageReach, PhoneId, PhoneState, PhoneSystem, Reach, Reply, Request,
+    RoleFacts, SignIn, Status,
 };
 
 fn pixel(state: PhoneState, since: Option<u64>) -> NearPhone {
@@ -156,7 +158,7 @@ async fn nothing_is_claimed_without_the_daemon() {
     assert_eq!(world.run(&["web"], daemon(state, vec![])).await, 0);
     let text = world.out.text();
     assert!(
-        text.contains("The web page is on") && !text.contains("Phone"),
+        text.contains("http://100.64.0.1:47801/") && !text.contains("pixel"),
         "{text}"
     );
 }
@@ -170,66 +172,154 @@ async fn a_page_that_is_off_needs_no_diagnosis() {
 }
 
 #[tokio::test]
-async fn pairing_offers_to_turn_the_page_on_and_waits_for_the_phone() {
+async fn the_address_for_a_phone_offers_to_turn_the_page_on() {
     let mut world = world("");
     world.env.width = Some(80);
     world.person(&["y"]);
-    let (mut on, mut asked) = (false, 0);
+    let mut on = false;
     let reply = move |request: &Request| match request {
         Request::SetWeb { enabled } => {
             on = *enabled;
             Reply::Done
         }
-        Request::PairPhone => Reply::PairCode {
-            url: "http://100.64.0.1:47801/#pair=abcdef".into(),
-            expires: NOW + 299_000,
-        },
         _ if !on => Reply::Status(status()),
-        _ => {
-            asked += 1;
-            // Away at first. Then the Human opens the Tailscale app, then pairs.
-            let phones = if asked > 6 {
-                vec![label("pixel")]
-            } else {
-                vec![]
-            };
-            let state = match asked {
-                ..=3 => PhoneState::Away,
-                _ => PhoneState::Idle,
-            };
-            Reply::Status(Status {
-                phones,
-                ..with(pixel(state, None))
-            })
-        }
+        _ => Reply::Status(with(pixel(PhoneState::Away, None))),
     };
-    assert_eq!(world.run(&["web", "pair"], reply).await, 0);
+    assert_eq!(world.run(&["web", "phone"], reply).await, 0);
     let text = world.out.text();
-    assert!(text.contains("expires in 5m"), "{text}");
-    assert!(text.contains("pixel is paired."), "{text}");
-    // Said before the code, so that nobody scans it for nothing.
+    // Said before the picture, so that nobody scans it for nothing.
     let away = text
         .find("pixel is not connected to your tailnet")
         .expect(&text);
-    assert!(away < text.find("Scan this").expect(&text), "{text}");
-    let told = world.err.text();
-    assert!(
-        told.contains("pixel is connected to your tailnet"),
-        "{told}"
-    );
-}
+    assert!(away < text.find("Point the camera").expect(&text), "{text}");
+    assert!(text.contains("http://100.64.0.1:47801/"), "{text}");
+    assert!(text.contains("Type the password of murmur there"), "{text}");
 
-#[tokio::test]
-async fn pairing_changes_nothing_after_a_no() {
-    let mut world = world("");
+    let mut world = World::new();
     world.person(&["n"]);
-    let code = world.run(&["web", "pair"], daemon(status(), vec![])).await;
+    let code = world.run(&["web", "phone"], daemon(status(), vec![])).await;
     assert_eq!(code, 4);
     assert!(world.changes().is_empty());
 }
 
 #[tokio::test]
-async fn setup_says_that_the_page_is_on_and_how_to_pair() {
+async fn who_serves_the_page_and_why_is_shown() {
+    let mut state = with_roles();
+    let run = async |state: Status| {
+        let mut world = World::new();
+        world.env.width = Some(200);
+        assert_eq!(world.run(&["web"], daemon(state, vec![])).await, 0);
+        world.out.text()
+    };
+    let text = run(state.clone()).await;
+    assert!(
+        text.contains("desk serves it for 1h. murmur picked it."),
+        "{text}"
+    );
+    assert!(text.contains("http://100.64.0.2:47801/"), "{text}");
+
+    let info = state.roles.page.as_mut().unwrap();
+    info.picked = Some(label("laptop"));
+    info.machines[1].online = false;
+    info.new = vec![sign_in()];
+    let text = run(state.clone()).await;
+    assert!(
+        text.contains("You picked laptop, which is not there."),
+        "{text}"
+    );
+    assert!(text.contains("is away"), "{text}");
+    assert!(
+        text.contains("! pixel signed in 1m ago, from 100.64.0.9, on laptop."),
+        "{text}"
+    );
+    assert!(text.contains("murmur web end pixel"), "{text}");
+
+    // No machine may.
+    state.web = None;
+    let info = state.roles.page.as_mut().unwrap();
+    (info.machine, info.is_here) = (None, false);
+    info.machines[0].never = true;
+    let text = run(state).await;
+    assert!(
+        text.contains("No machine that may serve the page is on."),
+        "{text}"
+    );
+}
+
+fn sign_in() -> SignIn {
+    SignIn {
+        at: NOW - 60_000,
+        device: PhoneId([7; 16]),
+        name: label("pixel"),
+        from: "100.64.0.9".parse().unwrap(),
+        machine: label("laptop"),
+    }
+}
+
+#[tokio::test]
+async fn each_command_asks_for_one_thing() {
+    let laptop = || label("laptop");
+    for (line, expected) in [
+        (
+            &["web", "move", "laptop"][..],
+            Request::Page(PageAsk::Move { to: Some(laptop()) }),
+        ),
+        (
+            &["web", "move", "--auto"],
+            Request::Page(PageAsk::Move { to: None }),
+        ),
+        (
+            &["web", "never", "laptop"],
+            Request::Page(PageAsk::Never {
+                machine: laptop(),
+                never: true,
+            }),
+        ),
+        (
+            &["web", "never", "laptop", "--off"],
+            Request::Page(PageAsk::Never {
+                machine: laptop(),
+                never: false,
+            }),
+        ),
+        (
+            &["web", "known", "pixel"],
+            Request::Page(PageAsk::Known {
+                device: PhoneId([7; 16]),
+            }),
+        ),
+        (
+            &["web", "end", "pixel", "--yes"],
+            Request::RevokePhone {
+                phone: label("pixel"),
+            },
+        ),
+        (
+            &["web", "end", "--all", "--yes"],
+            Request::Page(PageAsk::EndAll { keep: None }),
+        ),
+    ] {
+        let mut world = World::new();
+        let mut state = with_roles();
+        state.roles.page.as_mut().unwrap().new = vec![sign_in()];
+        let code = world.run(line, daemon(state, vec![])).await;
+        assert_eq!(code, 0, "{line:?}: {}", world.err.text());
+        assert_eq!(world.changes(), [expected], "{line:?}");
+    }
+    for wrong in [
+        &["web", "move"][..],
+        &["web", "move", "laptop", "--auto"],
+        &["web", "end"],
+        &["web", "known", "stranger"],
+    ] {
+        let mut world = World::new();
+        assert_eq!(world.run(wrong, daemon(with_roles(), vec![])).await, 2);
+        assert!(world.changes().is_empty(), "{wrong:?}");
+    }
+}
+
+#[tokio::test]
+async fn setup_says_that_the_page_is_on_and_how_to_open_it() {
     let line = ["setup", "--create", "home", "--password-stdin", "--yes"];
     for page in [None, Some("http://100.64.0.2:47801/")] {
         let mut world = World::new();
@@ -255,7 +345,7 @@ async fn setup_says_that_the_page_is_on_and_how_to_pair() {
         let shown = world.err.text();
         let says = |what: &str| shown.contains(what);
         assert_eq!(says("page for phones is on"), page.is_some(), "{shown}");
-        assert_eq!(says("murmur web pair"), page.is_some());
+        assert_eq!(says("murmur web phone"), page.is_some());
         assert_eq!(says("murmur web disable"), page.is_some());
     }
 }

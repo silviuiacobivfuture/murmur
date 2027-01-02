@@ -29,7 +29,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "A PIN is set for this room. Sending as yourself, approving, and changing policies, machines or phones need it. murmur asks only on a terminal, so that an agent cannot answer.",
         &[
             "Run the command yourself in a terminal.",
-            "Or use the murmur window or a paired phone.",
+            "Or use the murmur window or a phone that is signed in.",
             "If the PIN is forgotten, run `murmur pin reset`.",
         ],
     ),

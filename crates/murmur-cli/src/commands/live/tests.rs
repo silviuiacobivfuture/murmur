@@ -1,7 +1,6 @@
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
-    Ask, Delivery, Dialog, EntryId, Event, MachineInfo, Message, Permission, Role, RoleRequest,
-    Sender,
+    Ask, Delivery, Dialog, EntryId, Event, MachineInfo, Message, Permission, Sender,
 };
 
 use super::*;
@@ -57,28 +56,11 @@ fn model(text: &str) -> Model {
         agents: Vec::new(),
         facts: None,
     };
-    let role = RoleRequest {
-        id: EntryId {
-            author: MachineId([1; 32]),
-            sequence: 3,
-        },
-        role: Role::Main,
-        from: "laptop".parse().unwrap(),
-        holder: "desk".parse().unwrap(),
-        to: "laptop".parse().unwrap(),
-        at: 0,
-        holder_accepted: false,
-        receiver_accepted: false,
-        is_side: true,
-        is_page: false,
-        holder_away: false,
-    };
     let status = Status {
         room: Some("home".parse().unwrap()),
         machines: vec![machine("desk", 2), machine("laptop", 1)],
         approvals: vec![entry(1, Event::Message(message))],
         dialogs: vec![entry(2, Event::Dialog(Dialog { from, ask }))],
-        role_requests: vec![role],
         ..Status::default()
     };
     Model {
@@ -150,38 +132,6 @@ fn a_machine_cannot_be_answered() {
 }
 
 #[test]
-fn a_role_is_answered_only_where_that_counts() {
-    // Whether it is a side, whether both accepted, and what each key does.
-    for (is_side, has_both, accepts, refuses) in [
-        (true, false, true, true),
-        (false, false, false, true),
-        (false, true, false, false),
-    ] {
-        let mut model = model("short");
-        let request = &mut model.status.role_requests[0];
-        request.is_side = is_side;
-        (request.holder_accepted, request.receiver_accepted) = (has_both, has_both);
-        let mut view = opened(&mut model, 2);
-        draw(&mut view, &model, (100, 40));
-        for (key, works) in [('a', accepts), ('d', refuses)] {
-            let next = view.press(Press::Char(key), &mut model);
-            assert_eq!(
-                matches!(next, Next::Answer { .. }),
-                works,
-                "{is_side} {key}"
-            );
-            assert_eq!(model.done.is_none(), works);
-        }
-    }
-    let mut model = model("short");
-    let mut view = opened(&mut model, 2);
-    // Too small to show all of it.
-    draw(&mut view, &model, (60, 6));
-    let next = view.press(Press::Char('a'), &mut model);
-    assert!(matches!(next, Next::Stay));
-}
-
-#[test]
 fn the_view_fits_and_keeps_what_is_chosen_visible() {
     let mut model = model("short");
     for size in [(200, 60), (80, 24), (60, 8), (44, 5), (20, 2)] {
@@ -216,7 +166,6 @@ fn what_was_answered_elsewhere_closes() {
 fn changes_and_tasks_can_be_opened_and_answered() {
     use murmur_proto::{Author, Change, ChangeInfo, Mark, TaskInfo, TaskState};
     let mut model = model("short");
-    model.status.role_requests.clear();
     model.status.approvals.clear();
     model.status.dialogs.clear();
     let change = ChangeInfo {

@@ -95,9 +95,6 @@ impl App {
                 }
                 _ => return,
             },
-            Action::AnswerRole { id, allow, .. } => {
-                (room, *id, word(*allow, "Accepted here", "Refused here"))
-            }
             Action::Answer(id, _, said) => {
                 let said = format!("You answered here: {}", one_line(said, 200));
                 (room, *id, said)

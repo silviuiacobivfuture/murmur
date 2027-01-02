@@ -1,12 +1,12 @@
-//! A browser on a paired phone, which talks to the real page.
+//! A browser on a phone that is signed in, which talks to the real page.
 
-use murmur_proto::{EntryId, Reply, Request};
+use murmur_proto::EntryId;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
 };
 
-use super::{Machine, pages::page_of};
+use super::{Machine, PASSWORD, pages::page_of};
 
 pub struct Browser {
     pub host: String,
@@ -29,15 +29,11 @@ async fn post(host: &str, cookie: &str, path: &str, body: &str) -> (u16, String)
 }
 
 impl Browser {
-    /// Pairs a phone with the page of a machine that has no PIN yet.
+    /// Signs in on the page of a machine, as the Human does.
     pub async fn pair(machine: &Machine, name: &str) -> Self {
         let host = page_of(machine).await;
-        let Reply::PairCode { url, .. } = machine.ask(Request::PairPhone).await.unwrap() else {
-            panic!("no code");
-        };
-        let code = url.split_once("#pair=").unwrap().1;
-        let body = format!(r#"{{"code":"{code}","name":"{name}"}}"#);
-        let (status, answer) = post(&host, "", "pair", &body).await;
+        let body = format!(r#"{{"password":"{PASSWORD}","name":"{name}"}}"#);
+        let (status, answer) = post(&host, "", "signin", &body).await;
         assert_eq!(status, 200, "{answer}");
         let mut lines = answer.lines();
         let cookie = lines.find_map(|line| line.strip_prefix("set-cookie: "));

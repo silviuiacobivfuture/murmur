@@ -9,7 +9,7 @@ function topThings() {
   }
   for (const problem of notices.problems) things.push(['WARNING_CIRCLE', 'bad', problem.title, () => openOverlay(problemSheet(problem)), 'Look at it', problem.isPlain && problem.fix]);
   const isElsewhere = state.view !== 'Home' && !layout.isOpen;
-  if (isElsewhere || layout.isOpen) for (const { request, room } of takeovers()) things.push(['ARROWS_LEFT_RIGHT', 'warn', takeoverTitle(request, room), () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), 'Answer']);
+  if (isElsewhere || layout.isOpen) for (const one of newDevices()) things.push(['DEVICE_MOBILE', 'warn', deviceTitle(one), () => openDevice(one), 'Look at it']);
   // The other layout has a line of its own for each that belongs to no agent.
   if (isElsewhere) {
     for (const entry of blocking().filter(({ what }) => !(what.item && isAnswering(what.item)))) {
@@ -17,8 +17,6 @@ function topThings() {
       things.push([SIGNS[signOf(entry.what)][0], 'warn', `${titleOfWaiting(entry)}${place}`, () => openWaitingCard(entry), 'Answer']);
     }
   }
-  const stand = standInText();
-  if (stand) things.push(['DESKTOP', 'warn', stand, () => openPart('machines'), 'Look at it']);
   return things;
 }
 

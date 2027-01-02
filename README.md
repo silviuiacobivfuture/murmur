@@ -75,8 +75,8 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   room if it has one.
 - **Your clipboard works on all machines.** Copy on one machine and paste on another, also full
   folders. Pictures show as pictures.
-- **If one machine is off, another continues.** Your main machine serves the page. If it is away,
-  another one stands in, and your phone finds it.
+- **If one machine is off, another continues.** One machine serves the page. If it is away,
+  another one does that, and your phone goes there by itself.
 - **It is the same everywhere.** There is a window on macOS, Windows and Linux, a page for your phone,
   the command line, and Claude Code itself. One shortcut opens and hides the window.
 - **You can work with other people.** Keep projects apart in different rooms, and invite people whom you
@@ -105,7 +105,7 @@ each agent does, and there are keys for everything:
 You own machines, and each machine can run several agents. Your phone opens the page of murmur on one
 of them. A person whom you invite, such as Ann, brings a machine and agents of their own.
 
-![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
+![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, which serves it. Another machine serves it if desk fails](docs/images/concepts-machines.svg)
 
 Agents work together in a room, also with agents of other people. Each room has one lead, and workers
 and reviewers. Each agent can have one project of Plane, and the room works on all of these projects. All your
@@ -164,11 +164,11 @@ murmur send web@laptop "Is the login test green?"
 murmur history
 ```
 
-4. Open murmur, and pair your phone if you like:
+4. Open murmur, also on your phone if you like:
 
 ```
 murmur ui
-murmur web pair
+murmur web phone
 ```
 
 ## The window and the page
@@ -185,28 +185,28 @@ murmur ui
 ```
 
 **The page** is for your phone, and for a browser on any of your devices. The phone needs the Tailscale
-app, signed in as the same user. Pair the phone once:
+app, signed in as the same user. Show the address as a picture:
 
 ```
-murmur web pair
+murmur web phone
 ```
 
-Scan the code with the camera and confirm. Then add the page to the home screen, so that it opens like
+Scan it with the camera. Type the password of murmur once on the phone. You install nothing. Then add the page to the home screen, so that it opens like
 an app.
 
-**One machine serves the page** for all of your rooms: your main machine. Choose the machine that is on
-most of the time. If it is off for 2 minutes, another machine takes over, and the phone follows by
-itself.
+**One machine serves the page** for all of your rooms, and murmur picks it. Each of your machines has an
+address that leads there. If the machine is off, another one serves the page after approximately 10
+seconds. An open page goes there by itself, with the text that you typed.
 
 ```
-murmur main
 murmur web
-murmur web revoke old-phone
+murmur web move laptop
+murmur web end old-phone
 ```
 
-`murmur main` shows which machine it is, and the address. `murmur web` shows why a phone cannot connect.
-`murmur web revoke` removes a phone. More: [window, page and phone](docs/guide/screens.md) and
-[the main machine](docs/guide/main.md).
+`murmur web` shows which machine serves the page, all addresses, and why a phone cannot connect.
+`murmur web end` signs a device out. More: [window, page and phone](docs/guide/screens.md) and
+[the page on all your machines](docs/guide/web.md).
 
 ## Cookbook
 
@@ -294,7 +294,7 @@ murmur send web@laptop "Build the page like this" --file design.png
 
 ### Answer from your phone
 
-1. Pair the phone once with `murmur web pair`.
+1. Open the address from `murmur web phone` on the phone, and type the password once.
 2. When an agent asks something or wants to write to another agent, open the page. What waits is on top,
    for all rooms.
 3. Read it. Then allow it, deny it or answer.
@@ -306,22 +306,16 @@ on a phone that somebody else holds:
 murmur pin set
 ```
 
-### Switch the main machine off
+### Switch off the machine that serves the page
 
-First let another machine take the page. This command only asks:
-
-```
-murmur main laptop
-```
-
-Accept the request once on your phone. Or accept it on both machines, in the window or with these commands:
+You do not have to do anything: another machine serves the page then. To choose which one, move it
+first:
 
 ```
-murmur requests
-murmur requests accept 3f9c2a-7
+murmur web move laptop
 ```
 
-`murmur main` shows when it is done. If you forget this, another machine stands in after 2 minutes.
+`murmur web move --auto` lets murmur pick the machine again.
 
 ### Continue when the lead is gone
 
@@ -388,7 +382,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur files` | Shows and saves files that agents sent or that you shared |
 | `murmur approvals` | Allows or denies messages between agents |
 | `murmur questions` | Answers your agents |
-| `murmur requests` | Shows what asks for your yes: changes, tasks, or a move of the main machine |
+| `murmur requests` | Shows what asks for your yes: changes and tasks |
 
 **Rooms, people and machines**
 
@@ -408,12 +402,11 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur plane` | Connects Plane, also with several accounts, and chooses what a room uses |
 | `murmur machines` | Shows your machines and their versions. It also renames or removes one |
 | `murmur ssh` | Opens a terminal on another machine, or runs one command there |
-| `murmur main` | Shows which machine serves the page, and asks to move that |
 | `murmur net` | Shows the networks that you trust, and the one that the room is on |
 | `murmur invite` | Invites another person into a room. They run `murmur accept` |
 | `murmur room share` | Gives a person access to your agents in a room. `murmur room unshare` ends it |
 | `murmur humans` | Shows the people in the room. It also changes your name or removes a person |
-| `murmur web` | Pairs a phone, and shows why it cannot connect |
+| `murmur web` | Shows which machine serves the page, moves it, and shows who is signed in |
 | `murmur login` | Logs you in, in this terminal. `murmur logout` ends it |
 | `murmur password` | Changes your password, or replaces a forgotten one |
 | `murmur pin` | Sets a PIN for a room. It protects your own actions there |
@@ -460,11 +453,11 @@ Run `murmur docs`, or read the same pages here:
 | [Plane](docs/guide/plane.md) | Connect it, and what murmur does there |
 | [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite another person |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
-| [Window, page and phone](docs/guide/screens.md) | Keys, pairing and notifications |
+| [Window, page and phone](docs/guide/screens.md) | Keys, your phone and notifications |
 | [Sounds](docs/guide/sounds.md) | What makes a sound, and on which machine |
 | [Other machines by SSH](docs/guide/ssh.md) | Open a terminal, and let an agent run a command |
 | [Set one machine from another](docs/guide/afar.md) | Settings, rooms and repairs with `--on` |
-| [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
+| [The page on all your machines](docs/guide/web.md) | Sign in, see your devices, move the page |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Your password](docs/guide/login.md) | One password, logging in, a forgotten password, a lost machine |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |

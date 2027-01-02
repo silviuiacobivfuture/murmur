@@ -59,10 +59,13 @@ async fn told(machine: &Machine) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn everything_that_an_older_version_left_is_still_there() {
     let machine = updated().await;
-    // The main machine and the order are known after the first look at them,
-    // which comes a moment after the start. All else is read from the store.
-    let looked = |status: &murmur_proto::Status| !status.roles.order.is_empty();
-    machine.until("the order is known", looked).await;
+    // The page is known after the first look at it, which comes a moment after the
+    // start. All else is read from the store.
+    let looked = |status: &murmur_proto::Status| {
+        let page = status.roles.page.as_ref();
+        page.is_some_and(|page| page.is_here)
+    };
+    machine.until("the page is here as before", looked).await;
     let status = told(&machine).await;
     assert_eq!(status["session"], "home");
     let all = status["sessions"].as_array().unwrap();
@@ -76,7 +79,6 @@ async fn everything_that_an_older_version_left_is_still_there() {
     assert_eq!(agents.len(), 2, "{agents:?}");
     assert_eq!(status["pin_set"], true);
     assert_eq!(status["humans"][0]["name"], "ann");
-    assert_eq!(status["roles"]["order"], json!(["beta"]));
     let agent = &machine.status().await.machines[0].agents[0];
     assert_eq!(
         (agent.name.as_str(), agent.policy.policy),

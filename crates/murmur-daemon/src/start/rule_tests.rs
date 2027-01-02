@@ -87,7 +87,7 @@ fn whoever_said_it_first_starts_it_and_only_after_a_moment() {
     assert_eq!(view.step(), Step::Wait);
 }
 
-/// A takeover during a takeover.
+/// One change of the lead during another one.
 #[test]
 fn another_one_goes_on_if_the_machine_that_wanted_to_start_is_gone() {
     let mut view = view(3, vec![machine(3, true, vec![])]);

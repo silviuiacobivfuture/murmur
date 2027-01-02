@@ -1,21 +1,22 @@
-//! Where the page is, in notifications.
+//! Where the page is and who signed in there, in notifications.
+
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::MachineId;
-use murmur_proto::{EntryId, Holder, Holding, Leading, Role, RoleRequest, Roles, RoomInfo};
+use murmur_proto::{EntryId, Leading, PageInfo, PhoneId, Roles, SignIn};
 
 use super::*;
 
-fn with(main: &str, state: Holding, other: Option<&str>) -> Status {
-    let main = Holder {
-        machine: main.parse().unwrap(),
-        is_chosen: true,
-        state,
-        standing_in: other.map(|name| name.parse().unwrap()),
+fn with(machine: Option<&str>, new: Vec<SignIn>) -> Status {
+    let page = PageInfo {
+        on: true,
+        machine: machine.map(|name| name.parse().unwrap()),
+        new,
+        ..PageInfo::default()
     };
     Status {
         roles: Roles {
-            main: Some(main),
-            page_url: Some("http://100.64.0.1:47801/".into()),
+            page: Some(page),
             ..Roles::default()
         },
         popups: Popups::Simple,
@@ -26,49 +27,50 @@ fn with(main: &str, state: Holding, other: Option<&str>) -> Status {
 #[test]
 fn the_human_is_told_once_where_the_page_is() {
     let mut s = setup();
-    let mut told = |room: &str, status: Status| {
+    let mut told = |room: &str, machine: Option<&str>| {
+        let status = with(machine, Vec::new());
         s.notifier.set_roles(room, Some(&status));
         let titles = std::mem::take(&mut s.fake.log().system).into_iter();
         titles.map(|notice| notice.title).collect::<Vec<_>>()
     };
-    let desk = || with("desk", Holding::Here, None);
-    let laptop = |state| with("desk", state, Some("laptop"));
     for room in ["home", "work"] {
-        assert!(told(room, desk()).is_empty(), "nothing is unusual");
+        assert!(told(room, Some("desk")).is_empty(), "nothing is unusual");
     }
-    assert!(told("home", with("desk", Holding::Missing, None)).is_empty());
-    let on_laptop = ["The page is on laptop now"];
-    assert_eq!(told("home", laptop(Holding::Replaced)), on_laptop);
+    // On its way.
+    assert!(told("home", None).is_empty());
+    assert_eq!(told("home", Some("laptop")), ["laptop serves the page now"]);
     // The other room is behind, then says the same.
-    assert!(told("work", desk()).is_empty());
-    assert!(told("work", laptop(Holding::Replaced)).is_empty());
-    assert!(told("home", laptop(Holding::Returning)).is_empty());
-    assert_eq!(told("home", desk()), ["The page is on desk again"]);
-
-    let moving = with("laptop", Holding::Moving, None);
-    assert!(told("home", moving).is_empty());
-    let moved = with("laptop", Holding::Here, None);
-    assert_eq!(told("home", moved), ["laptop is your main machine now"]);
+    assert!(told("work", Some("desk")).is_empty());
+    assert!(told("work", Some("laptop")).is_empty());
+    assert_eq!(told("home", Some("desk")), ["desk serves the page now"]);
 }
 
-/// The Human may have sat down only now.
+/// On each machine, also where nobody signed in, and not once for each room.
 #[test]
-fn a_page_that_moved_before_is_told_as_well() {
+fn the_human_is_told_once_who_signed_in() {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let now = u64::try_from(now.as_millis()).unwrap();
+    let one = |number: u8, at: u64| SignIn {
+        at,
+        device: PhoneId([number; 16]),
+        name: "tablet".parse().unwrap(),
+        from: "100.64.0.77".parse().unwrap(),
+        machine: "laptop".parse().unwrap(),
+    };
     let mut s = setup();
-    let status = with("desk", Holding::Replaced, Some("laptop"));
-    s.notifier.set_roles("home", Some(&status));
-    let shown = s.fake.log().system.clone();
+    let mut told = |room: &str, new: Vec<SignIn>| {
+        let status = with(Some("desk"), new);
+        s.notifier.set_roles(room, Some(&status));
+        std::mem::take(&mut s.fake.log().system)
+    };
+    let day = 24 * 60 * 60 * 1000;
+    assert!(told("home", vec![one(1, now - day)]).is_empty(), "long ago");
+    let shown = told("home", vec![one(1, now - day), one(2, now)]);
     assert_eq!(shown.len(), 1);
-    assert_eq!(
-        shown[0].body,
-        "Your main machine desk cannot be reached. laptop stands in for it."
-    );
-    // Without a page nobody has to know.
-    let mut s = setup();
-    let mut off = status;
-    off.roles.page_url = None;
-    s.notifier.set_roles("home", Some(&off));
-    assert!(s.fake.log().system.is_empty());
+    assert_eq!(shown[0].title, "tablet signed in on the page");
+    assert!(shown[0].body.contains("100.64.0.77"), "{}", shown[0].body);
+    assert!(told("work", vec![one(2, now)]).is_empty());
+    assert!(told("home", Vec::new()).is_empty());
 }
 
 fn led(leading: Leading) -> Status {
@@ -117,73 +119,6 @@ fn the_human_is_told_once_that_nobody_leads() {
     assert_eq!(told("work", away(5, false)).len(), 1);
     assert!(told("home", led(Leading::Here)).is_empty());
     assert_eq!(told("home", away(9, true)).len(), 1);
-}
-
-fn asked(sequence: u64, role: Role, accepted: bool) -> RoleRequest {
-    RoleRequest {
-        id: EntryId {
-            author: MachineId([1; 32]),
-            sequence,
-        },
-        role,
-        from: "laptop".parse().unwrap(),
-        holder: "desk".parse().unwrap(),
-        to: "laptop".parse().unwrap(),
-        at: 0,
-        holder_accepted: accepted,
-        receiver_accepted: accepted,
-        is_side: true,
-        is_page: false,
-        holder_away: false,
-    }
-}
-
-/// Also when the policy lets all messages through, and without buttons, since
-/// it takes more than a click to see what it means.
-#[test]
-fn a_request_to_move_a_role_is_told_once() {
-    let mut s = setup();
-    let mut told = |requests: Vec<RoleRequest>| {
-        let room = |name: &str| RoomInfo {
-            id: name.into(),
-            name: name.parse().unwrap(),
-            owner: None,
-            is_own: true,
-            is_shown: name == "office",
-            has_page: false,
-            machines: 1,
-            online: 1,
-            waiting: 0,
-            agents: Vec::new(),
-            pin_set: None,
-            is_ready: None,
-            brief: None,
-            members: Vec::new(),
-        };
-        let status = Status {
-            room: Some("office".parse().unwrap()),
-            rooms: vec![room("home"), room("office")],
-            role_requests: requests,
-            ..status()
-        };
-        s.notifier.set_roles("office", Some(&status));
-        std::mem::take(&mut s.fake.log().system)
-    };
-    let shown = told(vec![asked(1, Role::Main, false)]);
-    assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, "Make laptop the main machine?");
-    assert!(shown[0].body.contains("Room: office"));
-    assert!(shown[0].approval.is_none());
-    let both = vec![asked(1, Role::Main, false), asked(2, Role::Lead, false)];
-    let shown = told(both);
-    assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, "Start new leads on laptop?");
-    assert!(told(vec![asked(1, Role::Main, true)]).is_empty());
-    assert!(told(Vec::new()).is_empty());
-    assert!(
-        told(vec![asked(3, Role::Main, true)]).is_empty(),
-        "it moves"
-    );
 }
 
 #[test]

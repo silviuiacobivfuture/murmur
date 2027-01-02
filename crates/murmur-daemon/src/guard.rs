@@ -22,6 +22,7 @@ use crate::{
         password::{Typed, learn, open},
     },
     shared::{self, PASSWORD, PIN, Stamped},
+    web,
 };
 
 /// Limiters are stored, so that restarting the daemon does not reset them.
@@ -44,7 +45,7 @@ pub(crate) enum Unlocked {
     No,
     /// It gave this PIN, or there was none. Ends when the PIN changes.
     With(StoredPin),
-    /// It is the web page. Pairing a phone needed the PIN.
+    /// It is the web page, where the Human signed in.
     Page,
 }
 
@@ -102,18 +103,18 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
     }
 }
 
-/// Allows protected actions for the right PIN, and for the web page. `home` is
-/// the room that keeps the page. Pairing a phone needed the PIN of that one
-/// only, so in the others the page has shown nothing yet.
+/// Allows protected actions for the right PIN, and for the web page. `page` is where that
+/// is kept. It opens the room whose PIN protects it. In the others the page has shown
+/// nothing yet.
 pub(crate) async fn unlock_client(
     house: &House,
     hub: &Hub,
-    home: &Hub,
+    page: &Hub,
     pin: Secret,
 ) -> Result<Shown, DaemonError> {
-    if home.web.issued(&pin) {
+    if page.web.issued(&pin) {
         return Ok(Shown::Page {
-            is_here: std::ptr::eq(hub, home),
+            is_here: std::ptr::eq(hub, std::sync::Arc::as_ptr(&web::room(house).hub)),
         });
     }
     match unlock(house, hub, Some(pin.clone())).await {
@@ -261,7 +262,7 @@ async fn prove_human(
 /// Shows with the password that the Human asks, for what a program must not get by a
 /// password that it chose itself.
 pub(crate) async fn prove(hub: &Hub, password: Secret) -> Result<Typed, DaemonError> {
-    compare_where_kept(hub, password, true).await
+    compare_where_kept(hub, password, true, true).await
 }
 
 /// Where the password is kept: in the group of the Human's machines, or in a room before
@@ -270,11 +271,12 @@ async fn compare_where_kept(
     hub: &Hub,
     password: Secret,
     must_be_proven: bool,
+    is_limited: bool,
 ) -> Result<Typed, DaemonError> {
     loop {
         let keeper = own::keeper(hub);
         let used = keeper.as_deref().unwrap_or(hub);
-        let result = compare_in(hub, used, password.clone(), must_be_proven).await;
+        let result = compare_in((hub, used), password.clone(), must_be_proven, is_limited).await;
         match result {
             // What was noted in the group of before would end with it.
             Ok(_) | Err(DaemonError::NoRoom) if own::is_replaced(hub, used) => {}
@@ -337,14 +339,20 @@ pub(crate) fn mark_unproven(hub: &Hub) -> Result<(), DaemonError> {
 /// the one of before leads to the new one here, see `own::password::believe`. Attempts are
 /// limited.
 pub(crate) async fn compare(hub: &Hub, password: Secret) -> Result<Typed, DaemonError> {
-    compare_where_kept(hub, password, false).await
+    compare_where_kept(hub, password, false, true).await
+}
+
+/// The same for the page, which has a pause of its own for each device. One that is the
+/// same for all would let any stranger keep the Human out.
+pub(crate) async fn compare_on_page(hub: &Hub, password: Secret) -> Result<Typed, DaemonError> {
+    compare_where_kept(hub, password, false, false).await
 }
 
 async fn compare_in(
-    asked: &Hub,
-    hub: &Hub,
+    (asked, hub): (&Hub, &Hub),
     password: Secret,
     must_be_proven: bool,
+    is_limited: bool,
 ) -> Result<Typed, DaemonError> {
     if must_be_proven && human::proven_for(asked)?.is_none() && is_unproven(hub)? {
         return Err(DaemonError::PasswordReplaced);
@@ -357,7 +365,9 @@ async fn compare_in(
     let shared = shared.or(proven.clone()).ok_or(DaemonError::NoRoom)?;
     let first = proven.clone().unwrap_or_else(|| shared.clone());
     let is_replaced = first != shared;
-    attempt(hub, RESET_ATTEMPTS)?;
+    if is_limited {
+        attempt(hub, RESET_ATTEMPTS)?;
+    }
     let (now, again) = (shared.clone(), password.clone());
     let checked = blocking(move || open(first, &password));
     let mut typed = checked.await.map_err(|error| match error {
@@ -366,7 +376,9 @@ async fn compare_in(
         }
         error => error,
     })?;
-    keep(hub, RESET_ATTEMPTS, &Attempts::default())?;
+    if is_limited {
+        keep(hub, RESET_ATTEMPTS, &Attempts::default())?;
+    }
     let is_unproven = is_unproven(hub)?;
     // What checks a password is made with chance, so the same one can have other bytes.
     let same = blocking(move || Ok(is_replaced.then(|| open(now, &again).ok()).flatten()));

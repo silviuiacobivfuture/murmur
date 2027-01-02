@@ -35,7 +35,7 @@ pub(crate) fn open(
     let updates = hub.follow();
     let replaced = phones
         .open_stream(&paired.name)
-        .ok_or(WebError::NotPaired)?;
+        .ok_or(WebError::SignedOut)?;
     let (sender, body) = Channel::new(8);
     tokio::spawn(async move {
         // Dropping the unfinished future drops the sender, which ends the body.

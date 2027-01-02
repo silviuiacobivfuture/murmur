@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    EndedSubagent, EntryId, Failure, OwnFacts, Release, RoleFacts, Starts, Subagent, TaskId, Tools,
-    Tune, TurnEnd, Warning,
+    EndedSubagent, EntryId, Failure, OwnFacts, PageFacts, Release, RoleFacts, Starts, Subagent,
+    TaskId, Tools, Tune, TurnEnd, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to
@@ -78,6 +78,9 @@ pub struct Facts {
     /// Whether agents may not read the log, and when that was set. Only in the group too.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub log_closed: Option<(u64, bool)>,
+    /// About the page and who signed in there. Only in the group too.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub page: Option<PageFacts>,
     /// The model and the effort of agents, as far as murmur knows them.
     #[serde(
         skip_serializing_if = "BTreeMap::is_empty",

@@ -1,5 +1,6 @@
-//! The room that has the page of this machine. The page and its phones show all
-//! rooms, and the PIN of this one protects them.
+//! The room whose PIN protects the page of this machine: its settings, and who may open
+//! it. The page itself shows all rooms, and is kept in the group of the Human's machines
+//! (`page::home`).
 //!
 //! Anybody at the computer can enter another room, and somebody else can have
 //! chosen everything in there. So this machine notes which room has the page.
@@ -12,7 +13,6 @@ use crate::{
     DaemonError,
     house::{House, Room},
     hub::{Hub, lock},
-    profile::PAGE,
     shared,
 };
 
@@ -44,15 +44,15 @@ struct Candidate {
     room: Arc<Room>,
     id: [u8; 16],
     is_foreign: bool,
-    /// Who serves the page was chosen there.
+    /// Who serves the page was chosen there, before 0.9.
     is_chosen: bool,
     /// Also if that cannot be read.
     has_pin: bool,
 }
 
 /// The room with the page: the noted one, if it has a PIN. Otherwise one in
-/// which the Human chose the main machine, and all machines take the same one of
-/// several. One with a PIN that is not noted does not count then: the Human may not
+/// which a version before 0.9 noted who serves the page, and all machines take the same
+/// one of several. One with a PIN that is not noted does not count then: the Human may not
 /// even know it. Without any it is the first that there is.
 pub(crate) fn room(house: &House) -> Arc<Room> {
     let kept = *lock(&house.page.0);
@@ -62,7 +62,7 @@ pub(crate) fn room(house: &House) -> Arc<Room> {
             Ok::<_, DaemonError>((
                 active.enrolment.room,
                 engine.is_foreign_room(),
-                engine.main_chosen().is_some(),
+                engine.old_page().is_some(),
                 engine.is_member(engine.id()),
             ))
         });
@@ -86,20 +86,6 @@ pub(crate) fn room(house: &House) -> Arc<Room> {
     let chosen = candidates.iter().filter(may_have);
     let first = chosen.min_by_key(|one| (one.is_foreign, one.id));
     first.map_or_else(|| house.usual(), |one| one.room.clone())
-}
-
-/// Notes the room that has the page, once there is something to keep: a choice,
-/// a page or a phone.
-pub(crate) fn note(house: &House, room: &Room) -> Result<(), DaemonError> {
-    let hub = &room.hub;
-    let is_chosen = hub.with(|active| Ok::<_, DaemonError>(active.engine.main_chosen().is_some()));
-    let has_page = is_chosen?
-        || !hub.web.phones().is_empty()
-        || room.is_first && matches!(hub.profile.load(PAGE), Ok(Some(true)));
-    match has_page {
-        true => claim(house, hub),
-        false => Ok(()),
-    }
 }
 
 /// Notes that this room has the page from now on, and no other one.

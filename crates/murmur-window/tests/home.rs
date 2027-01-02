@@ -6,7 +6,7 @@ mod support;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{Closed, DialogReply, Leading, Request, Role};
+use murmur_proto::{Closed, DialogReply, Leading, PageAsk, Request};
 use support::{
     State, cards, crowd, data, inbox,
     look::{SIZE, enabled, hides, listed, seen_in, shows, wait_until_steady},
@@ -122,23 +122,22 @@ fn another_room_without_an_lead_can_wait_or_be_opened() {
 }
 
 #[test]
-fn a_takeover_of_another_room_is_a_card_of_the_inbox() {
-    let request = cards::takeover(Role::Lead);
-    let id = request.id;
-    let mut stage = listed(office(|other| other.status.role_requests = vec![request]));
+fn a_device_that_signed_in_is_a_line_of_the_inbox_until_it_is_known() {
+    let mut stage = listed(cards::with_device());
     shows(
         &stage,
-        &[
-            "Start new leads of the room office on laptop?",
-            "Changes and tasks",
-            "1 waiting",
-        ],
+        &["tablet signed in on the page", "from 100.64.0.77"],
     );
-    hides(&stage, &["Nothing waits for you", "office. Answer"]);
-    stage.click("Accept for desk");
-    let allow = true;
-    assert_eq!(seen_in(&stage, OFFICE), [Request::AnswerRole { id, allow }]);
-    assert_eq!(seen_in(&stage, HOME), []);
+    stage.click_on("tablet signed in on the page, ");
+    shows(
+        &stage,
+        &["Somebody typed the password of murmur on it", "laptop"],
+    );
+    stage.click("That was me");
+    let device = cards::signed_in().device;
+    let ask = PageAsk::Known { device };
+    assert_eq!(seen_in(&stage, HOME), [Request::Page(ask)]);
+    hides(&stage, &["tablet signed in on the page", "That was me"]);
 }
 
 #[test]

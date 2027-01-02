@@ -1,4 +1,4 @@
-//! A lead that is away, and the settings of the main machine and new leads.
+//! A lead that is away, and which machine serves the page.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -6,7 +6,7 @@ mod support;
 
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{LeadChange, LeadGone, LeadLack, Leading, Request, Role, RoomAsk, Sender};
+use murmur_proto::{LeadChange, LeadGone, LeadLack, Leading, PageAsk, Request, RoomAsk, Sender};
 use support::{
     cards,
     look::{SIZE, choose, hides, last, listed, shows},
@@ -85,36 +85,58 @@ fn only_the_owner_of_a_room_chooses_another_lead() {
 }
 
 #[test]
-fn the_settings_ask_for_a_move_and_change_the_order() {
+fn the_page_moves_in_one_step_and_a_machine_can_be_left_out() {
     let mut stage = listed(cards::quiet());
-    stage.room("home");
+    stage.setting("Access");
     shows(
         &stage,
         &[
-            "If desk is away",
-            "chosen by murmur",
-            "May start Claude on desk",
-            "laptop allows it.",
+            "Served by",
+            "murmur picked it",
+            "Serves the page now",
+            "Can serve the page",
+            "Offline",
+            "Addresses of the page",
         ],
     );
-    stage.reach("Move build-box up");
-    let order = vec!["build-box".parse().unwrap(), "laptop".parse().unwrap()];
-    assert_eq!(last(&stage), Some(Request::SetMainOrder { order }));
-    stage.reach("Yes");
-    assert_eq!(last(&stage), Some(Request::AllowStart { allowed: true }));
-    stage.pick("Move the main machine to another one", "laptop");
-    let to = "laptop".parse().unwrap();
-    let role = Role::Main;
-    assert_eq!(last(&stage), Some(Request::AskRole { role, to }));
+    stage.pick("Machine that serves the page", "laptop");
+    let to = Some("laptop".parse().unwrap());
+    assert_eq!(last(&stage), Some(Request::Page(PageAsk::Move { to })));
     shows(
         &stage,
         &[
-            "Asked. Now accept it above",
-            "Make laptop the main machine?",
+            "laptop gets the page. This takes some seconds",
+            "you picked it",
         ],
     );
-    stage.click("Answer the request");
-    shows(&stage, &["A machine takes over"]);
+    stage.reach("build-box may serve the page");
+    let machine = "build-box".parse().unwrap();
+    let ask = PageAsk::Never {
+        machine,
+        never: true,
+    };
+    assert_eq!(last(&stage), Some(Request::Page(ask)));
+    shows(&stage, &["You do not want the page there"]);
+}
+
+#[test]
+fn it_is_said_why_no_machine_serves_the_page() {
+    let mut state = cards::quiet();
+    let page = state.status.roles.page.as_mut().unwrap();
+    (page.machine, page.is_here) = (None, false);
+    for one in &mut page.machines {
+        one.online = false;
+    }
+    let mut stage = listed(state);
+    stage.setting("Access");
+    shows(
+        &stage,
+        &[
+            "No machine now",
+            "No machine that may serve the page is on.",
+            "No machine serves it now",
+        ],
+    );
 }
 
 #[test]

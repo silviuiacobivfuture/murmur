@@ -11,9 +11,9 @@ use crate::{
     commands::{
         changes,
         overview::{Target, Waits},
-        questions, requests, tasks, when_back,
+        questions, tasks, when_back,
     },
-    daemon::{Daemon, this_machine},
+    daemon::Daemon,
     prompt::Offer,
     text::{clean, clean_lines},
 };
@@ -46,9 +46,7 @@ pub async fn ask(
         Err(error) => Err(error),
     };
     let done = match (waits, allow) {
-        (Waits::Role(_), true) => "Accepted",
-        (Waits::Role(request), false) if !request.is_side => "Withdrawn",
-        (Waits::Role(_) | Waits::Change(..), false) => "Refused",
+        (Waits::Change(..), false) => "Refused",
         (Waits::Question(_) | Waits::Dialog(_), true) if !waits.is_yes_or_no() => "Answered",
         (_, true) => "Allowed",
         (_, false) => "Denied",
@@ -63,12 +61,7 @@ pub async fn ask(
                 Waits::Question(item) | Waits::Dialog(item) => {
                     when_back(&model.status, &item.machine)
                 }
-                Waits::Role(request) if allow => {
-                    // Told first, since only the beginning may fit.
-                    let own = this_machine(&model.status);
-                    return Some(format!("✓ {}", requests::accepted(request, own)));
-                }
-                Waits::Role(_) | Waits::Change(..) | Waits::Task(..) => String::new(),
+                Waits::Change(..) | Waits::Task(..) => String::new(),
             };
             format!("✓ {done}: {}.{later}", waits.title())
         }
@@ -101,16 +94,6 @@ fn request(env: &mut Env, model: &Model, waits: Waits, allow: bool) -> Result<Re
         }
         Waits::Question(item) => question(env, item),
         Waits::Dialog(item) => dialog(env, item, allow),
-        Waits::Role(request) => {
-            let id = request.id;
-            if !allow && !request.is_side {
-                return Ok(Request::CancelRole { id });
-            }
-            if allow {
-                env.confirm_with("Accept it for this machine?", false)?;
-            }
-            Ok(Request::AnswerRole { id, allow })
-        }
         Waits::Change(change, _) => {
             changes::by_hand(env)?;
             if allow {

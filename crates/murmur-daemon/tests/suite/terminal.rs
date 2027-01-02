@@ -47,14 +47,7 @@ async fn ready(away: Duration) -> ([Machine; 2], Browser) {
     for machine in &machines {
         machine.until("all online", all_online(2)).await;
     }
-    let mut human = machines[0].unlocked(PIN).await;
-    let made = human.request(&Request::PairPhone).await.unwrap();
-    let Reply::PairCode { url, .. } = made else {
-        panic!("no code");
-    };
-    let code = url.split_once("#pair=").unwrap().1;
-    let page = page_of(&machines[0]).await;
-    let phone = Browser::redeem(&page, code, "pixel").await.unwrap();
+    let phone = Browser::pair(&machines[0], "pixel").await;
     (machines, phone)
 }
 

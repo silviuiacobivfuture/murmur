@@ -90,7 +90,7 @@ function isStuck({ failure }, who) {
 
 // Called before every drawing: forgets, starts and stops.
 function tendWork() {
-  if (work.turn !== here.turn || state.phase === 'unpaired') {
+  if (work.turn !== here.turn || state.phase === 'outside') {
     if (work.agent) forgetWork();
     Object.assign(work, { subagent: null, machine: null, agent: null, turn: here.turn });
     if (state.view === 'Work') state.view = 'Agents';

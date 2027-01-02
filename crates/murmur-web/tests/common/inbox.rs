@@ -3,7 +3,7 @@
 
 use murmur_proto::{
     Answer, Ask, Choice, Dialog, EntryId, Event, InboxItem, Item, Leading, Offer, Permission,
-    Question, Reply, Request, Role, RoleRequest, Waiting,
+    Question, Reply, Request, Waiting,
 };
 
 use super::{
@@ -40,9 +40,6 @@ pub fn list(world: &World) -> Reply {
         }
         for item in status.dialogs.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Dialog { item }));
-        }
-        for request in status.role_requests.iter().cloned() {
-            blocking.push(entry(request.at, Waiting::Role { request }));
         }
         if let Leading::Away { agent, since, .. } = &status.roles.leading {
             let (agent, since) = (agent.clone(), *since);
@@ -105,7 +102,6 @@ fn clear(world: &mut World) {
     status.approvals.clear();
     status.questions.clear();
     status.dialogs.clear();
-    status.role_requests.clear();
     status.roles.leading = Leading::Here;
     let answers = |item: &Item| matches!(item.event, Event::Answer(_));
     world.history.retain(|item| !answers(item));
@@ -117,7 +113,7 @@ fn count(world: &mut World) {
         let status = &world.status;
         let away = usize::from(matches!(status.roles.leading, Leading::Away { .. }));
         let open = status.approvals.len() + status.questions.len() + status.dialogs.len();
-        open + status.role_requests.len() + away
+        open + away
     };
     let sizes: Vec<_> = worlds(world)
         .map(|(id, one)| (id.to_owned(), size(one)))
@@ -212,22 +208,6 @@ pub fn play(state: &str, world: &mut World) -> bool {
             status
                 .dialogs
                 .push(dialog(702, Ask::Permission(permission)));
-            status.role_requests.push(RoleRequest {
-                id: EntryId {
-                    author: data::id(3),
-                    sequence: 703,
-                },
-                role: Role::Main,
-                from: label("laptop"),
-                holder: label("station"),
-                to: label("laptop"),
-                at: now() - MINUTE,
-                holder_accepted: false,
-                receiver_accepted: false,
-                is_side: true,
-                is_page: true,
-                holder_away: false,
-            });
             for (_, office) in &mut world.elsewhere {
                 office.status.roles.leading = Leading::Away {
                     missing: None,

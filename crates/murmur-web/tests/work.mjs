@@ -194,7 +194,7 @@ run('given.machines[1].agents[0].status = "idle"; tendWork()');
 await soon();
 assert.ok(shown().text.includes('Back'));
 
-// Nothing is kept once the page is locked, shows another room or is unpaired.
+// Nothing is kept once the page is locked, shows another room or is signed out.
 const forgets = async (change) => {
   begin('api@desk', [page([entry('human', 'text', 'private')])]);
   await soon();
@@ -208,7 +208,7 @@ assert.ok(shown().text.includes('it needs your PIN'));
 await forgets('here.turn += 1');
 assert.equal(run('state.view'), 'Agents');
 run('work.turn = here.turn');
-await forgets("state.phase = 'unpaired'");
+await forgets("state.phase = 'outside'");
 
 // The connection of another room with a PIN is for everything, so waiting
 // there would hold up the rest.

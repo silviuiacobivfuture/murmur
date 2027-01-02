@@ -10,7 +10,7 @@ use super::turns;
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
-    main_role::{Reach, reach},
+    seen::{Reach, reach},
 };
 
 /// What is known of a machine of the Human.
@@ -41,7 +41,7 @@ impl Around {
                 |(id, _): &(MachineId, Label)| *id != engine.id() && engine.is_same_human(*id);
             Ok::<_, DaemonError>(machines.filter(is_other).collect::<Vec<_>>())
         })?;
-        // Not while the engine is held, see `main_role::reach`.
+        // Not while the engine is held, see `seen::reach`.
         let others = others
             .into_iter()
             .map(|(id, name)| (id, name, reach(hub, id)));

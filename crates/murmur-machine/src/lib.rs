@@ -25,7 +25,7 @@ mod windows;
 pub use meter::{Meter, Reading};
 pub use scan::{Problem, Scans};
 pub use signs::booted;
-pub use specs::specs;
+pub use specs::{has_battery, specs};
 
 /// Tenths of a percent.
 fn share(part: u64, all: u64) -> u16 {

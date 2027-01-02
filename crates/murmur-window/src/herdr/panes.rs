@@ -105,7 +105,7 @@ fn note_places(app: &mut App, ui: &Ui, panes: &[Pane]) {
         let open = open.iter().flatten().map(key_of).collect::<Vec<_>>();
         keys.push((pane.id, open));
     }
-    let bars = (app.inbox.takeovers().len(), app.strays().len());
+    let bars = app.strays().len();
     let (_, borders) = app.tab().root.places(ui.max_rect());
     let ratios: Vec<_> = borders
         .iter()

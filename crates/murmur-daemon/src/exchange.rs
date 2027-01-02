@@ -24,7 +24,7 @@ use crate::{
     hub::{Hub, lock, now, trusted},
     inbox,
     link::GOODBYE,
-    log, machine, own, plane,
+    log, machine, own, page, plane,
     relay::{Known, announce, send_entries},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
     sounds, tasks, versions, vitals,
@@ -259,6 +259,7 @@ pub(crate) async fn receive_changes(
                 sounds::heard(hub, peer.id)?;
                 log::heard(hub, peer.id)?;
                 drive::heard(hub, peer.id)?;
+                page::heard(hub, peer.id)?;
                 hub.changed();
             }
             PeerMessage::Secret(seat) => plane::take_seat(hub, peer.id, &seat)?,

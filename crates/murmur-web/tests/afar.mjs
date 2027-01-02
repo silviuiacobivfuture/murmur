@@ -155,7 +155,7 @@ function invitation() {
 // What a machine does besides its settings: its page leads to the sheets that are there.
 allowed.add('laptop');
 run(`state.overlay = null; Object.assign(state.status, {
-  room: 'main', lead: null, roles: { main: { machine: 'desk' }, order: [] }, tasks: [], plane: null, settings: { tasks: false, lacks: [], agents: [], projects: [] }, questions: [], approvals: [],
+  room: 'main', lead: null, roles: {}, tasks: [], plane: null, settings: { tasks: false, lacks: [], agents: [], projects: [] }, questions: [], approvals: [],
   humans: [{ is_you: true, is_owner: true, name: 'ann', machines: [] }], rooms: [{ id: 'a1', name: 'main', is_own: true, is_shown: true, machines: 2, online: 2 }, { id: 'b2', name: 'shop', is_own: true, is_shown: false, machines: 2, online: 2, members: [] }] });
 const policy = { policy: 'ask', source: 'default' };
 state.status.machines[1].agents = [{ name: 'web', title: 'Website', status: 'idle', activity: '', folder: '/w', since: 1, policy }];

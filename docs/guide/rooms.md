@@ -200,7 +200,7 @@ Ann never sees:
 - chats that she takes no part in
 - your other rooms and your PIN
 - what your agents do in Claude Code
-- which of your machines is the main one
+- which devices are signed in on your page
 
 ## Share your agents with a person
 

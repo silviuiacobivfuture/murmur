@@ -2,7 +2,7 @@
 // on the room that is shown, so it stays when another one is.
 //
 // An entry is { room, room_name, what }, where `what` has a kind and, by
-// that, an `item`, a `request` or an `agent`.
+// that, an `item`, a `change` or an `agent`.
 
 const newInbox = () => ({
   // Null until it was loaded.
@@ -31,7 +31,7 @@ function forgetInbox() {
 }
 
 const keyOf = ({ room, what }) => {
-  const it = what.item || what.request || what.change;
+  const it = what.item || what.change;
   return it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
 };
 
@@ -43,7 +43,7 @@ async function loadInbox() {
   inbox.loading = true;
   try {
     const { items, more } = await call('inbox', undefined, 25000, '');
-    if (state.phase !== 'unpaired') fillInbox(items, more);
+    if (state.phase !== 'outside') fillInbox(items, more);
   } catch (failure) {
     inbox.failure = failure;
   }
@@ -84,7 +84,6 @@ function noteMine({ kind, key, room, change, info, allow, reply, body, item, sai
   const [of, text] = {
     decide: () => [change.message, change.allow ? 'Allowed here' : 'Denied here'],
     change: () => [info && idOf(info.id), yes('Allowed here', 'You said no here')],
-    'role-answer': () => [key, yes('Accepted here', 'Refused here')],
     answer: () => [key, `You answered here: ${oneLine(body.text, 200)}`],
     task: () => [`task ${room || here.id} ${key}`, `${said} here`],
     dialog: () => [key, reply.picks ? `You answered here: ${picksText(askOf(item).questions, reply.picks)}` : reply.allow ? 'Allowed once here' : 'Denied here'],
@@ -110,7 +109,6 @@ function ownItems() {
     ...(state.status.changes || []).map((change) => entry({ kind: 'change', change })),
     ...questions.map((item) => entry({ kind: 'question', item })),
     ...openDialogs().map((item) => entry({ kind: 'dialog', item })),
-    ...roleRequests().map((request) => entry({ kind: 'role', request })),
     ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since })] : []),
   ];
 }
@@ -141,16 +139,14 @@ const isPermission = ({ what }) => what.kind === 'dialog' && Boolean(askOf(what.
 
 // What stands still until the Human answers, oldest first. Permissions are before
 // all others, because they are denied if nobody answers for 10 minutes, and
-// different versions before those, because they hold up the rest. Takeovers are
-// not among them, see `takeoverBar`, nor is what can wait, see `updatesPart`.
+// different versions before those, because they hold up the rest. What can
+// wait is not among them, see `updatesPart`.
 function blocking() {
-  const open = waitingItems().filter((entry) => !['answer', 'role', 'update'].includes(entry.what.kind) && !isPast(entry));
+  const open = waitingItems().filter((entry) => !['answer', 'update'].includes(entry.what.kind) && !isPast(entry));
   const versions = open.filter(({ what }) => what.kind === 'versions' && isOpenVersions(what.versions));
   const others = open.filter(({ what }) => what.kind !== 'versions');
   return [...versions, ...others.filter(isPermission), ...others.filter((entry) => !isPermission(entry))];
 }
-// All that the Inbox has: these, and machines that take over.
-const inboxEntries = () => [...blocking(), ...takeovers().map(({ request, room = here.id }) => ({ room, room_name: roomCalled(room), what: { kind: 'role', request } }))];
 const newAnswers = () => waitingItems().filter((entry) => entry.what.kind === 'answer' && !inbox.read.has(keyOf(entry)));
 
 // The Human's answer to a message, while it is on its way to the other machine.

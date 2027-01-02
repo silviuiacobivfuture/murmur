@@ -122,8 +122,24 @@ pub(crate) async fn typed(house: &House, password: Secret) -> Result<Typed, Daem
 pub(crate) async fn typed_for_login(house: &House, password: Secret) -> Result<(), DaemonError> {
     let group = house.own.group().ok_or(OwnError::NoPassword)?;
     let checked = guard::compare(&group, password.clone()).await;
+    logged_in(house, &group, checked, password).await
+}
+
+/// The same on the page, which counts the wrong ones itself (`page::pause`).
+pub(crate) async fn typed_on_page(house: &House, password: Secret) -> Result<(), DaemonError> {
+    let group = house.own.group().ok_or(OwnError::NoPassword)?;
+    let checked = guard::compare_on_page(&group, password.clone()).await;
+    logged_in(house, &group, checked, password).await
+}
+
+async fn logged_in(
+    house: &House,
+    group: &Hub,
+    checked: Result<Typed, DaemonError>,
+    password: Secret,
+) -> Result<(), DaemonError> {
     if let Err(error) = checked {
-        return Err(adopt::explain(house, &group, error, password).await);
+        return Err(adopt::explain(house, group, error, password).await);
     }
     group.changed();
     Ok(())

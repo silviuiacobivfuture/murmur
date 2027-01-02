@@ -8,7 +8,7 @@ use eframe::egui::{
     Event, Key, Modifiers, TouchDeviceId, TouchId, TouchPhase, accesskit::Role as Kind, pos2,
 };
 use egui_kittest::kittest::{NodeT, Queryable};
-use murmur_proto::{Closed, Delivery, DialogReply, Event as Logged, Pick, Request, Role};
+use murmur_proto::{Closed, Delivery, DialogReply, Event as Logged, Pick, Request};
 use support::{
     State, board, cards, crowd, data, inbox,
     look::{hides, last, listed, shows, wait_until_steady},
@@ -48,7 +48,7 @@ fn full() -> State {
     let mut state = shared();
     assert!(board::play("tasks", &mut state.status));
     state.status.dialogs = vec![cards::question(), cards::permission(9, "ls", false)];
-    state.status.role_requests = vec![cards::takeover(Role::Main)];
+    cards::add_device(&mut state.status);
     let text = "Should the report round the numbers?";
     state.elsewhere[0].1.status.questions = vec![inbox::question(303, "reports", text)];
     state
@@ -78,7 +78,7 @@ fn what_waits_is_in_groups_and_claude_is_first() {
         &[
             "stands still for 2 min",
             "About 8 min are left.",
-            "Make laptop the main machine?",
+            "tablet signed in on the page",
         ],
     );
 }
@@ -89,7 +89,7 @@ fn a_group_a_room_and_a_machine_can_be_chosen() {
     shows(&stage, &["Claude asks 2", "Permissions 1", "Changes "]);
     stage.click("Claude asks 2");
     shows(&stage, &["Which colour?", "round the numbers?"]);
-    hides(&stage, &["Allow once", "Needs a look", "Accept for desk"]);
+    hides(&stage, &["Allow once", "Needs a look"]);
     // Each count respects the other choices.
     stage.pick("Of which room", "office 1");
     shows(&stage, &["Claude asks 1", "round the numbers?"]);

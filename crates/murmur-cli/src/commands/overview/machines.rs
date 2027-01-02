@@ -75,9 +75,9 @@ fn machine_row(rows: &mut Rows, status: &Status, machine: &MachineInfo, places: 
         .put(Tone::Strong, &format!(" {}", machine.name))
         .to(places.state)
         .put(tone, word);
-    let main = status.roles.main.as_ref();
-    if main.is_some_and(|main| main.machine == machine.name) {
-        line = line.put(Tone::Title, "  main machine");
+    let page = status.page_holder();
+    if page.is_some_and(|page| page.id == machine.id) {
+        line = line.put(Tone::Title, "  serves the page");
     }
     if machine.is_foreign {
         let owner = machine.human.as_ref();

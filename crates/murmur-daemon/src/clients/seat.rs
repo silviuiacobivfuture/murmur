@@ -14,7 +14,7 @@ use crate::{
     lines::Lines,
     log::events,
     login::{self, Compared, Seat as Login, Typed},
-    web,
+    page,
 };
 
 /// What is known about the client.
@@ -68,8 +68,7 @@ pub(crate) struct Seat {
     pub(super) login: Login,
     unlocked: Unlocked,
     pin: Option<Secret>,
-    /// It showed the pass of this machine's page, whichever room it is with
-    /// now. What the Human accepts there counts for both sides of a role.
+    /// It showed the pass of this machine's page, whichever room it is with now.
     is_page: bool,
 }
 
@@ -89,15 +88,15 @@ impl Seat {
         typed: Secret,
     ) -> Result<(), DaemonError> {
         self.lock();
-        let page = web::room(house);
+        let page = page::home(house);
         if let Some(pass) = typed.0.strip_prefix(murmur_web::CLOSED)
-            && page.hub.web.issued(&Secret(pass.to_owned()))
+            && page.web.issued(&Secret(pass.to_owned()))
         {
             self.is_page = true;
             return Ok(());
         }
-        self.is_page |= page.hub.web.issued(&typed);
-        match guard::unlock_client(house, hub, &page.hub, typed.clone()).await? {
+        self.is_page |= page.web.issued(&typed);
+        match guard::unlock_client(house, hub, &page, typed.clone()).await? {
             Shown::Page { is_here: true } => self.unlocked = Unlocked::Page,
             Shown::Page { is_here: false } => {}
             Shown::Password(typed) => {
@@ -148,7 +147,7 @@ impl Seat {
         hub: &Hub,
         request: &Request,
     ) -> Result<(), DaemonError> {
-        // The Human paired the phone of the page, which counts as a login in every room.
+        // The Human signed in there, which counts as a login in every room.
         if self.is_page {
             if login::page::check(house, hub, &mut self.login, request)? {
                 return Ok(());

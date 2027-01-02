@@ -29,7 +29,7 @@ function drawPage() {
   if (machinesScript.made) machinesScript.made.tendMachines();
   // Nothing secret stays once Plane's page is left.
   if (planeScript.made && (state.view !== 'Plane' || isUnattended())) planeScript.made.leave();
-  const inside = state.phase !== 'unpaired' && !welcome.code;
+  const inside = state.phase !== 'outside';
   const waiting = inside ? waitingIn('Home') : 0;
   // A page with a way back needs the whole height of a narrow screen.
   const alone = isNarrow() && isAlone();
@@ -137,7 +137,7 @@ window.addEventListener('popstate', (event) => {
   const was = guarded;
   guarded = Boolean(event.state && event.state.guard);
   if (followLayout()) return;
-  // Opening a pairing link here is no way back.
+  // Opening a link to this page here is no way back.
   if (guarded || !was) return;
   if (!canGoBack()) {
     history.back();
@@ -149,7 +149,7 @@ window.addEventListener('popstate', (event) => {
 });
 
 window.addEventListener('hashchange', () => {
-  takeCode();
+  takeOldCode();
   if (takePass()) reconnect();
   draw();
 });
@@ -157,11 +157,11 @@ window.addEventListener('resize', draw);
 window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
 window.addEventListener('beforeunload', (event) => {
   // The browser asks in its own words whether to leave.
-  if (state.phase === 'ready' && (unsentDrafts(true) || contextScript.made?.hasUnsaved() || state.overlay?.isChanged?.() || shareScript.made?.hasTyped())) event.preventDefault();
+  if (state.phase === 'ready' && !places.leaving && (unsentDrafts(true) || contextScript.made?.hasUnsaved() || state.overlay?.isChanged?.() || shareScript.made?.hasTyped())) event.preventDefault();
 });
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || state.phase === 'unpaired') return;
+  if (document.hidden || state.phase === 'outside') return;
   if (Date.now() - beat > 20000 || !isOnline()) reconnect();
   draw();
 });
@@ -190,13 +190,11 @@ recallTalks();
 recallPlace();
 recallPlaces();
 watchDrag();
-takeCode();
+takeOldCode();
 takePass();
 startLayout();
 // It comes beside the first answer of the computer.
 if (state.view === 'Home') loadScript(inboxScript);
 draw();
-if (!welcome.code) {
-  reconnect();
-  loadFor(state.view);
-}
+reconnect();
+loadFor(state.view);

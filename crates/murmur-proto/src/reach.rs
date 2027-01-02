@@ -17,8 +17,7 @@ pub struct Reach {
     /// What this machine got from the page on another one. `None` if the page is
     /// here, or nobody tried yet.
     pub page: Option<PageReach>,
-    /// When this machine asked its tailnet, in Unix milliseconds. While somebody
-    /// waits with a pairing code, that is every few seconds.
+    /// When this machine asked its tailnet, in Unix milliseconds.
     pub at: u64,
 }
 
@@ -103,6 +102,15 @@ pub const KEEP_ANDROID: &str = "So that it stays connected: in the settings of A
 impl Status {
     /// The machine that serves the page, if it is not this one.
     pub fn page_machine(&self) -> Option<&MachineInfo> {
+        if let Some(name) = self
+            .roles
+            .page
+            .as_ref()
+            .and_then(|page| page.machine.as_ref())
+        {
+            let mut machines = self.machines.iter();
+            return machines.find(|machine| !machine.is_this && machine.name == *name);
+        }
         let url = self
             .roles
             .page_url
@@ -116,6 +124,15 @@ impl Status {
             !machine.is_this && roles.is_some_and(|roles| roles.page_url.as_ref() == Some(url))
         };
         self.machines.iter().find(serves)
+    }
+
+    /// The machine that serves the page now, also if it is this one.
+    pub fn page_holder(&self) -> Option<&MachineInfo> {
+        let here = self.web.is_some() && self.roles.page.as_ref().is_none_or(|page| page.is_here);
+        match here {
+            true => self.machines.iter().find(|machine| machine.is_this),
+            false => self.page_machine(),
+        }
     }
 
     /// What to tell about the phones. Empty if this machine did not look yet.
@@ -137,7 +154,7 @@ impl Reach {
             keep: None,
             code,
         };
-        let there = machine.unwrap_or("the main machine");
+        let there = machine.unwrap_or("the other machine");
         let mut lines = Vec::new();
         match self.page {
             Some(PageReach::Silent) => lines.push(line(

@@ -1,37 +1,35 @@
-//! Tells the Human when another machine serves the page, since the address in
-//! their phone may then be the wrong one, when nobody leads a room any more,
-//! and when a role would move.
+//! Tells the Human when another machine serves the page, when a device signed in there,
+//! and when nobody leads a room any more.
 //!
-//! Where the page is goes by `Status::roles`, which says the same in every
-//! room, though not at the same moment.
+//! Where the page is and who signed in goes by `Status::roles`, which says the same in
+//! every room, though not at the same moment.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use murmur_core::Label;
 use murmur_proto::{
-    Author, Change, ChangeInfo, EntryId, Holding, Leading, NewsKind, Role, RoleRequest, Status,
+    Author, Change, ChangeInfo, EntryId, Leading, NewsKind, PhoneId, SignIn, Status,
 };
 
 use super::{Notice, Notifier, Titles, notice::MAX_PREVIEW};
 use crate::text::one_line;
 
-/// The machine that serves the page, and the main machine.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Page {
-    on: Label,
-    main: Label,
-}
+/// What is older when murmur starts was told before. It is still in the Inbox.
+const SIGNED_IN_BEFORE: u64 = 60 * 60 * 1000;
 
 #[derive(Default)]
 pub(super) struct Told {
-    /// As each room said last.
-    known: HashMap<String, Page>,
+    /// Who serves the page, as each room said last.
+    known: HashMap<String, Label>,
     /// What the Human knows.
-    told: Option<Page>,
+    told: Option<Label>,
+    /// Devices of which the Human heard. Each has an ID of its own, also later.
+    signed_in: HashSet<PhoneId>,
     /// By room, since when nobody leads it. Told once.
     away: HashMap<String, u64>,
-    /// By room, the requests that were told. One is open for 10 minutes.
-    requests: HashMap<String, HashSet<EntryId>>,
     /// By room, what was typed in a Claude and told.
     typed: HashMap<String, HashSet<EntryId>>,
 }
@@ -40,44 +38,42 @@ impl Told {
     /// Returns a title and text if there is something new.
     fn note(&mut self, room: &str, status: &Status) -> Option<(String, String)> {
         // While the page is off or on its way, there is nothing to say.
-        status.roles.page_url.as_ref()?;
-        let main = status.roles.main.as_ref()?;
-        let on = match main.state {
-            Holding::Here => &main.machine,
-            Holding::Replaced | Holding::Returning => main.standing_in.as_ref()?,
-            Holding::Unknown | Holding::Missing | Holding::Moving => return None,
-        };
-        let page = Page {
-            on: on.clone(),
-            main: main.machine.clone(),
-        };
-        let before = self.known.insert(room.to_owned(), page.clone());
-        if before.as_ref() == Some(&page) || self.told.as_ref() == Some(&page) {
+        let on = status.roles.page.as_ref()?.machine.clone()?;
+        let before = self.known.insert(room.to_owned(), on.clone());
+        if before.as_ref() == Some(&on) || self.told.as_ref() == Some(&on) {
             return None;
         }
-        let told = self.told.replace(page);
-        let machine = &main.machine;
-        if on != machine {
-            let why = match main.state {
-                Holding::Returning => "is back and will ask for the page",
-                _ => "cannot be reached",
-            };
-            return Some((
-                format!("The page is on {on} now"),
-                format!("Your main machine {machine} {why}. {on} stands in for it."),
-            ));
-        }
         // Nothing is unusual when murmur starts.
-        Some(match told?.main == *machine {
-            true => (
-                format!("The page is on {machine} again"),
-                "Your main machine is back.".into(),
-            ),
-            false => (
-                format!("{machine} is your main machine now"),
-                "The page is there. The old address leads to it.".into(),
-            ),
-        })
+        let was = self.told.replace(on.clone())?;
+        Some((
+            format!("{on} serves the page now"),
+            format!("It was {was} before. Open pages go there by themselves."),
+        ))
+    }
+
+    /// Devices that signed in on the page and were not told yet.
+    fn note_sign_ins(&mut self, status: &Status) -> Vec<(String, String)> {
+        let new = status.roles.page.iter().flat_map(|page| &page.new);
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.map_or(0, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
+        new.filter(|one| self.signed_in.insert(one.device))
+            .filter(|one| now.saturating_sub(one.at) < SIGNED_IN_BEFORE)
+            .map(|one| {
+                let SignIn {
+                    name,
+                    from,
+                    machine,
+                    ..
+                } = one;
+                (
+                    format!("{name} signed in on the page"),
+                    format!(
+                        "It came from {from}, at the address of {machine}. If that was not you, \
+                         open murmur and say so."
+                    ),
+                )
+            })
+            .collect()
     }
 }
 
@@ -110,39 +106,6 @@ impl Told {
         ))
     }
 
-    /// Requests to move a role that were not told yet. The Human answers in
-    /// murmur, where they see what it means, so there are no buttons.
-    fn note_requests(&mut self, room: &str, status: &Status) -> Vec<(String, String)> {
-        let is_open = |request: &&RoleRequest| {
-            let RoleRequest {
-                holder_accepted,
-                receiver_accepted,
-                ..
-            } = request;
-            !(*holder_accepted && *receiver_accepted)
-        };
-        let known = self.requests.entry(room.to_owned()).or_default();
-        known.retain(|id| status.role_requests.iter().any(|open| open.id == *id));
-        let open = status.role_requests.iter().filter(is_open);
-        open.filter(|request| known.insert(request.id))
-            .map(|request| {
-                let RoleRequest {
-                    from, holder, to, ..
-                } = request;
-                (
-                    match request.role {
-                        Role::Main => format!("Make {to} the main machine?"),
-                        Role::Lead => format!("Start new leads on {to}?"),
-                    },
-                    format!(
-                        "Asked for on {from}. It would move there from {holder}. Nothing moves \
-                         until you accept it in murmur."
-                    ),
-                )
-            })
-            .collect()
-    }
-
     /// Commands that somebody typed in a Claude. The Human allows them in murmur, where
     /// all of the text is.
     fn note_typed(&mut self, room: &str, status: &Status) -> Vec<(String, String)> {
@@ -171,14 +134,13 @@ impl Told {
 }
 
 impl Notifier {
-    /// Learns from a room who has which role, and tells what is new. Call
+    /// Learns from a room who leads and where the page is, and tells what is new. Call
     /// it whenever the status of that room changed, with `None` if this
     /// machine left it.
     pub fn set_roles(&mut self, room: &str, status: Option<&Status>) {
         let Some(status) = status else {
             self.roles.known.remove(room);
             self.roles.away.remove(room);
-            self.roles.requests.remove(room);
             self.roles.typed.remove(room);
             return;
         };
@@ -195,11 +157,11 @@ impl Notifier {
             });
         }
         let leading = self.roles.note_leading(room, status);
-        let requests = self.roles.note_requests(room, status);
+        let signed_in = self.roles.note_sign_ins(status);
         let typed = self.roles.note_typed(room, status);
         let all = [
             (NewsKind::Leaderless, leading.into_iter().collect()),
-            (NewsKind::Role, requests),
+            (NewsKind::SignIn, signed_in),
             (NewsKind::Change, typed),
         ];
         let all = all.into_iter().flat_map(|(news, told): (_, Vec<_>)| {

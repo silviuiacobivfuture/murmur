@@ -82,9 +82,9 @@ pub fn web(status: &Status, host: &Host, look: &Look) -> Vec<Check> {
     let found = if status.web.is_some() {
         "on; if a phone cannot open it, `murmur web` says why"
     } else if status.roles.page_url.is_some() {
-        "on another machine, since only the main one serves it"
+        "on another machine of yours"
     } else {
-        "off; `murmur web pair` turns it on and connects a phone"
+        "off; `murmur web enable` turns it on"
     };
     let mut checks = vec![Check::ok("Web page", false, format!("{found}{more}"))];
     let all = phones(status, None, host, look);
@@ -134,8 +134,8 @@ mod tests {
         assert_eq!(page.level, Level::Ok);
         assert_eq!(
             page.found,
-            "on another machine, since only the main one serves it; pocket is not connected to \
-             your tailnet: `murmur web` says what to do"
+            "on another machine of yours; pocket is not connected to your tailnet: `murmur web` \
+             says what to do"
         );
         assert_eq!(silent.level, Level::Problem);
         assert_eq!(silent.code, Some("web.page_silent"));

@@ -64,7 +64,7 @@ pub fn all(shots: &Shots) {
             ("laptop", "More for laptop", "dialog-confirm"),
             ("room", "Set a PIN", "dialog-pin"),
             ("room", "Invite somebody", "dialog-invite"),
-            ("Settings", "Pair a phone", "dialog-pair"),
+            ("Settings", "Open the page on a phone", "dialog-on-phone"),
         ] {
             match view {
                 // Its parts stay open for the second dialog.

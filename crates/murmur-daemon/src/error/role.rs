@@ -1,4 +1,4 @@
-//! What can go wrong with the parts that only one machine or agent can have.
+//! What can go wrong with the lead, and with starting one.
 
 use std::fmt;
 
@@ -6,23 +6,8 @@ use murmur_core::{Address, Diagnostic, Label};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoleError {
-    Waiting,
-    Denied,
-    Expired,
     ReceiverAway(Label),
-    HolderAway(Label),
-    NotYours,
     Outdated(Label),
-    Failed,
-    Unable(Label),
-    Taken(Label),
-    Unknown,
-    Held(Label),
-    NotHere,
-    MainStandingIn(Label),
-    MainAway(Label),
-    MainNotInRoom(Label),
-    MainElsewhere(Label),
     LeadAway(Address),
     StartNotAllowed(Label),
     StartOutdated,
@@ -37,114 +22,23 @@ pub enum RoleError {
     StartNeedsPin,
     StartUnsupported,
     StartOtherPin(Label),
-    PairElsewhere(Label),
 }
 
 impl RoleError {
     /// Code, message, reason and fix.
     fn parts(&self) -> (&'static str, String, &'static str, &'static str) {
         match self {
-            Self::Waiting => (
-                "role.waiting",
-                "this role is already waiting for your answer".into(),
-                "there can be one request to move it at a time",
-                "accept or refuse that one first",
-            ),
-            Self::Denied => (
-                "role.denied",
-                "you refused to move this role".into(),
-                "one refusal on either machine ends the request",
-                "if that was a mistake, ask again",
-            ),
-            Self::Expired => (
-                "role.expired",
-                "nobody accepted this in time".into(),
-                "a request to move a role is open for 10 minutes",
-                "ask again when you can accept it on both machines",
-            ),
             Self::ReceiverAway(name) => (
                 "role.receiver_away",
                 format!("{name} cannot be reached"),
-                "a machine that is away cannot take a role",
+                "nothing can start on a machine that is away",
                 "switch it on, or choose another machine",
-            ),
-            Self::HolderAway(name) => (
-                "role.holder_away",
-                format!("{name}, which has this role, cannot be reached"),
-                "it has to give the role up itself",
-                "wait until it is back, or until another machine stands in",
-            ),
-            Self::NotYours => (
-                "role.not_yours",
-                "only your own machines can have this role".into(),
-                "the other machine belongs to another Human",
-                "choose one of your machines",
             ),
             Self::Outdated(name) => (
                 "role.outdated",
                 format!("murmur on {name} is too old for this"),
-                "it does not know of roles yet",
+                "it cannot start an agent for you yet",
                 "run `murmur update --everywhere`",
-            ),
-            Self::Failed => (
-                "role.failed",
-                "the role did not move".into(),
-                "the new machine did not report in, so nothing changed",
-                "try again, or look at `murmur status` on that machine",
-            ),
-            Self::Unable(name) => (
-                "role.unable",
-                format!("{name} cannot serve the page"),
-                "its page did not start there",
-                "look at `murmur status` on that machine, or choose another one",
-            ),
-            Self::Taken(name) => (
-                "role.taken",
-                format!("{name} tried to take a role from this machine"),
-                "you did not accept that here, so everything stayed as it was",
-                "if it was you, ask for it again; otherwise remove that machine",
-            ),
-            Self::Unknown => (
-                "role.unknown",
-                "this request is not open any more".into(),
-                "it was answered, withdrawn or replaced",
-                "if the role still has to move, ask again",
-            ),
-            Self::Held(name) => (
-                "role.held",
-                format!("{name} already has this role"),
-                "there is nothing to move",
-                "choose another machine",
-            ),
-            Self::NotHere => (
-                "role.not_here",
-                "this machine has no part in this request".into(),
-                "only the machine that has the role and the one that gets it can accept",
-                "answer it there, or on the page or phone",
-            ),
-            Self::MainStandingIn(name) => (
-                "main.standing_in",
-                format!("{name} stands in for the main machine"),
-                "the main machine was away for too long",
-                "nothing; it asks for the role once it is back",
-            ),
-            Self::MainAway(name) => (
-                "main.away",
-                format!("the main machine {name} cannot be reached"),
-                "it is off, asleep, or not on the network",
-                "wait a moment; another machine takes over",
-            ),
-            Self::MainNotInRoom(name) => (
-                "main.not_in_room",
-                format!("the main machine {name} is not in this room"),
-                "it can only show rooms that it is in",
-                "join this room there with `murmur join`",
-            ),
-            Self::MainElsewhere(name) => (
-                "main.elsewhere",
-                format!("{name} serves the page"),
-                "only the main machine does",
-                "open it there, or make this machine the main one",
             ),
             Self::LeadAway(name) => (
                 "lead.away",
@@ -223,12 +117,6 @@ impl RoleError {
                 format!("this needs the PIN of the room {room} as well"),
                 "it applies to the whole machine, and each room there has its own PIN",
                 "do the same in that room too, within 10 minutes",
-            ),
-            Self::PairElsewhere(name) => (
-                "web.pair_there",
-                format!("make the code on {name}, which serves the page"),
-                "without a PIN, a program here could let a phone in",
-                "run `murmur web pair` there, or set a PIN to do it on any machine",
             ),
             Self::StartUnsupported => (
                 "start.unsupported",

@@ -46,7 +46,7 @@ const PARTS: [(&str, usize); 19] = [
 ];
 
 /// Titles as they are on the screen. The page has the same.
-const PLACES: [(&str, &str, &str); 41] = [
+const PLACES: [(&str, &str, &str); 42] = [
     ("guide", "First steps", "guide setup start begin help"),
     ("guide", GUIDE, "first steps"),
     ("window", "Theme", "dark light system colours look"),
@@ -103,8 +103,13 @@ const PLACES: [(&str, &str, &str); 41] = [
     ),
     ("password", "Log out", "security"),
     ("web", "Web page", "phone browser address"),
-    ("web", "Pair a phone", "mobile code device"),
-    ("web", "Paired devices", "phone remove"),
+    (
+        "web",
+        "Open the page on a phone",
+        "mobile address code device sign in",
+    ),
+    ("web", "Signed-in devices", "phone end remove sign out"),
+    ("web", "Served by", "page machine move never"),
     ("texts", "Text for all agents", "instructions prompt rules"),
     ("router", "Messages without an address", "router find agent"),
     (

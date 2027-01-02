@@ -1,4 +1,4 @@
-//! The page is no place where the Human logs in: they paired its phone. A lost phone must
+//! The page is no place where the Human logs in: they signed in there once. A lost phone must
 //! not send machines and people away, so this needs the password each time there as well.
 
 use murmur_proto::{LoginAsk, LoginReply, Needs, Request};

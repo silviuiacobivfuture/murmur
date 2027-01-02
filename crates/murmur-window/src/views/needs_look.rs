@@ -3,15 +3,17 @@
 
 use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Label, Recipient};
-use murmur_proto::{EndedRequest, EntryId, Role, RoleEnd, Status, TaskInfo};
+use murmur_proto::{PhoneId, Status, TaskInfo};
 
-use super::{guide, home, home_rows, own, starts, tasks};
+use super::{guide, home, home_rows, own, serving, starts, tasks};
 use crate::{
     app::{App, View},
     board::Group,
     icons,
     kit::{self, Button, Row},
-    look, names, people,
+    look, names,
+    overlays::Overlay,
+    people,
     text::{self, one_line, plural},
     theme::{self, Tone},
 };
@@ -27,8 +29,8 @@ enum To {
     /// The password and the machines of the Human.
     Password,
     Agent(Address),
-    /// Seen, and not shown any more.
-    Seen(EntryId),
+    /// It signed in on the page.
+    Device(PhoneId),
 }
 
 struct Line {
@@ -43,6 +45,12 @@ fn lines(app: &App, status: &Status) -> Vec<Line> {
     let has_guide = guide::is_on_home(app);
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
+    lines.extend(serving::new_devices(status).iter().map(|one| Line {
+        glyph: icons::DEVICE_MOBILE,
+        title: serving::device_title(one),
+        about: serving::device_about(one),
+        to: To::Device(one.device),
+    }));
     lines.extend(
         own::problems(status)
             .into_iter()
@@ -98,7 +106,6 @@ fn lines(app: &App, status: &Status) -> Vec<Line> {
             to: To::Room,
         });
     }
-    lines.extend(ended(app));
     lines
 }
 
@@ -121,30 +128,6 @@ fn stopped(app: &App, status: &Status) -> Vec<Line> {
         }
     };
     agents.map(line).collect()
-}
-
-/// Requests to move a role that ended, and how.
-fn ended(app: &App) -> Vec<Line> {
-    let line = |one: EndedRequest| {
-        let what = match one.role {
-            Role::Main => format!("{} is not the main machine", one.to),
-            Role::Lead => format!("New leads do not start on {}", one.to),
-        };
-        let why = match one.how {
-            RoleEnd::Done => "It is done.",
-            RoleEnd::Failed => "You accepted it, but that machine did not take over. Ask again.",
-            RoleEnd::Expired => "Nobody answered the request in time. Ask again if you want it.",
-            RoleEnd::Withdrawn => "The request was withdrawn, or a machine went away.",
-            RoleEnd::Overtaken => "It was moved in another way.",
-        };
-        Line {
-            glyph: icons::ARROWS_LEFT_RIGHT,
-            title: what,
-            about: why.into(),
-            to: To::Seen(one.id),
-        }
-    };
-    app.ended_requests().into_iter().map(line).collect()
 }
 
 /// Somebody else asks for an agent on a machine of this Human. The answer is in Agents.
@@ -222,7 +205,7 @@ fn draw(app: &mut App, ui: &mut Ui, lines: &[Line]) {
         match &one.to {
             To::Machine(name) => app.open_machine(name),
             To::Agent(who) => app.open(Recipient::Agent(who.clone())),
-            To::Seen(id) => app.see_ended(*id),
+            To::Device(device) => app.overlay = Some(Overlay::Device(*device)),
             To::Agents => app.go(View::Agents),
             To::Password => app.open_password(ui.ctx()),
             To::Room => app.open_section(ui.ctx(), "state"),
@@ -255,9 +238,6 @@ fn line(ui: &mut Ui, line: &Line) -> bool {
             }
         };
         kit::right(ui, |ui| {
-            if matches!(line.to, To::Seen(_)) {
-                kit::faint(ui, "Mark as read");
-            }
             ui.with_layout(Layout::top_down(Align::Min), words);
         });
     });

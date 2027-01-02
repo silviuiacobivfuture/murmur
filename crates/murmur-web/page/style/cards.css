@@ -1,4 +1,4 @@
-/* What waits: dialogs, takeovers and the lead. */
+/* What waits: dialogs and the lead. */
 
 .wrapped { white-space: normal; overflow-wrap: anywhere; }
 /* The small picture of what is asked. */
@@ -32,17 +32,10 @@
 .pick .menu-button { flex: 0 1 auto; max-width: 320px; }
 .pick-name { flex: none; width: 76px; }
 
-.sides { display: flex; align-items: center; gap: var(--s5); }
-.side { flex: 0 1 auto; display: flex; flex-direction: column; min-width: 0; }
-.moves { display: flex; flex-direction: column; gap: var(--s2); }
-.moves > div { display: flex; align-items: baseline; gap: var(--s3); }
-.moves dt { flex: none; width: 68px; color: var(--faint); font-size: .8125rem; }
-.moves dd { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 599.98px) {
   .pick .menu-button { max-width: none; }
-  .moves > div { flex-direction: column; gap: 0; }
-}
+  }
 @media (pointer: coarse), (max-width: 599.98px) {
   .offer, .step { min-height: 44px; }
   .step { min-width: 44px; }

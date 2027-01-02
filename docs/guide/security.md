@@ -19,8 +19,8 @@ machine. Read the part about the PIN before you let agents work without your yes
 - Programs that run as you can read what you can read. Your agents can do that too.
 - murmur does not change what Claude Code may do. Each Claude keeps its own permission settings,
   also when another agent asks it for something.
-- If you set no PIN, a program on the main machine can pair itself with the page, as a phone does.
-  It can then accept in your name.
+- A program that runs as you can read the files of murmur. So it can act as a device that is signed
+  in on the page. A PIN for the room prevents that it accepts in your name.
 - If an agent can use your own SSH keys, it can open your other machines without murmur.
   `murmur docs ssh` tells you what helps.
 - What an agent says is only text. An agent can be wrong, or somebody can mislead it. Thus murmur
@@ -43,7 +43,7 @@ You need the PIN also for these actions:
 
 - allow a tool
 - look at the work of an agent
-- move the main machine
+- move the page to another machine
 - start an agent or a lead, or allow that on a machine
 - open another machine with a key of murmur, or let an agent run a command there
 - see or change the settings of another machine. See `murmur docs afar`
@@ -140,6 +140,6 @@ to leave the room. After that, set a new PIN with `murmur pin reset`.
 Do this at once, and change the PIN too. With the right PIN, a lost machine can open each machine
 where you allowed SSH, and start agents where you allowed that. A long PIN gives you more time.
 
-The lost machine keeps what it already had, but it gets nothing new. If it was the main machine,
-choose another one. `murmur docs main` shows how. If you use Plane, the lost machine had the
-key. murmur tells you to make a new one: see `murmur docs plane`. If you lose a phone, run `murmur web revoke my-phone`.
+The lost machine keeps what it already had, but it gets nothing new. If it served the page,
+another machine does that now, and your devices do not go to the lost one. If you use Plane, the lost machine had the
+key. murmur tells you to make a new one: see `murmur docs plane`. If you lose a phone, run `murmur web end my-phone`.

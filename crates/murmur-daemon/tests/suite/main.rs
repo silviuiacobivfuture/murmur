@@ -40,7 +40,6 @@ mod dialogs;
 mod drive;
 mod drive_attacks;
 mod files;
-mod first_main;
 #[cfg(unix)]
 mod first_pin;
 mod fleet;
@@ -55,7 +54,6 @@ mod login_attacks;
 mod login_stolen;
 mod login_typed;
 mod machine;
-mod main_role;
 mod news;
 // Its stand-in for Tailscale is a shell script.
 #[cfg(unix)]
@@ -67,7 +65,11 @@ mod own;
 #[cfg(unix)]
 mod own_forgotten;
 mod own_messages;
+mod page_moves;
 mod page_room;
+mod page_sign_in;
+mod page_sign_in_attacks;
+mod page_update;
 mod phones;
 mod projects;
 #[cfg(unix)]
@@ -117,9 +119,6 @@ mod stolen;
 mod storage;
 mod subagents;
 mod swapped;
-mod takeover;
-mod takeover_attacks;
-mod takeover_page;
 mod templates;
 #[cfg(unix)]
 mod terminal;

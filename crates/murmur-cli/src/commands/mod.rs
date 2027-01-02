@@ -40,7 +40,6 @@ mod policy;
 mod questions;
 mod reach;
 mod requests;
-mod roles;
 mod room;
 mod rooms;
 mod router;
@@ -142,7 +141,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Approvals { command } => apart(move || approvals::run(env, command)).await,
         Command::Questions { command } => apart(move || questions::run(env, command)).await,
         Command::Requests { command } => apart(move || requests::run(env, command)).await,
-        Command::Main(args) => apart(move || roles::main(env, args)).await,
+        Command::Main { rest } => Err(web::no_main(&rest)),
         Command::Policy { command } => apart(move || policy::run(env, command)).await,
         Command::Tasks { command } => apart(move || tasks::run(env, command)).await,
         Command::Plane { command } => apart(move || plane::run(env, command)).await,

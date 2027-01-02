@@ -63,7 +63,6 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "plane",
             "machines",
             "ssh",
-            "main",
             "net",
             "invite",
             "humans",

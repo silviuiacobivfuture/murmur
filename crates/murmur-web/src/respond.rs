@@ -105,12 +105,10 @@ pub(crate) fn error(error: &WebError) -> Response {
 
 pub(crate) fn status(error: &WebError) -> StatusCode {
     match error {
-        WebError::NotPaired => StatusCode::UNAUTHORIZED,
-        WebError::BadCode
-        | WebError::BadPass
-        | WebError::Unsigned
-        | WebError::WrongHost
-        | WebError::WrongOrigin => StatusCode::FORBIDDEN,
+        WebError::SignedOut => StatusCode::UNAUTHORIZED,
+        WebError::BadPass | WebError::Unsigned | WebError::WrongHost | WebError::WrongOrigin => {
+            StatusCode::FORBIDDEN
+        }
         WebError::NotOffered | WebError::UnknownItem => StatusCode::NOT_FOUND,
         WebError::View(ViewError::NoPage) => StatusCode::NOT_FOUND,
         WebError::View(ViewError::Io(_)) => StatusCode::INTERNAL_SERVER_ERROR,

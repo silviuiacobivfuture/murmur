@@ -1,7 +1,7 @@
-//! What decides who has access: machines, phones, the page itself, the PIN and
-//! the storage limits. A paired phone writes messages and answers approvals
+//! What decides who has access: machines, devices, the page itself, the PIN and
+//! the storage limits. A device that is signed in writes messages and answers approvals
 //! without the PIN, but for these the daemon asks for it here as well.
-//! Otherwise a lost phone could pair others or lock the Human out.
+//! Otherwise a lost phone could sign out all others or lock the Human out.
 
 use std::time::Duration;
 
@@ -14,6 +14,7 @@ use crate::{
     WebError,
     api::parse,
     daemon::{Daemon, unexpected},
+    https::Scheme,
     phones::Paired,
     respond::{Response, done, json},
     unlocked::{Unlocked, ask, connect},
@@ -129,15 +130,6 @@ impl From<SetLimits> for Request {
     }
 }
 
-/// A pairing code, also as the picture that a phone scans.
-#[derive(Serialize)]
-struct Pairing {
-    url: String,
-    expires: u64,
-    /// One text for each line, with a 1 for every dark square.
-    code: Option<Vec<String>>,
-}
-
 /// The PIN of each room, and what needs it.
 #[derive(Default)]
 pub(crate) struct Owners {
@@ -244,7 +236,12 @@ impl Owners {
     where
         T: serde::de::DeserializeOwned + Into<Request>,
     {
-        match self.ask(daemon, &parse::<T>(body)?.into()).await? {
+        self.done(daemon, &parse::<T>(body)?.into()).await
+    }
+
+    /// The same for a request that was read already.
+    pub async fn done(&self, daemon: &Daemon, request: &Request) -> Result<Response, WebError> {
+        match self.ask(daemon, request).await? {
             Reply::Done | Reply::Enabled { .. } => Ok(done()),
             reply @ Reply::ChangeWaits { .. } => json(&reply),
             _ => Err(unexpected()),
@@ -266,18 +263,6 @@ impl Owners {
         }
         match ask(&mut client, &request, PATIENCE).await? {
             Reply::Done => Ok(done()),
-            _ => Err(unexpected()),
-        }
-    }
-
-    pub async fn pair(&self, daemon: &Daemon, body: &[u8]) -> Result<Response, WebError> {
-        let Nothing {} = parse(body)?;
-        match self.ask(daemon, &Request::PairPhone).await? {
-            Reply::PairCode { url, expires } => json(&Pairing {
-                code: picture(&url),
-                url,
-                expires,
-            }),
             _ => Err(unexpected()),
         }
     }
@@ -320,6 +305,22 @@ pub(crate) async fn nets(daemon: &Daemon) -> Result<Response, WebError> {
         Reply::Nets(nets) => json(&nets),
         _ => Err(unexpected()),
     }
+}
+
+/// The address of the page, also as the picture that the camera of a phone reads. It is no
+/// secret: whoever opens it has to sign in.
+pub(crate) fn address(scheme: Scheme, host: &str) -> Result<Response, WebError> {
+    #[derive(Serialize)]
+    struct Address {
+        url: String,
+        /// One text for each line, with a 1 for every dark square.
+        code: Option<Vec<String>>,
+    }
+    let url = format!("{}{host}/", scheme.prefix());
+    json(&Address {
+        code: picture(&url),
+        url,
+    })
 }
 
 fn picture(url: &str) -> Option<Vec<String>> {

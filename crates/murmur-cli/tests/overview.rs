@@ -5,8 +5,8 @@ mod common;
 
 use common::{NOW, World, agent, daemon, item, label, message, status};
 use murmur_proto::{
-    AgentStatus, Ask, Choice, Dialog, DialogReply, Event, Facts, Failure, Holder, Holding, Leading,
-    Offer, Permission, Question, Request, Roles, Status,
+    AgentStatus, Ask, Choice, Dialog, DialogReply, Event, Facts, Failure, Leading, Offer,
+    Permission, Question, Request, Roles, Status,
 };
 
 fn question(text: &str) -> Event {
@@ -33,12 +33,7 @@ fn busy() -> Status {
     status.lead = Some("builder@desk".parse().unwrap());
     status.web = Some("https://desk.example.ts.net:4781/".into());
     status.roles = Roles {
-        main: Some(Holder {
-            machine: label("desk"),
-            is_chosen: false,
-            state: Holding::Here,
-            standing_in: None,
-        }),
+        page: Some(common::page("desk")),
         leading: Leading::Here,
         ..Roles::default()
     };
@@ -115,8 +110,7 @@ async fn the_overview_shows_what_waits_first_and_how_to_answer_it() {
     let mut at = 0;
     for part in [
         "Room          home  yours",
-        "Main machine  desk  this one",
-        "Page          https://desk.example.ts.net:4781/",
+        "Page          https://desk.example.ts.net:4781/  on desk",
         "Lead          builder@desk",
         "Waits for you  4",
         "Claude asks you",
@@ -154,16 +148,21 @@ async fn the_overview_says_who_is_gone_and_does_not_flood() {
         failure: None,
         missing: Some("The room has no PIN. Set one with `murmur pin set`.".into()),
     };
-    let holder = status.roles.main.as_mut().unwrap();
-    holder.machine = label("laptop");
-    holder.state = Holding::Replaced;
-    holder.standing_in = Some(label("desk"));
+    status.web = None;
+    let page = status.roles.page.as_mut().unwrap();
+    (page.machine, page.is_here) = (None, false);
+    for machine in &mut page.machines {
+        machine.never = true;
+    }
     let text = shown(&["status"], 100, false, status).await;
     assert!(
         text.contains("The lead builder@desk is gone for 5m"),
         "{text}"
     );
-    assert!(text.contains("laptop  is gone. desk stands in for it"));
+    assert!(
+        text.contains("No machine that may serve the page is on."),
+        "{text}"
+    );
     assert!(text.contains("and 18 more."));
     assert!(text.contains("Waits for you  24"));
     let text = shown(&["status"], 100, false, common::empty()).await;
@@ -188,7 +187,7 @@ async fn concepts_use_the_own_names_or_an_example() {
     let text = shown(&["concepts"], 80, false, busy()).await;
     for part in [
         "Room home",
-        "Machine desk  this one, the main machine",
+        "Machine desk  this one, serves the page",
         "Agent builder@desk  the lead",
         "Project SHOP  has builder@desk",
         "Lead",

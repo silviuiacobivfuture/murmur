@@ -1,4 +1,4 @@
-//! The real command line against whole daemons: moving roles, and starting a
+//! The real command line against whole daemons: moving the page, and starting a
 //! lead.
 
 use std::{
@@ -10,12 +10,9 @@ use std::{
 
 use murmur_cli::{Ask, Env, run_with};
 use murmur_client::place::Place;
-use murmur_proto::{Holding, Request, Role, Secret, Status};
+use murmur_proto::{Request, Secret, Status};
 
-use crate::{
-    common::{browser::Browser, pages::*, *},
-    takeover::{a_while, home, nothing_asked, shown},
-};
+use crate::common::{browser::Browser, pages::*, *};
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -102,131 +99,41 @@ pub async fn refused(machine: &Machine, by: By<'_>, line: &str, code: &str) {
     assert!(said.contains(code), "{line}: {said}");
 }
 
-async fn id(machine: &Machine, role: Role) -> String {
-    let id = shown(machine, role).await.id;
-    let [a, b, c, ..] = id.author.0;
-    // As the terminal shows it.
-    format!("{a:02x}{b:02x}{c:02x}-{}", id.sequence)
-}
-
 #[tokio::test(flavor = "multi_thread")]
-async fn both_machines_accept_in_a_terminal() {
-    let [a, b, c] = with_page().await;
-    let first = page_of(&a).await;
-    let said = done(&c, NOBODY, "main beta").await;
-    assert!(said.contains("Nothing moves until you accept"), "{said}");
-    let request = id(&a, Role::Main).await;
-    let accept = format!("requests accept {request}");
-    for machine in [&b, &c] {
-        shown(machine, Role::Main).await;
-    }
-    // Neither a third machine nor an agent has a say.
-    refused(&c, NOBODY, &accept, "role.not_here").await;
-    for machine in [&a, &b] {
-        refused(machine, By::Agent, &accept, "cli.by_hand").await;
-    }
-    let said = done(&b, YES, &accept).await;
-    assert!(said.contains("until you accept it on alpha too"), "{said}");
-    a.until("beta accepted", |s| s.role_requests[0].receiver_accepted)
-        .await;
-    a_while().await;
-    assert_eq!(page_of(&a).await, first);
-    let said = done(&a, YES, &accept).await;
-    assert!(said.contains("It moves to beta now"), "{said}");
-    page_of(&b).await;
-    for machine in [&a, &b, &c] {
-        machine
-            .until("beta is main", is("beta", Holding::Here, None))
-            .await;
-    }
-    nothing_asked(&[&a, &b, &c]).await;
-    let said = done(&a, NOBODY, "main").await;
-    assert!(said.contains("Main machine  beta"), "{said}");
-
-    done(&a, NOBODY, "lead --on gamma").await;
-    let request = id(&c, Role::Lead).await;
-    shown(&a, Role::Lead).await;
-    for machine in [&a, &c] {
-        done(machine, YES, &format!("requests accept {request}")).await;
-    }
-    for machine in [&a, &b, &c] {
-        machine.until("gamma is home", home("gamma")).await;
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_no_and_a_second_thought_leave_all_as_it_was() {
+async fn the_page_moves_with_one_command() {
     let [a, b] = with_page().await;
-    let first = page_of(&a).await;
-    for word in ["deny", "withdraw"] {
-        done(&a, NOBODY, "main beta").await;
-        let request = id(&b, Role::Main).await;
-        shown(&a, Role::Main).await;
-        done(&b, YES, &format!("requests accept {request}")).await;
-        done(&a, NOBODY, &format!("requests {word} {request}")).await;
-        nothing_asked(&[&a, &b]).await;
-    }
-    refused(&a, NOBODY, "main alpha", "role.held").await;
-    refused(&a, NOBODY, "main nobody", "machine.unknown").await;
-    assert_eq!(page_of(&a).await, first);
+    let said = done(&b, NOBODY, "web").await;
+    assert!(said.contains("alpha serves it"), "{said}");
+    let said = done(&a, NOBODY, "web move beta").await;
+    assert!(said.contains("beta serves the page from now on"), "{said}");
+    until_served(&[&a, &b], "beta").await;
+    done(&b, NOBODY, "web never alpha").await;
+    refused(&b, NOBODY, "web never beta", "page.last_one").await;
+    done(&b, NOBODY, "web move alpha").await;
+    until_served(&[&a, &b], "alpha").await;
+    refused(&a, NOBODY, "web move nobody", "machine.unknown").await;
+    refused(&a, NOBODY, "main beta", "murmur web move beta").await;
+    until_served(&[&a, &b], "alpha").await;
 
-    done(&b, NOBODY, "main order beta alpha").await;
-    let ordered = |s: &Status| {
-        s.roles
-            .order
-            .first()
-            .is_some_and(|it| it.as_str() == "beta")
-    };
-    a.until("the order is known", ordered).await;
+    let phone = Browser::pair(&a, "pixel").await;
+    let said = done(&a, NOBODY, "web").await;
+    assert!(said.contains("pixel signed in"), "{said}");
+    done(&b, NOBODY, "web known pixel").await;
+    done(&a, NOBODY, "web end pixel --yes").await;
+    assert_eq!(phone.post("ended", "{}").await.0, 401);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_pin_stands_before_every_yes() {
+async fn the_pin_stands_before_moving_the_page() {
     let [a, b] = with_page().await;
-    let new = Some(Secret("4711".into()));
-    let password = Some(Secret(crate::common::PASSWORD.into()));
-    let set = Request::SetPin {
-        current: None,
-        new,
-        password,
-    };
-    a.ask(set).await.unwrap();
+    a.set_pin(None, Some("4711")).await;
     b.until("the PIN is known", |s| s.pin_set).await;
-    refused(&a, By::Agent, "main beta", "control.locked").await;
-    refused(&a, By::Agent, "main order beta", "control.locked").await;
-    done(&a, By::Human(&[], &["4711"]), "main beta").await;
-    let request = id(&b, Role::Main).await;
-    shown(&a, Role::Main).await;
-    let accept = format!("requests accept {request}");
-    refused(&b, By::Human(&["y"], &["1111"; 3]), &accept, "pin.").await;
-    assert!(!shown(&b, Role::Main).await.receiver_accepted);
-    done(&b, By::Human(&["y"], &["4711"]), &accept).await;
-    assert!(shown(&b, Role::Main).await.receiver_accepted);
-    // A no needs none.
-    done(&a, NOBODY, &format!("requests deny {request}")).await;
-    nothing_asked(&[&a, &b]).await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn for_a_main_machine_that_is_gone_only_the_page_counts() {
-    let [mut a, b] = with_page().await;
-    a.stop().await;
-    refused(&b, NOBODY, "main beta", "role.holder_away").await;
-    page_of(&b).await;
-    let phone = Browser::pair(&b, "pixel").await;
-    let said = done(&b, NOBODY, "main beta").await;
-    assert!(
-        said.contains("only an answer on the page of beta"),
-        "{said}"
-    );
-    let request = id(&b, Role::Main).await;
-    let accept = format!("requests accept {request}");
-    refused(&b, NOBODY, &accept, "role.page_only").await;
-    let request = shown(&b, Role::Main).await;
-    assert!(!request.receiver_accepted);
-    assert_eq!(phone.answer(request.id, true).await.0, 204);
-    b.until("beta is main", is("beta", Holding::Here, None))
-        .await;
+    for line in ["web move beta", "web never beta", "web end --all --yes"] {
+        refused(&a, By::Agent, line, "control.locked").await;
+    }
+    until_served(&[&a, &b], "alpha").await;
+    done(&a, By::Human(&[], &["4711"]), "web move beta").await;
+    until_served(&[&a, &b], "beta").await;
 }
 
 #[cfg(unix)]

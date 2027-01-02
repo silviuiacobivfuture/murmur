@@ -36,13 +36,13 @@ const viewCalled = (name) => FORMER.get(name) || name;
 const MAX_TRANSFERS = 100;
 
 const state = {
-  phase: 'loading', // loading, unpaired or ready
+  phase: 'loading', // loading, outside or ready
   connection: 'connecting', // connecting, online or offline
   offline: null, // why it is offline
   // The last known state. It is kept while disconnected.
   status: null,
   skew: 0,
-  // The name of this device, as it was paired.
+  // The name of this device, as it was signed in.
   phone: null,
   unlocked: false,
   // Whether this browser is on the machine that serves the page.
@@ -94,14 +94,6 @@ function applyStatus(reply) {
   }
   [...reply.problems].reverse().forEach(takeProblem);
   endWarnings();
-  const { overlay } = state;
-  if (overlay && overlay.kind === 'pair') {
-    const fresh = reply.status.phones.find((phone) => !overlay.known.includes(phone));
-    if (fresh) {
-      state.overlay = null;
-      addDone(`Paired the device ${fresh}`);
-    }
-  }
 }
 
 function moved(transfer) {

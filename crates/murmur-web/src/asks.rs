@@ -90,7 +90,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
             DriveAsk::Listen { .. } | DriveAsk::Tell { .. } | DriveAsk::Ran { .. },
         )
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
-        // The page is no place where the Human logs in or out: they paired it.
+        // The page is no place where the Human logs in or out: they signed in once.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
         // What agents and the desktop part say of themselves. The page shows no records yet.
         | Request::Log(LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })

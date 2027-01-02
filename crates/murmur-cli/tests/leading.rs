@@ -6,9 +6,8 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Facts, Failure, Holder, Holding, LeadChange, LeadGone, LeadLack, Leading, NewAgent, Reply,
-    Request, RoleFacts, RoomAsk, Sender, ShownNotes, StartAsk, StartInfo, StartReply, StartStep,
-    Starts, Status,
+    Facts, Failure, LeadChange, LeadGone, LeadLack, Leading, NewAgent, Reply, Request, RoleFacts,
+    RoomAsk, Sender, ShownNotes, StartAsk, StartInfo, StartReply, StartStep, Starts, Status,
 };
 
 fn start(machine: &str, folder: Option<&str>) -> Request {
@@ -51,17 +50,10 @@ fn starts(mut status: Status) -> impl FnMut(&Request) -> Reply + Send {
 }
 
 #[tokio::test]
-async fn a_lead_starts_where_the_human_says_or_at_home() {
-    let mut away = with_roles();
-    away.roles.lead_on = Some(Holder {
-        state: Holding::Replaced,
-        standing_in: Some(label("laptop")),
-        ..holder("desk")
-    });
+async fn a_lead_starts_where_the_human_says_or_here() {
     let base = ["lead", "--start"];
     for (more, status, expected) in [
         (&[][..], with_roles(), start("desk", None)),
-        (&[], away, start("laptop", None)),
         (
             &["laptop", "--folder", "/work/api"],
             with_roles(),
@@ -119,6 +111,8 @@ async fn waiting_choosing_and_the_wrong_mix() {
     for wrong in [
         &["lead", "--wait", "--start"][..],
         &["lead", "--wait", "--folder", "/work"],
+        // Before 0.9, this chose the machine for new ones.
+        &["lead", "--on", "laptop"],
         &["lead", "--on", "laptop", "--start"],
         &["lead", "--on", "laptop", "builder@desk"],
     ] {
@@ -134,7 +128,7 @@ async fn waiting_choosing_and_the_wrong_mix() {
 }
 
 #[tokio::test]
-async fn who_leads_and_where_new_ones_start_is_shown() {
+async fn who_leads_is_shown() {
     let mut led = with_roles();
     led.roles.leading = Leading::Here;
     led.lead = Some("builder@desk".parse().unwrap());
@@ -149,10 +143,9 @@ async fn who_leads_and_where_new_ones_start_is_shown() {
     let code = world.run(&["lead", "--json"], daemon(led, vec![])).await;
     assert_eq!(code, 0);
     let json = world.json();
-    for name in ["lead", "starts_on", "request"] {
+    for name in ["lead", "change", "leading"] {
         assert!(json.get(name).is_some(), "{name}: {json}");
     }
-    assert_eq!(json["starts_on"]["machine"], "desk");
 }
 
 #[tokio::test]

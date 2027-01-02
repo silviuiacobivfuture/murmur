@@ -4,11 +4,15 @@ use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timing {
-    /// Between two looks at the main machine, the lead and where new ones start.
+    /// Between two looks at who serves the page, and at the lead.
     pub look: Duration,
-    /// The main machine is replaced after it was away this long, and a
-    /// lead counts as gone.
+    /// A machine or a lead counts as gone after this long.
     pub missing: Duration,
+    /// Another machine serves the page once nobody did for this long.
+    pub page_gone: Duration,
+    /// A machine that the Human picked for the page takes it back after it was there
+    /// this long.
+    pub page_steady: Duration,
     /// Another lead follows one that cannot lead for this long. Longer than `missing`, so a
     /// laptop that naps keeps it.
     pub lead_takes: Duration,
@@ -21,12 +25,6 @@ pub struct Timing {
     pub asleep: Duration,
     /// This machine must have been on the network this long to judge others.
     pub own_net: Duration,
-    /// A main machine that came back asks for the role once it stayed this long.
-    pub calm: Duration,
-    /// A request to move a role ends unanswered.
-    pub role_request: Duration,
-    /// After both sides accepted, the new holder has to report in.
-    pub report_in: Duration,
     /// A Claude that was started and says nothing is ended.
     pub start_silent: Duration,
     /// As `start_silent`, for one in a window, where the Human may have to answer.
@@ -99,14 +97,13 @@ impl Default for Timing {
         Self {
             look: Duration::from_secs(30),
             missing: Duration::from_secs(120),
+            page_gone: Duration::from_secs(10),
+            page_steady: Duration::from_secs(60),
             lead_takes: Duration::from_secs(180),
             lead_settles: Duration::from_secs(10),
             lead_stuck: Duration::from_secs(60 * 60),
             asleep: Duration::from_secs(120),
             own_net: Duration::from_secs(60),
-            calm: Duration::from_secs(300),
-            role_request: Duration::from_millis(murmur_proto::ROLE_REQUEST_MILLIS),
-            report_in: Duration::from_secs(60),
             start_silent: Duration::from_secs(90),
             window_silent: Duration::from_secs(600),
             window_opens: Duration::from_secs(30),

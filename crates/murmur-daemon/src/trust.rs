@@ -34,7 +34,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Hub, lock, now},
-    main_role::holder,
+    page::{self, holder},
     plane::may_share,
     shared::MAX_AHEAD,
     web,
@@ -62,7 +62,9 @@ struct Mind {
 
 /// Turns https on or off, on all machines that can serve the page.
 pub(crate) fn set(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
-    let home = web::home(house, hub)?;
+    web::home(house, hub)?;
+    let home = page::home(house);
+    bring(house, &home)?;
     home.update(|engine| {
         let mut kept = kept::load(engine)?;
         kept.changed = now().max(kept.changed.saturating_add(1));
@@ -98,10 +100,10 @@ pub(crate) async fn run(house: Arc<House>) {
 
 /// Returns when to look again, if nothing changes before that.
 async fn look(house: &House, mind: &mut Mind) -> Result<Duration, DaemonError> {
-    let room = web::room(house);
-    let hub = &*room.hub;
-    for other in house.rooms() {
-        if !Arc::ptr_eq(&other.hub, &room.hub) {
+    let home = page::home(house);
+    let hub = &*home;
+    for other in house.rooms().into_iter().chain(house.own.places()) {
+        if !Arc::ptr_eq(&other.hub, &home) {
             other.hub.web.https.turn_off();
         }
     }
@@ -117,6 +119,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<Duration, DaemonError> {
         tell(house, None, None);
         return Ok(PAUSE);
     }
+    bring(house, &home)?;
     let mut kept = hear(hub)?;
     let mut facts = TrustFacts {
         wanted: kept.wanted,
@@ -169,6 +172,20 @@ async fn look(house: &House, mind: &mut Mind) -> Result<Duration, DaemonError> {
         Some(facts),
     );
     Ok(pause)
+}
+
+/// What the room kept that had the page before there was a group goes on there, with the
+/// certificates that phones know.
+fn bring(house: &House, home: &Arc<Hub>) -> Result<(), DaemonError> {
+    let room = web::room(house).hub.clone();
+    if Arc::ptr_eq(&room, home) || !room.is_in_room() || home.with(|a| kept::is_there(&a.engine))? {
+        return Ok(());
+    }
+    let before = room.with(|active| kept::load(&active.engine))?;
+    if before.changed > 0 {
+        home.with(|active| kept::save(&active.engine, &before))?;
+    }
+    Ok(())
 }
 
 /// Takes over what the Human wants, if another machine heard of it later.

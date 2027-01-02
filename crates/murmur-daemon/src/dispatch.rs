@@ -1,4 +1,4 @@
-//! Requests about roles, dialogs, the inbox and the work of agents. The rest is
+//! Requests about the page, dialogs, the inbox and the work of agents. The rest is
 //! in `requests`.
 
 use std::sync::Arc;
@@ -7,13 +7,13 @@ use murmur_engine::EngineError;
 use murmur_proto::{AppAsk, LogAsk, Reply, Request};
 
 use crate::{
-    DaemonError,
+    DaemonError, PageError,
     clients::By,
     dialogs,
     house::House,
     hub::{Hub, now},
     human::Shown,
-    inbox, machine, main_role, phones, start, takeover, trust, upkeep, work,
+    inbox, machine, page, phones, start, trust, upkeep, web, work,
 };
 
 pub(crate) async fn handle(
@@ -24,11 +24,18 @@ pub(crate) async fn handle(
 ) -> Result<Reply, DaemonError> {
     let is_page = by.is_page;
     match request {
-        Request::AskRole { role, to } => takeover::ask(house, hub, role, &to)?,
-        Request::AnswerRole { id, allow } => takeover::answer(house, hub, id, allow, is_page)?,
-        Request::CancelRole { id } => takeover::cancel(house, hub, id)?,
-        Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
-        Request::SetWeb { enabled } => main_role::set_page(house, hub, enabled).await?,
+        // By a window or page from before 0.9.
+        Request::AskRole { .. }
+        | Request::AnswerRole { .. }
+        | Request::CancelRole { .. }
+        | Request::SetMainOrder { .. } => return Err(PageError::NoRoles.into()),
+        Request::PairPhone => return Err(PageError::NoCodes.into()),
+        Request::RevokePhone { phone } => {
+            web::home(house, hub)?;
+            phones::remove(house, &phone)?;
+        }
+        Request::SetWeb { enabled } => page::set_page(house, hub, enabled).await?,
+        Request::Page(ask) => page::handle(house, hub, ask, by).await?,
         Request::WaitForLead => start::wait(hub)?,
         Request::AllowStart { allowed: true } => {
             start::allow(house, hub, Shown::Here(by), None, None).await?;

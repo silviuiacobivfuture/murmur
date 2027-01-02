@@ -38,9 +38,6 @@ pub fn list(state: &State) -> Reply {
         for item in status.dialogs.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Dialog { item }));
         }
-        for request in status.role_requests.iter().cloned() {
-            blocking.push(entry(request.at, Waiting::Role { request }));
-        }
         for change in status.changes.iter().cloned() {
             blocking.push(entry(change.at, Waiting::Change { change }));
         }

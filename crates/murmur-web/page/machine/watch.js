@@ -52,7 +52,7 @@ function isGaugeStuck(machine) {
 // Called before every drawing: forgets, starts and stops.
 function tendMachines() {
   if (state.view !== 'Machines') gauges.order = null;
-  if (gauges.turn !== here.turn || state.phase === 'unpaired' || isLocked()) {
+  if (gauges.turn !== here.turn || state.phase === 'outside' || isLocked()) {
     forgetGauges();
     // Another room can have other machines.
     if (gauges.turn !== here.turn && state.status && state.view === 'Machine' && !shownMachine()) state.view = 'Machines';

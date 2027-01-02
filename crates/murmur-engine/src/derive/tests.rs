@@ -5,7 +5,7 @@ use murmur_store::Store;
 use tempfile::TempDir;
 
 use super::*;
-use crate::{MainChoice, RoomId};
+use crate::RoomId;
 
 fn engine(folder: &TempDir, seed: u8) -> Engine {
     let key = |seed: u8| MachineKey::from_seed(&[seed; 32]).unwrap();
@@ -38,12 +38,12 @@ fn sync(from: &Engine, to: &mut Engine) {
 fn chosen_then_joined(folder: &TempDir, between: u64) -> Engine {
     let (mut founder, mut other) = (engine(folder, 1), engine(folder, 2));
     founder.found("alpha".parse().unwrap(), 1_000).unwrap();
-    let choice = MainChoice {
+    let choice = Event::Main {
         page: true,
         main: founder.id(),
         order: Vec::new(),
     };
-    founder.choose_main(choice, 1_000).unwrap();
+    founder.record(choice, 1_000).unwrap();
     copy(&mut founder, between);
     let name = "beta".parse().unwrap();
     founder.admit(other.id(), name, 1_500).unwrap();
@@ -65,7 +65,7 @@ fn what_is_learned_early_does_not_make_a_start_read_everything_twice() {
     let read = other.rebuild().unwrap();
     assert!(read > entries(&other), "the case is gone");
     assert!(read <= entries(&other) + 10, "{read} entries");
-    assert!(other.main_choice().is_some());
+    assert!(other.old_page().is_some());
     assert_eq!(other.rebuild().unwrap(), read);
 }
 
@@ -74,5 +74,5 @@ fn what_is_learned_late_is_applied_to_everything_before() {
     let folder = tempfile::tempdir().unwrap();
     let mut other = chosen_then_joined(&folder, 300);
     assert_eq!(other.rebuild().unwrap(), 2 * entries(&other));
-    assert!(other.main_choice().is_some());
+    assert!(other.old_page().is_some());
 }

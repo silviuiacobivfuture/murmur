@@ -104,7 +104,6 @@ that is in the room.
 $ murmur
 Room          home  yours
 This machine  laptop
-Main machine  desk
 Page          http://desk.example.ts.net:47801/
 Lead          api@desk  coordinates the other agents
 
@@ -116,7 +115,7 @@ Waits for you  1  ────────────────────�
 Machines and their agents  2 of 2 online  ──────────────────
 ● laptop                  this machine  murmur 0.7.0
   └─ web                  ○ idle         2m    Ran the login test
-● desk                    online  main machine  murmur 0.7.0
+● desk                    online  murmur 0.7.0
   └─ api  lead            ● working      3m    Running tests
 ```
 

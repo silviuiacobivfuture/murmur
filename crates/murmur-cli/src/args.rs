@@ -23,6 +23,7 @@ mod ssh;
 mod starting;
 mod tasks;
 mod templates;
+mod web;
 
 use std::path::PathBuf;
 
@@ -50,6 +51,7 @@ pub use ssh::*;
 pub use starting::*;
 pub use tasks::*;
 pub use templates::*;
+pub use web::*;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -206,8 +208,12 @@ pub enum Command {
     /// Open a terminal on another machine of yours, or run a command there
     #[command(after_help = SSH)]
     Ssh(Ssh),
-    /// See which machine serves the page, move that, or choose who stands in
-    Main(Main),
+    /// Before 0.9. Only says what to type instead.
+    #[command(hide = true)]
+    Main {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        rest: Vec<String>,
+    },
     /// Choose the networks this room may use, and switch between them
     Net {
         #[command(flatten)]
@@ -218,7 +224,8 @@ pub enum Command {
     /// Protect your own actions with a PIN
     #[command(subcommand)]
     Pin(Pin),
-    /// Use murmur from your phone, and find out why it cannot connect
+    /// See which machine serves the page, move it, and who is signed in there
+    #[command(after_help = WEB)]
     Web {
         #[command(subcommand)]
         command: Option<Web>,

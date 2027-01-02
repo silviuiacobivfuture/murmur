@@ -1,13 +1,10 @@
 //! What waits for the Human.
 
-use murmur_proto::{
-    Ask, ChangeInfo, Event, Item, Leading, RoleRequest, Status, TaskInfo, TaskWish,
-};
+use murmur_proto::{Ask, ChangeInfo, Event, Item, Leading, Status, TaskInfo, TaskWish};
 
 use super::{Rows, SHOWN, Target};
 use crate::{
-    commands::{changes, messages, requests, tasks, versions},
-    daemon::this_machine,
+    commands::{changes, messages, tasks, versions},
     ids::short,
     look::Tone,
     text::{clean, count},
@@ -24,8 +21,6 @@ pub enum Waits<'a> {
     Question(&'a Item),
     /// What Claude Code itself asks.
     Dialog(&'a Item),
-    /// A role that is to move to another machine.
-    Role(&'a RoleRequest),
     /// What somebody wants to change.
     Change(&'a ChangeInfo, &'a Status),
     /// A task that only the Human can let go on.
@@ -34,7 +29,6 @@ pub enum Waits<'a> {
 
 impl<'a> Waits<'a> {
     pub fn all(status: &'a Status) -> Vec<Self> {
-        let roles = status.role_requests.iter().map(Self::Role);
         let (permissions, asked): (Vec<_>, Vec<_>) =
             (status.dialogs.iter().map(Self::Dialog)).partition(|dialog| dialog.is_yes_or_no());
         let questions = status.questions.iter().map(Self::Question);
@@ -46,7 +40,6 @@ impl<'a> Waits<'a> {
         (asked.into_iter().chain(questions))
             .chain(permissions)
             .chain(approvals)
-            .chain(roles)
             .chain(changes)
             .chain(tasks)
             .collect()
@@ -59,14 +52,13 @@ impl<'a> Waits<'a> {
             Self::Dialog(_) if !self.is_yes_or_no() => CLAUDE,
             Self::Dialog(_) => "Permissions",
             Self::Approval(_) => "Between agents",
-            Self::Role(_) | Self::Change(..) | Self::Task(..) => "Changes and tasks",
+            Self::Change(..) | Self::Task(..) => "Changes and tasks",
         }
     }
 
     pub fn target(self) -> Target {
         Target::Waits(match self {
             Self::Approval(item) | Self::Question(item) | Self::Dialog(item) => item.id,
-            Self::Role(request) => request.id,
             Self::Change(change, _) => change.id,
             Self::Task(task, _) => return Target::Task(task.key.clone()),
         })
@@ -77,8 +69,6 @@ impl<'a> Waits<'a> {
         match self {
             Self::Approval(_) => true,
             Self::Question(_) => false,
-            // Not everywhere, see `requests::Can`.
-            Self::Role(_) => true,
             Self::Change(..) | Self::Task(..) => true,
             Self::Dialog(item) => matches!(&item.event,
                 Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_))),
@@ -112,7 +102,6 @@ impl<'a> Waits<'a> {
                 }
                 _ => String::new(),
             },
-            Self::Role(request) => requests::title(request),
             Self::Change(change, status) => changes::title(change, Some(status)),
             Self::Task(task, wish) => tasks::question(task, wish),
         }
@@ -131,14 +120,13 @@ impl<'a> Waits<'a> {
                 },
                 _ => String::new(),
             },
-            Self::Role(request) => format!("{} asked for it", request.from),
             Self::Change(change, _) => clean(&change.why),
             Self::Task(task, _) => clean(&task.key),
         }
     }
 
     /// How to answer without the live view.
-    fn answer(self, status: &Status) -> String {
+    fn answer(self) -> String {
         match self {
             Self::Approval(item) => {
                 let id = short(item.id);
@@ -153,7 +141,6 @@ impl<'a> Waits<'a> {
             Self::Dialog(_) => {
                 "`murmur status --live`, `murmur ui`, or the terminal of that Claude".into()
             }
-            Self::Role(request) => requests::what_next(request, this_machine(status)),
             Self::Change(change, _) => {
                 let id = short(change.id);
                 format!("`murmur requests accept {id}` or `murmur requests deny {id}`")
@@ -186,13 +173,9 @@ pub fn show(rows: &mut Rows, status: &Status) {
             group = waits.group();
             rows.text(Tone::Title, 0, group);
         }
-        let tone = match waits {
-            Waits::Role(_) => Tone::Move,
-            _ => Tone::Warn,
-        };
         let line = rows
             .line()
-            .put(tone, "? ")
+            .put(Tone::Warn, "? ")
             .put(Tone::Strong, &waits.title());
         rows.push(line, Some(waits.target()));
         let preview = waits.preview();
@@ -201,7 +184,7 @@ pub fn show(rows: &mut Rows, status: &Status) {
             rows.push(line, None);
         }
         if !rows.live {
-            rows.text(Tone::Quiet, 2, &waits.answer(status));
+            rows.text(Tone::Quiet, 2, &waits.answer());
         }
     }
     if all.len() > shown {

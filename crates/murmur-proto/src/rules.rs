@@ -6,8 +6,8 @@ mod agents;
 mod machines;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request,
-    RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, PageAsk, Passage, PlaneAsk,
+    Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -198,6 +198,7 @@ impl Request {
             Self::Sounds(ask) => ask.rule(),
             Self::Share(ask) => ask.rule(),
             Self::Drive(ask) => ask.rule(),
+            Self::Page(ask) => ask.rule(),
         }
     }
 }
@@ -357,6 +358,18 @@ impl SoundAsk {
             | Self::Here { .. }
             | Self::Played { .. } => OPEN,
             Self::Set { .. } | Self::Volume { .. } | Self::Test { .. } => LOGIN,
+        }
+    }
+}
+
+impl PageAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // Only the page may ask, and the password is in it.
+            Self::SignIn { .. } => rule(Needs::Proof),
+            Self::Move { .. } | Self::Never { .. } | Self::Known { .. } | Self::EndAll { .. } => {
+                LOGIN
+            }
         }
     }
 }

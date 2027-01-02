@@ -1,10 +1,13 @@
-//! How a phone gets in that was paired on another machine.
+//! How a device gets in that signed in on another machine.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    net::IpAddr,
+    sync::{Arc, Mutex},
+};
 
 use common::{Setup, http::*, setup_with};
 use murmur_core::{Label, MachineId, Timestamp};
@@ -24,18 +27,20 @@ const GIVEN: Given = Given {
 #[derive(Default)]
 struct Log {
     hash: [u8; 32],
-    pairs: bool,
     is_used: Mutex<bool>,
     joined: Mutex<Vec<(PhoneId, Label)>>,
+    signed_in: Mutex<Vec<(PhoneId, Label, IpAddr)>>,
+    /// Nothing can be written.
+    is_full: bool,
 }
 
 impl Book for Log {
-    fn redeem(&self, hash: [u8; 32], pairs: bool) -> Result<Option<Ticket>, String> {
-        let is_good = hash == self.hash && pairs == self.pairs;
+    fn redeem(&self, hash: [u8; 32]) -> Result<Option<Ticket>, String> {
+        let is_good = hash == self.hash;
         let is_first = is_good && !std::mem::replace(&mut *self.is_used.lock().unwrap(), true);
         Ok(is_first.then(|| Ticket {
             phone: PIXEL,
-            name: (!pairs).then(|| "pixel".parse().unwrap()),
+            name: Some("pixel".parse().unwrap()),
             given: GIVEN,
         }))
     }
@@ -52,13 +57,20 @@ impl Book for Log {
         self.joined.lock().unwrap().push((phone, name.clone()));
         Ok(())
     }
+    fn signed_in(&self, phone: PhoneId, name: &Label, from: IpAddr) -> Result<(), String> {
+        if self.is_full {
+            return Err("the disk is full".into());
+        }
+        let new = (phone, name.clone(), from);
+        self.signed_in.lock().unwrap().push(new);
+        Ok(())
+    }
 }
 
-async fn with_pass(pairs: bool) -> (Setup, Arc<Log>, String) {
-    let (code, hash) = new_code(pairs).unwrap();
+async fn with_pass() -> (Setup, Arc<Log>, String) {
+    let (code, hash) = new_code().unwrap();
     let log = Arc::new(Log {
         hash,
-        pairs,
         ..Log::default()
     });
     let setup = setup_with(0, Some(log.clone())).await;
@@ -71,7 +83,7 @@ fn pass(code: &str) -> String {
 
 #[tokio::test]
 async fn a_pass_buys_one_cookie_and_only_for_the_page_itself() {
-    let (setup, log, code) = with_pass(false).await;
+    let (setup, log, code) = with_pass().await;
     let host = &setup.host;
     // The link of another site leads here, but its scripts and forms get nothing.
     for origin in [None, Some("null"), Some("http://evil.example")] {
@@ -104,7 +116,7 @@ async fn a_pass_buys_one_cookie_and_only_for_the_page_itself() {
 
 #[tokio::test]
 async fn whoever_guesses_a_pass_is_slowed_down() {
-    let (setup, _, code) = with_pass(false).await;
+    let (setup, _, code) = with_pass().await;
     for _ in 0..10 {
         let guess = setup.post("/api/enter", "", &pass(&"0".repeat(64))).await;
         assert_eq!(guess.status, 403);
@@ -114,8 +126,8 @@ async fn whoever_guesses_a_pass_is_slowed_down() {
 }
 
 #[tokio::test]
-async fn a_phone_that_was_paired_here_as_well_keeps_its_cookie() {
-    let (setup, log, code) = with_pass(false).await;
+async fn a_phone_that_signed_in_here_as_well_keeps_its_cookie() {
+    let (setup, log, code) = with_pass().await;
     let cookie = setup.pair().await;
     let before = setup.phones.list()[0].clone();
     assert_eq!(before.name.as_str(), "pixel-2", "the name is taken");
@@ -130,7 +142,7 @@ async fn a_phone_that_was_paired_here_as_well_keeps_its_cookie() {
 
 #[tokio::test]
 async fn other_pages_learn_where_the_page_is_only_with_a_pass() {
-    let (setup, log, code) = with_pass(false).await;
+    let (setup, log, code) = with_pass().await;
     let mark = mark_of(log.hash);
     assert_eq!(hash_of(&mark), Some(log.hash));
     let ask = async |question: &str| {
@@ -181,20 +193,41 @@ async fn other_pages_learn_where_the_page_is_only_with_a_pass() {
     assert_eq!(exchange(&setup.host, rebound.as_bytes()).await.status, 403);
 }
 
+/// All machines hear of a new device. A pass is no password, and a password no pass.
 #[tokio::test]
-async fn a_code_from_another_machine_pairs_a_phone_but_is_no_pass() {
-    let (setup, _, code) = with_pass(true).await;
-    assert_eq!(setup.post("/api/enter", "", &pass(&code)).await.status, 403);
-    let paired = setup.redeem(&code).await;
-    assert_eq!(paired.status, 200, "{}", paired.text());
+async fn a_sign_in_is_told_and_a_pass_is_no_password() {
+    let (setup, log, code) = with_pass().await;
+    assert_eq!(setup.type_in(&code).await.status, 409);
+    let typed = pass(common::nets::PASSWORD);
+    assert_eq!(setup.post("/api/enter", "", &typed).await.status, 403);
+    assert!(log.signed_in.lock().unwrap().is_empty());
+    assert!(setup.phones.list().is_empty());
+
+    setup.pair().await;
     let phone = setup.phones.list().remove(0);
-    assert_eq!((phone.name.as_str(), phone.id), ("pixel-2", Some(PIXEL)));
-    assert!(setup.redeem(&code).await.text().contains("web.bad_code"));
+    assert_eq!(phone.name.as_str(), "pixel-2", "the name is taken");
+    let from = "127.0.0.1".parse().unwrap();
+    let told = log.signed_in.lock().unwrap().clone();
+    assert_eq!(told, [(phone.id.unwrap(), phone.name, from)]);
+}
+
+/// Nobody gets in without the Human hearing of it.
+#[tokio::test]
+async fn a_sign_in_that_cannot_be_told_does_not_count() {
+    let log = Arc::new(Log {
+        is_full: true,
+        ..Log::default()
+    });
+    let setup = setup_with(0, Some(log)).await;
+    let refused = setup.type_in(common::nets::PASSWORD).await;
+    assert!(refused.status >= 500, "{}", refused.text());
+    assert!(refused.header("set-cookie").is_none());
+    assert!(setup.phones.list().is_empty());
 }
 
 #[tokio::test]
 async fn the_cookie_says_which_phone_gets_passes() {
-    let (setup, _, _) = with_pass(false).await;
+    let (setup, _, _) = with_pass().await;
     let cookie = setup.pair().await;
     let body = r#"{"held":["aa"]}"#;
     assert_eq!(setup.post("/api/passes", "", body).await.status, 401);
@@ -213,7 +246,7 @@ async fn the_cookie_says_which_phone_gets_passes() {
 /// A browser opens the page from what it kept, also while the computer is down.
 #[tokio::test]
 async fn the_page_is_kept_and_names_its_version() {
-    let (setup, _, _) = with_pass(false).await;
+    let (setup, _, _) = with_pass().await;
     let page = setup.get("/", "").await;
     let kept = Some("private, max-age=31536000");
     assert_eq!(page.header("cache-control"), kept);

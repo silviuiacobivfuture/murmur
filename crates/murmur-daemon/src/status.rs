@@ -10,15 +10,15 @@ use crate::{
     DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, log, main_role, nets, news, own, phones, plane, reach, router,
+    invite, log, nets, news, own, page, phones, plane, reach, router,
     shared::{self, MAX_AHEAD, POPUPS},
-    sounds, start, takeover, tasks, upkeep, versions, web,
+    sounds, start, tasks, upkeep, versions,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     // Shared by all rooms.
-    let page = web::room(house);
-    let web = &page.hub.web;
+    let home = page::home(house);
+    let web = &home.web;
     let mut status = Status {
         version: hub.fleet.version().into(),
         room: None,
@@ -30,8 +30,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         lead: None,
         transfers: lock(&hub.transfers).values().cloned().collect(),
         web: web.address(),
-        phones: phones::names(&page.hub),
-        devices: phones::devices(house, &page.hub),
+        phones: phones::names(&home),
+        devices: phones::devices(house, &home),
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),
@@ -60,6 +60,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         return Ok(status);
     }
     // Before this room is locked, so that two never wait for each other.
+    let (served, page_url) = page::info(house);
     let elsewhere = changes::projects_elsewhere(house, hub);
     let mut status = hub.with(|active| {
         note_freed(active, now());
@@ -120,10 +121,12 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.approvals = engine.approvals();
         status.questions = engine.questions();
         status.dialogs = engine.dialogs();
-        status.role_requests = takeover::requests(house, hub, active);
-        status.roles = main_role::roles(house, hub, active);
-        status.roles.leading = start::leading(house, hub, active);
-        status.roles.ended = takeover::ended(active);
+        status.roles = Roles {
+            page: Some(served),
+            page_url,
+            leading: start::leading(house, hub, active),
+            ..Roles::default()
+        };
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
         status.humans = humans
@@ -157,7 +160,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         }
         Ok::<_, DaemonError>(status)
     })?;
-    status.reach = reach::read(&page.hub, &status);
+    status.reach = reach::read(&home, &status);
     Ok(status)
 }
 

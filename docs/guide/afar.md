@@ -166,7 +166,7 @@ back before that, run the command for the change once more.
 
 ## What works for all machines without this
 
-- **The page:** `murmur web enable`, `murmur web disable`, `murmur web pair` and `murmur web revoke`
+- **The page:** `murmur web move`, `murmur web enable`, `murmur web disable` and `murmur web end`
   work from each of your machines.
 - **The PIN** of a room counts for all machines in it, and **your password** for all your machines.
 - **Names and updates:** `murmur machines rename` and `murmur update --machine`.

@@ -93,19 +93,15 @@ impl Setup {
         exchange(host, &request).await
     }
 
-    pub fn code(&self) -> String {
-        let url = self.server.pair_phone().unwrap().url;
-        url.split_once("/#pair=").unwrap().1.to_owned()
+    /// Types a password on a device that is called pixel.
+    pub async fn type_in(&self, password: &str) -> Answer {
+        let body = serde_json::json!({"password": password, "name": "pixel"});
+        self.post("/api/signin", "", &body.to_string()).await
     }
 
-    pub async fn redeem(&self, code: &str) -> Answer {
-        let body = format!(r#"{{"code":"{code}","name":"pixel"}}"#);
-        self.post("/api/pair", "", &body).await
-    }
-
-    /// Pairs a phone and returns its cookie.
+    /// Signs a device in and returns its cookie.
     pub async fn pair(&self) -> String {
-        let answer = self.redeem(&self.code()).await;
+        let answer = self.type_in(super::nets::PASSWORD).await;
         assert_eq!(answer.status, 200, "{}", answer.text());
         let cookie = answer.header("set-cookie").unwrap();
         cookie.split(';').next().unwrap().to_owned()

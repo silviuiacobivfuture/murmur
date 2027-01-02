@@ -30,7 +30,6 @@ pub enum Sign {
     Allow,
     Finish,
     Refused,
-    Role,
     Lead,
     Versions,
     Text,
@@ -38,7 +37,7 @@ pub enum Sign {
 
 impl Sign {
     #[cfg(test)]
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 18] = [
         Self::Claude,
         Self::Question,
         Self::Command,
@@ -54,7 +53,6 @@ impl Sign {
         Self::Allow,
         Self::Finish,
         Self::Refused,
-        Self::Role,
         Self::Lead,
         Self::Versions,
         Self::Text,
@@ -70,9 +68,11 @@ impl Sign {
             },
             Waiting::Change { change } => Self::of_change(change.change.as_ref()),
             Waiting::Task { task, wish } => Self::of_task(task, *wish),
-            Waiting::Role { .. } => Self::Role,
             Waiting::Leaderless { .. } => Self::Lead,
-            Waiting::Versions { .. } | Waiting::Update { .. } => Self::Versions,
+            // Nothing asks for a role of a machine any more.
+            Waiting::Versions { .. } | Waiting::Update { .. } | Waiting::Role { .. } => {
+                Self::Versions
+            }
             Waiting::Context { .. } => Self::Text,
         }
     }
@@ -126,7 +126,6 @@ impl Sign {
             Self::Allow => (icons::SHIELD_CHECK, Tone::Warn),
             Self::Finish => (icons::CHECK_SQUARE, Tone::Good),
             Self::Refused => (icons::X_CIRCLE, Tone::Bad),
-            Self::Role => (icons::ARROWS_LEFT_RIGHT, Tone::Warn),
             Self::Lead => (icons::CROWN, Tone::Warn),
             Self::Versions => (icons::ARROWS_CLOCKWISE, Tone::Accent),
             Self::Text => (icons::CLIPBOARD_TEXT, Tone::Accent),
@@ -183,7 +182,6 @@ mod tests {
             ("allow", "SHIELD_CHECK"),
             ("finish", "CHECK_SQUARE"),
             ("refused", "X_CIRCLE"),
-            ("role", "ARROWS_LEFT_RIGHT"),
             ("lead", "CROWN"),
             ("versions", "ARROWS_CLOCKWISE"),
             ("text", "CLIPBOARD_TEXT"),

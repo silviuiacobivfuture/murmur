@@ -9,18 +9,14 @@ use std::{
     net::{IpAddr, SocketAddr},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicU64, Ordering},
     },
     time::Duration,
 };
 
 use murmur_proto::{Activity, NearPhone, PageReach, PhoneState, PhoneSystem, Reach, Status, Visit};
 use murmur_tailnet::Node;
-use tokio::{
-    net::TcpStream,
-    runtime::Handle,
-    time::{sleep, timeout},
-};
+use tokio::{net::TcpStream, runtime::Handle, time::timeout};
 
 use crate::{
     Network,
@@ -39,9 +35,6 @@ pub(crate) struct Cache {
     asked: AtomicU64,
     /// Where the page is, if not here, as the last status said.
     elsewhere: Mutex<Option<String>>,
-    /// Until when somebody waits for a phone, and whether a task looks for them.
-    watched: AtomicU64,
-    is_watching: AtomicBool,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -80,29 +73,6 @@ pub(crate) fn read(hub: &Arc<Hub>, status: &Status) -> Option<Reach> {
         page: found.page.filter(|_| !is_here),
         at: cache.asked.load(Ordering::Relaxed),
     })
-}
-
-/// Somebody waits for a phone until then, for example with a pairing code. The
-/// screens learn of each change meanwhile, without asking.
-pub(crate) fn watch(hub: &Arc<Hub>, until: u64) {
-    let cache = &hub.web.reach;
-    cache.watched.fetch_max(until, Ordering::Relaxed);
-    let (Ok(runtime), false) = (
-        Handle::try_current(),
-        cache.is_watching.swap(true, Ordering::Relaxed),
-    ) else {
-        return;
-    };
-    let hub = hub.clone();
-    runtime.spawn(async move {
-        while now() < hub.web.reach.watched.load(Ordering::Relaxed) {
-            if hub.web.reach.is_due() {
-                look(hub.clone()).await;
-            }
-            sleep(Duration::from_millis(FRESH_MILLIS)).await;
-        }
-        hub.web.reach.is_watching.store(false, Ordering::Relaxed);
-    });
 }
 
 impl Cache {

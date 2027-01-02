@@ -69,7 +69,7 @@ const message = (sequence, from, to, state = 'delivered') => ({
   event: { message: { from: { agent: from }, to: { agent: to, machine: 'desk' }, machine: [1], team: null, text: 'Ready', attachments: [], reply_to: null, hops: 0 } },
 });
 context.given = {
-  room: 'home', pin_set: true, lead: { agent: 'api', machine: 'desk' }, approvals: [], questions: [], dialogs: [], role_requests: [], transfers: [], humans: [], problems: [], phones: [], devices: [], visits: [], invitations: [], changes: [],
+  room: 'home', pin_set: true, lead: { agent: 'api', machine: 'desk' }, approvals: [], questions: [], dialogs: [], transfers: [], humans: [], problems: [], phones: [], devices: [], visits: [], invitations: [], changes: [],
   machines: [machine(1, 'desk', [agent('web', 'Website', 'working'), agent('api', 'API', 'idle')]), machine(2, 'laptop', [agent('texts', '', 'idle')], { online: false }), machine(3, 'bobs', [agent('lint', 'Lint', 'working')], { is_foreign: true, human: 'bob' })],
   rooms: [room(HOME, 'home', { is_shown: true }), room(SHOP, 'shop', { members: [{ id: [1], name: 'desk', is_this: true, online: true, agents: [agent('web', 'Shop', 'working')] }] })],
   settings: { agents: [{ agent: { agent: 'web', machine: 'desk' }, roles: ['worker'], project: 'SHOP', counts: true }], projects: [], lacks: [], approval: 'ask', tasks: false },

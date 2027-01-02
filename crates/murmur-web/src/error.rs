@@ -16,8 +16,8 @@ pub enum WebError {
     Store(String),
     UnknownPhone(Label),
     TooManyPhones,
-    NotPaired,
-    BadCode,
+    /// Nobody signed in on this device, or not any more.
+    SignedOut,
     /// Of a phone that comes from another machine.
     BadPass,
     /// The phone has a key, and did not sign this with it.
@@ -44,8 +44,9 @@ pub enum WebError {
     Locked,
     /// The PIN of this other room protects the page.
     Elsewhere(Label),
-    /// This other machine serves the page now, and this one only leads there.
-    Moved(Label),
+    /// This other machine serves the page now, and this one only leads there. `None` while
+    /// no machine serves it.
+    Moved(Option<Label>),
     /// In the room of another Human, only the computer can set one.
     FirstPin,
     /// It manages rooms, and the page has no PIN. Holds the machine that serves it.
@@ -80,11 +81,10 @@ impl fmt::Display for WebError {
             Self::AddressInUse => "the web page's port is already in use",
             Self::AddressMissing => "this machine does not have the web page's address",
             Self::Io(_) => "the web page could not do its work",
-            Self::Store(_) => "the list of paired phones could not be read or saved",
-            Self::UnknownPhone(name) => return write!(f, "no paired phone is called {name}"),
-            Self::TooManyPhones => "no more phones can be paired",
-            Self::NotPaired => "this phone is not paired",
-            Self::BadCode => "this pairing code does not work",
+            Self::Store(_) => "the list of signed-in devices could not be read or saved",
+            Self::UnknownPhone(name) => return write!(f, "no signed-in device is called {name}"),
+            Self::TooManyPhones => "no more devices can sign in",
+            Self::SignedOut => "this device is not signed in",
             Self::BadPass => "this device could not get in with its pass",
             Self::Unsigned => "this device did not sign the request",
             Self::KeyKnown => "this device has another key already",
@@ -103,7 +103,8 @@ impl fmt::Display for WebError {
             Self::Elsewhere(name) => {
                 return write!(f, "the PIN of the room {name} protects the web page");
             }
-            Self::Moved(name) => return write!(f, "{name} serves the page"),
+            Self::Moved(Some(name)) => return write!(f, "{name} serves the page now"),
+            Self::Moved(None) => "no machine serves the page at the moment",
             Self::FirstPin => "the first PIN of this room is set on the computer",
             Self::OnlyHere(machine) => return Refused::OnlyHere(machine.clone()).fmt(f),
             Self::View(error) => return error.fmt(f),
@@ -124,8 +125,7 @@ impl Diagnostic for WebError {
             Self::Store(_) => "web.store",
             Self::UnknownPhone(_) => "web.unknown_phone",
             Self::TooManyPhones => "web.too_many_phones",
-            Self::NotPaired => "web.not_paired",
-            Self::BadCode => "web.bad_code",
+            Self::SignedOut => "web.signed_out",
             Self::BadPass => "web.bad_pass",
             Self::Unsigned => "web.unsigned",
             Self::KeyKnown => "web.key_known",
@@ -143,7 +143,7 @@ impl Diagnostic for WebError {
             // As the daemon calls them.
             Self::Locked => "control.locked",
             Self::Elsewhere(_) => "web.elsewhere",
-            Self::Moved(_) => "main.elsewhere",
+            Self::Moved(_) => "page.elsewhere",
             Self::FirstPin => "web.first_pin",
             Self::OnlyHere(_) => "room.only_here",
             Self::View(error) => error.code(),
@@ -157,11 +157,12 @@ impl Diagnostic for WebError {
             Self::AddressInUse => "another program is listening there",
             Self::AddressMissing => "the tailnet is down, or its address changed",
             Self::Io(detail) | Self::Store(detail) | Self::Invalid(detail) => detail,
-            Self::UnknownPhone(_) => "it was never paired, or was already revoked",
-            Self::TooManyPhones => "the limit is 16",
-            Self::NotPaired => "it was never paired, or was revoked",
-            Self::BadCode => "codes work once, for 5 minutes, and a newer one replaces them",
-            Self::BadPass => "a pass works once, for 90 days, and not after the device was removed",
+            Self::UnknownPhone(_) => "it never signed in, or was ended already",
+            Self::TooManyPhones => "the limit is 64",
+            Self::SignedOut => {
+                "nobody signed in on it, it was ended, or it was not used for 30 days"
+            }
+            Self::BadPass => "a pass works once, for 30 days, and not after the device was ended",
             Self::Unsigned => "its cookie alone opens nothing, because the device has a key",
             Self::KeyKnown => "a device gets its key once",
             Self::Throttled { retry_after_secs } => {
@@ -180,7 +181,8 @@ impl Diagnostic for WebError {
             Self::UnknownItem => "it was deleted to keep within the storage limits",
             Self::Locked => "the room asks for a PIN before you can act",
             Self::Elsewhere(_) => "all rooms of a machine share one page",
-            Self::Moved(_) => "only the main machine does",
+            Self::Moved(Some(_)) => "one of your machines serves it, and the others lead there",
+            Self::Moved(None) => "another one of your machines takes it over within seconds",
             Self::FirstPin => {
                 "with it, a lost phone could bring machines into this room in your name"
             }
@@ -198,14 +200,12 @@ impl Diagnostic for WebError {
             Self::AddressMissing => "connect Tailscale, then run `murmur web enable`",
             Self::Io(_) => "try again; if it repeats, run `murmur doctor`",
             Self::Store(_) => "run `murmur doctor`, then try again",
-            Self::UnknownPhone(_) => "run `murmur web devices` to see the paired phones",
-            Self::TooManyPhones => "revoke one with `murmur web devices`",
-            Self::NotPaired | Self::BadCode | Self::BadPass => {
-                "make a new code with murmur on any of your machines, and scan it"
-            }
-            Self::Unsigned => "reload the page; if it repeats, pair this device again",
-            Self::KeyKnown => "pair this device again",
-            Self::Throttled { .. } => "wait, then try again with a new code",
+            Self::UnknownPhone(_) => "run `murmur web devices` to see the devices",
+            Self::TooManyPhones => "end one with `murmur web end`",
+            Self::SignedOut | Self::BadPass => "type the password of murmur on the page",
+            Self::Unsigned => "reload the page; if it repeats, sign in again",
+            Self::KeyKnown => "end this device, then sign in again",
+            Self::Throttled { .. } => "wait, then try again",
             Self::WrongHost => "open the address shown by `murmur status`",
             Self::WrongOrigin => "open the page itself and try there",
             Self::NotOffered => "use murmur on the computer",
@@ -218,7 +218,8 @@ impl Diagnostic for WebError {
             Self::UnknownItem => "look for it on another machine",
             Self::Locked => "enter it and try again",
             Self::Elsewhere(_) => "enter the PIN in that room, then try again",
-            Self::Moved(_) => "open the page there; reload this one to get a link",
+            Self::Moved(Some(_)) => "reload the page; it opens there",
+            Self::Moved(None) => "wait a moment, then reload the page",
             Self::FirstPin => "run `murmur pin set` there, for this room",
             Self::OnlyHere(machine) => return Refused::OnlyHere(machine.clone()).fix(),
             Self::View(error) => return error.fix(),

@@ -22,6 +22,11 @@ fn told(text: Option<String>) -> Known<String> {
     Known::or(text.filter(|text| !text.is_empty()), Missing::NotTold)
 }
 
+/// Whether this computer can run without a cable, so that it is probably carried away.
+pub fn has_battery() -> bool {
+    battery(Path::new("/")).value().is_some()
+}
+
 /// Takes up to a second on macOS and Windows, so ask once and keep it.
 pub fn specs() -> Specs {
     let parts = RefreshKind::nothing()

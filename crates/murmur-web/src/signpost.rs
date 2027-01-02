@@ -1,6 +1,6 @@
-//! What a machine shows at its old address after the page moved to another one:
-//! where it is now, and nothing of any room. A phone that is paired here gets
-//! a pass and is taken along.
+//! What a machine shows at its address while another one serves the page: it sends the
+//! browser there, and shows nothing of any room. A device that is signed in here gets
+//! a pass and is taken along. While no machine serves the page, it says so and looks again.
 
 use std::{
     net::IpAddr,
@@ -26,17 +26,20 @@ use crate::{
     visits::Visits,
 };
 
-/// Long enough to read where it leads.
-const LEAD_AFTER_SECS: u32 = 3;
+/// How often a browser looks again while no machine serves the page.
+const AGAIN_SECS: u32 = 3;
 
 /// Where the page is now.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Signpost {
-    pub machine: Label,
+    /// `None` while no machine serves it.
+    pub machine: Option<Label>,
     /// Its address, if somebody can be reached there.
     pub url: Option<String>,
     /// The same over https, if that machine has it.
     pub secure_url: Option<String>,
+    /// Why no machine serves it, and what to do.
+    pub waits: &'static str,
 }
 
 pub(crate) struct Post {
@@ -56,7 +59,7 @@ struct Moved {
     message: String,
     why: String,
     fix: String,
-    machine: Label,
+    machine: Option<Label>,
     url: Option<String>,
 }
 
@@ -158,15 +161,15 @@ impl Post {
         let token = self.gate.token(parts).map(str::to_owned);
         let phones = &self.phones;
         let is_known = |token: &String| phones.authenticate(token).is_some();
-        let is_paired = token.as_ref().is_some_and(is_known);
+        let is_signed_in = token.as_ref().is_some_and(is_known);
         match parts.uri.path() {
-            // The phone's own page knows how to use a pass.
-            "/" | "/herdr" if is_paired => assets::answer(parts).ok_or(WebError::NotOffered),
+            // The page itself knows how to use a pass.
+            "/" | "/herdr" if is_signed_in => assets::answer(parts).ok_or(WebError::NotOffered),
             "/" | "/herdr" => Ok(respond::bytes(
                 "text/html; charset=utf-8",
                 self.to_over(scheme).page().into_bytes(),
             )),
-            "/api/nonce" if parts.method == Method::GET && is_paired => self.signatures.fresh(),
+            "/api/nonce" if parts.method == Method::GET && is_signed_in => self.signatures.fresh(),
             "/api/passes" if parts.method == Method::POST && token.is_some() => {
                 self.attempts.check(from)?;
                 let token = token.unwrap_or_default();
@@ -203,32 +206,34 @@ impl Post {
 impl Signpost {
     /// Labels and checked addresses contain nothing that means something in HTML.
     fn page(&self) -> String {
-        let machine = &self.machine;
-        let (lead, link) = match &self.url {
-            Some(url) => (
-                format!("<meta http-equiv=\"refresh\" content=\"{LEAD_AFTER_SECS};url={url}\">\n"),
+        let (again, title, text) = match (&self.machine, &self.url) {
+            (Some(machine), Some(url)) => (
+                format!("0;url={url}"),
+                format!("{machine} serves the page"),
                 format!(
-                    "<p class=\"note\">It opens by itself in a moment. A device that was never \
-                     paired there needs a new code.</p>\n\
+                    "<p class=\"note\">It opens by itself.</p>\n\
                      <a class=\"button primary\" href=\"{url}\">Open it on {machine}</a>"
                 ),
             ),
-            None => (
-                String::new(),
+            _ => (
+                AGAIN_SECS.to_string(),
+                "No machine serves the page at the moment".into(),
                 format!(
-                    "<p class=\"note\">{machine} cannot be reached at the moment. Reload this \
-                     page to try again.</p>"
+                    "<p class=\"note\">{}</p>\n<p class=\"note\">This page looks again every \
+                     {AGAIN_SECS} seconds.</p>",
+                    self.waits
                 ),
             ),
         };
         format!(
             "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"dark\">\n<head>\n\
              <meta charset=\"utf-8\">\n<title>murmur</title>\n\
-             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{lead}\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+             <meta http-equiv=\"refresh\" content=\"{again}\">\n\
              <link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\">\n\
              <link rel=\"stylesheet\" href=\"/page.css\">\n</head>\n<body class=\"outside\">\n\
              <main class=\"welcome\"><div class=\"card\">\n\
-             <h1 class=\"title\">The page is on {machine} now</h1>\n{link}\n\
+             <h1 class=\"title\">{title}</h1>\n{text}\n\
              </div></main>\n</body>\n</html>\n"
         )
     }
@@ -239,13 +244,14 @@ mod tests {
     use super::*;
 
     fn to(url: &str) -> Signpost {
-        let machine = "laptop".parse().unwrap();
+        let machine = Some("laptop".parse().unwrap());
         let url = Some(url.into());
         let secure_url = url.clone();
         Signpost {
             machine,
             url,
             secure_url,
+            waits: "Wait a moment.",
         }
         .checked()
     }
@@ -257,7 +263,12 @@ mod tests {
             assert_eq!(to(good).secure_url, None);
             let secure = good.replace("http", "https");
             assert_eq!(to(&secure).secure_url, Some(secure));
-            assert!(to(good).page().contains(&format!("href=\"{good}\"")));
+            let page = to(good).page();
+            assert!(page.contains(&format!("href=\"{good}\"")), "{page}");
+            assert!(
+                page.contains(&format!("content=\"0;url={good}\"")),
+                "{page}"
+            );
         }
         for bad in [
             "javascript:alert(1)",
@@ -272,7 +283,7 @@ mod tests {
             assert!(secure.is_none() || bad.starts_with("https:"), "{bad}");
         }
         let page = to("").page();
-        assert!(page.contains("The page is on laptop now"));
-        assert!(!page.contains("refresh") && !page.contains("href=\"http"));
+        assert!(page.contains("No machine serves the page") && page.contains("Wait a moment."));
+        assert!(page.contains("content=\"3\"") && !page.contains("href=\"http"));
     }
 }

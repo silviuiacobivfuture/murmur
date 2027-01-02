@@ -1,5 +1,5 @@
 //! What a machine keeps for https: whether the Human wants it, its key and its
-//! certificates. It is in the settings of the room that has the page. Those are
+//! certificates. It is in the settings of the group of the Human's machines. Those are
 //! encrypted, never sent, and no part of the log.
 
 use std::{net::IpAddr, time::Duration};
@@ -66,6 +66,10 @@ pub(super) fn load(engine: &Engine) -> Result<Kept, DaemonError> {
         return Ok(Kept::default());
     };
     Ok(serde_json::from_str(&text).map_err(|_| EngineError::Internal)?)
+}
+
+pub(super) fn is_there(engine: &Engine) -> Result<bool, DaemonError> {
+    Ok(shared::load::<String>(engine, NAME)?.is_some())
 }
 
 pub(super) fn save(engine: &Engine, kept: &Kept) -> Result<(), DaemonError> {

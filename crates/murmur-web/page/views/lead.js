@@ -75,9 +75,8 @@ function beginView(gone, isMain, reason) {
       local && outcome(button(`Allow it on ${local.name}`, () => allowStart(true), { icon: 'CHECK', look: 'primary', blocked: reason }),
         `${START_MEANS} You then still choose here whether to start one.`));
   }
-  const { home } = rolesNow();
   const named = (name) => fit.find((machine) => machine.name === name);
-  const machine = named(talk.begin.machine) || (home && named(home.machine)) || fit[0];
+  const machine = named(talk.begin.machine) || fit.find((other) => other.is_this) || fit[0];
   const folders = [...new Set(machine.agents.map(({ folder }) => folder).filter(Boolean))];
   const last = machine.agents.find((other) => other.name === gone.agent && machine.name === gone.machine);
   const wanted = talk.begin.folder === undefined ? (last && last.folder) || null : talk.begin.folder;
@@ -90,7 +89,7 @@ function beginView(gone, isMain, reason) {
   const asks = roleFacts(machine).asks_permission;
   return h('div', { key: 'begin', class: 'begin' }, title,
     pick('Machine', menuButton('begin-machine', `Machine: ${machine.name}`, machine.name, fit.map((other) => [other.name, other.name,
-      home && home.machine === other.name ? 'New leads start here' : 'Is on and allows it']), machine.name,
+      other.is_this ? 'Serves this page' : 'Is on and allows it']), machine.name,
     (name) => set({ machine: name, folder: undefined }))),
     pick('Folder', menuButton('begin-folder', `Folder: ${folder || 'an empty one'}`, folder ? baseName(folder) : 'An empty one', [
       [null, 'An empty one', "A folder of murmur's own. Enough to lead others."],
@@ -128,11 +127,6 @@ function startSettings() {
 Object.assign(CARD_TEXTS, {
   dialog: [({ agent }) => `Your answer to ${agent} was not used`,
     ({ agent, reply }) => (reply.picks ? `Answered ${agent}` : `${reply.allow ? 'Allowed it for' : 'Denied it to'} ${agent}`)],
-  role: [({ role, to }) => `${to} was not proposed as ${roleName(role)}`, () => 'Asked. Now accept it above, or nothing moves'],
-  'role-answer': [({ request }) => `Your answer about ${request.to} did not count`,
-    ({ request, allow, room }) => `${allow ? 'Accepted' : 'Refused'}: ${request.to} as ${roleName(request.role, room)}`],
-  'role-cancel': [() => 'The request was not withdrawn', () => 'Request withdrawn. Nothing moves'],
-  order: [() => 'The order is unchanged', () => 'Order changed'],
   start: [({ machine }) => `No lead was started on ${machine}`, ({ machine }) => `Starting a new lead on ${machine}`],
   task: [({ key }) => (key ? `${key} is unchanged` : 'The task was not created'), ({ said, key }) => (key ? `${said} ${key}` : said)],
   refresh: [() => 'murmur did not look in Plane', () => 'Looking in Plane'],

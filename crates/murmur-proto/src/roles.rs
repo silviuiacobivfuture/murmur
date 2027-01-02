@@ -1,13 +1,12 @@
-//! Which machine and which agent has a part that only one can have: the main
-//! machine, the lead, and where new leads start.
+//! Who leads, and what a machine tells about that and about the page. Also what is left
+//! of roles that moved only with a yes, which versions before 0.9 had: it is read, since
+//! logs and older machines have it, and nobody writes it any more.
 
 use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, LeadChange, LeadGone, Secret, TrustFacts};
+use crate::{EntryId, Failure, LeadChange, LeadGone, PageInfo, PageRank, Secret, TrustFacts};
 
-/// A request to move a role ends by itself after this long.
-pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
 /// The longest handover to a new lead.
 pub const MAX_HANDOVER: usize = 16 * 1024;
 /// The environment variable by which the hooks of a Claude know that murmur just
@@ -20,22 +19,22 @@ pub const CONTEXT_MARKS: &str = "MURMUR_CONTEXT";
 /// Human's.
 pub const OWN_PROMPT: &str = "[murmur]";
 
-/// A phone that is paired with a Human's main machine, whatever it is called.
+/// A device that is signed in on the page, whatever it is called.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PhoneId(pub [u8; 16]);
 
-/// What moves from one machine to another only if the Human accepts it.
+/// What moved from one machine to another only if the Human accepted it, before 0.9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
-    /// Serves the page for all of the Human's rooms.
+    /// Served the page for all of the Human's rooms.
     Main,
     /// The usual place for the lead of one room.
     #[serde(rename = "home")]
     Lead,
 }
 
-/// How a request to move a role ended.
+/// How a request to move a role ended, before 0.9.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RoleEnd {
@@ -50,7 +49,7 @@ pub enum RoleEnd {
     Overtaken,
 }
 
-/// A request to move a role that waits for the Human.
+/// A request to move a role, before 0.9.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoleRequest {
     pub id: EntryId,
@@ -74,7 +73,7 @@ pub struct RoleRequest {
     pub holder_away: bool,
 }
 
-/// A request to move a role that is over.
+/// A request to move a role that is over, before 0.9.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EndedRequest {
     pub id: EntryId,
@@ -85,7 +84,7 @@ pub struct EndedRequest {
     pub at: u64,
 }
 
-/// How the main machine, or the one where new leads start, is doing.
+/// How the holder of a role was doing, before 0.9.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Holding {
@@ -146,14 +145,14 @@ pub enum Leading {
     },
 }
 
-/// Who has which role, as this machine sees it.
+/// Who leads, and who serves the page, as this machine sees it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Roles {
+    /// Before 0.9, as `order`, `lead_on` and `ended`. Always empty now.
     pub main: Option<Holder>,
     /// Where the page is now, also if another machine serves it.
     pub page_url: Option<String>,
-    /// The machines that stand in for the main one, first choice first.
     pub order: Vec<Label>,
     #[serde(rename = "home")]
     pub lead_on: Option<Holder>,
@@ -161,9 +160,11 @@ pub struct Roles {
     /// Why the present one leads, if murmur chose it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lead_change: Option<LeadChange>,
-    /// Requests that ended in the last day, newest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<EndedRequest>,
+    /// `None` from a daemon before 0.9.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<PageInfo>,
 }
 
 /// What a machine tells the Human's other ones about its part in the roles.
@@ -178,16 +179,13 @@ pub struct RoleFacts {
     pub secure_url: Option<String>,
     /// Its page is on, with the rooms and not only a signpost.
     pub serving: bool,
-    /// Its page can start. A main machine without this is replaced.
+    /// Its page can start.
     pub able: bool,
-    /// The choice of a main machine that it serves for. `None` while nobody
-    /// chose one. Whoever serves for an older choice is about to stop.
+    /// For which choice it serves, before 0.9. Always `None` now.
     pub under: Option<EntryId>,
-    /// The Human turned the page on there before there were main machines, and
-    /// nobody chose one since.
+    /// The page was on there before one machine served it for all. Always `false` now.
     pub wanted: bool,
-    /// Where it would start new leads of the room, if that was chosen. So the
-    /// one that was chosen shows that it knows.
+    /// Where it would start new leads of the room, before 0.9. Always `None` now.
     #[serde(rename = "home")]
     pub lead_on: Option<MachineId>,
     /// It puts another lead in place of one that is gone, as murmur does since 0.9.
@@ -200,7 +198,7 @@ pub struct RoleFacts {
         deserialize_with = "crate::facts::readable"
     )]
     pub lead_gone: Option<SeenGone>,
-    /// How many phones are paired there.
+    /// How many devices are signed in there.
     pub phones: usize,
     /// How many rooms its page shows.
     #[serde(rename = "sessions")]
@@ -220,6 +218,12 @@ pub struct RoleFacts {
         deserialize_with = "crate::facts::readable"
     )]
     pub trust: Option<TrustFacts>,
+    /// `None` for a machine with murmur from before 0.9.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::facts::readable"
+    )]
+    pub page: Option<PageRank>,
 }
 
 /// That a lead is gone, as one machine sees it.
@@ -239,7 +243,7 @@ pub enum Start {
     Failed(Failure),
 }
 
-/// Lets a phone in once, on another machine than the one it is paired with.
+/// Lets a device in once, on another machine than the one where it signed in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pass {
     pub machine: Label,

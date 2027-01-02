@@ -18,7 +18,7 @@ You log in once after the computer starts. The login counts for one place:
 - **A terminal:** until you close it, or do not use murmur there for 12 hours.
 - **The window:** until the computer restarts, also if you close the window. After 30 days murmur
   asks again.
-- **The page:** a phone that you paired is logged in. In a room without a PIN, it cannot let more
+- **The page:** a phone on which you typed the password is logged in. In a room without a PIN, it cannot let more
   messages pass without your yes. To remove a machine or a person, you type the password there too. See
   `murmur docs screens`.
 
@@ -61,7 +61,7 @@ Open Settings, "Password and machines". You find it with Ctrl+K too. There you c
 - see your machines, and remove one from all rooms
 - find your other machines, and choose the rooms of this machine
 
-The page has the same as the window. Only "Log out" is missing: a phone stays paired until you remove
+The page has the same as the window. Only "Log out" is missing: a device stays signed in until you end
 it. If something is wrong with the password, the Inbox shows it below "Needs a look".
 
 ## Add a machine

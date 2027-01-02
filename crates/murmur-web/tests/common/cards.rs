@@ -1,15 +1,15 @@
-//! What the cards of the page are about: dialogs, takeovers, and a
+//! What the cards of the page are about: dialogs, and a
 //! lead that is away.
 
 use murmur_core::Label;
 use murmur_proto::{
-    Ask, Choice, Closed, Dialog, DialogReply, EntryId, Event, Facts, Failure, Holder, Holding,
-    Item, Leading, Offer, Permission, Request, Role, RoleFacts, RoleRequest, Roles, Status,
+    Ask, Choice, Closed, Dialog, DialogReply, Event, Facts, Failure, Item, Leading, Offer,
+    Permission, Request, RoleFacts, Status,
 };
 
 use super::{
     World,
-    data::{MINUTE, event, id, label, now},
+    data::{MINUTE, event, label, now},
 };
 
 fn choice(header: &str, text: &str, several: bool, options: &[(&str, &str)]) -> Choice {
@@ -87,42 +87,11 @@ pub fn permission(n: u64, detail: String, is_cut: bool) -> Item {
 
 const COMMAND: &str = "cargo build --release --target x86_64-unknown-linux-gnu --features bundled \\\n  && rsync -az --delete target/release/ build-box:/srv/releases/2026-12-28/ \\\n  && ssh build-box 'systemctl --user restart releases.service'";
 
-pub fn takeover(status: &mut Status, role: Role, is_page: bool) {
-    status.role_requests.push(RoleRequest {
-        id: EntryId {
-            author: id(3),
-            sequence: 600 + status.role_requests.len() as u64,
-        },
-        role,
-        from: label("laptop"),
-        holder: label("station"),
-        to: label("laptop"),
-        at: now() - 2 * MINUTE,
-        holder_accepted: false,
-        receiver_accepted: false,
-        is_side: true,
-        is_page,
-        holder_away: false,
-    });
-}
-
-/// station is main and home, and laptop may start a Claude.
+/// station serves the page, and laptop may start a Claude.
 pub fn roles(status: &mut Status) {
-    let holder = |machine| Holder {
-        machine: label(machine),
-        is_chosen: false,
-        state: Holding::Here,
-        standing_in: None,
-    };
-    status.roles = Roles {
-        lead_change: None,
-        main: Some(holder("station")),
-        page_url: Some("http://station.example.ts.net:47801/".into()),
-        order: vec![label("laptop"), label("build-box"), label("studio")],
-        lead_on: Some(holder("station")),
-        leading: Leading::Here,
-        ended: Vec::new(),
-    };
+    super::web::page(status);
+    status.roles.page_url = Some("http://station.example.ts.net:47801/".into());
+    status.roles.leading = Leading::Here;
     for machine in &mut status.machines {
         let name = machine.name.to_string();
         let roles = RoleFacts {
@@ -177,9 +146,8 @@ pub fn play(command: &str, world: &mut World) -> bool {
         "terminal" => close(world, Closed::Terminal),
         "roles" => roles(status),
         "quiet" => status.approvals.clear(),
-        "takeover" => takeover(status, Role::Main, true),
-        "side" => takeover(status, Role::Lead, false),
-        "ended" => status.role_requests.clear(),
+        "page" => super::web::page(status),
+        "new-device" => super::web::new_device(status),
         "away" => away(status, None),
         "failed" => away(
             status,
@@ -201,11 +169,15 @@ pub fn play(command: &str, world: &mut World) -> bool {
                 }
             }
         }
+        // laptop serves the page, and this machine only leads there.
         "replaced" => {
-            if let Some(main) = &mut status.roles.main {
-                main.machine = label("studio");
-                main.state = Holding::Replaced;
-                main.standing_in = Some(label("station"));
+            if let Some(page) = &mut status.roles.page {
+                (page.machine, page.is_here) = (Some(label("laptop")), false);
+            }
+        }
+        "nobody-serves" => {
+            if let Some(page) = &mut status.roles.page {
+                (page.machine, page.is_here) = (None, false);
             }
         }
         _ => return false,
@@ -226,16 +198,6 @@ pub fn answer(request: &Request, status: &mut Status) {
             }
             status.dialogs.retain(|item| item.id != *dialog);
         }
-        Request::AskRole { role, .. } => takeover(status, *role, true),
-        Request::AnswerRole { id, allow: true } => {
-            for one in status.role_requests.iter_mut().filter(|one| one.id == *id) {
-                (one.holder_accepted, one.receiver_accepted) = (true, true);
-            }
-        }
-        Request::AnswerRole { id, .. } | Request::CancelRole { id } => {
-            status.role_requests.retain(|one| one.id != *id);
-        }
-        Request::SetMainOrder { order } => status.roles.order = order.clone(),
         Request::StartLead { machine, .. } => start(status, machine),
         Request::WaitForLead => {
             if let Leading::Away { agent, .. } = &status.roles.leading {

@@ -23,7 +23,7 @@ use crate::{
     human::{self, proven},
     invite,
     join::{self, Brought},
-    login, plane,
+    login, page, plane,
     profile::{Enrolment, random},
     shared::{self as setting, PASSWORD},
     web,
@@ -291,6 +291,8 @@ pub(crate) fn carry_over(before: &Hub, after: &Hub) -> Result<(), DaemonError> {
     // From here on, a start of murmur finds the new group and no longer the one of before.
     plane::carry_over(before, after)?;
     login::carry_over(before, after)?;
+    page::carry_over(before, after)?;
+    after.web.adopt(&before.web)?;
     if is_unproven {
         guard::mark_unproven(after)?;
     }
@@ -342,8 +344,7 @@ pub(super) async fn change_place<F: Future<Output = Result<(), DaemonError>>>(
     entered
 }
 
-/// Goes to a new group with the same password, and does something while this machine is
-/// between both.
+/// Goes to a new group with the same password, and does something in between.
 #[cfg(test)]
 pub(crate) async fn move_during(
     house: &Arc<House>,
@@ -380,8 +381,7 @@ pub(super) async fn take_in(
     let place = house.own.place()?;
     let alike = Alike::new(&place.hub, hub, peer)?;
     let room = hub.room_id().ok_or(DaemonError::NoRoom)?;
-    let is_right = alike.is_right(peer.id, "", proof);
-    if !is_right || super::lost::was_removed(&place.hub, room, peer.id)? {
+    if !alike.is_right(peer.id, "", proof) || super::lost::was_removed(&place.hub, room, peer.id)? {
         return Err(OwnError::OtherPassword.into());
     }
     let PeerOwnAnswer::Come(code) = come(&place).await? else {
@@ -393,8 +393,8 @@ pub(super) async fn take_in(
 
 /// An invitation for one more machine of the Human.
 pub(super) async fn come(room: &Room) -> Result<PeerOwnAnswer, DaemonError> {
-    match invite::issue(room, None).await? {
-        Reply::Invited { code, .. } => Ok(PeerOwnAnswer::Come(code)),
-        _ => Err(EngineError::Internal.into()),
-    }
+    let Reply::Invited { code, .. } = invite::issue(room, None).await? else {
+        return Err(EngineError::Internal.into());
+    };
+    Ok(PeerOwnAnswer::Come(code))
 }

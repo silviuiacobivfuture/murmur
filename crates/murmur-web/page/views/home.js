@@ -30,7 +30,6 @@ function waitingCard({ room, what }, first) {
   if (kind === 'dialog') return dialogCard(item, room);
   if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
-  if (kind === 'role') return takeoverCard(what.request, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
   if (kind === 'context') return block({ key: keyOf({ room, what }) }, cardTitle(...SIGNS.text, contextTitle(what.proposal), ''), what.proposal.why && note(`Why: ${oneLine(what.proposal.why, 200)}`),
     line(button('Look at it', () => {
@@ -50,7 +49,6 @@ function titleOfWaiting({ room, what }) {
     case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
     case 'change': return wisherIn(what.change, room);
     case 'task': return taskTitle(what);
-    case 'role': return takeoverTitle(what.request, room);
     case 'versions': return versionsTitle(what.versions);
     case 'context': return contextTitle(what.proposal);
     default: return `The lead ${nameIn(at(agent), room)} is away`;

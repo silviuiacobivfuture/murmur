@@ -1,4 +1,4 @@
-//! Dialogs and takeovers: what the Human sees, and what reaches the daemon.
+//! Dialogs and devices that signed in: what the Human sees, and what reaches the daemon.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{Closed, DialogReply, Pick, Request, Role};
+use murmur_proto::{Closed, DialogReply, Pick, Request};
 use support::{
     State, cards,
     look::{enabled, hides, last, listed, shows, stage, wait_until_steady},
@@ -182,103 +182,40 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
     );
 }
 
+/// Somebody knows the password, so ending the device alone is not enough.
 #[test]
-fn an_answer_to_a_takeover_counts_for_this_machine_only() {
-    let request = cards::takeover(Role::Main);
-    let id = request.id;
-    let mut stage = stage(cards::moving(vec![request]), Key::Num4);
-    stage.click_on("Make laptop the main machine? Answer");
+fn a_device_of_a_stranger_is_ended_and_the_password_is_next() {
+    let mut stage = stage(cards::with_device(), Key::Num4);
+    stage.click_on("tablet signed in on the page");
     shows(
         &stage,
-        &[
-            "Changes and tasks",
-            "laptop serves it, and desk does not",
-            "open for about 8 more min",
-            "This is the answer of desk only. Nothing moves until you accept it in murmur on laptop too.",
-            "An agent can also ask",
-        ],
+        &["at the address of laptop", "It came from 100.64.0.77"],
     );
-    // Even though this machine serves the page.
-    hides(
-        &stage,
-        &[
-            "both machines count",
-            "Accept for both",
-            "Accept for laptop",
-        ],
-    );
-    stage.click("Accept for desk");
-    let allow = true;
-    assert_eq!(last(&stage), Some(Request::AnswerRole { id, allow }));
-    shows(
-        &stage,
-        &[
-            "Accepted: laptop as the main machine",
-            "desk accepted. Nothing moves until you accept it in murmur on laptop too.",
-        ],
-    );
-    hides(&stage, &["Accept for desk", "Refuse"]);
-    let daemon = stage.daemon.as_ref().unwrap();
-    daemon.change(|state| state.status.role_requests[0].receiver_accepted = true);
-    stage.wait_for("It is moving now, which takes up to a minute");
-    hides(&stage, &["Withdraw"]);
-    let daemon = stage.daemon.as_ref().unwrap();
-    daemon.change(|state| state.status.role_requests.clear());
-    stage.settle();
-    hides(&stage, &["Accept for", "waiting"]);
+    stage.click("That was not me");
+    let phone = cards::signed_in().name;
+    assert_eq!(last(&stage), Some(Request::RevokePhone { phone }));
+    shows(&stage, &["tablet is signed out", "Password and machines"]);
+    hides(&stage, &["tablet signed in on the page"]);
 }
 
+/// Another screen answered it.
 #[test]
-fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
-    let mut request = cards::takeover(Role::Lead);
-    request.receiver_accepted = true;
-    let id = request.id;
-    let mut stage = listed(cards::moving(vec![request.clone()]));
-    hides(&stage, &["? Answer"]);
-    shows(
-        &stage,
-        &[
-            "1 waiting",
-            "Start new leads of the room",
-            "laptop accepted already, so it moves at once.",
-        ],
-    );
-    stage.click("Refuse");
-    let allow = false;
-    assert_eq!(last(&stage), Some(Request::AnswerRole { id, allow }));
-    shows(&stage, &["Nothing waits for you"]);
-
-    request.is_side = false;
-    request.receiver_accepted = false;
-    request.holder = "build-box".parse().unwrap();
-    let mut stage = listed(cards::moving(vec![request.clone()]));
-    shows(
-        &stage,
-        &["Accept it in murmur on build-box and on laptop. You cannot accept it here."],
-    );
-    hides(&stage, &["Accept for", "Refuse"]);
-    stage.click("Withdraw");
-    assert_eq!(last(&stage), Some(Request::CancelRole { id }));
-
-    // The main machine is gone, and this window is on its stand-in.
-    request.holder_away = true;
-    let stage = listed(cards::moving(vec![request]));
-    let about = "build-box cannot be reached and stays out of it. If it comes back, it finds \
-                 laptop in its place. Only you can accept this, on the page of laptop.";
-    shows(&stage, &[about, "Withdraw"]);
-    hides(&stage, &["Accept for", "Refuse"]);
+fn the_question_about_a_device_closes_by_itself() {
+    let mut stage = stage(cards::with_device(), Key::Num4);
+    stage.click_on("tablet signed in on the page");
+    shows(&stage, &["That was me"]);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.status.roles.page.as_mut().unwrap().new.clear());
+    stage.settle();
+    hides(&stage, &["That was me", "signed in on the page"]);
 }
 
 #[test]
 fn what_waits_is_above_every_other_view() {
     let mut state = cards::away(false, None);
-    cards::replace(&mut state.status);
+    cards::add_device(&mut state.status);
     let mut stage = stage(state, Key::Num2);
-    shows(
-        &stage,
-        // That desk stands in for build-box needs no answer.
-        &["is away. Answer"],
-    );
+    shows(&stage, &["is away. Answer"]);
     let daemon = stage.daemon.as_ref().unwrap();
     daemon.change(|state| {
         state.status.dialogs = vec![cards::question(), cards::permission(9, "ls", false)];

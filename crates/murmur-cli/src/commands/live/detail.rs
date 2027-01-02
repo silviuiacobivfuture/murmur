@@ -11,11 +11,9 @@ use crate::{
         agents, changes,
         messages::{self, Names, block},
         overview::{Line, Target, Waits},
-        requests,
         rooms::agents_in,
         tasks,
     },
-    daemon::this_machine,
     ids::short,
     look::{Look, Tone, agent_state, machine_state},
     text::{clean, clean_lines, count, indent, reflow},
@@ -63,12 +61,6 @@ pub fn waiting(look: &Look, status: &Status, waits: Waits) -> String {
             block(look, &names, item, true)
         }
         Waits::Dialog(item) => dialog(look, item),
-        Waits::Role(request) => format!(
-            "{}\n{}\n\n{}\n",
-            requests::card(look, request, None),
-            requests::what_next(request, this_machine(status)),
-            requests::CARE
-        ),
         Waits::Change(change, status) => format!(
             "{}\n{}\n",
             changes::card(look, change, Some(status), &short(change.id)),
@@ -163,8 +155,8 @@ fn facts(look: &Look, rows: &[(&str, String)]) -> String {
 fn machine_view(look: &Look, status: &Status, machine: &MachineInfo) -> String {
     let (sign, word, tone) = machine_state(machine);
     let known = machine.facts.as_ref();
-    let is_main = status.roles.main.as_ref();
-    let is_main = is_main.is_some_and(|main| main.machine == machine.name);
+    let serves = status.page_holder();
+    let serves = serves.is_some_and(|page| page.id == machine.id);
     let update = match known.and_then(|facts| facts.update.as_ref()) {
         Some(Update::Running) => "running".into(),
         Some(Update::Failed(failure)) => format!("failed. {}", told(failure)),
@@ -185,9 +177,9 @@ fn machine_view(look: &Look, status: &Status, machine: &MachineInfo) -> String {
                 },
             ),
             (
-                "Role",
-                if is_main {
-                    "main machine, which serves the page".into()
+                "Page",
+                if serves {
+                    "this machine serves it".into()
                 } else {
                     String::new()
                 },

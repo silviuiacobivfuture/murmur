@@ -1,9 +1,9 @@
-//! Machines of one Human that share one page.
+//! Machines of one Human, which all answer for one page.
 
 use std::time::Duration;
 
 use murmur_daemon::Timing;
-use murmur_proto::{Holding, Request, RoleFacts, Status};
+use murmur_proto::{PageAsk, Request, RoleFacts, Status};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -20,7 +20,8 @@ pub fn quick() -> Timing {
         missing: Duration::from_secs(3),
         asleep: Duration::from_secs(60),
         own_net: Duration::from_secs(1),
-        calm: Duration::from_secs(2),
+        page_gone: Duration::from_secs(1),
+        page_steady: Duration::from_secs(2),
         ..Timing::default()
     }
 }
@@ -30,32 +31,13 @@ pub async fn machines<const N: usize>() -> [Machine; N] {
     machines_in(quick()).await
 }
 
-/// As a version left them that turned on no page by itself.
-pub async fn old_machines<const N: usize>() -> [Machine; N] {
-    machines_with(quick(), false).await
-}
-
-/// Creates a room as an older version did, which turned on no page: as if the
-/// Human wanted none, which is forgotten again.
-pub async fn as_before(machine: &Machine, create: impl Future<Output = ()>) {
-    let file = machine.folder.path().join("data").join("page_off.json");
-    std::fs::write(&file, "true").unwrap();
-    create.await;
-    std::fs::remove_file(file).unwrap();
-}
-
 pub async fn machines_in<const N: usize>(timing: Timing) -> [Machine; N] {
-    machines_with(timing, true).await
-}
-
-async fn machines_with<const N: usize>(timing: Timing, page: bool) -> [Machine; N] {
     let addresses = Addresses::default();
     let mut all = Vec::new();
     for name in ["alpha", "beta", "gamma"].into_iter().take(N) {
         let machine = Machine::start_timed(&addresses, timing).await;
         match all.is_empty() {
-            true if page => machine.create(name).await,
-            true => as_before(&machine, machine.create(name)).await,
+            true => machine.create(name).await,
             false => _ = machine.join(name, PASSWORD).await.unwrap(),
         }
         all.push(machine);
@@ -70,16 +52,28 @@ pub async fn turn(machine: &Machine, enabled: bool) {
     machine.ask(Request::SetWeb { enabled }).await.unwrap();
 }
 
-/// What a machine says about its main one: name, state, and who stands in.
-pub fn main(status: &Status) -> (String, Holding, Option<String>) {
-    let main = status.roles.main.clone().unwrap();
-    let standing_in = main.standing_in.map(|name| name.to_string());
-    (main.machine.to_string(), main.state, standing_in)
+pub async fn move_to(machine: &Machine, name: Option<&str>) {
+    let to = name.map(|name| name.parse().unwrap());
+    let request = Request::Page(PageAsk::Move { to });
+    machine.ask(request).await.unwrap();
 }
 
-pub fn is(name: &str, state: Holding, other: Option<&str>) -> impl Fn(&Status) -> bool {
-    let wanted = (name.to_owned(), state, other.map(ToOwned::to_owned));
-    move |status| status.roles.main.is_some() && main(status) == wanted
+/// Which machine serves the page, as this one knows.
+pub fn serves(status: &Status) -> Option<&str> {
+    let machine = status.roles.page.as_ref()?.machine.as_ref();
+    machine.map(|name| name.as_str())
+}
+
+pub fn is_served_by(name: &str) -> impl Fn(&Status) -> bool {
+    move |status| serves(status) == Some(name)
+}
+
+/// Until all of these agree on who serves the page.
+pub async fn until_served(machines: &[&Machine], name: &str) {
+    for machine in machines {
+        let what = format!("{name} serves the page");
+        machine.until(&what, is_served_by(name)).await;
+    }
 }
 
 /// The part of a machine in the roles, as `seen_by` knows it.
@@ -88,28 +82,6 @@ pub async fn facts(seen_by: &Machine, name: &str) -> RoleFacts {
     let mut machines = status.machines.into_iter();
     let found = machines.find(|machine| machine.name.as_str() == name);
     found.unwrap().facts.unwrap().roles.unwrap_or_default()
-}
-
-/// The page of a machine that stands in, once it says so. A main machine that
-/// comes back a moment before that finds nobody, and keeps its page.
-pub async fn stands_in(machine: &Machine, name: &str) -> String {
-    let page = page_of(machine).await;
-    until_serving(machine, name).await;
-    page
-}
-
-/// Waits until a machine says that it serves the page, as `seen_by` knows it.
-/// That a page is on or a main machine is there can be known a moment before.
-pub async fn until_serving(seen_by: &Machine, name: &str) {
-    let says_so = |status: &Status| {
-        let mut machines = status.machines.iter();
-        let found = machines.find(|machine| machine.name.as_str() == name);
-        let facts = found.and_then(|machine| machine.facts.as_ref());
-        facts.is_some_and(|facts| facts.roles.as_ref().is_some_and(|roles| roles.serving))
-    };
-    seen_by
-        .until(&format!("{name} says that it serves"), says_so)
-        .await;
 }
 
 pub fn host(url: &str) -> String {
@@ -135,7 +107,7 @@ pub async fn until_signpost(host: &str, to: &str) -> String {
     let search = async {
         loop {
             if let Ok(page) = open(host, "/").await
-                && page.contains(&format!("The page is on {to} now"))
+                && page.contains(&format!("{to} serves the page"))
             {
                 return page;
             }
@@ -153,16 +125,21 @@ pub async fn with_page<const N: usize>() -> [Machine; N] {
 
 pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
     let all = machines_in::<N>(timing).await;
-    turn(&all[0], true).await;
+    // The group of the own machines comes together a moment after the room.
     for machine in &all {
-        let known = |s: &Status| s.roles.page_url.is_some();
-        machine.until("the page is known", known).await;
-        machine
-            .until("alpha is main", is("alpha", Holding::Here, None))
-            .await;
-        // It says so only once it is sure that nobody stands in for it.
-        until_serving(machine, "alpha").await;
+        let knows_all = |status: &Status| {
+            let page = status.roles.page.as_ref();
+            page.is_some_and(|page| page.machines.iter().filter(|one| one.able).count() == N)
+        };
+        machine.until("all can serve the page", knows_all).await;
     }
+    // Whoever had it first keeps it, except that the group began anew.
+    if serves(&all[0].status().await) != Some("alpha") {
+        move_to(&all[0], Some("alpha")).await;
+        until_served(&all.iter().collect::<Vec<_>>(), "alpha").await;
+        move_to(&all[0], None).await;
+    }
+    until_served(&all.iter().collect::<Vec<_>>(), "alpha").await;
     // The others look at that at their next turn.
     tokio::time::sleep(quick().look * 2).await;
     all

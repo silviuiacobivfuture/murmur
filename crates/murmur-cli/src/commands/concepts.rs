@@ -66,7 +66,6 @@ fn concepts(status: &Status) -> Vec<Concept> {
                 .map(move |a| format!("{}@{}", a.name, it.name))
         })
         .collect();
-    let main = status.roles.main.as_ref();
     let page = status.web.as_ref().or(status.roles.page_url.as_ref());
     let one = |name: Option<String>| name.into_iter().collect::<Vec<_>>();
     let rooms: Vec<_> = match status.rooms.as_slice() {
@@ -100,16 +99,10 @@ fn concepts(status: &Status) -> Vec<Concept> {
             names(true),
         ),
         concept(
-            "Main machine",
-            Tone::Title,
-            "The one of your machines that serves the page. If it is gone, another one stands in.",
-            one(main.map(|main| main.machine.to_string())),
-        ),
-        concept(
             "Page",
             Tone::Code,
             "murmur in a browser and on your phone. It shows the same as the window of \
-             `murmur ui`.",
+             `murmur ui`. One of your machines serves it. If that one is gone, another one goes on.",
             one(page.map(|page| clean(page))),
         ),
         concept(
@@ -285,13 +278,13 @@ fn projects(status: &Status) -> impl Iterator<Item = (String, Vec<String>)> {
 
 /// What is special about a machine.
 fn about(status: &Status, machine: &MachineInfo) -> String {
-    let main = status.roles.main.as_ref();
+    let page = status.page_holder();
     let mut words = Vec::new();
     if machine.is_this {
         words.push("this one".to_owned());
     }
-    if main.is_some_and(|main| main.machine == machine.name) {
-        words.push("the main machine".into());
+    if page.is_some_and(|page| page.id == machine.id) {
+        words.push("serves the page".into());
     }
     if machine.is_foreign {
         let owner = machine.human.as_ref();
@@ -317,8 +310,8 @@ fn example(look: &Look, space: usize) -> String {
     };
     tree.add("", "Human", (Tone::Title, "you"), "  own the room");
     tree.add("└─ ", "Room", (Tone::Title, "home"), "");
-    let main = "  the main machine";
-    tree.add("   ├─ ", "Machine", (Tone::Strong, "desk"), main);
+    let serves = "  serves the page now";
+    tree.add("   ├─ ", "Machine", (Tone::Strong, "desk"), serves);
     let leads = "  the lead of this room";
     tree.add("   │  └─ ", "Agent", (Tone::Lead, "api@desk"), leads);
     tree.add("   ├─ ", "Machine", (Tone::Strong, "laptop"), "");

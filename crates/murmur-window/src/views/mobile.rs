@@ -1,22 +1,25 @@
-//! The web page and its phones, as part of the settings.
+//! The web page, the devices that are signed in there, and which machine serves it, as part
+//! of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_proto::{Device, Request, Status};
+use murmur_proto::{Device, PageAsk, Request, Status};
 
+use super::serving;
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button},
-    overlays::{Overlay, confirm::Confirm, pair::Pair},
+    overlays::{Overlay, confirm::Confirm, on_phone::OnPhone},
     text,
     theme::{self, Tone},
 };
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let blocked = app.model.blocked();
-    let page = status.web.as_ref().or(status.roles.page_url.as_ref());
-    let on = page.is_some();
+    let page = serving::address(status);
+    // It is on for all machines, also while it is on its way to another one.
+    let on = page.is_some() || status.roles.page.as_ref().is_some_and(|page| page.on);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let busy = app.is_pending(|action| matches!(action, Action::Web(_)));
@@ -31,7 +34,10 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                     false => kit::badge(ui, icons::CIRCLE_DASHED, "Off", Tone::Plain),
                 };
                 let line = page.map_or_else(
-                    || "Nothing is reachable from a phone".into(),
+                    || match on {
+                        true => "No machine serves it now".into(),
+                        false => "Nothing is reachable from a phone".into(),
+                    },
                     |url| text::one_line(url, 200),
                 );
                 kit::text(ui, line, theme::regular(theme::BODY), None);
@@ -42,20 +48,37 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if on && !super::phone_reach::show(ui, status) && status.web.is_some() {
         kit::note(ui, visit(status));
     }
+    let off = (!on).then_some("Turn on the web page first");
+    let open = Button::new("Open the page on a phone")
+        .icon(icons::QR_CODE)
+        .blocked(blocked.or(off));
+    if ui.add(open).clicked() {
+        app.overlay = Some(Overlay::OnPhone(OnPhone::new(status.phones.clone())));
+    }
+    devices(app, ui, status, blocked);
+    serving::show(app, ui, status);
+}
+
+fn devices(app: &mut App, ui: &mut Ui, status: &Status, blocked: Option<&str>) {
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
-            let off = (!on).then_some("Turn on the web page first");
-            let pair = Button::new("Pair a phone")
-                .icon(icons::QR_CODE)
-                .blocked(blocked.or(off));
-            if ui.add(pair).clicked() {
-                app.overlay = Some(Overlay::Pair(Pair::new(status.phones.clone())));
-                app.act(Action::Pair, Request::PairPhone);
+            let all = Button::new("End all").icon(icons::X).blocked(blocked);
+            if !status.phones.is_empty() && ui.add(all).clicked() {
+                let ask = PageAsk::EndAll { keep: None };
+                app.overlay = Some(Overlay::Confirm(Confirm::act(
+                    "End all devices?".into(),
+                    "Each of them loses access at once, on all your machines. Somebody who knows \
+                     the password can sign in again, so change it if it is not secret any more."
+                        .into(),
+                    "End all",
+                    Action::Page(ask.clone()),
+                    Request::Page(ask),
+                )));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, "Paired devices", theme::medium(theme::BODY), None);
+                kit::text(ui, "Signed-in devices", theme::medium(theme::BODY), None);
                 if status.phones.is_empty() {
-                    kit::faint(ui, "None. To pair one, scan a code once");
+                    kit::faint(ui, "None");
                 }
             });
         });
@@ -65,12 +88,18 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             kit::icon(ui, icons::DEVICE_MOBILE, theme::ICON_LIST, Tone::Plain);
             kit::right(ui, |ui| {
                 ui.push_id(phone, |ui| {
-                    let remove = Button::new("Remove").icon(icons::TRASH).blocked(blocked);
-                    if ui.add(remove).clicked() {
+                    let name = format!("End {phone}");
+                    let end = Button::new("End")
+                        .icon(icons::X)
+                        .named(&name)
+                        .blocked(blocked);
+                    if ui.add(end).clicked() {
                         app.overlay = Some(Overlay::Confirm(Confirm::act(
-                            format!("Remove the device {phone}?"),
-                            "It loses access at once. To use it again, pair it again.".into(),
-                            "Remove device",
+                            format!("End the device {phone}?"),
+                            "It loses access at once, on all your machines. To use it again, sign \
+                             in there with the password."
+                                .into(),
+                            "End device",
                             Action::Revoke(phone.clone()),
                             Request::RevokePhone {
                                 phone: phone.clone(),
@@ -81,75 +110,38 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     kit::text(ui, phone.as_str(), theme::regular(theme::BODY), None);
                     if let Some(device) = status.devices.iter().find(|one| one.name == *phone) {
-                        kit::faint(ui, paired(device));
+                        kit::faint(ui, signed_in(device));
                     }
                 });
             });
         });
     }
-    if on {
-        addresses(ui, status);
-    }
-}
-
-/// Where the page would be if this machine is off, for a browser that did not
-/// keep it.
-fn addresses(ui: &mut Ui, status: &Status) {
-    let others = status
-        .machines
-        .iter()
-        .filter(|machine| !machine.is_this && !machine.is_foreign);
-    let pages: Vec<_> = others
-        .filter_map(|machine| {
-            let roles = machine.facts.as_ref()?.roles.as_ref()?;
-            let url = roles.page_url.as_ref().filter(|_| roles.able)?;
-            Some((&machine.name, url))
-        })
-        .collect();
-    if pages.is_empty() {
-        return;
-    }
-    kit::text(
-        ui,
-        "If this machine is off",
-        theme::medium(theme::BODY),
-        None,
-    );
     kit::note(
         ui,
-        "Paired devices then find the machine that took over by themselves. If a browser only \
-         shows its own error, open one of these. You can put them on the home screen as well.",
+        "A device that is signed in gets into the page of all your machines. It signs out by \
+         itself after 30 days without use.",
     );
-    for (machine, url) in pages {
-        kit::controls(ui, |ui| {
-            kit::icon(ui, icons::DESKTOP, theme::ICON_LIST, Tone::Plain);
-            kit::right(ui, |ui| {
-                ui.push_id(machine, |ui| {
-                    let name = format!("Copy the address of {machine}");
-                    let copy = Button::new("Copy").icon(icons::COPY).small().named(&name);
-                    if ui.add(copy).clicked() {
-                        ui.ctx().copy_text(url.clone());
-                    }
-                });
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    kit::text(ui, machine.as_str(), theme::regular(theme::BODY), None);
-                    kit::faint(ui, text::one_line(url, 200));
-                });
-            });
+}
+
+fn signed_in(device: &Device) -> String {
+    let now = text::now();
+    let mut all = Vec::new();
+    if device.since > 0 {
+        let since = text::when(device.since, now);
+        all.push(match &device.through {
+            Some(machine) => format!("Signed in {since} on {machine}"),
+            None => format!("Signed in {since}"),
         });
     }
+    all.extend(
+        device
+            .used
+            .map(|used| format!("Used {}", text::when(used, now))),
+    );
+    all.join(" · ")
 }
 
-/// Shows a device that somebody let in without the Human.
-fn paired(device: &Device) -> String {
-    let since = text::when(device.since, text::now());
-    match &device.through {
-        Some(machine) => format!("Paired {since} through {machine}"),
-        None => format!("Paired {since}"),
-    }
-}
-
-/// Tells a phone that cannot connect from one that is not paired.
+/// Tells a phone that cannot connect from one that did not sign in.
 fn visit(status: &Status) -> String {
     match status.visits.first() {
         Some(visit) => format!(

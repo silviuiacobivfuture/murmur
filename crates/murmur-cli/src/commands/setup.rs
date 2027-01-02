@@ -81,7 +81,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
             }
             if let Some(page) = status.web.as_ref().filter(|_| created) {
                 env.note(&format!(
-                    "Your page for phones is on: {}. Pair a phone with `murmur web pair`, or turn \
+                    "Your page for phones is on: {}. `murmur web phone` shows it to a phone. Or turn \
                      the page off with `murmur web disable`.",
                     clean(page)
                 ));

@@ -19,7 +19,7 @@ pub enum NewsKind {
     Permission,
     Change,
     Task,
-    Role,
+    SignIn,
     Person,
     SharedMessage,
     SharedQuestion,
@@ -51,7 +51,7 @@ impl NewsKind {
         Self::Permission,
         Self::Change,
         Self::Task,
-        Self::Role,
+        Self::SignIn,
         Self::Person,
         Self::SharedMessage,
         Self::SharedQuestion,
@@ -110,11 +110,11 @@ impl NewsKind {
                 "A task needs you",
                 "It waits for your yes or your answer.",
             ),
-            Self::Role => (
-                "role",
+            Self::SignIn => (
+                "sign_in",
                 Needs,
-                "A role would move",
-                "The main machine or the place of new leads.",
+                "A device signed in on the page",
+                "Somebody typed the password of murmur there.",
             ),
             Self::Person => (
                 "person",

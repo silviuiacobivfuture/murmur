@@ -55,12 +55,13 @@ async fn both_are_on_one_port_and_http_stays_as_it_was() {
 }
 
 #[tokio::test]
-async fn a_phone_that_pairs_over_https_gets_a_cookie_only_for_that() {
+async fn a_phone_that_signs_in_over_https_gets_a_cookie_only_for_that() {
     let setup = setup(0).await;
     let authority = turn_on(&setup);
     let phone = Phone::new(&setup, &authority, "");
-    let body = format!(r#"{{"code":"{}","name":"pixel"}}"#, setup.code());
-    let paired = phone.send("POST", "/api/pair", "", body.as_bytes()).await;
+    let password = common::nets::PASSWORD;
+    let body = format!(r#"{{"password":"{password}","name":"pixel"}}"#);
+    let paired = phone.send("POST", "/api/signin", "", body.as_bytes()).await;
     assert_eq!(paired.status, 200, "{}", paired.text());
     let port = setup.server.port();
     let cookie = paired.header("set-cookie").unwrap();

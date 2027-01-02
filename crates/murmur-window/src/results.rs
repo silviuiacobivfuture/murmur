@@ -67,12 +67,6 @@ impl App {
                     return self.notices.problem(title.into(), failure);
                 }
             }
-            Action::Pair => {
-                if let Some(Overlay::Pair(pair)) = &mut self.overlay {
-                    pair.answered(Err(failure));
-                }
-                return;
-            }
             Action::LogIn => {
                 if let Some(Overlay::LogIn(open)) = &mut self.overlay {
                     return open.refused(failure);
@@ -201,12 +195,6 @@ impl App {
                 let key = key(question);
                 self.inbox.notes.remove(&key);
                 self.inbox.note_given(key, true);
-            }
-            Action::Pair => {
-                if let Some(Overlay::Pair(pair)) = &mut self.overlay {
-                    pair.answered(Ok(reply));
-                }
-                return;
             }
             Action::LogIn => {
                 self.model.logins += 1;

@@ -1,6 +1,6 @@
 // The one password of the Human, and the machines that take it, as part of the settings.
 // The PIN of a room is on the page of that room. The page is no place where the Human
-// logs in, since they paired it, so it has nothing about that.
+// logs in, since they signed in, so it has nothing about that.
 
 const loginNow = () => state.status.login;
 const ownSheet = (what, more) => openWithPin(makeSheet(what, more));

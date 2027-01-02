@@ -125,7 +125,7 @@ murmur web status
 ```
 
 `murmur web` alone shows the same, on each of your machines. The window and the page show it too, in
-the settings below "Web page" and above the pairing code.
+the settings below "Web page" and above the picture of the address.
 
 **A blank page, or a page that loads without end, almost always means that the phone is not in your
 tailnet at that moment.** The address of the page works only in the tailnet. A phone outside it gets
@@ -137,7 +137,7 @@ you before you try:
 | The phone is not connected to your tailnet | Open the Tailscale app on the phone and switch it on. Then load the page again. |
 | No phone of yours is in the tailnet | Install the Tailscale app on the phone. Sign in with the same user as on the machine. |
 | The phone is connected, but has not opened the page | Open the address on it. If it does not load, switch Tailscale off and on again on the phone. |
-| This machine gets no answer from the page | Make sure that the main machine is on. Let TCP port 47801 in from the tailnet in its firewall. |
+| This machine gets no answer from the page | Make sure that the machine that serves the page is on. Let TCP port 47801 in from the tailnet in its firewall. |
 | murmur cannot tell | The tailnet does not say which devices are yours. Make sure yourself that Tailscale is on, on the phone. |
 
 Phones switch Tailscale off again, for example to save power. To keep it connected:
@@ -161,15 +161,24 @@ If the phone is connected and still cannot reach the page:
    look connected but reach nothing.
 3. Let the phone through the firewall of the machine. `murmur web` shows the port.
 
-If the machine that served the page is off, wait 2 minutes until another one stands in. Then run
-`murmur main` on any machine. It shows which machine serves the page, and its address.
+If the machine in the address is off, the browser shows its own error. Open the address of another
+machine. `murmur web` on any machine shows all addresses, and why no machine serves the page. An agent
+can tell you the address too.
 
-## A request to move the main machine does nothing
+## The page does not accept my password
 
-1. Run `murmur requests`. It shows which machine still waits for your answer.
-2. Accept the request there too, or accept it once on the page or your phone.
-3. If the old main machine is off, accept it on the page. No other answer counts then.
-4. If more than 10 minutes passed, ask again with `murmur main <machine>`.
+- **"That is not the password of murmur":** the page asks for the password of murmur. The PIN of a room
+  and the password of your computer do not work there.
+- **"Wait":** somebody typed a wrong password too often. The page shows how long you must wait. All of
+  your machines count together.
+- **You do not know the password:** choose a new one on one of your machines. See `murmur docs login`.
+
+## The page asks me to sign in again
+
+A device signs out if you do not use it for 30 days. It also signs out if you end it on another
+screen, or if you remove the machine on which it signed in. Type the password again.
+
+If you did not do that, look at `murmur web devices`. Then change your password.
 
 ## I cannot open another machine by SSH
 

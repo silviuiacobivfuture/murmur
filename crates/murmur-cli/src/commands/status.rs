@@ -6,7 +6,7 @@ use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
     NO_ROOM, Outcome, agents, approvals, changes, files, guide, machines, overview, password,
-    permits, questions, requests, rooms, setup, tasks, versions,
+    permits, questions, rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -165,14 +165,6 @@ fn view(look: &Look, status: &Status) -> String {
     if !asked.is_empty() {
         text += &format!("\n{asked}");
         text += &look.hint("Look at it with `murmur requests`. Then say yes or no.");
-    }
-    if !status.role_requests.is_empty() {
-        text += "\n";
-        for request in &status.role_requests {
-            let title = format!("? {}", requests::title(request));
-            text += &format!("{}\n", look.paint(Tone::Move, &title));
-        }
-        text += &look.hint("Look at it with `murmur requests`. Then accept or refuse it.");
     }
     if status.plane.is_some() && !status.tasks.is_empty() {
         text += &format!("\nTasks: {}\n", tasks::summary(&status.tasks));

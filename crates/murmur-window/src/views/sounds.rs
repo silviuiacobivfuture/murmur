@@ -134,7 +134,7 @@ fn says(state: &SoundState) -> (&'static str, Tone, String) {
 fn machine(app: &mut App, ui: &mut Ui, state: &SoundState) {
     let mut options = vec![(
         "The one I used last".to_owned(),
-        "If you used none in the last 5 minutes, it is your main machine.".to_owned(),
+        "However long ago that was. If it is off or has no volume, another one plays.".to_owned(),
     )];
     options.extend(state.machines.iter().map(|one| {
         let about = "Always this one. If it is off or muted, another one plays.";

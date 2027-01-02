@@ -70,16 +70,14 @@ fn a_removed_phone_never_comes_back_whichever_came_first() {
 fn a_pass_is_for_one_machine_and_goes_with_its_phone() {
     let (mut a, mut b, mut c) = trio();
     let own = key(3).id();
-    a.engine
-        .give_pass(phone(1), own, [1; 32], true, 1_000)
-        .unwrap();
+    a.engine.give_pass(phone(1), own, [1; 32], 1_000).unwrap();
     sync(&mut a.engine, &mut b.engine);
     sync_at(&mut a.engine, &mut c.engine, 7_000);
     let mut c = c.restart();
     let found = c.engine.find_pass(&[1; 32]).unwrap();
     let known = KnownPass {
         phone: phone(1),
-        pairs: true,
+        pairs: false,
         since: 7_000,
         by: key(1).id(),
         at: found.at,
@@ -95,7 +93,7 @@ fn a_pass_is_for_one_machine_and_goes_with_its_phone() {
     b.engine.set_phone(phone(1), None, 1_000).unwrap();
     sync(&mut b.engine, &mut c.engine);
     assert_eq!(c.engine.find_pass(&[1; 32]), None);
-    let late = c.engine.give_pass(phone(1), own, [3; 32], false, 1_000);
+    let late = c.engine.give_pass(phone(1), own, [3; 32], 1_000);
     assert_eq!(late, Err(EngineError::PhoneRemoved));
 }
 
@@ -139,9 +137,7 @@ fn a_guest_can_neither_let_a_phone_in_nor_shut_one_out() {
     assert_eq!(a_again.engine.find_pass(&[1; 32]), None);
     let mut a = a_again;
     // Neither may the owner let one into the page of a guest.
-    let beta = a
-        .engine
-        .give_pass(phone(1), key(2).id(), [1; 32], false, 1_000);
+    let beta = a.engine.give_pass(phone(1), key(2).id(), [1; 32], 1_000);
     assert!(matches!(beta, Err(EngineError::NotYours(_))));
     b.engine.set_phone(phone(3), name("bo"), 1_000).unwrap();
     assert_eq!(names(&b.engine), ["bo"]);
@@ -202,7 +198,7 @@ fn a_new_pass_replaces_the_one_that_the_same_machine_gave() {
     let (mut a, mut b, mut c) = trio();
     let (own, first, second, other) = (key(3).id(), [1; 32], [2; 32], [3; 32]);
     let give = |engine: &mut Engine, hash, now| {
-        engine.give_pass(phone(1), own, hash, false, now).unwrap();
+        engine.give_pass(phone(1), own, hash, now).unwrap();
     };
     give(&mut a.engine, first, 1_000);
     assert_eq!(a.engine.given_pass(&first, phone(1), own), Some(1_000));

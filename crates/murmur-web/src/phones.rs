@@ -1,4 +1,4 @@
-//! Paired phones. Each holds a random token; only its hash is kept here.
+//! Devices that are signed in. Each holds a random token; only its hash is kept here.
 
 use std::{
     collections::VecDeque,
@@ -6,66 +6,34 @@ use std::{
     time::SystemTime,
 };
 
-use murmur_core::{Label, MachineId, Timestamp};
-use murmur_proto::PhoneId;
-use serde::{Deserialize, Serialize};
+use murmur_core::Label;
+use murmur_proto::{PhoneId, SIGNED_IN_MILLIS};
 use tokio::sync::{oneshot, watch};
 
 use crate::{
     WebError,
     codes::{hash, random_hex, unix_millis},
+    device::{Given, Phone, PhoneStore},
     signature::{PhoneKey, hash_of_body},
 };
 
-const MAX_PHONES: usize = 16;
+const MAX_PHONES: usize = 64;
+/// When a device was used is not written down more often than this.
+const USED_MILLIS: u64 = 60 * 60 * 1000;
 /// A phone that loses its connection leaves a stream behind for a while, so
 /// the oldest one gives way instead of a new one being refused.
 const MAX_STREAMS: usize = 4;
 
-/// What is stored about a paired phone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Phone {
-    pub name: Label,
-    pub token_hash: [u8; 32],
-    /// Unix milliseconds.
-    pub paired: u64,
-    /// The same on every machine that the phone gets into. `None` if an older
-    /// version paired it, until `Phones::identify`.
-    #[serde(default)]
-    pub id: Option<PhoneId>,
-    /// `None` if it was paired with this machine itself, or by an older version.
-    #[serde(default)]
-    pub given: Option<Given>,
-    /// With it, its cookie alone opens nothing here. `None` without https.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key: Option<PhoneKey>,
-}
-
-/// The pass that let a phone in. The access ends with the machine that gave it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Given {
-    pub by: MachineId,
-    pub at: Timestamp,
-}
-
-/// Keeps the list of phones across restarts. The daemon implements it. Calls
-/// may block, and errors are shown to the Human as the reason.
-pub trait PhoneStore: Send + Sync {
-    fn load(&self) -> Result<Vec<Phone>, String>;
-    /// Replaces the whole list.
-    fn save(&self, phones: &[Phone]) -> Result<(), String>;
-    /// A device got to the page that was not seen since it was turned on.
-    fn visited(&self) {}
-}
-
 struct Entry {
     phone: Phone,
+    /// When it was used is newer here than in what was saved.
+    is_new: bool,
     /// Dropping this ends everything the phone has open.
     alive: watch::Sender<()>,
     streams: VecDeque<oneshot::Sender<()>>,
 }
 
-/// A request from a paired phone. `revoked` closes when the phone is revoked.
+/// A request from a signed-in phone. `revoked` closes when the phone is revoked.
 pub(crate) struct Paired {
     pub name: Label,
     pub id: Option<PhoneId>,
@@ -92,7 +60,7 @@ impl Paired {
     }
 }
 
-/// The paired phones. It works whether or not the page is turned on.
+/// The signed-in phones. It works whether or not the page is turned on.
 pub struct Phones {
     store: Box<dyn PhoneStore>,
     entries: Mutex<Vec<Entry>>,
@@ -104,7 +72,11 @@ pub struct Phones {
 impl Phones {
     /// Blocks while the list is read.
     pub fn open(store: Box<dyn PhoneStore>) -> Result<Arc<Self>, WebError> {
-        let phones = store.load().map_err(WebError::Store)?;
+        let mut phones = store.load().map_err(WebError::Store)?;
+        let now = unix_millis(SystemTime::now());
+        for phone in phones.iter_mut().filter(|phone| phone.used == 0) {
+            phone.used = now;
+        }
         Ok(Arc::new(Self {
             store,
             entries: Mutex::new(phones.into_iter().map(Entry::new).collect()),
@@ -154,17 +126,15 @@ impl Phones {
     pub(crate) fn add(
         &self,
         wanted: &Label,
-        pass: Option<(PhoneId, Given)>,
         others: &[Label],
-    ) -> Result<(Label, String), WebError> {
+    ) -> Result<(PhoneId, Label, String), WebError> {
         let _saving = lock(&self.saving);
         let phones = self.list();
         let names = phones.iter().map(|phone| &phone.name).chain(others);
         let name = free_name(wanted, &names.collect::<Vec<_>>())?;
-        let given = pass.map(|(_, given)| given);
-        let id = pass.map_or_else(random_id, |(id, _)| Ok(id))?;
-        let token = self.enter(phones, name.clone(), id, given)?;
-        Ok((name, token))
+        let id = random_id()?;
+        let token = self.enter(phones, name.clone(), id, None)?;
+        Ok((id, name, token))
     }
 
     /// Lets in a phone that another machine knows by this name, and returns its
@@ -201,13 +171,15 @@ impl Phones {
             return Err(WebError::TooManyPhones);
         }
         let token = random_hex::<32>()?;
+        let now = unix_millis(SystemTime::now());
         let phone = Phone {
             name,
             token_hash: *hash(&token).as_bytes(),
-            paired: unix_millis(SystemTime::now()),
+            paired: now,
             id: Some(id),
             given,
             key: None,
+            used: now,
         };
         phones.push(phone.clone());
         self.store.save(&phones).map_err(WebError::Store)?;
@@ -231,12 +203,14 @@ impl Phones {
         for entry in self.entries().iter_mut() {
             let mut phones = phones.iter();
             let same = phones.find(|phone| phone.token_hash == entry.phone.token_hash);
+            let used = entry.phone.used;
             entry.phone = same.unwrap_or(&entry.phone).clone();
+            entry.phone.used = used;
         }
         Ok(())
     }
 
-    /// Phones that an older version paired get an ID, and keep their cookie.
+    /// Phones that an older version let in get an ID, and keep their cookie.
     pub fn identify(&self) -> Result<(), WebError> {
         self.amend(|phone| {
             if phone.id.is_none() {
@@ -244,6 +218,23 @@ impl Phones {
             }
             Ok(())
         })
+    }
+
+    /// Signs out those that were not here for 30 days, and writes down when the others
+    /// were. Blocks while saving.
+    pub fn tidy(&self) -> Result<(), WebError> {
+        let _saving = lock(&self.saving);
+        let now = unix_millis(SystemTime::now());
+        {
+            let mut entries = self.entries();
+            let before = entries.len();
+            entries.retain(|entry| !is_forgotten(&entry.phone, now));
+            if entries.len() == before && !entries.iter().any(|entry| entry.is_new) {
+                return Ok(());
+            }
+            entries.iter_mut().for_each(|entry| entry.is_new = false);
+        }
+        self.store.save(&self.list()).map_err(WebError::Store)
     }
 
     pub(crate) fn rename(&self, id: PhoneId, name: &Label) -> Result<(), WebError> {
@@ -276,7 +267,7 @@ impl Phones {
         Ok(())
     }
 
-    /// Takes over phones that were paired with this machine in another room.
+    /// Adopts phones that signed in on this machine in another room.
     /// Their cookies keep working. Blocks while saving.
     pub fn adopt(&self, others: Vec<Phone>) -> Result<(), WebError> {
         let _saving = lock(&self.saving);
@@ -303,9 +294,16 @@ impl Phones {
     /// `Signatures::admit`. Compares against every phone in constant time.
     pub(crate) fn authenticate(&self, token: &str) -> Option<Paired> {
         let given = hash(token);
+        let now = unix_millis(SystemTime::now());
         let mut found = None;
-        for entry in self.entries().iter() {
-            if given == blake3::Hash::from_bytes(entry.phone.token_hash) {
+        for entry in self.entries().iter_mut() {
+            if given == blake3::Hash::from_bytes(entry.phone.token_hash)
+                && !is_forgotten(&entry.phone, now)
+            {
+                if now.saturating_sub(entry.phone.used) >= USED_MILLIS {
+                    entry.phone.used = now;
+                    entry.is_new = true;
+                }
                 found = Some(Paired {
                     name: entry.phone.name.clone(),
                     id: entry.phone.id,
@@ -341,6 +339,7 @@ impl Entry {
     fn new(phone: Phone) -> Self {
         Self {
             phone,
+            is_new: false,
             alive: watch::Sender::new(()),
             streams: VecDeque::new(),
         }
@@ -349,6 +348,10 @@ impl Entry {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn is_forgotten(phone: &Phone, now: u64) -> bool {
+    now >= phone.used.saturating_add(SIGNED_IN_MILLIS)
 }
 
 fn random_id() -> Result<PhoneId, WebError> {

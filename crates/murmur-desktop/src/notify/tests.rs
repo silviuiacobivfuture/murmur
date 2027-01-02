@@ -211,7 +211,6 @@ fn status() -> Status {
         invitations: vec![],
         paste: None,
         roles: murmur_proto::Roles::default(),
-        role_requests: Vec::new(),
         dialogs: Vec::new(),
         ..Status::default()
     }

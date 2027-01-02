@@ -105,7 +105,7 @@ impl Hub {
         let key = profile.machine_key()?;
         let enrolment = profile.enrolment()?;
         let hub = Arc::new(Self {
-            web: Web::open(&profile, activity.clone(), fleet.clone())?,
+            web: Web::open(&profile, fleet.clone())?,
             plane: plane::State::default(),
             socket,
             profile,
