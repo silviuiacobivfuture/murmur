@@ -36,6 +36,8 @@ pub(super) enum News {
         body: String,
         /// It has buttons that save the pasted files.
         offers_files: bool,
+        /// Also if the Human chose the notifications of the system, which failed.
+        anyway: bool,
         answer: oneshot::Sender<bool>,
     },
     /// The Human wants to see the places on the screen.

@@ -8,21 +8,20 @@ use std::{
 
 mod here;
 mod one_press;
+mod words;
 
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_desktop::{
-    clipboard::{self, Clip, Content, Source},
-    press::Unpressed,
-};
-use murmur_proto::{ClipboardUse, Failure, LogAsk, Pasted, Reply, Request, Status};
+use murmur_desktop::clipboard::{self, Clip, Content, Source};
+use murmur_proto::{ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure, start_again};
 
 use one_press::What;
 pub(crate) use one_press::watch;
+use words::{characters, counted, shared};
 
 const READY: &str = "ready";
 /// For the helper that keeps the clipboard.
@@ -105,7 +104,7 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
             let what = characters(&text);
             let mut client = connect().await?;
             ask(&mut client, &Request::CopyText { text }).await?;
-            return shared(&what, notify, taken.why).await;
+            return shared(&what, notify, taken.why, used).await;
         }
         Content::Files(files) => files,
         Content::Image(png) => {
@@ -123,7 +122,7 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
     let mut client = connect().await?;
     if !add {
         ask(&mut client, &Request::CopyFiles { files }).await?;
-        return shared(&what, notify, taken.why).await;
+        return shared(&what, notify, taken.why, used).await;
     }
     let Reply::Added { files } = ask(&mut client, &Request::AddFiles { files }).await? else {
         return Err(unexpected());
@@ -143,7 +142,11 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse, source: &mut So
     println!("Added. {count} on the clipboard of your machines now.");
     if notify {
         let title = format!("Added: {what}");
-        companion::tell_if_wanted(&title, |_| format!("{count} on the clipboard now.")).await;
+        let body = format!("{count} on the clipboard now.");
+        words::note(
+            used,
+            companion::tell_if_wanted(&title, |_| body.clone()).await,
+        );
     }
     Ok(exit::OK)
 }
@@ -196,7 +199,11 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         }
         if notify {
             let title = format!("Saved: {}", used.found);
-            companion::tell_if_wanted(&title, |_| format!("In {}.", folder.display())).await;
+            let body = format!("In {}.", folder.display());
+            words::note(
+                used,
+                companion::tell_if_wanted(&title, |_| body.clone()).await,
+            );
         }
         return Ok(exit::OK);
     }
@@ -215,59 +222,13 @@ async fn paste_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
         let about = format!("{} {}", used.found, one_press::origin(from.as_ref(), at));
         let told = block_in_place(|| one_press::paste(aim, what, &about));
         used.keys = told.keys;
-        match told.offers {
+        let heard = match told.offers {
             true => companion::offer_files(&told.title, &told.body).await,
             false => companion::tell_if_wanted(&told.title, |_| told.body.clone()).await,
-        }
-    }
-    Ok(exit::OK)
-}
-
-/// What a text is called in a notice, which never shows the text itself.
-fn characters(text: &str) -> String {
-    match text.chars().count() {
-        1 => "text, 1 character".into(),
-        count => format!("text, {count} characters"),
-    }
-}
-
-fn counted(files: &[PathBuf]) -> String {
-    let folders = files.iter().filter(|path| path.is_dir()).count();
-    let named = |count, one: &str| match count {
-        0 => None,
-        1 => Some(format!("1 {one}")),
-        _ => Some(format!("{count} {one}s")),
-    };
-    let both = [
-        named(files.len() - folders, "file"),
-        named(folders, "folder"),
-    ];
-    both.into_iter().flatten().collect::<Vec<_>>().join(" and ")
-}
-
-/// `why`: what was marked could not be copied, so this is older.
-async fn shared(what: &str, notify: bool, why: Option<Unpressed>) -> Outcome {
-    println!("Shared with your other machines: {what}.");
-    if notify {
-        let body = |status: Option<&Status>| match &why {
-            Some(why) => format!("This is what you copied before. {why}"),
-            None => whereto(status),
         };
-        companion::tell_if_wanted(&format!("Shared: {what}"), body).await;
+        words::note(used, heard);
     }
     Ok(exit::OK)
-}
-
-fn whereto(status: Option<&Status>) -> String {
-    let Some(status) = status else {
-        return String::new();
-    };
-    let mut others = status.machines.iter().filter(|machine| !machine.is_this);
-    if others.any(|machine| machine.online) {
-        "On your other machine, press its keys for paste.".into()
-    } else {
-        "No other machine is online now. They get it when they are back.".into()
-    }
 }
 
 /// On X11 the clipboard's contents disappear with the program that provided

@@ -26,7 +26,12 @@ pub struct Hotkeys {
     pub two_steps: bool,
     /// macOS would allow it, if the Human said so.
     pub not_allowed: bool,
+    /// Why no notification can be shown, although its service seems to be there.
+    pub no_notices: Option<Failure>,
 }
+
+/// The same name as where only the service is looked for.
+pub const NOTICES: &str = "Notifications";
 
 pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
     let mut checks = vec![keys(hotkeys)];
@@ -41,6 +46,15 @@ pub fn hotkeys(hotkeys: &Hotkeys) -> Vec<Check> {
             )
             .repaired_by(Repair::RestartService),
         );
+    }
+    if let Some(failure) = &hotkeys.no_notices {
+        checks.push(Check::warning(
+            NOTICES,
+            "notify.unavailable",
+            format!("nothing can show them: {}", failure.why),
+            "what a copy or a paste did, and alerts for approvals",
+            failure.fix.clone(),
+        ));
     }
     if hotkeys.installed && hotkeys.not_allowed {
         checks.push(Check::warning(

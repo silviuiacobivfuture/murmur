@@ -16,7 +16,7 @@ use crate::{
 };
 
 pub use facts::{Claude, Desktop, FIREWALL, Facts, Firewall, Port, gather, shields_up};
-pub use hotkeys::{Hotkeys, hotkeys};
+pub use hotkeys::{Hotkeys, NOTICES, hotkeys};
 pub use install::{Host, Os, Tool};
 pub use judge::judge;
 pub use phones::{phones, web};

@@ -412,3 +412,4 @@
 {"request":"limits","ask":"seen","rule":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
 {"request":"limits","ask":"used"}
 {"request":"drive","ask":"tell","claude_session":"c","told":{"plan":[{"kind":"five_hour","percent":40,"resets":5}],"turns":[{"id":"t","model":"m","tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4},"subagent":true}],"context":{"tokens":{"input":1,"output":0,"cache_read":3,"cache_write":4},"model":"m","window":200000,"at":5},"cost":{"micros":5}}}
+{"request":"log","ask":"can_show"}

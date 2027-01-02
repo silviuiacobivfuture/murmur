@@ -57,6 +57,14 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "machine.no_notices",
+        "No program shows the notifications of murmur on that machine. Copy and paste with the keys still work.",
+        &[
+            "Run `murmur doctor` on that machine. It names the program that is missing.",
+            "Or let murmur draw them: run `murmur notifications style murmur` there.",
+        ],
+    ),
+    entry(
         "machine.not_yours",
         "Only the owner of a machine can see what it is and what it does.",
         &["Run `murmur machines` to see which machines are yours."],

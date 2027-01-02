@@ -138,6 +138,7 @@ fn warning(warning: &Warning) -> String {
         WarningKind::TooHot if warning.about.is_empty() => "Too hot".into(),
         WarningKind::TooHot => format!("{} too hot", text::one_line(&warning.about, 30)),
         WarningKind::MemoryShort => "Little memory left".into(),
+        WarningKind::NoNotices => "Cannot show notifications".into(),
         WarningKind::Other => "Needs a look".into(),
     }
 }

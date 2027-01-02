@@ -102,3 +102,18 @@ fn what_is_off_does_not_warn_and_a_restart_does_not_warn_again() {
     assert!(again.now().is_empty());
     assert!(kinds(&again, (1, 400, 50)).is_empty());
 }
+
+#[test]
+fn a_machine_without_notices_says_so_once_until_it_can_again() {
+    let state = State::default();
+    let (new, has_changed) = state.notices(false, 5);
+    assert_eq!(new.unwrap().kind, WarningKind::NoNotices);
+    assert!(has_changed);
+    assert_eq!(state.notices(false, 6), (None, false));
+    // What is measured does not end it.
+    assert!(kinds(&state, (500, 400, 50)).is_empty());
+    assert_eq!(state.now().len(), 1);
+    assert_eq!(state.notices(true, 7), (None, true));
+    assert!(state.now().is_empty());
+    assert_eq!(state.notices(true, 8), (None, false));
+}

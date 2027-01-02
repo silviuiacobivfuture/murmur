@@ -123,6 +123,7 @@ pub fn report(daemon_runs: bool) -> Option<Report> {
         two_steps: press::problem() == Some(Unpressed::Impossible),
         not_allowed: press::problem() == Some(Unpressed::NotAllowed),
         refused: health.refused,
+        no_notices: crate::companion::cannot_show(),
     })
 }
 

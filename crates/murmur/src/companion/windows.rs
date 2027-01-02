@@ -40,6 +40,8 @@ const RETRY: Duration = Duration::from_secs(5);
 const KNOWN: [&str; 6] = ["ui", "--toggle", "--notify", "--at", "middle", "edge"];
 /// Shows a text in a box of murmur. It has no buttons, whoever asks.
 const SAY: &str = "say";
+/// The same if the notifications of the system failed.
+const SAY_ANYWAY: &str = "say-anyway";
 /// The same with buttons that save the pasted files. They do nothing else, whoever asks.
 const OFFER: &str = "offer";
 /// Shows for a moment where the boxes and the files are.
@@ -127,8 +129,9 @@ pub async fn ask(arguments: &[&str]) -> bool {
 }
 
 /// Shows a text in a box of murmur. `false`: it has to be told in another way.
-pub(super) async fn say(title: &str, body: &str) -> bool {
-    ask_for(&[SAY, title, body], BOX_PATIENCE).await
+pub(super) async fn say(title: &str, body: &str, anyway: bool) -> bool {
+    let what = if anyway { SAY_ANYWAY } else { SAY };
+    ask_for(&[what, title, body], BOX_PATIENCE).await
 }
 
 /// Offers to save the pasted files. `false`: nobody can hear the answer.
@@ -172,12 +175,17 @@ fn shown(arguments: &[&str]) -> Option<(News, oneshot::Receiver<bool>)> {
     let (answer, told) = oneshot::channel();
     let news = match *arguments {
         [SAMPLE] => News::Sample(answer),
-        [what @ (SAY | OFFER), title, body] if title.len() + body.len() <= MAX_TEXT => News::Say {
-            title: title.into(),
-            body: body.into(),
-            offers_files: what == OFFER,
-            answer,
-        },
+        [what @ (SAY | SAY_ANYWAY | OFFER), title, body]
+            if title.len() + body.len() <= MAX_TEXT =>
+        {
+            News::Say {
+                title: title.into(),
+                body: body.into(),
+                offers_files: what == OFFER,
+                anyway: what == SAY_ANYWAY,
+                answer,
+            }
+        }
         _ => return None,
     };
     Some((news, told))
@@ -243,6 +251,7 @@ mod tests {
     fn others_can_show_a_text_but_no_question() {
         let is_said = |arguments: &[&str]| shown(arguments).is_some();
         assert!(is_said(&[OFFER, "Ready to paste: 1 file", "Save it."]));
+        assert!(is_said(&[SAY_ANYWAY, "murmur", "Copied."]));
         assert!(is_said(&[SAMPLE]) && is_said(&[SAY, "murmur", "Copied."]));
         for wrong in [
             &[SAY][..],

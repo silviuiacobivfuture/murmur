@@ -302,9 +302,16 @@ impl Notifier {
             Ok(_) => Some(Channel::SystemNotification),
             Err(error) => {
                 self.missed = Some(Failure::from(&error));
-                None
+                // Better in another look than not at all.
+                let is_shown = !self.is_paused() && self.cards.show_anyway(notice, self.popups);
+                is_shown.then_some(Channel::Card)
             }
         }
+    }
+
+    /// Whether the system can show notifications now. Shows none.
+    pub fn check_system(&mut self) -> Result<(), DesktopError> {
+        self.system.check()
     }
 
     /// For the log of murmur. Takes it.
