@@ -28,7 +28,7 @@ use crate::{
     guide,
     hub::{Hub, Net, lock, now},
     human,
-    log::Journal,
+    log::{self, Journal},
     login::Logins,
     machine, main_role, nets,
     news::{self, Checker},
@@ -168,6 +168,7 @@ impl House {
         house.spawn(work::follow(house.clone()));
         house.spawn(own::run(house.clone()));
         house.spawn(sounds::run(house.clone()));
+        house.spawn(log::run(house.clone()));
         house.spawn(human::follow_borrowed(house.clone()));
         Ok(house)
     }

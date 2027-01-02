@@ -3,12 +3,12 @@
 
 use std::{
     path::Path,
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_log::{Limits, Log, Wanted};
+use murmur_log::{Limits, Log, RUN, Wanted, is_critical};
 use murmur_proto::{
     Activity, Attachment, Direction, Failure, LogLevel, LogPart, LogRecord, LogWanted, MAX_LOG,
     NetId, Transfer,
@@ -20,9 +20,13 @@ use crate::{
     own,
 };
 
+mod copies;
 mod read;
 
-pub(crate) use self::read::reply;
+pub(crate) use self::{
+    copies::{keep, run, send_last},
+    read::reply,
+};
 
 /// Beside what belongs to the rooms, since it is about the whole machine.
 const FOLDER: &str = "log";
@@ -30,8 +34,6 @@ const FOLDER: &str = "log";
 const MAX_BYTES: usize = 700_000;
 /// The names and numbers of a record, and the room that JSON needs.
 const RECORD: usize = 250;
-/// What the records about the start and the end of murmur have in common.
-const RUN: &str = "run:";
 const STARTED: &str = "run:started";
 const STOPPED: &str = "run:stopped";
 
@@ -42,7 +44,8 @@ pub(crate) struct Journal {
     log: Option<Log>,
     home: Option<String>,
     /// The net of the last record about it.
-    net: std::sync::Arc<Mutex<Option<Option<NetId>>>>,
+    net: Arc<Mutex<Option<Option<NetId>>>>,
+    copies: Arc<copies::Copies>,
 }
 
 impl Journal {
@@ -56,7 +59,8 @@ impl Journal {
         let journal = Self {
             log,
             home: home.filter(|home| home.len() > 1),
-            net: std::sync::Arc::default(),
+            net: Arc::default(),
+            copies: Arc::new(copies::Copies::new(folder)),
         };
         (journal, problem)
     }
@@ -66,7 +70,11 @@ impl Journal {
         if let Some(home) = &self.home {
             record.text = record.text.replace(home, "~");
         }
+        let is_critical = is_critical(&record);
         log.write(record);
+        if is_critical {
+            self.copies.news.notify_one();
+        }
     }
 
     /// Says too if murmur had no time to stop the last time.
@@ -88,7 +96,7 @@ impl Journal {
         self.write(started.about(STARTED));
     }
 
-    /// Waits until everything is written.
+    /// Written before the connections end, so that the others hear of it.
     pub(crate) fn stopped(&self) {
         let stopped = record(LogLevel::Info, LogPart::Murmur, "murmur stopped".into());
         self.write(stopped.about(STOPPED));
@@ -102,22 +110,9 @@ impl Journal {
         let Some(log) = &self.log else {
             return Ok(Vec::new());
         };
-        let wanted = Wanted {
-            parts: wanted.parts,
-            level: wanted.level,
-            since: wanted.since,
-            after: 0,
-            text: wanted.text,
-            limit: wanted.limit.min(MAX_LOG),
-        };
+        let wanted = self::wanted(wanted);
         let mut records = tokio::task::block_in_place(|| log.read(&wanted))?;
-        let mut room = MAX_BYTES;
-        let fit = records.iter().rev().take_while(|record| {
-            let size = record.text.len() + record.about.len() + RECORD;
-            room = room.saturating_sub(size);
-            room > 0
-        });
-        let extra = records.len() - fit.count();
+        let extra = records.len() - fits(records.iter().rev());
         Ok(records.split_off(extra))
     }
 
@@ -133,6 +128,29 @@ impl Journal {
         };
         self.write(record(LogLevel::Info, LogPart::Nets, text));
     }
+}
+
+fn wanted(wanted: LogWanted) -> Wanted {
+    Wanted {
+        parts: wanted.parts,
+        level: wanted.level,
+        since: wanted.since,
+        after: 0,
+        text: wanted.text,
+        critical: false,
+        limit: wanted.limit.min(MAX_LOG),
+    }
+}
+
+/// How many of them one answer can carry.
+fn fits<'a>(records: impl Iterator<Item = &'a LogRecord>) -> usize {
+    let mut room = MAX_BYTES;
+    let fit = records.take_while(|record| {
+        let size = record.text.len() + record.about.len() + RECORD;
+        room = room.saturating_sub(size);
+        room > 0
+    });
+    fit.count()
 }
 
 pub(crate) fn record(level: LogLevel, part: LogPart, text: String) -> LogRecord {

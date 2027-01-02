@@ -115,7 +115,7 @@ async fn logs(machine: &Machine, names: &[&str]) -> Vec<MachineLog> {
 /// From every machine of the Human, with the password each time.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_log_of_all_own_machines_needs_the_password_each_time() {
-    let (a, mut b) = pair().await;
+    let (mut a, mut b) = pair().await;
     // They find each other outside of the room a moment later.
     let until = Instant::now() + PATIENCE;
     while logs(&a, &[]).await.len() < 2 {
@@ -149,4 +149,39 @@ async fn the_log_of_all_own_machines_needs_the_password_each_time() {
     let found = logs(&a, &["beta"]).await;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].why.as_ref().unwrap().code, "net.unreachable");
+    // It sent this before it was gone.
+    let texts: Vec<_> = found[0]
+        .records
+        .iter()
+        .map(|one| one.text.as_str())
+        .collect();
+    assert!(texts[0].ends_with(" started"), "{texts:?}");
+    assert_eq!(texts.last(), Some(&"murmur stopped"), "{texts:?}");
+
+    // What happened while nobody could hear it comes later, and nothing twice.
+    a.stop().await;
+    b.resume().await;
+    a.resume().await;
+    let copied = || {
+        let others = a.folder.path().join("data/log/others");
+        let folder = fs::read_dir(others).unwrap().next().unwrap().unwrap();
+        let text = fs::read_to_string(folder.path().join("log.jsonl")).unwrap();
+        let lines = text.lines().map(|line| serde_json::from_str(line).unwrap());
+        lines.collect::<Vec<LogRecord>>()
+    };
+    let until = Instant::now() + PATIENCE;
+    let starts = |all: &[LogRecord]| all.iter().filter(|one| one.about == "run:started").count();
+    while starts(&copied()) < 2 {
+        assert!(Instant::now() < until, "{:#?}", copied());
+        sleep(Duration::from_millis(100)).await;
+    }
+    let all = copied();
+    assert!(
+        all.windows(2).all(|two| two[0].number < two[1].number),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .all(|one| one.level >= LogLevel::Warning || one.about.starts_with("run:"))
+    );
 }

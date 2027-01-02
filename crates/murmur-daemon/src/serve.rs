@@ -102,8 +102,9 @@ pub(crate) async fn run_shown(
         show(&house);
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
-                house.close().await;
                 block_in_place(|| journal.stopped());
+                log::send_last(&house).await;
+                house.close().await;
                 return Ok(());
             }
             // This machine is on another net now.

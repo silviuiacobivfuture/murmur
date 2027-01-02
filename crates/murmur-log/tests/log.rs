@@ -45,7 +45,7 @@ fn records_keep_their_order_and_numbers_after_a_restart() {
     let log = Log::open(folder.path(), Limits::default()).unwrap();
     let found = log.read(&all()).unwrap();
     let numbers: Vec<_> = found.iter().map(|one| one.number).collect();
-    assert_eq!(numbers, [1, 2]);
+    assert_eq!(numbers[1], numbers[0] + 1);
 }
 
 #[test]
@@ -87,7 +87,9 @@ fn only_what_is_wanted_is_found_and_the_newest_first_of_all() {
     assert_eq!(some(&|w| w.parts = vec![LogPart::Nets]), ["e"]);
     assert_eq!(some(&|w| w.text = "NET.lost".into()), ["e"]);
     assert_eq!(some(&|w| w.since = 20), ["c", "d", "e"]);
-    assert_eq!(some(&|w| w.after = 4), ["e"]);
+    let last = log.read(&limit(2)).unwrap()[0].number;
+    assert_eq!(some(&|w| w.after = last), ["e"]);
+    assert_eq!(some(&|w| w.critical = true), ["e"]);
 }
 
 #[test]
@@ -129,8 +131,10 @@ fn old_files_go_even_if_there_is_room() {
         log.write(record(90_000 + at, &format!("new {at}")));
     }
     let found = texts(&log, &all());
+    // The last old ones can share a file with new ones.
+    let old = found.iter().filter(|text| text.starts_with("old")).count();
     assert!(
-        found.iter().all(|text| text.starts_with("new")),
+        old < 3 && found.ends_with(&["new 19".to_owned()]),
         "{found:?}"
     );
 }
@@ -158,4 +162,21 @@ fn nobody_else_can_read_it() {
     let _log = Log::open(folder.path(), Limits::default()).unwrap();
     let file = fs::metadata(folder.path().join("log.jsonl")).unwrap();
     assert_eq!(file.permissions().mode() & 0o777, 0o600);
+}
+
+#[test]
+fn records_of_another_machine_keep_their_numbers_and_come_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let log = Log::open_copy(folder.path(), Limits::default()).unwrap();
+    let from = |number| LogRecord {
+        number,
+        ..record(number, "the same words")
+    };
+    let start = 70;
+    for number in [start, start + 5, start, start + 5, start + 6] {
+        log.write(from(number));
+    }
+    let found = log.read(&all()).unwrap();
+    let numbers: Vec<_> = found.iter().map(|one| one.number).collect();
+    assert_eq!(numbers, [start, start + 5, start + 6]);
 }

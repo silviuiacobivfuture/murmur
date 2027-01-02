@@ -301,6 +301,9 @@ pub(crate) async fn answer(
             Ok(PeerOwnAnswer::Done)
         }
         PeerOwn::Log(wanted) if is_group => Ok(PeerOwnAnswer::Log(hub.fleet.journal.read(wanted)?)),
+        PeerOwn::Keep(records) if is_group => Ok(PeerOwnAnswer::Kept(crate::log::keep(
+            hub, peer.id, records,
+        )?)),
         // On the wrong connection.
         _ => Err(DaemonError::NoRoom),
     }

@@ -58,14 +58,15 @@ fn own(hub: &Hub) -> Result<Vec<(MachineId, Label)>, DaemonError> {
 
 async fn of(hub: &Arc<Hub>, id: MachineId, machine: Label, wanted: LogWanted) -> MachineLog {
     let found = match id == hub.key.id() {
-        true => hub.fleet.journal.read(wanted),
-        false => far(hub, id, wanted).await,
+        true => hub.fleet.journal.read(wanted.clone()),
+        false => far(hub, id, wanted.clone()).await,
     };
     let (records, why) = match found {
         Ok(records) => (records, None),
         Err(error) => {
             let why = Failure::from(&error.about(Some(machine.clone())));
-            (Vec::new(), Some(why))
+            let kept = hub.fleet.journal.copies.read(id, &wanted);
+            (kept.unwrap_or_default(), Some(why))
         }
     };
     MachineLog {

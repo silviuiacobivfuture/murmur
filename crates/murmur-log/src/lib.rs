@@ -9,5 +9,5 @@
 mod files;
 mod queue;
 
-pub use files::{Limits, Wanted};
+pub use files::{Limits, RUN, Wanted, is_critical};
 pub use queue::Log;

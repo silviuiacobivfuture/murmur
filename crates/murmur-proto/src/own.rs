@@ -159,6 +159,9 @@ pub enum PeerOwn {
     Changed { verifier: Vec<u8>, key: MachineId },
     /// In the group: your log. The machine that asks compared the password.
     Log(LogWanted),
+    /// In the group: keep these critical records of mine, in case I am gone. Answered by
+    /// the number of the last one that you have, also if there are none here.
+    Keep(Vec<LogRecord>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +176,7 @@ pub enum PeerOwnAnswer {
     },
     Done,
     Log(Vec<LogRecord>),
+    Kept(u64),
 }
 
 /// The password of the Human, their machines, and logging in.

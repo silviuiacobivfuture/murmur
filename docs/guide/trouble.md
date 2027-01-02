@@ -234,7 +234,8 @@ murmur logs --text plan.txt
 
 The last command shows all about one file, on the machine that sent it and on the one that got it.
 
-- If a machine is off, `murmur logs` says so, and shows the logs of the others.
+- If a machine is off, `murmur logs` says so. You still see its warnings, errors, starts and stops,
+  because each machine sends them to your other machines at once.
 - If the clock of a machine is wrong, `murmur logs` says so, and corrects the times.
 - A code in `[ ]` is the code of an error. `murmur explain` tells you more about it.
 - The log has the names of files, rooms and machines. It never has the text of messages, what you

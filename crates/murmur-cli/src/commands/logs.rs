@@ -62,7 +62,14 @@ fn text(look: &Look, machines: &[MachineLog], limit: usize) -> String {
     }
     for log in machines {
         if let Some(why) = &log.why {
-            let words = format!("No log from {}: {}. {}.", log.machine, why.message, why.fix);
+            let words = match log.records.is_empty() {
+                true => format!("No log from {}: {}. {}.", log.machine, why.message, why.fix),
+                false => format!(
+                    "{} does not answer: {}. You see what it sent before: warnings, errors, \
+                     starts and stops.",
+                    log.machine, why.message
+                ),
+            };
             text += &format!("{}\n", look.hint(&clean(&words)));
         }
         if log.ahead != 0 {

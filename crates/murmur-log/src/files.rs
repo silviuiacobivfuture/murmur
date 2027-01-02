@@ -4,12 +4,15 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufRead, BufReader, Write},
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use murmur_proto::{LogLevel, LogPart, LogRecord};
 
 const CURRENT: &str = "log.jsonl";
 const ENDING: &str = "jsonl";
+/// The records about a start or a stop of murmur have this in `about`.
+pub const RUN: &str = "run:";
 /// Longer ones are not from murmur.
 const MAX_LINE: usize = 16 * 1024;
 
@@ -45,6 +48,8 @@ pub struct Wanted {
     pub after: u64,
     /// In the text, the code or what it is about, in any case.
     pub text: String,
+    /// Only what the other machines of the Human keep too, see `is_critical`.
+    pub critical: bool,
     /// At most the newest this many.
     pub limit: usize,
 }
@@ -58,10 +63,16 @@ impl Wanted {
         };
         record.number > self.after
             && record.at >= self.since
+            && (!self.critical || is_critical(record))
             && self.level.is_none_or(|level| record.level >= level)
             && (self.parts.is_empty() || self.parts.contains(&record.part))
             && (self.text.is_empty() || has_text())
     }
+}
+
+/// What helps to find out why a machine is gone: warnings, errors, and its starts and stops.
+pub fn is_critical(record: &LogRecord) -> bool {
+    record.level >= LogLevel::Warning || record.about.starts_with(RUN)
 }
 
 pub(crate) struct Files {
@@ -73,7 +84,7 @@ pub(crate) struct Files {
 }
 
 impl Files {
-    pub(crate) fn open(folder: &Path, limits: Limits) -> io::Result<Self> {
+    pub(crate) fn open(folder: &Path, limits: Limits, first: u64) -> io::Result<Self> {
         fs::create_dir_all(folder)?;
         let path = folder.join(CURRENT);
         let last = names(folder)?
@@ -91,13 +102,19 @@ impl Files {
             limits,
             file,
             bytes,
-            next: last.unwrap_or(0) + 1,
+            next: last.map_or(first, |last| last + 1),
         })
     }
 
-    /// Gives it its number.
+    /// Gives it its number, or keeps the one that it has from another machine. One that is
+    /// here already is left out.
     pub(crate) fn write(&mut self, mut record: LogRecord) -> io::Result<()> {
-        record.number = self.next;
+        if record.number == 0 {
+            record.number = self.next;
+        } else if record.number < self.next {
+            return Ok(());
+        }
+        let next = record.number + 1;
         let mut line = serde_json::to_vec(&record)?;
         line.push(b'\n');
         if self.bytes > 0 && self.bytes + line.len() as u64 > self.limits.file_bytes {
@@ -106,7 +123,7 @@ impl Files {
         // In one piece, so that a reader never sees half of it.
         self.file.write_all(&line)?;
         self.bytes += line.len() as u64;
-        self.next += 1;
+        self.next = next;
         Ok(())
     }
 
@@ -133,6 +150,13 @@ impl Files {
     }
 }
 
+/// Numbers go on growing if somebody deletes the log, since other machines remember the last
+/// one that they got.
+pub(crate) fn first() -> u64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(1, |now| now.as_millis() as u64)
+}
+
 /// The newest that fit, oldest first. Reads the files without the one who writes them.
 pub(crate) fn read(folder: &Path, wanted: &Wanted) -> io::Result<Vec<LogRecord>> {
     let mut found = Vec::new();
@@ -143,10 +167,14 @@ pub(crate) fn read(folder: &Path, wanted: &Wanted) -> io::Result<Vec<LogRecord>>
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error),
         };
-        let mut here: Vec<_> = here.filter(|record| wanted.fits(record)).collect();
+        let mut is_older = false;
+        let mut here: Vec<_> = here
+            .inspect(|record| is_older |= record.number <= wanted.after)
+            .filter(|record| wanted.fits(record))
+            .collect();
         here.reverse();
         found.extend(here);
-        if found.len() >= wanted.limit {
+        if is_older || found.len() >= wanted.limit {
             break;
         }
     }

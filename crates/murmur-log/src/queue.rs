@@ -37,7 +37,15 @@ pub struct Log {
 
 impl Log {
     pub fn open(folder: &Path, limits: Limits) -> io::Result<Self> {
-        let files = Files::open(folder, limits)?;
+        Self::start(folder, Files::open(folder, limits, files::first())?)
+    }
+
+    /// For records of another machine, which have their numbers.
+    pub fn open_copy(folder: &Path, limits: Limits) -> io::Result<Self> {
+        Self::start(folder, Files::open(folder, limits, 1)?)
+    }
+
+    fn start(folder: &Path, files: Files) -> io::Result<Self> {
         let (jobs, incoming) = sync_channel(WAITING);
         let missed = Arc::new(AtomicU64::new(0));
         let count = missed.clone();
@@ -117,6 +125,10 @@ fn write(files: &mut Files, record: Option<LogRecord>) {
 
 fn is_same(before: &LogRecord, record: &LogRecord) -> bool {
     let limit = SAME.as_millis() as u64;
+    // One of another machine has its number, and was counted there.
+    if record.number != 0 {
+        return false;
+    }
     let of = |one: &LogRecord| LogRecord {
         at: 0,
         number: 0,

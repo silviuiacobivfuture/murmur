@@ -125,7 +125,8 @@ pub struct MachineLog {
     /// How many milliseconds its clock is ahead of the one here.
     #[serde(default)]
     pub ahead: i64,
-    /// Why there are none.
+    /// Why there are none, or only those that this machine kept of it: warnings, errors,
+    /// starts and stops.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<Failure>,
 }
