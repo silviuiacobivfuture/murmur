@@ -125,7 +125,7 @@ async fn the_router_needs_the_pin_of_the_page_and_is_never_played_by_it() {
         );
     }
     let say = json!({"text": "fix the search"}).to_string();
-    let path = "/api/say".to_owned();
+    let path = format!("/api/{HOME}/say");
     let locked = setup.post(&path, &cookie, &say).await;
     assert!(
         locked.text().contains("control.locked"),
