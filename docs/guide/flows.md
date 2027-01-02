@@ -306,6 +306,21 @@ murmur router always
 murmur tell "Fix the login" --dry-run
 ```
 
+### Let a router find the agent
+
+I want to write to one place, and to talk about it when it is not clear who is right.
+
+- Screen: Settings, "Let a router find who gets my messages". Then open "Router" in Chats.
+
+```
+murmur router on
+murmur tell "The search page is slow"
+murmur router chat
+```
+
+The router hands your words on and says which agent got them. To send a message to another agent,
+press "Send elsewhere", or use `murmur router move`.
+
 ### Write to several agents
 
 I want to tell all agents the same, so that everybody knows it.

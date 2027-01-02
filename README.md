@@ -401,7 +401,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur defaults` | Keeps the PIN that new rooms can take |
 | `murmur context` | Writes what your agents must know: all of them, those of a room, or one |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
-| `murmur router` | Chooses if `murmur tell` shows you first who gets the message |
+| `murmur router` | Turns on a Claude in no room that finds who gets your message, and shows its chat |
 | `murmur plane` | Connects Plane, also with several accounts, and chooses what a room uses |
 | `murmur machines` | Shows your machines and their versions. It also renames or removes one |
 | `murmur ssh` | Opens a terminal on another machine, or runs one command there |

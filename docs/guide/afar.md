@@ -98,7 +98,7 @@ To invite somebody into one, go to a machine that is in it.
 | `murmur hotkeys test --on desk` | Shows which keys arrive, while somebody presses them there |
 | `murmur hotkeys remove --on desk` | Takes the hotkeys out |
 | `murmur storage keep --files 20GB --on desk` | Changes how much the machine keeps |
-| `murmur router always --on desk` | Changes when `murmur tell` asks you |
+| `murmur router always --on desk` | Changes when `murmur tell` asks you. The router itself is the same on all your machines |
 | `murmur defaults pin --on desk` | Sets the default PIN for new rooms |
 | `murmur room new shop --on desk` | Creates a room there |
 | `murmur room rename shop store --on desk` | Gives a room there another name |
