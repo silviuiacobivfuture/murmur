@@ -137,7 +137,7 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
                 why.map(|why| (lead, why))
             }
             // The group of the machines has no lead before the Human wants a router.
-            None if own::is_group(hub) => None,
+            None if own::is_place(hub) => None,
             None => {
                 let settled = steady.map(|since| since + house.timing.lead_settles);
                 let is_settled = settled.is_some_and(|at| at <= Instant::now());
