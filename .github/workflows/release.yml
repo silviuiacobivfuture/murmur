@@ -40,6 +40,10 @@ jobs:
             echo "::error::docs/NOTES.txt is not about $version"
             exit 1
           fi
+          if ! grep -qF "## $version (" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has nothing about $version"
+            exit 1
+          fi
 
   checks:
     name: Checks
