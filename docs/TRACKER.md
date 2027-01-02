@@ -291,6 +291,11 @@ Asked on 2026-12-26.
 | 255 | Chat between people, with sounds of its own | Agreed | Asked for on 2027-01-02 |
 | 256 | The screen in herdr does all that the page does | Agreed | Asked for on 2027-01-02 |
 | 257 | Check README and guide against the code again: complete and true | Agreed | Asked for on 2027-01-02. After the parts that are being written are joined, so that it is true for them too |
+| 258 | Own computers run the builds and tests. Only macOS stays on GitHub | Agreed | Asked for on 2027-01-02. The Human adds the machines, the workflows are prepared for them |
+| 259 | What the terminal can do is on the screens too | In progress | Asked for on 2027-01-01. Open: share a text from the clipboard view, the longer explanation of an error, what the words mean, send a task to review, install the plugin, and smaller ones |
+| 260 | Faster: a budget for each release, rooms with 50 agents and 100,000 messages, files from several machines at once, search | Agreed | Asked for on 2027-01-01. For 1.0 |
+| 261 | Safer: random input against every reader of data, a backup of the release key, the papers for an outside review | Agreed | Asked for on 2027-01-01. For 1.0. The review itself needs another person |
+| 262 | Shorter ways through the screens, from the sweep of 2027-01-01 | Agreed | Asked for on 2027-01-01. The list is made, the corrections are open |
 
 ## Waiting for a look on real machines
 
