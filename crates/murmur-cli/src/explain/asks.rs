@@ -226,6 +226,25 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.pace",
+        "The project has a rule for writing and testing. Many agents write now, or others test first. So this task waits, or its tests do.",
+        &[
+            "Wait. murmur tells the agent when it is its turn.",
+            "See the phase and the rule with `murmur room pace SHOP`.",
+            "Change the phase with `murmur room pace SHOP write` or `murmur room pace SHOP test`.",
+            "Turn the rule off with `murmur room pace SHOP --rule off`.",
+        ],
+    ),
+    entry(
+        "task.pace_rule",
+        "The phase or the rule cannot be like this. A test phase needs a task that is in work or in review, and each number has limits.",
+        &[
+            "Look how the project stands with `murmur room pace SHOP`.",
+            "Choose from 1 to 50 agents, and from 5 to 100 percent of the processor.",
+            "Turn the checks on with `murmur room level SHOP normal` if the level is Off.",
+        ],
+    ),
+    entry(
         "task.own_work",
         "Whoever worked on a task cannot review it, also under another name.",
         &["The lead names another reviewer. If there is none, the Human finishes the task."],

@@ -141,6 +141,24 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
             let what = format!("How murmur checks {}", clean(key));
             Facts::new(what, before, level.preset.word()).means(level.preset.about())
         }
+        Change::Pace {
+            key, phase, rule, ..
+        } => {
+            let pace = status.and_then(|status| status.settings.pace_of(key));
+            let what = format!("When agents write and test in {}", clean(key));
+            match (phase, rule) {
+                (Some(phase), _) => {
+                    let before = pace.map(|pace| pace.phase.word());
+                    Facts::new(what, before, phase.word()).means(phase.about())
+                }
+                (None, rule) => {
+                    let before = pace.map(|pace| pace.rule.words());
+                    let after = rule.unwrap_or_default().words();
+                    Facts::new(what, before.as_deref(), after)
+                        .means("murmur tells your agents. It cannot stop what they run.")
+                }
+            }
+        }
         Change::Program {
             project,
             key,

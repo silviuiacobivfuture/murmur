@@ -6,7 +6,9 @@ use clap::{Args, Subcommand, ValueEnum};
 use murmur_core::Label;
 use murmur_proto::{Language, Sender, WorkRole};
 
-use super::{CheckWord, Entry, LevelWord, On, Share, Switch, Templates, levels, share};
+use super::{
+    CheckWord, Entry, LevelWord, On, PaceWords, PhaseWord, Share, Switch, Templates, levels, share,
+};
 use crate::CliError;
 
 pub const ROOM: &str = "\
@@ -246,6 +248,15 @@ pub enum Room {
         /// Take the command away
         #[arg(long, conflicts_with = "command")]
         none: bool,
+    },
+    /// Show or set when agents write and when they test in a project
+    #[command(after_help = levels::PACE)]
+    Pace {
+        /// Its key, such as SHOP; leave it out to see all
+        project: Option<String>,
+        phase: Option<PhaseWord>,
+        #[command(flatten)]
+        words: PaceWords,
     },
     /// Choose whether the lead may begin tasks that others wrote in Plane
     Others {

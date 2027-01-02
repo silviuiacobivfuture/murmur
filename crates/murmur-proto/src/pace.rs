@@ -89,6 +89,29 @@ impl PaceRule {
             .then(|| "the part of the processor has to be from 5 to 100 percent".into())
     }
 
+    /// All of it, in one or two sentences.
+    pub fn words(&self) -> String {
+        if !self.on {
+            return "Agents write and test as they like.".into();
+        }
+        let agents = |count: u8| match count {
+            1 => "1 agent".to_owned(),
+            _ => format!("{count} agents"),
+        };
+        let next = match self.auto {
+            true => "murmur changes the phase by itself.",
+            false => "Only you change the phase.",
+        };
+        format!(
+            "Up to {} write at once. While more than {} write, nobody runs tests. In the test phase \
+             up to {} test at once, with {} percent of the processor. {next}",
+            agents(self.writers),
+            self.quiet_above,
+            agents(self.testers),
+            self.processor
+        )
+    }
+
     /// What one agent should use while it tests, in percent.
     pub fn share(&self) -> u8 {
         (self.processor / self.testers.max(1)).max(1)

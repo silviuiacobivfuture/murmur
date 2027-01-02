@@ -340,7 +340,7 @@ impl<A, T> TaskAct<A, T> {
                 (&[Human, Lead, Worker, Reviewer], from)
             }
             (Self::Checked { .. }, InWork) => (&[Murmur], from),
-            (Self::Written { .. }, InWork) => (&[Human, Worker], from),
+            (Self::Written { .. }, InWork) => (&[Worker], from),
             (Self::Ran { .. }, InWork | Review) => (&[Worker, Reviewer], from),
             (Self::Time { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
             (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
