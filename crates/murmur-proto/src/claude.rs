@@ -239,6 +239,7 @@ pub struct ClaudeParts {
 #[serde(rename_all = "snake_case")]
 pub enum ClaudeScreen {
     Context,
+    Usage,
     Servers,
     Plugins,
     Rules,
@@ -249,8 +250,9 @@ pub enum ClaudeScreen {
 }
 
 impl ClaudeScreen {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Context,
+        Self::Usage,
         Self::Servers,
         Self::Plugins,
         Self::Rules,
@@ -262,14 +264,15 @@ impl ClaudeScreen {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Context => "Context",
+            Self::Context => "New conversation",
+            Self::Usage => "Usage",
             Self::Servers => "MCP servers",
             Self::Plugins => "Plugins",
             Self::Rules => "Rules for tools",
             Self::Hooks => "Hooks",
             Self::Memory => "CLAUDE.md",
             Self::Skills => "Skills",
-            Self::Status => "Claude Code",
+            Self::Status => "Status",
         }
     }
 
@@ -277,6 +280,7 @@ impl ClaudeScreen {
     pub fn of_command(name: &str) -> Option<Self> {
         Some(match main_name(name) {
             "clear" => Self::Context,
+            "usage" | "cost" => Self::Usage,
             "mcp" => Self::Servers,
             "plugin" => Self::Plugins,
             "permissions" => Self::Rules,

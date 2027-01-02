@@ -284,7 +284,7 @@ pub(crate) fn word(engine: &Engine, session: &str) -> Result<(), EngineError> {
 }
 
 /// The Human began a new conversation in the Claude of an agent, which is a word of theirs.
-pub(crate) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
+pub(super) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
     let mut all = load(engine);
     let Some(mut meter) = all.remove(from) else {
         return Ok(());

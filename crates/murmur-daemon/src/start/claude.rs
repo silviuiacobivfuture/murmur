@@ -99,7 +99,7 @@ pub(super) fn own_folder(data: &Path) -> Result<PathBuf, DaemonError> {
 }
 
 /// Whether this can be an ID of Claude Code, and no option.
-pub(super) fn is_id(text: &str) -> bool {
+pub(crate) fn is_id(text: &str) -> bool {
     (6..=64).contains(&text.len())
         && !text.starts_with('-')
         && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')

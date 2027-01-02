@@ -102,7 +102,10 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         // They need a program with a key, or are for an agent.
         | Request::Subagents(SubagentAsk::Take { .. } | SubagentAsk::Stop { .. })
         | Request::Drive(
-            DriveAsk::Listen { .. } | DriveAsk::Tell { .. } | DriveAsk::Ran { .. },
+            DriveAsk::Listen { .. }
+            | DriveAsk::Tell { .. }
+            | DriveAsk::Ran { .. }
+            | DriveAsk::Freshed { .. },
         )
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
         // The page is no place where the Human logs in or out: they signed in once.

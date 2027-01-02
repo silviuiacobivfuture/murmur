@@ -1,10 +1,13 @@
 //! `murmur agents`.
 
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
-use murmur_proto::{AgentInfo, ArrangeAsk, Cause, MachineInfo, NoAnswer, Request, Status, Tune};
+use murmur_proto::{
+    AgentInfo, ArrangeAsk, Cause, ClaudeScreen, ContextUse, MachineInfo, NoAnswer, Request, Status,
+    Tune,
+};
 
 use super::{
-    NO_ROOM, Outcome, dismiss, drive, finish, leading, starting, subagents, there, when_back,
+    NO_ROOM, Outcome, dismiss, drive, finish, leading, starting, subagents, there, usage, when_back,
 };
 use crate::{
     Env,
@@ -12,7 +15,7 @@ use crate::{
     daemon::Daemon,
     error::exit,
     look::{Look, Tone, agent_state},
-    table::{cell, column, state_cell, table},
+    table::{Cell, cell, column, state_cell, table},
     text::clean,
 };
 
@@ -47,7 +50,17 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         Some(Agents::Commands { agent, part }) => {
             return drive::commands(env, &mut daemon, &agent, part.as_deref()).await;
         }
-        Some(Agents::Run(args)) => return drive::run(env, &mut daemon, args).await,
+        Some(Agents::Run(args)) => return drive::run(env, &mut daemon, &status, args).await,
+        Some(Agents::Compact(args)) => return usage::compact(env, &mut daemon, args).await,
+        Some(Agents::Clear(args)) => return usage::clear(env, &mut daemon, args).await,
+        Some(Agents::Usage { agent }) => {
+            let of = (&agent.parse()?, ClaudeScreen::Usage);
+            return usage::show(env, &mut daemon, &status, of).await;
+        }
+        Some(Agents::Status { agent }) => {
+            let of = (&agent.parse()?, ClaudeScreen::Status);
+            return usage::show(env, &mut daemon, &status, of).await;
+        }
         Some(Agents::Folders(args)) => {
             return starting::places(env, &mut daemon, &status, args).await;
         }
@@ -166,6 +179,7 @@ pub fn view(look: &Look, status: &Status) -> String {
                 tuned(machine, agent)
                     .map_or_else(String::new, drive::words)
                     .into(),
+                filled(status, machine, agent),
                 policy_text(&reach(status, machine, agent)).into(),
                 cell(Tone::Quiet, folder(machine, &agent.folder)),
             ]
@@ -181,6 +195,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("FOR").optional(3),
         column("ACTIVITY").flexible().optional(2),
         column("MODEL").optional(6),
+        column("CONTEXT").optional(7),
         column("POLICY").optional(4),
         column("FOLDER").flexible().optional(5),
     ];
@@ -227,6 +242,19 @@ fn no_answers(look: &Look, status: &Status) -> String {
         true => lines,
         false => format!("\n{lines}"),
     }
+}
+
+/// How full its context is, such as "82%, nearly full".
+fn filled(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> Cell {
+    let at = Address {
+        agent: agent.name.clone(),
+        machine: machine.name.clone(),
+    };
+    let percent = status.context_of(&at).and_then(ContextUse::percent);
+    percent.map_or_else(
+        || cell(Tone::Quiet, String::new()),
+        |percent| cell(usage::tone(percent), usage::short(percent)),
+    )
 }
 
 /// The model and the effort that it uses, if murmur knows them.

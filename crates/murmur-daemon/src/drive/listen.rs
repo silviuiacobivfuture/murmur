@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use murmur_client::ClientError;
 use murmur_proto::{
-    Activity, AgentCommand, CommandSource, DriveOrder, DriveReply, FoundCommand, MAX_COMMANDS,
-    MAX_RUN_TEXT, Reply, Request, RunEnd, RunState, Told, usable,
+    Activity, AgentCommand, ClaudeScreen, CommandSource, DriveOrder, DriveReply, FoundCommand,
+    LiveParts, MAX_COMMANDS, MAX_LISTED, MAX_RUN_TEXT, Reply, Request, RunEnd, RunState, Told,
+    usable,
 };
 
 use super::kept;
@@ -20,6 +21,8 @@ use crate::{
 /// The longest text about one command.
 const MAX_ABOUT: usize = 400;
 const MAX_NAME: usize = 200;
+/// Of all MCP servers of one Claude.
+const MAX_TOOLS: usize = 2_000;
 /// Claude Code knows three.
 const MAX_WINDOWS: usize = 10;
 
@@ -101,6 +104,9 @@ pub(super) fn tell(hub: &Hub, claude_session: &str, told: Told) -> Result<(), Da
         if let Some(plan) = told.plan {
             known.plan = plan.into_iter().take(MAX_WINDOWS).collect();
         }
+        if let Some(parts) = told.parts {
+            known.parts = Some(checked(parts));
+        }
         if let Some(own) = told.own {
             known.own = own;
         }
@@ -126,12 +132,52 @@ fn command(found: FoundCommand) -> Option<AgentCommand> {
     }
     let source = CommandSource::from_word(&found.source);
     let about = &found.description[..found.description.floor_char_boundary(MAX_ABOUT)];
+    let screen = (source == CommandSource::BuiltIn)
+        .then(|| ClaudeScreen::of_command(name))
+        .flatten()
+        .filter(|screen| is_there(*screen));
     Some(AgentCommand {
         name: name.to_owned(),
         about: about.to_owned(),
         source,
         usable: usable(name, source),
+        screen,
     })
+}
+
+/// The screens of murmur that stand for a panel of Claude Code.
+fn is_there(screen: ClaudeScreen) -> bool {
+    matches!(
+        screen,
+        ClaudeScreen::Context | ClaudeScreen::Usage | ClaudeScreen::Status
+    )
+}
+
+/// The module runs beside other programs, so what it says is cut to what can be true.
+fn checked(mut parts: LiveParts) -> LiveParts {
+    let is_plain = |text: &String| text.len() <= MAX_NAME && !text.contains(char::is_control);
+    for list in [&mut parts.servers, &mut parts.plugins] {
+        list.truncate(MAX_LISTED);
+        list.retain(|one| {
+            !one.name.is_empty()
+                && [&one.name, &one.scope, &one.state]
+                    .into_iter()
+                    .all(is_plain)
+        });
+    }
+    for text in [&mut parts.version, &mut parts.mode] {
+        if !is_plain(text) {
+            text.clear();
+        }
+    }
+    let mut space = MAX_TOOLS;
+    parts.tools.retain(|server, tools| {
+        tools.retain(is_plain);
+        tools.truncate(space);
+        space -= tools.len();
+        is_plain(server) && !tools.is_empty()
+    });
+    parts
 }
 
 /// How far a command is. Only one that was run in this very conversation can change, and

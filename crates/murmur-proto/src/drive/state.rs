@@ -6,7 +6,7 @@ use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
 use super::{AgentCommand, Tune};
-use crate::{AgentSpent, Failure, room::is_false};
+use crate::{AgentAbout, AgentSpent, Failure, room::is_false};
 
 /// All that the Human chose for one agent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +51,9 @@ pub struct AgentState {
     /// How full its context is, and what it used.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub used: Option<Box<AgentSpent>>,
+    /// Not for guests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub about: Option<Box<AgentAbout>>,
     /// Oldest first, at most `KEPT_RUNS`.
     pub runs: Vec<CommandRun>,
 }

@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    EndedSubagent, EntryId, Failure, LimitFacts, OwnFacts, PageFacts,
-    Release, RoleFacts, Starts, Subagent, TaskId, Tools, Tune, TurnEnd, UsedFacts, Warning,
+    EndedSubagent, EntryId, Failure, LimitFacts, OwnFacts, PageFacts, Release, RoleFacts, Starts,
+    Subagent, TaskId, Tools, Tune, TurnEnd, UsedFacts, Warning,
 };
 
 /// What a machine tells about itself. Fields may be added at any time, and kinds to

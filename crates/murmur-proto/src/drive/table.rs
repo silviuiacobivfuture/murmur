@@ -156,14 +156,8 @@ pub(super) const WITH_WORDS: [(&str, &str); 11] = [
     ("cd", "Add the path of a folder."),
     ("config", "Add what to set, such as verbose=true."),
     ("export", "Add the name of a file."),
-    (
-        "mcp",
-        "See \"MCP servers\", or add what to do, such as: reconnect all.",
-    ),
-    (
-        "plugin",
-        "See \"Plugins\", or add what to do, such as: list.",
-    ),
+    ("mcp", "Add what to do, such as: reconnect all."),
+    ("plugin", "Add what to do, such as: list."),
     ("project", "Add the ID of a project, or clear."),
     ("rename", "Add the new name."),
     ("subtask", "Add the task."),
@@ -211,7 +205,7 @@ pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     (
         "clear",
         LEAVES,
-        "Use \"New conversation\" in the context of the agent. It stays in the room there.",
+        "Use \"New conversation\" in the menu of the agent. It stays in the room.",
     ),
     ("color", TERMINAL, TERMINAL_ONLY),
     ("copy", TERMINAL, "Copy the answer from this chat."),
@@ -225,11 +219,7 @@ pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     ("feedback", ACCOUNT, TERMINAL_ONLY),
     ("focus", TERMINAL, TERMINAL_ONLY),
     ("help", PANEL, "This list has all commands of the agent."),
-    (
-        "hooks",
-        PANEL,
-        "See \"Hooks\" in the settings of the agent.",
-    ),
+    ("hooks", PANEL, "Ask the agent which hooks it has."),
     ("ide", PANEL, TERMINAL_ONLY),
     ("import", PANEL, TERMINAL_ONLY),
     ("install-github-app", ACCOUNT, TERMINAL_ONLY),
@@ -238,11 +228,7 @@ pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     ("keybindings", TERMINAL, TERMINAL_ONLY),
     ("login", ACCOUNT, TERMINAL_ONLY),
     ("logout", ACCOUNT, TERMINAL_ONLY),
-    (
-        "memory",
-        PANEL,
-        "See \"CLAUDE.md\" in the settings of the agent.",
-    ),
+    ("memory", PANEL, "Ask the agent to change its CLAUDE.md."),
     (
         "mobile",
         PANEL,
@@ -253,7 +239,7 @@ pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     (
         "permissions",
         PANEL,
-        "See \"Rules for tools\" in the settings of the agent.",
+        "Ask the agent with /update-config, such as: allow npm.",
     ),
     ("powerup", PANEL, TERMINAL_ONLY),
     ("pr-comments", GONE, "Ask the agent to show the comments."),
@@ -282,7 +268,7 @@ pub(super) const BLOCKED: [(&str, &str, &str); 70] = [
     (
         "status",
         PANEL,
-        "See \"Claude Code\" in the settings of the agent.",
+        "murmur shows it in \"Usage and status\" of the agent.",
     ),
     ("statusline", TERMINAL, TERMINAL_ONLY),
     ("stickers", ACCOUNT, TERMINAL_ONLY),

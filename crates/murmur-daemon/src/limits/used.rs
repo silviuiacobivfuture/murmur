@@ -5,12 +5,15 @@
 
 use std::collections::BTreeMap;
 
+use jiff::{Timestamp, tz::TimeZone};
 use murmur_core::Label;
 use murmur_engine::{Engine, EngineError};
-use jiff::{Timestamp, tz::TimeZone};
-use murmur_proto::{AgentSpent, ContextUse, CostTold, Spending, TaskState, Told, TurnUsed, UsedFacts};
+use murmur_proto::{
+    AgentSpent, ContextUse, CostTold, Spending, TaskState, Told, TurnUsed, UsedFacts,
+};
 use serde::{Deserialize, Serialize};
 
+use super::plans;
 use crate::hub::now;
 
 /// In the settings of the room.
@@ -223,8 +226,9 @@ fn task_of(engine: &Engine, name: &Label) -> Option<String> {
 /// Notes what a Claude said of its turns, its context and its cost. Returns whether
 /// something was new.
 pub(crate) fn count(engine: &Engine, session: &str, told: &Told) -> Result<bool, EngineError> {
+    let has_plan = plans::note(engine, session, told)?;
     if told.turns.is_empty() && told.context.is_none() && told.cost.is_none() {
-        return Ok(false);
+        return Ok(has_plan);
     }
     let Some(name) = engine.agents_where(|one| one == session).pop() else {
         return Ok(false);
@@ -253,7 +257,7 @@ pub(crate) fn count(engine: &Engine, session: &str, told: &Told) -> Result<bool,
         is_new |= book.pay((session, &name), task.as_deref(), cost);
     }
     if !is_new {
-        return Ok(false);
+        return Ok(has_plan);
     }
     book.tidy(|session| !engine.agents_where(|one| one == session).is_empty());
     let json = serde_json::to_vec(&book).unwrap_or_default();
@@ -261,8 +265,7 @@ pub(crate) fn count(engine: &Engine, session: &str, told: &Told) -> Result<bool,
     Ok(true)
 }
 
-/// See `murmur_engine::Engine::carry_agent`.
-pub(crate) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
+pub(super) fn carry(engine: &Engine, from: &str, to: &str) -> Result<(), EngineError> {
     let mut book = load(engine);
     let before = book.clone();
     book.carry(from, to);
@@ -296,6 +299,7 @@ pub(crate) fn facts(engine: &Engine) -> UsedFacts {
     let mut facts = UsedFacts {
         gone: book.gone,
         tasks: book.tasks,
+        plans: plans::facts(engine),
         ..UsedFacts::default()
     };
     for (session, context) in book.context {

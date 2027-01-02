@@ -61,6 +61,7 @@ mod people_ask;
 mod permit;
 mod person;
 mod plan;
+mod plan_use;
 mod plane;
 mod plane_rules;
 mod points;
@@ -249,6 +250,10 @@ pub use person::{PersonBond, PersonChat, PersonLine, PersonNote, PersonState};
 pub use plan::{
     LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
     TaskPlace, TaskPlan, TaskQuestion,
+};
+pub use plan_use::{
+    AccountKind, AccountTold, AgentAbout, Fill, NEARLY, NoPlan, OLD_PLAN, OLD_PLAN_NOTE, PLAN_NOTE,
+    PLAN_WINDOWS, PlanUse, WindowNow, plan_of,
 };
 pub use plane::{
     AccountId, AccountInfo, PlaneAccount, PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack,

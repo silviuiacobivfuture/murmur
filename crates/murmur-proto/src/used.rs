@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
+use crate::PlanUse;
+
 /// With each amount of money. murmur has no prices of its own.
 pub const MONEY_NOTE: &str = "The amount is an estimate of Claude Code, and not a bill. On a plan \
      you do not pay this amount.";
@@ -286,6 +288,9 @@ pub struct UsedFacts {
     /// What Claude Code estimates that the conversation of each agent cost so far.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub talks: BTreeMap<Label, CostTold>,
+    /// What the Claude of each agent said of its subscription.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub plans: BTreeMap<Label, PlanUse>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

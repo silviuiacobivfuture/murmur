@@ -112,4 +112,41 @@ pub struct Run {
     /// Do not wait for what it says
     #[arg(long)]
     pub no_wait: bool,
+    /// For /clear: begin the new conversation without a question
+    #[arg(short, long)]
+    pub yes: bool,
+}
+
+pub const CLEAR: &str = "\
+Examples:
+  murmur agents clear api@laptop
+  murmur agents clear api@laptop Look at the open tasks of shop
+
+The agent forgets its conversation. It keeps its name, room, roles, tasks and notes. If it
+works, this happens when its turn is over. It is the same as /clear.";
+
+#[derive(Debug, Args)]
+pub struct Compact {
+    #[arg(value_name = "AGENT@MACHINE")]
+    pub agent: String,
+    /// What the summary must keep
+    pub words: Vec<String>,
+    /// Do not wait for the end
+    #[arg(long)]
+    pub no_wait: bool,
+}
+
+#[derive(Debug, Args)]
+#[command(after_help = CLEAR)]
+pub struct Clear {
+    #[arg(value_name = "AGENT@MACHINE")]
+    pub agent: String,
+    /// What the agent reads first in the new conversation
+    pub words: Vec<String>,
+    /// Begin without a question
+    #[arg(short, long)]
+    pub yes: bool,
+    /// Do not wait until it is done
+    #[arg(long)]
+    pub no_wait: bool,
 }

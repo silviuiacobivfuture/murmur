@@ -58,41 +58,41 @@ fn only(servers: &Map<String, Value>) -> Result<(String, McpDraft), ClaudeRefuse
 }
 
 impl McpDraft {
-/// One server as the files of Claude Code have it.
+    /// One server as the files of Claude Code have it.
     pub fn from_json(server: &Map<String, Value>) -> Result<Self, ClaudeRefused> {
-    let text = |key: &str| {
-        let text = server.get(key).and_then(Value::as_str);
-        text.unwrap_or_default().to_owned()
-    };
-    let values = |key: &str| {
-        let all = server.get(key).and_then(Value::as_object);
-        let all = all.into_iter().flatten().map(|(name, value)| {
-            let value = match value {
-                Value::String(text) => text.clone(),
-                other => other.to_string(),
-            };
-            (name.clone(), McpValue::typed(&value))
-        });
-        all.collect::<BTreeMap<_, _>>()
-    };
-    let kind = match text("type").as_str() {
-        "" if server.contains_key("url") => McpKind::Http,
-        "" => McpKind::Stdio,
-        word => {
-            McpKind::from_word(word).ok_or(wrong("murmur does not know this kind of server"))?
-        }
-    };
-    let args = server.get("args").and_then(Value::as_array);
-    let args = args.into_iter().flatten().filter_map(Value::as_str);
-    Ok(Self {
-        kind,
-        command: text("command"),
-        args: args.map(Into::into).collect(),
-        url: text("url"),
-        env: values("env"),
-        headers: values("headers"),
-    })
-}
+        let text = |key: &str| {
+            let text = server.get(key).and_then(Value::as_str);
+            text.unwrap_or_default().to_owned()
+        };
+        let values = |key: &str| {
+            let all = server.get(key).and_then(Value::as_object);
+            let all = all.into_iter().flatten().map(|(name, value)| {
+                let value = match value {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                };
+                (name.clone(), McpValue::typed(&value))
+            });
+            all.collect::<BTreeMap<_, _>>()
+        };
+        let kind = match text("type").as_str() {
+            "" if server.contains_key("url") => McpKind::Http,
+            "" => McpKind::Stdio,
+            word => {
+                McpKind::from_word(word).ok_or(wrong("murmur does not know this kind of server"))?
+            }
+        };
+        let args = server.get("args").and_then(Value::as_array);
+        let args = args.into_iter().flatten().filter_map(Value::as_str);
+        Ok(Self {
+            kind,
+            command: text("command"),
+            args: args.map(Into::into).collect(),
+            url: text("url"),
+            env: values("env"),
+            headers: values("headers"),
+        })
+    }
 }
 
 fn read_line(text: &str) -> Result<Found, ClaudeRefused> {

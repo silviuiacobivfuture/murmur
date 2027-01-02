@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ContextUse, CostTold, FoundCommand, LiveParts, PlanWindow, Tune, TurnUsed, room::is_false,
+    AccountTold, ContextUse, CostTold, FoundCommand, LiveParts, PlanWindow, Tune, TurnUsed,
+    room::is_false,
 };
 
 /// What a Claude says about itself. Only what is there changes.
@@ -26,6 +27,9 @@ pub struct Told {
     /// How much of the plan is used. An empty list: it has no plan, or does not know.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<Vec<PlanWindow>>,
+    /// With which account it is logged in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<AccountTold>,
     /// Turns that ended since it told the last ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub turns: Vec<TurnUsed>,

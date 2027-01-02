@@ -63,6 +63,7 @@ mod subagents;
 mod tasks;
 mod templates;
 pub(crate) mod there;
+mod usage;
 mod used;
 mod versions;
 mod watch;
