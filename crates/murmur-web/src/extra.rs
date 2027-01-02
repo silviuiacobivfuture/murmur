@@ -8,6 +8,7 @@ use crate::short::without_comments;
 /// A module, so that its names stay apart from those of the page. It uses what
 /// the page has. `task.js` tells the page what there is, so it must be last.
 pub(crate) const SCRIPT: &str = concat!(
+    include_str!("../page/views/task-proposals.js"),
     include_str!("../page/views/task-list.js"),
     include_str!("../page/views/task-sheet.js"),
     include_str!("../page/views/task-proof.js"),

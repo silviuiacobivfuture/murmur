@@ -19,6 +19,7 @@ pub enum Act {
     Unclear,
     Wait,
     Review,
+    Comment,
     Stop,
     Later,
     PutAway,
@@ -42,7 +43,7 @@ const fn words(label: &'static str, help: &'static str) -> Option<Words> {
 }
 
 impl Act {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Allow,
         Self::Accept,
         Self::GiveBack,
@@ -51,6 +52,7 @@ impl Act {
         Self::Unclear,
         Self::Wait,
         Self::Review,
+        Self::Comment,
         Self::Stop,
         Self::Later,
         Self::PutAway,
@@ -63,7 +65,7 @@ impl Act {
             Self::GiveBack => icons::ARROW_BEND_UP_LEFT,
             Self::Give => icons::PAPER_PLANE_RIGHT,
             Self::ToDo => icons::ARROW_UP,
-            Self::Unclear => icons::CHAT_TEXT,
+            Self::Unclear | Self::Comment => icons::CHAT_TEXT,
             Self::Wait | Self::Later => icons::CLOCK,
             Self::Review => icons::USER,
             Self::Stop => icons::ARROW_DOWN,
@@ -82,6 +84,7 @@ impl Act {
             Self::Unclear => "Not clear to me",
             Self::Wait => "Say what it waits for",
             Self::Review => "Choose who reviews it",
+            Self::Comment => "Write a comment",
             Self::Stop => "Take it back",
             Self::Later => "Move to Later",
             Self::PutAway => "Put it away",
@@ -109,6 +112,7 @@ impl Act {
             Self::Unclear => "Told the lead about",
             Self::Wait => "Noted for",
             Self::Review => "Named the reviewer of",
+            Self::Comment => "Wrote about",
             Self::Stop => "Took back",
             Self::Later => "Moved to Later",
             Self::PutAway => "Put away",
@@ -139,6 +143,10 @@ impl Act {
                        empty once it waits for nothing.",
                 is_optional: true,
             }),
+            Self::Comment => words(
+                "What should everybody know?",
+                "It stands with the task, and changes nothing else.",
+            ),
             Self::Stop => words("Why?", "It goes back to To do, and its agent stops."),
             Self::Later => words("Why?", "Nobody begins it until you move it back."),
             Self::Cancel => words(
@@ -191,6 +199,7 @@ impl Act {
                 task,
                 by: who?.clone(),
             },
+            Self::Comment => TaskAct::Comment { task, text },
             Self::Stop => TaskAct::Stop { task, why: text },
             Self::PutAway => TaskAct::PutAway {
                 task,
@@ -230,7 +239,8 @@ pub fn is_asked(task: &TaskInfo) -> bool {
 }
 
 /// Nobody works on a goal itself.
-const OF_GOALS: [Act; 5] = [
+const OF_GOALS: [Act; 6] = [
+    Act::Comment,
     Act::Accept,
     Act::Cancel,
     Act::Unclear,

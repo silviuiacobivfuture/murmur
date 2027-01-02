@@ -17,9 +17,10 @@ use crate::{
     theme::{self, Tone},
 };
 
-const MEANS: &str = "When the lead is gone, you can then start a new Claude there from \
-                     any screen, also from your phone. It uses your Claude plan. Nothing starts \
-                     without you.";
+const MEANS: &str = "If the lead is gone for 3 minutes, murmur then starts a new one \
+                     there by itself, at most 3 in an hour. This needs a PIN for the room. A new \
+                     room also gets its first lead this way. You can start agents there from any \
+                     screen, also from your phone. It uses your Claude plan.";
 
 /// Where a new lead is to start, as far as that was chosen.
 #[derive(Default)]
@@ -43,7 +44,7 @@ fn cannot_start(machine: &MachineInfo) -> Option<String> {
         return Some(format!("{name} needs a newer murmur."));
     }
     let place = match machine.is_this {
-        true => "the room, under “New leads”".into(),
+        true => "the room, under “The lead”".into(),
         false => format!("Machines, on the page of {name}, under “Start agents”"),
     };
     let refused = format!("{name} does not allow it yet. Allow it once in {place}.");

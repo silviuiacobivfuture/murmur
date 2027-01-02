@@ -8,7 +8,7 @@ const OPEN_STATES = ['later', 'to_do', 'in_work', 'review'];
 const inAll = (who, states = OPEN_STATES) => Object.fromEntries(states.map((name) => [name, who]));
 const MAY = {
   edit: inAll('hl'),
-  give: { to_do: 'hl' },
+  give: { to_do: 'hlw' },
   begin: { to_do: 'm' },
   finish: { in_work: 'hw' },
   give_back: { review: 'hr' },
@@ -20,6 +20,7 @@ const MAY = {
   later: { to_do: 'hl' },
   cancel: inAll('hl'),
   unclear: inAll('h'),
+  comment: inAll('hlwr'),
   allow: inAll('h'),
   put_away: inAll('h', [...OPEN_STATES, 'done', 'cancelled']),
 };
@@ -34,6 +35,7 @@ const TASK_ACTS = {
   to_do: ['ARROW_UP', 'Move to To do', 'Moved to To do', 'why', 'Why?', 'The lead reads this and gives it to an agent.'],
   unclear: ['CHAT_TEXT', 'Not clear to me', 'Told the lead about', 'what', 'What is not clear?', 'The lead writes the task again in simpler words.'],
   wait: ['CLOCK', 'Say what it waits for', 'Noted for', 'what', 'What has to happen first?', 'It keeps its state, and everybody sees why it does not go on. Leave it empty once it waits for nothing.'],
+  comment: ['CHAT_TEXT', 'Write a comment', 'Wrote about', 'text', 'What should everybody know?', 'It stands with the task, and changes nothing else.'],
   review: ['USER', 'Choose who reviews it', 'Named the reviewer of'],
   stop: ['ARROW_DOWN', 'Take it back', 'Took back', 'why', 'Why?', 'It goes back to To do, and its agent stops.'],
   later: ['CLOCK', 'Move to Later', 'Moved to Later', 'why', 'Why?', 'Nobody begins it until you move it back.'],
@@ -49,7 +51,7 @@ const mayDo = (what, how, letter) => ((MAY[what] || {})[how] || '').includes(let
 // Somebody else wrote it, or it is risky.
 const isAsked = ({ marks, place = {} }) => Boolean(place.asks_first) || marks.some(({ mark }) => mark === 'foreign');
 // Nobody works on a goal itself.
-const GOAL_ACTS = ['accept', 'cancel', 'unclear', 'put_away', 'allow'];
+const GOAL_ACTS = ['accept', 'cancel', 'comment', 'unclear', 'put_away', 'allow'];
 
 // What the Human can do with a task now, the two that fit best first.
 function actsOf(task) {

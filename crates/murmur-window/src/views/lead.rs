@@ -19,8 +19,8 @@ use crate::{
 const WAIT: &str = "murmur stops asking. As soon as it is back, it leads again. You can still \
                     choose something else later, under Rooms.";
 const LEADS: &str = "It leads the work of this room: it splits up tasks and gathers the \
-     results. Your other agents go on with what they have, but nobody leads them. You decide \
-     what to do.";
+     results. Your other agents go on with what they have, but nobody leads them. After 3 \
+     minutes, murmur gives the lead to another one by itself. You can also decide now.";
 
 /// What the choices are about.
 struct Gone<'a> {
@@ -50,6 +50,7 @@ pub fn card(app: &mut App, ui: &mut Ui, status: &Status) {
             since,
             restartable,
             failure,
+            missing: lacks,
         } => {
             let gone = Gone {
                 agent,
@@ -57,7 +58,8 @@ pub fn card(app: &mut App, ui: &mut Ui, status: &Status) {
                 waits: false,
             };
             let about = gone_for(agent, *since);
-            missing(app, ui, status, &gone, &about, failure.as_ref());
+            let lacks = lacks.as_deref();
+            missing(app, ui, status, &gone, &about, (lacks, failure.as_ref()));
         }
         Leading::Waiting { agent } => {
             let gone = Gone {
@@ -65,7 +67,7 @@ pub fn card(app: &mut App, ui: &mut Ui, status: &Status) {
                 restartable: false,
                 waits: true,
             };
-            missing(app, ui, status, &gone, &agent.to_string(), None);
+            missing(app, ui, status, &gone, &agent.to_string(), (None, None));
         }
     }
 }
@@ -122,7 +124,7 @@ fn missing(
     status: &Status,
     gone: &Gone,
     about: &str,
-    failure: Option<&Failure>,
+    (lacks, failure): (Option<&str>, Option<&Failure>),
 ) {
     ui.push_id("lead", |ui| {
         kit::block(ui, |ui| {
@@ -134,6 +136,10 @@ fn missing(
             let color = Palette::of(ui).tone(tone);
             cards::title(ui, icons::CROWN, color, title, about);
             kit::note(ui, LEADS);
+            if let Some(lacks) = lacks {
+                cards::strong(ui, "murmur found nobody to lead");
+                kit::note(ui, lacks);
+            }
             if let Some(failure) = failure {
                 failed(ui, failure);
             }
@@ -214,7 +220,7 @@ fn another(app: &mut App, ui: &mut Ui, status: &Status, gone: &Address, blocked:
         cards::press(ui, none, "No other agent of yours is running now.");
         return;
     }
-    let about = "One of your running agents leads from now on, besides its own work.";
+    let about = "One of your running agents leads from now on. Its tasks go back to To do.";
     let chosen = cards::outcome(ui, about, |ui| {
         let menu = Select {
             id: "new leader",

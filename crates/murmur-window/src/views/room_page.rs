@@ -9,8 +9,8 @@ use murmur_core::{EVERYBODY, NameCheck, NameProblem, Named, Recipient};
 use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
 
 use super::{
-    home, humans, nets, roles, room_about, room_agents, room_people, room_state, room_tasks,
-    storage,
+    home, humans, nets, room_about, room_agents, room_people, room_state, room_tasks, storage,
+    who_leads,
 };
 use crate::{
     app::App,
@@ -56,9 +56,9 @@ fn parts(app: &App, status: &Status) -> [Part<'static>; 10] {
         part("about", icons::FILE, "What it is for", Some(purpose)),
         part(
             "leads",
-            icons::DESKTOP,
-            "New leads",
-            Some(roles::leads_in_short(status)),
+            icons::CROWN,
+            "The lead",
+            Some(who_leads::in_short(status)),
         ),
         part(
             "nets",
@@ -118,7 +118,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         "people" => humans::show(app, ui, status),
         "machines" => room_people::show(app, ui, status),
         "about" => room_about::show(app, ui, status),
-        "leads" => roles::settings(app, ui, status),
+        "leads" => who_leads::show(app, ui, status),
         "nets" => kit::block(ui, |ui| nets::show(app, ui, status)),
         "storage" => kit::block(ui, |ui| storage::show(app, ui)),
         _ => {

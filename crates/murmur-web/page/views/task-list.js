@@ -44,12 +44,13 @@ const overviewNow = () => latePart(flowScript, 'overview', overviewGhost) || (!f
 function listPart(project) {
   const { group, closed } = board;
   const all = openTasks().filter((task) => !project || task.project === project);
+  const proposed = !group && proposalsSection(project);
   const listed = (group === 'closed' ? (closed && closed.tasks) || [] : all).filter((task) => (!project || task.project === project) && (!group || group === 'closed' || groupOf(task) === group));
   return [
     (all.length > 0 || group !== '') && taskFilters(all),
     group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),
-    listed.length ? column('tasks', WIDEST, !project && !group && overviewNow(), byGroup(listed).map(taskGroup))
-      : !project && !group && taskProjects().length ? column('tasks', WIDEST, overviewNow(), noTasks(true, group)) : noTasks(true, group),
+    listed.length ? column('tasks', WIDEST, !project && !group && overviewNow(), proposed, byGroup(listed).map(taskGroup))
+      : !project && !group && taskProjects().length ? column('tasks', WIDEST, overviewNow(), proposed, noTasks(true, group)) : [proposed, noTasks(true, group)],
   ];
 }
 
