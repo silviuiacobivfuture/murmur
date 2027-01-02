@@ -1530,6 +1530,9 @@ in the browser.
   `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`,
   `/own.js`). The messages, the clipboard and the transfers are in `/chat.js`. The settings of
   the web page, its address as a picture and the sheets for an invitation are in `/sheets.js`.
+  Sharing a text, "Go on" for an agent that stopped and the long explanation of an error are in
+  `/ways.js`, and in `ways.rs` of the window. The entries of `murmur explain` belong to the command
+  line: `main` gives them to both with `murmur_proto::explain_with`.
   `/first.js` is not counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. Each machine answers, and one serves it. It listens only on

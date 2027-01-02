@@ -9,6 +9,8 @@ use crate::short::without_comments;
 /// has. Only `start.js`, which tells the page what there is, must be last.
 pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/inbox/groups.js"),
+    include_str!("../page/kit/versions.js"),
+    include_str!("../page/inbox/versions.js"),
     include_str!("../page/inbox/claude.js"),
     include_str!("../page/inbox/answered.js"),
     include_str!("../page/inbox/view.js"),
@@ -23,6 +25,6 @@ mod tests {
 
     #[test]
     fn it_stays_small() {
-        assert!(SERVED.len() < 32_000, "{} bytes", SERVED.len());
+        assert!(SERVED.len() < 40_000, "{} bytes", SERVED.len());
     }
 }

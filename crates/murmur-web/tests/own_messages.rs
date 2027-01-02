@@ -80,3 +80,19 @@ async fn what_is_not_understood_reaches_nobody() {
     }
     assert!(setup.daemon.asked().is_empty());
 }
+
+#[tokio::test]
+async fn an_error_without_an_entry_has_none_and_only_phones_may_ask() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let body = json!({"code": "no.such_code"}).to_string();
+    let answer = setup.post("/api/explain", &cookie, &body).await;
+    assert_eq!((answer.status, answer.text().as_str()), (200, "null"));
+    for path in ["/api/explain", "/api/clip"] {
+        assert_eq!(setup.post(path, "", &body).await.status, 401);
+        let more = json!({"code": "a", "text": "a", "files": ["/etc/passwd"]});
+        let answer = setup.post(path, &cookie, &more.to_string()).await;
+        assert_eq!(answer.status, 400);
+    }
+    assert!(setup.daemon.asked().is_empty());
+}

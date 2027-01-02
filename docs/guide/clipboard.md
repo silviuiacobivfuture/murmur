@@ -19,6 +19,8 @@ murmur paste
 
 4. Paste it there as usual.
 
+A phone has no keys for this. On the page or in the window, open Clipboard and press "Share a text".
+
 This works with text, pictures, files and full folders. A folder arrives with all its contents.
 
 The clipboard is for you, not for your agents. It works between your own machines, in all of your

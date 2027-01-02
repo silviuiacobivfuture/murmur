@@ -182,7 +182,7 @@ murmur agents folders --on laptop
 murmur agents start --on laptop --folder ~/code/shop --name api
 ```
 
-- Screen: open "Agents" and press "New agent". You can also allow the machine there.
+- Screen: open "Agents" and press "New agent". Choose the folder, then press "Allow and start".
 
 The agent joins the room by itself. On the machine of another person, the third command only
 asks that person.
@@ -950,6 +950,13 @@ murmur paste
 This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
 the keys, and `murmur hotkeys remove` removes them.
 
+### Share a text from a phone
+
+I want to put a link or a code from my phone on my computer, so that I do not type it.
+
+- Screen: open Clipboard and press "Share a text". Paste or write the text, then press "Share".
+  murmur says which keys paste it on the computer.
+
 ### Collect files, and continue a paste
 
 I want to collect files from several places, so that I paste them all at once.
@@ -1442,6 +1449,8 @@ murmur fix
 murmur doctor
 murmur explain tailnet.shields_up
 ```
+
+- Screen: press "More about this" below an error.
 
 `fix` asks before each change. `doctor` only looks. `explain` says more about an error code.
 

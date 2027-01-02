@@ -40,7 +40,7 @@ const context = vm.createContext({
 });
 context.window = context;
 const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
-vm.runInContext([...listed.slice(0, -1), 'tests/gallery.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
+vm.runInContext([...listed.slice(0, -1), 'page/kit/versions.js', 'tests/gallery.js'].map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 const { gallery } = context;
 const { shop } = gallery;

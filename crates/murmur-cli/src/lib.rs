@@ -39,7 +39,7 @@ pub use commands::{
 };
 pub use env::{Env, TYPED_IN, data_folder};
 pub use error::{CliError, exit};
-pub use explain::{Explanation, all as explanations, find as explanation};
+pub use explain::{Explanation, all as explanations, explained, find as explanation};
 pub use look::{Look, Tone};
 pub use meant::distance;
 pub use prompt::{Input, Offer, Screen};

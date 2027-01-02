@@ -22,6 +22,7 @@ use crate::{
     text,
     texts::Telling,
     views::{humans::invited, updates},
+    ways::Way,
 };
 
 use net::net;
@@ -152,6 +153,8 @@ pub enum Action {
     Driving(Box<Doing>),
     /// A room that two people control.
     Share(Sharing),
+    /// A text for the clipboard, or an agent that goes on.
+    Way(Way),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -245,6 +248,7 @@ impl Action {
             Self::Move(moved) => moved.failed(),
             Self::Driving(doing) => doing.failed(),
             Self::Share(sharing) => sharing.failed(),
+            Self::Way(way) => way.failed(),
         }
     }
 
@@ -369,6 +373,7 @@ impl Action {
             Self::Move(moved) => moved.succeeded(reply),
             Self::Driving(doing) => doing.succeeded(),
             Self::Share(sharing) => sharing.succeeded(),
+            Self::Way(way) => way.succeeded(),
         }
     }
 }

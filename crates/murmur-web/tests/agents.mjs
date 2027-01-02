@@ -1,5 +1,5 @@
-// The rows for new agents on the page: what others answered, and words of subagents in
-// one line. The daemon is imitated.
+// The rows for new agents on the page, the first start on a machine with one yes, and the
+// short ways of `ways.rs`. The daemon is imitated.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -96,5 +96,105 @@ assert.ok(!all.includes('never'));
 context.words = '**Begin** with `the list`.';
 const plain = run('chat.made.plainText(words)');
 assert.ok(!/[*`]/.test(plain) && plain.startsWith('Begin with the list'), plain);
-console.log('The rows for new agents work');
+
+// The folder comes first. What it needs is said there, and one press allows it and starts.
+vm.runInContext(`(() => { ${text(listed('src/ways.rs'))} })()`, context);
+const folder = (name, allowed) => ({ path: `/home/dev/${name}`, name, trusted: true, allowed });
+const place = (more = {}) => ({
+  allowed: false, is_paused: false, folders: { any: false, list: [] }, terms: ['Your phone can start Claude on desk.', 'Agents can start only where they worked.', 'It has your rights.'],
+  terms_any: ['Agents can start in every folder of this computer.'], background: true, home: '/home/dev', recent: [folder('shop', false), folder('site', true)], ...more,
+});
+const sheet = () => run("h('div', null, state.overlay.view(state.overlay))");
+const open = async (more) => {
+  answers['asks/start'] = ({ ask }) => [200, ask === 'look' ? place(more) : { id: 's1' }];
+  run('given.pin_set = true; state.unlocked = true; state.overlay = null; agentScript.made.openNewAgent()');
+  await settled();
+  sent();
+};
+const row = (name) => sheet().all.find((node) => node.attributes.role === 'radio' && node.text.includes(name));
+await open();
+assert.match(sheet().text, /Folder.*Name.*Allow starts on desk\?.*Your phone can start Claude on desk/);
+assert.ok(!buttons(sheet()).includes('Start agent'));
+row('shop').onclick();
+assert.match(sheet().text, /Agents can start in \/home\/dev\/shop, in everything inside, and where your agents worked before/);
+assert.match(sheet().text, /It has your rights/);
+assert.deepEqual(sent(), [], 'a folder alone opens nothing');
+let tries = 0;
+answers['asks/control'] = ({ password }) => {
+  tries += 1;
+  return password === 'right' ? [200, { parts: [{ part: 'starts' }] }] : [400, { code: 'proof.password', message: 'it wants the password', why: 'w', fix: 'f' }];
+};
+press(sheet(), 'Allow and start');
+await settled();
+assert.equal(sent().filter(([, { ask }]) => ask === 'new').length, 0, 'without a yes nothing starts');
+assert.match(find(sheet(), 'Allow and start').attributes['data-tip'], /Type your murmur password/);
+write(sheet(), 'start-password', 'right');
+press(sheet(), 'Allow and start');
+await settled();
+const [[, yes], [, start]] = sent();
+assert.deepEqual([tries, yes.parts, yes.folders, start.ask, start.agent.folder], [2, ['starts'], { any: false, list: ['/home/dev/shop'] }, 'new', '/home/dev/shop']);
+// A refusal of the yes starts nothing and says why.
+answers['asks/control'] = () => [200, { parts: [{ part: 'starts', problem: { code: 'start.folder', message: 'the folder is gone', why: 'w', fix: 'f' } }] }];
+await open({ allowed: true });
+row('shop').onclick();
+assert.match(sheet().text, /Allow this folder\?.*Agents can also start in/);
+press(sheet(), 'Allow and start');
+await settled();
+assert.deepEqual(sent().map(([, { ask }]) => ask), ['permit']);
+assert.match(sheet().text, /the folder is gone/);
+// What is allowed needs no yes.
+row('site').onclick();
+assert.ok(buttons(sheet()).includes('Start agent') && !sheet().text.includes('Allow this folder?'));
+// A machine that does not trust this one says no folders, so the yes comes first.
+await open({ home: '', recent: [] });
+assert.ok(buttons(sheet()).includes('Allow it') && !sheet().text.includes('Choose another folder'));
+
+// A text for the clipboard, with the keys of this machine.
+answers['asks/control'] = () => [200, { local: { keys: { installed: true, loaded: true, keys: [{ action: 'paste', keys: 'Super+Alt+Shift+V' }] } } }];
+answers.clip = () => [400, { code: 'clipboard.full', message: 'there is no room', why: 'w', fix: 'f' }];
+run('state.overlay = null; ways.made.openText()');
+sheet();
+await settled();
+assert.match(sheet().text, /On desk, press Super\+Alt\+Shift\+V to paste it/);
+assert.match(find(sheet(), 'Share').attributes['data-tip'], /Write or paste a text first/);
+write(sheet(), 'shared-text', 'https://shop.example');
+sent();
+press(sheet(), 'Share');
+await settled();
+assert.deepEqual(sent(), [['clip', { text: 'https://shop.example' }]]);
+assert.match(sheet().text, /there is no room/);
+assert.equal(byId(sheet(), 'shared-text').value ?? byId(sheet(), 'shared-text').attributes.value, 'https://shop.example');
+answers.clip = () => [204];
+press(sheet(), 'Share');
+await settled();
+assert.equal(run('state.overlay'), null);
+
+// An agent that stopped goes on with one press, and what is written to it stays.
+run(`state.status.machines[0].facts.turns = { api: { end: { error: { kind: 'rate_limit', until: 'resets 3pm' } }, at: 5 } }`);
+assert.match(run("stoppedOf(machines()[0], machines()[0].agents[0]).about"), /Claude says: resets 3pm/);
+const going = () => run("h('div', null, ways.made.goOnPart('api@desk'))");
+sent();
+press(going(), 'Go on: api');
+assert.match(find(going(), 'Go on: api').text, /Asked it to go on/);
+await settled();
+assert.deepEqual(sent().map(([path, { to, text: said }]) => [path, to, said]), [['send', 'api@desk', 'Go on where you stopped.']]);
+assert.ok(!going().text.includes('did not go on'));
+run('var clock = Date.now; Date.now = () => clock() + 31000');
+assert.match(going().text, /did not go on\. Look at its window.*Go on/);
+run('Date.now = clock');
+// Words do not help somebody who is signed out.
+run(`state.status.machines[0].facts.turns.api = { end: { error: { kind: 'authentication_failed' } }, at: 9 }`);
+assert.equal(run("ways.made.goOnPart('api@desk')"), null);
+
+// What an error means is asked for once, and one without an entry has no button.
+answers.explain = ({ code }) => [200, code === 'start.folder' ? { code, meaning: 'It may not be used.', steps: ['Allow it.', 'Choose another one.'] } : null];
+const told = (code) => run(`h('div', null, ways.made.explainPart('${code}'))`);
+told('start.folder');
+told('a.b');
+await settled();
+assert.equal(told('a.b').text, '');
+press(told('start.folder'), 'More about this');
+assert.match(told('start.folder').text, /It may not be used\..*Allow it\..*Choose another one\./);
+assert.equal(sent().filter(([path]) => path === 'explain').length, 2);
+console.log('The rows for new agents and the short ways work');
 process.exit(0);

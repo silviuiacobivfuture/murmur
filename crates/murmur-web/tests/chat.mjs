@@ -167,7 +167,7 @@ assert.match(list().text, /Works: Bash: cargo test/);
 desk.agents[0] = agent('api');
 desk.facts.turns = { api: { end: { error: { kind: 'rate_limit' } }, at: NOW - 60000 } };
 show([old]);
-assert.match(list().text, /Stopped: limit reached.*When the limit ends, write to it to go on/);
+assert.match(list().text, /Stopped: limit reached.*your plan allows for now/);
 desk.facts.turns = { api: { end: 'later', at: NOW } };
 show([old]);
 assert.doesNotMatch(list().text, /Stopped/);

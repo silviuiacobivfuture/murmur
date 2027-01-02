@@ -16,6 +16,7 @@ use crate::{
     people,
     text::{self, one_line, plural},
     theme::{self, Tone},
+    ways,
 };
 
 /// Tasks that are shown at first.
@@ -123,7 +124,7 @@ fn stopped(app: &App, status: &Status) -> Vec<Line> {
         Line {
             glyph: stopped.look.icon,
             title: format!("{title}: {}", stopped.look.word.to_lowercase()),
-            about: stopped.about.into(),
+            about: stopped.about,
             to: To::Agent(who),
         }
     };
@@ -199,7 +200,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 fn draw(app: &mut App, ui: &mut Ui, lines: &[Line]) {
     for one in lines {
-        if !line(ui, one) {
+        let is_pressed = line(ui, one);
+        if let To::Agent(who) = &one.to {
+            ways::go_on(app, ui, who);
+        }
+        if !is_pressed {
             continue;
         }
         match &one.to {

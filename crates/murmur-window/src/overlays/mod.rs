@@ -41,6 +41,7 @@ pub mod room;
 mod room_first;
 mod room_found;
 pub mod router;
+pub mod share_text;
 pub mod task;
 mod task_fields;
 pub mod task_plan;
@@ -66,7 +67,7 @@ use crate::{
 
 pub use self::{
     back::{opens, show},
-    parts::{failure_lines, is_entered, title},
+    parts::{explained, failure_lines, is_entered, title},
 };
 
 pub enum Overlay {
@@ -97,6 +98,8 @@ pub enum Overlay {
     Tune(Box<tune::TuneSheet>),
     Net(net::NetEdit),
     OnPhone(on_phone::OnPhone),
+    /// For the shared clipboard.
+    ShareText(share_text::ShareText),
     Permit(Box<permit::Permit>),
     /// The files of a message, large.
     Viewer(Box<viewer::Viewer>),
@@ -338,6 +341,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::OnPhone(sheet) => sheet.show(app, ui),
+        Overlay::ShareText(sheet) => sheet.show(app, ui),
         Overlay::Permit(sheet) => sheet.show(app, ui),
         // It has a frame of its own.
         Overlay::Viewer(_) => Next::Stay,

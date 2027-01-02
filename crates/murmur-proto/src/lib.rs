@@ -16,6 +16,7 @@ mod dialog;
 mod disk;
 mod drive;
 mod event;
+mod explained;
 mod facts;
 mod failure;
 mod find;
@@ -129,6 +130,7 @@ pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
 };
+pub use explained::{Explained, explain_with, explained};
 pub use facts::{ChosenAgent, Facts, LastTurn, Tuned, Update};
 pub use failure::Failure;
 pub use find::{

@@ -153,6 +153,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Way(way) => {
+                let Some(rest) = self.way_refused(way, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Driving(doing) => failure = self.driving_refused(doing, failure),
             Action::Telling(telling) => match self.telling_refused(telling, failure) {
                 Some(rest) => failure = rest,
@@ -289,6 +295,7 @@ impl App {
                 // Its words say where it was.
                 done = said;
             }
+            Action::Way(way) => self.way_done(way),
             Action::Permits => return self.learn_permits(reply),
             Action::Permit { machine, .. } => {
                 if !self.permitted(&machine, &reply) {

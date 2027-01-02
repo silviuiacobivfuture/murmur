@@ -43,6 +43,7 @@ fn main() -> ExitCode {
     if let Some(code) = murmur_view::child::run(&arguments) {
         return ExitCode::from(code);
     }
+    murmur_proto::explain_with(murmur_cli::explained);
     #[cfg(unix)]
     background::become_shell(&arguments);
     let started = runtime(&arguments).enable_all().build();

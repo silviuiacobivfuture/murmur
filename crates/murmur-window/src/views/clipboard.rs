@@ -12,7 +12,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Field, Row},
-    overlays::{Overlay, files::FilePicker},
+    overlays::{Overlay, files::FilePicker, share_text::ShareText},
     text,
     theme::{self, Palette, Tone},
 };
@@ -82,6 +82,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
             if ui.add(share.blocked(app.model.blocked())).clicked() {
                 app.overlay = Some(Overlay::Files(FilePicker::share(ui.ctx())));
+            }
+            let mut write = Button::new("Share a text").icon(icons::TEXT_T);
+            if theme::is_narrow(ui.ctx()) {
+                write = write.icon_only();
+            }
+            let write = write.tip("Put a text on the clipboard of all your machines");
+            if ui.add(write.blocked(app.model.blocked())).clicked() {
+                app.overlay = Some(Overlay::ShareText(ShareText::default()));
             }
             Field::new("clipboard search", "Search text, file names and machines")
                 .icon(icons::MAGNIFYING_GLASS)
@@ -163,8 +171,8 @@ fn how_to_share(app: &App) -> String {
         None => "run `murmur copy` in a terminal".into(),
     };
     format!(
-        "Copy something. Then {how} to send it to all your machines. It stays here, and you can \
-         copy it again."
+        "Press Share a text here. Or copy something, and {how} to send it to all your machines. It \
+         stays here, and you can copy it again."
     )
 }
 

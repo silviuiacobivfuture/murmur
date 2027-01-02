@@ -113,7 +113,11 @@ function needsLook() {
     block({ class: 'rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)), lines.map(lookLine)));
 }
 
-const lookLine = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+function lookLine([glyph, title, about, open, does, beside]) {
+  const line_ = lookRow([glyph, title, about, open, does]);
+  return beside ? h('div', { key: title, class: 'line wraps look-line' }, h('div', { class: 'grow' }, line_), beside) : line_;
+}
+const lookRow = ([glyph, title, about, open, does]) => row({ key: title, height: null, bleed: true, leads: !does, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
   h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about)), does && faint(does));
 const linesPart = (key, lines) => lines.length > 0 && block({ key, class: 'rows' }, lines.map(lookLine));
 
@@ -129,7 +133,7 @@ function passwordProblems() {
 }
 // Agents that do not work any more, and why.
 const stoppedLines = () => machines().flatMap((machine) => machine.agents.map((agent) => [stoppedOf(machine, agent), at({ agent: agent.name, machine: machine.name })]))
-  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who)]);
+  .filter(([stopped]) => stopped).map(([{ icon: glyph, word: how, about }, who]) => [glyph, `${nameIn(who)}: ${how.toLowerCase()}`, about, () => openConversation(who), null, latePart(ways, 'goOnPart', who)]);
 
 // Devices that signed in on the page, until the Human says something about them.
 const deviceLines = () => newDevices().map((one) => ['DEVICE_MOBILE', deviceTitle(one), `${when(one.at)}, from ${oneLine(one.from, 60)}. If that was not you, end it.`, () => openDevice(one)]);

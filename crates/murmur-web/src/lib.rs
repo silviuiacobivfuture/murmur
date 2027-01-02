@@ -20,6 +20,7 @@
 //! - `passes`: how a phone gets from the page of one machine to another.
 //! - `people`: other Humans in a room.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
+//! - `ways`: a text for the clipboard, and what an error means.
 //! - `unlocked`: for which phone and room the PIN was given.
 
 mod agents;
@@ -80,6 +81,7 @@ mod upload;
 mod view;
 mod viewer;
 mod visits;
+mod ways;
 
 pub use device::{Given, Phone, PhoneStore};
 pub use error::WebError;

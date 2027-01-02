@@ -101,6 +101,7 @@ fn every_page_file_is_served() {
         share::SCRIPT,
         own::SCRIPT,
         settings::SCRIPT,
+        ways::SCRIPT,
         crate::early::FIRST,
     ];
     for path in files(&folder).into_iter().filter(is_page) {

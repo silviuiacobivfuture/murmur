@@ -54,7 +54,6 @@ function overlayView(overlay) {
     case 'pin': return pinView(overlay);
     case 'invite': return lateView(sheets, 'inviteView', overlay);
     case 'accept': return lateView(sheets, 'acceptView', overlay);
-    case 'name': return nameView(overlay);
     case 'device': return deviceView(overlay);
     // Sheets and the layout herdr bring their own.
     default: return overlay.view ? overlay.view(overlay) : confirmView(overlay);

@@ -114,6 +114,7 @@ async fn agents_can_be_steered_from_the_page() {
         ("popups", json!({"popups": "off"})),
         ("paste", json!({"resume": true})),
         ("sending", json!({"fast": true})),
+        ("clip", json!({"text": "https://shop.example"})),
         // Without a word about it, agents keep asking.
         (
             "send",
@@ -138,8 +139,10 @@ async fn agents_can_be_steered_from_the_page() {
     assert_eq!(asked[5], Request::SetPopups { popups });
     assert_eq!(asked[6], Request::ContinuePaste);
     assert_eq!(asked[7], Request::SetFastSending { enabled: true });
+    let text = "https://shop.example".into();
+    assert_eq!(asked[8], Request::CopyText { text });
     assert!(matches!(
-        asked[8],
+        asked[9],
         Request::Send {
             together: false,
             reply_to: Some(_),
