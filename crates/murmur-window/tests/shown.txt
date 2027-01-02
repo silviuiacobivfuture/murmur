@@ -16,9 +16,8 @@ home | Waits: the texts for the price list
 rooms | Agents in home
 rooms | Open the room
 room | Not ready
-room | It needs a lead, which splits up the work and gives it out.
+room | It has no lead yet. murmur chooses one by itself.
 room | Until then the lead gives out no tasks. You still can.
-room | Choose the lead
 room | Add agents
 room | SHOP · Shop
 room | Show the way of work of SHOP
@@ -75,7 +74,7 @@ agent | Model and commands
 agent | Model and effort
 agent | Type / in its chat
 tasks | All tasks
-tasks | The room is not ready: it needs a lead.
+tasks | The room is not ready: it needs a lead
 task | Worker
 task | Reviewer
 task | Round 2

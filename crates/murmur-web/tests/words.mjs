@@ -46,7 +46,8 @@ const page = read('page', '.js');
 const window_ = '../murmur-window/src';
 const says = (texts, where, all) => all.forEach((one) => assert.ok(texts.includes(one), `${where} does not say: ${one}`));
 if (fs.existsSync(window_)) {
-  const texts = read(window_, '.rs');
+  // What all places share comes from one file.
+  const texts = ['', '/flow', '/start_windows'].map((part) => (part ? fs.readFileSync(`../murmur-proto/src${part}.rs`, 'utf8') : read(window_, '.rs'))).join('\n');
   const inGuide = read('../../docs/guide', '.md').replace(/\*\*|`/g, '').replace(/\s+/g, ' ');
   const command = read('../murmur-cli/src', '.rs');
   for (const [where, all] of [['the page', page], ['the window', texts]]) says(all, where, [...PAIRS, ...GUIDE, ...EVERYWHERE]);

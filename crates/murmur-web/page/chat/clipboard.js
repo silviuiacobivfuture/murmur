@@ -26,7 +26,7 @@ function findClips() {
 
 // A text that was copied with other things is a part with this type. Its name is its first line.
 const isTextPart = (file) => file.media_type === 'text/x-murmur-clip';
-const titleOf = (file) => (isTextPart(file) ? file.name.replace(/\.txt$/, '') : file.name);
+const nameOfPart = (file) => (isTextPart(file) ? file.name.replace(/\.txt$/, '') : file.name);
 const countParts = (files) => {
   const texts = files.filter(isTextPart).length;
   return [texts && plural(texts, 'text', 'texts'), files.length > texts && plural(files.length - texts, 'file', 'files')].filter(Boolean).join(' and ');
@@ -35,7 +35,7 @@ const countParts = (files) => {
 const isLastClip = (item) => item === sorted.clips.find((one) => !one.other_human);
 const uncopy = (body, name) => act({ kind: 'uncopy', name, path: 'asks/clip', body });
 const clearClip = () => button('Clear', () => uncopy({ ask: 'clear' }), { id: 'clip-clear', icon: 'TRASH', blocked: blocked(), tip: 'Empty the shared clipboard. The history stays' });
-const removePart = (file) => iconButton('TRASH', `Remove ${oneLine(titleOf(file), 80)}`, () => uncopy({ ask: 'remove', hash: file.hash }, oneLine(titleOf(file), 80)), { small: true, blocked: blocked() });
+const removePart = (file) => iconButton('TRASH', `Remove ${oneLine(nameOfPart(file), 80)}`, () => uncopy({ ask: 'remove', hash: file.hash }, oneLine(nameOfPart(file), 80)), { small: true, blocked: blocked() });
 
 const clipTexts = ({ event }) => (event.clip_files ? event.clip_files.map((file) => file.name) : [event.clip_text]);
 const selectedClip = () => clips.found.find((item) => item.key === clips.selected);
@@ -103,8 +103,8 @@ function clipSummary({ event }) {
   if (!event.clip_files) return oneLine(event.clip_text, 120) || '(only spaces)';
   const [first, ...rest] = event.clip_files;
   if (!first) return '(cleared)';
-  if (event.clip_files.some(isTextPart) && rest.length) return `${countParts(event.clip_files)}: ${oneLine(titleOf(first), 80)}`;
-  return rest.length ? `${oneLine(first.name, 100)} and ${rest.length} more` : oneLine(titleOf(first), 120);
+  if (event.clip_files.some(isTextPart) && rest.length) return `${countParts(event.clip_files)}: ${oneLine(nameOfPart(first), 80)}`;
+  return rest.length ? `${oneLine(first.name, 100)} and ${rest.length} more` : oneLine(nameOfPart(first), 120);
 }
 
 // While searching, the arrow keys move the selection and Enter copies it.

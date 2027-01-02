@@ -29,7 +29,7 @@ const context = vm.createContext({
 context.window = context;
 const read = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path).slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n');
 // The map is a module of its own, whose names do not reach the page.
-const inside = ['placeMap', 'wayBetween', 'talksNow', 'agentFacts', 'waitingAgents', 'openMove', 'moveRequest', 'moveLines', 'pressAgent', 'moveHeld', 'dropAgent'];
+const inside = ['placeMap', 'wayBetween', 'talksNow', 'agentFacts', 'waitingAgents', 'openMove', 'moveRequest', 'moveLines', 'pressAgent', 'moveHeld', 'dropAgent', 'whyNotTo'];
 vm.runInContext(`${read('src/assets.rs')}\n(() => { ${read('src/map.rs')}\nObject.assign(window, { ${inside.join(', ')} }); })()`, context);
 const run = (code) => vm.runInContext(code, context);
 const plain = (value) => JSON.parse(JSON.stringify(value));

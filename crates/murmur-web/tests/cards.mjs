@@ -227,7 +227,7 @@ hasNot(gone, ...CHOICES);
 has(away({ failure: { code: 'start.folder', message: 'this folder cannot be used', why: 'it is gone', fix: 'choose another' } }), 'The last start did not work', 'choose another');
 run('var silent = leadCard({ leading: { state: "away" }, lead_asks: undefined })');
 assert.equal(run('silent'), null);
-show({ roles: { ...status.roles, leading: leading('away') } });
+show({ roles: { ...status.roles, leading: leading('away'), lead_asks: undefined } });
 assert.equal(run("waitingIn('Home')"), 0);
 // What is missing on a machine has its own button.
 const bare = (name) => {

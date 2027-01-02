@@ -96,7 +96,7 @@ function messageBody({ key, item, message }) {
 // A picture is shown, and each file opens in the viewer.
 // `more`: another button for it.
 function fileView(file, open, more) {
-  const name = oneLine(titleOf(file), 80);
+  const name = oneLine(nameOfPart(file), 80);
   const picture = filePicture(file, 'inside');
   return [
     picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: open }, picture),
