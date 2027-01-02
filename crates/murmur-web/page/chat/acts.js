@@ -52,12 +52,13 @@ function waysOn(entry) {
 // All of them, for a hand that has no keys and for one that has no mouse. To an agent
 // that was removed nothing can be sent.
 const NEEDS_AGENT = ['Reply', 'Edit', 'Send again'];
-const moreOf = (entry) => actionMenu(`more ${entry.key}`, 'More for this message', [
+const moreOf = (entry, across = acrossOf(talk.selected, entry)) => actionMenu(`more ${entry.key}`, 'More for this message', [
   { name: 'Reply', about: isTouch.matches ? '' : 'R', icon: 'ARROW_BEND_UP_LEFT', run: () => replyTo(talk.selected, entry) },
   { name: 'Copy', about: isTouch.matches ? '' : 'Y', icon: 'COPY', run: () => copyMessage(entry), blocked: entry.message.text.trim() ? null : 'It has no text' },
   ...(waitingCopies(entry).length || failedCopies(entry).length) && !entry.message.subagent ? [{ name: 'Edit', about: isTouch.matches ? '' : 'E', icon: 'PENCIL_SIMPLE', run: () => editMessage(entry), blocked: blocked() }] : [],
   ...waitingCopies(entry).length ? [{ name: 'Take back', about: 'Its agent does not get it', icon: 'X', run: () => takeBack(entry), blocked: blocked() }] : [],
   ...failedCopies(entry).length && !entry.message.subagent ? [{ name: 'Send again', about: '', icon: 'ARROWS_CLOCKWISE', run: () => sendAgain(entry), blocked: blocked() }] : [],
+  ...across ? [{ name: acrossWords(across), about: '', icon: 'CHAT_TEXT', run: () => seeAcross(across) }] : [],
 ].filter(({ name }) => !isGone(talk.selected) || !NEEDS_AGENT.includes(name)));
 
 function replyTo(who, { item, message }) {

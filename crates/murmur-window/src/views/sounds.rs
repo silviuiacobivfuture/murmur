@@ -38,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui, state: &SoundState) {
             quiet(app, ui, state);
             let mut is_on = state.settings.not_in_front;
             kit::check(ui, &mut is_on, "No sound while I look at murmur");
-            if is_on != state.settings.not_in_front && app.model.is_online() {
+            if is_on != state.settings.not_in_front && app.may_now() {
                 let done = match is_on {
                     true => "No sound while you look at murmur",
                     false => "Sounds also while you look at murmur",
@@ -56,7 +56,7 @@ fn now(app: &mut App, ui: &mut Ui, state: &SoundState) {
         let options = [(true, "On"), (false, "Off")];
         if let Some(on) = segmented(ui, &options, Some(state.settings.on))
             && on != state.settings.on
-            && app.model.is_online()
+            && app.may_now()
         {
             let done = if on {
                 "Sounds are on"
@@ -284,7 +284,7 @@ fn quiet(app: &mut App, ui: &mut Ui, state: &SoundState) {
     });
     if let Some(is_on) = picked
         && is_on != hours.is_some()
-        && app.model.is_online()
+        && app.may_now()
     {
         let night = QuietHours {
             from: 22 * 60,

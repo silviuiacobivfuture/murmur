@@ -1170,6 +1170,16 @@ into an error, an event or a log.
 - **Hidden at first.** Thinking and the results of tools begin closed. What looks
   like a password is hidden until it is opened, which cannot catch all of them.
 
+- **In the chat.** The chat of an agent shows the same steps between its messages, in the order of
+  their times. It reads them with the same functions as the view of the work, into a second state
+  (`work/chat.rs`, `views/work-chat.js`), and with the same rules about who may read. A message or
+  an answer that is in the history is not shown again from the transcript: the first 200 letters
+  are compared. The chat waits for news only while it is open, and never at the same time as the
+  view of the work.
+- **What changed.** The lines of an edit come from the input of the tool (`work/change.rs`,
+  `views/work-change.js`). If the input is cut, is secret, or has a line that looks like the name
+  of a field, no lines are shown, because they could be wrong.
+
 ## What a machine tells about itself
 
 `Request::Machine` asks this machine or another one of the Human what it is, how busy

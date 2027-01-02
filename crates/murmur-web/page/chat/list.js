@@ -20,25 +20,56 @@ function dayName(millis) {
 function messageList(who) {
   const all = entriesOf(who);
   const runs = latePart(driveScript, 'runsOf', who) || [];
-  if (!all.length && !runs.length) return noMessages(who);
-  noteFresh(who, all);
+  const steps = latePart(workScript, 'chatSteps', who, all, runs.map(({ typed }) => typed)) || [];
+  if (!all.length && (!(runs.length || steps.length) || hasOlder())) return noMessages(who);
+  if (all.length) noteFresh(who, all);
   const entries = all.slice(-talk.shown);
   const more = all.length > entries.length || hasOlder();
+  const folds = all.length ? exchangesOf(who, entries) : new Map();
   const rows = [];
   let day = null;
-  // Commands that are older than the loaded part come with it.
+  // Commands and steps that are older than the loaded part come with it.
   const since = more ? entries[0]?.item.timestamp.millis || 0 : 0;
-  const both = [...entries.map((entry) => ({ at: entry.item.timestamp.millis, entry })), ...runs.filter((run) => run.at >= since)].sort((a, b) => a.at - b.at);
-  for (const { at, entry, view } of both) {
+  const both = [...entries.map((entry) => ({ at: entry.item.timestamp.millis, entry })), ...[...steps, ...runs].filter((one) => one.at >= since)].sort((a, b) => a.at - b.at);
+  const put = (at, view) => {
     if (dayOf(at) !== day) rows.push(h('p', { key: `day ${dayOf(at)}`, class: 'faint day' }, dayName(at)));
     day = dayOf(at);
-    if (view) {
-      rows.push(view());
+    rows.push(view);
+  };
+  // What stands between two messages that are folded away is counted with them.
+  let closed = null;
+  let between = [];
+  const open = () => {
+    if (closed) rows[closed.place] = exchangeLine(closed.fold, closed.steps);
+    closed = null;
+    between.forEach(({ at, view }) => put(at, view()));
+    between = [];
+  };
+  for (const one of both) {
+    const { at, entry } = one;
+    if (!entry) {
+      if (closed) between.push(one);
+      else put(at, one.view());
       continue;
     }
+    const fold = folds.get(entry.key);
+    if (closed && fold === closed.fold) {
+      closed.steps += between.filter(({ isStep }) => isStep).length;
+      between = [];
+      continue;
+    }
+    open();
+    if (fold && fold.keys[0] === entry.key) {
+      put(at, exchangeLine(fold, 0));
+      if (!fold.isOpen) {
+        closed = { fold, steps: 0, place: rows.length - 1 };
+        continue;
+      }
+    }
     if (talk.fresh.first === entry.key) rows.push(h('p', { key: 'new', id: 'first-new', class: 'first-new', role: 'separator' }, `${talk.fresh.count} new`));
-    rows.push(part('article', entry.key, messageSign(who, entry), () => messageView(who, entry)));
+    put(at, part('article', entry.key, messageSign(who, entry), () => messageView(who, entry)));
   }
+  open();
   return h('div', {
     key: `messages ${who}`, id: 'messages', class: 'scroll edge messages', 'data-with': who, tabindex: 0,
     'aria-label': `Messages with ${nameIn(who)}`,
@@ -57,7 +88,7 @@ function messageList(who) {
       loadOlder();
     }, { small: true, blocked: blocked() })
     : faint('Loading earlier messages')),
-  rows, latePart(driveScript, 'lockedRuns', who), nowLine(who));
+  rows, latePart(driveScript, 'lockedRuns', who), latePart(workScript, 'whyNoSteps', who), nowLine(who));
 }
 
 // What was new when the conversation was opened keeps its line until it is left.
@@ -65,6 +96,7 @@ function noteFresh(who, all) {
   if (talk.fresh) return;
   const news = unreadOf(who, all);
   talk.fresh = { first: news.length ? news[0].key : null, count: news.length };
+  talk.until = all.at(-1).item.timestamp.millis;
 }
 
 function noMessages(who) {
@@ -150,6 +182,8 @@ async function jumpTo(key) {
   }
   talk.shown = Math.max(talk.shown, all.length - place + 10);
   talk.jump = all[place].key;
+  // One that is folded away is opened with all around it.
+  talk.spread.add(talk.jump);
   talk.found = talk.jump;
   draw();
 }

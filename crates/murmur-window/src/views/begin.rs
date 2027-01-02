@@ -44,7 +44,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
         };
         let options = [(false, "No"), (true, "Yes")];
         if let Some(allowed) = segmented(ui, &options, Some(facts.start_allowed))
-            && app.model.is_online()
+            && app.may_now()
         {
             allow(app, &this.name, allowed);
         }

@@ -80,7 +80,7 @@ fn warn(app: &mut App, ui: &mut Ui, machine: &MachineInfo, limits: &WarningLimit
     if let Some(heat) = choice(ui, "When it is too hot", about, &heat, limits.heat) {
         (new.heat, is_changed) = (heat, true);
     }
-    if is_changed && app.model.blocked().is_none() {
+    if is_changed && app.may_now() {
         let ask = MachineAsk {
             machine: Some(machine.name.clone()),
             about: MachineTopic::SetWarnings(new),

@@ -20,6 +20,12 @@ function addDone(text, open = null) {
   say(text);
 }
 
+// What was not done, and why. Nothing is broken, so it goes away by itself.
+function addNo(text) {
+  addDone(text);
+  notices.done.isNo = true;
+}
+
 function addProblem(title, failure, time) {
   const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
   const { code, message, why, fix } = failure;
@@ -30,6 +36,8 @@ function addProblem(title, failure, time) {
   // The same problem again says nothing new.
   notices.problems = [problem, ...notices.problems.filter((other) => other !== known)].slice(0, MAX_PROBLEMS);
   if (!known) say(title);
+  // The line for problems is below an open dialog.
+  if (state.overlay && !time) addNo(`${title}: ${clean(message || '')}`);
 }
 
 function dismissProblem(first = notices.problems[0]) {

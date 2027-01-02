@@ -108,8 +108,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             .collect();
         kit::note(ui, text::clean(&more.join(". ")));
     }
-    let blocked = app.model.blocked().is_some();
-    match wish.filter(|_| !blocked) {
+    match wish.filter(|_| app.may_now()) {
         Some(Wish::Set(request, done)) => set_there(app, machine, None, request, done),
         Some(Wish::In(room, request, done)) => set_there(app, machine, Some(room), request, done),
         Some(Wish::Invite) => humans::invite_somebody(app),

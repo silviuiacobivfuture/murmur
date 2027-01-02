@@ -137,5 +137,6 @@ overlayDialog.addEventListener('cancel', (event) => {
 });
 // A click outside the content lands on the dialog itself.
 overlayDialog.addEventListener('pointerdown', (event) => {
-  if (event.target === overlayDialog) closeOverlay();
+  // With a menu open, the press closes only that.
+  if (event.target === overlayDialog && !state.menu) closeOverlay();
 });

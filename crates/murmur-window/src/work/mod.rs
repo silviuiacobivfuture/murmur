@@ -2,12 +2,14 @@
 //! Human looks at it, and forgotten when the window is locked or shows another
 //! room. Nothing of it is ever stored here.
 
+pub mod change;
 pub mod panes;
 pub mod talks;
 pub mod track;
 pub mod words;
 
 mod answers;
+mod chat;
 mod reading;
 
 use std::{
@@ -205,7 +207,7 @@ impl App {
     /// Whether anything of a transcript is kept, and how many entries, for tests.
     #[doc(hidden)]
     pub fn work_entries(&self) -> usize {
-        self.work.entries() + self.herdr.feeds.entries()
+        self.work.entries() + self.talk.work.entries() + self.herdr.feeds.entries()
     }
 
     pub(crate) fn machine_of(&self, who: &Address) -> Option<&MachineInfo> {
@@ -222,6 +224,9 @@ impl App {
         self.work.who = self.work.who.as_ref().map(|who| renames.address(who));
         self.work.talks.sort(&self.model.names);
         self.work.version += 1;
+        let chat = &mut self.talk.work;
+        chat.who = chat.who.as_ref().map(|who| renames.address(who));
+        chat.version += 1;
         self.herdr.feeds.renamed(renames);
     }
 
@@ -237,6 +242,12 @@ impl App {
                 self.leave_work();
                 self.work.forget();
             }
+            if !self.talk.work.is_empty() {
+                self.with_chat(|app| {
+                    app.stop_asking();
+                    app.work.forget();
+                });
+            }
         }
     }
 
@@ -251,7 +262,11 @@ impl App {
         }
         self.guard_work();
         let is_hidden = ctx.input(|input| input.viewport().visible() == Some(false));
-        let is_seen = self.view == View::Work && !is_hidden && self.model.status.is_some();
+        let is_shown = !is_hidden && self.model.status.is_some();
+        if self.tend_chat(ctx, is_shown) {
+            return;
+        }
+        let is_seen = self.view == View::Work && is_shown;
         let who = self.work.who.clone().filter(|_| is_seen);
         let Some(who) = who else {
             return self.leave_work();
@@ -274,12 +289,18 @@ impl App {
     /// Ends what runs. What was read stays until it is forgotten.
     fn leave_work(&mut self) {
         self.link.control.work.show(false);
+        self.stop_asking();
+    }
+
+    /// Ends only what was asked for this work. Others may still be read. Returns whether
+    /// it asked for news.
+    fn stop_asking(&mut self) -> bool {
         let work = &mut self.work;
-        work.poll = None;
+        let had_poll = work.poll.take().is_some();
         let before = work.asked.len();
         work.asked.retain(|_, asked| asked.is_talks());
         if work.asked.len() == before {
-            return;
+            return had_poll;
         }
         for track in work.tracks.values_mut() {
             track.is_busy = false;
@@ -288,5 +309,6 @@ impl App {
             }
         }
         work.version += 1;
+        had_poll
     }
 }

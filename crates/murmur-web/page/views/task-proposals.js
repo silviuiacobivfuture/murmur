@@ -1,22 +1,24 @@
 // What agents propose that do not lead. The lead answers, or the Human in its place.
 
+Object.assign(CARD_TEXTS, {
+  judge: [() => 'The proposal still waits', ({ said }) => said],
+});
 const judge = ({ key }, verdict, said, note = '') => act({
-  kind: 'task', path: 'asks/task', said, judged: key,
+  kind: 'judge', path: 'asks/task', said, judged: key,
   body: { ask: 'act', from: 'user', act: { act: 'judge', proposal: key, verdict, note }, sure: true },
 });
 
 function proposalLine(one) {
   const { key, by, about, project, title, text, at: since } = one;
   const isOpen = board.proposal === key;
-  const isGoing = isPending((action) => action.kind === 'task' && action.judged === key);
+  const isGoing = isPending((action) => action.kind === 'judge' && action.judged === key);
   const reason = blocked() || (isGoing ? 'Your answer is on its way' : null);
   const refuse = () => {
     Object.assign(board, { proposal: isOpen ? null : key, whyNot: '' });
     draw();
   };
-  const send = () => {
-    judge(one, 'refused', 'Refused the proposal', board.whyNot.trim());
-    board.proposal = null;
+  const send = async () => {
+    if (await judge(one, 'refused', 'Refused the proposal', board.whyNot.trim()) && board.proposal === key) board.proposal = null;
     draw();
   };
   return h('div', { key: `proposal ${key}`, class: 'lines proposal' },

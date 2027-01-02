@@ -175,7 +175,7 @@ pub fn press(app: &mut App, ctx: &Context, how: Press) -> bool {
     if how == Press::Menu {
         let place = ctx.read_response(id(&task.key));
         let place = place.map_or(Pos2::ZERO, |row| row.rect.left_bottom());
-        app.board.lifted = Some(Lifted::menu(&task.key, place));
+        app.board.lifted = Some(Lifted::by_key(&task.key, place));
         return true;
     }
     let is_on = how == Press::On;
@@ -193,7 +193,7 @@ pub fn press(app: &mut App, ctx: &Context, how: Press) -> bool {
         (Some(one), _) => one.why.as_deref().or(blocked),
     };
     match (why, next) {
-        (Some(why), _) => app.notices.done(why.to_owned(), None),
+        (Some(why), _) => app.notices.refused(why.to_owned()),
         (None, Some(one)) => run(app, ctx, &task, Chosen::Do(one.act)),
         _ => {}
     }

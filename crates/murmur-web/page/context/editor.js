@@ -147,10 +147,12 @@ function saveText(doc) {
 }
 
 const removeText = (doc) => openOverlay(askChange({
-  title: `Remove the t${titleOfText(doc.of).slice(1)}?`, yes: 'Remove it', isDanger: true, rest: 'the older versions. You can go back to each of them.',
+  title: `Remove the t${titleOfText(doc.of).slice(1)}?`, yes: 'Remove it', isDanger: true, rest: `the older versions. You can go back to each of them.${doc.draft === null ? '' : ' What you typed and did not save goes too.'}`,
   run: () => {
-    doc.draft = null;
-    changeText(doc, { ask: 'set', from: 'user', of: doc.of, text: '', over: nowOf(doc).id }, { kind: 'context-save', when: whenItCounts(doc.of) });
+    changeText(doc, { ask: 'set', from: 'user', of: doc.of, text: '', over: nowOf(doc).id }, { kind: 'context-save', when: whenItCounts(doc.of), after: () => {
+      doc.draft = null;
+      readText(doc);
+    } });
   },
 }));
 

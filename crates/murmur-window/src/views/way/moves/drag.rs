@@ -20,6 +20,8 @@ pub struct Lifted {
     is_up: bool,
     has_moved: bool,
     is_menu: bool,
+    /// The menu opened with a key, and its first entry has no focus yet.
+    takes_focus: bool,
 }
 
 impl Lifted {
@@ -33,7 +35,20 @@ impl Lifted {
             is_up: false,
             has_moved: false,
             is_menu: true,
+            takes_focus: false,
         }
+    }
+
+    /// The menu that a key opened, which the keys go on in.
+    pub(super) fn by_key(key: &str, at: Pos2) -> Self {
+        Self {
+            takes_focus: true,
+            ..Self::menu(key, at)
+        }
+    }
+
+    pub fn is_menu(&self) -> bool {
+        self.is_menu
     }
 
     pub fn is_up(&self) -> bool {
@@ -180,7 +195,7 @@ impl App {
         match of(&task).into_iter().find(|one| one.to == *over) {
             None => {
                 let words = format!("{} cannot go there now", task.key);
-                self.notices.done(words, None);
+                self.notices.refused(words);
             }
             Some(Move { why: Some(why), .. }) => {
                 let title = format!("{} cannot begin yet", task.key);
@@ -198,9 +213,10 @@ impl App {
 
     /// What is in the air, the places for it, and the menu of a task, above the view.
     pub(crate) fn show_lifted(&mut self, ctx: &Context) {
-        let Some(held) = &self.board.lifted else {
+        let Some(held) = &mut self.board.lifted else {
             return;
         };
+        let takes_focus = std::mem::take(&mut held.takes_focus);
         let (key, at, is_menu) = (held.key.clone(), held.at, held.is_menu);
         let (is_up, is_touch) = (held.is_up, held.is_touch);
         let Some(task) = known(self, &key) else {
@@ -210,7 +226,7 @@ impl App {
         if is_menu {
             let mut is_open = true;
             let chosen = entries(self, &task, &moves, |all| {
-                kit::actions_at(ctx, at, &mut is_open, false, all, |_| {})
+                kit::actions_at(ctx, at, &mut is_open, takes_focus, all, |_| {})
             });
             if !is_open || chosen.is_some() {
                 self.board.lifted = None;

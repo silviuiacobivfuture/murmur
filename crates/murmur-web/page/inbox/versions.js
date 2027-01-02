@@ -30,8 +30,8 @@ function versionsCard(versions, room) {
 
 // murmur tells the other Human as well. A word from this one helps.
 function askOwner({ name, human }, target) {
-  copyText(`Please update murmur on ${name} to ${target}: press “Update all” in murmur there, or run \`murmur update\`. Until then our agents' messages wait.`, `Copied a message for ${human}. murmur on ${name} asks them too`);
-  versionsSeen.asked.add(`${name} ${target}`);
+  const isCopied = copyText(`Please update murmur on ${name} to ${target}: press “Update all” in murmur there, or run \`murmur update\`. Until then our agents' messages wait.`, `Copied a message for ${human}. murmur on ${name} asks them too`);
+  if (isCopied) versionsSeen.asked.add(`${name} ${target}`);
   draw();
 }
 

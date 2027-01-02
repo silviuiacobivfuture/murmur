@@ -77,6 +77,11 @@ function workList(who, title) {
   return workScroll('work', `What ${title} did`, trackView({ at: '', track, name: title }, runs, work.shown));
 }
 
+const earlierSteps = (track) => button(track.busy ? 'Loading' : 'Load earlier steps', () => {
+  track.failure = null;
+  loadWork(track);
+}, { small: true, blocked: blocked() });
+
 // The blocks of a transcript. That of a subagent is inside the line of its use.
 function trackView(place, runs, shown = Infinity) {
   const { track } = place;
@@ -88,10 +93,7 @@ function trackView(place, runs, shown = Infinity) {
   const hasMore = Boolean(track.older) || visible.length < blocks.length;
   const said = [
     hasMore && h('p', { key: 'more', class: 'earlier' }, id || failure
-      ? button(track.busy ? 'Loading' : 'Load earlier steps', () => {
-        track.failure = null;
-        loadWork(track);
-      }, { small: true, blocked: blocked() })
+      ? earlierSteps(track)
       : faint('Loading earlier steps')),
     skipped > 0 && !hasMore && h('p', { key: 'skipped', class: 'faint' },
       `${plural(skipped, 'record', 'records')} of a kind that murmur does not know ${skipped === 1 ? 'is' : 'are'} not shown.`),
@@ -126,14 +128,23 @@ function whyNoTrack(who, track = trackOf(null)) {
     track.failure = null;
     draw();
   }, { blocked: blocked() });
+  const more = {
+    'work.pin_needed': state.status.pin_set ? again : button('Set a PIN', () => openOverlay(pinPrompt('set')), { icon: 'LOCK', look: 'primary', blocked: blocked() }),
+    'work.outdated': [updateButton(machine), again],
+  };
+  return empty(...noTrackWords(who, failure), ...[more[failure.code] || again].flat());
+}
+
+// Why the work was not read: a sign, that in a few words, and what helps.
+function noTrackWords(who, failure) {
+  const { machine } = agentAt(who);
   switch (failure.code) {
-    case 'work.pin_needed': return empty('LOCK', 'This needs a PIN', `${titleOf(who)} runs on ${machine.name}. What it did can hold secrets, so another machine shows it only in a room with a PIN.`,
-      state.status.pin_set ? again : button('Set a PIN', () => openOverlay(pinPrompt('set')), { icon: 'LOCK', look: 'primary', blocked: blocked() }));
-    case 'work.outdated': return empty('DOWNLOAD_SIMPLE', `murmur on ${machine.name} is too old for this`, 'Update that machine to see what its agents do.', updateButton(machine), again);
-    case 'work.missing': return empty('HOURGLASS', 'Nothing to show yet', 'It appears after the current turn of the agent. If it never does, start the agent again.', again);
-    case 'work.away': return empty('WIFI_SLASH', `${machine.name} cannot be reached`, 'What an agent did stays on its machine. It appears here when that machine is back.', again);
-    default: return empty('WARNING_CIRCLE', 'The work was not loaded', `${failure.message}. ${failure.why}. Fix: ${failure.fix}.`, again);
+    case 'work.pin_needed': return ['LOCK', 'This needs a PIN', `${titleOf(who)} runs on ${machine.name}. What it did can hold secrets, so another machine shows it only in a room with a PIN.`];
+    case 'work.outdated': return ['DOWNLOAD_SIMPLE', `murmur on ${machine.name} is too old for this`, 'Update that machine to see what its agents do.'];
+    case 'work.missing': return ['HOURGLASS', 'Nothing to show yet', 'It appears after the current turn of the agent. If it never does, start the agent again.'];
+    case 'work.away': return ['WIFI_SLASH', `${machine.name} cannot be reached`, 'What an agent did stays on its machine. It appears here when that machine is back.'];
+    default: return ['WARNING_CIRCLE', 'The work was not loaded', `${failure.message}. ${failure.why}. Fix: ${failure.fix}.`];
   }
 }
 
-workScript.made = { workList, talksList, refreshTalks, moreWork, blocksOf, workScroll, trackView, whyNoWork, whyNoTrack };
+workScript.made = { workList, talksList, refreshTalks, moreWork, blocksOf, workScroll, trackView, whyNoWork, whyNoTrack, tendChat, chatSteps, whyNoSteps };

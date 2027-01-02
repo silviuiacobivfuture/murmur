@@ -2,7 +2,7 @@
 
 use murmur_proto::{Failure, Request};
 
-use crate::{action::Action, app::App, secrets::has_secret};
+use crate::{action::Action, app::App, model::Connection, secrets::has_secret};
 
 /// An action that was sent and not answered yet.
 pub struct Pending {
@@ -15,6 +15,25 @@ pub struct Pending {
 }
 
 impl App {
+    /// Whether anything can be done now. If not, it says why, so that no press is lost.
+    pub(crate) fn may_now(&mut self) -> bool {
+        let Some(why) = self.model.blocked() else {
+            return true;
+        };
+        self.notices.refused(format!("Nothing was changed. {why}"));
+        false
+    }
+
+    /// Puts away the line that is shown: a problem, or else the newest warning.
+    pub(crate) fn dismiss(&mut self) {
+        let is_offline = matches!(self.model.connection, Connection::Offline(_));
+        if !is_offline && !self.notices.problems.is_empty() {
+            self.notices.problems.remove(0);
+        } else if !self.notices.warnings.is_empty() {
+            self.notices.warnings.remove(0);
+        }
+    }
+
     /// Tells the daemon which answers were read.
     pub(crate) fn send_marks(&mut self) {
         for mark in self.inbox.take_marks() {

@@ -76,7 +76,7 @@ pub fn part_of(
             }
         }
         Known::Is(place) => {
-            let asked = contents(ui, place).filter(|_| app.model.blocked().is_none());
+            let asked = contents(ui, place).filter(|_| app.may_now());
             if let Some((request, done)) = asked {
                 app.set_there(Change {
                     machine,

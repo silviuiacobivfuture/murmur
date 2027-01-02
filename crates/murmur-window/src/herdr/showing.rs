@@ -74,7 +74,7 @@ impl App {
     pub(crate) fn go_space(&mut self, id: &str) {
         if id != self.space_id() {
             if let Some(reason) = self.must_stay() {
-                return self.notices.done(reason.into(), None);
+                return self.notices.refused(reason.into());
             }
             self.herdr.goes = Some(id.to_owned());
         }
@@ -93,7 +93,7 @@ impl App {
         }
         let Some((machine, agent)) = self.model.agent(who) else {
             let gone = format!("{who} is not enabled now");
-            return self.notices.done(gone, None);
+            return self.notices.refused(gone);
         };
         let shown = Shown {
             machine: machine.id,

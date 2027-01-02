@@ -100,6 +100,9 @@ for (const one of [
   'A task needs you: No sound', 'Another person needs you: Call', 'A task is finished: No sound', 'Quiet from: 22:00', 'Quiet to: 07:00',
 ]) assert.ok(shown.includes(one), `${one} in ${shown}`);
 assert.ok(!shown.includes('Play a sound on laptop'));
+// Another machine plays and sets its volume by the request that the protocol has.
+const there = run("soundScript.made.thereAsk({ name: 'laptop' }, { ask: 'volume', volume: 30 })");
+assert.equal(JSON.stringify(there.body), JSON.stringify({ ask: 'do', machine: 'laptop', change: { request: 'sounds', ask: 'volume', volume: 30 } }));
 run('soundScript.made.pauseSounds()');
 await settled();
 const { change } = about('set')[0];

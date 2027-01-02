@@ -28,11 +28,20 @@ async function askDisk(id, topic) {
   }
   known.diskBusy = false;
   draw();
+  if (known.diskNext) {
+    const next = known.diskNext;
+    known.diskNext = null;
+    showDisk(id, ...next);
+  }
 }
 
 function showDisk(id, place = null, under = []) {
   const known = gaugesOf(id);
-  if (known.diskBusy) return;
+  // It comes as soon as the answer on its way is there.
+  if (known.diskBusy) {
+    known.diskNext = [place, under];
+    return;
+  }
   const before = known.under;
   known.under = under;
   askDisk(id, { show: { place, under, levels: 2 } }).then(() => {

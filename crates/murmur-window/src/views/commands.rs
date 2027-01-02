@@ -112,7 +112,7 @@ fn about(one: &AgentCommand) -> String {
 fn take(app: &mut App, one: &AgentCommand, text: &mut String) -> Option<usize> {
     if let Some(why) = why_not(one) {
         let words = format!("/{} does not run from here. {why}", one.name);
-        app.notices.done(words, None);
+        app.notices.refused(words);
         return None;
     }
     *text = format!("/{} ", one.name);

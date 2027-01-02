@@ -324,7 +324,7 @@ no.
 In the list of agents, a click opens the settings of an agent. On the page, a right click shows
 more: open its chat, see its work, or move it to a room. An agent has four parts:
 
-- **Work:** what it does now.
+- **Work:** what it did and does now. The chat shows the same steps between the messages.
 - **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
 - **Its settings:** what it does now, its roles and project, its text, and its machine and folder. It also

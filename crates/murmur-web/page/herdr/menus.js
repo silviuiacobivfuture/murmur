@@ -40,7 +40,7 @@ const globalMenu = () => ({ label: 'Menu', items: [
   blocking().length > 0 && [`${blocking().length} waiting for you`, openWaiting],
   !isSmall() && ['hide sidebar', toggleSidebar],
   state.status && state.status.pin_set && [isLocked() ? 'unlock' : 'lock', toggleLock],
-  ['reload', retryNow],
+  ['reload', reloadAll],
   ['exit: back to murmur', () => setLayout('murmur')],
 ].filter(Boolean) });
 

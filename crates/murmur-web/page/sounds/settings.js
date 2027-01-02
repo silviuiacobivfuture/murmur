@@ -53,7 +53,7 @@ const volumeWord = (volume) => (VOLUMES.find(([value]) => value === volume) || [
 // Another machine does it itself, with the yes of the Human for that.
 const thereAsk = (one, ask) => (one.is_this
   ? { path: 'asks/sounds', body: ask }
-  : { path: 'asks/control', patience: 80000, body: { control: 'do', machine: one.name, change: { request: 'sounds', ...ask } } });
+  : { path: 'asks/control', patience: 80000, body: { ask: 'do', machine: one.name, change: { request: 'sounds', ...ask } } });
 
 function aboutMachine(one) {
   const isKnown = one.volume !== null && one.volume !== undefined;
@@ -72,7 +72,7 @@ function machineSound(one) {
   const play = () => act({ kind: 'sound-test', ...thereAsk(one, { ask: 'test' }), on: one.name, after: loadSounds });
   return setting(one.name, aboutMachine(one), canHear && h('div', { class: 'line' },
     menuButton(`volume-${one.name}`, `Volume on ${one.name}: ${volumeWord(one.volume)}`, volumeWord(one.volume), VOLUMES.map(([value, name]) => [value, name, '']), one.volume, choose),
-    button('Play', play, { label: `Play a sound on ${one.name}`, blocked: one.volume ? null : 'The volume is 0' })));
+    button('Play', play, { 'aria-label': `Play a sound on ${one.name}`, blocked: one.volume ? null : 'The volume is 0' })));
 }
 
 // The page is a place of its own, with its own volume.
@@ -86,7 +86,7 @@ function thisPage() {
   const about = !prefs.volume ? 'Passed over: no volume' : canPlay() ? 'Can play while you look at it' : 'A browser wants one touch of the page first';
   return setting('This page', about, h('div', { class: 'line' },
     menuButton('volume-page', `Volume on this page: ${volumeWord(prefs.volume)}`, volumeWord(prefs.volume), VOLUMES.map(([value, name]) => [value, name, '']), prefs.volume, choose),
-    button('Play', () => playSound('call'), { label: 'Play a sound on this page', blocked: prefs.volume ? null : 'The volume is 0' })));
+    button('Play', () => hearSound('call'), { 'aria-label': 'Play a sound on this page', blocked: prefs.volume ? null : 'The volume is 0' })));
 }
 
 function machineChoice({ chosen, machines: all }) {
@@ -112,7 +112,7 @@ function quietLines({ settings: { quiet, not_in_front: isQuietInFront } }) {
   return [
     setting('Quiet hours', 'By the clock of the machine that plays.', segmented('Quiet hours', [[true, 'MOON', 'On'], [false, 'PROHIBIT', 'Off']], Boolean(quiet), (on) => {
       if (on !== Boolean(quiet) && isOnline()) change(on ? { from: 1320, to: 420 } : null);
-    })),
+    }, blocked())),
     quiet && h('div', { key: 'quiet times', class: 'line' }, word('From'),
       pick('quiet-from', 'Quiet from', quiet.from, quiet.to, (from) => change({ ...quiet, from })), word('to'),
       pick('quiet-to', 'Quiet to', quiet.to, quiet.from, (to) => change({ ...quiet, to }))),
@@ -147,7 +147,7 @@ function soundLines(known) {
   return [
     h('div', { class: 'line wraps' }, word('On all your machines', 'medium'), segmented('Sounds', [[true, 'BELL_RINGING', 'On'], [false, 'PROHIBIT', 'Off']], settings.on, (on) => {
       if (on !== settings.on && isOnline()) setSounds({ set: 'on', on }, on ? 'Sounds are on' : 'Sounds are off');
-    })),
+    }, blocked())),
     h('p', { class: 'line' }, icon(glyph, 20, tone), h('span', { class: 'grow' }, words)),
     settings.on && [
       line(known.silence === 'paused' ? button('End the pause', () => setSounds({ set: 'pause', until: 0 }, 'Sounds are on again')) : pause),

@@ -387,15 +387,3 @@ fn size(text: &str) -> Result<u64, String> {
         .and_then(|bytes| bytes.checked_add(u64::try_from(part).ok()?))
         .ok_or_else(wrong)
 }
-
-#[derive(Debug, Args)]
-pub struct Doctor {
-    /// Offer to fix what can be fixed, asking before each change
-    #[arg(long)]
-    pub fix: bool,
-    /// With --fix, make every change without asking
-    #[arg(long, short, requires = "fix")]
-    pub yes: bool,
-    #[command(flatten)]
-    pub on: On,
-}

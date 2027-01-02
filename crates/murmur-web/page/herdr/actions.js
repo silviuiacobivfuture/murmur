@@ -60,6 +60,13 @@ function swapPanes(a, b) {
 }
 const swapWay = (way) => swapPanes(tabNow().focus, neighbour(tabNow().root, tabNow().focus, way));
 
+// What is shown comes by itself, so this only connects again.
+function reloadAll() {
+  if (!isOnline()) return retryNow();
+  addNo('murmur is connected. Nothing has to be loaded again');
+  return draw();
+}
+
 function zoomPane(id = tabNow().focus) {
   const tab = tabNow();
   if (panesOf(tab.root).length < 2) return;

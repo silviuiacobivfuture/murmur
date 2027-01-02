@@ -344,6 +344,7 @@ impl App {
         if let Some(copy) = self.talk.copy.take() {
             ui.ctx().copy_text(copy);
         }
+        self.notices.copied(ui.ctx());
         self.typing = ui.ctx().text_edit_focused();
         self.note_recent();
         self.note_place();

@@ -3,17 +3,17 @@
 //! could have written. They are only ever shown as text.
 
 use eframe::egui::{
-    Align, Color32, CornerRadius, Frame, Label, Layout, Margin, Rect, Response, RichText, Role,
-    Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, pos2,
+    Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Rect, Response, RichText,
+    Role, ScrollArea, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, pos2,
 };
 use murmur_core::Address;
 
 use super::{
-    message,
+    message, message_between as between,
     painted::{self, Goes},
     work_lines::{At, Fold, Line, What},
     work_talks,
-    work_text::entry,
+    work_text::{TALLEST, entry},
 };
 use crate::{
     app::App,
@@ -23,8 +23,14 @@ use crate::{
     looks::Whose,
     text,
     theme::{self, Actor, Palette, Tone},
-    work::track::{Id, Piece},
+    work::{
+        change::{self, Change},
+        track::{Id, Piece},
+    },
 };
+
+/// More lines of a change would make the window slow.
+const MOST_LINES: usize = 600;
 
 /// What the Human asked for on a line.
 pub enum Wish {
@@ -93,7 +99,11 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             let is_inside = !line.rails.is_empty();
             let mine = (*actor == Actor::Human && !is_inside)
                 .then_some((Whose::Me, piece.entry.text.as_str()));
-            message::said(ui, mine, |ui| {
+            let is_other = matches!(actor, Actor::Peer | Actor::Guest);
+            let words = |ui: &mut Ui| {
+                if is_other {
+                    between::mark(ui, "From another agent");
+                }
                 let time = piece.entry.at;
                 title(ui, said_by.whose, name, time, |ui| {
                     kit::owner_mark(ui, said_by);
@@ -102,7 +112,11 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
                     }
                 });
                 entry(app, ui, at, piece, p.text, wish);
-            });
+            };
+            match is_other {
+                true => between::outlined(ui, said_by.whose, words),
+                false => drop(message::said(ui, mine, words)),
+            }
         }
         What::Fault(at) => {
             let Some(piece) = piece(app, at) else { return };
@@ -118,6 +132,22 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             let Some(piece) = piece(app, at) else { return };
             let color = if *is_thought { p.soft } else { p.text };
             entry(app, ui, at, piece, color, wish);
+        }
+        What::Change(at) => {
+            let change = piece(app, at).and_then(|piece| piece.change.as_ref());
+            if let Some(change) = change {
+                changed(ui, change);
+            }
+        }
+        What::Sent(at) => {
+            let words = piece(app, at).and_then(|piece| change::sent(&piece.entry.text));
+            let whose = app.model.look_of(who, None).whose;
+            between::outlined(ui, whose, |ui| {
+                let words = words.unwrap_or("It has no text.");
+                if let Some(goes) = painted::show(app, ui, words, "") {
+                    *wish = Some(Wish::Go(goes));
+                }
+            });
         }
         What::Told(told) => super::subagent::told_line(app, ui, who, told, wish),
         What::Part { name, is_bad } => {
@@ -215,10 +245,26 @@ pub fn when(ui: &mut Ui, at: Option<u64>) {
     }
 }
 
+/// The lines of a change. A long one can be scrolled.
+fn changed(ui: &mut Ui, change: &Change) {
+    kit::well(ui, |ui| {
+        let area = ScrollArea::vertical().id_salt("change");
+        let area = area.max_height(TALLEST - 16.0).auto_shrink([false, true]);
+        area.show(ui, |ui| {
+            let (lines, rest) = change.lines.split_at(change.lines.len().min(MOST_LINES));
+            kit::changed(ui, lines, &FontId::monospace(theme::SMALL));
+            if !rest.is_empty() {
+                kit::note(ui, "It goes on. The input below has all of it.");
+            }
+        });
+    });
+}
+
 fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
     let p = Palette::of(ui);
     let is_small = theme::is_small(ui);
     let color = match fold.actor {
+        _ if !fold.waits.is_empty() => p.warn,
         _ if !fold.failed.is_empty() && !fold.is_running => p.bad,
         Some(actor) => p.actor(actor),
         None => p.soft,
@@ -248,8 +294,12 @@ fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
                         when(ui, fold.at);
                     }
                     let small = || theme::medium(theme::SMALL);
-                    if fold.is_running {
+                    if !fold.waits.is_empty() {
+                        kit::text(ui, fold.waits, small(), Some(Tone::Warn));
+                    } else if fold.is_running {
                         kit::text(ui, "Running", small(), Some(Tone::Agent));
+                    } else if fold.is_done {
+                        kit::icon(ui, icons::CHECK, theme::ICON_SMALL, Tone::Plain);
                     }
                     if !fold.failed.is_empty() {
                         kit::text(ui, &fold.failed, small(), Some(Tone::Bad));
@@ -274,12 +324,7 @@ fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
         });
     let rect = shown.response.rect;
     let response = ui.interact(rect, ui.scope_id().with("fold"), Sense::click());
-    let parts = [&fold.title, &fold.about, &fold.failed];
-    let parts = parts.into_iter().filter(|part| !part.is_empty());
-    let mut name = parts.cloned().collect::<Vec<_>>().join(", ");
-    if fold.is_running {
-        name += ", running";
-    }
+    let name = fold.words();
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, fold.is_open, &name));
     if ui.is_visible() {
         kit::marks::note(ui, response.id, rect, false);

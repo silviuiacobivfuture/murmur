@@ -12,7 +12,7 @@ const COMMANDS = [
   ['global', '?', 'keybinds', () => openKeys()],
   ['global', 's', 'settings', () => openOverlay({ kind: 'herdr-settings', view: herdrSettings })],
   ['global', 'q', 'exit: back to murmur', () => setLayout('murmur')],
-  ['global', 'shift+r', 'reload', () => retryNow()],
+  ['global', 'shift+r', 'reload', () => reloadAll()],
   ['global', 'o', 'open what waits for you', () => openWaiting()],
   ['global', 'b', 'toggle sidebar', () => toggleSidebar()],
   ['navigation', 'w', 'workspace navigation', () => setMode('navigate')],
@@ -55,7 +55,8 @@ const nameOfKey = ({ key, shiftKey, ctrlKey }) => {
 function herdrKey(event) {
   if (isModifier(event)) return false;
   if (ui.menu) return menuKey(event);
-  if (isPrefix(event)) {
+  // While copying, Ctrl+B goes a page up.
+  if (isPrefix(event) && ui.mode !== 'copy') {
     setMode(ui.mode === 'prefix' ? '' : 'prefix');
     return true;
   }

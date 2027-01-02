@@ -103,8 +103,8 @@ impl App {
             return true;
         };
         self.overlay.take_if(|open| match open {
-            Overlay::Afar(_) => true,
-            Overlay::Accept(sheet) => sheet.is_afar(),
+            Overlay::Afar(sheet) => sheet.is_for(machine),
+            Overlay::Accept(sheet) => sheet.is_for(machine),
             _ => false,
         });
         let reply = match reply {
