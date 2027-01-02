@@ -190,7 +190,7 @@ Each error has a code that starts with `ssh.`. `murmur explain` tells you more a
 
 If a message waits for an agent, the last line of its chat tells you why the agent does not answer.
 It shows the cause, what it means, what you can do, and who waits. `murmur agents` shows the same.
-When the agent works again, the line says "Answers again".
+When the agent works again, the line says "Answers again". "See the log" shows what happened before.
 
 murmur says "Probably" if it is not sure. If nothing says why, the line is "Gives no sign".
 
@@ -203,6 +203,9 @@ The Inbox shows it at "Needs a look", and the chat shows the reason. It does not
 - **Another error of Claude Code:** look at the terminal of the agent, or write to it again.
 
 ## A machine is gone
+
+On the screen: open "Log". "Connections" says where the cause is, and "Machines" shows the last signs
+of each machine. In the terminal:
 
 1. Look at all your machines:
 
@@ -247,7 +250,10 @@ Requests always wait in `murmur approvals` too.
 ## See what murmur did
 
 murmur writes a log on each machine: when it started and stopped, connections, nets, files and
-everything that failed. One command shows the logs of all your machines, in the order of time:
+everything that failed.
+
+On the screen, open "Log". It shows the events of all your machines together, with why and what to do.
+See `murmur docs screens`. In the terminal, one command shows them in the order of time:
 
 ```
 murmur logs

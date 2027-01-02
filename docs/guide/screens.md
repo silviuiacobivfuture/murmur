@@ -66,6 +66,7 @@ the bottom: Inbox, Chats, Tasks and Agents. "More" beside them opens the other f
 | **Agents** | All agents of the room, and what they do |
 | **Rooms** | Your rooms, and the map: your machines and their agents. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
 | **Machines** | The computers of the room, how busy they are and what needs a look. Open one to see all about it, see below |
+| **Log** | What murmur did on all your machines, how they were, and which machine reaches which. See below |
 | **Clipboard** | What you copied. "Transfers" shows files that move now |
 | **Settings** | How this window or page, this machine and new rooms work, in six tabs. See below |
 
@@ -343,6 +344,31 @@ If a system does not give a value, murmur says so. It never shows a zero in plac
 murmur asks a machine for these values only while you look. Nobody but you sees them: for a machine of
 another Human, you see only its name, its state and its agents.
 
+## The log
+
+Open "Log" to find out why something did not work. It has three parts:
+
+- **Events:** what all your machines did, the newest first. Choose the machine, the part, the severity
+  and the time, or search. This part asks for your murmur password each time that you open it.
+  - Press an event to see "Why" and "What to do".
+  - "What happened around it" shows what all machines did 30 seconds before and after it.
+  - "Copy for an agent" copies a short text. Paste it to an agent, which can then look for the cause.
+  - While you read, new events wait. Press "Show new events" to see them.
+- **Machines:** each of your machines with its state in words. Four lines show its processor, memory,
+  disk, and heat or battery, for the last hour or day. The time when a machine was away is marked. If
+  a machine is gone, you see its last signs and the probable cause.
+- **Connections:** the sentence at the top says where the cause is: one machine, or the net. Below it you
+  see which machine reaches which, how fast, and if the way is direct.
+
+"Machines" and "Connections" need no password. If the room has a PIN, they can ask for it.
+
+If murmur does not know something, it says "Not known". The lines begin when murmur starts to keep
+them, and show at most one day. The log closes when you leave it, and after 15 minutes without use.
+
+Other ways to the log: "See the log" at a warning about a machine or at an agent that does not answer,
+the button "Log" on the page of a machine, and "See what murmur did" with Ctrl+K. In the terminal, use
+`murmur logs`, `murmur reach` and `murmur why`. See `murmur docs trouble`.
+
 ## Without the mouse
 
 You can do everything with the keyboard. The keys are the same in the window and on the page. Press
@@ -356,7 +382,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | Enter | open what is marked. On a card that waits: go to its field |
 | `a` `d` | allow or deny the marked message |
 | `1` to `9` | on a marked question of Claude: choose that answer. Enter goes on, and sends at the end |
-| `1` to `8` | open a view, in the order of the list at the left. In the window, also Ctrl+1 to 8 |
+| `1` to `9` | open a view, in the order of the list at the left. In the window, also Ctrl+1 to 9 |
 | Alt+Page Down, Alt+Page Up | open the next view, or the one before |
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
@@ -369,7 +395,7 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | Alt+Down, Alt+Up | open the next chat, or the one before |
 | Alt+O | attach files to the open chat |
 | `v` | change between an agent's work and its messages |
-| `/` | search in Chats, Clipboard or Settings. In the other views, find anything |
+| `/` | search in Chats, Log, Clipboard or Settings. In the other views, find anything |
 | Ctrl+K | find places and actions from anywhere |
 | Menu, or Shift+F10 | the menu of the marked agent or chat |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
@@ -471,7 +497,7 @@ Press Ctrl+B first, and then one of these keys. To see all keys, press Ctrl+B an
 | `q` | Goes back to the usual layout |
 
 In a pane with a view, all the usual keys work. In a pane with an agent, letters go into the message
-to the agent. There, only the usual keys with Alt, and Ctrl+K, work. In the window, Ctrl+1 to Ctrl+8
+to the agent. There, only the usual keys with Alt, and Ctrl+K, work. In the window, Ctrl+1 to Ctrl+9
 work there too.
 
 Only one view is open at a time. A second pane with a view keeps its place and shows "Open it here".

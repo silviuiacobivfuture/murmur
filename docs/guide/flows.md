@@ -102,6 +102,33 @@ murmur machines show laptop
 murmur machines show laptop --live
 ```
 
+### Find out why something did not work
+
+I want to see what all my machines did at that moment, so that I find the cause.
+
+1. Open "Log", and type your murmur password.
+2. Choose "Warnings and errors", and press the event.
+3. Read "Why" and "What to do". For more, press "What happened around it".
+4. To let an agent look for the cause, press "Copy for an agent" and paste the text to it.
+
+```
+murmur logs --level warning --since 1h
+```
+
+Details: `murmur docs trouble`.
+
+### See why a machine is gone, and who reaches whom
+
+I want to know if one machine or the net is the cause, so that I repair the right thing.
+
+- Screen: open "Log", then "Connections". The sentence at the top says where the cause is.
+- "Machines" shows the last signs of a machine that is gone, and the probable cause.
+
+```
+murmur reach
+murmur why laptop
+```
+
 ### Find out what fills a disk
 
 I want to see the largest folders of any of my machines, so that I can make space.

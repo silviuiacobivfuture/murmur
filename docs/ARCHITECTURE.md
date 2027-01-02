@@ -1375,6 +1375,15 @@ through a room. So neither guests nor other people get any of it. Those machines
 password again: a machine of the group is one of the Human's. Each answers from its own files. Times are
 corrected by how far the clocks are apart, if that is more than 2 seconds.
 
+**The screens** show the same, in `views/log` of the window and `page/log` of the page. `LogAsk::Open`
+carries the password once, and then its connection may read (`log/open.rs`), until `Close`, its end, or 15
+minutes without use. A read that only follows (`follow`) does not count as use. The window keeps one
+connection for that. The page has none, so `murmur-web/src/log.rs` keeps one for each open page, by the
+phone and a secret that the page made. No other phone can use it, and it ends with the phone. `Open`
+opens nothing but the log. Each record has its cause and its remedy apart (`why`, `fix`), and older ones
+have only their text. A page of records is complete down to the newest first record of all full answers;
+before that nothing is shown, so a list never hides that something is missing.
+
 **Agents** read it without the password (`LogAsk::ByAgent`, the MCP tools `logs` and `system`). The
 reason is that a program of the user can read the files anyway. The daemon wants the session of an agent
 of this machine, and refuses a page, whatever it sends: who holds a phone is not the user of a computer.
@@ -1405,7 +1414,7 @@ Nothing is stored and nothing new is sent, so each machine finds it out itself.
 `murmur-daemon/src/vitals/` sends the signs of this machine to the others of the group: processor, memory,
 disk, heat, battery, and which machines it reaches (`PeerMessage::Signs`). It does so every 30 seconds,
 and every 5 seconds while something is near its limit, because the last signs are what explains an end.
-They go only to machines with the same version, and never through a room. They are kept in memory for about
+They go only to machines with the same version, and never through a room. All of them are kept in memory for about
 ten minutes. What this costs on a line at rest is **not measured yet**.
 
 If a machine is gone, `judge.rs` compares what all others saw: a goodbye, whether others still reach it,
@@ -1414,6 +1423,13 @@ cause only if a fact is for it, and `Gone::Unknown` is the answer otherwise. A m
 it is switched off or murmur stops. Sleep cannot be announced, so the log has a record after waking.
 After a start that follows no stop, the system is asked why (`vitals/end.rs`): `journalctl`, `log show`
 or `wevtutil`.
+
+`LogAsk::Look` answers both for the screens: how each machine is, and one sentence about the cause of bad
+ways (`vitals/look.rs`). The daemon makes the words, so the window and the page cannot differ. It needs
+the login and no password, as for the other values of machines, and refuses agents. For the lines,
+`vitals/past.rs` keeps one point for each minute of the last 24 hours. It writes them to `past.json`
+in the folder of the log every 10 minutes and at the end. These are only what this machine was told: a
+time without signs is a gap, marked as away only if the machine was gone, and never a line.
 
 ## Accounts in Plane
 
