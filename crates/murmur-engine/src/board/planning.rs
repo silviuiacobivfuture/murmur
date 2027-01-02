@@ -62,6 +62,14 @@ impl Engine {
                 };
                 engine.act(by.clone(), act, None, sure, now)?;
             }
+            if plan.due.is_some() || plan.expect.is_some() {
+                let act = TaskAct::Time {
+                    task: task.clone(),
+                    due: plan.due,
+                    expect: plan.expect,
+                };
+                engine.act(by.clone(), act, None, sure, now)?;
+            }
             Ok(task)
         })
     }

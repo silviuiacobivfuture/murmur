@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, Level, NamedAct, NamedChange, PlanePerson, Planned, RoomPatch, Secret, Sender, Step,
-    TaskPlan, TemplateFrom, UpdateAnswer,
+    EntryId, Level, NamedAct, NamedChange, PaceSet, PlanePerson, Planned, RoomPatch, Secret,
+    Sender, Step, TaskPlan, TemplateFrom, UpdateAnswer,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +118,16 @@ pub enum TaskAsk {
         /// one takes it away. Both need the PIN.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         program: Option<String>,
+    },
+    /// When agents write and when they test, in each project. `Reply::Paces`, with how it
+    /// is afterwards.
+    Pace {
+        /// The key of a project. `None` for all.
+        #[serde(default)]
+        project: Option<String>,
+        /// Changes this for that one project. Only by the Human.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        set: Option<PaceSet>,
     },
 }
 

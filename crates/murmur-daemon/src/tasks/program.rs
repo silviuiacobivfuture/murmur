@@ -3,9 +3,12 @@
 //! change what the command does, and would get around its own permissions that way.
 
 use murmur_client::seen::{self, Tool, Used};
+use murmur_core::Address;
 use murmur_core::Label;
 use murmur_engine::Engine;
-use murmur_proto::{Check, Held, ProjectInfo, Refused, Task, TaskProgram, TaskState};
+use murmur_proto::{
+    Check, CheckRun, Held, ProjectInfo, Refused, Task, TaskAct, TaskProgram, TaskState, still_valid,
+};
 
 use super::tried;
 use crate::{
@@ -27,7 +30,8 @@ pub(super) fn ask(engine: &Engine, task: &Task) -> String {
     match command(engine, task) {
         Some(command) if !task.info.place.goal => format!(
             "\n\nBefore you say `finished`, run exactly this command, with nothing added and not \
-             in the background, and repair what it finds: `{command}`"
+             in the background, and repair what it finds: `{command}`. If you may not run tests \
+             then, say `written` with the commit instead."
         ),
         _ => String::new(),
     }
@@ -46,6 +50,47 @@ fn passed(used: &[Used], command: &str, since: u64) -> Option<u64> {
         }
     }
     passed
+}
+
+/// The runs that murmur saw itself, in the project of a task.
+fn seen_runs(engine: &Engine, task: &Task) -> Vec<CheckRun> {
+    let all = engine.tasks().into_iter();
+    let its = all.filter(|one| one.info.project == task.info.project);
+    let runs = its.flat_map(|one| one.info.place.time.checks);
+    runs.filter(|run| run.seen).collect()
+}
+
+/// Notes at a check that an agent reports whether murmur saw it pass: now, or before on
+/// the same commit.
+pub(super) fn see(hub: &Hub, engine: &Engine, agent: &Label, task: &Task, act: &mut TaskAct) {
+    let TaskAct::Ran {
+        command,
+        commit,
+        passed: true,
+        seen,
+        ..
+    } = act
+    else {
+        return;
+    };
+    let used = engine.session_named(agent);
+    let used = used.and_then(|session| seen::used(&hub.socket, &session));
+    let is_new = used.is_some_and(|used| {
+        let since = tried::reached(hub, task);
+        passed(&used, command, since).is_some()
+    });
+    *seen = is_new || still_valid(seen_runs(engine, task).iter(), command, commit).is_some();
+}
+
+/// When a check passed on the commit that the worker named last, and nothing was changed
+/// since it did. Then nobody has to run it again.
+fn passed_before(task: &Task, command: &str, used: &[Used]) -> Option<u64> {
+    let time = &task.info.place.time;
+    let worker = task.info.worker.as_ref();
+    let own = |run: &&CheckRun| run.by.as_ref() == worker && run.command == command;
+    let last = time.checks.iter().rev().find(own)?;
+    let is_changed = |one: &Used| one.what == Tool::Edit && one.at > last.at;
+    (last.seen && last.passed && !used.iter().any(is_changed)).then_some(last.at)
 }
 
 /// Refuses to finish without it. Where the hooks of its Claude never said anything, it
@@ -68,7 +113,8 @@ pub(super) fn check(
         None => None,
         Some(used) => {
             let passed = passed(&used, &command, tried::reached(hub, task));
-            Some(passed.ok_or_else(|| Refused::Held(Held::NoCheck(command.clone())))?)
+            let passed = passed.or_else(|| passed_before(task, &command, &used));
+            Some(passed.ok_or_else(|| Refused::Held(missing(hub, engine, agent, task, &command)))?)
         }
     };
     Ok(Some(TaskProgram {
@@ -76,6 +122,25 @@ pub(super) fn check(
         passed,
         at: now(),
     }))
+}
+
+/// Whoever may run no tests now cannot repair that.
+fn missing(hub: &Hub, engine: &Engine, agent: &Label, task: &Task, command: &str) -> Held {
+    let tasks = super::marked(hub, engine);
+    let mut settings = engine.room_settings();
+    super::fill_paces(&mut settings, &tasks);
+    let me = engine.last_name(engine.id()).map(|machine| Address {
+        agent: agent.clone(),
+        machine,
+    });
+    let pace = settings.pace_of(&task.info.project);
+    let may = pace
+        .zip(me)
+        .is_none_or(|(pace, me)| pace.may_test(&me).is_yes());
+    match may {
+        true => Held::NoCheck(command.into()),
+        false => Held::Quiet(command.into()),
+    }
 }
 
 /// For the reviewer.

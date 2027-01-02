@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Policy, Verdict, resolve};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Change, EntryId, Finisher, FlowRules, Language, Level, PlaneId,
-    PlanePerson, ProjectRef, RoomPatch, WorkRole,
+    AgentRef, ApprovalOf, Change, EntryId, Finisher, FlowRules, Language, Level, PaceRule, PlaneId,
+    PlanePerson, ProjectRef, RoomPatch, WorkPhase, WorkRole,
 };
 
 pub(crate) use crate::contexts::text::{By, Stamp, Text};
@@ -22,6 +22,17 @@ pub(crate) struct Setting {
     pub(crate) id: EntryId,
     pub(crate) policy: Option<Policy>,
     pub(crate) named: BTreeSet<AgentRef>,
+}
+
+/// See `murmur_proto::ProjectPace`.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Pace {
+    pub(crate) rule: PaceRule,
+    pub(crate) phase: WorkPhase,
+    /// murmur began the phase.
+    pub(crate) by_murmur: bool,
+    /// When it began, in Unix milliseconds.
+    pub(crate) since: u64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,6 +58,8 @@ pub(crate) struct State {
     pub(crate) levels: BTreeMap<PlaneId, Level>,
     /// What agents run before they finish a task, by project.
     pub(crate) programs: BTreeMap<PlaneId, String>,
+    /// When agents write and when they test, by project.
+    pub(crate) paces: BTreeMap<PlaneId, Pace>,
     /// Every project that ever came into the room.
     pub(crate) known: BTreeSet<PlaneId>,
     pub(crate) renamed: BTreeMap<AgentRef, Label>,
@@ -84,6 +97,7 @@ impl State {
             known,
             levels: std::mem::take(&mut self.levels),
             programs: std::mem::take(&mut self.programs),
+            paces: std::mem::take(&mut self.paces),
             renamed: std::mem::take(&mut self.renamed),
             plane: self.plane.take(),
             you: self.you.take(),
@@ -105,6 +119,25 @@ impl State {
     /// What murmur makes sure of in a project.
     pub(crate) fn rules_for(&self, project: &PlaneId) -> FlowRules {
         FlowRules::new(&self.level_of(project), self.finisher, self.lead_begins)
+    }
+
+    pub(crate) fn pace_of(&self, project: &PlaneId) -> Pace {
+        self.paces.get(project).cloned().unwrap_or_default()
+    }
+
+    /// Notes when a phase began, which the change itself does not say.
+    pub(crate) fn phase_began(&mut self, change: &Change, at: u64) {
+        let Change::Pace {
+            project,
+            phase: Some(_),
+            ..
+        } = change
+        else {
+            return;
+        };
+        if let Some(pace) = self.paces.get_mut(project) {
+            pace.since = at;
+        }
     }
 
     /// The policy that the last setting is about.
@@ -294,6 +327,19 @@ impl State {
                 Some(command) => _ = self.programs.insert(project.clone(), command.clone()),
                 None => _ = self.programs.remove(project),
             },
+            Change::Pace {
+                project,
+                phase,
+                rule,
+                murmur,
+                ..
+            } => {
+                let pace = self.paces.entry(project.clone()).or_default();
+                pace.rule = rule.unwrap_or(pace.rule);
+                if let Some(phase) = phase {
+                    (pace.phase, pace.by_murmur) = (*phase, *murmur);
+                }
+            }
             Change::RoomTasks { on } => self.tasks = *on,
             Change::RoomFinisher { finisher } => self.finisher = *finisher,
             Change::RoomLeadBegins { allowed } => self.lead_begins = *allowed,

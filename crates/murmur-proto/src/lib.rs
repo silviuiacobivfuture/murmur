@@ -8,6 +8,7 @@ mod asked;
 mod asks;
 mod change;
 mod claudes;
+mod clock;
 mod codes;
 mod context;
 mod control;
@@ -32,6 +33,7 @@ mod messages;
 mod net;
 mod old;
 mod own;
+mod pace;
 mod packed;
 mod paste;
 mod people;
@@ -82,6 +84,10 @@ pub use change::{
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, REFUSED_MILLIS,
 };
 pub use claudes::{ElsewhereAgent, FoundClaude};
+pub use clock::{
+    CheckRun, FlowTime, Loss, MAX_CHECK_RUNS, MAX_EXPECT_MILLIS, STALE_MILLIS, Spent, SpentOn,
+    TaskTime, day_end, day_of, is_commit, long, still_valid,
+};
 pub use codes::Codes;
 pub use context::{
     CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
@@ -144,6 +150,7 @@ pub use own::{
     LoginReply, MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
     PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
 };
+pub use pace::{MAX_AT_ONCE, MayTest, PaceRule, PaceSet, Paces, ProjectPace, WorkPhase};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};

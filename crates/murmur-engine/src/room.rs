@@ -151,6 +151,7 @@ impl Engine {
             finisher: state.finisher,
             lead_begins: state.lead_begins,
             lacks: self.lacks(),
+            paces: self.paces(),
         }
     }
 

@@ -7,7 +7,8 @@
 //!
 //! `state` folds the acts of one task, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, `free` is for projects without checks, `proof` for what a
+//! after messages about tasks, `pace` after when agents write and when they test, `spent`
+//! knows where the time of a task went, `free` is for projects without checks, `proof` for what a
 //! reviewer has to say, `plan` and `planning` for goals and the order of tasks, `refusals` knows what Plane did not take, and `review` says what
 //! follows as time goes by.
 
@@ -19,6 +20,7 @@ mod flow;
 mod free;
 mod moved;
 mod notes;
+mod pace;
 mod people;
 mod plan;
 mod planning;
@@ -26,6 +28,7 @@ mod proof;
 mod refusals;
 mod review;
 mod seats;
+mod spent;
 mod state;
 mod telling;
 mod text;
@@ -39,7 +42,8 @@ use murmur_proto::{
 };
 
 pub use self::{
-    flow::{FlowRoom, LEAD_AWAY, flow},
+    flow::{FlowRoom, LEAD_AWAY, flow, set_usual},
+    pace::{next_phase, pace_now},
     plan::Parts,
     refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},

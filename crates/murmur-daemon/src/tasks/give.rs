@@ -107,12 +107,15 @@ pub(crate) fn act(
         if wish_of(engine, &from, &act)? {
             return Ok::<_, DaemonError>(None);
         }
-        let act = resolve(engine, act)?;
+        let mut act = resolve(engine, act)?;
         let id = act.task().cloned();
         let mut tasks = engine.tasks().into_iter();
         let mut task = tasks.find(|task| task.id == id);
         if let (TaskAct::Proof { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &task) {
             tried::check(hub, engine, agent, task)?;
+        }
+        if let (Sender::Agent(agent), Some(task)) = (&from, &task) {
+            program::see(hub, engine, agent, task, &mut act);
         }
         let mut checked = None;
         if let (TaskAct::Finish { .. }, Sender::Agent(agent), Some(task)) = (&act, &from, &mut task)

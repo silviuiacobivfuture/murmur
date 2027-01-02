@@ -137,6 +137,8 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .iter()
         .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten))
         || task.info.place.asks_first;
+    // Whoever wrote it may rest until it is their turn to test.
+    let has_written = task.info.place.time.written.is_some();
     let mark = match &worker.look {
         Look::Away if is_away(worker, seen, now, seen.back) => {
             return vec![Due::Back(notes::was_away(&name.agent, seen.language))];
@@ -145,7 +147,7 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         Look::Asks => Mark::AsksYou,
         Look::Failed(kind) => Mark::Error { kind: kind.clone() },
         Look::Interrupted => Mark::Interrupted,
-        Look::Idle if !has_said => {
+        Look::Idle if !has_said && !has_written => {
             // It cannot say anything about a task that it only got since.
             let since = worker.since.max(task.info.since);
             match since.saturating_add(seen.silent) <= now {

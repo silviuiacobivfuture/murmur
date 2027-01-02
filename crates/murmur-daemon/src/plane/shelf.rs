@@ -6,7 +6,7 @@ use murmur_engine::text_mark;
 use murmur_plane::{Id, Lists, StateGroup, WorkItem};
 use murmur_proto::{
     EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, Task, TaskId, TaskInfo, TaskPlace,
-    TaskState,
+    TaskState, TaskTime, day_end,
 };
 
 use super::{labels, port::Given};
@@ -222,6 +222,10 @@ impl Shelf {
                 place: TaskPlace {
                     goal: goal.is_some_and(|goal| item.labels.contains(&goal)),
                     part_of: above.map(|above| key(&given.key, above.number)),
+                    time: TaskTime {
+                        due: item.target.and_then(|day| day_end(&day.to_string())),
+                        ..TaskTime::default()
+                    },
                     ..TaskPlace::default()
                 },
             },

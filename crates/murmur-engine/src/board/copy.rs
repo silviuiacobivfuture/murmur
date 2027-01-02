@@ -32,6 +32,7 @@ impl Engine {
             other.id != view.id
                 && other.state == TaskState::InWork
                 && other.fold.waits.is_none()
+                && !other.fold.paced.is_written()
                 && !self.rules_of(other).is_off()
         });
         let others = others.filter_map(|other| other.fold.worker.as_ref());

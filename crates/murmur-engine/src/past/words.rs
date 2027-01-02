@@ -327,6 +327,19 @@ impl Engine {
                     preset => format!("checks of {key}: {}", preset.word()),
                 }
             }
+            Change::Pace {
+                key,
+                phase,
+                rule,
+                murmur,
+                ..
+            } => match (phase, rule) {
+                (Some(phase), _) if *murmur => {
+                    format!("{key} goes to the phase {} by itself", phase.word())
+                }
+                (Some(phase), _) => format!("{key} goes to the phase {}", phase.word()),
+                _ => format!("when agents write and test in {key}"),
+            },
             Change::Program { key, command, .. } => match command {
                 Some(command) => format!("check command of {key}: {}", show_command(command)),
                 None => format!("no check command for {key}"),

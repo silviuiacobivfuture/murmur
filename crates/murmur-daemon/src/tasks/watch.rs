@@ -13,7 +13,7 @@ use murmur_engine::{
 use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
-use super::{around::Around, chosen, give, resolve::agent_ref, tried};
+use super::{around::Around, chosen, give, pace, resolve::agent_ref, tried};
 use crate::{
     DaemonError,
     house::House,
@@ -75,7 +75,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         &hub.with(|active| Ok::<_, DaemonError>(active.engine.tasks()))?,
     );
     let around = Around::look(hub)?;
-    let (marks, steps, is_outdated) = hub.with(|active| {
+    let (marks, steps, is_outdated, acts) = hub.with(|active| {
         let engine = &active.engine;
         let (mut marks, mut steps) = (BTreeMap::new(), Vec::new());
         let acts = around.acts(engine);
@@ -129,7 +129,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
                 steps.extend(give_again(engine, &task, note));
             }
         }
-        Ok::<_, DaemonError>((marks, steps, engine.has_outdated()))
+        Ok::<_, DaemonError>((marks, steps, engine.has_outdated(), acts))
     })?;
     let mut changed = false;
     {
@@ -149,6 +149,9 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
             | Err(DaemonError::Engine(EngineError::Refused(_) | EngineError::UnknownAgent(_))) => {}
             Err(error) => return Err(error),
         }
+    }
+    if acts {
+        pace::go_on(hub)?;
     }
     if changed {
         hub.changed();

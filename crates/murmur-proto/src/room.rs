@@ -5,7 +5,7 @@ use murmur_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Level, PlaneId, Refused};
+use crate::{Level, PlaneId, ProjectPace, Refused};
 
 /// That the agents of a room have, all together.
 pub const MAX_PROJECTS: usize = 10;
@@ -231,6 +231,9 @@ pub struct RoomSettings {
     pub lead_begins: bool,
     /// What it still needs before work can be handed out.
     pub lacks: Vec<Lack>,
+    /// When agents write and when they test, for each project with checks.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub paces: Vec<ProjectPace>,
 }
 
 /// The name of the group of a project: its key, as names are written.
@@ -243,6 +246,11 @@ fn verdict(policy: Policy, because: Line) -> Verdict {
 }
 
 impl RoomSettings {
+    /// When agents write and test in a project. `None` where nothing is checked.
+    pub fn pace_of(&self, project: &str) -> Option<&ProjectPace> {
+        self.paces.iter().find(|pace| pace.project == project)
+    }
+
     /// What counts for messages of other agents of the room to this one, by the rule of
     /// [`murmur_core::resolve`]. `own` is what the agent or its machine has.
     pub fn reach(&self, agent: &Address, own: Resolved) -> Verdict {

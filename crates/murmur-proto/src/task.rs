@@ -176,6 +176,36 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         passed: Option<u64>,
     },
+    /// By its worker: the work is done, and nobody tested it yet. It stays in work, and
+    /// its worker can begin another one.
+    Written {
+        task: T,
+        /// What is there, and what still has to be tested.
+        what: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        commit: Option<String>,
+    },
+    /// Its worker or reviewer ran a check on a commit.
+    Ran {
+        task: T,
+        command: String,
+        commit: String,
+        passed: bool,
+        /// murmur saw it end well. By the daemon, whatever a client says.
+        #[serde(default, skip_serializing_if = "is_false")]
+        seen: bool,
+    },
+    /// When it is due, and how long the work should take. What is left out stays, and 0
+    /// takes it away.
+    Time {
+        task: T,
+        /// The end of that day, in Unix milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        due: Option<u64>,
+        /// In milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expect: Option<u64>,
+    },
     /// By murmur: a goal goes where its tasks are.
     Follow {
         task: T,
@@ -310,6 +340,9 @@ impl<A, T> TaskAct<A, T> {
                 (&[Human, Lead, Worker, Reviewer], from)
             }
             (Self::Checked { .. }, InWork) => (&[Murmur], from),
+            (Self::Written { .. }, InWork) => (&[Human, Worker], from),
+            (Self::Ran { .. }, InWork | Review) => (&[Worker, Reviewer], from),
+            (Self::Time { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
             (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
             (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
             (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),

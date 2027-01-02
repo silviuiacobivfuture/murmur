@@ -85,7 +85,10 @@ fn find(all: Vec<ProjectInfo>, typed: Option<&str>) -> Result<ProjectInfo, Daemo
     })
 }
 
-fn named(engine: &Engine, typed: Option<&str>) -> Result<(PlaneId, String), DaemonError> {
+pub(super) fn named(
+    engine: &Engine,
+    typed: Option<&str>,
+) -> Result<(PlaneId, String), DaemonError> {
     let found = find(engine.room_settings().projects, typed)?;
     Ok((found.id, found.key))
 }

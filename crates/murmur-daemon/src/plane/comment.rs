@@ -25,6 +25,7 @@ pub(super) fn comment(entry: &TaskEntry) -> Option<String> {
         } => format!("{}\n\n{}", result.trim(), checked.trim()),
         TaskAct::GiveBack { missing: text, .. }
         | TaskAct::Wait { what: text, .. }
+        | TaskAct::Written { what: text, .. }
         | TaskAct::Stop { why: text, .. }
         | TaskAct::Move { why: text, .. }
         | TaskAct::Cancel { why: text, .. } => text.trim().into(),

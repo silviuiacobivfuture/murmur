@@ -42,6 +42,12 @@ pub enum Held {
     NoCheck(String),
     /// This agent works in the same folder now.
     SameCopy(Label),
+    /// This project is in its phase Test.
+    TestPhase(String),
+    /// So many agents write at once already.
+    ManyWrite(usize),
+    /// Nobody runs tests now, so the task is only written.
+    Quiet(String),
 }
 
 impl fmt::Display for Held {
@@ -83,6 +89,18 @@ impl fmt::Display for Held {
             Self::SameCopy(agent) => {
                 write!(f, "{agent} works in the same copy of the files")
             }
+            Self::TestPhase(project) => {
+                write!(
+                    f,
+                    "{project} is in its test phase, in which no new task begins"
+                )
+            }
+            Self::ManyWrite(count) => write!(f, "{count} agents write already"),
+            Self::Quiet(command) => write!(
+                f,
+                "murmur did not see `{command}` end well after your last change, and it is not \
+                 your turn to run it"
+            ),
             Self::NeedsGoal => write!(
                 f,
                 "there are {LOOSE_TASKS} new tasks within a day that belong to no goal"
@@ -108,6 +126,7 @@ impl Diagnostic for Held {
             Self::NeedsGoal => "task.needs_goal",
             Self::NoCheck(_) => "task.no_check",
             Self::SameCopy(_) => "task.same_copy",
+            Self::TestPhase(_) | Self::ManyWrite(_) | Self::Quiet(_) => "task.pace",
         }
     }
 
@@ -128,6 +147,9 @@ impl Diagnostic for Held {
             Self::NeedsGoal => "nobody would look whether all of it works together",
             Self::NoCheck(_) => "the Human wants it to pass before a task is finished",
             Self::SameCopy(_) => "two tasks at once would mix up their changes",
+            Self::TestPhase(_) => "what is written is tested first",
+            Self::ManyWrite(_) => "the Human chose how many agents write at once",
+            Self::Quiet(_) => "too many tests at once slow everybody down",
         }
         .into()
     }
@@ -144,7 +166,11 @@ impl Diagnostic for Held {
             Self::ReviewFirst(_) => "accept it, give it back, or say what it waits for",
             Self::TooBig(_) => "split it into several tasks",
             Self::GoalFull => "make two goals, each with a result of its own",
-            Self::NotReady { .. } | Self::QuestionOpen(_) => {
+            Self::Quiet(_) => "say `written` with the commit. murmur tells you when you can test",
+            Self::NotReady { .. }
+            | Self::QuestionOpen(_)
+            | Self::TestPhase(_)
+            | Self::ManyWrite(_) => {
                 "do nothing: murmur hands it out by itself as soon as that is so"
             }
             Self::NoCheck(_) => {

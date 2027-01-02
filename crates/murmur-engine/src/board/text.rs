@@ -41,11 +41,26 @@ pub(super) fn note(act: &TaskAct) -> String {
         TaskAct::Wait { what, .. } | TaskAct::Unclear { what, .. } => what,
         TaskAct::Stop { why, .. } | TaskAct::Move { why, .. } | TaskAct::Cancel { why, .. } => why,
         TaskAct::Plan { note, .. } => note,
+        TaskAct::Written { what, .. } => what,
+        TaskAct::Ran {
+            command, commit, ..
+        } => return format!("{} on {}", command.trim(), short_commit(commit)),
         TaskAct::Risk { risk, .. } => risk.words(),
         _ => "",
     }
     .trim()
     .to_owned()
+}
+
+/// What steps did that change where the time of a task goes.
+pub(super) const WRITTEN: &str = "Written, not tested";
+pub(super) const PROVEN: &str = "Reviewed";
+pub(super) const ALLOWED: &str = "Allowed";
+pub(super) const WAITS: &str = "Waits";
+pub(super) const GOES_ON: &str = "Goes on";
+
+fn short_commit(commit: &str) -> String {
+    commit.chars().take(10).collect()
 }
 
 /// What a step did, where its state does not say it.
@@ -64,8 +79,12 @@ impl Did {
             TaskAct::Give { to, .. } => Self::Given(to.clone()),
             TaskAct::Review { by, .. } => Self::ToReviewer(by.clone()),
             TaskAct::Edit { .. } => Self::Other("Written again"),
-            TaskAct::Proof { .. } => Self::Other("Reviewed"),
-            TaskAct::Allow { .. } => Self::Other("Allowed"),
+            TaskAct::Proof { .. } => Self::Other(PROVEN),
+            TaskAct::Allow { .. } => Self::Other(ALLOWED),
+            TaskAct::Written { .. } => Self::Other(WRITTEN),
+            TaskAct::Ran { passed: true, .. } => Self::Other("A check passed"),
+            TaskAct::Ran { .. } => Self::Other("A check failed"),
+            TaskAct::Time { .. } => Self::Other("Set its time"),
             TaskAct::Plan { goal: true, .. } => Self::Other("Made a goal"),
             TaskAct::Plan { .. } => Self::Other("Planned"),
             TaskAct::Risk { .. } => Self::Other("Looked at what can go wrong"),
@@ -74,8 +93,8 @@ impl Did {
             } => Self::Other("The checks passed"),
             TaskAct::Checked { .. } => Self::Other("murmur could not see the checks"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
-            TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
-            TaskAct::Wait { .. } => Self::Other("Waits"),
+            TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other(GOES_ON),
+            TaskAct::Wait { .. } => Self::Other(WAITS),
             _ => Self::Moved,
         }
     }

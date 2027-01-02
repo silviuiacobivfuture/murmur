@@ -18,7 +18,7 @@ use murmur_proto::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{chosen, lead, unmet};
+use super::{chosen, clock, lead, pace, unmet};
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
@@ -41,6 +41,9 @@ struct Told {
     /// What Plane did not take.
     #[serde(default)]
     unmet: Vec<EntryId>,
+    /// What time and the phase of a project told it, see `clock`.
+    #[serde(default)]
+    clock: Vec<u64>,
 }
 
 type All = BTreeMap<String, Told>;
@@ -207,7 +210,16 @@ fn compare(hub: &Hub, active: &Active, session: &str, told: &Told) -> (Vec<Strin
         lines.extend(more);
         lead = all;
     }
-    (lines, Told { lead, own, unmet })
+    let paces = pace::all(active, &tasks);
+    let (more, clock) = clock::news(&paces, &tasks, &told.clock, (&me, leads), now());
+    lines.extend(more);
+    let told = Told {
+        lead,
+        own,
+        unmet,
+        clock,
+    };
+    (lines, told)
 }
 
 fn address(engine: &Engine, session: &str) -> Option<Address> {

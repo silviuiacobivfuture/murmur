@@ -1,6 +1,6 @@
 //! What Plane says about a task beside the log: somebody moved it there, or wrote it anew.
 
-use murmur_proto::{Task, TaskPart, TaskState};
+use murmur_proto::{AgentRef, Task, TaskPart, TaskState, TriedPoint};
 
 use super::{
     state::{Fold, Step},
@@ -22,6 +22,7 @@ impl Fold {
             project: self.project.take(),
             counted: std::mem::take(&mut self.counted),
             plan: std::mem::take(&mut self.plan),
+            paced: self.paced.again(),
             ..Self::default()
         };
     }
@@ -36,6 +37,7 @@ impl Fold {
             self.given = None;
         }
         self.waits = None;
+        self.paced.written = None;
         self.tried.clear();
         self.state = Some(to);
         self.since = at;
@@ -61,6 +63,7 @@ impl Fold {
             }
         }
         self.plan.is_goal |= plane.info.place.goal;
+        self.paced.due = plane.info.place.time.due;
         self.title.clone_from(&plane.info.title);
         self.text.clone_from(&plane.text);
         // A long text is cut here, but not for whoever asked Plane.
@@ -68,5 +71,18 @@ impl Fold {
             "" => text_mark(&self.title, &self.text),
             seen => seen.to_owned(),
         };
+    }
+
+    /// Everybody who worked on it, or has it now.
+    pub(super) fn workers(&self) -> impl Iterator<Item = &AgentRef> {
+        self.worked.iter().chain(&self.worker)
+    }
+
+    /// What its reviewer tried, if the text is still the same.
+    pub(super) fn proof(&self) -> &[TriedPoint] {
+        match self.tried_for.as_ref() == Some(&self.seen) {
+            true => &self.tried,
+            false => &[],
+        }
     }
 }

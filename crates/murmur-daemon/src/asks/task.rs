@@ -66,6 +66,10 @@ pub(super) async fn handle(
             let levels = tasks::levels(hub, project.as_deref(), (set, program), by)?;
             Ok(Reply::Levels(levels))
         }
+        TaskAsk::Pace { project, set } => {
+            let paces = tasks::paces(hub, project.as_deref(), set, by)?;
+            Ok(Reply::Paces(paces))
+        }
         TaskAsk::Refresh => plane::refresh(hub).await.map(|()| Reply::Done),
         TaskAsk::Flow { project } => {
             let plane = plane::info(hub);

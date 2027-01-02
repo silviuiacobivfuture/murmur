@@ -99,6 +99,30 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
             task: id(task)?,
             risk,
         },
+        TaskAct::Written { task, what, commit } => TaskAct::Written {
+            task: id(task)?,
+            what,
+            commit,
+        },
+        // `seen` is for the daemon to say, see `program::see`.
+        TaskAct::Ran {
+            task,
+            command,
+            commit,
+            passed,
+            ..
+        } => TaskAct::Ran {
+            task: id(task)?,
+            command,
+            commit,
+            passed,
+            seen: false,
+        },
+        TaskAct::Time { task, due, expect } => TaskAct::Time {
+            task: id(task)?,
+            due,
+            expect,
+        },
         // Whoever plans says it with `TaskAsk::Plan`, which writes all of it at once.
         TaskAct::Plan { .. } => {
             return Err(Refused::TaskForm("it is no single step".into()).into());

@@ -3,6 +3,7 @@
 //! offered here, so that no text can talk an agent into it.
 
 mod arguments;
+mod check;
 mod free;
 mod plan;
 mod refusals;
@@ -10,13 +11,14 @@ mod way;
 
 use murmur_core::Address;
 use murmur_proto::{
-    NamedAct, PlaneId, Planned, Reply, Request, Risk, RoomSettings, Sender, Task, TaskAct, TaskAsk,
-    TaskDraft, TaskPlan, TaskState, as_done_when,
+    Check, NamedAct, PlaneId, Planned, Reply, Request, Risk, RoomSettings, Sender, Task, TaskAct,
+    TaskAsk, TaskDraft, TaskPlan, TaskState, as_done_when,
 };
 
 use arguments::Step;
 pub(crate) use arguments::{
-    TaskGiveArguments, TaskMoveArguments, TaskNewArguments, TaskPlanArguments, TasksArguments,
+    TaskCheckArguments, TaskGiveArguments, TaskMoveArguments, TaskNewArguments, TaskPlanArguments,
+    TasksArguments,
 };
 use free::{is_free, is_free_project, let_pass};
 use plan::{doubt, is_careful, plan_of};
@@ -24,11 +26,12 @@ pub(crate) use refusals::Refusals;
 use refusals::number;
 
 use crate::{
-    AgentError,
+    AgentError, clock,
     form::{check_draft, check_note},
     frame,
     identity::Identity,
     room_tools::find_project,
+    text,
     tools::Caller,
 };
 
@@ -61,7 +64,14 @@ impl Caller<'_> {
         let Reply::Tasks(list) = self.request(ask).await? else {
             return Err(AgentError::UnexpectedReply);
         };
-        let mut out = String::new();
+        let now = text::now();
+        let mut out = format!("It is {}.\n", text::utc(now));
+        if let Some(at) = me.status.plane.as_ref().and_then(|plane| plane.at) {
+            out += &format!("Plane was read {} ago.\n", text::elapsed(at, now));
+        }
+        if let Some(pace) = clock::pace_of(&me.status, &me.address) {
+            out += &format!("{}\n", clock::may_test(pace, &me.address));
+        }
         if let Some(problem) = &list.problem {
             let (why, fix) = (&problem.why, &problem.fix);
             out += &format!("Note: {}, because {why}. {fix}\n", problem.message);
@@ -69,7 +79,7 @@ impl Caller<'_> {
             out += "There are no such tasks.\n";
         }
         let tasks: Vec<_> = list.tasks.iter().collect();
-        out += &frame::task_lines(&tasks, Some(&me.address), frame::TOOL_BUDGET);
+        out += &frame::task_lines(&tasks, Some(&me.address), frame::TOOL_BUDGET, Some(now));
         if list.more {
             out += "There are more tasks than fit. Ask for those of one project.\n";
         }
@@ -101,7 +111,8 @@ impl Caller<'_> {
         let is_lead = me.status.lead.as_ref() == Some(&me.address);
         let is_goal = asked.goal;
         let place = (asked.part_of, asked.after);
-        let plan = plan_of(is_goal, place, asked.can_go_wrong, asked.questions);
+        let time = (asked.due, asked.expected_minutes);
+        let plan = plan_of(is_goal, place, asked.can_go_wrong, asked.questions, time)?;
         let is_new = asked.rewrite.is_none();
         let needs_risk = is_new && is_lead && !is_free && !is_goal;
         if needs_risk && is_careful(&me.status.settings, project.as_ref()) {
@@ -203,6 +214,9 @@ impl Caller<'_> {
         if !asked.tried.is_empty() && !is_accept {
             return Err(AgentError::Arguments("tried is only for accept".into()));
         }
+        if !asked.commit.is_empty() && asked.to != Step::Written {
+            return Err(AgentError::Arguments("commit is only for written".into()));
+        }
         let has_text = !matches!(asked.to, Step::Accept | Step::GoesOn);
         if !has_text && !text.is_empty() {
             return Err(AgentError::Arguments(
@@ -242,6 +256,17 @@ impl Caller<'_> {
                     "Somebody else looks at it now. murmur tells them and the lead, so send \
                      nobody a message about it. You are free for the next one.",
                 )
+            }
+            Step::Written => {
+                let commit = Some(asked.commit.trim().to_owned());
+                let act = TaskAct::Written {
+                    task,
+                    what: said,
+                    commit: commit.filter(|commit| !commit.is_empty()),
+                };
+                let next = "It is written, and not tested. You can begin the next task. murmur \
+                            tells you when you can test this one. Then say finished.";
+                (act, next)
             }
             Step::Waiting => {
                 let act = TaskAct::Wait { task, what: said };
@@ -347,5 +372,13 @@ impl Caller<'_> {
 }
 
 fn whole(task: &Task, me: &Identity) -> String {
-    frame::task(task, Some(&me.address), frame::TOOL_BUDGET / 2)
+    let now = text::now();
+    let mut out = format!("It is {}.\n", text::utc(now));
+    let rules = me.status.settings.rules_of(&task.info.project);
+    let checks = Check::ALL.into_iter().filter(|check| rules.has(*check));
+    let checks: Vec<_> = checks.map(Check::word).collect();
+    if !checks.is_empty() {
+        out += &format!("What counts here: {}.\n", checks.join("; "));
+    }
+    out + &frame::task(task, Some(&me.address), frame::TOOL_BUDGET / 2, now)
 }

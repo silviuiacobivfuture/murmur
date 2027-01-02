@@ -69,6 +69,8 @@ pub enum Refused {
     TaskChanged(String),
     TaskOwnWork,
     Held(Held),
+    /// A rule for writing and testing that cannot be. This is why.
+    Pace(String),
     /// Neither the role nor the project fits.
     TaskWrongAgent {
         agent: String,
@@ -168,6 +170,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "task.changed",
             Self::TaskOwnWork => "task.own_work",
             Self::Held(held) => held.code(),
+            Self::Pace(_) => "task.pace_rule",
             Self::TaskWrongAgent { .. } => "task.wrong_agent",
             Self::TaskTooMany(_) => "task.too_many",
             Self::TaskPrivate(_) => "task.private",
@@ -222,6 +225,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "Plane counts, and nothing was written there",
             Self::TaskOwnWork => "somebody else has to look at it",
             Self::Held(held) => return held.why(),
+            Self::Pace(_) => "agents could then not work",
             Self::TaskWrongAgent { .. } => {
                 "a worker needs that role, and the project of the task"
             }
@@ -293,6 +297,7 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
             Self::Held(held) => return held.fix(),
+            Self::Pace(_) => "look at the phase with `murmur room pace`, and choose something else",
             Self::TaskWrongAgent { .. } => "choose another agent, or give this one the role and the project",
             Self::TaskTooMany(_) => "wait, or ask the Human to create it",
             Self::TaskPrivate(_) => "leave it out, or send it as a message to the agent",

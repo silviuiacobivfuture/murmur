@@ -51,7 +51,12 @@ impl Engine {
                 with(Decision, format!("did not understand {task}"), what)
             }
             TaskAct::Allow { .. } => said(Decision, format!("allowed {task}")),
-            TaskAct::Checked { .. }
+            TaskAct::Written { what, .. } => {
+                with(Task, format!("wrote {task}, and did not test it yet"), what)
+            }
+            TaskAct::Time { .. } => said(Task, format!("set the time of {task}")),
+            TaskAct::Ran { .. }
+            | TaskAct::Checked { .. }
             | TaskAct::Follow { .. }
             | TaskAct::Carried { .. }
             | TaskAct::PutAway { .. } => None,

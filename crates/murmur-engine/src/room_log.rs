@@ -161,6 +161,7 @@ fn is_about_room(change: &Change) -> bool {
             | Change::RoomLeadBegins { .. }
             | Change::Level { .. }
             | Change::Program { .. }
+            | Change::Pace { .. }
     )
 }
 
@@ -256,6 +257,7 @@ impl Folded {
                         Wish::Now(change) if *allow => {
                             self.is_new |= is_about_room(change);
                             state.grant(*request, change, members);
+                            state.phase_began(change, shown);
                         }
                         Wish::Old(change) if *allow => {
                             self.old.grant(*request, change, members);
