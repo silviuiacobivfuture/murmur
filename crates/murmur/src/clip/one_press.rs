@@ -2,9 +2,10 @@
 
 use std::{
     path::PathBuf,
-    thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
+#[cfg(target_os = "linux")]
+use std::{thread, time::Duration};
 
 use murmur_core::Label;
 use murmur_desktop::press::{self, Act, Focus, Kind, Unpressed};

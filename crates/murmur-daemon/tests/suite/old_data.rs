@@ -196,6 +196,8 @@ async fn files_keep_their_names_and_what_opens_them() {
         let last = name.rsplit('/').next();
         // The group of the Human's machines is new in 0.7, and murmur's own log in 0.9.
         name.starts_with("own")
+            // What a machine remembers about itself is new in 0.9.
+            || name.ends_with("record.json")
             || name.starts_with("log")
             || matches!(last, Some("files" | "received" | "downloads"))
     };

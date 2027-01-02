@@ -29,9 +29,16 @@ fn reply(request: &Request) -> Reply {
             ..LocalReply::default()
         }),
         Request::Local(_) => Reply::Local(LocalReply::default()),
-        Request::Sounds(murmur_proto::SoundAsk::Show) => {
-            Reply::Sounds(murmur_proto::SoundReply::State(Box::default()))
-        }
+        Request::Sounds(murmur_proto::SoundAsk::Show) => Reply::Sounds(
+            murmur_proto::SoundReply::State(Box::new(murmur_proto::SoundState {
+                settings: murmur_proto::SoundSettings::default(),
+                chosen: None,
+                silence: None,
+                plays: None,
+                machines: Vec::new(),
+                last: None,
+            })),
+        ),
         _ => Reply::Done,
     }
 }

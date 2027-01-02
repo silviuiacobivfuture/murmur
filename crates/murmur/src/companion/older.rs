@@ -7,11 +7,13 @@
 //!
 //! What was pasted last stays on the clipboard in both cases: a process of its own keeps it.
 
+#[cfg(unix)]
+use std::time::Duration;
 use std::{
     fs::{self, File},
     io::{Seek, Write},
     path::{Path, PathBuf},
-    time::{Duration, SystemTime},
+    time::SystemTime,
 };
 
 use super::lock_file;
@@ -44,6 +46,10 @@ pub(crate) enum Standing {
     /// It is from before, and goes by itself or is replaced in a moment.
     Leaves,
     /// It is from before, and was started from another place. So it is left alone.
+    #[cfg_attr(
+        not(target_os = "linux"),
+        allow(dead_code, reason = "elsewhere only the service starts it")
+    )]
     Foreign,
 }
 
