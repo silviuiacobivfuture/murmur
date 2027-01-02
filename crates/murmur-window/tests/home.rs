@@ -74,6 +74,7 @@ fn questions_of_another_room_are_answered_there() {
     shows(&stage, &[text, "Which colour?"]);
     stage.click("Green");
     stage.click("Send answer");
+    stage.wait_until_gone("Send answer");
     wait_until_steady(&mut stage);
     stage.click("Round them");
     stage.wait_for("Nothing waits for you");

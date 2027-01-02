@@ -87,7 +87,15 @@ pub fn nth(stage: &mut Stage, label: &str, place: usize) {
     stage.settle();
 }
 
+/// Right after something vanished, the window takes no click. On a slow computer that
+/// happens late, and then the time begins again.
 pub fn wait_until_steady(stage: &mut Stage) {
-    std::thread::sleep(Duration::from_millis(650));
-    stage.settle();
+    for _ in 0..10 {
+        let before = stage.names("");
+        std::thread::sleep(Duration::from_millis(650));
+        stage.settle();
+        if stage.names("") == before {
+            return;
+        }
+    }
 }

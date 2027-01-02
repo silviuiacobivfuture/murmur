@@ -226,6 +226,16 @@ impl Stage {
         }
     }
 
+    /// For what has to go by itself, once an answer arrived.
+    pub fn wait_until_gone(&mut self, text: &str) {
+        let start = Instant::now();
+        while self.shows(text) {
+            assert!(start.elapsed() < Duration::from_secs(30), "{text:?} stays");
+            std::thread::sleep(Duration::from_millis(10));
+            self.window.step();
+        }
+    }
+
     pub fn press(&mut self, modifiers: Modifiers, key: Key) {
         self.window.key_press_modifiers(modifiers, key);
         self.window.step();
