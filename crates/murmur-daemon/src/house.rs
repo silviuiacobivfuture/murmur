@@ -37,7 +37,7 @@ use crate::{
     profile::Profile,
     route,
     serve::Config,
-    sounds, start, takeover, tasks, trust, upkeep, web, work,
+    sounds, start, takeover, tasks, trust, upkeep, vitals, web, work,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -169,6 +169,7 @@ impl House {
         house.spawn(own::run(house.clone()));
         house.spawn(sounds::run(house.clone()));
         house.spawn(log::run(house.clone()));
+        house.spawn(vitals::run(house.clone()));
         house.spawn(human::follow_borrowed(house.clone()));
         Ok(house)
     }
@@ -386,10 +387,10 @@ impl House {
 }
 
 /// Lets it look for its other machines.
-async fn begin(Room { hub, net, .. }: &Room) {
+async fn begin(Room { hub, net, is_first }: &Room) {
     nets::refresh(hub).await;
     hub.spawn(dial::connector(hub.clone(), net.clone()));
-    hub.spawn(dial::watch_sleep(hub.clone()));
+    hub.spawn(dial::watch_sleep(hub.clone(), *is_first));
     hub.spawn(upkeep::run(hub.clone()));
 }
 

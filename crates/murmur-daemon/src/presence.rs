@@ -9,7 +9,7 @@ use std::{
 };
 
 use murmur_client::instances::{Note, is_running, notes};
-use murmur_proto::AgentStatus;
+use murmur_proto::{AgentStatus, TurnEnd};
 use tokio::{task::block_in_place, time::sleep};
 
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
     house::House,
     hub::{Hub, lock, now},
     start,
+    tasks::turns,
 };
 
 /// On macOS it takes a program to ask, and not only a look.
@@ -156,5 +157,5 @@ fn gone(hub: &Hub, session: &str, missed: u32) -> Result<(), DaemonError> {
     }
     // A hook that outlived its Claude would take messages that nobody reads.
     lock(&hub.waits).remove(session);
-    hub.update(|engine| engine.agent_offline(session, now()))
+    hub.update(|engine| turns::claude_ended(engine, session, TurnEnd::Gone))
 }

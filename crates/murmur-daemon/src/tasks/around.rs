@@ -107,10 +107,10 @@ impl Around {
             _ if self.asking.contains(agent) => Look::Asks,
             AgentStatus::Working => Look::Working,
             AgentStatus::Idle => match end {
-                None | Some(TurnEnd::Silent) => Look::Idle,
+                None | Some(TurnEnd::Silent | TurnEnd::Closed | TurnEnd::Gone) => Look::Idle,
                 // It wakes by itself.
                 Some(TurnEnd::Later) => Look::Working,
-                Some(TurnEnd::Error { kind }) => Look::Failed(kind.clone()),
+                Some(TurnEnd::Error { kind, .. }) => Look::Failed(kind.clone()),
                 Some(TurnEnd::Interrupted) => Look::Interrupted,
             },
         };

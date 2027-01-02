@@ -92,7 +92,12 @@ local restart: login passes manages
 local rollback: login passes manages
 local terminal: login passes manages
 local test_keys: login passes manages
+log by_agent: nothing passes
+log not_shown: nothing passes
+log reaches: nothing passes
 log read: password passes
+log set_agents: login passes
+log why: nothing passes
 login enter: proof passes manages
 login find: nothing passes
 login forgot: proof passes manages

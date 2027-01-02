@@ -1,6 +1,6 @@
 use super::*;
-use crate::{Request, Secret, Sender};
-use murmur_core::CoreError;
+use crate::{Event, Request, Secret, Sender};
+use murmur_core::{CoreError, Timestamp};
 
 fn round_trip<T>(value: &T) -> String
 where

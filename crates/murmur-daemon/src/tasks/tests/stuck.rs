@@ -146,6 +146,7 @@ async fn how_a_turn_ended_shows_in_the_marks() {
     begun(&a, &b).await;
     let error = || TurnEnd::Error {
         kind: "rate_limit".into(),
+        until: None,
     };
     let ends = [
         (

@@ -1,5 +1,7 @@
 // Short parts of the settings that are on no other screen.
 
+const LOG_AGENTS = 'Your agents can then tell you why something in murmur did not work. They see names of files, agents and machines, and never the text of messages, what you copied, or a password. Each reading is in the log. It counts on all your machines, and agents of other people can never read it.';
+
 function sendingSettings(current) {
   const options = [[false, 'PROHIBIT', 'Standard'], [true, 'ARROW_UP', 'Faster']];
   return block({ key: 'sending' },
@@ -32,3 +34,12 @@ const letterSettings = () => block({ key: 'letters' }, h('div', { class: 'line w
     savePrefs();
     draw();
   })), note('For this browser only. Turn them off if you speak to this device instead of typing.'));
+
+function logSettings(current) {
+  return block({ key: 'logs' }, h('div', { class: 'line wraps' }, word('Agents may read the log', 'medium'),
+    segmented('Agents may read the log', [[true, 'CHECK', 'On'], [false, 'PROHIBIT', 'Off']], current, (allowed) => {
+      if (allowed !== current && isOnline()) act({ kind: 'log-agents', path: 'asks/log', allowed, body: { ask: 'set_agents', allowed } });
+    })),
+    // As in murmur-proto.
+    note(LOG_AGENTS));
+}

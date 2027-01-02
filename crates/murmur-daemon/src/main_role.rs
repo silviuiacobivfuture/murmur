@@ -45,6 +45,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Active, Hub, lock, now},
+    log::events,
     profile::{PAGE, PAGE_OFF},
     shared, takeover, versions, web,
 };
@@ -204,6 +205,14 @@ fn tell(house: &House, new: RoleFacts, picture: Picture) {
             ..new
         };
         let is_new = *roles != new;
+        if roles.serving != new.serving {
+            let main = picture
+                .shown
+                .as_ref()
+                .filter(|_| picture.main != picture.holder);
+            let main = main.map(|main| main.machine.to_string());
+            events::page(house, new.serving, main);
+        }
         *roles = new;
         is_new
     };

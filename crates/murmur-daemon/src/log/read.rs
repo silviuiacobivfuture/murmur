@@ -12,11 +12,14 @@ use murmur_proto::{
 };
 use tokio::{task::JoinSet, time::timeout};
 
+use super::{agents, events};
 use crate::{
     DaemonError,
+    clients::By,
     house::House,
     hub::{Hub, lock},
     human::{self, Unheard},
+    vitals,
 };
 
 /// A machine that does not answer must not hold up the others.
@@ -24,8 +27,34 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// Two clocks are never the same, and the way between them takes time.
 const SAME_CLOCK: i64 = 2000;
 
-pub(crate) async fn reply(house: &House, ask: LogAsk) -> Result<Reply, DaemonError> {
-    let LogAsk::Read { machines, wanted } = ask;
+pub(crate) async fn reply(house: &House, ask: LogAsk, by: &By) -> Result<Reply, DaemonError> {
+    let (machines, wanted, reader) = match ask {
+        LogAsk::Read { machines, wanted } => (machines, wanted, None),
+        LogAsk::ByAgent {
+            claude_session,
+            machines,
+            wanted,
+        } => {
+            let who = agents::reader(house, &claude_session, by)?;
+            (machines, wanted, Some(who))
+        }
+        LogAsk::SetAgents { allowed } => {
+            agents::set(house, allowed)?;
+            return Ok(Reply::Done);
+        }
+        LogAsk::Reaches { claude_session } => {
+            if let Some(session) = claude_session {
+                let who = agents::reader(house, &session, by)?;
+                agents::note(house, format!("{who} read how the machines are"));
+            }
+            return vitals::table(house);
+        }
+        LogAsk::Why { machine } => return vitals::why(house, &machine).map(Reply::WhyGone),
+        LogAsk::NotShown { failure } => {
+            events::not_shown(house, "A pop-up was not shown", &failure);
+            return Ok(Reply::Done);
+        }
+    };
     let group = house.own.group();
     // Without a password there is no group, and nobody else to ask.
     let hub = group.unwrap_or_else(|| house.first().hub.clone());
@@ -35,11 +64,23 @@ pub(crate) async fn reply(house: &House, ask: LogAsk) -> Result<Reply, DaemonErr
             return Err(EngineError::UnknownMachine(name.clone()).into());
         }
     }
+    if let Some(who) = &reader {
+        let of = match machines.as_slice() {
+            [] => "all machines".into(),
+            some => some
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+        };
+        agents::note(house, format!("{who} read the log of {of}"));
+    }
+    let by_agent = reader.is_some();
     let mut asked = JoinSet::new();
     for (id, name) in all {
         if machines.is_empty() || machines.contains(&name) {
             let (hub, wanted) = (hub.clone(), wanted.clone());
-            asked.spawn(async move { of(&hub, id, name, wanted).await });
+            asked.spawn(async move { of(&hub, id, name, wanted, by_agent).await });
         }
     }
     let mut machines = asked.join_all().await;
@@ -56,10 +97,16 @@ fn own(hub: &Hub) -> Result<Vec<(MachineId, Label)>, DaemonError> {
     })
 }
 
-async fn of(hub: &Arc<Hub>, id: MachineId, machine: Label, wanted: LogWanted) -> MachineLog {
+async fn of(
+    hub: &Arc<Hub>,
+    id: MachineId,
+    machine: Label,
+    wanted: LogWanted,
+    by_agent: bool,
+) -> MachineLog {
     let found = match id == hub.key.id() {
         true => hub.fleet.journal.read(wanted.clone()),
-        false => far(hub, id, wanted.clone()).await,
+        false => far(hub, id, wanted.clone(), by_agent).await,
     };
     let (records, why) = match found {
         Ok(records) => (records, None),
@@ -77,8 +124,16 @@ async fn of(hub: &Arc<Hub>, id: MachineId, machine: Label, wanted: LogWanted) ->
     }
 }
 
-async fn far(hub: &Hub, id: MachineId, wanted: LogWanted) -> Result<Vec<LogRecord>, DaemonError> {
-    let asked = PeerAsked::Own(PeerOwn::Log(wanted));
+async fn far(
+    hub: &Hub,
+    id: MachineId,
+    wanted: LogWanted,
+    by_agent: bool,
+) -> Result<Vec<LogRecord>, DaemonError> {
+    let asked = PeerAsked::Own(match by_agent {
+        true => PeerOwn::AgentLog(wanted),
+        false => PeerOwn::Log(wanted),
+    });
     let answer = timeout(PATIENCE, human::ask(hub, id, &asked, None)).await;
     let answer = answer.unwrap_or(Err(Unheard::Away));
     match answer.map_err(|error| error.or_away(NetError::Unreachable))? {

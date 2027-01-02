@@ -10,7 +10,7 @@ use std::{
 
 use murmur_client::ClientError;
 use murmur_desktop::notify::{Decision, Notifier, Subject};
-use murmur_proto::{Activity, EntryId, PasteState, Request, Status};
+use murmur_proto::{Activity, EntryId, Failure, LogAsk, PasteState, Request, Status};
 
 use super::{
     follow::{News, connect},
@@ -23,9 +23,9 @@ type Rooms = Arc<Mutex<HashMap<EntryId, String>>>;
 
 pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::runtime::Handle) {
     let rooms = Rooms::default();
-    let (runtime, known) = (runtime.clone(), rooms.clone());
+    let (deciding, known) = (runtime.clone(), rooms.clone());
     let notifier = Notifier::new(options(), move |decision| {
-        runtime.spawn(decide(decision, known.clone()));
+        deciding.spawn(decide(decision, known.clone()));
     });
     let mut screen = Screen {
         notifier,
@@ -43,6 +43,17 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
+        if let Some(failure) = screen.notifier.take_missed() {
+            runtime.spawn(note(failure));
+        }
+    }
+}
+
+/// The log of murmur says why a pop-up did not come.
+async fn note(failure: Failure) {
+    if let Ok(mut client) = connect("").await {
+        let request = Request::Log(LogAsk::NotShown { failure });
+        let _ = client.request(&request).await;
     }
 }
 

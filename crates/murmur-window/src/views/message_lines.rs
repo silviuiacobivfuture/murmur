@@ -3,7 +3,7 @@
 
 use eframe::egui::{Align, Layout, Rect, Role, Sense, Ui, Vec2, WidgetInfo};
 use murmur_core::Recipient;
-use murmur_proto::{AgentStatus, EntryId};
+use murmur_proto::{AgentStatus, Cause, EntryId, NoAnswer};
 
 use crate::{
     app::App,
@@ -77,7 +77,36 @@ pub fn draw(ui: &mut Ui, above: &Above, place: Rect) {
     }
 }
 
-/// Who works now, and with what. An agent that stopped says so, and what to do.
+/// Why an agent does not answer, and who waits for it. Also when it answers again.
+fn no_answer(ui: &mut Ui, one: &NoAnswer) {
+    let clean = |words: &str| text::plain_line(words, 400);
+    if let Some(over) = one.over {
+        let words = format!("Answers again, {}", text::when(over, text::now()));
+        line(ui, icons::CHECK_CIRCLE, &words, Tone::Good);
+        kit::faint(ui, format!("Before: {}", clean(&one.what)));
+        return;
+    }
+    let (glyph, tone) = match one.cause {
+        Cause::Machine(_) => (icons::WIFI_SLASH, Tone::Warn),
+        _ if one.what.starts_with("Stopped") || one.cause == Cause::Ended => {
+            (icons::WARNING_CIRCLE, Tone::Bad)
+        }
+        _ => (icons::WARNING, Tone::Warn),
+    };
+    let mut words = clean(&one.what);
+    if one.since > 0 {
+        words += &format!(", {}", text::when(one.since, text::now()));
+    }
+    if one.times > 1 {
+        words += &format!(", {} times", one.times);
+    }
+    line(ui, glyph, &words, tone);
+    let more = [&one.means, &one.waiting(), &one.next].map(|words| clean(words));
+    let more: Vec<_> = more.into_iter().filter(|one| !one.is_empty()).collect();
+    kit::note(ui, more.join(" "));
+}
+
+/// Who works now, and with what. An agent that does not answer says why, and what to do.
 pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
     match with {
         Recipient::Group(name) => {
@@ -101,10 +130,20 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             line(ui, icons::LIGHTNING, &words, Tone::Good);
         }
         Recipient::Agent(who) => {
-            let Some((machine, agent)) = app.model.agent(who).filter(|(one, _)| one.online) else {
+            let Some((machine, agent)) = app.model.agent(who) else {
                 return;
             };
-            if agent.status == AgentStatus::Working {
+            let status = app.model.status.as_ref();
+            let silent = status.and_then(|all| all.no_answers.iter().find(|one| one.agent == *who));
+            let is_working = machine.online && agent.status == AgentStatus::Working;
+            let is_only_busy = |one: &&NoAnswer| one.over.is_some() || one.cause == Cause::Works;
+            if let Some(one) = silent.filter(|one| !(is_working && is_only_busy(one))) {
+                return no_answer(ui, one);
+            }
+            if !machine.online {
+                return;
+            }
+            if is_working {
                 let words = match text::plain_line(&agent.activity, 120) {
                     doing if doing.is_empty() => "Works: no details yet".into(),
                     doing => format!("Works: {doing}"),
@@ -113,6 +152,9 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                 if agent.since > 0 {
                     let span = text::span(agent.since, text::now());
                     kit::faint(ui, format!("For {span}"));
+                }
+                if let Some(one) = silent.filter(|one| one.over.is_none()) {
+                    kit::faint(ui, one.waiting());
                 }
             } else if let Some(stopped) = look::stopped(machine, agent) {
                 let when = text::when(stopped.at, text::now());

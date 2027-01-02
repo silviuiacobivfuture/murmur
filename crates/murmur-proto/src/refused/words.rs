@@ -75,6 +75,7 @@ impl fmt::Display for Refused {
                 write!(f, "without a PIN, this is only possible on {machine}")
             }
             Self::NotReleased(version) => write!(f, "there is no release of murmur {version}"),
+            Self::LogClosed => f.write_str("agents may not read the log"),
             Self::CalledMurmur { what, name } => {
                 write!(f, "the {what} {name} has the name of murmur itself")
             }

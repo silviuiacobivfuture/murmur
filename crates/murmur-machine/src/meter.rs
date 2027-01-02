@@ -49,7 +49,7 @@ pub struct Meter {
     /// Only while somebody watches: a list of all processes takes memory.
     processes: Option<System>,
     traffic: Traffic,
-    battery: Kept<Known<Battery>>,
+    pub(crate) battery: Kept<Known<Battery>>,
     heat: Kept<Vec<Heat>>,
     gpus: Kept<Vec<Gpu>>,
     last: Instant,
@@ -58,10 +58,10 @@ pub struct Meter {
 }
 
 /// What was measured, and when.
-struct Kept<T>(Option<(Instant, T)>);
+pub(crate) struct Kept<T>(Option<(Instant, T)>);
 
 impl<T: Clone> Kept<T> {
-    fn get(&mut self, every: Duration, measure: impl FnOnce() -> T) -> T {
+    pub(crate) fn get(&mut self, every: Duration, measure: impl FnOnce() -> T) -> T {
         if let Some((at, value)) = &self.0
             && at.elapsed() < every
         {

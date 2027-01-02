@@ -115,7 +115,7 @@ impl PeerMessage {
             | Self::Addresses(_)
             | Self::Facts(_) => Passage::Passes,
             // Sent once the versions are the same, and not before.
-            Self::Secret(_) | Self::Tasks(_) => Passage::Waits,
+            Self::Secret(_) | Self::Tasks(_) | Self::Signs(_) => Passage::Waits,
         }
     }
 }

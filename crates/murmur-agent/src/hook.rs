@@ -2,6 +2,7 @@
 //! ends in silence, and every wait for the daemon is short.
 
 mod input;
+mod limit;
 
 use std::{io::Read, str::FromStr, time::Duration};
 
@@ -152,8 +153,9 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::Stop => task_hook::stop(&input, context).await,
         HookEvent::StopFailure => {
             let kind = input.error.as_str().unwrap_or("unknown");
+            let until = limit::until(kind, &input);
             let kind = text::line(kind, 40);
-            let turn = input.broken("Stopped by an error", TurnEnd::Error { kind });
+            let turn = input.broken("Stopped by an error", TurnEnd::Error { kind, until });
             report(turn, &input, context).await
         }
         HookEvent::Interrupt => {

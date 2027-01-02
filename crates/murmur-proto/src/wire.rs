@@ -5,7 +5,7 @@ use std::{fmt, net::SocketAddr};
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{AgentInfo, HumanId, Opening, Packed, SharedSecret, SharedTasks};
+use crate::{AgentInfo, HumanId, Opening, Packed, SharedSecret, SharedTasks, SignsTold};
 
 /// Raised only for changes that older versions cannot read.
 pub const PROTOCOL: u16 = 5;
@@ -135,6 +135,9 @@ pub enum PeerMessage {
     /// All open tasks, from the machine that asks Plane to the Human's others.
     /// Replaces the previous ones. Under the same conditions.
     Tasks(Packed<SharedTasks>),
+    /// How the sender is, and whom it reaches. Only in the group of the Human's machines,
+    /// and only to one with the same version. New after 0.8.0.
+    Signs(Packed<SignsTold>),
 }
 
 /// First message on a stream that asks for something, from `WORK_PROTOCOL` on.

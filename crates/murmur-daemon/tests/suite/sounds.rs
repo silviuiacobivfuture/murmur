@@ -365,7 +365,7 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
     sleep(APART).await;
 
     let kind = "rate_limit".to_owned();
-    ends_turn(&fleet[0], Some(TurnEnd::Error { kind })).await;
+    ends_turn(&fleet[0], Some(TurnEnd::Error { kind, until: None })).await;
     assert_eq!(ears.next(1).await.1, Sound::Problem);
     sleep(APART).await;
     let (kind, sound) = (SoundKind::Trouble, None);
@@ -373,7 +373,7 @@ async fn an_error_a_question_and_the_end_of_a_turn_sound_unless_they_are_off() {
     let is_off = |state: &murmur_proto::SoundState| state.settings.of(kind).is_none();
     until_state(&fleet[0], "no sound for errors", is_off).await;
     let kind = "overloaded".to_owned();
-    ends_turn(&fleet[0], Some(TurnEnd::Error { kind })).await;
+    ends_turn(&fleet[0], Some(TurnEnd::Error { kind, until: None })).await;
     ears.silence(2).await;
 
     asks(&fleet[0], "Which branch?").await;

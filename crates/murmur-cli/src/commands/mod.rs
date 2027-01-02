@@ -36,6 +36,7 @@ mod pin;
 mod plane;
 mod policy;
 mod questions;
+mod reach;
 mod requests;
 mod roles;
 mod room;
@@ -133,6 +134,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Clip { command } => apart(move || clip::run(env, command)).await,
         Command::Files { command } => apart(move || files::run(env, command)).await,
         Command::Logs(args) => apart(move || logs::run(env, args)).await,
+        Command::Reach => apart(move || reach::reach(env)).await,
+        Command::Why { machine } => apart(move || reach::why(env, machine)).await,
         Command::Transfers => apart(move || files::transfers(env)).await,
         Command::Approvals { command } => apart(move || approvals::run(env, command)).await,
         Command::Questions { command } => apart(move || questions::run(env, command)).await,

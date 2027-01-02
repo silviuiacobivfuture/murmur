@@ -59,6 +59,9 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
     if let Some(lacks) = room_text::lacks(&status.settings) {
         out += &format!("The room is not ready: it has {lacks}. The Human can change that.\n");
     }
+    if me.is_some() {
+        out += "\nIf the Human asks about murmur itself or their machines, use the tools system and logs.\n";
+    }
     if !status.approvals.is_empty() {
         // Only the number: the Human has not cleared these for any agent.
         out += &format!(

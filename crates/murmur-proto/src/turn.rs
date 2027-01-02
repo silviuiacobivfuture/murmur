@@ -14,7 +14,16 @@ pub enum TurnEnd {
     /// how that stands.
     Silent,
     /// By an error of this kind, as Claude Code names it, such as `rate_limit`.
-    Error { kind: String },
+    /// `until` is what Claude Code itself says about the end of a limit, in its words.
+    Error {
+        kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<String>,
+    },
     /// Somebody pressed Esc.
     Interrupted,
+    /// Its Claude said that it ends. Only in `LastTurn`, like the next one.
+    Closed,
+    /// Its Claude is gone without a word.
+    Gone,
 }

@@ -221,7 +221,12 @@ async fn both_orders_of_the_two_stop_hooks_are_safe() {
 #[tokio::test]
 async fn a_turn_that_breaks_says_how() {
     let fake = working().await;
-    let error = |kind: &str| Some(TurnEnd::Error { kind: kind.into() });
+    let error = |kind: &str| {
+        Some(TurnEnd::Error {
+            kind: kind.into(),
+            until: None,
+        })
+    };
     for (event, input, end) in [
         (
             HookEvent::StopFailure,

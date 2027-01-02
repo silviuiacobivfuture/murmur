@@ -175,6 +175,7 @@ pub fn stopped(world: &mut World) {
         .insert(agent.name.clone(), vec![ended]);
     let end = TurnEnd::Error {
         kind: "rate_limit".into(),
+        until: None,
     };
     let last = LastTurn {
         end,

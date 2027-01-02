@@ -6,7 +6,7 @@ use murmur_proto::{LogAsk, LogLevel, LogRecord, LogWanted, MachineLog, Reply, Re
 use super::Outcome;
 use crate::{
     CliError, Env,
-    args::Logs,
+    args::{Logs, OnOff},
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
@@ -14,6 +14,9 @@ use crate::{
 };
 
 pub async fn run(env: &mut Env, args: Logs) -> Outcome {
+    if let Some(agents) = args.agents {
+        return allow(env, agents == OnOff::On).await;
+    }
     let machines: Result<Vec<Label>, _> = args.machines.iter().map(|name| name.parse()).collect();
     let limit = usize::from(args.limit);
     let wanted = LogWanted {
@@ -40,6 +43,21 @@ pub async fn run(env: &mut Env, args: Logs) -> Outcome {
     }
     let text = text(&env.look(), machines, limit);
     env.print(&text)?;
+    Ok(exit::OK)
+}
+
+async fn allow(env: &mut Env, allowed: bool) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    let ask = Request::Log(LogAsk::SetAgents { allowed });
+    let reply = daemon.request(env, &ask).await?;
+    if env.json {
+        env.print_json(&reply)?;
+        return Ok(exit::OK);
+    }
+    env.note(match allowed {
+        true => "Your agents may read the log, on all your machines. Each reading is in the log.",
+        false => "Your agents may not read the log any more, on all your machines.",
+    });
     Ok(exit::OK)
 }
 

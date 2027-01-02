@@ -162,6 +162,8 @@ pub enum PeerOwn {
     /// In the group: keep these critical records of mine, in case I am gone. Answered by
     /// the number of the last one that you have, also if there are none here.
     Keep(Vec<LogRecord>),
+    /// As `Log`, for an agent there. Refused if the Human turned that off. New after 0.8.0.
+    AgentLog(LogWanted),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

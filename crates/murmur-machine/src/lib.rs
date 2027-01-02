@@ -16,6 +16,7 @@ mod macos;
 mod meter;
 mod other;
 mod scan;
+mod signs;
 mod specs;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,7 @@ mod windows;
 
 pub use meter::{Meter, Reading};
 pub use scan::{Problem, Scans};
+pub use signs::booted;
 pub use specs::specs;
 
 /// Tenths of a percent.

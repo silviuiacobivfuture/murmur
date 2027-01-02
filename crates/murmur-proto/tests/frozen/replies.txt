@@ -123,3 +123,5 @@
 {"reply":"title","title":null}
 {"reply":"log","machines":[{"machine":"desk","records":[{"number":1,"at":5,"level":"info","part":"files","text":"plan.txt arrived","about":"ab","room":"home","peer":"laptop"}],"ahead":0}]}
 {"reply":"log","machines":[{"machine":"desk","records":[],"ahead":-5000,"why":{"code":"net.unreachable","message":"m","why":"w","fix":"f"}}]}
+{"reply":"reaches","machines":[{"machine":"desk","at":5,"signs":{"at":5,"cpu":10,"memory":960,"swap":0,"disk":500,"heat":700,"too_hot":true,"battery":4,"uptime":60,"own_memory":1000},"to":[{"to":"laptop","how":{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"reached":false,"micros":900,"loss":2,"direct":false,"since":5,"code":"net.unreachable"}}]}]}
+{"reply":"why_gone","machine":"desk","gone":{"only_here":{"others":["shop"]}},"since":5,"what":"w","means":"m","next":"n","facts":["f"]}

@@ -34,6 +34,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "history",
             "transfers",
             "logs",
+            "reach",
+            "why",
         ],
     ),
     (

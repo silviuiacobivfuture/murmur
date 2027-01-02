@@ -335,4 +335,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "Or run `murmur update --rollback` on the machine with that build. What waits is delivered then.",
         ],
     ),
+    entry(
+        "log.closed",
+        "The Human has turned off that agents read the log of murmur. The same switch is for how the machines are.",
+        &[
+            "If you are the Human, `murmur logs` shows the log to you.",
+            "To let your agents read it again, run `murmur logs --agents on`, or use the switch in Settings.",
+        ],
+    ),
 ];

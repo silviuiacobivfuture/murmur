@@ -107,6 +107,8 @@ pub enum Refused {
     OnlyHere(String),
     /// A machine cannot get this version, since there is no release of it.
     NotReleased(String),
+    /// The Human turned the log off for agents.
+    LogClosed,
     /// Told, and not refused: something has the name of murmur from before that was
     /// kept for murmur itself.
     CalledMurmur {
@@ -184,6 +186,7 @@ impl Diagnostic for Refused {
             Self::NotRoomOwner => "room.not_owner",
             Self::OnlyHere(_) => "room.only_here",
             Self::NotReleased(_) => "versions.not_released",
+            Self::LogClosed => "log.closed",
             Self::CalledMurmur { .. } => "name.reserved",
             Self::NameFreed { .. } => "agent.name_freed",
         }
@@ -245,6 +248,7 @@ impl Diagnostic for Refused {
             Self::NotRoomOwner => "only the Human who owns a room can change this",
             Self::OnlyHere(_) => "anybody who can open the page could do it otherwise",
             Self::NotReleased(_) => "a build of your own cannot be downloaded by other machines",
+            Self::LogClosed => "the Human turned this off in Settings",
             Self::CalledMurmur { .. } => {
                 "it could be mistaken for murmur, so nothing new can be called that"
             }
@@ -319,6 +323,7 @@ impl Diagnostic for Refused {
                 "install the same build there, or go back to the release on the others with `murmur \
                  update --rollback`"
             }
+            Self::LogClosed => "ask the Human to read it, or to turn it on with `murmur logs --agents on`",
             Self::CalledMurmur { .. } => "give it another name; until then it works as before",
             Self::NameFreed { .. } => "there is nothing to do, unless you want another name for it",
         }

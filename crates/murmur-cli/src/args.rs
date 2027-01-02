@@ -158,6 +158,10 @@ pub enum Command {
     /// See what murmur did and what failed, on all your machines
     #[command(after_help = LOGS)]
     Logs(Logs),
+    /// See how your machines are, and which of them reach each other
+    Reach,
+    /// See why one of your machines is gone
+    Why { machine: String },
     /// Show data moving between machines
     Transfers,
     /// Answer messages that need your approval

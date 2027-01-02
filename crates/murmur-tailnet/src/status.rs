@@ -31,6 +31,24 @@ pub struct Node {
         deserialize_with = "crate::when::optional"
     )]
     pub last_seen: Option<u64>,
+    /// Where its packets come from if they come directly. Empty if nothing was sent to it
+    /// for a while, or if they go through `relay`.
+    #[serde(rename = "CurAddr", default)]
+    pub direct: String,
+    /// The region of the relay that it uses if nothing better works.
+    #[serde(rename = "Relay", default)]
+    pub relay: String,
+}
+
+impl Node {
+    /// Whether packets go to it directly now. `None` if nobody knows.
+    pub fn is_direct(&self) -> Option<bool> {
+        match (self.direct.is_empty(), self.relay.is_empty()) {
+            (false, _) => Some(true),
+            (true, false) if self.online => Some(false),
+            _ => None,
+        }
+    }
 }
 
 /// The client writes empty Go slices as `null`.

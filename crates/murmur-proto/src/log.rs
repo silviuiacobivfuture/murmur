@@ -3,7 +3,13 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::Failure;
+use crate::{Failure, Needs, Rule, rules::rule};
+
+/// What the switch for agents says. The page has the same.
+pub const LOG_AGENTS: &str = "Your agents can then tell you why something in murmur did not \
+    work. They see names of files, agents and machines, and never the text of messages, what you \
+    copied, or a password. Each reading is in the log. It counts on all your machines, and \
+    agents of other people can never read it.";
 
 /// The most records of one machine in one answer.
 pub const MAX_LOG: usize = 1000;
@@ -114,6 +120,38 @@ pub enum LogAsk {
         machines: Vec<Label>,
         wanted: LogWanted,
     },
+    /// The same for an agent here, which is a Claude of the Human. Refused if they turned
+    /// that off. Each one is written into the log.
+    ByAgent {
+        claude_session: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        machines: Vec<Label>,
+        wanted: LogWanted,
+    },
+    /// Whether agents may read the log, on all machines of the Human.
+    SetAgents { allowed: bool },
+    /// Who reaches whom. Answered by `Reply::Reaches`. For an agent as `ByAgent`.
+    Reaches {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        claude_session: Option<String>,
+    },
+    /// Why a machine is gone. Answered by `Reply::WhyGone`.
+    Why { machine: Label },
+    /// By the part of murmur that notifies: nothing could show this notice.
+    NotShown { failure: Failure },
+}
+
+impl LogAsk {
+    pub(crate) fn rule(&self) -> Rule {
+        match self {
+            Self::Read { .. } => rule(Needs::Password),
+            // Its handler wants an agent of this machine.
+            Self::ByAgent { .. } | Self::NotShown { .. } => rule(Needs::Nothing),
+            // No secret, and the page shows it too. `murmur status` has the same machines.
+            Self::Reaches { .. } | Self::Why { .. } => rule(Needs::Nothing),
+            Self::SetAgents { .. } => rule(Needs::Login),
+        }
+    }
 }
 
 /// What one machine has.

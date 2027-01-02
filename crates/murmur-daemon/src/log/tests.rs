@@ -20,7 +20,7 @@ fn the_log_says_if_murmur_had_no_time_to_stop() {
     let folder = tempfile::tempdir().unwrap();
     let first = journal(folder.path());
     first.started("1");
-    first.stopped();
+    first.stopped(false);
     first.started("2");
     first.started("3");
     let found = texts(&first);

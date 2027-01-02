@@ -19,6 +19,8 @@ fn good(host: Host) -> Facts {
         online: true,
         tags: Vec::new(),
         last_seen: None,
+        direct: String::new(),
+        relay: String::new(),
     };
     Facts {
         has_plugin: true,

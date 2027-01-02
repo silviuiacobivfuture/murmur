@@ -138,6 +138,7 @@ Object.assign(CARD_TEXTS, {
   'plane-off': [() => 'Plane is still connected', () => 'Plane is disconnected'],
   'update-answer': [() => 'murmur keeps asking about the new version', ({ answer, version, isNew }) => (answer === 'skip' ? `Skipped ${version}` : isNew ? 'murmur asks again tomorrow' : 'Not now. It stays in the Inbox')],
   'update-look': [() => 'Looking for new versions is unchanged', ({ enabled }) => (enabled ? 'murmur looks once a day' : 'murmur does not look any more')],
+  'log-agents': [() => 'Whether agents may read the log is unchanged', ({ allowed }) => (allowed ? 'Your agents may read the log' : 'Your agents may not read the log any more')],
   'update-check': [() => 'murmur could not look for a new version', (_, reply) => (reply && reply.release ? `murmur ${oneLine(reply.release.version, 40)} is there. See the Inbox` : 'There is nothing newer')],
   wait: [() => 'murmur keeps asking about the lead', () => 'Waiting for the lead'],
   allow: [() => 'Whether Claude may start here is unchanged', ({ allowed }) => (allowed ? `A Claude may start on ${thisMachine()}` : `No Claude starts on ${thisMachine()}`)],

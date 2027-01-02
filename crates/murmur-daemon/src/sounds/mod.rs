@@ -48,6 +48,7 @@ use crate::{
     clients::By,
     house::House,
     hub::{lock, now},
+    log::events,
 };
 
 /// Belongs to the machine and to no room.
@@ -274,9 +275,12 @@ async fn play(house: &Arc<House>, places: &[Place], calls: Vec<SoundCall>) {
             Some(_) => share,
             None => volume,
         };
-        if places::play(house, place, sound, volume).await.is_ok() {
-            played = Some(place);
-            break;
+        match places::play(house, place, sound, volume).await {
+            Ok(()) => {
+                played = Some(place);
+                break;
+            }
+            Err(why) => events::not_shown(house, "A sound was not played", &why),
         }
     }
     let Some(place) = played else {

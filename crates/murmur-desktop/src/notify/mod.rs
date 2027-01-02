@@ -21,7 +21,7 @@ use std::{
 };
 
 use murmur_core::Popups;
-use murmur_proto::{Activity, Item, NewsKind, PasteInfo, Status};
+use murmur_proto::{Activity, Failure, Item, NewsKind, PasteInfo, Status};
 
 use crate::{DesktopError, text::one_line};
 #[cfg(not(target_os = "linux"))]
@@ -70,6 +70,8 @@ pub struct Notifier {
     shared: shared::Shared,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
+    /// Why the last pop-up did not come. The notice itself waits elsewhere then.
+    missed: Option<Failure>,
 }
 
 impl Notifier {
@@ -104,6 +106,7 @@ impl Notifier {
             roles: roles::Told::default(),
             shared: shared::Shared::default(),
             problems: HashMap::new(),
+            missed: None,
         }
     }
 
@@ -238,7 +241,19 @@ impl Notifier {
     }
 
     fn pop_up(&mut self, notice: &Notice) -> bool {
-        self.popups != Popups::Off && self.system.send(notice, self.popups).is_ok()
+        if self.popups == Popups::Off {
+            return false;
+        }
+        let sent = self.system.send(notice, self.popups);
+        if let Err(error) = &sent {
+            self.missed = Some(Failure::from(error));
+        }
+        sent.is_ok()
+    }
+
+    /// For the log of murmur. Takes it.
+    pub fn take_missed(&mut self) -> Option<Failure> {
+        self.missed.take()
     }
 
     fn is_hidden(&self, notice: &Notice) -> bool {

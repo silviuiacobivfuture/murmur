@@ -168,6 +168,8 @@ fn messages_between_machines_keep_their_bytes() {
     let invitation: Invitation =
         serde_json::from_str(include_str!("../frozen/invitation.txt")).unwrap();
     lines += &format!("code {}\n", invitation.code().0);
+    // New in 0.9.0.
+    lines += &all("peer", &[PeerMessage::Signs(Packed::raw("{}".into()))]);
     assert_eq!(lines, include_str!("../frozen/wire.txt"));
     const { assert!(PROTOCOL >= Greeting::OWN.oldest && Greeting::OWN.oldest == 1) };
 }

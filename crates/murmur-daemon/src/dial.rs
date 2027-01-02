@@ -10,14 +10,14 @@ use std::{
 use murmur_core::MachineId;
 use murmur_net::NetError;
 use murmur_pair::PairError;
-use murmur_proto::encode;
+use murmur_proto::{LogLevel, LogPart, encode};
 
 use crate::{
     DaemonError,
     find::identify,
     hub::{ADDRESSES, Hub, Net, Places, lock, now},
     link::start,
-    nets,
+    log, nets,
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(4);
@@ -214,7 +214,7 @@ impl Hub {
 }
 
 /// Notices when this machine was asleep, since old connections are then dead.
-pub(crate) async fn watch_sleep(hub: Arc<Hub>) {
+pub(crate) async fn watch_sleep(hub: Arc<Hub>, is_first: bool) {
     const STEP: Duration = Duration::from_secs(10);
     loop {
         // The monotonic clock may stop during sleep; the wall clock does not.
@@ -222,6 +222,14 @@ pub(crate) async fn watch_sleep(hub: Arc<Hub>) {
         tokio::time::sleep(STEP).await;
         let drift = now().saturating_sub(wall);
         if drift > (steady.elapsed() + STEP * 2).as_millis() as u64 {
+            // Every room has its own watch; one of them writes it down.
+            if is_first {
+                let text = format!(
+                    "This computer slept for {}",
+                    log::span(Duration::from_millis(drift))
+                );
+                hub.log(log::record(LogLevel::Info, LogPart::Machine, text));
+            }
             for link in lock(&hub.links).values() {
                 link.peer.connection.close(0_u32.into(), b"asleep");
             }

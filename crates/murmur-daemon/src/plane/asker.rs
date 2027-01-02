@@ -29,6 +29,7 @@ use crate::{
     DaemonError, Timing,
     house::House,
     hub::{Hub, is_removed, lock, now},
+    log::events,
     main_role,
     tasks::chosen,
 };
@@ -261,6 +262,9 @@ impl Asker {
         step: Step,
     ) -> Result<Desk, DaemonError> {
         if step.heard {
+            if let Some(failing) = self.failing {
+                events::plane_back(hub, failing.elapsed());
+            }
             (self.failures, self.failing, self.is_alarmed) = (0, None, false);
             lock(&hub.plane.live).at = Some(now());
         }
@@ -315,6 +319,9 @@ impl Asker {
             let pause = Duration::from_secs(seconds.clamp(1, 120));
             self.retry = Some(Instant::now() + pause);
             return Ok(pause);
+        }
+        if self.failing.is_none() {
+            events::plane_lost(hub, &Failure::from(&error));
         }
         let failing = *self.failing.get_or_insert_with(Instant::now);
         let timing = &timing.plane;

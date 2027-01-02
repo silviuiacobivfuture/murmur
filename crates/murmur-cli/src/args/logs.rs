@@ -11,7 +11,10 @@ Examples:
   murmur logs --text plan.txt            All about one file, on both machines
 
 It needs your murmur password each time. The log has names of files and machines, and
-never the text of messages, what you copied, or a password.";
+never the text of messages, what you copied, or a password.
+
+Your agents may read it too, and each reading is in the log. `murmur logs --agents off`
+ends that on all your machines.";
 
 #[derive(Debug, Args)]
 pub struct Logs {
@@ -30,10 +33,19 @@ pub struct Logs {
     /// Only records with this in them
     #[arg(long, value_name = "TEXT")]
     pub text: Option<String>,
+    /// Let your agents read the log, or not, on all your machines
+    #[arg(long, value_enum, value_name = "on|off", exclusive = true)]
+    pub agents: Option<OnOff>,
     /// Show at most this many
     #[arg(long, short = 'n', default_value_t = 50, value_name = "COUNT",
           value_parser = clap::value_parser!(u16).range(1..=1000))]
     pub limit: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum OnOff {
+    On,
+    Off,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
