@@ -42,6 +42,8 @@ struct Desk {
     folder: TempDir,
     port: u16,
     daemon: Option<Process>,
+    /// murmur waits only a moment before it acts by itself.
+    is_quick: bool,
     /// The part of murmur that shows notifications. On macOS and Windows it
     /// would start with the daemon, take shortcuts there, and outlive the test,
     /// so this keeps its place.
@@ -53,6 +55,7 @@ impl Desk {
         let folder = tempfile::tempdir().unwrap();
         let status = json!({
             "BackendState": "Running",
+            "CurrentTailnet": {"Name": "home.example"},
             "Self": {
                 "HostName": "desk", "OS": "linux", "UserID": 1, "Online": true,
                 "TailscaleIPs": [address::own()]
@@ -71,6 +74,7 @@ impl Desk {
             folder,
             port,
             daemon: None,
+            is_quick: false,
             _desktop: desktop,
         };
         desk.start();
@@ -122,6 +126,9 @@ impl Desk {
     fn start(&mut self) {
         let port = self.port.to_string();
         let mut daemon = self.command(&["daemon", "--port", &port]);
+        if self.is_quick {
+            daemon.env("MURMUR_TEST_TIMES", "1");
+        }
         let daemon = daemon.stdout(Stdio::null()).stderr(Stdio::null()).spawn();
         self.daemon = Some(Process(daemon.unwrap()));
         let started = Instant::now();

@@ -116,7 +116,7 @@ fn installs_and_removes_exactly() {
         assert_eq!(changes.changed.len(), if includes { 1 } else { 2 });
         let text = fs::read_to_string(home.file()).unwrap();
         assert!(text.contains(
-            "\nbindsym Ctrl+Mod1+Shift+c exec --no-startup-id /usr/bin/murmur copy --notify\n"
+            "\nbindsym Ctrl+Mod1+Mod4+c exec --no-startup-id /usr/bin/murmur copy --notify\n"
         ));
         i3_accepts(&home);
 
@@ -135,14 +135,14 @@ fn installs_and_removes_exactly() {
 fn finds_conflicts_through_variables_includes_and_modes() {
     let home = Home::new(
         "set $mode Mod2\nset $m Control\ninclude config.d/*.conf\n\
-         mode \"resize\" {\n  bindsym Shift+Mod1+Ctrl+v mode default\n}\n\
+         mode \"resize\" {\n  bindsym Mod4+Mod1+Ctrl+v mode default\n}\n\
          bar {\n  colors {\n    background #000000\n  }\n  bindsym button1 nop\n}\n\
-         # bindsym Ctrl+Mod1+Shift+c commented out\n\
-         bindsym --release Mod1+$m+Shift+M \\\n  exec firefox\n",
+         # bindsym Ctrl+Mod1+Mod4+c commented out\n\
+         bindsym --release Mod1+$m+Mod4+M \\\n  exec firefox\n",
     );
     // Keycode 54 is C, and the variable comes from the including file.
-    home.add("config.d/a.conf", "bindcode shift+$m+mod1+54 exec one\n");
-    home.add("config.d/a.txt", "bindsym Ctrl+Mod1+Shift+c exec ignored\n");
+    home.add("config.d/a.conf", "bindcode mod4+$m+mod1+54 exec one\n");
+    home.add("config.d/a.txt", "bindsym Ctrl+Mod1+Mod4+c exec ignored\n");
     let conflicts = home.plan(&setup()).conflicts;
     let found: Vec<_> = conflicts
         .iter()
@@ -166,7 +166,7 @@ fn finds_conflicts_through_variables_includes_and_modes() {
 
 #[test]
 fn a_taken_combination_stops_everything() {
-    let home = Home::new("bindsym Ctrl+Shift+Mod1+m exec firefox\n");
+    let home = Home::new("bindsym Ctrl+Mod4+Mod1+m exec firefox\n");
     let before = home.snapshot();
     let error = i3::apply(&home.plan(&setup())).unwrap_err();
     assert!(matches!(error, DesktopError::HotkeyTaken { .. }));
@@ -252,7 +252,7 @@ fn files_that_include_each_other_are_read_once() {
     let home = Home::new("include a.conf\n");
     home.add(
         "a.conf",
-        "include config\ninclude a.conf\nbindsym Mod1+Ctrl+Shift+c kill\n",
+        "include config\ninclude a.conf\nbindsym Mod1+Ctrl+Mod4+c kill\n",
     );
     assert_eq!(home.plan(&setup()).conflicts.len(), 1);
 }

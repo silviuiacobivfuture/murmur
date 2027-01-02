@@ -122,6 +122,10 @@ impl Went {
         let all = [&self.step.said, &self.step.why, &self.step.fix];
         let all = all.iter().filter(|part| !part.is_empty());
         let all = all.map(|part| {
+            // Its name has no capital letter, also where a sentence begins.
+            if part.starts_with("murmur") {
+                return format!("{}.", part.trim_end_matches('.'));
+            }
             let mut letters = part.trim_end_matches('.').chars();
             let first = letters.next().into_iter().flat_map(char::to_uppercase);
             format!("{}{}.", first.collect::<String>(), letters.as_str())

@@ -232,10 +232,14 @@ fn approvals_are_asked_answered_and_withdrawn() {
     assert!(answered.recv_timeout(Duration::from_millis(300)).is_err());
 
     let report = notifier.report();
-    assert!(!report[0].works && report[1].active, "{report:?}");
+    // The pointer, the cards of murmur, and then those of the system.
+    assert!(
+        !report[0].works && !report[1].works && report[2].active,
+        "{report:?}"
+    );
     log.lock().unwrap().paused = true;
     let report = notifier.report();
-    assert!(report[1].why.contains("paused"), "{report:?}");
+    assert!(report[2].why.contains("paused"), "{report:?}");
 
     // Simple ones only open the window, also in dunst, which would show a menu
     // for buttons.
@@ -281,6 +285,6 @@ fn approvals_are_asked_answered_and_withdrawn() {
     let (_, activity) = approval(4);
     assert_eq!(notifier.notify(&activity).unwrap(), [Channel::NextCommand]);
     let report = notifier.report();
-    assert!(!report[1].works && report[3].active, "{report:?}");
-    eprintln!("without a service: {} / {}", report[1].why, report[1].fix);
+    assert!(!report[2].works && report[4].active, "{report:?}");
+    eprintln!("without a service: {} / {}", report[2].why, report[2].fix);
 }

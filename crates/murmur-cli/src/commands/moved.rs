@@ -86,10 +86,13 @@ fn line(look: &Look, machine: &MachineInfo, step: &MovedStep) -> String {
     look.paint(tone, &indent(&words, 4, look.width)) + "\n"
 }
 
-/// With a capital letter and a full stop.
+/// With a capital letter and a full stop. The name of murmur never has one.
 fn sentence(words: &str) -> String {
     let words = clean(words);
     let words = words.trim().trim_end_matches('.');
+    if words.starts_with("murmur") {
+        return format!("{words}.");
+    }
     let mut all = words.chars();
     let first = all.next().into_iter().flat_map(char::to_uppercase);
     format!("{}{}.", first.collect::<String>(), all.as_str())

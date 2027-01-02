@@ -291,13 +291,16 @@ fn cosmic_and_a_portal_get_the_new_keys() {
 
     let listens = SETTINGS.replace("false", "true");
     fs::write(home.path("data/murmur/settings.json"), listens).unwrap();
-    fs::remove_file(home.path("data/murmur/hotkeys-update.json")).unwrap();
-    run("KDE", &["hotkeys", "refresh"]);
+    // What is done is in there, so this is a machine that has the old keys still.
+    for file in ["moving-on.json", "hotkeys-update.json"] {
+        fs::remove_file(home.path("data/murmur").join(file)).unwrap();
+    }
+    let said = run("KDE", &["hotkeys", "refresh"]);
     // The desktop asks the Human, and can keep what it had.
     let shown = run("KDE", &["hotkeys"]);
     assert!(
-        shown.contains("Your desktop may keep the old ones"),
-        "{shown}"
+        shown.contains("Your desktop may ask you, or keep the old ones."),
+        "{said}\n{shown}"
     );
 }
 

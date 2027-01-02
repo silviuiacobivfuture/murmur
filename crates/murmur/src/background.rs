@@ -37,7 +37,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         find_place: None,
         find_claude: Some(std::sync::Arc::new(murmur_agent::find_thoroughly)),
         find_tools: Some(std::sync::Arc::new(tools)),
-        timing: murmur_daemon::Timing::default(),
+        timing: timing(),
         version: murmur_daemon::VERSION.into(),
         news: crate::update::checker(),
         program: Some(crate::local::program(desktop)),
@@ -195,6 +195,23 @@ pub fn become_shell(arguments: &[String]) {
         eprintln!("murmur could not start {shell}: {error}");
         std::process::exit(exit::FAILED.into());
     }
+}
+
+/// The usual times. Only what is built for tests can have short ones, so that a new room gets
+/// its lead at once.
+fn timing() -> murmur_daemon::Timing {
+    let usual = murmur_daemon::Timing::default();
+    #[cfg(debug_assertions)]
+    if std::env::var_os("MURMUR_TEST_TIMES").is_some() {
+        let short = std::time::Duration::from_millis(200);
+        return murmur_daemon::Timing {
+            look: short,
+            own_net: short,
+            lead_settles: short,
+            ..usual
+        };
+    }
+    usual
 }
 
 #[cfg(test)]

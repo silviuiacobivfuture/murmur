@@ -354,13 +354,19 @@ fn doctor_learns_what_works_and_why_not() {
     let works: Vec<_> = report.iter().map(|r| (r.works, r.active)).collect();
     assert_eq!(
         works,
-        [(false, false), (true, true), (false, false), (true, false)]
+        [
+            (false, false),
+            (false, false),
+            (true, true),
+            (false, false),
+            (true, false)
+        ]
     );
     assert_eq!((&*report[0].why, &*report[0].fix), ("broken", "repair it"));
     assert!(report.iter().all(|r| r.works == r.why.is_empty()));
     s.fake.log().dunst_paused = true;
     let report = s.notifier.report();
-    assert!(report[1].why.contains("paused") && report[3].active);
+    assert!(report[2].why.contains("paused") && report[4].active);
 }
 
 #[test]

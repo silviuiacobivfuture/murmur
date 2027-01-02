@@ -10,12 +10,11 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     os::unix::fs::PermissionsExt,
-    path::PathBuf,
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
-use home::{Home, PATIENCE, page_lock, text};
+use home::{Home, page_lock, text};
 use serde_json::{Value, json};
 
 #[test]
@@ -208,13 +207,10 @@ fn murmur_opens_in_the_browser() {
     refused(&home, &["ui", "--page", "--notify"], "ui.page_off");
     assert!(home.json(&["web", "--json"])["web"].is_null());
 
-    // The code must not be in the arguments, which other accounts can read.
+    // Other accounts can read arguments, so only the address is in them. Whoever opens it
+    // signs in there.
     let browser = home.folder.path().join("bin/browser");
-    fs::write(
-        &browser,
-        "#!/bin/sh\necho \"$1\" > argument\nls -l \"$1\" > rights\ncat \"$1\" > opened\n",
-    )
-    .unwrap();
+    fs::write(&browser, "#!/bin/sh\nprintf %s \"$*\" > argument\n").unwrap();
     fs::set_permissions(&browser, fs::Permissions::from_mode(0o755)).unwrap();
     let mut command = home.command(&["ui", "--page", "--password-stdin"]);
     command.stdin(Stdio::piped());
@@ -222,32 +218,14 @@ fn murmur_opens_in_the_browser() {
     let mut password = shown.stdin.take().unwrap();
     password.write_all(b"correct horse battery\n").unwrap();
     drop(password);
-    let read = |name: &str| fs::read_to_string(home.folder.path().join(name)).unwrap_or_default();
-    let started = Instant::now();
-    while !read("opened").contains("refresh") {
-        assert!(started.elapsed() < PATIENCE, "the browser was not opened");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let page = PathBuf::from(read("argument").trim());
-    let link = read("opened");
-    assert!(link.contains("/#pair=") && link.contains("&amp;name=desk-browser"));
-    assert!(!page.to_string_lossy().contains("pair=") && page.exists());
+    let shown = shown.wait_with_output().unwrap();
+    assert!(shown.status.success(), "{shown:?}");
+    let opened = fs::read_to_string(home.folder.path().join("argument")).unwrap();
+    assert_eq!(home.json(&["web", "--json"])["web"], json!(opened));
     assert!(
-        read("rights").starts_with("-rw-------"),
-        "{}",
-        read("rights")
+        opened.starts_with("http") && !opened.contains(['#', '?']),
+        "{opened}"
     );
-    // Ctrl+C ends the wait, and the file with it.
-    let pid = shown.id().to_string();
-    assert!(
-        Command::new("kill")
-            .args(["-INT", &pid])
-            .status()
-            .unwrap()
-            .success()
-    );
-    assert!(shown.wait().unwrap().success());
-    assert!(!page.exists());
     assert!(home.json(&["web", "--json"])["web"].is_string());
 
     home.human(&["config", "set", "notifications", "off"]);

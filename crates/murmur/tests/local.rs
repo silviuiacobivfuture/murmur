@@ -86,7 +86,7 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
     assert!(keys.installed);
     let copy = keys.keys.iter().find(|key| key.action == "copy").unwrap();
     assert!(copy.keys.contains("Super+C"), "{copy:?}");
-    // What murmur shows on the screen, and where. A wrong distance changes nothing.
+    // What murmur shows on the screen, and where. One that is too far gets the longest distance.
     let first = place.screen.unwrap().settings;
     assert_eq!(first, ScreenSettings::default());
     let screen = |change| ask(LocalAsk::Screen { change });
@@ -98,15 +98,17 @@ fn the_daemon_has_the_program_change_its_settings_and_look_at_the_machine() {
             ..first.files
         },
     };
+    screen(place_at(MAX_EDGE + 1)).unwrap();
+    let far = ask(LocalAsk::Look).unwrap().place.unwrap();
+    assert_eq!(far.screen.unwrap().settings.files.edge, MAX_EDGE);
     screen(place_at(40)).unwrap();
-    assert!(screen(place_at(MAX_EDGE + 1)).is_err());
     screen(ScreenChange::Progress { on: false }).unwrap();
     let kept = ask(LocalAsk::Look).unwrap().place.unwrap();
     let kept = kept.screen.unwrap().settings;
     assert_eq!((kept.files.spot, kept.files.edge), (Spot::BottomLeft, 40));
     assert!(!kept.progress);
-    // Nothing runs there that could show a sample.
-    assert_eq!(ask(LocalAsk::TryScreen).unwrap_err(), "desktop.not_running");
+    // There is no screen that could show a sample.
+    assert_eq!(ask(LocalAsk::TryScreen).unwrap_err(), "desktop.no_display");
     // The same as a person sees there.
     let shown = home.ok(&["config"]);
     assert!(shown.contains("cursor         all"), "{shown}");

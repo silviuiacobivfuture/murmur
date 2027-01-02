@@ -37,20 +37,22 @@ exec "$@"
 "#;
 
 /// A desk that may start a Claude. The programs in its folder stand in for
-/// Claude Code and systemd.
-async fn desk() -> Desk {
+/// Claude Code and systemd. Its new room has nobody, so murmur starts a lead at once.
+async fn desk(session: &str) -> Desk {
     let mut desk = Desk::new();
     let home = desk.folder.path().to_owned();
     for (name, content) in [("claude", CLAUDE), ("systemd-run", SYSTEMD_RUN)] {
         fs::write(home.join(name), content).unwrap();
         fs::set_permissions(home.join(name), fs::Permissions::from_mode(0o755)).unwrap();
     }
-    fs::write(home.join("sessions"), "[]").unwrap();
+    let list = json!([{"id": "none", "sessionId": session, "pid": 7, "status": "idle"}]);
+    fs::write(home.join("sessions"), list.to_string()).unwrap();
     let plugins = home.join(".claude/plugins");
     fs::create_dir_all(&plugins).unwrap();
     let list = json!({"plugins": {"murmur@murmur": [{}]}}).to_string();
     fs::write(plugins.join("installed_plugins.json"), list).unwrap();
     desk.daemon = None;
+    desk.is_quick = true;
     desk.start();
     let set = Request::SetPin {
         current: None,
@@ -86,13 +88,8 @@ async fn is_known(desk: &Desk, session: &str) -> bool {
     found.is_ok()
 }
 
-/// Starts a new lead, and returns the key that shows that it is the one.
-async fn begin(desk: &Desk) -> String {
-    let start = Request::StartLead {
-        machine: "desk".parse().unwrap(),
-        folder: None,
-    };
-    human(desk, start).await;
+/// The key that shows that a Claude is the new lead.
+async fn begun(desk: &Desk) -> String {
     let key = desk.folder.path().join("key");
     let started = Instant::now();
     while !key.exists() {
@@ -125,7 +122,6 @@ async fn a_new_lead_gets_its_summary_wherever_its_hook_is_stopped() {
         // murmur starts none here.
         return;
     }
-    let mut desk = desk().await;
     let claude = claude();
     for (arrives, event) in [
         (false, "handover"),
@@ -135,9 +131,8 @@ async fn a_new_lead_gets_its_summary_wherever_its_hook_is_stopped() {
         for at in 0.. {
             let round = format!("{event} {arrives} {at}");
             let session = format!("{}-{arrives}-{at}-0000", &event[..4]);
-            let list = json!([{"id": "none", "sessionId": session, "pid": 7, "status": "idle"}]);
-            fs::write(desk.folder.path().join("sessions"), list.to_string()).unwrap();
-            let key = begin(&desk).await;
+            let mut desk = desk(&session).await;
+            let key = begun(&desk).await;
             let prompt = format!("{OWN_PROMPT} Go on.");
             let input = json!({"session_id": session, "prompt": prompt}).to_string();
             let first = hook(&desk, &claude, event, Some(&key));

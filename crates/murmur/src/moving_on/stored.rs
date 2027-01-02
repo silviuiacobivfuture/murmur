@@ -18,7 +18,7 @@ const PASSING: How = Reads("it says what is now, and each version writes it agai
 const TOLERANT: How = Reads("it is JSON, and a field that is missing gets its usual value");
 
 /// By the name in the code, in the data folder of murmur.
-const FILES: [(&str, How); 47] = [
+const FILES: [(&str, How); 48] = [
     ("machine.key", Reads("the form of a key never changes")),
     ("session.json", TOLERANT),
     ("leaving.json", TOLERANT),
@@ -41,7 +41,10 @@ const FILES: [(&str, How); 47] = [
     ("offered.json", TOLERANT),
     ("record.json", TOLERANT),
     ("starts_told.json", PASSING),
-    ("moving-on.json", Reads("these steps write it")),
+    (
+        "moving-on.json",
+        Reads("the steps of an update write it themselves"),
+    ),
     ("moving-on.lock", PASSING),
     ("moving-on-told.json", PASSING),
     ("phones.json", TOLERANT),
@@ -59,6 +62,7 @@ const FILES: [(&str, How); 47] = [
     ("window.json", TOLERANT),
     ("settings.json", Step(UpdateStep::Keys)),
     ("moonlight-told", PASSING),
+    ("passing.lock", PASSING),
     ("hotkeys.json", PASSING),
     ("hotkeys-test", PASSING),
     ("hotkeys-update.json", Step(UpdateStep::Keys)),

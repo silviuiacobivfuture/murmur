@@ -139,7 +139,7 @@ fn the_desktop_is_asked_and_its_presses_arrive() {
         assert_eq!(log.app, portal::APP);
         assert_eq!(
             log.triggers[1],
-            ("murmur-add".into(), "CTRL+ALT+SHIFT+equal".into())
+            ("murmur-add".into(), "CTRL+ALT+LOGO+equal".into())
         );
     }
     let activate = |session: &str, id: &str| {

@@ -127,7 +127,7 @@ fn a_box_is_where_the_human_wants_it_and_a_press_opens_murmur() {
             .notifier
             .show_for("api answered you", "All done.", false)
     );
-    let (id, window) = card(&setup.server.state()).unwrap();
+    let (id, window) = until(&setup.server, "a card", card);
     assert_eq!(window.x + window.width as i32, 1920 - 20);
     assert_eq!(window.y + window.height as i32, 1080 - 20);
     // No window manager, so no keyboard.
@@ -155,7 +155,7 @@ fn the_screen_with_the_pointer_has_it() {
         state.pointer = (2500, 400);
     }
     assert!(setup.notifier.show_for("murmur", "Copied.", false));
-    let (_, window) = card(&setup.server.state()).unwrap();
+    let (_, window) = until(&setup.server, "a card", card);
     assert_eq!((window.x, window.y), (1940, 220));
 }
 
