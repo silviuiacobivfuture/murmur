@@ -169,6 +169,7 @@ async fn start(
         }
     }
     keep(group, &new)?;
+    house.own.nets.began.notify_one();
     Ok(match follows {
         true => After::Follow,
         false => After::Nothing,

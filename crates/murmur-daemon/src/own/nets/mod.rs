@@ -22,7 +22,10 @@ use std::{
 use murmur_engine::Engine;
 use murmur_proto::{LoginReply, SignedIn};
 use serde::{Serialize, de::DeserializeOwned};
-use tokio::{sync::Mutex as AsyncMutex, time::sleep};
+use tokio::{
+    sync::{Mutex as AsyncMutex, Notify},
+    time::{sleep, timeout},
+};
 
 pub(crate) use self::{
     change::{change, is_ours},
@@ -49,6 +52,8 @@ pub(crate) struct State {
     looked: Mutex<Option<Instant>>,
     /// Held while a move begins.
     moving: AsyncMutex<()>,
+    /// A move began. The machines that arrive wait for this one.
+    began: Notify,
 }
 
 /// Settings with parts that can be left out need names, which the usual form has not.
@@ -91,7 +96,8 @@ pub(super) async fn run(house: Arc<House>) {
         while moving::go_on(&house).await.unwrap_or(false) {
             sleep(WHILE_MOVING).await;
         }
-        sleep(every.saturating_sub(started.elapsed()).max(WHILE_MOVING)).await;
+        let rest = every.saturating_sub(started.elapsed()).max(WHILE_MOVING);
+        let _ = timeout(rest, house.own.nets.began.notified()).await;
     }
 }
 

@@ -247,3 +247,21 @@ async fn a_stolen_machine_switches_no_other_one() {
     assert_eq!(active(&b), "home");
     assert_eq!(b.status().await.net, Some(name("home")));
 }
+
+/// Then it does not open everything again, and confirms the others all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_is_there_already_brings_the_others() {
+    let (a, b) = ready().await;
+    change(&a, NetChange::Use { net: name("work") }).await;
+    until(&[&a], "alpha is there", |list| {
+        state(list, "work", "alpha") == Some(NetState::Active)
+    })
+    .await;
+    let plan = preview(&a, &[]).await;
+    assert_eq!(fate(&plan, "alpha"), MoveFate::IsThere);
+    a.ask(go(&plan, &[])).await.unwrap();
+    until_over(&a).await;
+    assert_eq!((active(&a), active(&b)), ("work".into(), "work".into()));
+    let file = b.folder.path().join("data/trial.json");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "null", "it stays");
+}
