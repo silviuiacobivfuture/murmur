@@ -145,7 +145,13 @@ fn each_machine_says_what_its_claude_needs() {
     let address = "https://claude.com/claude-code";
     assert_eq!(
         copied(&now),
-        [address, "murmur plugin install", "", "", "/murmur"]
+        [
+            address,
+            "murmur plugin install",
+            "",
+            "murmur agents start",
+            "/murmur"
+        ]
     );
     now.machines[0].agents = status(&[machine("desk", &["api"])]).machines[0]
         .agents

@@ -15,7 +15,7 @@ const PLUGIN: &str = "murmur plugin install";
 
 const NEW: &str = "New agent";
 const NEW_AGENT: &str = "\"New agent\" starts one on any of your machines, in a window or in the background. In a \
-     terminal, type `murmur agents start`.";
+     terminal, this does the same.";
 const OPEN_SESSION: &str = "For a Claude session that is open already, type this in it.";
 
 /// What speaks for each choice, and against it.
@@ -204,7 +204,7 @@ fn lines(status: &Status, step: Step, is_open: bool) -> Vec<GuideLine> {
             let all = own(status).filter_map(|machine| machine_line(machine));
             let mut lines: Vec<_> = all.collect();
             if is_open {
-                lines.push(line(NEW_AGENT, None));
+                lines.push(line(NEW_AGENT, Some("murmur agents start")));
                 lines.push(line(OPEN_SESSION, Some(&join(status))));
             }
             lines
