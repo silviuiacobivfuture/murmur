@@ -1810,7 +1810,7 @@ them.
   reads, but not who. What murmur offers there has the format `application/x-murmur-passing`, so the
   watcher does not count it as a copy. On macOS and Windows, `raw_macos.rs` and `raw_windows.rs` keep
   all formats, and the system stores them again. Nothing tells when a program reads there, so murmur
-  waits 1.5 seconds. On Windows, pictures of the old kind (`CF_BITMAP`, metafiles) and the private
+  waits 1.5 seconds, and 6 in a file manager. `passing.lock` lets only one helper have the clipboard. On Windows, pictures of the old kind (`CF_BITMAP`, metafiles) and the private
   formats of a program are not kept. Windows makes a bitmap again from the other formats.
 - Adding (`murmur copy --add`) records a new clip with all parts (`clipboard/collect.rs`). A text in
   it is an attachment of the type `Attachment::TEXT`, named after its first line, so an older murmur
@@ -1825,7 +1825,8 @@ them.
 - `--notify` means that a hotkey ran the command (`clip/one_press.rs`). On X11, copy then takes
   PRIMARY if it is newer than CLIPBOARD. An owner that does not say when counts as old, so the
   desktop part watches both (`clipboard/x11_times.rs`). Ctrl+C is pressed only in file managers,
-  since it stops programs in a terminal. macOS and Windows have no PRIMARY, so
+  since it stops programs in a terminal. Firefox does not say what is marked in an `<input>`. So if
+  nothing newer is marked, murmur presses Ctrl+Insert there, which a terminal in a page ignores. macOS and Windows have no PRIMARY, so
   the keys for copy are pressed there, and never Ctrl+C in a terminal. Paste presses the keys of the window with the focus
   (`murmur_desktop::press`), once all keys are released and only if the focus did not move.
 - With Moonlight in front, the key belongs to the computer that it shows (`clip/there.rs`). The near

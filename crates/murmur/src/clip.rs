@@ -5,6 +5,7 @@ mod after;
 mod again;
 mod collected;
 mod gather;
+mod helper;
 mod here;
 mod hold;
 mod one_press;
