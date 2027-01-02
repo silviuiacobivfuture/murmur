@@ -124,7 +124,11 @@ pub(crate) fn again(arguments: &[&str]) {
         return;
     }
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
-    let started = std::process::Command::new(program).args(arguments).spawn();
+    let mut process = std::process::Command::new(program);
+    // `murmur keys` waits at its own input. On Windows, a program that gets this input too does
+    // not even start: the system makes it wait until the other one has read something.
+    process.args(arguments).stdin(std::process::Stdio::null());
+    let started = process.spawn();
     if let Ok(mut process) = started {
         // Waiting for it keeps no finished process behind.
         std::thread::spawn(move || process.wait());

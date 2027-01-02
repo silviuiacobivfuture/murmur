@@ -83,6 +83,9 @@ class Murmur:
         self.env = dict(os.environ)
         self.env["PATH"] = stand_in() + os.pathsep + self.env["PATH"]
         self.env["MURMUR_SILENT"] = "1"
+        if os.name != "nt" and sys.platform != "darwin":
+            # Without a language, xterm drops a part of each letter such as "ž".
+            self.env.setdefault("LANG", "C.UTF-8")
         if WINDOWS:
             self.env["LOCALAPPDATA"] = os.path.join(home, "data")
         else:
@@ -179,6 +182,8 @@ class Field:
 
     def __init__(self, browser):
         self.said, field = {}, self
+        # Brings the page to the front, where the system does not do that.
+        self.front = lambda: None
 
         class Answers(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -218,7 +223,12 @@ class Field:
                 shown = "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"
                 command += ["--no-sandbox", f"--ozone-platform={shown}"]
         process = start(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        until("the page has the focus", lambda: self.get(page, "ready"), 60)
+        def is_ready():
+            if not self.get(page, "ready"):
+                self.front()
+                time.sleep(0.5)
+            return self.get(page, "ready")
+        until("the page has the focus", is_ready, 60)
         time.sleep(0.5)
         return process
 

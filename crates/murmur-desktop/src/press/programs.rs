@@ -126,6 +126,7 @@ const FILES: &[&str] = &[
     "org.gnome.nautilus",
     "org.kde.dolphin",
     "org.kde.krusader",
+    "org.xfce.thunar",
     "pcmanfm",
     "pcmanfm-qt",
     "peony",

@@ -47,11 +47,17 @@ def control():
 
 control()
 common.say(murmur.run("hotkeys").stdout)
-running = subprocess.run(["powershell", "-command", "Get-CimInstance Win32_Process -Filter "
-                          "\"name like 'murmur%'\" | Select-Object -Expand CommandLine"],
-                         capture_output=True, text=True)
-common.say("murmur runs as:\n" + running.stdout)
+
+
+def processes():
+    running = subprocess.run(["powershell", "-command", "Get-CimInstance Win32_Process -Filter "
+                              "\"name like 'murmur%'\" | Select-Object -Expand CommandLine"],
+                             capture_output=True, text=True)
+    common.say("murmur runs as:\n" + running.stdout)
+
+
 works = murmur.listens(copy_text, lambda: hotkey("C"))
+processes()
 
 
 def press(letter):
@@ -86,7 +92,20 @@ def explorer(folder, name):
     return end
 
 
+def page_to_front():
+    found = user.FindWindowExW(None, None, "Chrome_WidgetWin_1", None)
+    title = ctypes.create_unicode_buffer(200)
+    while found:
+        user.GetWindowTextW(found, title, 200)
+        if title.value.startswith("murmur-") and found != user.GetForegroundWindow():
+            # Windows lets only the program with the last key do this.
+            keys(ALT)
+            user.SetForegroundWindow(found)
+        found = user.FindWindowExW(None, found, "Chrome_WidgetWin_1", None)
+
+
 field = common.Field(common.chrome())
+field.front = page_to_front
 common.text_and_files(murmur, field, lambda: press("C"), lambda: press("V"), explorer)
 
 murmur.run("clip", "copy", "for the terminal")
