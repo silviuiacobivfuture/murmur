@@ -119,7 +119,13 @@ fn refuse(
     blocked: Option<&'static str>,
 ) {
     kit::text(ui, "Why not?", theme::medium(theme::BODY), None);
-    kit::lines_field(ui, Id::unique(("refuse", &one.key)), "Why not?", &mut why, 2);
+    kit::lines_field(
+        ui,
+        Id::unique(("refuse", &one.key)),
+        "Why not?",
+        &mut why,
+        2,
+    );
     kit::note(ui, "The agent reads this.");
     let mut is_over = false;
     kit::controls(ui, |ui| {

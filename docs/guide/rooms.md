@@ -36,7 +36,8 @@ Below it are these parts. The closed ones say how things are. Press one to open 
 - **Machines and phones.** What belongs to the room, and which machine is online.
 - **What it is for.** Purpose, rules and templates. "Open the text" at the rules opens the editor, see
   `murmur docs context`.
-- **New leads.** The machine on which a new lead starts.
+- **The lead.** Who leads, why that changed, and the notes of the leads. Here you also allow murmur
+  to start a Claude on this machine.
 - **Networks, Storage.**
 - **Name and leaving.** If you rename the room, everything in it stays. Before you leave,
   you see what you lose. If no other machine is in the room, you lose all of it. murmur
@@ -179,7 +180,7 @@ made the code herself. If a code comes from anybody else, say no.
 | Approve messages to your agents, change or restart them | yes | no |
 | Approve messages to Ann's agents, change or restart them | no | yes |
 | Change the purpose, rules, roles and projects of the room | yes | no |
-| Choose the lead, and where a new one starts | yes | no |
+| Choose the lead | yes | no |
 | Change the net | yes | no |
 | Remove Ann's machines from the room | yes | yes |
 

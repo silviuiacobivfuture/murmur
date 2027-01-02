@@ -163,7 +163,6 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
             None => {
                 let words = who_leads(&status).map(|(tone, text)| look.paint(tone, &text));
                 let title = look.paint(Tone::Quiet, &format!("{:<14}", "Lead"));
-                let place = holder(&look, &status, "New leads on", roles.lead_on.as_ref());
                 let why = match (&roles.lead_change, &roles.leading) {
                     (
                         _,
@@ -175,7 +174,7 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
                     (Some(change), _) => format!("{}\n", clean(&change.words)),
                     (None, _) => String::new(),
                 };
-                format!("{title}{}\n{why}{place}", words.concat())
+                format!("{title}{}\n{why}", words.concat())
             }
         },
     };

@@ -115,6 +115,7 @@ pub fn roles(status: &mut Status) {
         standing_in: None,
     };
     status.roles = Roles {
+        lead_change: None,
         main: Some(holder("station")),
         page_url: Some("http://station.example.ts.net:47801/".into()),
         order: vec![label("laptop"), label("build-box"), label("studio")],
@@ -141,6 +142,7 @@ pub fn roles(status: &mut Status) {
 pub fn away(status: &mut Status, failure: Option<Failure>) {
     roles(status);
     status.roles.leading = Leading::Away {
+        missing: None,
         agent: "design@studio".parse().unwrap(),
         since: now() - 7 * MINUTE,
         restartable: false,

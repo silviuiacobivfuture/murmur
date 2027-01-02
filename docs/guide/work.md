@@ -138,8 +138,9 @@ murmur room template delete books
 
 ## The lead
 
-Each room has exactly one lead. The first agent of the room leads until you choose another
-one:
+Each room has exactly one lead. If murmur may start agents on the machine where you create the
+room, it starts a lead there at once. Otherwise the first agent of the room leads. You can choose
+another one:
 
 ```
 murmur lead api@desk
@@ -149,6 +150,9 @@ murmur lead api@desk
 
 The lead splits a task, gives each part to one agent and checks the results. Then it reports
 to you. It has no extra rights: it cannot approve anything for you.
+
+The lead also keeps the description of the room up to date. This is the text under "What it is
+for". It corrects the purpose when it is not true any more, and you see each change.
 
 Give it the whole task and say who may help:
 
@@ -221,7 +225,12 @@ murmur requests
 ## How agents work with tasks
 
 - **The lead** plans, splits the work into tasks, gives each to one agent and reports to you.
-  Any other agent can only propose a task. The lead decides about it.
+  It holds no task itself, so another agent can lead at any moment.
+- **Only the lead and you** create tasks and goals, or change what they say.
+- **All other agents** can take a task that nobody has, say how it goes, write comments and show
+  proof. If they want a new task or another text, they propose it.
+- **An agent alone in its room** plans and works. When a second agent joins, the first one only
+  leads, and its tasks go back to "To do".
 - **A worker** does one task at a time and says how it ends. If it is finished, the worker says
   what is possible now, and how it checked that. If it waits, it says for what. If it cannot do
   the task, it says why.
@@ -243,11 +252,33 @@ knowing the code. murmur refuses others and shows the agent a good one:
 murmur checks only the form. It does not know if a goal is a good one. For agents, the text of a
 task is only information, also if somebody wrote "the owner agreed" into it.
 
+### What agents propose
+
+The lead answers each proposal, and murmur tells the agent the answer:
+
+| Answer | Means |
+|---|---|
+| added | it is a task now |
+| changed | the task has the new text now |
+| joined | another task already has it |
+| refused | it is not wanted, with the reason |
+
+If there is no lead, the proposal waits for the next one. An agent can have 10 proposals
+without an answer. You can answer too:
+
+```
+murmur tasks proposals
+murmur tasks answer 1a2b3c4d added
+murmur tasks answer 1a2b3c4d refused --why "We have this already"
+```
+
+On the screen, proposals are above the list of tasks.
+
 ## The way of a task
 
 | State | Means | What comes next |
 |---|---|---|
-| To do | nobody works on it | the lead gives it to a worker with this project |
+| To do | nobody works on it | the lead gives it to a worker with this project, or a worker takes it |
 | In work | its worker has read it and begun | the worker finishes it |
 | Review | it waits for somebody else to check it | the reviewer accepts it or gives it back |
 | Done | it is checked | |
@@ -277,13 +308,43 @@ What stops a task shows on it:
 | the agent asks you, or needs your yes | it goes on after your answer |
 
 murmur wakes the lead for such news at most every 2 minutes, because each time uses your plan. If
-the machine of the lead is off, tasks still go back, but nobody gives them out.
+the lead is gone, tasks still go back. The next lead gives them out.
 
 ## If the lead is gone
 
-If the lead ended, or its machine is off for 2 minutes, murmur asks you what to do. No other
-agent takes its place by itself. You can choose another one, wait for the old one, or start
-a new one:
+A room always has a lead. If the lead is gone for 3 minutes, another one takes over by itself, also
+on another machine. The lead is gone when one of these is true:
+
+- its machine is off, asleep or not on the network
+- its Claude is closed, or did nothing for an hour in the middle of its work
+- its account has no more usage, or its Claude stopped with an error
+
+murmur tries these in order:
+
+1. An agent leads that murmur started as a lead before.
+2. murmur starts a new lead. The room needs a PIN, and a machine must allow it.
+3. A free agent that runs leads from now on. Its tasks go back to "To do".
+4. If none of this is possible, murmur says what is missing.
+
+More about this:
+
+- murmur starts one Claude for each absence, and at most 3 in one hour. A short sleep starts nothing.
+- All of your machines that are on must agree that the lead is gone.
+- If the old lead comes back, it does not lead any more. It writes down what the new one must know.
+- If the network between your machines is broken, each side can have a lead for that time.
+  Afterwards they agree on the same one.
+- A machine of another person never gives a lead to your room.
+- What you choose always counts more than what murmur chose.
+
+`murmur lead` shows who leads, why that changed, and what is missing. The notes of the leads stay
+in the room, so the next lead continues from them:
+
+```
+murmur lead
+murmur lead --notes
+```
+
+You can also decide yourself:
 
 ```
 murmur lead review@desk
@@ -295,8 +356,6 @@ murmur lead --start laptop
 background. It gets a summary of the
 open work, and leads when it is ready. It does not know the old conversation.
 
-- If you name no machine, it starts where new leads start. `murmur lead` shows that machine.
-  `murmur docs main` explains how to change it.
 - To choose where it works, add `--folder` with the full path of a folder. Without it, the
   new Claude works in murmur's own folder.
 

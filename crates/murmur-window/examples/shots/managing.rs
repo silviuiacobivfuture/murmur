@@ -78,7 +78,7 @@ pub fn all(shots: &Shots) {
                 ("People", "people"),
                 ("Machines and phones", "machines"),
                 ("What it is for", "about"),
-                ("New leads", "leads"),
+                ("The lead", "leads"),
                 ("Name and leaving", "name"),
             ] {
                 one.reach(title);

@@ -499,11 +499,28 @@ I want another agent to lead, so that the best one plans the work.
 murmur lead api@desk
 ```
 
-### Replace a lead that is gone
+### Let the work continue when the lead is gone
 
-I want a new lead when the old one is away, so that the work continues.
+I want the work to continue when the lead is gone, so that I do not have to watch it.
 
-- Screen: the Inbox asks you after 2 minutes.
+You do nothing. After 3 minutes, murmur gives the lead to another agent or starts a new one.
+murmur starts one only if the room has a PIN and a machine allows it. Allow it once:
+
+```
+murmur pin set
+murmur agents allow-start on --on laptop
+```
+
+To see who leads and why it changed, and to read the notes of the leads:
+
+- Screen: open the room, then "The lead".
+
+```
+murmur lead
+murmur lead --notes
+```
+
+You can also decide yourself:
 
 ```
 murmur lead review@desk
@@ -511,14 +528,9 @@ murmur lead --wait
 murmur lead --start laptop
 ```
 
-`--start` opens a new Claude that leads, in a window on that machine. This needs a PIN. It also
-needs your permission for that machine, once:
+`--start` opens a new Claude that leads, in a window on that machine.
 
-```
-murmur agents allow-start on --on laptop
-```
-
-`murmur lead --on laptop` asks that new leads start there from now on.
+Details: `murmur docs work`.
 
 ### Say what the room is for
 
@@ -731,6 +743,31 @@ murmur tasks give SHOP-12 api@desk
 murmur tasks take-back SHOP-12 "Something else is more urgent"
 murmur tasks move SHOP-12 later "Not this month"
 murmur tasks cancel SHOP-12 "Nobody needs it any more"
+```
+
+### Answer what an agent proposes
+
+I want to see what agents propose, so that no good idea is lost.
+
+- Screen: open Tasks. "Proposed by agents" is above the tasks.
+
+```
+murmur tasks proposals
+murmur tasks answer 1a2b3c4d added
+murmur tasks answer 1a2b3c4d joined SHOP-12
+murmur tasks answer 1a2b3c4d refused --why "We have this already"
+```
+
+The lead answers each proposal by itself. You only do it if you want to.
+
+### Write something about a task
+
+I want to add a fact to a task, so that everybody who works on it knows it.
+
+- Screen: open the task and choose "Write a comment".
+
+```
+murmur tasks comment SHOP-12 "The bank is closed on Friday"
 ```
 
 ### Help a task that does not go on

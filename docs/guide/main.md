@@ -94,22 +94,10 @@ page.
 
 If the old machine was lost or stolen, remove it also. See `murmur docs security`.
 
-## Where a new lead starts
+## The lead does not need the main machine
 
-The lead is the agent that leads a room. When you start a new lead, you can name a machine for
-it. If you name none, the lead starts on the machine that the room has for this. That machine is
-not always the main machine, and nothing else depends on it.
-
-The first line shows which machine it is. The second line asks to change it:
-
-```
-murmur lead
-murmur lead --on laptop
-```
-
-Accept this in the same way: with `murmur requests` on both machines, or once on the page. While
-that machine is off, another one of your machines stands in for it. The main machine is the
-first choice. In a room of another Human, only that Human decides this.
+Each of your machines can have the lead of a room. If the lead is gone, another one takes over
+by itself, also if the main machine is off. See `murmur docs work`.
 
 ## Turn the page off
 

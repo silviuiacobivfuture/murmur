@@ -152,6 +152,7 @@ async fn the_overview_says_who_is_gone_and_does_not_flood() {
         since: NOW - 300_000,
         restartable: true,
         failure: None,
+        missing: Some("The room has no PIN. Set one with `murmur pin set`.".into()),
     };
     let holder = status.roles.main.as_mut().unwrap();
     holder.machine = label("laptop");

@@ -154,7 +154,7 @@ impl LeadLack {
                 .into(),
             Self::NotAllowed => {
                 "No machine that is on lets murmur start a Claude. Allow it in the \
-                                 settings of a machine, or with `murmur start allow`."
+                                 settings of a machine, or with `murmur agents allow-start on`."
                     .into()
             }
             Self::StartFailed(machine) => format!(

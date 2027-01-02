@@ -262,6 +262,7 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
             change: wanted(change.clone(), "one"),
         },
         Request::Task(TaskAsk::List { .. }) => Reply::Tasks(TaskList {
+            proposals: Vec::new(),
             tasks: all.clone(),
             more: false,
             problem: None,

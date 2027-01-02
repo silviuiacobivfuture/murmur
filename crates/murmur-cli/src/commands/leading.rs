@@ -166,7 +166,7 @@ pub async fn allow_start(
     let done = match allowed {
         true => format!(
             "You can start agents on {this} from any of your machines now, and from \
-             your phone."
+             your phone. If the lead of a room is gone, murmur starts a new one there by itself."
         ),
         false => format!("Your other machines cannot start a Claude on {this} any more."),
     };

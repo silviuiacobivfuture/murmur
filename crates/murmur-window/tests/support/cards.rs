@@ -136,6 +136,7 @@ pub fn quiet() -> State {
         standing_in: None,
     };
     state.status.roles = Roles {
+        lead_change: None,
         main: Some(holder.clone()),
         page_url: None,
         order: vec![label("desk"), label("laptop"), label("build-box")],
@@ -173,6 +174,7 @@ pub fn moving(requests: Vec<RoleRequest>) -> State {
 pub fn away(restartable: bool, failure: Option<Failure>) -> State {
     let mut state = quiet();
     state.status.roles.leading = Leading::Away {
+        missing: None,
         agent: "docs@desk".parse().unwrap(),
         since: now() - 7 * MINUTE,
         restartable,

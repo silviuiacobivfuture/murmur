@@ -372,6 +372,26 @@ const working = [{ agent: worker, roles: ['worker'], project: 'SHOP', counts: tr
 show({ plane, tasks: [], settings: { ...known, finisher: 'reviewer', agents: working } });
 await settled();
 sent();
+// What agents propose is above the tasks, and the Human can answer for the lead.
+const proposal = { key: '1a2b3c4d', by: web, project: 'SHOP', title: 'Customers can pay by card', text: 'Why: many give up.', at: 5 };
+show({ proposals: [proposal, { ...proposal, key: '2b3c4d5e', about: 'S-1', title: 'Another text' }] });
+run("Object.assign(tasksHere(), { project: '', group: '' })");
+answers['asks/task'] = () => [200, { reply: 'done' }];
+let proposed = drawn('extra.made.list()');
+assert.match(proposed.text, /Proposed by agents \(2\).*pay by card.*web@laptop.*a new task.*waits for the lead.*another text for S-1/);
+press(proposed, 'Add it as a task');
+await settled();
+assert.deepEqual(sent().map(([path, body]) => [path, body.act]), [['asks/task', { act: 'judge', proposal: '1a2b3c4d', verdict: 'added', note: '' }]]);
+press(drawn('extra.made.list()'), 'Refuse');
+proposed = drawn('extra.made.list()');
+assert.ok(!find(proposed, 'Refuse it').onclick, 'a refusal needs a reason');
+write(proposed, 'proposal-1a2b3c4d', 'We have it already.');
+press(drawn('extra.made.list()'), 'Refuse it');
+await settled();
+assert.deepEqual(sent().map(([, body]) => body.act), [{ act: 'judge', proposal: '1a2b3c4d', verdict: 'refused', note: 'We have it already.' }]);
+show({ proposals: [] });
+assert.doesNotMatch(drawn('extra.made.list()').text, /Proposed by agents/);
+
 const offered = [];
 for (const [how, foreign, has] of [
   ['later', false, false], ['later', true, false], ['to_do', false, false], ['to_do', true, false], ['to_do', false, true],

@@ -5,6 +5,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+#[cfg(unix)]
+mod always_lead;
 mod changes;
 mod changes_attacks;
 mod changes_move;

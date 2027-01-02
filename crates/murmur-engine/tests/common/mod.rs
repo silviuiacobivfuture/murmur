@@ -160,8 +160,8 @@ pub fn members(engine: &Engine, group: &str) -> Vec<String> {
 /// An entry as `seed`'s machine would write it, whatever it claims.
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
     use Event::{
-        ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Later, Message,
-        Progress, Reason, Settled, TakenBack, Task, ToSubagent,
+        ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Later, LeadNotes,
+        Message, Progress, Reason, Settled, TakenBack, Task, ToSubagent,
     };
     let key = key(seed);
     let body = encode(event).unwrap();
@@ -180,6 +180,7 @@ pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
             | DialogClosed { .. }
             | Task(_)
             | Later { .. }
+            | LeadNotes(_)
     ) || matches!(event, Settled(one) if matches!(one.verdict, Verdict::Message { .. } | Verdict::Dialog(_)));
     let mut entry = Entry {
         author: key.id(),

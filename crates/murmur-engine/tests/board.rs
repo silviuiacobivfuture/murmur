@@ -6,8 +6,8 @@ mod common;
 use common::{shop::*, *};
 use murmur_engine::Telling;
 use murmur_proto::{
-    Author, Delivery, Event, Finisher, Mark, Packed, Refused, Sender, TaskAct, TaskId, TaskPart,
-    TaskState, WorkRole,
+    Author, Delivery, Event, Finisher, Held, Mark, Packed, Refused, Sender, TaskAct, TaskId,
+    TaskPart, TaskState, WorkRole,
 };
 
 const HUMAN: Author = Author::Human;
@@ -50,18 +50,15 @@ fn only_the_lead_and_the_human_make_and_give_tasks() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let refusal = refused(b, by("two"), new("Something of my own"));
-    assert!(
-        matches!(refusal, Refused::TaskNotAllowed { .. }),
-        "{refusal:?}"
-    );
+    assert_eq!(refusal, Refused::Held(Held::LeadOnly));
     let task = TaskId::New(act(b, HUMAN, new("Customers can pay by card")));
-    let refusal = refused(b, by("eye"), give(&task, agent(2, "eye")));
+    let refusal = refused(b, by("eye"), give(&task, agent(2, "two")));
     let state = TaskState::ToDo;
-    let who = &[TaskPart::Human, TaskPart::Lead];
+    let who = &[TaskPart::Human, TaskPart::Lead, TaskPart::Worker];
     assert_eq!(refusal, Refused::TaskNotAllowed { state, who });
     // Another machine that says so all the same is not believed.
     let sequence = b.versions().seen(b.id()) + 1;
-    let forged = Packed::new(&entry(by("two"), give(&task, agent(2, "two")))).unwrap();
+    let forged = Packed::new(&entry(by("eye"), give(&task, agent(2, "two")))).unwrap();
     sync(a, b);
     let forged = forge(2, sequence, 5_000, &Event::Task(forged));
     a.receive(vec![forged], 5_000).unwrap();

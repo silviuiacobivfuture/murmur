@@ -294,9 +294,9 @@ fn a_goal_goes_with_its_tasks_and_a_stranger_to_them_reviews_it() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let goal = goal(a);
+    let first = plan(a, "Customers can pay by card", in_goal(&goal, &[]));
     let given = refused(a, by("one"), give(&goal, agent(2, "two")));
     assert!(matches!(given, Refused::Held(Held::Goal(_))));
-    let first = plan(a, "Customers can pay by card", in_goal(&goal, &[]));
     let second = plan(a, "A receipt arrives by letter", in_goal(&goal, &[&first]));
     assert_eq!(follow(a), 0);
     done(a, b, &first);

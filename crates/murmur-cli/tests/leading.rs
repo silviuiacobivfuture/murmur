@@ -6,8 +6,9 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Facts, Failure, Holder, Holding, Leading, NewAgent, Reply, Request, RoleFacts, StartAsk,
-    StartInfo, StartReply, StartStep, Starts, Status,
+    Facts, Failure, Holder, Holding, LeadChange, LeadGone, LeadLack, Leading, NewAgent, Reply,
+    Request, RoleFacts, RoomAsk, Sender, ShownNotes, StartAsk, StartInfo, StartReply, StartStep,
+    Starts, Status,
 };
 
 fn start(machine: &str, folder: Option<&str>) -> Request {
@@ -97,6 +98,7 @@ async fn waiting_choosing_and_the_wrong_mix() {
         agent: agent.clone(),
         since: NOW - 300_000,
         restartable: true,
+        missing: None,
         failure: Some(Failure {
             code: "start.not_allowed".into(),
             message: "laptop does not allow it".into(),
@@ -141,7 +143,7 @@ async fn who_leads_and_where_new_ones_start_is_shown() {
     assert!(world.changes().is_empty());
     let text = world.out.text();
     assert!(text.contains("Lead          builder@desk"), "{text}");
-    assert!(text.contains("New leads on  desk  this one"), "{text}");
+    assert!(!text.contains("New leads on"), "{text}");
 
     let mut world = World::new();
     let code = world.run(&["lead", "--json"], daemon(led, vec![])).await;
@@ -180,4 +182,64 @@ async fn who_allows_a_start_is_shown() {
     assert_eq!(world.changes(), [Request::AllowStart { allowed: true }]);
     // The daemon refuses it without a PIN, and says so itself.
     assert!(!world.out.text().contains("murmur pin set"));
+}
+
+#[tokio::test]
+async fn why_another_one_leads_and_what_is_missing_is_said() {
+    let mut state = with_roles();
+    state.lead = Some("builder@desk".parse().unwrap());
+    state.roles.leading = Leading::Here;
+    let before = "api@laptop".parse().unwrap();
+    let change = LeadChange::new(
+        NOW - 60_000,
+        state.lead.as_ref().unwrap(),
+        before,
+        LeadGone::MachineAway,
+        true,
+    );
+    state.roles.lead_change = Some(change);
+    let mut world = World::new();
+    world.env.width = Some(200);
+    assert_eq!(world.run(&["lead"], daemon(state.clone(), vec![])).await, 0);
+    let text = world.out.text();
+    assert!(text.contains("laptop cannot be reached"), "{text}");
+
+    state.roles.leading = Leading::Away {
+        agent: "builder@desk".parse().unwrap(),
+        since: NOW - 300_000,
+        restartable: false,
+        failure: None,
+        missing: Some(LeadLack::NoPin.words()),
+    };
+    for line in ["lead", "status"] {
+        let mut world = World::new();
+        world.env.width = Some(200);
+        assert_eq!(world.run(&[line], daemon(state.clone(), vec![])).await, 0);
+        let text = world.out.text();
+        assert!(text.contains("murmur pin set"), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn the_notes_of_the_leads_are_shown() {
+    let notes = vec![ShownNotes {
+        by: "builder@desk".parse().unwrap(),
+        at: NOW - 60_000,
+        text: "Ann wants cards first.\u{1b}[31m".into(),
+    }];
+    let status = with_roles();
+    let replies = move |request: &Request| match request {
+        Request::Room(RoomAsk::LeadNotes { from, text }) => {
+            assert_eq!((from, text), (&Sender::User, &None));
+            Reply::LeadNotes {
+                notes: notes.clone(),
+            }
+        }
+        _ => Reply::Status(status.clone()),
+    };
+    let mut world = World::new();
+    assert_eq!(world.run(&["lead", "--notes"], replies).await, 0);
+    let text = world.out.text();
+    assert!(text.contains("Ann wants cards first."), "{text}");
+    assert!(text.contains("builder@desk") && !text.contains('\u{1b}'));
 }

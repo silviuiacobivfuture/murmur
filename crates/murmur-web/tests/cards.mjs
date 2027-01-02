@@ -261,6 +261,11 @@ hasNot(gone, 'Start on');
 gone = away({}, { rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
 has(gone, 'belongs to ann');
 hasNot(gone, 'Wait for it', 'Start on');
+// What is missing if nobody can lead, and why another one leads.
+show({ roles: { ...status.roles, leading: { ...leading('away'), missing: 'The room has no PIN.' } } });
+has(draw('leadCard(rolesNow())'), 'murmur found nobody to lead', 'The room has no PIN.');
+show({ roles: { ...status.roles, leading: { state: 'here' }, lead_change: { at: 5, before: { agent: 'api', machine: 'desk' }, why: 'machine_away', started: false, words: 'web@laptop leads. It took over as the lead, because desk cannot be reached.' } } });
+has(draw('leadSettings()'), 'because desk cannot be reached', 'Show the notes');
 show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
 has(draw('homeView()'), 'A new lead is starting on laptop');
 
@@ -268,7 +273,7 @@ has(draw('homeView()'), 'A new lead is starting on laptop');
 show({ roles: { ...status.roles, leading: leading('waiting') } });
 assert.equal(run("waitingIn('Home')"), 0);
 let settings = draw('[mainSettings(), leadSettings()]');
-has(settings, 'Main machine desk', 'New leads start on', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
+has(settings, 'Main machine desk', 'another one takes over by itself', 'Notes for the next lead', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
 press(settings, 'Move to');
 assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), ['laptop']);
 run("state.menu.choose('laptop')");

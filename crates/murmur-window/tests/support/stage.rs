@@ -29,7 +29,7 @@ pub const FOLDED: [&str; 7] = [
     "People",
     "Machines and phones",
     "What it is for",
-    "New leads",
+    "The lead",
     "Networks",
     "Storage",
     "Name and leaving",

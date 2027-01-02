@@ -287,3 +287,10 @@
 {"request":"share","ask":"guest","machine":"desk","guest":{"act":{"write":{"agent":"api","text":"t"}}}}
 {"request":"share","ask":"done","by":"ann"}
 {"request":"title","claude_session":"claude-1"}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"comment","task":"SHOP-12","text":"x"},"sure":false}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"propose","project":null,"draft":{"title":"t","why":"w","done_when":"d","not":""}},"sure":false}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"propose","project":"p1","draft":{"title":"t","why":"w","done_when":"d","not":""},"about":"SHOP-12"},"sure":false}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"judge","proposal":"1a2b3c4d","verdict":"joined","task":"SHOP-12"},"sure":false}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"judge","proposal":"1a2b3c4d","verdict":"refused","note":"n"},"sure":false}
+{"request":"room","ask":"lead_notes","from":{"agent":"api"},"text":"x"}
+{"request":"room","ask":"lead_notes","from":"user","text":null}

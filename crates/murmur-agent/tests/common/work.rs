@@ -44,10 +44,12 @@ impl Work {
             Request::Change(ChangeAsk::Ask { .. }) | Request::Room(RoomAsk::UseTemplate { .. }) => {
                 Reply::ChangeWaits { change: waiting() }
             }
+            Request::Room(RoomAsk::LeadNotes { .. }) => Reply::LeadNotes { notes: Vec::new() },
             Request::Room(RoomAsk::Templates) => Reply::Templates {
                 templates: vec![template()],
             },
             Request::Task(TaskAsk::List { .. }) => Reply::Tasks(TaskList {
+                proposals: Vec::new(),
                 tasks: self.tasks.clone(),
                 more: false,
                 problem: None,

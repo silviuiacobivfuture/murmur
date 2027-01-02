@@ -6,7 +6,7 @@ mod support;
 
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{Request, Role};
+use murmur_proto::{LeadChange, LeadGone, LeadLack, Leading, Request, Role, RoomAsk, Sender};
 use support::{
     cards,
     look::{SIZE, choose, hides, last, listed, shows},
@@ -23,7 +23,7 @@ fn each_way_on_without_an_lead_is_offered_where_it_is_possible() {
             "docs@desk · for 7 min",
             "The last start did not work",
             "Claude Code is not logged in [start.not_logged_in]",
-            "desk does not allow it yet. Allow it once in the room, under “New leads”.",
+            "desk does not allow it yet. Allow it once in the room, under “The lead”.",
             "build-box is offline.",
             "Before it runs a command, it asks you here.",
         ],
@@ -115,4 +115,33 @@ fn the_settings_ask_for_a_move_and_change_the_order() {
     );
     stage.click("Answer the request");
     shows(&stage, &["A machine takes over"]);
+}
+
+#[test]
+fn what_is_missing_and_why_another_one_leads_is_said() {
+    let mut state = cards::away(false, None);
+    if let Leading::Away { missing, .. } = &mut state.status.roles.leading {
+        *missing = Some(LeadLack::NoPin.words());
+    }
+    let stage = listed(state);
+    shows(&stage, &["murmur found nobody to lead", "murmur pin set"]);
+
+    let mut state = cards::quiet();
+    let lead = "docs@desk".parse().unwrap();
+    let before = "api@laptop".parse().unwrap();
+    let change = LeadChange::new(5, &lead, before, LeadGone::MachineAway, false);
+    state.status.lead = Some(lead);
+    state.status.roles.lead_change = Some(change);
+    let mut stage = listed(state);
+    stage.room("home");
+    shows(
+        &stage,
+        &["laptop cannot be reached", "Notes for the next lead"],
+    );
+    stage.reach("Show the notes");
+    let ask = RoomAsk::LeadNotes {
+        from: Sender::User,
+        text: None,
+    };
+    assert_eq!(last(&stage), Some(Request::Room(ask)));
 }

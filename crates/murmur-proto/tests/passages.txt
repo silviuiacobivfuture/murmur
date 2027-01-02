@@ -16,6 +16,8 @@ dialog_closed: passes
 guest_did: passes
 human_named: passes
 later: passes
+lead_notes: passes
+lead_step: passes
 machine_joined: passes
 machine_of: passes
 machine_removed: passes
