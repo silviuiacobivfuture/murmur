@@ -5,13 +5,14 @@ use std::cmp::Ordering;
 
 use murmur_core::Address;
 use murmur_proto::{
-    ClaudeChange, ClaudeRefused, ClaudeScope, DriveReply, KEY_MASK, McpDraft, RunAsk, Secret,
+    ClaudeChange, ClaudeRefused, ClaudeScope, DriveReply, KEY_MASK, McpDraft, MemoryFile, RunAsk,
+    Secret,
 };
 use serde_json::Value;
 
 use super::{
     files::Places,
-    is_folder, places,
+    is_folder, memory, places,
     servers::{self, Found},
 };
 use crate::{
@@ -56,7 +57,14 @@ pub(crate) async fn change(
         let places = places.clone();
         blocking(move || Ok(servers::found(&places, &mut Vec::new()))).await?
     };
-    let plan = plan(&change, &found)?;
+    let plan = match &change {
+        ClaudeChange::PutMemory { file, text, over } => {
+            let (places, file, before) = (places.clone(), *file, over.clone());
+            blocking(move || Ok(memory::check(&places, file, before.as_ref()))).await??;
+            Plan::Write(file, text.clone(), over.clone())
+        }
+        change => plan(change, &found)?,
+    };
     // Later, the server of before would be gone already.
     if let Plan::Save { new: Some(_), .. } = &plan {
         Claude::in_folder(house, &places, &folder)?
@@ -93,6 +101,17 @@ pub(crate) async fn change(
             };
             super::super::run(house, hub, agent, run, Who::Human).await
         }
+        Plan::Write(file, text, over) => {
+            // The one for all folders is somewhere else.
+            if file != MemoryFile::All {
+                is_folder(&folder).ok_or_else(|| ClaudeRefused::Missing(folder.clone()))?;
+            }
+            blocking(move || Ok(memory::put(&places, file, &text.0, over.as_ref()))).await??;
+            Ok(DriveReply::Changed {
+                text: change.done(),
+                restart: change.waits_for_start(),
+            })
+        }
         Plan::Save { name, scope, new } => {
             let claude = Claude::in_folder(house, &places, &folder)?;
             claude.save(&name, scope, new.as_ref(), &found).await?;
@@ -108,6 +127,8 @@ pub(crate) async fn change(
 enum Plan {
     /// The Claude of the agent does it, by `/mcp` with these words.
     Ask(String),
+    /// The text of a file, over the one with this mark.
+    Write(MemoryFile, Secret, Option<String>),
     /// `new` takes the place of what is there. `None`: nothing does.
     Save {
         name: String,
@@ -179,6 +200,10 @@ impl<'a> Claude<'a> {
     }
 
     async fn can_add(&self) -> Result<(), DaemonError> {
+        // It would refuse the new server, and then also the old one.
+        if !self.starter()?.around.is_empty() {
+            return Err(ClaudeRefused::Inside.into());
+        }
         let said = self.run(&["--version"], None).await?;
         // Such as `2.1.358 (Claude Code)`.
         let version = said.split_whitespace().next().unwrap_or_default();
@@ -193,11 +218,18 @@ impl<'a> Claude<'a> {
         }
     }
 
-    async fn run(&self, args: &[&str], server: Option<&Value>) -> Result<String, DaemonError> {
+    fn starter(&self) -> Result<&start::Starter, DaemonError> {
         let starter = self.house.starter.as_ref();
-        let starter = starter.ok_or(RoleError::StartUnsupported)?;
+        Ok(starter.ok_or(RoleError::StartUnsupported)?)
+    }
+
+    async fn run(&self, args: &[&str], server: Option<&Value>) -> Result<String, DaemonError> {
+        let starter = self.starter()?;
         let mut claude = start::claude_with(&starter.find).await?;
         claude.args(args).current_dir(&self.folder);
+        // Claude Code takes some changes only outside of a session. That is its decision, so
+        // it sees where the daemon was started.
+        claude.envs(starter.around.iter().map(|(name, value)| (name, value)));
         let input = server.map(ToString::to_string).unwrap_or_default();
         let done = start::run_with(claude, input.into_bytes()).await;
         done.map_err(|error| match error {
@@ -235,7 +267,8 @@ impl<'a> Claude<'a> {
         let added = self.add(name, scope, new).await;
         // The one of before comes back, so that a mistake costs nothing.
         if let (Err(_), Some(was)) = (&added, was) {
-            self.add(name, scope, &was.server).await?;
+            let back = self.add(name, scope, &was.server).await;
+            back.map_err(|_| ClaudeRefused::Lost(name.to_owned()))?;
         }
         added
     }

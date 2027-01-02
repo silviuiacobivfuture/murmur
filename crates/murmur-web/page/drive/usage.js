@@ -2,12 +2,14 @@
 // commands /usage, /status, /compact and /clear are in Claude Code.
 
 // What a command opens here, as `ClaudeScreen::of_command` in murmur-proto.
-const SCREEN_OF = { usage: 'usage', cost: 'usage', status: 'status', clear: 'context', new: 'context', reset: 'context', mcp: 'servers' };
+const SCREEN_OF = { usage: 'usage', cost: 'usage', status: 'status', clear: 'context', new: 'context', reset: 'context', mcp: 'servers', memory: 'memory', skills: 'skills', help: 'skills' };
 const ABOUT_SCREEN = {
   context: 'Begins a new conversation. The agent keeps its name, room, roles, tasks and notes. murmur asks you first.',
   usage: 'Shows the context, the use of your plan and the cost.',
   status: 'Shows the model, the folder, the account and the MCP servers.',
   servers: 'Shows the MCP servers. You add, change, test and turn them off there.',
+  memory: 'Shows the CLAUDE.md files. You read and change them there.',
+  skills: 'Shows the skills and the commands that the agent has.',
 };
 const ACCOUNTS = { plan: 'A Claude account', key: 'An API key, which pays for each use', cloud: 'A cloud provider, which pays for each use', nobody: 'Nobody is logged in' };
 const SERVER_STATES = { connected: ['CHECK_CIRCLE', 'Connected', 'good'], pending: ['HOURGLASS', 'It connects', 'plain'], failed: ['WARNING_CIRCLE', 'Not connected', 'bad'], 'needs-auth': ['KEY', 'It needs a login', 'warn'], disabled: ['CIRCLE_DASHED', 'Off', 'plain'], unapproved: ['HAND_PALM', 'It waits for a yes', 'warn'] };
@@ -73,7 +75,9 @@ function usageView(sheet) {
   ];
 }
 
-const openServers = (seat) => withScript(partsScript, (made) => made.openServers(seat));
+const openServers = (seat) => withScript(partsScript, (made) => made.openParts(seat, 'servers'));
+const openMemory = (seat) => withScript(partsScript, (made) => made.openParts(seat, 'memory'));
+const openSkills = (seat) => withScript(partsScript, (made) => made.openSkills(seat));
 
 // From a menu or the panel. What comes of it stands in the chat.
 function compact(seat) {
@@ -136,7 +140,8 @@ function opensScreen(seat, name, words, ends) {
   }
   if (words) return false;
   ends.done();
-  if (screen === 'servers') openServers(seat);
+  const own = { servers: openServers, memory: openMemory, skills: openSkills }[screen];
+  if (own) own(seat);
   else openUsage(seat, screen);
   return true;
 }

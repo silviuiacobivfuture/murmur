@@ -1,7 +1,7 @@
 //! The MCP servers of an agent, as its Claude Code has them on that machine. `claude` is a
 //! stand-in that only notes what it gets.
 
-use std::{fs, path::PathBuf};
+use std::{ffi::OsString, fs, path::PathBuf};
 
 use murmur_client::Client;
 use murmur_daemon::Timing;
@@ -25,7 +25,16 @@ pub struct Shop {
 impl Shop {
     /// An agent in a folder of a machine whose Claude Code has some servers.
     pub async fn open(machine: &mut Machine, session: &str) -> Self {
-        let claude = Claude::install(machine, Timing::default()).await;
+        Self::open_around(machine, session, Vec::new()).await
+    }
+
+    /// The same, with what of a Claude is around the daemon.
+    pub async fn open_around(
+        machine: &mut Machine,
+        session: &str,
+        around: Vec<(&'static str, OsString)>,
+    ) -> Self {
+        let claude = Claude::install_around(machine, Timing::default(), around).await;
         let folder = machine.folder.path().join("shop");
         fs::create_dir_all(&folder).unwrap();
         let key = folder.to_str().unwrap();

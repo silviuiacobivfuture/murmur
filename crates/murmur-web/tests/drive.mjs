@@ -264,7 +264,7 @@ assert.equal(written(), '');
 
 // The menu of the agent has the same ones.
 const entries = run('chat.made.talkEntries("api@desk").map(({ name }) => name)');
-assert.deepEqual(['Compact', 'New conversation', 'Usage', 'Status', 'MCP servers'].filter((name) => !entries.includes(name)), []);
+assert.deepEqual(['Compact', 'New conversation', 'Usage', 'Status', 'MCP servers', 'CLAUDE.md', 'Skills'].filter((name) => !entries.includes(name)), []);
 assert.ok(!run('chat.made.talkEntries("web@laptop").map(({ name }) => name)').includes('New conversation'));
 run('driveScript.made.compact(driveScript.made.seatOf("api@desk"))');
 await settled();
@@ -320,6 +320,47 @@ press(panel(), 'Remove it');
 await settled();
 assert.deepEqual(changes().map(({ change, sure, password }) => [change.remove_server.scope, sure, password]), [['all', undefined, undefined], ['all', true, undefined]]);
 run('state.overlay = null');
+
+// CLAUDE.md: what is typed stays, and a file that somebody changed meanwhile is shown first.
+let there = { reply: 'drive', drive: 'memory', text: 'Use tabs.\r\n', mark: 'm1', path: '/w/CLAUDE.md' };
+found.memory = [{ file: 'project', path: '/w/CLAUDE.md', bytes: 10 }, { file: 'local', path: '/w/CLAUDE.local.md' }];
+next = ({ ask, sure }) => [200, ask === 'parts' ? found : ask === 'memory' ? there : sure ? { reply: 'drive', drive: 'changed', text: 'It is saved.', restart: true } : { reply: 'drive', drive: 'asks', lines: ['l'], password: true }];
+const openFile = async () => {
+  type('/memory');
+  key('Enter');
+  await settled();
+  press(panel(), 'Open: CLAUDE.md of this folder');
+  await settled();
+};
+await openFile();
+assert.ok(find(panel(), 'Go on').attributes['data-tip'].includes('Nothing changed yet'));
+write(panel(), 'memory-text', 'Mine\n');
+run('state.overlay = null');
+there = { ...there, text: 'Theirs\n', mark: 'm2' };
+await openFile();
+for (const said of ['your text from before', 'This is in the file now', 'Theirs']) assert.ok(panel().text.includes(said), said);
+assert.equal(byId(panel(), 'memory-text').attributes.value ?? byId(panel(), 'memory-text').value, 'Mine\n');
+sent();
+press(panel(), 'Go on');
+await settled();
+write(panel(), 'server-password', 'pw');
+press(panel(), 'Save it');
+await settled();
+const wish = { put_memory: { file: 'project', text: 'Mine\n', over: 'm2' } };
+assert.deepEqual(changes().map(({ change, sure, password }) => [change, sure, password]), [[wish, undefined, undefined], [wish, true, 'pw']]);
+assert.match(panel().text, /It is saved\./);
+run('state.overlay = null');
+
+// Skills: one goes into the chat and does not run.
+type('/skills');
+key('Enter');
+await settled();
+assert.match(panel().text, /Skills and commands: api.*Your own/);
+const [skill] = buttons(panel()).filter((name) => name.startsWith('Put /'));
+press(panel(), skill);
+assert.equal(`Put ${written().trim()} into the chat`, skill);
+assert.ok(!sent().some(([, body]) => body && body.ask === 'run'));
+type('');
 
 // The router has a model, and says why it has no commands.
 assert.match(drawn('driveScript.made.routerTune("router", {}, () => {})').text, /has no \/ commands/);

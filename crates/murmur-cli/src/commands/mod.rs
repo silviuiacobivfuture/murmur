@@ -29,6 +29,7 @@ mod logs;
 mod look;
 mod machines;
 mod members;
+mod memory;
 mod messages;
 mod moved;
 mod nets;

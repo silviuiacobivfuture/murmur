@@ -1309,6 +1309,11 @@ never get it. In the code this is `drive`.
   the agent. The JSON goes to its input, because other programs can see arguments. Claude Code reads it there
   from 2.1.327 on, so the daemon looks at the version before it changes anything. On and off and a
   new connection are the command `/mcp` in the running Claude.
+  - **Inside a Claude.** Claude Code takes no server from its input in a session, because its own question
+    would not show it. murmur does not step around that. `claude mcp` gets the variables of the session
+    if the daemon has them (`Starter::around`). Then the daemon refuses before it takes the old server
+    out (`parts.inside`). A daemon that runs as a service has none of them. New agents never get them,
+    because they are no part of that session.
   - **Keys.** They stay in the files of Claude Code. An answer has only the names of variables and
     headers. In arguments and addresses a key stands as `•••`. Who changes a server sends `Kept`, and
     the daemon puts the old value back in. No key is in the log.
@@ -1316,6 +1321,13 @@ never get it. In the code this is `drive`.
     the password too, each time. From another machine, `ControlAsk::Do` proves the password, and it
     does not go further. Agents and guests are refused. An agent of another person has no list.
   - **If Claude Code refuses a change,** the daemon puts the old server back.
+- **`CLAUDE.md`** (`drive/parts/memory.rs`). There are four files, by name (`MemoryFile`), so nobody can ask
+  for another path. Links are followed, and the answer shows where a file really is. `PutMemory` has
+  the mark of the text that the Human saw. If the file has another mark now, nothing is written
+  (`parts.outdated`). murmur writes a new file beside it and renames that. To save needs the password.
+  The text is in no log.
+- **Skills** are the commands that the Claude lists (`AgentCommand::source`). The screen puts one into the
+  chat and never runs it.
 - **New agents of a room** start with a setting of the room, which the newest stamp decides. It needs
   the login. The router has a setting on each machine.
 

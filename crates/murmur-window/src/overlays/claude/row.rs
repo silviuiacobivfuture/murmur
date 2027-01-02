@@ -5,7 +5,7 @@ use murmur_proto::{
     ClaudeChange, ClaudeParts, ClaudeScope, LOGIN_NOTE, McpServer, McpState, login_command,
 };
 
-use super::servers::ServersSheet;
+use super::ClaudeSheet;
 use crate::{
     icons,
     kit::{self, Button},
@@ -28,7 +28,7 @@ pub(super) enum Pressed {
 }
 
 pub(super) fn row(
-    sheet: &ServersSheet,
+    sheet: &ClaudeSheet,
     ui: &mut Ui,
     one: &McpServer,
     found: &ClaudeParts,
@@ -125,7 +125,7 @@ fn facts(one: &McpServer) -> String {
     all.join(" · ")
 }
 
-pub(super) fn sign(how: McpState) -> (&'static str, Tone) {
+pub(crate) fn sign(how: McpState) -> (&'static str, Tone) {
     match how {
         McpState::Connected => (icons::CHECK_CIRCLE, Tone::Good),
         McpState::Pending => (icons::HOURGLASS, Tone::Plain),
@@ -140,21 +140,24 @@ pub(super) fn sign(how: McpState) -> (&'static str, Tone) {
 mod tests {
     use murmur_proto::{LOGIN_NOTE, SERVERS_NOTE};
 
-    use crate::overlays::{
-        servers::WAITS,
-        servers_form::{PASTE, PASTE_HELP, STAYS},
+    use super::super::{
+        WAITS,
+        form::{PASTE, PASTE_HELP, STAYS},
     };
 
     #[test]
     fn the_page_has_the_same_words() {
         let page = concat!(
-            include_str!("../../../murmur-web/page/parts/servers.js"),
-            include_str!("../../../murmur-web/page/parts/form.js"),
+            include_str!("../../../../murmur-web/page/parts/sheet.js"),
+            include_str!("../../../../murmur-web/page/parts/servers.js"),
+            include_str!("../../../../murmur-web/page/parts/form.js"),
         );
         let window = [
+            include_str!("../claude.rs"),
+            include_str!("question.rs"),
             include_str!("servers.rs"),
-            include_str!("servers_row.rs"),
-            include_str!("servers_form.rs"),
+            include_str!("row.rs"),
+            include_str!("form.rs"),
         ];
         // Without this list itself.
         let window = window.map(|file| file.split("#[cfg(test)]").next().unwrap_or_default());
@@ -163,14 +166,13 @@ mod tests {
             assert!(page.contains(words), "{words}");
         }
         for words in [
-            "MCP servers: ",
             "Add a server",
             "This agent has no MCP servers",
             "The agent does not say how they stand. This is what its files say.",
             "The agent is closed, or its Claude Code is too old for this",
             "What is in it is missing here.",
             "does it when its turn is over. The chat shows what comes of it.",
-            "Something new can run on that machine, so the PIN is not enough.",
+            "This decides what runs on that machine, so the PIN is not enough.",
             "Enter your murmur password first",
             "What happens:",
             "For whom it counts",

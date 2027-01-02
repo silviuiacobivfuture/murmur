@@ -1,41 +1,41 @@
-//! The MCP servers of an agent. It is what `/mcp` and `claude mcp` are in Claude Code. The
-//! machine of the agent reads and changes them, and no key comes back from it. The page has
-//! the same in `parts/servers.js`.
+//! What the Claude Code of an agent has beside its conversation: its MCP servers and its
+//! `CLAUDE.md` files. The machine of the agent reads and changes them. The page has the same
+//! in `parts/sheet.js`.
 
-use eframe::egui::{Id, Key, ScrollArea, Ui};
+mod form;
+mod memory;
+mod question;
+pub(super) mod row;
+mod servers;
+
+use eframe::egui::{Id, ScrollArea, Ui};
 use murmur_proto::{
-    ClaudeChange, ClaudeParts, ClaudeScope, DriveAsk, DriveReply, Failure, McpServer, Request,
-    SERVERS_NOTE, Secret,
+    ClaudeChange, ClaudeParts, ClaudeScope, ClaudeScreen, DriveAsk, DriveReply, Failure, Request,
+    Secret,
 };
 
-use super::{
-    Next, Overlay,
-    pin::PinPrompt,
-    servers_form::{Chosen, Form},
-    servers_row::{Pressed, row},
+use self::{
+    form::{Chosen, Form},
+    memory::Writing,
+    question::Question,
 };
+use super::{Next, Overlay, pin::PinPrompt};
 use crate::{
     app::App,
     driving::{Doing, Parting, Seat},
     icons,
-    kit::{self, Button, Checked},
-    text::{clean, one_line},
-    theme::{self, Tone},
+    kit::{self, Button},
+    text::one_line,
+    theme::Tone,
     views::fleet,
 };
 
 pub(super) const WAITS: &str = "murmur waits for the machine of the agent";
 
-/// What the machine says before it does something.
-struct Question {
-    change: ClaudeChange,
-    lines: Vec<String>,
-    is_secret: bool,
-    password: String,
-}
-
-pub struct ServersSheet {
+pub struct ClaudeSheet {
     seat: Seat,
+    /// `Servers` or `Memory`.
+    screen: ClaudeScreen,
     found: Option<ClaudeParts>,
     failure: Option<Failure>,
     /// The number of what was asked, until its answer is there.
@@ -44,6 +44,8 @@ pub struct ServersSheet {
     wanted: Option<ClaudeChange>,
     question: Option<Question>,
     form: Option<Box<Form>>,
+    /// The file that is open.
+    writing: Option<Box<Writing>>,
     /// Whose login command is shown.
     pub(super) login: Option<String>,
     pub(super) unfolded: Option<(ClaudeScope, String)>,
@@ -56,28 +58,30 @@ pub struct ServersSheet {
 /// The fields whose earlier texts must be forgotten.
 pub fn secrets() -> impl Iterator<Item = Id> {
     let password = Id::unique(("field", Id::unique(("checked", "server-password"))));
-    super::servers_form::secrets().chain([password])
+    form::secrets().chain([password])
 }
 
-pub fn open(app: &mut App, seat: Seat) {
+pub fn open(app: &mut App, seat: Seat, screen: ClaudeScreen) {
     let is_locked = app.seat_is_locked(&seat);
-    let sheet = Overlay::Servers(Box::new(ServersSheet::new(seat)));
+    let sheet = Overlay::Claude(Box::new(ClaudeSheet::new(seat, screen)));
     app.overlay = Some(match is_locked {
         true => Overlay::Pin(PinPrompt::before(sheet)),
         false => sheet,
     });
 }
 
-impl ServersSheet {
-    fn new(seat: Seat) -> Self {
+impl ClaudeSheet {
+    fn new(seat: Seat, screen: ClaudeScreen) -> Self {
         Self {
             seat,
+            screen,
             found: None,
             failure: None,
             asked: None,
             wanted: None,
             question: None,
             form: None,
+            writing: None,
             login: None,
             unfolded: None,
             done: String::new(),
@@ -108,6 +112,11 @@ impl ServersSheet {
                     form.fill(name, scope, &server);
                 }
             }
+            DriveReply::Memory { text, mark, path } => {
+                if let Some(writing) = &mut self.writing {
+                    writing.fill(text, mark, path);
+                }
+            }
             DriveReply::Asks { lines, password } => {
                 if let Some(change) = self.wanted.take() {
                     self.question = Some(Question {
@@ -128,7 +137,7 @@ impl ServersSheet {
     }
 
     fn changed(&mut self, text: String) {
-        (self.question, self.form) = (None, None);
+        (self.question, self.form, self.writing) = (None, None, None);
         (self.done, self.is_stale) = (text, true);
     }
 
@@ -155,18 +164,11 @@ impl ServersSheet {
     }
 
     fn title(&self) -> String {
-        if let Some(question) = &self.question {
-            return match &question.change {
-                ClaudeChange::RemoveServer { name, .. } => {
-                    format!("Remove {}?", one_line(name, 80))
-                }
-                ClaudeChange::PutServer { name, .. } => format!("Save {}?", one_line(name, 80)),
-                _ => format!("MCP servers: {}", self.seat.who),
-            };
-        }
-        match &self.form {
-            Some(form) => form.title(),
-            None => format!("MCP servers: {}", self.seat.who),
+        match (&self.question, &self.form, &self.writing) {
+            (Some(question), ..) => question.title(),
+            (None, Some(form), _) => form.title(),
+            (None, None, Some(writing)) => writing.title(),
+            _ => format!("{}: {}", self.screen.title(), self.seat.who),
         }
     }
 
@@ -175,7 +177,7 @@ impl ServersSheet {
             return Next::Close;
         }
         if app.seat_is_locked(&self.seat) {
-            open(app, self.seat.clone());
+            open(app, self.seat.clone(), self.screen);
             return Next::Close;
         }
         let off = app.seat_is_off(&self.seat);
@@ -232,6 +234,10 @@ impl ServersSheet {
             self.form = Some(form);
             return Next::Stay;
         }
+        if self.writing.is_some() {
+            self.write(app, ui, blocked);
+            return Next::Stay;
+        }
         self.list(app, ui, blocked)
     }
 
@@ -261,57 +267,14 @@ impl ServersSheet {
             let words = format!("murmur cannot read {files}. What is in it is missing here.");
             kit::sign(ui, icons::WARNING, &words, Tone::Warn);
         }
-        if !found.is_live {
-            let words = "The agent does not say how they stand. This is what its files say.";
-            kit::sign(ui, icons::CLOCK, words, Tone::Plain);
+        match self.screen {
+            ClaudeScreen::Memory => self.files(ui, &found, blocked),
+            _ => self.servers(app, ui, &found, blocked),
         }
-        if found.servers.is_empty() {
-            kit::text(
-                ui,
-                "This agent has no MCP servers",
-                theme::medium(theme::BODY),
-                None,
-            );
-            kit::note(ui, SERVERS_NOTE);
-        }
-        let mut pressed = None;
-        for one in &found.servers {
-            let row = kit::well(ui, |ui| row(self, ui, one, &found, blocked));
-            pressed = row.or(pressed);
-        }
-        kit::controls(ui, |ui| {
-            let add = Button::new("Add a server").icon(icons::PLUS).primary();
-            if ui.add(add.blocked(blocked)).clicked() {
-                self.edit(None);
-            }
-            let again = Button::new("Look again").icon(icons::ARROWS_CLOCKWISE);
-            if ui.add(again.blocked(blocked)).clicked() {
-                self.is_stale = true;
-            }
-        });
-        match pressed {
-            Some(Pressed::Does(change)) => self.change(app, change, true, ""),
-            Some(Pressed::Asks(change)) => self.change(app, change, false, ""),
-            Some(Pressed::Edit(one)) => self.edit(Some(&one)),
-            Some(Pressed::Login(name)) => {
-                self.login = (self.login.as_ref() != Some(&name)).then_some(name);
-            }
-            Some(Pressed::Unfold(scope, name)) => {
-                let one = Some((scope, name));
-                self.unfolded = match self.unfolded == one {
-                    true => None,
-                    false => one,
-                };
-            }
-            None => {}
+        if ui.add(again(blocked)).clicked() {
+            self.is_stale = true;
         }
         Next::Stay
-    }
-
-    fn edit(&mut self, one: Option<&McpServer>) {
-        self.form = Some(Box::new(Form::new(one)));
-        self.done.clear();
-        self.failure = None;
     }
 
     /// Returns whether the question about the restart opened.
@@ -332,61 +295,15 @@ impl ServersSheet {
     }
 }
 
+fn again(blocked: Option<&str>) -> Button<'_> {
+    let button = Button::new("Look again").icon(icons::ARROWS_CLOCKWISE);
+    button.blocked(blocked)
+}
+
 /// What the Claude does itself, once it can.
 pub fn began(seat: &Seat) -> String {
     format!(
         "{} does it when its turn is over. The chat shows what comes of it.",
         seat.who
     )
-}
-
-impl Question {
-    /// Whether to do it, once that was said.
-    fn show(&mut self, ui: &mut Ui, blocked: Option<&str>) -> Option<bool> {
-        kit::text(ui, "What happens:", theme::medium(theme::BODY), None);
-        for line in &self.lines {
-            kit::note(ui, format!("• {}", clean(line)));
-        }
-        let mut is_entered = false;
-        if self.is_secret {
-            let help = "Something new can run on that machine, so the PIN is not enough.";
-            let field = Checked::new("server-password", "Murmur password")
-                .secret()
-                .help(Some(help))
-                .show(ui, &mut self.password);
-            is_entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
-        }
-        let lacks = self.is_secret && self.password.is_empty();
-        let blocked = blocked.or(lacks.then_some("Enter your murmur password first"));
-        let (label, is_danger) = match self.change {
-            ClaudeChange::RemoveServer { .. } => ("Remove it", true),
-            _ => ("Save it", false),
-        };
-        let chosen = ends(ui, label, is_danger, blocked);
-        match is_entered && blocked.is_none() {
-            true => Some(true),
-            false => chosen,
-        }
-    }
-}
-
-/// The end of a step: to go on, or back to the one before.
-pub(super) fn ends(
-    ui: &mut Ui,
-    label: &str,
-    is_danger: bool,
-    blocked: Option<&str>,
-) -> Option<bool> {
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            let button = Button::new(label).blocked(blocked);
-            let button = match is_danger {
-                true => button.danger(),
-                false => button.primary(),
-            };
-            let goes = ui.add(button).clicked();
-            let is_back = ui.add(Button::new("Back")).clicked();
-            (goes || is_back).then_some(goes)
-        })
-    })
 }

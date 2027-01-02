@@ -10,13 +10,11 @@ use murmur_proto::{
     McpValue,
 };
 
-use super::{
-    parts::{Choice, choice},
-    servers::ends,
-};
+use super::question::ends;
 use crate::{
     icons,
     kit::{self, Button, Checked, Field, icon_button, lines_field},
+    overlays::parts::{Choice, choice},
     text::one_line,
     theme::{self, Tone},
 };

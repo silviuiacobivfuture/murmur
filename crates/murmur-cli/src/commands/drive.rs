@@ -10,7 +10,7 @@ use murmur_proto::{
     Usable, typed,
 };
 
-use super::{Outcome, finish, servers, success, usage};
+use super::{Outcome, finish, memory, servers, success, usage};
 use crate::{
     CliError, Env,
     args::{Clear, Model, RoomModel, Run},
@@ -194,7 +194,7 @@ pub async fn commands(
     Ok(exit::OK)
 }
 
-fn list(look: &Look, all: &[AgentCommand]) -> String {
+pub(super) fn list(look: &Look, all: &[AgentCommand]) -> String {
     let row = |one: &AgentCommand| {
         let (tone, can) = match &one.usable {
             Usable::Runs => (Tone::Good, "runs".to_owned()),
@@ -244,6 +244,12 @@ pub async fn run(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Run)
         }
         Some(ClaudeScreen::Servers) if words.is_empty() => {
             return servers::show(env, daemon, &agent).await;
+        }
+        Some(ClaudeScreen::Memory) if words.is_empty() => {
+            return memory::show(env, daemon, &agent).await;
+        }
+        Some(ClaudeScreen::Skills) if words.is_empty() => {
+            return memory::list_skills(env, daemon, &agent, None).await;
         }
         _ => {}
     }

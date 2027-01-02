@@ -537,9 +537,9 @@ When the Inbox is beside an agent, the question of the agent is only in the Inbo
 A pane with an agent also has what belongs to its Claude Code:
 
 - The bars for the context and the plan. Press them to open "Usage and status".
-- The commands after a `/`. `/usage`, `/status`, `/clear` and `/mcp` open the same sheets as in the usual
+- The commands after a `/`. `/usage`, `/status`, `/clear`, `/mcp`, `/memory` and `/skills` open the same sheets as in the usual
   layout.
-- "Usage", "Status", "New conversation", "Compact" and "MCP servers" in the menu of the agent.
+- "Usage", "Status", "New conversation", "Compact", "MCP servers", "CLAUDE.md" and "Skills" in the menu of the agent.
 
 There are no terminals in it, and an agent does not end when you close its pane. The browser and the
 window each remember how you arranged it.

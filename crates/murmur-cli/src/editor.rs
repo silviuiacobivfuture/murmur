@@ -1,11 +1,6 @@
 //! The editor of the Human, for texts of more than a line.
 
-use std::{
-    env,
-    io::Write,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::{env, io::Write, path::Path, process::Command};
 
 use tempfile::NamedTempFile;
 
@@ -59,6 +54,11 @@ impl Draft {
         read(self.0.path())
     }
 
+    /// Also the empty lines at its ends.
+    pub fn whole(&self) -> Result<String, CliError> {
+        whole(self.0.path())
+    }
+
     /// Keeps the file, since `error` stopped what was to happen with it.
     pub fn lost(self, env: &mut Env, error: CliError) -> CliError {
         if let Ok((_, path)) = self.0.keep() {
@@ -69,8 +69,11 @@ impl Draft {
 }
 
 pub fn read(path: &Path) -> Result<String, CliError> {
-    let path: PathBuf = path.into();
-    let text = std::fs::read_to_string(&path);
-    let text = text.map_err(|error| CliError::Input(format!("{}: {error}", path.display())))?;
-    Ok(text.trim().to_owned())
+    Ok(whole(path)?.trim().to_owned())
+}
+
+/// As `read`, with the empty lines at its ends.
+pub fn whole(path: &Path) -> Result<String, CliError> {
+    let text = std::fs::read_to_string(path);
+    text.map_err(|error| CliError::Input(format!("{}: {error}", path.display())))
 }
