@@ -1649,7 +1649,27 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
 - Stored data has a format number. A version that does not know it changes nothing
   and says so. A version that raises it must convert older data.
 - Peers use the newest protocol both know, so machines can be updated one at a
-  time. If they share none, the error names the machine that must be updated.
+  time. If they share none, the error names the machine that must be updated. 0.9 has the
+  protocol of 0.8: an entry that a machine cannot read stays in its log as it is, and messages
+  that would end a connection go only to a machine with the same version.
+- **Moving on.** All that is outside of the program follows in `crates/murmur/src/moving_on`:
+  service file, desktop part, keys, plugin. An older murmur that installs a new one runs only
+  the two commands that it knows, `hotkeys refresh` and `plugin install`. So the new daemon and
+  the new desktop part run `murmur moving-on` as well. One murmur does it at a time
+  (`moving-on.lock`). Each step looks first, so that it can run again after a cut, and each is
+  written into `moving-on.json` when it is done. The time of the program file is in there too: after
+  a rollback and another update, the same version begins anew.
+- **What the Human changed stays.** `hotkeys/edited.rs` and `i3/edited.rs` know all lines that
+  any version wrote, and the service files had the same form in all versions. Anything else is
+  a change of the Human. If murmur itself was cut while it wrote, `keys_begun` says so.
+- **The old desktop part.** i3 starts it, so it would go on until the next login. The new daemon
+  finds the process that holds `desktop.lock`, ends only that one, and starts its own with the
+  desktop of the old one (`companion/older.rs`). From 0.9 on, the desktop part becomes the new
+  program itself. What was pasted last is held by `murmur hold`, a process of its own. Before
+  systemd restarts the service, these leave it, since systemd would end them.
+- **Who knows of it.** The daemon reads `moving-on.json` and puts it into `Facts::moved`, for the
+  own machines only. It counts itself which Claudes and windows of before still run. A new stored
+  file fails a test until `moving_on/stored.rs` says what an update does with it.
 - A window, `murmur desktop` or the tools of a running Claude can be older than the
   daemon for a while. Each request says which events its program knows (`READS`), and
   the history leaves out the others, but its pages stay full. 0.2.1 says nothing and
@@ -3002,8 +3022,8 @@ commands then add a line to it and do nothing else. So one test covers the whole
 on every desktop, and a test that was killed ends by itself.
 
 Older versions set up Ctrl+Alt+Shift, Super+Alt+Shift or both (`Hotkeys::are_old`).
-`murmur hotkeys refresh` changes exactly these to the usual set after an update. If one of the new
+`murmur hotkeys refresh`, one of the steps after an update (see "Updates"), changes exactly these to the
+usual set. Lines that the Human edited stay. If one of the new
 keys is taken, the old set stays whole. `is_settled` in `hotkeys-update.json` then keeps later
-updates from doing it again, so the old keys can be a choice. The desktop part runs that once for each
-installed version, since an update from an older version or another machine may have no
-desktop. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.
+updates from doing it again, so the old keys can be a choice. `keys_settled` in `moving-on.json` says the
+same, since 0.8 does not keep the other one. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.

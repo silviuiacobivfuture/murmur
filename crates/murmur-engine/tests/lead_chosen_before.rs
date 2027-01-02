@@ -65,6 +65,8 @@ fn the_lead_of_the_day_of_the_update_stays() {
     sync_at(a, b, 2_200);
     for engine in [&*a, &*b] {
         assert_eq!(engine.lead().unwrap().to_string(), "two@beta");
+        // The list of machines says so.
+        assert!(engine.kept_old_lead() && !engine.has_old_lead());
     }
 }
 

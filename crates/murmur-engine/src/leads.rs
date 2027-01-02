@@ -300,6 +300,12 @@ impl Engine {
         is_old && choices.root_at(None).is_some()
     }
 
+    /// Whether the Human chose the lead of this room once, and murmur went on with that one.
+    pub fn kept_old_lead(&self) -> bool {
+        let kept = self.board.people.choices.kept();
+        kept.is_some_and(|(_, root)| root.is_some())
+    }
+
     /// From now on only murmur chooses here, and begins with the lead that the room has. If
     /// it has none, only a machine that `is_sure` may say so, since it knows all of the log.
     pub fn keep_lead(&mut self, is_sure: bool, now: u64) -> Result<(), EngineError> {

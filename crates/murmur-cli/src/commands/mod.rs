@@ -30,6 +30,7 @@ mod look;
 mod machines;
 mod members;
 mod messages;
+mod moved;
 mod nets;
 mod network;
 mod notifications;

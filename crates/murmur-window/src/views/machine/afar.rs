@@ -130,7 +130,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-fn set_there(
+pub(super) fn set_there(
     app: &mut App,
     machine: &MachineInfo,
     room: Option<String>,

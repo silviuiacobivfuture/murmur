@@ -3,14 +3,17 @@
 
 use std::{fs, path::PathBuf, thread, time::Duration};
 
-use super::{Action, Service, ServiceState, System, ask, must, remove, write, xml_escape};
+use super::{Action, Service, ServiceState, System, ask, install, must, remove, xml_escape};
 use crate::CliError;
 
 const LABEL: &str = "murmur.daemon";
 
 /// launchd has no growing delay, so it waits a fixed ten seconds between starts.
 pub fn launch_agent(program: &str, log: &str) -> String {
-    let (program, log) = (xml_escape(program), xml_escape(log));
+    agent(&xml_escape(program), &xml_escape(log))
+}
+
+fn agent(program: &str, log: &str) -> String {
     // launchd's own PATH leaves out Homebrew, which may provide `tailscale`.
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -44,6 +47,17 @@ pub fn launch_agent(program: &str, log: &str) -> String {
 </plist>
 "#
     )
+}
+
+/// Whether murmur wrote this, for whatever program and log.
+fn is_ours(text: &str) -> bool {
+    let after = |mark: &str| {
+        let (_, rest) = text.split_once(mark)?;
+        let (_, rest) = rest.split_once("<string>")?;
+        rest.split_once("</string>").map(|(value, _)| value)
+    };
+    let found = after("<key>ProgramArguments</key>").zip(after("<key>StandardErrorPath</key>"));
+    found.is_some_and(|(program, log)| agent(program, log) == text)
 }
 
 struct Paths {
@@ -103,7 +117,7 @@ pub(super) fn apply(
         // The log goes here, and launchd does not create folders.
         fs::create_dir_all(&service.data)
             .map_err(|error| CliError::ServiceFailed(error.to_string()))?;
-        write(path, new.as_bytes())?;
+        install(path, &new, is_ours)?;
         if loaded && restart && changed {
             // Only loading it again makes launchd read the new file.
             must(system, "launchctl", &["bootout", &target])?;
@@ -124,7 +138,7 @@ pub(super) fn apply(
             // The log goes here, and launchd does not create folders.
             fs::create_dir_all(&service.data)
                 .map_err(|error| CliError::ServiceFailed(error.to_string()))?;
-            write(&paths.login, contents(service)?.as_bytes())
+            install(&paths.login, &contents(service)?, is_ours)
         }
         // A loaded service keeps running until logout.
         Action::Disable => remove(&paths.login),
@@ -152,11 +166,13 @@ pub(super) fn state(service: &Service, system: &mut dyn System) -> Result<Servic
         .find_map(|line| line.trim().strip_prefix("state = "))
         .unwrap_or("not loaded");
     let installed = fs::read_to_string(&paths.login).ok();
+    let edited = installed.as_deref().is_some_and(|text| !is_ours(text));
     Ok(ServiceState {
         enabled: installed.is_some(),
         running: ran.success && state == "running",
+        edited,
         outdated: match installed {
-            Some(text) => text != contents(service)?,
+            Some(text) => !edited && text != contents(service)?,
             None => false,
         },
         detail: state.to_owned(),

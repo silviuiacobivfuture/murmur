@@ -86,6 +86,11 @@ fn row(look: &Look, machine: &MachineVersion) -> Vec<Cell> {
 
 /// What it means and what to do.
 fn next(versions: &Versions) -> String {
+    let lead = versions.about_lead().map(|lead| format!(" {lead}"));
+    steps(versions) + &lead.unwrap_or_default()
+}
+
+fn steps(versions: &Versions) -> String {
     const MEANS: &str = "murmur works only between machines with the same version. Messages, \
                          answers and files wait until then, and none is lost.";
     let target = clean(&versions.target);

@@ -27,6 +27,7 @@ fn room(name: &str, owner: Option<&str>, is_own: bool) -> RoomInfo {
         is_own,
         is_shown: is_own,
         has_page: false,
+        has_plane: false,
         machines: 3,
         online: 2,
         waiting: usize::from(!is_own),

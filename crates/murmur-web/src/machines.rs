@@ -16,6 +16,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/machine/ssh.js"),
     include_str!("../page/machine/permit.js"),
     include_str!("../page/machine/afar.js"),
+    include_str!("../page/machine/moved.js"),
     include_str!("../page/machine/on-screen.js"),
     include_str!("../page/machine/afar-edit.js"),
     include_str!("../page/views/machines.js"),
