@@ -197,15 +197,13 @@ const onceAllowed = (machine, then) => (maySet(machine) ? then() : permitSheet(m
 const acceptThere = (machine) => onceAllowed(machine, () => withScript(sheets, ({ acceptEdit, acceptOn }) => openWithPin(machine.is_this ? acceptEdit()
   : acceptOn(machine.name, (change, sheet) => setThere(machine, change, 'Joined the room', { sheet })))));
 
-// The key of Plane, once the room has tasks or a Plane.
-function tasksLines(machine, press) {
-  const { plane: now, settings, roles } = state.status;
+// The key of Plane, once the room has tasks or a Plane. It gets to each machine by itself.
+function tasksLines(machine) {
+  const { plane: now, settings } = state.status;
   if ((!now && !(settings && settings.tasks)) || guest()) return null;
   const hasKey = Boolean(now) && (now.keepers || []).includes(machine.name);
-  const main = roles && roles.main && roles.main.machine;
-  const about = hasKey ? 'It is on this machine' : main && main !== machine.name ? `Not on this machine. Your main machine ${main} asks Plane, so it needs the key` : 'Not on this machine';
   return [h('h3', { key: 'tasks', class: 'medium' }, 'Tasks'),
-    settingLine('Key of Plane', about, press('plane-key', 'Key of Plane', hasKey ? 'Replace' : 'Set', () => onceAllowed(machine, () => withScript(planeScript, ({ giveKey }) => giveKey(machine)))))];
+    settingLine('Key of Plane', hasKey ? 'It is on this machine' : 'Not yet. It comes by itself from your other machines', button('Open Plane', () => openView('Plane'), { key: 'plane-key' }))];
 }
 
 function netLines({ nets }, edit, press) {
