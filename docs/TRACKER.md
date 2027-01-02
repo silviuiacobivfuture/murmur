@@ -303,6 +303,8 @@ Asked on 2026-12-26.
 | 267 | The log says what each copy and paste found, so that an agent can find out why a file did not arrive | In work | Asked for on 2027-01-02, after a copied file arrived as a short text. For 0.9. What was copied is never in the log |
 | 268 | Clear words for a chat that leaves the list, and for a lead that is removed. The chat of a removed agent does not stay open | In work | Reported on 2027-01-02. "Hide chat" in place of "Remove chat". For 0.9 |
 | 269 | Order of the menu: Inbox, Chats, Tasks; Machines, Rooms, Agents; Clipboard, Settings | In work | Asked for on 2027-01-02. The Log of 0.9 is between Clipboard and Settings. "Go to" and "Shortcuts" stay where they are. Ctrl+1 to Ctrl+9 follow |
+| 270 | Start a new agent from every place that has none, in a window or in the background. Typing `/murmur` is only for a Claude that is open | Agreed | Asked for on 2027-01-02. "New agent" has it since 0.7.0, but the Inbox, the empty lists and the map did not offer it. For 0.9 |
+| 271 | A canvas to build with: rooms, machines, agents, projects and entries of Plane, and the lines between them. By drag and drop, live, with the state of each | Agreed | Asked for on 2027-01-02. It takes the place of the map in Rooms. Positions are the same on all machines of the Human. Budget: 16 ms for a frame with 100 agents and 1,000 entries |
 
 ## Waiting for a look on real machines
 
