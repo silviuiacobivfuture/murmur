@@ -171,6 +171,8 @@ fn what_came_of_a_command_stands_in_the_chat() {
         facts.tunes.entry(agent).or_default().mark += 1;
     });
     stage.wait_for("nobody knows what came of it");
+    // The chat moves to its end first.
+    stage.settle();
     stage.click("Put it in the field again");
     assert!(stage.holds("/release 9"));
 }

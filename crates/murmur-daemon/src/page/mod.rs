@@ -22,7 +22,7 @@ mod sign;
 
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -63,6 +63,8 @@ pub(crate) struct State {
     mind: tokio::sync::Mutex<Mind>,
     /// What the last look found.
     picture: Mutex<Picture>,
+    /// Whether it has a battery. Nobody waits for that: Windows needs many seconds.
+    portable: Arc<OnceLock<bool>>,
     /// Held while a password from the page is compared.
     checking: tokio::sync::Mutex<()>,
 }
@@ -78,6 +80,8 @@ pub(crate) fn home(house: &House) -> Arc<Hub> {
 /// else every `Timing::look`.
 pub(crate) async fn run(house: Arc<House>) {
     let mut changes = house.first().hub.fleet.changes.subscribe();
+    let portable = house.page_state.portable.clone();
+    std::thread::spawn(move || portable.set(murmur_machine::has_battery()));
     loop {
         changes.borrow_and_update();
         let looked = look(&house, &mut *house.page_state.mind.lock().await).await;
@@ -117,6 +121,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<bool, DaemonError> {
     }
     let instant = Instant::now();
     mind.enter(house, &hub)?;
+    mind.portable = house.page_state.portable.get().is_some_and(|it| *it);
     mind.wake(&house.timing, instant);
     phones::bring(house, &hub)?;
     let (chosen, choice) = choice::of(house, &hub)?;

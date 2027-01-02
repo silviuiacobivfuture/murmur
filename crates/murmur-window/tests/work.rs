@@ -67,7 +67,10 @@ fn it_waits_for_news_while_nothing_else_waits() {
         stage.settle();
     }
 
-    // The view was left with that, so nothing more is asked.
+    // The view was left with that, so nothing more is asked. What it asked just before can
+    // be on its way.
+    std::thread::sleep(Duration::from_millis(500));
+    stage.settle();
     let count = asked(&stage).len();
     add(&stage, vec![text(2)]);
     std::thread::sleep(Duration::from_millis(500));

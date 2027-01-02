@@ -13,9 +13,17 @@ pub const AT: u64 = 1_800_000_000_000;
 /// Of each backup here.
 pub const SECRET: &str = "a horse of its own";
 /// A backup of a computer that is gone. Another machine still answers.
-pub const OLD: &str = "/media/disk/desk.murmur-backup";
+pub const OLD: &str = if cfg!(windows) {
+    r"D:\disk\desk.murmur-backup"
+} else {
+    "/media/disk/desk.murmur-backup"
+};
 /// The same, and nobody answers.
-pub const ALONE: &str = "/media/disk/alone.murmur-backup";
+pub const ALONE: &str = if cfg!(windows) {
+    r"D:\disk\alone.murmur-backup"
+} else {
+    "/media/disk/alone.murmur-backup"
+};
 
 fn label(text: &str) -> Label {
     text.parse().unwrap()

@@ -84,7 +84,7 @@ fn path(typed: &str) -> Result<PathBuf, String> {
     };
     match path.is_absolute() {
         true => Ok(path),
-        false => Err("Type the whole path, from / or ~ on".into()),
+        false => Err("Type the whole path, from /, ~ or C:\\ on".into()),
     }
 }
 

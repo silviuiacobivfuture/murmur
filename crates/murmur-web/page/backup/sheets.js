@@ -46,7 +46,7 @@ async function askBackup(sheet, ask, body, then) {
 }
 
 const isWholePath = (typed) => /^(\/|[a-z]:[\\/]|\\\\)/i.test(typed.trim());
-const WHOLE_PATH = 'Type the whole path, from / on';
+const WHOLE_PATH = 'Type the whole path, from / or C:\\ on';
 const noPassword = ({ password }) => (password ? null : 'Enter your murmur password first');
 const noNewSecret = ({ secret, repeated }) => (secret.length < SHORTEST ? `At least ${SHORTEST} characters for the backup` : secret !== repeated ? 'The two passwords differ' : null);
 

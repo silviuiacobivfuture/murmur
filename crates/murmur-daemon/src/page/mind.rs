@@ -63,7 +63,6 @@ impl Mind {
             up: Some(Instant::now()),
             up_at: now(),
             since: kept.then(now),
-            portable: murmur_machine::has_battery(),
             ..Self::default()
         };
         for room in house.rooms() {
