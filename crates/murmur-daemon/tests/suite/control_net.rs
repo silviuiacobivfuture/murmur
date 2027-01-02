@@ -5,7 +5,7 @@ use murmur_proto::*;
 use super::{
     changes::PIN,
     control::{allow, code, control, on_beta, wanted},
-    nets::{active, two},
+    nets::{active, nets, two},
 };
 use crate::common::*;
 
@@ -32,6 +32,16 @@ async fn ready() -> (Machine, Machine, murmur_client::Client) {
         .unwrap();
     a.set_pin(None, Some(PIN)).await;
     b.until("the PIN", |status| status.pin_set).await;
+    // That comes on another way than the PIN.
+    for left in (0..300).rev() {
+        let trusted = nets(&b).await.trusted;
+        let mut work = trusted.iter().filter(|net| net.name.as_str() == "work");
+        if work.any(|net| net.machines.iter().any(|one| one.as_str() == "beta")) {
+            break;
+        }
+        assert!(left > 0, "beta never heard of it: {trusted:?}");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     let mut human = a.unlocked(PIN).await;
     human.request(&allow(None, Some(PASSWORD))).await.unwrap();
     (a, b, human)

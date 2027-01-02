@@ -62,7 +62,8 @@ struct Other {
     at: u64,
     recent: VecDeque<(u64, Signs)>,
     reaches: Vec<Reached>,
-    goodbye: Option<Gone>,
+    /// With the moment by its own clock.
+    goodbye: Option<(u64, Gone)>,
 }
 
 /// A machine that is gone.
@@ -196,7 +197,8 @@ pub(crate) fn heard(hub: &Hub, peer: MachineId, told: &Packed<SignsTold>) {
     let mut others = lock(&hub.fleet.vitals.others);
     let other = others.entry(peer).or_default();
     other.at = now();
-    other.goodbye = None;
+    // What it told just before it stopped can come after its goodbye.
+    other.goodbye.take_if(|(at, _)| *at < told.signs.at);
     other.recent.push_back((other.at, told.signs));
     while other.recent.len() > KEPT {
         other.recent.pop_front();
@@ -227,7 +229,7 @@ pub(crate) fn said(hub: &Hub, peer: MachineId, record: &LogRecord) {
     let at = record.at.saturating_add_signed(-ahead.unwrap_or(0));
     if now().abs_diff(at) < NEW {
         let mut others = lock(&hub.fleet.vitals.others);
-        others.entry(peer).or_default().goodbye = Some(goodbye);
+        others.entry(peer).or_default().goodbye = Some((record.at, goodbye));
     }
 }
 

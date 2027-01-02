@@ -175,7 +175,7 @@ fn seen(
     judge::Seen {
         now: now(),
         since,
-        goodbye: it.and_then(|it| it.goodbye.clone()),
+        goodbye: it.and_then(|it| Some(it.goodbye.clone()?.1)),
         is_cut_off,
         others: others.len(),
         there,

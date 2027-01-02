@@ -65,7 +65,7 @@ pub fn name(text: &str) -> murmur_core::Label {
     text.parse().unwrap()
 }
 
-async fn nets(machine: &Machine) -> Nets {
+pub async fn nets(machine: &Machine) -> Nets {
     match machine.ask(Request::Nets).await.unwrap() {
         Reply::Nets(nets) => nets,
         other => panic!("unexpected {other:?}"),
