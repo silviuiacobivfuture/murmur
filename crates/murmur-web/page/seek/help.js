@@ -17,7 +17,7 @@ function helpView() {
   const groups = [[HERE, `Here, in ${nameOfView(state.view)}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
   return [
     overlayTitle('Help'),
-    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, h('div', null, guidePart(), colours(), groups.map(([group, title]) => h('section', { key: group },
+    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, h('div', null, guidePart(), wordsPart(), colours(), groups.map(([group, title]) => h('section', { key: group },
       h('h3', { class: 'heading' }, title),
       h('dl', null, KEYS.filter((one) => one[0] === group && worksNow(one)).map(([, pressed, what]) => h('div', null,
         h('dt', { class: 'line' }, pressed.split(' ').filter((press) => prefs.letters || press.length > 1 || press === '?').map((press) => keys(...partsOfPress(press)))),

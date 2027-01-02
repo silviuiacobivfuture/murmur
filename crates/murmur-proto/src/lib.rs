@@ -10,6 +10,7 @@ mod change;
 mod claudes;
 mod clock;
 mod codes;
+mod concepts;
 mod context;
 mod control;
 mod dialog;
@@ -102,6 +103,7 @@ pub use clock::{
     TaskTime, day_end, day_of, is_commit, length_of, length_typed, long, still_valid,
 };
 pub use codes::Codes;
+pub use concepts::CONCEPTS;
 pub use context::{
     CONTEXT_BUDGET, CONTEXT_TOLD_MILLIS, CONTEXT_WISHES_PER_DAY, ContextAnswer, ContextAsk,
     ContextEnd, ContextEntry, ContextEvent, ContextInfo, ContextOf, ContextPart, ContextProposal,

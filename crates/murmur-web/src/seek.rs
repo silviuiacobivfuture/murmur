@@ -12,6 +12,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/seek/find.js"),
     include_str!("../page/seek/past.js"),
     include_str!("../page/seek/guide.js"),
+    include_str!("../page/seek/words.js"),
     include_str!("../page/seek/help.js"),
     include_str!("../page/seek/start.js"),
 );
@@ -21,6 +22,14 @@ pub(crate) static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_words_mean_the_same_as_in_the_program() {
+        for (name, about) in murmur_proto::CONCEPTS {
+            let line = format!("  ['{name}', '{about}'],\n");
+            assert!(SCRIPT.contains(&line), "{name}");
+        }
+    }
 
     #[test]
     fn it_stays_small() {

@@ -55,7 +55,8 @@ fn every_view_opens_by_key_at_every_size_with_and_without_data() {
 fn help_opens_and_escape_closes_it_before_the_window() {
     let mut stage = busy();
     stage.key(Key::F1);
-    assert!(stage.shows("Read how it works"));
+    assert!(stage.shows("Read how it works") && stage.shows("What the words mean"));
+    assert!(stage.shows("Your password, and logging in"));
     // The hotkeys for other programs are apart from the window's own keys.
     assert!(stage.shows("Anywhere on this machine") && stage.shows("Super"));
     assert!(stage.shows("Here, in Inbox"));

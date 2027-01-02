@@ -2,7 +2,7 @@
 //! Human's own names. Before setup it works with made-up ones.
 
 use murmur_core::Label;
-use murmur_proto::{MachineInfo, Status};
+use murmur_proto::{CONCEPTS, MachineInfo, Status};
 use serde::Serialize;
 
 use super::{Outcome, agents::is_lead, overview::Line, rooms::agents_in, welcome::foreign_owner};
@@ -47,11 +47,14 @@ pub async fn run(env: &mut Env) -> Outcome {
 }
 
 fn concepts(status: &Status) -> Vec<Concept> {
-    let concept = |name, tone, about, yours| Concept {
-        name,
-        about,
-        yours,
-        tone,
+    let concept = |name, tone, yours| {
+        let known = CONCEPTS.iter().find(|(one, _)| *one == name);
+        Concept {
+            name,
+            about: known.map_or("", |(_, about)| *about),
+            yours,
+            tone,
+        }
     };
     let names = |own: bool| {
         let machines = status.machines.iter();
@@ -78,66 +81,29 @@ fn concepts(status: &Status) -> Vec<Concept> {
         concept(
             "Human",
             Tone::Title,
-            "You. You own machines and rooms, and only you approve something. You can invite other people. They decide about their own agents.",
             others
                 .filter_map(|it| it.name.as_ref())
                 .map(|name| format!("with you: {name}"))
                 .collect(),
         ),
-        concept(
-            "Room",
-            Tone::Title,
-            "The private group of your machines and agents, with its own password, history and \
-             rules. You can have several, and they do not see each other.",
-            rooms,
-        ),
-        concept(
-            "Machine",
-            Tone::Strong,
-            "A machine that joined a room with its password. murmur runs there in the \
-             background.",
-            names(true),
-        ),
-        concept(
-            "Page",
-            Tone::Code,
-            "murmur in a browser and on your phone. It shows the same as the window of \
-             `murmur ui`. One of your machines serves it. If that one is gone, another one goes on.",
-            one(page.map(|page| clean(page))),
-        ),
-        concept(
-            "Agent",
-            Tone::Agent,
-            "A Claude Code session in which you typed /murmur. It is called name@machine, and is \
-             in one room.",
-            agents,
-        ),
+        concept("Room", Tone::Title, rooms),
+        concept("Machine", Tone::Strong, names(true)),
+        concept("Page", Tone::Code, one(page.map(|page| clean(page)))),
+        concept("Agent", Tone::Agent, agents),
         concept(
             "Lead",
             Tone::Lead,
-            "The one agent of a room that coordinates the others. It splits a task, checks the parts \
-             and reports to you. It cannot approve anything.",
             one(status.lead.as_ref().map(ToString::to_string)),
         ),
         concept(
             "Project",
             Tone::Strong,
-            "What an agent works on, kept in Plane. Each agent has one at most. A message to \
-             @shop goes to all agents of the project SHOP, and one to @all to everybody.",
             projects(status).map(|(key, _)| key).collect(),
         ),
-        concept(
-            "Approval",
-            Tone::Warn,
-            "Your yes or no to a message between agents. `murmur policy` chooses where murmur \
-             asks you.",
-            Vec::new(),
-        ),
+        concept("Approval", Tone::Warn, Vec::new()),
         concept(
             "PIN",
             Tone::Strong,
-            "A few characters that only you know. With it, a program that runs as you cannot \
-             simply approve something in your place.",
             one(is_set.then(|| if status.pin_set { "set" } else { "not set" }.into())),
         ),
     ]

@@ -38,6 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 0.0;
         guide(app, ui);
+        words(ui);
         colours(ui);
         if width < TWO {
             for (title, lines) in &parts {
@@ -81,7 +82,7 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Next {
 }
 
 /// The pages of the guide, by what each is about, and the views that they explain.
-const PAGES: [(&str, &str, &[View]); 13] = [
+const PAGES: [(&str, &str, &[View]); 22] = [
     ("start", "Getting started", &[View::Guide]),
     ("flows", "What you can do with murmur", &[View::Home]),
     (
@@ -107,6 +108,19 @@ const PAGES: [(&str, &str, &[View]); 13] = [
     ("clipboard", "The shared clipboard", &[View::Clipboard]),
     ("security", "Security and the PIN", &[]),
     ("trouble", "When something does not work", &[]),
+    ("agents", "Your agents", &[View::Agents]),
+    (
+        "context",
+        "Texts that tell your agents how to work",
+        &[View::Text],
+    ),
+    ("example", "A complete example", &[]),
+    ("web", "The page on all your machines", &[]),
+    ("login", "Your password, and logging in", &[]),
+    ("nets", "Trusted nets", &[]),
+    ("sounds", "Sounds", &[]),
+    ("ssh", "Your other machines by SSH", &[]),
+    ("upkeep", "Updates, storage and removal", &[]),
 ];
 
 /// The one for the open view comes first.
@@ -141,6 +155,18 @@ fn guide(app: &App, ui: &mut Ui) {
     let words = "Without a network, run murmur docs in a terminal.";
     kit::small(ui, words);
     ui.add_space(20.0);
+}
+
+fn words(ui: &mut Ui) {
+    kit::heading(ui, "What the words mean");
+    ui.add_space(6.0);
+    for (name, about) in murmur_proto::CONCEPTS {
+        kit::text(ui, name, theme::medium(theme::BODY), None);
+        // Here it is no command line, so the signs around a command would only confuse.
+        kit::small(ui, about.replace('`', ""));
+        ui.add_space(8.0);
+    }
+    ui.add_space(12.0);
 }
 
 /// Whose something is, by its colour and sign.
