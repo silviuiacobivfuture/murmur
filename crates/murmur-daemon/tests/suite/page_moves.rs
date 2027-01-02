@@ -307,3 +307,20 @@ async fn two_rooms_have_one_page() {
     until_served(&[&a, &b], "alpha").await;
     assert_eq!(b.status().await.web, None);
 }
+
+/// With two machines, the one that took over was alone. It does not give the page back only
+/// because the other one started again.
+#[tokio::test(flavor = "multi_thread")]
+async fn of_two_machines_the_one_that_took_over_keeps_the_page() {
+    let [mut a, b] = with_page().await;
+    a.stop().await;
+    until_served(&[&b], "beta").await;
+    let page = page_of(&b).await;
+    // Alone for long enough to be taken for one that was cut off.
+    tokio::time::sleep(quick().page_gone * 2).await;
+    a.resume().await;
+    tokio::time::sleep(quick().page_steady * 2).await;
+    until_served(&[&a, &b], "beta").await;
+    until_signpost(&address_of(&a, "alpha").await, "beta").await;
+    assert_eq!(page_of(&b).await, page);
+}

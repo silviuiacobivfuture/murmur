@@ -36,8 +36,8 @@ pub(super) struct Mind {
     last: Option<(Instant, u64)>,
     /// Since when nobody serves the page.
     quiet: Option<Instant>,
-    /// Since when none of the other machines is there.
-    alone: Option<Instant>,
+    /// Since when none of the other machines is there, by both clocks.
+    alone: Option<(Instant, u64)>,
     /// Since when this machine serves the page.
     pub(super) since: Option<u64>,
     kept: bool,
@@ -95,7 +95,11 @@ impl Mind {
             .map_or(Duration::ZERO, |up| instant.duration_since(up))
     }
 
-    /// Whoever was cut off from all others for a while begins anew once one is there.
+    /// Whoever was cut off from all others for a while begins anew once one is there, and so
+    /// gives way to those that were not. Of two machines nobody knows which one was cut off,
+    /// so the page stays with the one that had it first. And one that took the page over
+    /// while it was alone keeps it: the other one was off, and only leads there when it is
+    /// back.
     pub(super) fn meet(
         &mut self,
         others: &BTreeMap<MachineId, Other>,
@@ -104,11 +108,15 @@ impl Mind {
     ) {
         if others.values().any(|other| other.is_there) {
             let alone = self.alone.take();
-            if alone.is_some_and(|since| instant.duration_since(since) >= timing.page_gone) {
-                self.since = self.since.map(|_| now());
+            if let (Some((since, wall)), Some(serves)) = (alone, self.since)
+                && instant.duration_since(since) >= timing.page_gone
+                && others.len() > 1
+                && serves <= wall
+            {
+                self.since = Some(now());
             }
         } else if !others.is_empty() {
-            self.alone.get_or_insert(instant);
+            self.alone.get_or_insert_with(|| (instant, now()));
         }
     }
 

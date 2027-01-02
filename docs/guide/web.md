@@ -81,6 +81,8 @@ If you set a PIN, murmur asks for it.
 
 - **After approximately 10 seconds, another machine serves the page.** murmur writes this in its log.
 - **An open page goes there by itself.** You do not have to sign in again.
+- **The page stays there.** When the first machine is on again, it only shows where the page is. If
+  you picked that machine with `murmur web move`, it gets the page again.
 - **A page that you open later needs an address that works.** If the browser shows only its own
   error, the machine in the address is off. Open the address of another machine. Run `murmur web`
   on one of your machines, or ask an agent for the address.
@@ -90,8 +92,9 @@ Tip: save the addresses of two machines as bookmarks.
 If the page says "No machine serves the page at the moment", it also says why. It looks again by
 itself.
 
-If a machine was lost or stolen, remove it. Then it cannot serve the page, and your devices do not
-go there. See `murmur docs security`.
+If a machine was lost or stolen, take it out with `murmur machines lost laptop`. Then it cannot serve
+the page, and your devices do not go there. To remove it from one room is not enough. See
+`murmur docs login`.
 
 ## Turn the page off
 
