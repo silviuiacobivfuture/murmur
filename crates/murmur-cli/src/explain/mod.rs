@@ -15,6 +15,7 @@ mod nets;
 mod network;
 mod pin;
 mod plane;
+mod press;
 mod proof;
 mod roles;
 mod route;
@@ -73,6 +74,7 @@ pub fn all() -> Vec<Explanation> {
         network::ENTRIES,
         pin::ENTRIES,
         plane::ENTRIES,
+        press::ENTRIES,
         proof::ENTRIES,
         route::ENTRIES,
         sounds::ENTRIES,

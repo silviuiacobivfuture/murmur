@@ -37,7 +37,7 @@ fn to_office(stage: &mut Stage) {
 fn what_is_done_after_switching_happens_in_the_other_room() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
     stage.view("Inbox");
     // Those of the other room are before it.
@@ -114,7 +114,7 @@ fn a_small_window_says_whose_room_it_is() {
 #[test]
 fn others_are_named_and_only_their_own_human_controls_their_machines() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     assert!(stage.shows("frontend@laptop of bob"));
     stage.ctrl(Key::Num2);
     stage.click("Code reviewer, reviewer@desk");
@@ -245,7 +245,7 @@ fn humans_and_invitations_can_be_taken_away() {
 fn the_window_opens_again_where_it_was_left() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num4);
     assert!(stage.shows("New versions"));
     stage.reopen();
     stage.wait_for("of ann, not yours");

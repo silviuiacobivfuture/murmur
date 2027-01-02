@@ -38,6 +38,7 @@ impl App {
         self.talk.direct = self.view != View::Messages;
         self.go(View::Messages);
         self.overlay = None;
+        self.talk.past = self.model.is_removed(&with).then(|| with.clone());
         self.talk.open(with);
     }
 

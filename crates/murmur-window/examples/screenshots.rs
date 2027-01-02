@@ -184,11 +184,11 @@ fn rooms(shots: &Shots) {
         choose(&mut stage, "office");
         stage.wait_for("not yours");
         shots.save(&mut stage, &format!("{name}-of-ann"));
-        stage.ctrl(Key::Num4);
+        stage.ctrl(Key::Num6);
         shots.save(&mut stage, &format!("{name}-of-ann-conversations"));
     }
     let mut stage = open(Some(people::shared()), LARGE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.click("Code reviewer, reviewer@desk");
     shots.save(&mut stage, "rooms-message-of-bob");
     for (size, name) in [((1120.0, 1900.0), "rooms"), (SMALL, "rooms-small")] {
@@ -242,7 +242,7 @@ fn views(shots: &Shots) {
     scroll(&mut stage, 700.0, -2_000.0);
     shots.save(&mut stage, "08-settings-end");
 
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.ctrl(Key::K);
     stage.write("@web");
     stage.key(Key::Enter);
@@ -299,7 +299,7 @@ fn dialogs(shots: &Shots) {
     stage.act("More for api-refactor@desk", "Remove from the room");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.ctrl(Key::O);
     stage.write(concat!(env!("CARGO_MANIFEST_DIR"), "/"));
     shots.save(&mut stage, "26-attach-files");
@@ -335,7 +335,7 @@ fn states(shots: &Shots) {
         "check that it is running and connected to the tailnet, then try again",
     ));
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.write("Is the build done?");
     stage.key(Key::Enter);
     shots.save(&mut stage, "39-send-failed");
@@ -344,7 +344,7 @@ fn states(shots: &Shots) {
     state.pin = Some("4711".into());
     state.status.pin_set = true;
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num4);
+    stage.ctrl(Key::Num6);
     stage.write("Is the build done?");
     stage.key(Key::Enter);
     stage.write("1234");

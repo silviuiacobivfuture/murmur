@@ -40,7 +40,10 @@ impl Login {
             Request::RemoveMachine { .. } if !std::mem::take(&mut self.typed) => {
                 return refuse("login.password", "this needs your murmur password");
             }
-            request if protected(request) && !self.is_in => {
+            request
+                if (protected(request) || matches!(request, Request::Machine(_)))
+                    && !self.is_in =>
+            {
                 return refuse("login.needed", "you are not logged in here");
             }
             _ => return None,

@@ -342,16 +342,21 @@ pub fn machine_menu(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-pub fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
+const LEAD_GOES: &str = "It is the lead. Choose the next lead in the room, under Overview. Without that, the room has \
+                         no lead. ";
+
+pub fn dismiss(machine: &MachineInfo, agent: &Name, is_lead: bool) -> Confirm {
     let address = murmur_core::Address {
         agent: agent.clone(),
         machine: machine.name.clone(),
     };
     Confirm::act(
         format!("Remove {address} from the room?"),
-        "It stops receiving messages and has no role or project here any more. The Claude session keeps running and \
-         can join again. Its messages stay in the history."
-            .into(),
+        format!(
+            "{}It stops receiving messages and has no role or project here any more. The Claude session keeps \
+             running and can join again. Its messages stay in the history.",
+            if is_lead { LEAD_GOES } else { "" }
+        ),
         "Remove agent",
         Action::Change(Change::Dismiss {
             machine: machine.id,

@@ -10,7 +10,10 @@ use murmur_core::MachineId;
 use murmur_proto::{ControlAsk, DiskAsk, MachineAsk, MachineInfo, MachineTopic, Request, SshAsk};
 
 use super::{Gauges, Machines};
-use crate::app::{App, View};
+use crate::{
+    app::{App, View},
+    control::NEEDS_LOGIN,
+};
 
 /// Between two questions for new values: on the page of a machine, and in the list.
 const PAUSE: Duration = Duration::from_millis(2_100);
@@ -23,7 +26,8 @@ const ALONE: Duration = Duration::from_secs(600);
 const LEVELS: u8 = 2;
 
 /// Asking again changes nothing until the machine or the room does.
-const LASTING: [&str; 5] = [
+const LASTING: [&str; 6] = [
+    NEEDS_LOGIN[0],
     "work.pin_needed",
     "machine.pin_needed",
     "machine.outdated",
@@ -285,6 +289,16 @@ impl App {
     pub(crate) fn retry_machine(&mut self, id: MachineId) {
         let known = self.machines.of(id);
         (known.failure, known.sign, known.next) = (None, None, None);
+    }
+
+    /// What was refused for want of a login is asked again.
+    pub(crate) fn logged_in(&mut self) {
+        for known in self.machines.known.values_mut() {
+            let failure = known.failure.as_ref();
+            if failure.is_some_and(|failure| failure.code == NEEDS_LOGIN[0]) {
+                (known.failure, known.sign, known.next) = (None, None, None);
+            }
+        }
     }
 
     pub(crate) fn retry_disk(&mut self, id: MachineId) {

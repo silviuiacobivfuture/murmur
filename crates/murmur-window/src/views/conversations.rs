@@ -34,6 +34,7 @@ const BETWEEN: f32 = 4.0;
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let split = app.is_split();
+    close_removed(app);
     if split && app.talk.selected.is_none() {
         // The most recent conversation is the likely one.
         let mut threads = app.model.sorted.threads.iter().map(|t| &t.with);
@@ -170,8 +171,10 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
     let missing = joining::missing(&app.model, &app.talk.filter, &listed(app));
     // What was looked for may be among the removed ones.
     let missing = missing.filter(|missing| !has_removed || *missing != Missing::Name);
-    if let Some(missing) = missing {
-        joining::explain(ui, &missing, &joining::command(&app.model));
+    if let Some(missing) = missing
+        && joining::explain(ui, &missing, &joining::command(&app.model))
+    {
+        app.new_agent();
     }
     if all.is_empty() {
         return;
@@ -301,4 +304,18 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
     kit::foot(ui, "composer", |ui| composer::show(app, ui, with));
     find_here::show(app, ui, with);
     messages::show(app, ui, with);
+}
+
+/// Nobody can write in the chat of an agent that was removed, so it does not stay open by
+/// itself. It does if the Human opened it after that, or if they had begun to write.
+fn close_removed(app: &mut App) {
+    let talk = &app.talk;
+    let Some(with) = talk.selected.as_ref() else {
+        return;
+    };
+    let draft = talk.drafts.get(with);
+    let has_draft = draft.is_some_and(|draft| !draft.is_empty());
+    if app.model.is_removed(with) && talk.past.as_ref() != Some(with) && !has_draft {
+        app.talk.selected = None;
+    }
 }

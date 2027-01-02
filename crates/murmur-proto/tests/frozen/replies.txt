@@ -10,6 +10,7 @@
 {"reply":"restart","claude_session":"claude-1"}
 {"reply":"pasted","text":"t"}
 {"reply":"pasted","files":["/a"]}
+{"reply":"pasted","text":"t","from":"laptop","at":5}
 {"reply":"added","files":2}
 {"reply":"saved","path":"/a"}
 {"reply":"pair_code","url":"u","expires":5}

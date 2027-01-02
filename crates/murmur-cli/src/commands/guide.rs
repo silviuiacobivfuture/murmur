@@ -195,6 +195,8 @@ fn offers(step: &GuideStep) -> (Vec<Offer>, Vec<Choice>) {
                 "Messages arrive immediately, and the work goes on. Auto needs a PIN.",
             ));
         }
+        // A new one has a command of its own, which the step names.
+        _ if step.action == Some("New agent") => all.push((Choice::Do, "Add a running Claude", "")),
         _ => all.extend(step.action.map(|action| (Choice::Do, action, ""))),
     }
     if matches!(step.step, Step::Agents | Step::Roles | Step::Talk) {

@@ -145,7 +145,13 @@ fn each_machine_says_what_its_claude_needs() {
     let address = "https://claude.com/claude-code";
     assert_eq!(
         copied(&now),
-        [address, "murmur plugin install", "/murmur", ""]
+        [
+            address,
+            "murmur plugin install",
+            "",
+            "murmur agents start",
+            "/murmur"
+        ]
     );
     now.machines[0].agents = status(&[machine("desk", &["api"])]).machines[0]
         .agents
@@ -180,7 +186,7 @@ fn a_lead_alone_is_not_enough() {
     now.lead = Some("api@desk".parse().unwrap());
     now.settings.lacks = vec![Lack::Worker];
     assert_eq!(step(&now, Step::Roles).state, "The room needs a worker.");
-    assert_eq!(step(&now, Step::Roles).action, Some("Add agents"));
+    assert_eq!(step(&now, Step::Roles).action, Some("New agent"));
 }
 
 /// The limits of docs/STYLE.md.

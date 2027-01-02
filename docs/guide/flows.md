@@ -764,6 +764,8 @@ I want to copy on one machine and paste on another, so that I do not send files 
 1. Copy as usual. Then press Ctrl+Alt+Shift+C.
 2. On the other machine, press Ctrl+Alt+Shift+V. Then paste as usual.
 
+On Linux with X11, mark a text and press only the first key. The second key pastes by itself.
+
 Your machine can have other keys: run `murmur hotkeys`. If a key does nothing, run
 `murmur hotkeys test` on both machines.
 
@@ -772,10 +774,12 @@ murmur hotkeys install
 murmur hotkeys test
 murmur copy
 murmur paste
+murmur paste --here
 ```
 
-This works with text, pictures, files and folders. Agents cannot read it. `murmur hotkeys` shows
-the keys, and `murmur hotkeys remove` removes them.
+`murmur paste --here` saves the files in the folder of the terminal. This works with text, pictures,
+files and folders. Agents cannot read it. `murmur hotkeys` shows the keys, and `murmur hotkeys remove`
+removes them.
 
 ### Collect files, and continue a paste
 

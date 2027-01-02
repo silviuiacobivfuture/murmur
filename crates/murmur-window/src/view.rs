@@ -49,9 +49,9 @@ impl View {
         Self::Home,
         Self::Messages,
         Self::Tasks,
-        Self::Agents,
-        Self::Rooms,
         Self::Machines,
+        Self::Rooms,
+        Self::Agents,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
@@ -62,15 +62,15 @@ impl View {
         Self::Home,
         Self::Messages,
         Self::Tasks,
-        Self::Agents,
-        Self::Rooms,
         Self::Machines,
+        Self::Rooms,
+        Self::Agents,
         Self::Clipboard,
         Self::Settings,
     ];
     /// Whether a group of them begins here.
     pub fn begins(self) -> bool {
-        matches!(self, Self::Rooms | Self::Clipboard)
+        matches!(self, Self::Machines | Self::Clipboard)
     }
 
     /// Those at the bottom of a narrow window.

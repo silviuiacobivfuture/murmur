@@ -63,6 +63,17 @@ pub(super) fn read() -> Result<Clip, DesktopError> {
     })
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn stamp() -> Option<u64> {
+    let count = objc2_app_kit::NSPasteboard::generalPasteboard().changeCount();
+    u64::try_from(count).ok()
+}
+
+#[cfg(windows)]
+pub(super) fn stamp() -> Option<u64> {
+    clipboard_win::raw::seq_num().map(|number| number.get().into())
+}
+
 fn read_content(clipboard: &mut arboard::Clipboard) -> Result<Content, DesktopError> {
     match clipboard.get().file_list() {
         Ok(files) if !files.is_empty() => return Ok(Content::Files(files)),

@@ -37,7 +37,10 @@ const ABANDONED: Duration = Duration::from_secs(30);
 
 pub(super) struct Owner {
     shared: Arc<Shared>,
+    display: Option<String>,
     clipboard: Atom,
+    /// Some old terminals paste only what was marked.
+    also_marked: bool,
 }
 
 struct Shared {
@@ -49,6 +52,8 @@ struct Shared {
 }
 
 struct Offer {
+    /// When it was copied, by the clock of the server. `CURRENT_TIME` if unknown.
+    time: u32,
     formats: Vec<(Atom, Arc<Vec<u8>>)>,
 }
 
@@ -69,10 +74,10 @@ impl Shared {
 impl Owner {
     pub fn new(display: Option<&str>) -> Result<Self, DesktopError> {
         let (connection, root) = x11::connect(display)?;
-        Ok(Self::on(connection, root)?)
+        Ok(Self::on(connection, root, display)?)
     }
 
-    fn on(connection: RustConnection, root: Window) -> Result<Self, XError> {
+    fn on(connection: RustConnection, root: Window, display: Option<&str>) -> Result<Self, XError> {
         let window = connection.generate_id()?;
         connection.create_window(
             COPY_DEPTH_FROM_PARENT,
@@ -89,6 +94,7 @@ impl Owner {
         )?;
         let clipboard = x11::atom(&connection, "CLIPBOARD")?;
         let targets = x11::atom(&connection, "TARGETS")?;
+        let timestamp = x11::atom(&connection, "TIMESTAMP")?;
         let incremental = x11::atom(&connection, "INCR")?;
         let shared = Arc::new(Shared {
             connection,
@@ -100,6 +106,7 @@ impl Owner {
             shared: shared.clone(),
             clipboard,
             targets,
+            timestamp,
             incremental,
             transfers: HashMap::new(),
         };
@@ -107,7 +114,17 @@ impl Owner {
             .name("clipboard".into())
             .spawn(move || server.run())
             .map_err(|error| XError(error.to_string()))?;
-        Ok(Self { shared, clipboard })
+        Ok(Self {
+            shared,
+            display: display.map(str::to_owned),
+            clipboard,
+            also_marked: false,
+        })
+    }
+
+    /// The next contents take the place of what is marked as well.
+    pub fn also_marked(&mut self) {
+        self.also_marked = true;
     }
 
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
@@ -120,14 +137,21 @@ impl Owner {
         for (name, bytes) in formats::of(clip) {
             formats.push((x11::atom(connection, name)?, bytes));
         }
+        // Without it, others could not tell that this is newer than what they marked.
+        let time = x11::time(self.display.as_deref()).unwrap_or(CURRENT_TIME);
         // Held throughout, so that losing an older claim cannot clear this one.
         let mut offer = self.shared.offer();
-        *offer = Some(Offer { formats });
-        connection.set_selection_owner(self.shared.window, self.clipboard, CURRENT_TIME)?;
+        *offer = Some(Offer { time, formats });
+        connection.set_selection_owner(self.shared.window, self.clipboard, time)?;
         let owner = connection.get_selection_owner(self.clipboard)?.reply()?;
         if owner.owner != self.shared.window {
             *offer = None;
             return Err(XError("another program took the clipboard first".into()));
+        }
+        if self.also_marked {
+            let marked = AtomEnum::PRIMARY;
+            connection.set_selection_owner(self.shared.window, marked.into(), time)?;
+            connection.flush()?;
         }
         Ok(())
     }
@@ -157,6 +181,7 @@ struct Server {
     shared: Arc<Shared>,
     clipboard: Atom,
     targets: Atom,
+    timestamp: Atom,
     incremental: Atom,
     /// By the receiving window and property.
     transfers: HashMap<(Window, Atom), Transfer>,
@@ -201,7 +226,8 @@ impl Server {
         } else {
             request.property
         };
-        let served = request.selection == self.clipboard && self.serve(request, property)?;
+        let ours = [self.clipboard, AtomEnum::PRIMARY.into()].contains(&request.selection);
+        let served = ours && self.serve(request, property)?;
         let answer = SelectionNotifyEvent {
             response_type: SELECTION_NOTIFY_EVENT,
             sequence: 0,
@@ -226,9 +252,16 @@ impl Server {
             };
             if request.target == self.targets {
                 let names = offer.formats.iter().map(|(name, _)| *name);
-                let names: Vec<_> = [self.targets].into_iter().chain(names).collect();
+                let first = [self.targets, self.timestamp];
+                let first = first.into_iter().take(1 + usize::from(offer.time != 0));
+                let names: Vec<_> = first.chain(names).collect();
                 let kind = AtomEnum::ATOM;
                 connection.change_property32(PropMode::REPLACE, window, property, kind, &names)?;
+                return Ok(true);
+            }
+            if request.target == self.timestamp && offer.time != 0 {
+                let (kind, time) = (AtomEnum::INTEGER, [offer.time]);
+                connection.change_property32(PropMode::REPLACE, window, property, kind, &time)?;
                 return Ok(true);
             }
             let mut formats = offer.formats.iter();

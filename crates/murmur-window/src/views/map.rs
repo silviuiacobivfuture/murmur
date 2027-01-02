@@ -121,8 +121,8 @@ fn here(app: &mut App, ui: &mut Ui, waiting: &WaitingAgents) {
     });
     legend(ui, &counts);
     draw(app, ui, &groups, &talks);
-    if count == 0 {
-        joining::explain(ui, &Missing::Agents, &joining::command(&app.model));
+    if count == 0 && joining::explain(ui, &Missing::Agents, &joining::command(&app.model)) {
+        app.new_agent();
     }
     ui.add_space(12.0);
 }

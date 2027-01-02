@@ -186,7 +186,7 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
 fn an_answer_to_a_takeover_counts_for_this_machine_only() {
     let request = cards::takeover(Role::Main);
     let id = request.id;
-    let mut stage = stage(cards::moving(vec![request]), Key::Num4);
+    let mut stage = stage(cards::moving(vec![request]), Key::Num6);
     stage.click_on("Make laptop the main machine? Answer");
     shows(
         &stage,

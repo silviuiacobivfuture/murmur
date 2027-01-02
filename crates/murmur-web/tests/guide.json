@@ -50,7 +50,7 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [
@@ -242,17 +242,21 @@
         "word": "Now"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [
           {
+            "copy": "murmur agents start",
+            "text": "\"New agent\" starts one on any of your machines, in a window or in the background. In a terminal, this does the same."
+          },
+          {
             "copy": "/murmur",
-            "text": "desk: Open Claude Code there, and type this in it."
+            "text": "For a Claude session that is open already, type this in it."
           }
         ],
         "mark": "later",
-        "other": null,
+        "other": "Add a running Claude",
         "state": "No agent is in the room.",
         "step": "agents",
         "title": "Agents",
@@ -260,7 +264,7 @@
         "word": "Later"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [],
@@ -425,21 +429,25 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [
           {
-            "copy": "/murmur",
-            "text": "desk: Open Claude Code there, and type this in it."
-          },
-          {
             "copy": "murmur plugin install",
             "text": "laptop: Claude Code does not know murmur. Type this in a terminal there."
+          },
+          {
+            "copy": "murmur agents start",
+            "text": "\"New agent\" starts one on any of your machines, in a window or in the background. In a terminal, this does the same."
+          },
+          {
+            "copy": "/murmur",
+            "text": "For a Claude session that is open already, type this in it."
           }
         ],
         "mark": "now",
-        "other": null,
+        "other": "Add a running Claude",
         "state": "No agent is in the room.",
         "step": "agents",
         "title": "Agents",
@@ -447,7 +455,7 @@
         "word": "Now"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [],
@@ -617,7 +625,7 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [
@@ -809,7 +817,7 @@
         "word": "Done"
       },
       {
-        "action": "Add agents",
+        "action": "New agent",
         "can_skip": false,
         "is_extra": false,
         "lines": [

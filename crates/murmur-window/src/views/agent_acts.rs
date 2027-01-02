@@ -94,15 +94,19 @@ fn acts(app: &App, with: &Recipient) -> Vec<Act> {
         }
     }
     if app.model.sorted.thread(with).is_some() {
-        let about = "It comes back with a new message.";
-        let words = [icons::TRASH, "Remove chat", about];
+        let about = "Only from this list. Nothing is deleted, and a new message shows it again.";
+        let words = [icons::X, "Hide chat", about];
         add(words, blocked, Does::Remove);
     }
-    if let Some((_, (machine, agent))) = found {
+    if let Some((who, (machine, agent))) = found {
         let is_leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
         let leaving = is_leaving.then(|| "murmur removes it when its machine is back".to_owned());
         let about = "Its Claude keeps running and can join again.";
-        let dismiss = Overlay::Confirm(machines::dismiss(machine, &agent.name));
+        let dismiss = Overlay::Confirm(machines::dismiss(
+            machine,
+            &agent.name,
+            app.model.is_lead(who),
+        ));
         let words = [icons::TRASH, "Remove from the room", about];
         add(words, own.or(leaving), Does::Open(Box::new(dismiss)));
     }

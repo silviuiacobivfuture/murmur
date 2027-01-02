@@ -6,7 +6,7 @@ use murmur_proto::MachineInfo;
 
 use crate::{
     icons,
-    kit::{self, icon_button},
+    kit::{self, Button, icon_button},
     model::Model,
     people, theme,
 };
@@ -54,24 +54,32 @@ pub fn command(model: &Model) -> String {
     }
 }
 
-pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
+/// Returns whether to start a new one.
+#[must_use]
+pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) -> bool {
     let (title, place) = match missing {
         Missing::Name => {
             kit::note(ui, "Nobody here has this name.");
-            return;
+            return false;
         }
         Missing::Agents => (
             "No agent has joined yet".to_owned(),
-            "On the machine where it should work:".to_owned(),
+            "Or bring in a Claude. On its machine:".to_owned(),
         ),
         Missing::On(names) => (
             format!("No agent has joined on {names}"),
-            format!("On {names}:"),
+            format!("Or bring in a Claude. On {names}:"),
         ),
     };
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         kit::text(ui, &title, theme::medium(theme::BODY), None).on_hover_text(&title);
+        let start = Button::new("New agent").icon(icons::ROBOT).primary();
+        let pressed = ui.add(start).clicked();
+        kit::note(
+            ui,
+            "You choose the machine, the folder, and a window or the background.",
+        );
         kit::note(ui, place);
         step(ui, "1. Open a terminal and run `claude`.", "claude");
         step(ui, &format!("2. Type {join} in it."), join);
@@ -82,7 +90,9 @@ pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
              start claude again.",
             "murmur plugin install",
         );
-    });
+        pressed
+    })
+    .inner
 }
 
 /// An instruction with a button that copies its command.

@@ -1,12 +1,27 @@
 //! Uses the clipboard of Wayland where that is possible, else the one of X11.
 
-use super::{Clip, wayland, x11_read, x11_write};
+use super::{Clip, Source, wayland, x11_read, x11_write};
 use crate::DesktopError;
 
 pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     // An X11 display was asked for if it has a name.
     let on_wayland = display.is_none().then(wayland::read).flatten();
     on_wayland.unwrap_or_else(|| x11_read::read(display))
+}
+
+/// What was marked or copied last.
+pub(super) fn latest(display: Option<&str>) -> Result<(Clip, Source), DesktopError> {
+    let on_wayland = display.is_none().then(wayland::read).flatten();
+    match on_wayland {
+        Some(read) => read.map(|clip| (clip, Source::Copied)),
+        None => x11_read::latest(display),
+    }
+}
+
+/// Changes with each copy. `None` if nobody can tell.
+pub(super) fn stamp(display: Option<&str>) -> Option<u64> {
+    let on_x11 = display.is_some() || !wayland::is_possible();
+    on_x11.then(|| x11_read::stamp(display)).flatten()
 }
 
 pub(super) enum Owner {
@@ -20,6 +35,13 @@ impl Owner {
             return Ok(Self::Wayland(wayland::Owner::default()));
         }
         x11_write::Owner::new(display).map(Self::X11)
+    }
+
+    /// The next contents take the place of what is marked as well, where that is possible.
+    pub fn also_marked(&mut self) {
+        if let Self::X11(owner) = self {
+            owner.also_marked();
+        }
     }
 
     pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {

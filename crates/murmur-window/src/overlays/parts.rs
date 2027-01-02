@@ -5,7 +5,7 @@ use murmur_proto::Failure;
 
 use super::Next;
 use crate::{
-    icons,
+    control, icons,
     kit::{self, icon_button},
     text,
     theme::{self, Palette},
@@ -47,6 +47,18 @@ pub fn title(ui: &mut Ui, title: &str) -> bool {
     .inner
 }
 
+const LOG_IN: &str = "Fix: log in with your murmur password. It is not the PIN of a room.";
+
+fn wants_login() -> egui::Id {
+    egui::Id::unique("wants login")
+}
+
+/// Whether "Log in" was pressed below an error since this was asked last.
+pub(super) fn takes_login(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|data| data.remove_temp::<bool>(wants_login()))
+        .is_some()
+}
+
 /// Why the last attempt failed.
 pub fn failure_lines(ui: &mut Ui, failure: &Failure) {
     let line = format!("{} [{}]", text::clean(&failure.message), failure.code);
@@ -54,6 +66,19 @@ pub fn failure_lines(ui: &mut Ui, failure: &Failure) {
     let line = RichText::new(line).font(theme::medium(theme::BODY));
     ui.add(Label::new(line.color(color)).wrap());
     kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
+    if failure.code == control::NEEDS_LOGIN[0] {
+        // No view can forget it, because this is where all of them show an error.
+        kit::note(ui, LOG_IN);
+        let pressed = kit::controls(ui, |ui| {
+            ui.add(kit::Button::new("Log in").icon(icons::LOCK_OPEN).primary())
+                .clicked()
+        });
+        if pressed {
+            ui.data_mut(|data| data.insert_temp(wants_login(), true));
+            ui.ctx().request_repaint();
+        }
+        return;
+    }
     kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
 }
 

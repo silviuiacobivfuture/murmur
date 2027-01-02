@@ -41,6 +41,9 @@ needs you asks for the password, and then for the PIN if the room has one. The w
 time that you open it from a terminal. murmur also refuses a Claude on Windows, and the programs that
 it started.
 
+In the window, each message "you are not logged in here" has the button "Log in". Type your murmur
+password there, not the PIN of the room. Then the view loads by itself.
+
 ## Agents cannot log in
 
 A Claude that you start in your terminal does not have your login. murmur asks the system which
