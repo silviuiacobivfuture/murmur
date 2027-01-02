@@ -11,6 +11,7 @@ Examples:
   murmur tasks show SHOP-12
   murmur tasks new \"Customers can pay by card\" --project SHOP
   murmur tasks plan SHOP-12 --part-of SHOP-10 --after SHOP-11 --risk money
+  murmur tasks proposals                    What agents propose
   murmur tasks finish SHOP-12
   murmur tasks give-back SHOP-12 \"The receipt is missing\"
 
@@ -117,6 +118,18 @@ pub enum Place {
     Later,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AnswerWord {
+    /// It is a task now
+    Added,
+    /// The task that it is about has the new text
+    Changed,
+    /// Another task has it already
+    Joined,
+    /// Not wanted
+    Refused,
+}
+
 /// A text that is left out is asked for.
 #[derive(Debug, Subcommand)]
 pub enum Tasks {
@@ -199,6 +212,26 @@ pub enum Tasks {
         #[arg(long, value_name = "TEXT")]
         checked: Option<String>,
     },
+    /// Show what agents propose. The lead answers, or you do
+    Proposals {
+        /// Also those that have an answer
+        #[arg(long, short)]
+        all: bool,
+    },
+    /// Answer a proposal in the place of the lead
+    Answer {
+        /// The key that `murmur tasks proposals` shows
+        proposal: String,
+        answer: AnswerWord,
+        /// The task that it became, or that it is joined with [default for added: a new one]
+        #[arg(value_name = "TASK")]
+        task: Option<String>,
+        /// What the agent reads. You have to say why if you refuse it
+        #[arg(long, value_name = "TEXT")]
+        why: Option<String>,
+    },
+    /// Write something about a task. It changes nothing else
+    Comment { task: String, text: Option<String> },
     /// Move a task to To do or to Later, or open it again
     Move {
         task: String,

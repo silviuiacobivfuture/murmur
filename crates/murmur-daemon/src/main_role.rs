@@ -263,7 +263,10 @@ pub(crate) async fn take_back(
 /// each of them is doing.
 /// The main machine is the same in all rooms, and may not be in this one.
 pub(crate) fn roles(house: &House, _: &Hub, active: &Active) -> Roles {
-    lock(&house.main_role.picture).roles(&active.enrolment.room)
+    Roles {
+        lead_change: active.engine.lead_change(),
+        ..lock(&house.main_role.picture).roles(&active.enrolment.room)
+    }
 }
 
 /// Why something that needs the page cannot be done here.

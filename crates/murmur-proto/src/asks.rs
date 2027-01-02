@@ -18,6 +18,13 @@ pub enum RoomAsk {
         from: Sender,
         patch: RoomPatch<Address>,
     },
+    /// What leads wrote down for the next one. With `text`, an agent that leads or led
+    /// replaces its own. `Reply::LeadNotes`.
+    LeadNotes {
+        from: Sender,
+        #[serde(default)]
+        text: Option<String>,
+    },
     /// Which setting decides about a message between two agents. `Reply::Why`.
     Why {
         from: Address,

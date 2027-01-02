@@ -63,7 +63,6 @@ pub use error::{DialogError, EngineError};
 pub use find::Words;
 pub use handover::Lead;
 pub use history::Retention;
-pub use leads::KnownNotes;
 pub use messages::MESSAGE_LIFETIME_MILLIS;
 pub use phones::KnownPass;
 pub use roles::{Asked, Ended, MainChoice};

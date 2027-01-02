@@ -9,6 +9,13 @@ pub struct Timing {
     /// The main machine is replaced after it was away this long, and a
     /// lead counts as gone.
     pub missing: Duration,
+    /// Another lead follows one that cannot lead for this long. Longer than `missing`, so a
+    /// laptop that naps keeps it.
+    pub lead_takes: Duration,
+    /// After a machine said that it starts a lead, others can say that they did so first.
+    pub lead_settles: Duration,
+    /// A lead that works and shows nothing new for this long is stuck.
+    pub lead_stuck: Duration,
     /// A machine that stood still this long was asleep: others may have replaced
     /// it, and an answer from before counts no more.
     pub asleep: Duration,
@@ -89,6 +96,9 @@ impl Default for Timing {
         Self {
             look: Duration::from_secs(30),
             missing: Duration::from_secs(120),
+            lead_takes: Duration::from_secs(180),
+            lead_settles: Duration::from_secs(10),
+            lead_stuck: Duration::from_secs(60 * 60),
             asleep: Duration::from_secs(120),
             own_net: Duration::from_secs(60),
             calm: Duration::from_secs(300),

@@ -138,6 +138,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
         status.tasks = tasks::open(hub, active);
+        status.proposals = tasks::proposals(active, false);
         status.guide = Some(guide::facts(engine));
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         let altered = engine.altered_requests(now());

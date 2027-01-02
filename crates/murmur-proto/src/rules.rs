@@ -204,6 +204,7 @@ impl RoomAsk {
     fn rule(&self) -> Rule {
         match self {
             Self::Change { .. }
+            | Self::LeadNotes { .. }
             | Self::UseTemplate { .. }
             | Self::Why { .. }
             | Self::Templates

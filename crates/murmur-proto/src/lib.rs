@@ -127,7 +127,9 @@ pub use help::{
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
-pub use leading::{LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES};
+pub use leading::{
+    LeadChange, LeadGone, LeadLack, LeadNotes, LeadStep, MAX_LEAD_NOTES, ShownNotes,
+};
 pub use level::{Check, FlowCheck, FlowRules, Level, Preset, ProjectLevel, ProjectLevels};
 pub use local::{
     AtLogin, LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST,
@@ -176,7 +178,7 @@ pub use reply::{
 pub use request::Request;
 pub use roles::{
     CONTEXT_MARKS, EndedRequest, Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId,
-    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
+    ROLE_REQUEST_MILLIS, Role, RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, SeenGone, Start,
 };
 pub use room::{
     AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,

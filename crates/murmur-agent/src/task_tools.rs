@@ -5,6 +5,7 @@
 mod arguments;
 mod free;
 mod plan;
+mod propose;
 mod refusals;
 mod way;
 
@@ -20,6 +21,7 @@ pub(crate) use arguments::{
 };
 use free::{is_free, is_free_project, let_pass};
 use plan::{doubt, is_careful, plan_of};
+pub(crate) use propose::{TaskAnswerArguments, is_alone, waiting};
 pub(crate) use refusals::Refusals;
 use refusals::number;
 
@@ -65,7 +67,7 @@ impl Caller<'_> {
         if let Some(problem) = &list.problem {
             let (why, fix) = (&problem.why, &problem.fix);
             out += &format!("Note: {}, because {why}. {fix}\n", problem.message);
-        } else if list.tasks.is_empty() {
+        } else if list.tasks.is_empty() && list.proposals.is_empty() {
             out += "There are no such tasks.\n";
         }
         let tasks: Vec<_> = list.tasks.iter().collect();
@@ -73,6 +75,8 @@ impl Caller<'_> {
         if list.more {
             out += "There are more tasks than fit. Ask for those of one project.\n";
         }
+        let is_lead = me.status.lead.as_ref() == Some(&me.address);
+        out += &propose::listed(&list.proposals, &me.address, is_lead);
         Ok(out)
     }
 
@@ -142,14 +146,15 @@ impl Caller<'_> {
             }
             (TaskAct::New { later: true, .. }, true) => "Nobody begins it now.",
             (TaskAct::New { .. }, true) => "Give it with task_give to a worker of its project.",
-            (TaskAct::New { .. }, false) => {
-                "This is a wish. The lead gets it and decides, so do not begin it by yourself."
-            }
+            (_, false) => propose::WAITS,
             _ => "Its worker is told what changed.",
         };
         let answer = match (is_new, &act) {
             (true, _) => self.plan_new(&me, act, plan, sure, next).await,
-            (false, TaskAct::Edit { task, .. }) if plan != TaskPlan::default() => {
+            // What changes the plan is for the lead too, so a proposal is only the text.
+            (false, TaskAct::Edit { task, .. })
+                if plan != TaskPlan::default() && (is_lead || is_free) =>
+            {
                 let task = Planned::Known(task.clone());
                 self.act(&me, act, sure, "").await?;
                 self.plan(&me, task, plan, sure, next).await
@@ -178,6 +183,11 @@ impl Caller<'_> {
             return self.act(&me, act, false, next).await;
         }
         let note = asked.note;
+        if to == me.address && !note.trim().is_empty() {
+            return Err(AgentError::Arguments(
+                "a note to yourself reaches nobody: leave it out".into(),
+            ));
+        }
         let act = TaskAct::Give { task, to, note };
         let next = "It gets the task as a message, which the Human may have to allow first. murmur \
                     tells you when something happens, so do not ask how it goes.";
@@ -203,10 +213,10 @@ impl Caller<'_> {
         if !asked.tried.is_empty() && !is_accept {
             return Err(AgentError::Arguments("tried is only for accept".into()));
         }
-        let has_text = !matches!(asked.to, Step::Accept | Step::GoesOn);
+        let has_text = !matches!(asked.to, Step::Accept | Step::GoesOn | Step::Claim);
         if !has_text && !text.is_empty() {
             return Err(AgentError::Arguments(
-                "accept and goes_on take no text: say in `tried` what you tried. If something is \
+                "accept, goes_on and claim take no text: say in `tried` what you tried. If something is \
                  missing, give the task back, or say what it waits for"
                     .into(),
             ));
@@ -243,6 +253,17 @@ impl Caller<'_> {
                      nobody a message about it. You are free for the next one.",
                 )
             }
+            Step::Claim => {
+                let (to, note) = (me.address.clone(), String::new());
+                (
+                    TaskAct::Give { task, to, note },
+                    "It is yours. Read it in full with `tasks` before you begin.",
+                )
+            }
+            Step::Comment => (
+                TaskAct::Comment { task, text: said },
+                "Everybody can read it in Plane. It changes nothing about the task.",
+            ),
             Step::Waiting => {
                 let act = TaskAct::Wait { task, what: said };
                 let next = "The lead sees that. Once it is there, say goes_on and go on.";

@@ -13,6 +13,7 @@ mod how;
 mod identity;
 mod ids;
 mod instances;
+mod lead_tools;
 mod locate;
 mod mcp;
 mod overview;

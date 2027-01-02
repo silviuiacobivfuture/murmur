@@ -179,6 +179,22 @@ impl Engine {
         shown.collect()
     }
 
+    /// An agent here takes a task that nobody has, and begins it. Both or none.
+    pub fn claim_task(
+        &mut self,
+        by: &Author,
+        give: TaskAct,
+        sure: bool,
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
+        let task = give.task().cloned().ok_or(EngineError::Internal)?;
+        self.transact(now, |engine| {
+            let id = engine.act(by.clone(), give, None, sure, now)?;
+            engine.act_alone(by.clone(), TaskAct::Begin { task }, Vec::new(), now)?;
+            Ok(id)
+        })
+    }
+
     /// What people type for one, also with an answer.
     pub fn proposal_id(&self, typed: &str) -> Result<EntryId, EngineError> {
         let typed = typed.trim();
@@ -190,7 +206,7 @@ impl Engine {
     }
 
     /// Whether an agent here leads, or nobody has to, since the Human does it.
-    fn may_lead(&self, by: &Author) -> bool {
+    pub fn may_lead(&self, by: &Author) -> bool {
         match by {
             Author::Agent(agent) => self.present_lead() == Some(self.own_agent(agent)),
             Author::Human | Author::Somebody => true,

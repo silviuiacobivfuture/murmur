@@ -54,6 +54,9 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
     }
     if let Some(chosen) = &status.lead {
         out += &format!("\nLead: {chosen}\n");
+        if let Some(change) = &status.roles.lead_change {
+            out += &format!("{}\n", change.words);
+        }
     }
     out += &format!("\nGroups: {}\n", groups(status));
     if let Some(lacks) = room_text::lacks(&status.settings) {
@@ -176,12 +179,13 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
     out += &match &status.lead {
         // What it does with tasks is told apart.
         Some(chosen) if chosen == me && status.settings.has_checks() => {
-            " You are the lead.".to_owned()
+            format!(" You are the lead. {KEEPS}")
         }
-        Some(chosen) if chosen == me => " You are the lead: when the Human's task \
+        Some(chosen) if chosen == me => format!(
+            " You are the lead: when the Human's task \
             involves several agents, plan it, hand out the parts, keep track of them and report \
-            the result. That gives you no say over what the Human decides."
-            .to_owned(),
+            the result. That gives you no say over what the Human decides. {KEEPS}"
+        ),
         Some(chosen) => {
             format!(" {chosen} is the lead, which coordinates work that involves several agents.")
         }
@@ -192,13 +196,18 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
            murmur's send tool to ask, share or hand over work. The messaging skill explains how."
 }
 
+/// What belongs to the room and not to its lead, so that the next one finds it.
+const KEEPS: &str = "Check the purpose of the room with `room`, and correct it with \
+    `room_change` when it is missing or not true any more. Keep your `lead_notes` up to date: \
+    if you are gone, another agent leads by them.";
+
 /// What a Claude has to know that murmur started to lead.
 pub(crate) fn leader(status: &Status, me: &Address) -> String {
     format!(
-        "murmur: the Human had you started as the agent {me}, to lead the Claude agents that \
+        "murmur: you were started as the agent {me}, to lead the Claude agents that \
          work together in this room. The Human is your user, but nobody is at your terminal: \
          they read and answer in murmur, and they decide there about every tool that needs \
-         permission. {} {}",
+         permission. {KEEPS} {} {}",
         policy(status, me),
         teammates(status, me),
     )

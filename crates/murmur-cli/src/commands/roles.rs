@@ -130,7 +130,8 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
                 "main": roles.main, "page": page, "order": roles.order, "request": request,
             }),
             Role::Lead => json!({
-                "lead": status.lead, "starts_on": roles.lead_on, "request": request,
+                "lead": status.lead, "change": roles.lead_change, "leading": roles.leading,
+                "starts_on": roles.lead_on, "request": request,
             }),
         })?;
         return Ok(exit::OK);
@@ -163,7 +164,18 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
                 let words = who_leads(&status).map(|(tone, text)| look.paint(tone, &text));
                 let title = look.paint(Tone::Quiet, &format!("{:<14}", "Lead"));
                 let place = holder(&look, &status, "New leads on", roles.lead_on.as_ref());
-                format!("{title}{}\n{place}", words.concat())
+                let why = match (&roles.lead_change, &roles.leading) {
+                    (
+                        _,
+                        murmur_proto::Leading::Away {
+                            missing: Some(missing),
+                            ..
+                        },
+                    ) => format!("{}\n", clean(missing)),
+                    (Some(change), _) => format!("{}\n", clean(&change.words)),
+                    (None, _) => String::new(),
+                };
+                format!("{title}{}\n{why}{place}", words.concat())
             }
         },
     };
@@ -180,7 +192,8 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
         ),
         (None, Role::Lead) => look.hint(
             "`murmur lead <agent@machine>` chooses another one, `murmur lead --start` starts a new \
-             one, and `murmur lead --on <machine>` asks that new ones start there.",
+             one, and `murmur lead --notes` shows what leads wrote down. If the lead is gone, \
+             another one takes over by itself.",
         ),
     };
     env.print(&text)?;

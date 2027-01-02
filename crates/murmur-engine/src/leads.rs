@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use murmur_core::{Address, Label, MachineId};
 use murmur_proto::{
     AgentRef, EntryId, Event, Held, LeadChange, LeadGone, LeadNotes, LeadStep, MAX_LEAD_NOTES,
-    Packed, Refused,
+    Packed, Refused, ShownNotes,
 };
 
 use crate::{Engine, EngineError, members::Moment};
@@ -118,15 +118,6 @@ impl Leads {
     pub(crate) fn is_needed(&self, id: EntryId) -> bool {
         self.notes.values().any(|(at, ..)| id_of(*at) == id)
     }
-}
-
-/// What a lead wrote down for the next one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KnownNotes {
-    pub by: Address,
-    /// In Unix milliseconds.
-    pub at: u64,
-    pub text: String,
 }
 
 impl Engine {
@@ -367,7 +358,7 @@ impl Engine {
 
     /// What leads wrote down, the present one first and then the latest. Nothing on the
     /// machines of guests.
-    pub fn lead_notes(&self) -> Vec<KnownNotes> {
+    pub fn lead_notes(&self) -> Vec<ShownNotes> {
         if !self.is_owners() {
             return Vec::new();
         }
@@ -391,7 +382,7 @@ impl Engine {
                     machine: self.last_name(*machine)?,
                 };
                 let text = text.clone();
-                Some(KnownNotes { by, at: *at, text })
+                Some(ShownNotes { by, at: *at, text })
             });
         shown.collect()
     }

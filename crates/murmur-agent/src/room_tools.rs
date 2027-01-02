@@ -323,7 +323,9 @@ fn whole(me: &Identity, max: usize) -> String {
     };
     out += &match &status.lead {
         Some(lead) => format!("Lead: {lead}\n"),
-        None => "Lead: none, the Human chooses one\n".into(),
+        None => {
+            "Lead: none. murmur gives the lead to another agent, or the Human chooses one\n".into()
+        }
     };
     out += "Agents\n";
     for one in &settings.agents {

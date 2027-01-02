@@ -121,6 +121,7 @@ pub(crate) async fn ordered(
         what: What::Lead {
             replaces,
             model: None,
+            why: None,
         },
         window: false,
     };
@@ -210,6 +211,7 @@ fn new(house: &Arc<House>, room: &Room, agent: NewAgent) -> Result<StartReply, D
                 Ok::<_, DaemonError>(chosen)
             })?,
             model: agent.model.clone(),
+            why: None,
         },
         false => What::New(Box::new(agent.clone())),
     };

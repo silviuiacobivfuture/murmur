@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use murmur_core::Label;
 use murmur_engine::{Engine, EngineError};
-use murmur_proto::{LastTurn, TurnEnd};
+use murmur_proto::{Author, LastTurn, TurnEnd};
 
 use crate::hub::now;
 
@@ -59,8 +59,16 @@ pub(crate) fn note(
     save(engine, turns)
 }
 
+/// The same for whoever did it. The Human has no turns.
+pub(super) fn acted_by(engine: &mut Engine, by: &Author) -> Result<(), EngineError> {
+    match by {
+        Author::Agent(agent) => acted(engine, agent),
+        Author::Human | Author::Somebody => Ok(()),
+    }
+}
+
 /// It did something to a task, so it is not silent any more.
-pub(super) fn acted(engine: &mut Engine, agent: &Label) -> Result<(), EngineError> {
+fn acted(engine: &mut Engine, agent: &Label) -> Result<(), EngineError> {
     let Some(session) = engine.session_named(agent) else {
         return Ok(());
     };

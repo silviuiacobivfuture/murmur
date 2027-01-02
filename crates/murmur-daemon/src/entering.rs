@@ -10,7 +10,7 @@ use crate::{
     DaemonError, asks,
     defaults::Protection,
     house::{House, Room},
-    join, main_role, own,
+    join, main_role, own, start,
 };
 
 pub(crate) async fn create(
@@ -25,6 +25,7 @@ pub(crate) async fn create(
         join::create(&room.hub, &room.net, name, machine, protection).await
     };
     let entered = house.enter(another, create).await?;
+    start::wants_first(&entered.hub);
     // The room is there. If the page cannot start, the Human is told.
     let _ = main_role::begin(house, &entered.hub).await;
     own::entered(house).await?;

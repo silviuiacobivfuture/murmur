@@ -88,6 +88,15 @@ pub struct LeadNotes {
     pub text: String,
 }
 
+/// Notes as they are shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShownNotes {
+    pub by: Address,
+    /// In Unix milliseconds.
+    pub at: u64,
+    pub text: String,
+}
+
 /// Why the present one leads, if murmur chose it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadChange {
@@ -120,8 +129,7 @@ impl LeadChange {
 }
 
 /// Why nobody could take over. Each one has what the Human can do.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LeadLack {
     /// Nothing can start without one.
     NoPin,
@@ -132,6 +140,8 @@ pub enum LeadLack {
     StartFailed(Label),
     /// So many were started within an hour.
     TooMany(usize),
+    /// Other agents run, and all of them are in the middle of something.
+    Busy,
     /// No other agent runs, or all of them are stopped by an error.
     NoAgent,
 }
@@ -154,6 +164,7 @@ impl LeadLack {
                 "murmur started {count} leads within one hour, so it waits. Look why they stop, \
                  or start one yourself."
             ),
+            Self::Busy => "All other agents are busy. The first one that is free leads.".into(),
             Self::NoAgent => {
                 "No other agent of yours can lead now. Open a Claude and type `/murmur` in it."
                     .into()

@@ -33,6 +33,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
     let find = |typed: &str| key(&status, typed);
     let done = match command {
         // Handled before, since they decide nothing.
+        Tasks::Proposals { .. } | Tasks::Answer { .. } => Err(CliError::UnexpectedReply),
         Tasks::List(_) | Tasks::Show { .. } | Tasks::Flow { .. } | Tasks::Refresh => {
             Err(CliError::UnexpectedReply)
         }
@@ -130,6 +131,12 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
             let task = find(&task);
             let act = TaskAct::Move { task, to, why };
             send(env, daemon, act, |key| format!("Moved {key} to {word}.")).await
+        }
+        Tasks::Comment { task, text } => {
+            let text = words(env, text, "What should everybody know?")?;
+            let task = find(&task);
+            let act = TaskAct::Comment { task, text };
+            send(env, daemon, act, |key| format!("Wrote that about {key}.")).await
         }
         Tasks::Wait { task, what } => {
             let what = words(env, what, "What has to happen first?")?;

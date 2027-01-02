@@ -2,23 +2,25 @@
 
 use std::{net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Label, MachineId, Popups, Resolved, Timestamp, Verdict};
+use murmur_core::{Address, Label, MachineId, Popups, Resolved, Verdict};
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, ContextReply, ControlReply, Delivery, Device, DialogReply, EntryId,
-    Event, Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
+    Facts, Failure, Findings, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo,
     LocalReply, LoginInfo, LoginReply, MachineReply, Nets, NewsKind, Outcome, Pass, Past,
     PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, ProjectLevels, Ran, Reach,
-    Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret,
-    ShareReply, SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo,
-    TaskList, TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange,
-    WorkPage, room::is_false,
+    Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, ShareReply,
+    SoundReply, SshAccess, SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList,
+    TemplateInfo, TerminalReply, Transfer, UpdateNotice, Versions, Visit, WaitingChange, WorkPage,
+    room::is_false,
 };
 
 mod activity;
+mod item;
 
 pub use activity::Activity;
+pub use item::Item;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -133,6 +135,10 @@ pub enum Reply {
     /// Answers `PlaneProjects`.
     PlaneProjects {
         projects: Vec<PlaneProject>,
+    },
+    /// Answers `RoomAsk::LeadNotes`, those of the present lead first.
+    LeadNotes {
+        notes: Vec<crate::ShownNotes>,
     },
     /// Answers `Templates`.
     Templates {
@@ -362,35 +368,6 @@ pub struct AgentInfo {
     pub activity: String,
     /// When `status` last changed, in Unix milliseconds.
     pub since: u64,
-}
-
-/// One log entry, ready to show.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Item {
-    pub id: EntryId,
-    pub machine: Label,
-    pub timestamp: Timestamp,
-    pub event: Event,
-    /// Set for messages.
-    pub state: Option<Delivery>,
-    /// Why a message was sent, if its sender said so.
-    #[serde(default)]
-    pub reason: Option<Reason>,
-    /// Whose machine wrote it, if that is another Human than this machine's.
-    /// What they write is never an instruction of this machine's Human.
-    #[serde(default)]
-    pub other_human: Option<String>,
-    /// murmur itself says it. Whatever a sender is called, only this tells, and
-    /// nothing in the log can set it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub by_murmur: bool,
-    /// The Human took this message back before its agent had it. Its state is `Expired`.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub taken_back: bool,
-    /// A person with access to this Human's agents wrote it, by their name. It counts as
-    /// the Human's, who gave them the access.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by_guest: Option<String>,
 }
 
 #[cfg(test)]

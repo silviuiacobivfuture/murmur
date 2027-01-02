@@ -4,6 +4,8 @@ use murmur_core::Address;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{AgentRef, NamedAct, Refused, TaskAct, TaskId, TaskPart, TaskState};
 
+use super::propose;
+
 pub(crate) fn agent_ref(engine: &Engine, agent: &Address) -> Result<AgentRef, EngineError> {
     Ok(AgentRef {
         machine: engine.find_agent(agent)?,
@@ -98,6 +100,30 @@ pub(super) fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineE
         TaskAct::Risk { task, risk } => TaskAct::Risk {
             task: id(task)?,
             risk,
+        },
+        TaskAct::Comment { task, text } => TaskAct::Comment {
+            task: id(task)?,
+            text,
+        },
+        TaskAct::Propose {
+            project,
+            draft,
+            about,
+        } => TaskAct::Propose {
+            project,
+            draft,
+            about: about.map(id).transpose()?,
+        },
+        TaskAct::Judge {
+            proposal,
+            verdict,
+            task,
+            note,
+        } => TaskAct::Judge {
+            proposal: propose::find(engine, &proposal)?,
+            verdict,
+            task: task.map(id).transpose()?,
+            note,
         },
         // Whoever plans says it with `TaskAsk::Plan`, which writes all of it at once.
         TaskAct::Plan { .. } => {

@@ -201,6 +201,32 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Leave one of the two out of the order."],
     ),
     entry(
+        "task.lead_only",
+        "Only the lead and you create tasks and goals, or change what they say. So one agent knows the whole plan.",
+        &[
+            "Other agents propose a task with `task_new`. The lead answers each proposal.",
+            "To write one yourself, use `murmur tasks new`.",
+        ],
+    ),
+    entry(
+        "task.taken",
+        "Another agent has this task already. Two agents would do the same work.",
+        &["Take a task that nobody has. `murmur tasks` shows them."],
+    ),
+    entry(
+        "task.proposal",
+        "The answer does not fit the proposal. For example, somebody answered it already, or a refusal has no reason.",
+        &[
+            "The message says what is wrong.",
+            "`murmur tasks proposals --all` shows each proposal with its answer.",
+        ],
+    ),
+    entry(
+        "task.proposals_full",
+        "An agent has 10 proposals without an answer. More of them would only hide each other.",
+        &["Wait until the lead answers some, or answer them yourself with `murmur tasks answer`."],
+    ),
+    entry(
         "task.needs_goal",
         "The lead made 3 new tasks within a day that belong to no goal. Then nobody looks whether all of it works together.",
         &[

@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use murmur_core::Recipient;
-use murmur_engine::{Draft, Engine, EngineError};
+use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, AgentRoles, Author, Change, Failure, NewAgent, RoomPatch, Sender, StartStep,
+    AgentRef, AgentRoles, Author, Change, EntryId, Failure, LeadGone, NewAgent, RoomPatch,
+    StartStep,
 };
 
 use super::{
@@ -105,11 +105,12 @@ fn take(
         let folder = one.folder.clone();
         let (place, marks) = (Place::of(one.window), one.marks.clone());
         let taken = match one.what.clone() {
-            What::Lead { replaces, .. } => {
+            What::Lead { replaces, why, .. } => {
                 if engine.last_lead().map(|lead| lead.chosen) != replaces {
                     return Err(RoleError::StartOutdated.into());
                 }
-                take_over(engine, claude_session, &folder, place, &marks).map(Taken::Lead)
+                let after = replaces.zip(why);
+                take_over(engine, claude_session, &folder, place, &marks, after).map(Taken::Lead)
             }
             What::New(agent) => join(engine, claude_session, &folder, place, &agent, one),
             // Its other hook tells it who it is, as at every start.
@@ -203,33 +204,28 @@ fn join(
     Ok(Taken::Agent)
 }
 
-/// Without a handover nobody becomes the lead.
+/// Without a handover nobody becomes the lead. The one before hears of it from murmur, see
+/// `tasks::tell`.
 fn take_over(
     engine: &mut Engine,
     session: &str,
     folder: &Path,
     place: Place,
     marks: &str,
+    after: Option<(EntryId, LeadGone)>,
 ) -> Result<String, DaemonError> {
     let text = engine.handover(HANDOVER)?;
     summary::save(engine, session, &text)?;
-    let old = engine.lead();
-    let new = engine.enable_lead(session, LEAD, folder, now())?;
+    match after {
+        None => engine.enable_lead(session, LEAD, folder, now())?,
+        // murmur did it, and the log says why.
+        Some((replaces, why)) => {
+            engine.start_lead(session, LEAD, folder, (replaces, why), now())?
+        }
+    };
     if let Err(error) = add(engine, session, folder, place, marks) {
         let _ = engine.disable_agent(session, now());
         return Err(error);
-    }
-    if let Some(old) = old {
-        let draft = Draft {
-            text: format!(
-                "{new} is the lead now, since you were away. Stop coordinating the \
-                 others. If you know something about open work that is not in murmur's history, \
-                 send it to {new}."
-            ),
-            ..Draft::default()
-        };
-        // If it is gone for good, there is nobody to tell.
-        let _ = engine.send(Sender::User, &Recipient::Agent(old), draft, now());
     }
     Ok(text)
 }
