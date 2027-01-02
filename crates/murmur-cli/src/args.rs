@@ -1,6 +1,7 @@
 //! The command line. To add a command: add a variant to `Command`, a function
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
+mod around;
 mod aside;
 mod context;
 mod groups;
@@ -25,6 +26,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+pub use around::*;
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
@@ -121,6 +123,9 @@ pub enum Command {
         #[command(subcommand)]
         command: Person,
     },
+    /// Find people and rooms on your net, and ask to join or for an agent
+    #[command(after_help = AROUND)]
+    Around(Around),
     /// Show the room, its machines and what needs your attention
     Status {
         /// Keep it on the screen, move through it and answer what waits

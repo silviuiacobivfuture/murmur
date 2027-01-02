@@ -165,6 +165,9 @@ fn messages_between_machines_keep_their_bytes() {
         machines: vec![label("desk")],
     };
     lines += &all("host", &[own]);
+    // New in 0.9.0.
+    lines += &all("joiner", &[JoinerMessage::Net(r#""who""#.into())]);
+    lines += &all("host", &[HostMessage::Net(r#""waits""#.into())]);
     let invitation: Invitation =
         serde_json::from_str(include_str!("../frozen/invitation.txt")).unwrap();
     lines += &format!("code {}\n", invitation.code().0);

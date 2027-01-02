@@ -37,7 +37,7 @@ fn every_request_has_its_rule() {
         let word = |key: &str| json[key].as_str().unwrap_or_default().to_owned();
         let mut name = format!("{} {}", word("request"), word("ask"));
         // Where it depends on what is in it.
-        for key in ["allow", "switch", "from", "note", "reply"] {
+        for key in ["allow", "switch", "from", "note", "reply", "around"] {
             if let Some(value) = json.get(key).filter(|_| depends(&request)) {
                 name += &format!(" {key}={value}");
             }
@@ -63,6 +63,7 @@ fn depends(request: &Request) -> bool {
         Request::Send { .. }
             | Request::Decide { .. }
             | Request::AnswerDialog { .. }
+            | Request::People(murmur_proto::PeopleAsk::Around(_))
             | Request::AnswerRole { .. }
             | Request::EnableAgent { .. }
             | Request::Task(murmur_proto::TaskAsk::Act { .. } | murmur_proto::TaskAsk::Plan { .. })

@@ -205,6 +205,8 @@ pub enum JoinerMessage {
     },
     /// Whose machine it is, see `HostMessage::Own`.
     DescribeOwn,
+    /// A `NetQuestion` of somebody who shares no room, as JSON.
+    Net(String),
 }
 
 /// Answers to a `JoinerMessage`.
@@ -250,6 +252,8 @@ pub enum HostMessage {
         name: Option<Label>,
         machines: Vec<Label>,
     },
+    /// A `NetAnswer`, as JSON.
+    Net(String),
 }
 
 /// The bytes a machine signs for a log entry. The hash stands for the body, so

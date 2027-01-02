@@ -19,8 +19,9 @@ use tokio::{
     time::timeout,
 };
 
+pub(crate) use crate::profile::hex;
 use crate::{
-    DaemonError, FindClaude, Starter, Timing, changes,
+    DaemonError, FindClaude, Starter, Timing, around, changes,
     clipboard::Pastes,
     contexts, control, dial, dialogs,
     fleet::Fleet,
@@ -89,6 +90,7 @@ pub(crate) struct House {
     /// Where the Human is logged in.
     pub(crate) login: Logins,
     pub(crate) sounds: sounds::State,
+    pub(crate) around: around::State,
     tasks: Mutex<JoinSet<()>>,
 }
 
@@ -134,6 +136,7 @@ impl House {
             own: Own::default(),
             login: Logins::new(config.find_place.clone()),
             sounds: sounds::State::new(config.speaker.clone()),
+            around: around::State::default(),
             tasks: Mutex::default(),
         });
         house.fleet.belongs_to(&house);
@@ -171,6 +174,7 @@ impl House {
         house.spawn(own::run(house.clone()));
         house.spawn(sounds::run(house.clone()));
         house.spawn(human::follow_borrowed(house.clone()));
+        house.spawn(around::run(house.clone()));
         Ok(house)
     }
 
@@ -392,8 +396,4 @@ async fn begin(Room { hub, net, .. }: &Room) {
     hub.spawn(dial::connector(hub.clone(), net.clone()));
     hub.spawn(dial::watch_sleep(hub.clone()));
     hub.spawn(upkeep::run(hub.clone()));
-}
-
-pub(crate) fn hex(id: &[u8]) -> String {
-    id.iter().map(|byte| format!("{byte:02x}")).collect()
 }

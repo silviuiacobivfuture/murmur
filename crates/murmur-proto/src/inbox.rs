@@ -4,8 +4,8 @@ use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ChangeInfo, ContextProposal, Item, RoleRequest, TaskInfo, TaskWish, UpdateNotice, Versions,
-    WishInfo,
+    ChangeInfo, ContextProposal, Item, KnockInfo, NetAsked, RoleRequest, TaskInfo, TaskWish,
+    UpdateNotice, Versions, WishInfo,
 };
 
 pub const INBOX_ITEMS: usize = 200;
@@ -81,6 +81,14 @@ pub enum Waiting {
     Wish {
         wish: WishInfo,
     },
+    /// Somebody on the net asks to join, or for an agent.
+    Knock {
+        knock: KnockInfo,
+    },
+    /// What became of such a request of this Human.
+    NetAnswer {
+        asked: NetAsked,
+    },
 }
 
 impl Waiting {
@@ -98,7 +106,7 @@ impl Waiting {
             | Self::Versions { .. }
             | Self::Update { .. } => reads >= 2,
             Self::Context { .. } => reads >= 3,
-            Self::Wish { .. } => reads >= 6,
+            Self::Wish { .. } | Self::Knock { .. } | Self::NetAnswer { .. } => reads >= 6,
         }
     }
 }

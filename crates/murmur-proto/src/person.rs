@@ -1,10 +1,10 @@
 //! What two people in a room write to each other. Agents take no part in it: no tool, no
 //! history and no list of theirs has it.
 
-use murmur_core::{Label, Timestamp};
+use murmur_core::{Label, MachineId, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Attachment, EntryId, HumanId, LendAnswer, room::is_false};
+use crate::{Attachment, EntryId, HumanId, Knock, LendAnswer, room::is_false};
 
 /// The body of `Event::Personal`, for the machines of two people only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,4 +104,29 @@ pub enum PersonBond {
     },
     /// By either of both, for good: the wish is taken back or the loan is over.
     Ended { wish: EntryId },
+    /// All from here on is only between the machines of one Human. Somebody on the net
+    /// asks for something. Written by the machine that they asked.
+    Knocked {
+        knock: Knock,
+        /// The key of their machine.
+        from: MachineId,
+        /// Who the net says it is: an account, or else an address.
+        source: String,
+    },
+    /// The yes without `no`, or why not. `seen` as in `Answered`.
+    KnockAnswered {
+        knock: EntryId,
+        seen: [u8; 32],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        no: Option<String>,
+    },
+    /// They took it back.
+    KnockBack { knock: EntryId },
+    /// Whether others on the net see this room.
+    RoomShown { shown: bool },
+    SourceBlocked {
+        source: String,
+        name: Label,
+        blocked: bool,
+    },
 }

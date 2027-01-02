@@ -5,6 +5,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod around;
 mod changes;
 mod changes_attacks;
 mod changes_move;

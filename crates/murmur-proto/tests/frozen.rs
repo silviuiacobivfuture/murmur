@@ -8,7 +8,7 @@ mod frozen_wire;
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
+    AppAsk, AroundAsk, ArrangeAsk, Asked, Change, ChangeAsk, ContextAsk, ContextEvent, ControlAsk,
     DefaultsAsk, Event, Facts, FindAsk, Invitation, LocalAsk, LoginAsk, MessageAsk, OldChange,
     Packed, PeopleAsk, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, ShareAsk, SoundAsk,
     SshAsk, StartAsk, SubagentAsk, TaskAct, TaskAsk, TransferAsk, UpdateAsk, decode, encode,
@@ -162,6 +162,11 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
     assert_eq!(kinds::<ShareAsk>(unknown), asks("share"));
     assert_eq!(kinds::<PeopleAsk>(unknown), asks("people"));
+    let around = values(lines).filter(|line| line["ask"] == "around");
+    let around: BTreeSet<_> = around
+        .map(|line| line["around"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(kinds::<AroundAsk>(r#"{"around":"?"}"#), around);
     assert_eq!(kinds::<SoundAsk>(unknown), asks("sounds"));
     assert_eq!(kinds::<ContextAsk>(unknown), asks("context"));
     assert_eq!(kinds::<AppAsk>(unknown), asks("app"));

@@ -300,3 +300,16 @@
 {"request":"people","ask":"lend","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"agent":"api@desk","level":"full","millis":5,"trusted":["remove_agent"]}
 {"request":"people","ask":"refuse","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
 {"request":"people","ask":"end","wish":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"people","ask":"around","around":"look"}
+{"request":"people","ask":"around","around":"mine"}
+{"request":"people","ask":"around","around":"find_me","name":"ann"}
+{"request":"people","ask":"around","around":"find_me"}
+{"request":"people","ask":"around","around":"show_room","shown":true}
+{"request":"people","ask":"around","around":"ask_join","address":"100.64.0.1:47800","machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"room":{"id":"07","name":"home","about":"t","owner":"ann"},"name":"bo","why":"t"}
+{"request":"people","ask":"around","around":"ask_agent","address":"100.64.0.1:47800","machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"of":"ann","why":"t","millis":5}
+{"request":"people","ask":"around","around":"back","id":"a1"}
+{"request":"people","ask":"around","around":"enter","id":"a1","machine":"desk"}
+{"request":"people","ask":"around","around":"yes","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}
+{"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t"}
+{"request":"people","ask":"around","around":"no","knock":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"why":"t","block":true}
+{"request":"people","ask":"around","around":"unblock","source":"s"}

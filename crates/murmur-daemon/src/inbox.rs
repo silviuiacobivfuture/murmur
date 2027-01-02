@@ -12,7 +12,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes,
+    DaemonError, around, changes,
     clients::By,
     contexts,
     house::{House, hex},
@@ -51,6 +51,7 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(tasks::waiting(hub, active))
         .chain(contexts::waiting(engine))
         .chain(wishes(engine))
+        .chain(around::answers(house, &active.enrolment.room))
         .chain(leaderless(start::leading(house, hub, active)))
         .chain(updates(hub, engine))
         .collect();
@@ -64,7 +65,9 @@ pub(crate) fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
 /// What other people ask for.
 fn wishes(engine: &Engine) -> impl Iterator<Item = Since> {
     let all = engine.wishes_waiting(now()).into_iter();
+    let knocks = engine.knocks_waiting(now()).into_iter();
     all.map(|wish| (wish.at, Waiting::Wish { wish }))
+        .chain(knocks.map(|knock| (knock.at, Waiting::Knock { knock })))
 }
 
 /// One entry about the versions of all machines, before everything else, since
@@ -87,6 +90,14 @@ fn updates(hub: &Hub, engine: &Engine) -> Vec<Since> {
         found.push((since, Waiting::Versions { versions }));
     }
     found
+}
+
+/// Between people, and nothing for agents.
+fn is_private(what: &Waiting) -> bool {
+    matches!(
+        what,
+        Waiting::Wish { .. } | Waiting::Knock { .. } | Waiting::NetAnswer { .. }
+    )
 }
 
 /// Whether the Human still has to do something about it.
@@ -166,15 +177,21 @@ pub(crate) fn list(house: &House, by: &By) -> Result<Reply, DaemonError> {
             };
             let mut open = open(house, hub, active);
             open.retain(|(_, what)| {
-                let is_private = matches!(what, Waiting::Wish { .. });
+                let is_private = is_private(what);
                 what.is_known_to(by.reads)
                     && !(is_private && by.is_agent)
                     && !is_repeated(what, &blocking)
             });
             if !(by.is_page || by.is_in || by.gave_pin) {
                 for (_, what) in &mut open {
-                    if let Waiting::Wish { wish } = what {
-                        wish.why.clear();
+                    match what {
+                        Waiting::Wish { wish } => wish.why.clear(),
+                        Waiting::Knock { knock } => knock.why.clear(),
+                        Waiting::NetAnswer { asked } => {
+                            asked.why.clear();
+                            asked.answer.clear();
+                        }
+                        _ => {}
                     }
                 }
             }

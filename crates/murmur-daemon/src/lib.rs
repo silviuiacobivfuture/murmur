@@ -5,6 +5,7 @@
 extern crate self as murmur_daemon;
 
 mod agents;
+mod around;
 mod asks;
 mod changes;
 mod clients;
@@ -75,8 +76,8 @@ mod work;
 pub use clipboard::ClipboardError;
 pub use control::Program;
 pub use error::{
-    ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError, RoleError,
-    RouteError, SoundError, StartError, WorkError,
+    AroundError, ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError,
+    RoleError, RouteError, SoundError, StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;

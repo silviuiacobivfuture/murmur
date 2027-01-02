@@ -154,7 +154,7 @@ async fn place(hub: &Hub) -> Result<(SocketAddr, Vec<String>), DaemonError> {
             let ip = *ip.ok_or(WebError::AddressMissing)?;
             ((ip, PORT).into(), this.dns_name.into_iter().collect())
         }
-        Network::Fixed(_) | Network::FixedNet(..) => {
+        Network::Fixed(_) | Network::FixedNet(..) | Network::Near(..) => {
             let port = *lock(&hub.web.port);
             ((Ipv4Addr::LOCALHOST, port).into(), Vec::new())
         }

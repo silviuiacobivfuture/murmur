@@ -96,7 +96,7 @@ impl Engine {
                 lends.answered.entry(wish).or_default().push(answered);
             }
             PersonBond::Ended { wish } => lends.ended.entry(wish).or_default().push(at),
-            PersonBond::AgentAsked { .. } | PersonBond::Blocked { .. } => {}
+            _ => {}
         }
     }
 

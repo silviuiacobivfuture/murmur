@@ -61,6 +61,10 @@ pub enum EngineError {
     TooManyWishes(Label),
     /// Answered, taken back or expired.
     WishOver,
+    /// The same for a request from the net.
+    KnockOver,
+    /// Too many of these, or they are not wanted.
+    KnockBusy,
     /// A request to move a role that is not open, or not any more.
     RequestEnded,
     /// Neither side of that request is this machine.
@@ -145,7 +149,8 @@ impl fmt::Display for EngineError {
             Self::PersonBlocked(name) => write!(f, "you blocked {name}"),
             Self::WishReason => f.write_str("the reason is missing or too long"),
             Self::TooManyWishes(name) => write!(f, "you asked {name} too often"),
-            Self::WishOver => f.write_str("this request is over"),
+            Self::WishOver | Self::KnockOver => f.write_str("this request is over"),
+            Self::KnockBusy => f.write_str("no more requests are taken now"),
             Self::NoSuchGuest => {
                 f.write_str("only another person in this room can get access to it")
             }
@@ -200,6 +205,8 @@ impl Diagnostic for EngineError {
             Self::WishReason => "wish.reason",
             Self::TooManyWishes(_) => "wish.too_many",
             Self::WishOver => "wish.over",
+            Self::KnockOver => "around.over",
+            Self::KnockBusy => "around.busy",
             Self::RequestEnded => "role.unknown",
             Self::NotInRequest => "role.not_here",
             Self::RoleHeld(_) => "role.held",
@@ -245,7 +252,10 @@ impl Diagnostic for EngineError {
             Self::PersonBlocked(_) => "while it is so, you get nothing from them, also no answer",
             Self::WishReason => "the other person decides by it; it can have 500 characters",
             Self::TooManyWishes(_) => "3 requests can wait for one person, and 10 in a day",
-            Self::WishOver => "it was answered, taken back or nobody answered in 7 days",
+            Self::WishOver | Self::KnockOver => {
+                "it was answered, taken back or nobody answered in time"
+            }
+            Self::KnockBusy => "too many wait, or the other person wants none",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
             Self::NotInRequest => {
                 "only the machine that has the role and the one that gets it can accept"
@@ -297,6 +307,8 @@ impl Diagnostic for EngineError {
             Self::WishReason => "say in one or two sentences what the agent is for",
             Self::TooManyWishes(_) => "wait for an answer, or write to them",
             Self::WishOver => "run `murmur person requests` to see what is open",
+            Self::KnockOver => "run `murmur around requests` to see what is open",
+            Self::KnockBusy => "try again tomorrow, or ask the person in another way",
             Self::RequestEnded => "if the role still has to move, ask again",
             Self::NotInRequest => "answer it there, or on the page or phone",
             Self::RoleHeld(_) => "choose another machine",

@@ -59,7 +59,7 @@ pub(crate) fn read(hub: &Arc<Hub>, status: &Status) -> Option<Reach> {
         Some(_) => None,
         None => Some(status.roles.page_url.clone()?),
     };
-    if matches!(hub.network, Network::Fixed(_)) {
+    if matches!(hub.network, Network::Fixed(_) | Network::Near(..)) {
         return None;
     }
     *lock(&cache.elsewhere) = elsewhere;
@@ -118,7 +118,7 @@ impl Cache {
 async fn look(hub: Arc<Hub>) {
     let client = match &hub.network {
         Network::Tailnet { client, .. } | Network::FixedNet(_, client) => client.clone(),
-        Network::Fixed(_) => return,
+        Network::Fixed(_) | Network::Near(..) => return,
     };
     let tailnet = client.status().await.ok();
     let phones = tailnet.and_then(|tailnet| phones(&tailnet));

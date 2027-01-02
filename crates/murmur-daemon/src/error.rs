@@ -1,3 +1,4 @@
+mod around;
 mod control;
 mod defaults;
 mod files;
@@ -24,9 +25,9 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
-    own::OwnError, role::RoleError, route::RouteError, sound::SoundError, start::StartError,
-    work::WorkError,
+    around::AroundError, control::ControlError, defaults::DefaultsError, help::HelpError,
+    machine::MachineError, own::OwnError, role::RoleError, route::RouteError, sound::SoundError,
+    start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, LoginError, plane::PlaneProblem};
 
@@ -70,6 +71,7 @@ pub enum DaemonError {
     Ssh(SshProblem),
     Proof(ProofProblem),
     Dialog(DialogError),
+    Around(AroundError),
     Work(WorkError),
     Machine(MachineError),
     Refused(Refused),
@@ -153,6 +155,7 @@ wrap!(
     Ssh(SshProblem),
     Proof(ProofProblem),
     Dialog(DialogError),
+    Around(AroundError),
     Work(WorkError),
     Machine(MachineError),
     Refused(Refused),

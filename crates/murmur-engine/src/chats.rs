@@ -105,6 +105,13 @@ impl Engine {
             }
             // By a later version, or for somebody who has no say in it.
             Ok(PersonBond::Blocked { .. }) | Err(_) => {}
+            Ok(
+                bond @ (PersonBond::Knocked { .. }
+                | PersonBond::KnockAnswered { .. }
+                | PersonBond::KnockBack { .. }
+                | PersonBond::RoomShown { .. }
+                | PersonBond::SourceBlocked { .. }),
+            ) => self.learn_knock(id, at, bond),
             Ok(bond) => self.learn_wish(id, at, to, bond),
         }
     }

@@ -4,6 +4,7 @@
 //! - `wire`: machine to machine, encoded with postcard.
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
+mod around;
 mod asked;
 mod asks;
 mod attachment;
@@ -77,6 +78,11 @@ mod warnings;
 mod wire;
 mod work;
 
+pub use around::{
+    AGENT_KNOCK_MILLIS, ALL_KNOCKS_A_DAY, AroundAsk, AroundReply, BlockedSource, KNOCK_MILLIS,
+    KNOCKS_A_DAY, Knock, KnockInfo, KnockWant, MAX_ROOM_ABOUT, NetAnswer, NetAsked, NetPerson,
+    NetQuestion, NetRoom, NetState, OPEN_KNOCKS,
+};
 pub use asked::{Asked, READS};
 pub use asks::{
     AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,

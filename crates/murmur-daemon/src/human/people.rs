@@ -8,25 +8,27 @@ use murmur_engine::{Engine, EngineError};
 use murmur_proto::{Activity, HumanId, PERSON_LINES, PeopleAsk, PeopleReply, Reply, ShareLevel};
 
 use crate::{
-    DaemonError, LoginError,
+    DaemonError, LoginError, around,
     clients::By,
     files,
     house::{House, Room},
     hub::{Active, Hub, now},
+    requests::After,
 };
 
 pub(crate) async fn people(
-    _house: &House,
+    house: &House,
     room: &Arc<Room>,
     ask: PeopleAsk,
     by: &By,
-) -> Result<Reply, DaemonError> {
+) -> Result<(Reply, After), DaemonError> {
     // The rule of each says the same. What people write must not depend on one table.
     if by.is_agent {
         return Err(LoginError::Agent.into());
     }
     let hub = &room.hub;
-    Ok(match ask {
+    let reply = match ask {
+        PeopleAsk::Around(ask) => return around::handle(house, room, ask, by).await,
         PeopleAsk::Talk {
             with,
             before,
@@ -104,7 +106,8 @@ pub(crate) async fn people(
             hub.tell(Activity::StatusChanged);
             Reply::Done
         }
-    })
+    };
+    Ok((reply, After::Nothing))
 }
 
 /// Whether murmur is known to be too old, on all their machines, to show what is written

@@ -6,8 +6,8 @@ mod agents;
 mod machines;
 
 use crate::{
-    ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PeopleAsk, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
+    AroundAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PeopleAsk,
+    PlaneAsk, Request, RoomAsk, RouteAsk, Sender, ShareAsk, SoundAsk, StartAsk, TaskAsk,
 };
 
 /// What a client has to show first.
@@ -346,7 +346,11 @@ impl PeopleAsk {
             | Self::Refuse { .. } => LOGIN,
             // As in `ShareAsk`. The daemon refuses agents all the same.
             Self::End { .. } => OPEN,
-            Self::Lend { .. } => rule(Needs::Password),
+            Self::Lend { .. }
+            | Self::Around(AroundAsk::Yes { .. } | AroundAsk::AskAgent { .. }) => {
+                rule(Needs::Password)
+            }
+            Self::Around(_) => LOGIN,
         }
     }
 }

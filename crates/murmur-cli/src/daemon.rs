@@ -5,8 +5,8 @@ use std::{path::Path, time::Duration};
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
 use murmur_proto::{
-    ChangeAsk, ContextAsk, ControlReply, Failure, HELP_SECONDS, Item, LoginAsk, LoginInfo,
-    LoginReply, NamedChange, Reply, Request, Secret, Sender, Status,
+    AroundAsk, ChangeAsk, ContextAsk, ControlReply, Failure, HELP_SECONDS, Item, LoginAsk,
+    LoginInfo, LoginReply, NamedChange, PeopleAsk, Reply, Request, Secret, Sender, Status,
 };
 use tokio::time::timeout;
 
@@ -250,6 +250,7 @@ impl Daemon {
             Request::Status | Request::History { .. } => QUICK,
             Request::Join { .. }
             | Request::AcceptInvitation { .. }
+            | Request::People(PeopleAsk::Around(AroundAsk::Yes { .. } | AroundAsk::Enter { .. }))
             | Request::Login(LoginAsk::Join { .. } | LoginAsk::Enter { .. }) => JOINING,
             Request::Context(ContextAsk::Help(_)) => HELP,
             _ => SLOW,

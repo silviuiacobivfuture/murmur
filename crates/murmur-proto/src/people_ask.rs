@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use murmur_core::{Address, Label, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Danger, EntryId, PersonLine, ShareLevel, WishInfo};
+use crate::{AroundAsk, AroundReply, Danger, EntryId, PersonLine, ShareLevel, WishInfo};
 
 /// Of one answer.
 pub const PERSON_LINES: u16 = 100;
@@ -68,6 +68,8 @@ pub enum PeopleAsk {
     End {
         wish: EntryId,
     },
+    /// About others on the net who share no room.
+    Around(AroundAsk),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,4 +84,5 @@ pub enum PeopleReply {
         id: EntryId,
     },
     Wishes(Vec<WishInfo>),
+    Around(AroundReply),
 }

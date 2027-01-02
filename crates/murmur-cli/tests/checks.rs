@@ -27,6 +27,7 @@ fn good(host: Host) -> Facts {
             tailnet: String::new(),
             this,
             peers: Vec::new(),
+            users: std::collections::HashMap::new(),
         }),
         shields_up: Some(false),
         port_number: 47800,

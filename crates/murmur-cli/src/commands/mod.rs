@@ -3,6 +3,7 @@
 pub mod afar;
 mod agents;
 mod approvals;
+mod around;
 mod background;
 mod changes;
 mod clip;
@@ -116,6 +117,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
             there::set(env, args.on.on.clone()).await?;
             apart(move || humans::accept(env, args)).await
         }
+        Command::Around(args) => apart(move || around::run(env, args)).await,
         Command::Person { command } => apart(move || person::run(env, command)).await,
         Command::Humans { command } => apart(move || humans::run(env, command)).await,
         Command::Status { live: true } => apart(move || watch::run(env)).await,

@@ -63,7 +63,7 @@ impl State {
         let place = match network {
             Network::Tailnet { .. } => Place::real(),
             // Tests never touch the real one.
-            Network::Fixed(_) | Network::FixedNet(..) => Some(Place {
+            Network::Fixed(_) | Network::FixedNet(..) | Network::Near(..) => Some(Place {
                 home: data.join("home"),
                 settings: None,
                 seen: Arc::default(),

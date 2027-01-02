@@ -38,6 +38,7 @@ pub mod ears;
 pub mod https;
 pub mod inbox;
 pub mod liar;
+pub mod near;
 pub mod pages;
 pub mod phone;
 pub mod raw;
@@ -82,6 +83,8 @@ pub struct Machine {
     /// Whether `raw` looks at its place in the group of the Human's machines, and not at
     /// its first room.
     pub as_own: bool,
+    /// The machines of several people, and whose this is, if the test is about that.
+    near: Option<(near::Near, String)>,
     running: Option<Running>,
 }
 
@@ -125,6 +128,7 @@ impl Machine {
             place: Arc::new(Mutex::new(Place::Terminal("tests".into()))),
             pin_kept: Duration::ZERO,
             as_own: false,
+            near: None,
             running: None,
         };
         machine.resume().await;
@@ -153,9 +157,10 @@ impl Machine {
             find_place: Some(Arc::new(move |_| place.lock().unwrap().clone())),
             folder: self.folder.path().join("data"),
             socket: self.socket(),
-            network: match &self.tailscale {
-                Some(client) => Network::FixedNet(self.addresses.clone(), client.clone()),
-                None => Network::Fixed(self.addresses.clone()),
+            network: match (&self.tailscale, &self.near) {
+                (_, Some((near, account))) => Network::Near(near.clone(), account.clone()),
+                (Some(client), _) => Network::FixedNet(self.addresses.clone(), client.clone()),
+                _ => Network::Fixed(self.addresses.clone()),
             },
             updater: Some(updater),
             find_tools: self.tools.clone(),

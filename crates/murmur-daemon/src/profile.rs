@@ -25,6 +25,8 @@ pub(crate) const DATABASE: &str = "murmur.db";
 pub(crate) const FILES: &str = "files";
 /// Belongs to the machine and not to a room, so it is not in `CONTENTS`.
 pub(crate) const DEFAULTS: &str = "defaults.json";
+/// What others on the net see, and what was asked of them. As `DEFAULTS`.
+pub(crate) const AROUND: &str = "around.json";
 /// As `DEFAULTS`.
 pub(crate) const ROUTER: &str = "router.json";
 /// The text for all agents, see `contexts::spread`. As `DEFAULTS`.
@@ -240,6 +242,10 @@ pub(crate) fn random<const N: usize>() -> Result<[u8; N], DaemonError> {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).map_err(|error| DaemonError::Io(error.to_string()))?;
     Ok(bytes)
+}
+
+pub(crate) fn hex(id: &[u8]) -> String {
+    id.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[cfg(test)]
