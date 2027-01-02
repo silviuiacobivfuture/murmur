@@ -5,9 +5,9 @@
 use std::time::Duration;
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LoginAsk,
-    PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk, SshAsk,
-    StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, FindAsk, HELP_SECONDS, LogAsk,
+    LoginAsk, PlaneAsk, Reply, Request, RoomAsk, RouteAsk, Secret, Sender, ShareAsk, SoundAsk,
+    SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 
@@ -30,7 +30,7 @@ const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 const AFAR: Duration = Duration::from_secs(75);
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 17] = [
+pub(crate) const GROUPS: [&str; 18] = [
     "room",
     "change",
     "task",
@@ -48,6 +48,7 @@ pub(crate) const GROUPS: [&str; 17] = [
     "find",
     "login",
     "share",
+    "log",
 ];
 
 /// Access for another person, with the murmur password that was typed for it.
@@ -87,6 +88,8 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         | Request::Sounds(SoundAsk::Desk | SoundAsk::Used { .. })
         // The page is no place where the Human logs in or out: they paired it.
         | Request::Login(LoginAsk::Key | LoginAsk::Use { .. } | LoginAsk::Out { .. })
+        // What agents and the desktop part say of themselves. The page shows no records yet.
+        | Request::Log(LogAsk::Read { .. } | LogAsk::ByAgent { .. } | LogAsk::NotShown { .. })
         | Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
             return Err(WebError::NotOffered);
         }
@@ -133,6 +136,7 @@ pub(crate) async fn handle(
         "sounds" => read::<SoundAsk>(body, Request::Sounds),
         "find" => read::<FindAsk>(body, Request::Find),
         "login" => read::<LoginAsk>(body, Request::Login),
+        "log" => read::<LogAsk>(body, Request::Log),
         _ => Err(WebError::NotOffered),
     }?;
     // The page cannot say that it is another device.

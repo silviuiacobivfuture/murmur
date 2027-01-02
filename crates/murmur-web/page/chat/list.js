@@ -71,7 +71,25 @@ function noMessages(who) {
     : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
 }
 
-// Who works now, and with what. An agent that stopped says so, and what to do.
+// Why an agent does not answer, in the words of murmur-proto: the page, the window, the
+// command and the log say the same.
+const noAnswerOf = (who) => (state.status.no_answers || []).find(({ agent }) => at(agent) === who);
+
+function waitingFor({ waits = [] }) {
+  const named = waits.length > 3 ? [...waits.slice(0, 3), `${waits.length - 3} more`] : waits;
+  return named.length > 0 && `Messages wait for it from ${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : named[0]}.`;
+}
+
+function noAnswerLine(about, one) {
+  if (one.over) return about('CHECK_CIRCLE', 'good', `Answers again, ${when(one.over)}`, faint(`Before: ${oneLine(one.what, 120)}`));
+  const isGone = typeof one.cause === 'object' && 'machine' in one.cause;
+  const isStop = one.what.startsWith('Stopped') || one.cause === 'ended';
+  const [glyph, tone] = isStop ? ['WARNING_CIRCLE', 'bad'] : [isGone ? 'WIFI_SLASH' : 'WARNING', 'warn'];
+  const more = [one.since > 0 && when(one.since), one.times > 1 && `${one.times} times`].filter(Boolean).join(', ');
+  return about(glyph, tone, `${oneLine(one.what, 120)}${more && `, ${more}`}`, note([one.means, waitingFor(one), one.next].filter(Boolean).map((text) => oneLine(text, 400)).join(' ')));
+}
+
+// Who works now, and with what. An agent that does not answer says why, and what to do.
 function nowLine(who) {
   const about = (glyph, tone, text, more) => h('div', { key: 'now', class: 'now', role: 'note' }, h('p', { class: `line ${tone}` }, icon(glyph, 16, tone), h('span', { class: 'medium small' }, text)), more);
   if (isGroup(who)) {
@@ -79,9 +97,13 @@ function nowLine(who) {
     return busy.length > 0 && about('LIGHTNING', 'good', busy.length > 3 ? `${busy.length} agents work now` : `${busy.map((one) => nameIn(one)).join(', ')} ${busy.length === 1 ? 'works' : 'work'} now`);
   }
   const found = agentAt(who);
-  if (!found || !found.machine.online) return null;
+  if (!found) return null;
   const { agent, machine } = found;
-  if (agent.status === 'working') return about('LIGHTNING', 'good', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint(lasting('Since', agent.since).replace('Since for', 'For')));
+  const silent = noAnswerOf(who);
+  const isWorking = machine.online && agent.status === 'working';
+  if (silent && !(isWorking && (silent.over || silent.cause === 'works'))) return noAnswerLine(about, silent);
+  if (!machine.online) return null;
+  if (isWorking) return about('LIGHTNING', 'good', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint([lasting('Since', agent.since).replace('Since for', 'For'), silent && !silent.over && waitingFor(silent)].filter(Boolean).join('. ')));
   const stopped = stoppedOf(machine, agent);
   return stopped && about(stopped.icon, stopped.tone, `${stopped.word}, ${when(stopped.at)}`, note(stopped.about));
 }

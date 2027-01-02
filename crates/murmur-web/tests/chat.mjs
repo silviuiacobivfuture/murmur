@@ -172,6 +172,24 @@ desk.facts.turns = { api: { end: 'later', at: NOW } };
 show([old]);
 assert.doesNotMatch(list().text, /Stopped/);
 
+// Why it does not answer, who waits, and that it answers again. Also if its machine is away.
+const silent = { agent: { agent: 'api', machine: 'desk' }, cause: 'quiet', since: NOW - 60000, times: 3, what: 'Gives no sign', means: 'Nothing says why.', next: 'Look at its terminal.' };
+const told = (one) => { run('state.status.no_answers = []').push(one); show([old]); };
+told({ ...silent, waits: ['web@desk', 'you', 'docs@laptop', 'shop@laptop'] });
+assert.match(list().text, /Gives no sign.*3 times/);
+assert.match(list().text, /Nothing says why\. Messages wait for it from web@desk, you, docs@laptop and 1 more\. Look at its terminal\./);
+desk.online = false;
+told({ ...silent, cause: { machine: 'switched_off' }, what: 'desk was switched off' });
+assert.match(list().text, /desk was switched off/);
+desk.online = true;
+told({ ...silent, over: NOW - 1000 });
+assert.match(list().text, /Answers again.*Before: Gives no sign/);
+desk.agents[0] = agent('api', { status: 'working', activity: 'Bash: cargo test' });
+told({ ...silent, cause: 'works', what: 'Works on a long step', waits: ['you'] });
+assert.match(list().text, /Works: Bash: cargo test.*Messages wait for it from you/);
+desk.agents[0] = agent('api');
+run('state.status.no_answers = []');
+
 // A text that was not sent is there again after the page was closed.
 run("talk.drafts.set('web@desk', { ...newDraft(), text: 'Half a thought' }); noteSeen(); Object.assign(talk, newTalk()); kept.rooms = {}; recallTalks(); restoreDrafts()");
 assert.equal(run("draftFor('web@desk').text"), 'Half a thought');

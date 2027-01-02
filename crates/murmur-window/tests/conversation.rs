@@ -6,7 +6,7 @@ mod support;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{MessageAsk, Request, SubagentAsk, TransferAsk};
+use murmur_proto::{Cause, MessageAsk, NoAnswer, Request, SubagentAsk, TransferAsk, YOU};
 use support::{State, chat, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
@@ -184,6 +184,25 @@ fn an_agent_that_stopped_says_why_at_every_place() {
     led.status.lead = Some(chat::WITH.parse().unwrap());
     free.status.lead = None;
     assert_eq!(times(led), times(free) + 1);
+}
+
+#[test]
+fn an_agent_that_does_not_answer_says_why_and_who_waits() {
+    let mut state = chat::stopped();
+    let who: murmur_core::Address = chat::WITH.parse().unwrap();
+    let mut one = NoAnswer::new(who, Cause::Quiet, 1);
+    one.times = 3;
+    one.waits = vec!["web@desk".into(), YOU.into()];
+    state.status.no_answers = vec![one.clone()];
+    let stage = talk(state, SIZE);
+    assert!(stage.shows("Gives no sign") && stage.shows("3 times"));
+    assert!(stage.shows("Messages wait for it from web@desk and you."));
+
+    let mut state = chat::stopped();
+    one.over = Some(2);
+    state.status.no_answers = vec![one];
+    let stage = talk(state, SIZE);
+    assert!(stage.shows("Answers again") && stage.shows("Before: Gives no sign"));
 }
 
 #[test]

@@ -155,6 +155,10 @@ fn contents(app: &mut App, ui: &mut Ui, status: &Status, tab: &str) {
             part(ui, "router", "Messages without an address", &about, |ui| {
                 super::router::show(app, ui);
             });
+            let about = "What murmur did and what failed, on all your machines.";
+            part(ui, "logs", "The log of murmur", about, |ui| {
+                super::log_reading::show(app, ui, !status.log_closed);
+            });
             let about = "Changing them changes no room that is there.";
             part(ui, "defaults", "Defaults for new rooms", about, |ui| {
                 super::defaults::show(app, ui);
