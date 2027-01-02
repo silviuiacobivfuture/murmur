@@ -122,6 +122,28 @@ fn a_marked_text_arrives_where_the_cursor_is() {
 }
 
 #[test]
+fn the_same_copy_again_says_so_and_stays_one_line() {
+    if !apart::is_outside() {
+        return;
+    }
+    let mut home = Home::new();
+    let Some(_desk) = desk(&mut home, 3300) else {
+        return;
+    };
+    take(&home, "primary", "a plan");
+    press(&home, COPY);
+    notice(&home, "Shared: text, 6 characters");
+    // For a moment, another press counts as the same long one.
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    press(&home, COPY);
+    let said = notice(&home, "Shared again: text, 6 characters, copied just now");
+    assert!(said.contains("Nothing new was marked or copied since."));
+    let listed = home.seal(sealed::PROGRAM, &["clip"]).output().unwrap();
+    let listed = String::from_utf8(listed.stdout).unwrap();
+    assert_eq!(listed.matches("a plan").count(), 1, "{listed}");
+}
+
+#[test]
 fn files_wait_at_a_terminal_and_can_be_saved_there() {
     if !apart::is_outside() {
         return;

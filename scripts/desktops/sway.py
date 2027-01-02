@@ -81,10 +81,18 @@ def mark():
 
 def files(folder, name):
     process = opened(["dbus-run-session", "thunar", folder])
+    # Its list has the focus only after a click.
+    for act in [("set", "1000", "700"), ("press", "button1"), ("release", "button1")]:
+        common.say(sway("seat", "-", "cursor", *act).strip())
     if name:
         mark()
 
     def end():
+        if name and "1 file" not in murmur.clips():
+            subprocess.run(["wtype", "-M", "ctrl", "c", "-m", "ctrl"], env=murmur.env, check=True)
+            time.sleep(1)
+            said = murmur.run("copy")
+            common.say(f"Ctrl+C by hand there gives: {said.stdout + said.stderr}")
         subprocess.run(["pkill", "-f", "thunar"], check=False)
         common.close(process)
     return end

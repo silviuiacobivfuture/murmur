@@ -68,6 +68,19 @@ fn is_clip(item: &Item) -> bool {
     matches!(item.event, Event::ClipText(_) | Event::ClipFiles(_))
 }
 
+/// Leaves only the newest of the same clip several times after each other. Newest first.
+fn once() -> impl FnMut(&Item) -> bool {
+    let mut newer: Option<Item> = None;
+    move |item| {
+        if !is_clip(item) {
+            return false;
+        }
+        let is_known = newer.as_ref().is_some_and(|newer| newer.repeats(item));
+        newer = Some(item.clone());
+        !is_known
+    }
+}
+
 async fn find(daemon: &mut Daemon, typed: &str) -> Result<Item, CliError> {
     let found = daemon
         .search(RECENT, |item| is_clip(item) && matches(typed, item.id))
@@ -126,7 +139,12 @@ async fn remove(env: &mut Env, part: usize) -> Outcome {
 }
 
 async fn list(env: &mut Env, limit: usize) -> Outcome {
-    let found = Daemon::connect(env).await?.search(limit, is_clip).await?;
+    let mut daemon = Daemon::connect(env).await?;
+    let found = match env.json {
+        // A program gets each copy.
+        true => daemon.search(limit, is_clip).await?,
+        false => daemon.search(limit, once()).await?,
+    };
     if env.json {
         env.print_json(&Reply::Items { items: found.items })?;
         return Ok(exit::OK);

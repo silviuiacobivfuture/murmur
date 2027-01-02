@@ -1,20 +1,20 @@
 //! `murmur copy` and `murmur paste`: between this machine's clipboard and the
 //! one that the room shares.
 
+mod again;
 mod collected;
 mod here;
 mod hold;
 mod one_press;
 mod words;
 
+use std::path::PathBuf;
+
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
 use murmur_core::Label;
-use murmur_desktop::{
-    clipboard::{self, Content, Source},
-    press::Unpressed,
-};
+use murmur_desktop::clipboard::{self, Content, Source};
 use murmur_proto::{ClipAsk, ClipboardUse, Failure, LogAsk, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
@@ -25,7 +25,7 @@ use hold::keep;
 pub(crate) use hold::{AS_PICTURE, MARKED, READS, run as hold};
 pub(crate) use one_press::watch;
 use one_press::{Aim, What};
-use words::{characters, counted, shared};
+use words::{Shared, characters, counted, named};
 
 /// The name of a copied picture while it travels as a file.
 const PICTURE: &str = "clipboard-image.png";
@@ -88,52 +88,48 @@ async fn copy_now(matches: &ArgMatches, used: &mut ClipboardUse) -> Outcome {
             fix: "to share it anyway, run `murmur copy --secret`".into(),
         });
     }
+    let mut shared = Shared {
+        what: match &clip.content {
+            Content::Files(files) | Content::Both { files, .. } => named(files),
+            _ => used.found.clone(),
+        },
+        why: taken.why,
+        before: None,
+    };
     // Kept until the daemon has read it.
-    let mut image = None;
-    let files = match clip.content {
-        Content::Text(text) if add => {
-            return added(
-                Request::Clip(ClipAsk::AddText { text }),
-                notify,
-                taken.why,
-                used,
-            )
-            .await;
-        }
-        Content::Text(text) => {
-            let what = characters(&text);
-            let mut client = connect().await?;
-            ask(&mut client, &Request::CopyText { text }).await?;
-            return shared(&what, notify, taken.why, used).await;
-        }
-        Content::Files(files) | Content::Both { files, .. } => files,
+    let mut _image = None;
+    let request = match clip.content {
+        Content::Text(text) if add => Request::Clip(ClipAsk::AddText { text }),
+        Content::Text(text) => Request::CopyText { text },
+        Content::Files(files) | Content::Both { files, .. } => with_files(add, files),
         Content::Image(png) => {
             let folder = tempfile::tempdir().map_err(|error| io("save the image", &error))?;
             let path = folder.path().join(PICTURE);
             std::fs::write(&path, png).map_err(|error| io("save the image", &error))?;
-            image = Some(folder);
-            vec![path]
+            _image = Some(folder);
+            with_files(add, vec![path])
         }
     };
-    let what = match &image {
-        Some(_) => "1 picture".into(),
-        None => counted(&files),
-    };
     if add {
-        return added(Request::AddFiles { files }, notify, taken.why, used).await;
+        return added(request, notify, shared, used).await;
     }
     let mut client = connect().await?;
-    ask(&mut client, &Request::CopyFiles { files }).await?;
-    shared(&what, notify, taken.why, used).await
+    ask(&mut client, &request).await?;
+    if !taken.is_new {
+        shared.before = again::first_copied(&mut client).await;
+    }
+    shared.tell(notify, used).await
+}
+
+fn with_files(add: bool, files: Vec<PathBuf>) -> Request {
+    match add {
+        true => Request::AddFiles { files },
+        false => Request::CopyFiles { files },
+    }
 }
 
 /// Adds it to what was copied before, on whichever machine that was.
-async fn added(
-    request: Request,
-    notify: bool,
-    old: Option<Unpressed>,
-    used: &mut ClipboardUse,
-) -> Outcome {
+async fn added(request: Request, notify: bool, shared: Shared, used: &mut ClipboardUse) -> Outcome {
     let mut client = connect().await?;
     let Reply::Added { files, texts } = ask(&mut client, &request).await? else {
         return Err(unexpected());
@@ -150,10 +146,10 @@ async fn added(
     };
     println!("Added. {now}");
     if notify {
-        let title = format!("Added: {}", used.found);
+        let title = format!("Added: {}", shared.what);
         let body = match why {
             Some(why) => format!("{now} They are not on this one yet: {}.", why.message),
-            None => match old {
+            None => match shared.why {
                 Some(old) => format!("{now} This is what you copied before. {old}"),
                 None => now,
             },

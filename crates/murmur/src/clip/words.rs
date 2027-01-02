@@ -6,6 +6,7 @@ use murmur_cli::exit;
 use murmur_desktop::press::Unpressed;
 use murmur_proto::{ClipboardUse, Status};
 
+use super::one_press;
 use crate::{
     Outcome,
     companion::{self, Heard},
@@ -38,26 +39,71 @@ pub(super) fn counted(files: &[PathBuf]) -> String {
     both.into_iter().flatten().collect::<Vec<_>>().join(" and ")
 }
 
-/// `why`: what was marked could not be copied, so this is older.
-pub(super) async fn shared(
-    what: &str,
-    notify: bool,
-    why: Option<Unpressed>,
-    used: &mut ClipboardUse,
-) -> Outcome {
-    println!("Shared with your other machines: {what}.");
-    if notify {
-        let body = |status: Option<&Status>| match &why {
-            Some(why) => format!("This is what you copied before. {why}"),
-            None => whereto(status),
-        };
-        note(
-            used,
-            companion::tell_if_wanted(&format!("Shared: {what}"), body).await,
-        );
+/// Longer names are cut in a notice.
+const NAME: usize = 60;
+
+/// The files by name, as a notice says it. The log only has how many there were.
+pub(super) fn named(files: &[PathBuf]) -> String {
+    let Some(first) = files.first() else {
+        return counted(files);
+    };
+    let name = first.file_name().unwrap_or(first.as_os_str());
+    let name = name.to_string_lossy();
+    let mut shown: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(NAME)
+        .collect();
+    if name.chars().count() > NAME {
+        shown.push('…');
     }
-    Ok(exit::OK)
+    match files.len() - 1 {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
 }
+
+/// How what was shared came to be there.
+pub(super) struct Shared {
+    pub(super) what: String,
+    /// What was marked could not be copied, so this is older.
+    pub(super) why: Option<Unpressed>,
+    /// When it was copied first, if it was shared before.
+    pub(super) before: Option<u64>,
+}
+
+impl Shared {
+    fn title(&self) -> String {
+        let what = &self.what;
+        match self.before {
+            Some(at) => format!("Shared again: {what}, copied {}", one_press::ago(at)),
+            None => format!("Shared: {what}"),
+        }
+    }
+
+    fn body(&self, status: Option<&Status>) -> String {
+        match (&self.why, self.before) {
+            (Some(why), _) => format!("This is what you copied before. {why}"),
+            (None, Some(_)) => NOTHING_NEW.into(),
+            (None, None) => whereto(status),
+        }
+    }
+
+    pub(super) async fn tell(self, notify: bool, used: &mut ClipboardUse) -> Outcome {
+        match self.before {
+            Some(_) => println!("{}. {NOTHING_NEW}", self.title()),
+            None => println!("Shared with your other machines: {}.", self.what),
+        }
+        if notify {
+            let title = self.title();
+            let heard = companion::tell_if_wanted(&title, |status| self.body(status)).await;
+            note(used, heard);
+        }
+        Ok(exit::OK)
+    }
+}
+
+const NOTHING_NEW: &str = "Nothing new was marked or copied since.";
 
 fn whereto(status: Option<&Status>) -> String {
     let Some(status) = status else {
@@ -68,5 +114,44 @@ fn whereto(status: Option<&Status>) -> String {
         "On your other machine, press its keys for paste.".into()
     } else {
         "No other machine is online now. They get it when they are back.".into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_names_the_files() {
+        let files = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+        assert_eq!(named(&files(&["/p/1.svg"])), "1.svg");
+        assert_eq!(
+            named(&files(&["/p/1.svg", "/p/b", "/p/c"])),
+            "1.svg and 2 more"
+        );
+        assert_eq!(named(&files(&["/p/a\u{1b}b"])), "ab");
+        let long = named(&files(&[&format!("/p/{}", "ž".repeat(61))]));
+        assert_eq!(long, format!("{}…", "ž".repeat(60)));
+    }
+
+    #[test]
+    fn an_older_copy_says_so() {
+        let shared = |why, before| Shared {
+            what: "1.svg".into(),
+            why,
+            before,
+        };
+        let new = shared(None, None);
+        assert_eq!(new.title(), "Shared: 1.svg");
+        let again = shared(None, Some(u64::MAX));
+        assert_eq!(again.title(), "Shared again: 1.svg, copied just now");
+        assert_eq!(again.body(None), NOTHING_NEW);
+        // murmur could not look, so it does not say that nothing was marked.
+        let unknown = shared(Some(Unpressed::NoFocus), Some(0));
+        assert!(
+            unknown
+                .body(None)
+                .starts_with("This is what you copied before.")
+        );
     }
 }

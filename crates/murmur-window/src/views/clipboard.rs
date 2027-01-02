@@ -43,7 +43,14 @@ impl Clips {
             return;
         }
         let matches = |item: &&Arc<Item>| key.0.is_empty() || contains(item, &key.0);
-        self.found = all.iter().filter(matches).cloned().collect();
+        // The same clip again is one line, with the time of the newest.
+        let newer = std::iter::once(None).chain(all.iter().map(Some));
+        let once = newer.zip(all).filter(|(newer, item)| {
+            let is_known = newer.is_some_and(|newer| newer.repeats(item));
+            !is_known
+        });
+        let found = once.map(|(_, item)| item).filter(matches);
+        self.found = found.cloned().collect();
         self.found_for = Some(key);
     }
 }

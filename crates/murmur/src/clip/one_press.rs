@@ -94,6 +94,8 @@ pub(super) struct Found {
     pub(super) source: Source,
     /// Why murmur could not copy what is marked, if it had to try.
     pub(super) why: Option<Unpressed>,
+    /// The key that murmur pressed made this copy.
+    pub(super) is_new: bool,
 }
 
 impl Found {
@@ -102,6 +104,7 @@ impl Found {
             clip,
             source: Source::Copied,
             why: None,
+            is_new: false,
         }
     }
 }
@@ -124,6 +127,7 @@ pub(super) fn gather(keys: &mut String) -> Result<Found, DesktopError> {
                     clip,
                     source: Source::Copied,
                     why,
+                    is_new: true,
                 });
             }
             Ok(()) => *keys += ", which copied nothing",
@@ -131,7 +135,12 @@ pub(super) fn gather(keys: &mut String) -> Result<Found, DesktopError> {
         }
     }
     let (clip, source) = clipboard::latest(None)?;
-    Ok(Found { clip, source, why })
+    Ok(Found {
+        clip,
+        source,
+        why,
+        is_new: false,
+    })
 }
 
 /// For the log: what was pressed in which program, or why nothing was.
@@ -271,13 +280,18 @@ pub(super) fn told(focus: &Focus, pressed: &Result<(), Unpressed>, about: &str) 
 
 /// Such as "from laptop, 5 minutes ago".
 pub(super) fn origin(from: Option<&Label>, at: Option<u64>) -> String {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let now = now.map_or(0, |now| now.as_secs());
     let place = from.map_or("this machine", Label::as_str);
     match at {
-        Some(at) => format!("from {place}, {}", age(now.saturating_sub(at / 1000))),
+        Some(at) => format!("from {place}, {}", ago(at)),
         None => format!("from {place}"),
     }
+}
+
+/// `at` is in milliseconds.
+pub(super) fn ago(at: u64) -> String {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let now = now.map_or(0, |now| now.as_secs());
+    age(now.saturating_sub(at / 1000))
 }
 
 fn age(seconds: u64) -> String {

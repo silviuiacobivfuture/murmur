@@ -131,7 +131,8 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 | sway and other desktops with the protocols of wlroots | Takes what you marked or copied last | Pastes where the cursor is |
 | GNOME, KDE and COSMIC with Wayland | Copy as usual first | Paste as usual after it |
 
-- **Nothing is marked.** murmur shares what you copied before.
+- **Nothing is marked.** murmur shares what you copied before. The notification says "Shared again",
+  and when you copied it.
 - **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
   keys of the terminal.
 - **Files in a program that takes only text,** such as a terminal or a text editor. murmur presses
@@ -212,8 +213,8 @@ To use the keys on the computer that you stream:
 - On macOS, murmur does not set up the keys with Super (Command), because most programs use
   Command+Option+Shift+V. Choose other keys there if you stream that Mac.
 
-After each key, a notification says what happened. It shows how much you shared, such as "Shared:
-text, 24 characters", and never the content. A paste also says from which machine it is and how old, such as "1 file from
+After each key, a notification says what happened. It names the files, such as "Shared: plan.txt and
+2 more". Of a text it shows only how long it is, such as "Shared: text, 24 characters". A paste also says from which machine it is and how old, such as "1 file from
 laptop, 5 minutes ago". If a key fails, the notification says why and what to
 do. `murmur config set notifications off` hides the notifications, but not the errors.
 
@@ -250,7 +251,9 @@ murmur clip show 3f9c2a-4
 murmur clip save 3f9c2a-5 --to ~/Downloads
 ```
 
-- `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number.
+- `murmur clip` and `murmur clip list` show the last 20 clips. `--limit` changes this number. If you
+  shared the same thing several times after each other, it is one line with the last time. With
+  `--json`, you get each of them.
 - `show` shows one clip. Without an ID, it shows the parts of what you copied last, with numbers.
 - `remove` takes the part with this number out of what you copied last. `clear` takes out all.
 - `save` saves the files of a clip. It never replaces a file that exists.

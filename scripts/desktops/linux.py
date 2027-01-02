@@ -91,6 +91,49 @@ common.text_and_files(murmur, field, lambda: press("ctrl+alt+shift+c"),
                       lambda: press("ctrl+a"))
 murmur.log()
 
+say("\nWhat was marked or copied last, and not what murmur still holds from before")
+
+
+def newest():
+    return "".join(murmur.clips().splitlines()[1:2])
+
+
+copy = lambda: press("ctrl+alt+shift+c")
+for name in ["google-chrome", "firefox"]:
+    page = common.Field(shutil.which(name))
+    end = files_in("thunar")(os.path.join(WORK, "here"), True)
+    murmur.new_clip(copy)
+    end()
+    # The window of the file is closed, and murmur keeps the file on the clipboard.
+    murmur.run("paste")
+    again = murmur.run("copy").stdout.strip()
+    check("an older copy says so", again.startswith(f"Shared again: {common.NAME}, copied "), again)
+    source = page.open("source")
+    press("ctrl+a")
+    time.sleep(0.5)
+    murmur.new_clip(copy)
+    check(f"{name}: a text marked after a file is shared", "  text  " in newest(), newest())
+    target = page.open("target")
+    press("ctrl+alt+shift+v")
+    until("the text", lambda: page.get("target", "typed"), 15)
+    got = page.get("target", "typed")
+    check(f"{name}: and it arrives", got == common.TEXT, repr(got))
+    common.close(target)
+    # The text stays marked in its window.
+    end = files_in("thunar")(os.path.join(WORK, "here"), True)
+    murmur.new_clip(copy)
+    check(f"{name}: a file copied after a text is shared", "  1 file  " in newest(), newest())
+    end()
+    target = page.open("target")
+    press("ctrl+alt+shift+v")
+    until("the file", lambda: page.get("target", "pasted"), 15)
+    got = page.get("target", "pasted") or {}
+    check(f"{name}: and it arrives", [one[0] for one in got.get("files", [])] == [common.NAME], str(got))
+    common.close(target)
+    common.close(source)
+    subprocess.run(["pkill", "-f", name], check=False)
+murmur.log()
+
 say("\nWhat file managers offer, and what murmur makes of it")
 source = os.path.join(WORK, "here")
 for program in ["pcmanfm", "thunar", "nemo", "caja", "nautilus"]:
@@ -104,7 +147,7 @@ for program in ["pcmanfm", "thunar", "nemo", "caja", "nautilus"]:
     offered = subprocess.run(["xclip", "-selection", "clipboard", "-o", "-t", "TARGETS"],
                              capture_output=True, text=True).stdout.split()
     shared = murmur.run("copy").stdout.strip()
-    check(f"{program}: a copied file is a file for murmur", "1 file" in shared,
+    check(f"{program}: a copied file is a file for murmur", common.NAME in shared,
           f"{shared} | {' '.join(offered)}")
     end()
 

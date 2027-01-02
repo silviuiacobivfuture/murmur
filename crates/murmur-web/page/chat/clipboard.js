@@ -4,12 +4,19 @@ const CLIP_HEIGHT = 54;
 // Longer texts are cut in the preview. Copying always takes all of it.
 const PREVIEW = 20000;
 
+// A long text arrives cut, and then has a mark made from all of it.
+const contentsOf = (item) => item.mark || JSON.stringify(item.event);
+const repeats = (newer, older) => newer.machine === older.machine
+  && (newer.other_human || null) === (older.other_human || null) && contentsOf(newer) === contentsOf(older);
+
 function findClips() {
   const wanted = `${log.version} ${clips.query}`;
   if (clips.foundFor !== wanted) {
     clips.foundFor = wanted;
-    clips.found = clips.query.trim() ? sorted.clips.filter((item) =>
-      contains(clips.query, item.machine, ...clipTexts(item))) : sorted.clips;
+    // The same clip again is one line, with the time of the newest.
+    const once = sorted.clips.filter((item, place) => !place || !repeats(sorted.clips[place - 1], item));
+    clips.found = clips.query.trim() ? once.filter((item) =>
+      contains(clips.query, item.machine, ...clipTexts(item))) : once;
   }
   if (!clips.found.some((item) => item.key === clips.selected)) {
     clips.selected = clips.found.length ? clips.found[0].key : null;
