@@ -129,7 +129,8 @@ async fn an_agent_at_its_limit_gets_only_what_the_human_writes() {
     // It looks, and its message stays where it is.
     for _ in 0..50 {
         let items = b.receive("sb").await;
-        assert!(texts(&items).is_empty(), "{items:#?}");
+        // What murmur says about the limit arrives.
+        assert!(!texts(&items).contains(&"more work"), "{items:#?}");
         if waits(&b.status().await) {
             break;
         }
@@ -140,9 +141,7 @@ async fn an_agent_at_its_limit_gets_only_what_the_human_writes() {
     let is_card = |item: &murmur_proto::InboxItem| matches!(item.what, Waiting::Limit { .. });
     inbox::until(&a, "the card", |items| items.iter().any(is_card)).await;
 
-    a.ask(send(Sender::User, "two@beta", "go on"))
-        .await
-        .unwrap();
+    by_human(&a, send(Sender::User, "two@beta", "go on")).await;
     for _ in 0..500 {
         if texts(&b.receive("sb").await).contains(&"go on") {
             break;

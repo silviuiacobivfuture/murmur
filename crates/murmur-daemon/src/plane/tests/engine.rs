@@ -208,7 +208,8 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     .await;
     assert!(is_refused);
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
-    assert_eq!(fake.world.lock().unwrap().comments.len(), 1);
+    let comments = fake.world.lock().unwrap().comments.clone();
+    assert_eq!(comments.len(), 1, "{comments:#?}");
 
     // It ends there, since an agent keeps its project while it works on a task.
     let in_use = on(&log, &a, |engine| {

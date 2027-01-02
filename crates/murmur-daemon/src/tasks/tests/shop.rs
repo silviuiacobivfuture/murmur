@@ -57,8 +57,13 @@ pub(super) async fn shop(timing: Timing) -> (Machine, Machine, FalsePlane) {
 
 /// The same machines and agents, without a project and without Plane.
 pub(super) async fn room(addresses: &Addresses, timing: Timing) -> (Machine, Machine) {
-    let a = Machine::start(addresses, timing).await;
-    let b = Machine::start(addresses, timing).await;
+    let mut both = [
+        Machine::start(addresses, timing).await,
+        Machine::start(addresses, timing).await,
+    ];
+    // Of two that can read Plane, the one with the lower id begins.
+    both.sort_by_key(|machine| machine.hub.key.id());
+    let [a, b] = both;
     let password = || Secret(PASSWORD.into());
     let create = Request::CreateRoom {
         room: "home".parse().unwrap(),

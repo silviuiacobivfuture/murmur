@@ -43,8 +43,13 @@ pub(super) fn is_one(count: usize) -> impl Fn(&Status) -> bool {
 /// `alpha` and `beta` of one Human, with one log of tasks.
 pub(super) async fn pair() -> (Machine, Machine, Arc<Mutex<Log>>) {
     let addresses = Addresses::default();
-    let a = Machine::start_timed(&addresses, fast()).await;
-    let b = Machine::start_timed(&addresses, fast()).await;
+    let mut both = [
+        Machine::start_timed(&addresses, fast()).await,
+        Machine::start_timed(&addresses, fast()).await,
+    ];
+    // Of two that can read Plane, the one with the lower id begins.
+    both.sort_by_key(Raw::id_of);
+    let [a, b] = both;
     a.create("alpha").await;
     b.join("beta", PASSWORD).await.unwrap();
     for machine in [&a, &b] {
