@@ -118,7 +118,8 @@ async fn look(house: &House, mind: &mut Mind) -> Result<bool, DaemonError> {
     }
     let instant = Instant::now();
     mind.enter(house, &hub)?;
-    mind.portable = house.page_state.portable.get().is_some_and(|it| *it);
+    // Until that is known it takes the page from nobody.
+    mind.portable = house.page_state.portable.get().is_none_or(|it| *it);
     mind.wake(&house.timing, instant);
     phones::bring(house, &hub)?;
     let (chosen, choice) = choice::of(house, &hub)?;

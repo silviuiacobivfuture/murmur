@@ -67,15 +67,19 @@ fn it_waits_for_news_while_nothing_else_waits() {
         stage.settle();
     }
 
-    // The view was left with that, so nothing more is asked. What it asked just before can
-    // be on its way.
+    // The view was left with that, so nothing more is asked about this agent. The chat that
+    // is open now asks about its own. What was asked just before can be on its way.
+    let about_it = |stage: &Stage| {
+        let all = asked(stage).into_iter();
+        all.filter(|ask| ask.agent.to_string() == AGENT).count()
+    };
     std::thread::sleep(Duration::from_millis(500));
     stage.settle();
-    let count = asked(&stage).len();
+    let count = about_it(&stage);
     add(&stage, vec![text(2)]);
     std::thread::sleep(Duration::from_millis(500));
     stage.settle();
-    assert_eq!(asked(&stage).len(), count);
+    assert_eq!(about_it(&stage), count);
     stage.open_work(AGENT);
     stage.wait_for("Answer number 2.");
 }
