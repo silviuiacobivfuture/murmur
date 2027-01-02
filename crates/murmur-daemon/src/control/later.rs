@@ -106,9 +106,7 @@ impl State {
         *kept = new;
         drop(kept);
         self.wake.notify_one();
-        for room in house.rooms() {
-            room.hub.changed();
-        }
+        house.changed();
         Ok(done)
     }
 }

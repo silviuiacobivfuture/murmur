@@ -35,7 +35,6 @@ fn read(house: &House, file: &Path, secret: &Secret) -> Result<Manifest, DaemonE
     block_in_place(|| Opened::open(file, secret, &version)?.verify())
 }
 
-/// Every room of the Human's machines, as far as this one knows.
 /// How long the other machines may take to say which rooms they have, after the log-in here.
 const TOLD_WITHIN: Duration = Duration::from_secs(10);
 
@@ -52,6 +51,7 @@ async fn until_told(house: &House) -> Result<(), DaemonError> {
     told.unwrap_or(Err(murmur_net::NetError::Unreachable.into()))
 }
 
+/// Every room of the Human's machines, as far as this one knows.
 async fn known(house: &Arc<House>) -> Result<Vec<RoomThere>, DaemonError> {
     if house.own.group().is_none() {
         return Ok(Vec::new());

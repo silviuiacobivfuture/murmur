@@ -91,6 +91,6 @@ pub(crate) fn forbid(house: &House) -> Result<(), DaemonError> {
 fn look_again(house: &House) {
     for room in house.rooms() {
         note_folders(house, &room.hub);
-        room.hub.changed();
     }
+    house.changed();
 }

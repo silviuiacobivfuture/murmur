@@ -35,9 +35,7 @@ pub(super) fn keep(house: &House) -> Result<(), DaemonError> {
     if !starts.told.load(Ordering::Relaxed) {
         house.profile()?.save(STARTS_TOLD, &true)?;
         starts.told.store(true, Ordering::Relaxed);
-        for room in house.rooms() {
-            room.hub.changed();
-        }
+        house.changed();
     }
     Ok(())
 }

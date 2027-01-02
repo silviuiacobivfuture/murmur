@@ -90,9 +90,7 @@ fn change<T>(house: &House, action: impl FnOnce(&mut Kept) -> T) -> Result<T, Da
     };
     let Some(new) = new else { return Ok(done) };
     let saved = tokio::task::block_in_place(|| Profile::open(&house.folder)?.save(FILE, &new));
-    for room in house.rooms() {
-        room.hub.changed();
-    }
+    house.changed();
     saved.map(|()| done)
 }
 

@@ -1,4 +1,4 @@
-//! Asks which Claudes of this machine take part in a room, and who leads.
+//! Asks which Claudes of this machine take part in a room.
 
 use murmur_proto::{ArrangeAsk, FoundClaude, Lack, Reply, Request, Status};
 

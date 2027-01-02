@@ -275,7 +275,7 @@ impl Diagnostic for Refused {
             Self::TemplateUnknown(_) => "it was deleted, or has another name",
             Self::TemplatesFull(_) => "more would be hard to choose from",
             Self::TemplateBuiltIn(_) => "it comes with every version",
-            Self::Versions { .. } => "machines with different versions do no work together",
+            Self::Versions { .. } => "work between machines with different versions waits",
             Self::NotRoomOwner => "only the Human who owns a room can change this",
             Self::OnlyHere(_) => "anybody who can open the page could do it otherwise",
             Self::NotReleased(_) => "a build of your own cannot be downloaded by other machines",

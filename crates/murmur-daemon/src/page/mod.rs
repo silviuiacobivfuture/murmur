@@ -283,8 +283,7 @@ fn tell(house: &House, new: RoleFacts, picture: Picture, why: &str) {
         is_new
     };
     if is_new {
-        let hubs = house.rooms().into_iter().chain(house.own.places());
-        hubs.for_each(|room| room.hub.changed());
+        house.changed();
     }
 }
 

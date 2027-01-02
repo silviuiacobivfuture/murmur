@@ -92,7 +92,7 @@ pub fn hold(hold: Hold) -> (Look, &'static str) {
     }
 }
 
-/// Machines with different versions do not work together.
+/// Messages between machines with different versions wait.
 pub fn versions(machine: &str, target: &str) -> (Look, &'static str) {
     (
         Look {
@@ -100,7 +100,7 @@ pub fn versions(machine: &str, target: &str) -> (Look, &'static str) {
             word: format!("Waits until {machine} has {target}").into(),
             tone: Tone::Agent,
         },
-        "Machines with different versions of murmur do not work together. It goes out after the \
+        "Messages between machines with different versions of murmur wait. It goes out after the \
          update",
     )
 }

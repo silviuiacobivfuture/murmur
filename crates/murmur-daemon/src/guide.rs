@@ -79,9 +79,7 @@ pub(crate) async fn run(house: Arc<House>) {
         };
         let before = lock(&house.first().hub.fleet.tools).replace(found);
         if before != Some(found) {
-            for room in house.rooms() {
-                room.hub.changed();
-            }
+            house.changed();
             // Once an agent talked, this is no step of setup any more.
             let lacks = match found.claude {
                 ClaudeThere::Missing => Some(SetupState::NoClaude),

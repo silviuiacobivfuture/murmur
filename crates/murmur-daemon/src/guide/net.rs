@@ -91,9 +91,7 @@ pub(crate) async fn watch(house: Arc<House>) {
             news = Instant::now();
             *lock(&house.found) = now.clone();
             house.first().hub.changed();
-            for room in house.rooms() {
-                room.hub.changed();
-            }
+            house.changed();
             if !is_over {
                 note(&house, &before, &now, is_in_room || has_password);
             }

@@ -305,9 +305,7 @@ pub(crate) fn notices(house: &House, can_show: bool) {
     let hub = &house.first().hub;
     let (new, has_changed) = hub.fleet.gauges.warnings.notices(can_show, now());
     if has_changed {
-        for room in house.rooms() {
-            room.hub.changed();
-        }
+        house.changed();
     }
     if let (Some(warning), Some(name)) = (new, hub.machine_name(hub.key.id())) {
         hub.problem(&MachineError::Warns(name, warning).into());

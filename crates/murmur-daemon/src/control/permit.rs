@@ -193,9 +193,7 @@ pub(super) fn answered(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     if !offered.load(std::sync::atomic::Ordering::Relaxed) {
         house.profile()?.save(OFFERED, &true)?;
         offered.store(true, std::sync::atomic::Ordering::Relaxed);
-        for room in house.rooms() {
-            room.hub.changed();
-        }
+        house.changed();
     }
     Ok(())
 }

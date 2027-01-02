@@ -44,7 +44,7 @@ const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know t
 
 function look(kind, name) {
   const [icon, word, tone, about] = LOOKS[kind][name] || (String(name).startsWith('until ')
-    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'warn', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
+    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'warn', 'Messages between machines with different versions of murmur wait. It goes out after the update'] : UNKNOWN);
   return { icon, word, tone, about };
 }
 

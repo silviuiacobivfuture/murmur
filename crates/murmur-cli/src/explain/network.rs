@@ -53,6 +53,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "Turn the machine on. Waiting messages then arrive by themselves.",
             "If it is on, run `murmur doctor` there.",
+            "If you wanted to restore a backup, nothing came back. Run the command again when one of your other machines is on.",
         ],
     ),
     entry(

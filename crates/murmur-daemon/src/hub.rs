@@ -337,20 +337,6 @@ impl Hub {
         lock(&self.blobs).clone().ok_or(DaemonError::NoRoom)
     }
 
-    pub(crate) fn changed(&self) {
-        self.changes.send_modify(|count| *count += 1);
-        self.tell(Activity::StatusChanged);
-        self.fleet.changes.send_modify(|count| *count += 1);
-    }
-
-    pub(crate) fn tell(&self, activity: Activity) {
-        if let Some(house) = self.fleet.house() {
-            house.sounds.note(&activity);
-        }
-        // Fails only when nobody is listening.
-        let _ = self.activity.send(activity);
-    }
-
     pub(crate) fn next_id(&self) -> u64 {
         self.ids.fetch_add(1, Ordering::Relaxed)
     }

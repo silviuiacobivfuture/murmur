@@ -174,6 +174,8 @@ pub(crate) fn stops(
     {
         meter.waits = waits;
         let _ = save(engine, &all);
+        // The Human sees on every machine that something waits.
+        hub.changed_inside();
     }
     is_held
 }

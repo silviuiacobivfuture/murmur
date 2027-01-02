@@ -272,13 +272,6 @@ impl House {
         used.unwrap_or(&rooms[0]).clone()
     }
 
-    /// For what concerns the machine, whichever room a screen shows.
-    pub(crate) fn tell_all(&self, activity: &Activity) {
-        for room in self.rooms() {
-            room.hub.tell(activity.clone());
-        }
-    }
-
     pub(crate) fn room_of(&self, endpoint: u64) -> Option<Arc<Room>> {
         let mut rooms = self.rooms().into_iter().chain(self.own.places());
         rooms.find(|room| room.net.number() == endpoint)

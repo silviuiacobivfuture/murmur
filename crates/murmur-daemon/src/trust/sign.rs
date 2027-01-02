@@ -30,7 +30,8 @@ use crate::{
 /// Each authority has to be installed on each phone. So machines that ask at almost
 /// the same time get one together.
 const SETTLE: Duration = Duration::from_secs(3);
-/// One that changes its question all the time must not keep the others waiting.
+/// One that changes its question all the time, or never asks, must not keep the others
+/// waiting.
 const LONGEST: Duration = Duration::from_secs(30);
 /// Certificates for one machine in a day. One that always asks for more is broken,
 /// or worse.
@@ -69,7 +70,7 @@ impl Signer {
         hub: &Hub,
         own: Option<Asked>,
     ) -> Result<Option<Duration>, DaemonError> {
-        let mut asked = others(hub)?;
+        let (mut asked, is_late) = others(hub)?;
         asked.extend(own.map(|own| (hub.key.id(), own)));
         let has_asked = |id: MachineId, key: &str| asked.get(&id).is_some_and(|a| a.0 == key);
         self.signed.retain(|one| has_asked(one.machine, &one.key));
@@ -88,7 +89,10 @@ impl Signer {
         let first = before.as_ref().map_or_else(Instant::now, |b| b.first);
         let same = before.filter(|before| before.asked == asked);
         let since = same.map_or_else(Instant::now, |before| before.since);
-        let settled = SETTLE.saturating_sub(since.elapsed());
+        let settled = match is_late {
+            true => LONGEST,
+            false => SETTLE.saturating_sub(since.elapsed()),
+        };
         let left = settled.min(LONGEST.saturating_sub(first.elapsed()));
         if !left.is_zero() {
             self.waiting = Some(Waiting {
@@ -135,8 +139,9 @@ impl Signer {
     }
 }
 
-/// The Human's other machines that ask, are connected, and can serve the page.
-fn others(hub: &Hub) -> Result<BTreeMap<MachineId, Asked>, DaemonError> {
+/// The Human's other machines that ask, are connected, and can serve the page. And whether
+/// one of them has no authority and did not ask yet, as it has not heard that it should.
+fn others(hub: &Hub) -> Result<(BTreeMap<MachineId, Asked>, bool), DaemonError> {
     let links: Vec<_> = lock(&hub.links)
         .iter()
         .filter(|(_, link)| link.greeted)
@@ -147,14 +152,18 @@ fn others(hub: &Hub) -> Result<BTreeMap<MachineId, Asked>, DaemonError> {
         let own = links
             .into_iter()
             .filter(|(id, _)| may_share(hub, engine, *id));
+        let mut is_late = false;
         let asks = |(id, from): (MachineId, IpAddr)| {
             let facts = hub.fleet.of(id)?.roles.filter(|facts| facts.able)?;
-            let key = facts.trust?.asks?;
             let says = address_of(facts.page_url.as_deref()?)?.ip();
+            let trust = facts.trust.unwrap_or_default();
+            is_late |= trust.asks.is_none() && trust.authorities.is_empty();
+            let key = trust.asks?;
             let from = from.to_canonical();
             (says == from && public(&key).is_some()).then_some((id, (key, from)))
         };
-        Ok::<_, DaemonError>(own.filter_map(asks).collect())
+        let asked = own.filter_map(asks).collect();
+        Ok::<_, DaemonError>((asked, is_late))
     })
 }
 

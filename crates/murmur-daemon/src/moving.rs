@@ -201,9 +201,7 @@ fn look(house: &House) {
         tell(house, moved);
     }
     *lock(&fleet.moving.0) = now;
-    for room in house.rooms() {
-        room.hub.changed();
-    }
+    house.changed();
 }
 
 /// How many programs of before still run, and what to do about them.

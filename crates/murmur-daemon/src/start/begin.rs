@@ -302,7 +302,5 @@ pub(super) fn ran(house: &House, id: &str, failure: Option<Failure>) {
             });
         }
     }
-    for room in house.rooms() {
-        room.hub.changed();
-    }
+    house.changed();
 }

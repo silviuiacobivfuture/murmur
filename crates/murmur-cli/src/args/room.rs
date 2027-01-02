@@ -169,7 +169,7 @@ pub enum Room {
         #[command(flatten)]
         on: On,
     },
-    /// Choose which Claude sessions of a machine are agents of the room, and who leads
+    /// Choose which Claude sessions of a machine are agents of the room
     Agents {
         #[command(flatten)]
         on: On,

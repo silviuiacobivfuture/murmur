@@ -73,6 +73,7 @@ mod start;
 mod status;
 mod subagents;
 mod tasks;
+mod tell;
 mod timing;
 mod trust;
 mod upkeep;

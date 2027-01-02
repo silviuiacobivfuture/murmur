@@ -299,7 +299,5 @@ fn tell(house: &House, secure_url: Option<String>, trust: Option<TrustFacts>) {
         roles.secure_url = secure_url;
         roles.trust = trust;
     }
-    for room in house.rooms() {
-        room.hub.changed();
-    }
+    house.changed();
 }

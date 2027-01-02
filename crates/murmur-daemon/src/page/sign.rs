@@ -114,9 +114,7 @@ fn change(hub: &Hub, action: impl FnOnce(&mut Seen)) -> Result<(), DaemonError> 
 fn tell(hub: &Hub) {
     hub.changed();
     if let Some(house) = hub.fleet.house() {
-        for room in house.rooms() {
-            room.hub.changed();
-        }
+        house.changed();
     }
 }
 

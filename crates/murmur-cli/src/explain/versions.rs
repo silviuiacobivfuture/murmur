@@ -5,7 +5,7 @@ use super::{Explanation, entry};
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "versions.differ",
-        "The two machines have different versions of murmur, so they do no work together. Messages wait and are delivered later. Copying, starting an agent or moving a role is not possible until then.",
+        "The two machines have different versions of murmur, so work between them waits. They stay connected. Messages are delivered when both have the same version. Copying, starting an agent or moving a role is not possible until then.",
         &[
             "Update all of your machines with `murmur update --everywhere`.",
             "A machine of another Human can only be updated by them.",
