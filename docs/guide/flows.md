@@ -629,6 +629,37 @@ murmur room tasks on
 `look` shows what the key opens now. `murmur plane disconnect` ends the connection. Your tasks stay
 in Plane.
 
+You type the key on one machine, and all your machines get it.
+
+### Use another Plane in another room
+
+I have Plane at work and one at home, so that each room takes its tasks from the correct one.
+
+- Screen: Settings, "Tasks and Plane", "Plane", "Connect another account". Then press "Use in this
+  room" at the account that you want.
+
+```
+murmur plane connect https://tasks.example.com/home --name home
+murmur plane use home
+murmur plane projects GARDEN
+```
+
+`murmur plane accounts` shows all accounts and the rooms that use them.
+
+### Give murmur a new key for Plane
+
+I removed a machine, so that the old key must not work any more.
+
+1. Make a new key in Plane, with the same account.
+2. Give it to murmur once.
+3. Delete the old key in Plane.
+
+- Screen: "Your accounts", "New key".
+
+```
+murmur plane key shop
+```
+
 ### Give an agent a project
 
 I want each agent in one project, so that it does not touch the others.
@@ -1303,6 +1334,6 @@ Some commands show a list when you type them alone. The long form does the same:
 - `murmur approvals list`, `murmur questions list`, `murmur requests list`
 - `murmur policy list`, `murmur defaults show`, `murmur net list`
 - `murmur clip list`, `murmur files list`, `murmur tasks list`
-- `murmur plane status`, `murmur web status`, `murmur service status`, `murmur storage show`
+- `murmur plane status`, `murmur plane accounts`, `murmur web status`, `murmur service status`, `murmur storage show`
 
 For all options of a command, add `--help`. `murmur docs` lists all pages of this guide.

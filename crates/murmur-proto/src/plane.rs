@@ -1,9 +1,11 @@
 //! What clients see of Plane, where tasks are kept.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, Task, TaskState, room::is_false};
-use murmur_core::MachineId;
+use crate::{EntryId, Failure, Secret, Task, TaskState};
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -28,7 +30,7 @@ pub struct PlaneInfo {
     /// Who counts as the Human.
     #[serde(default)]
     pub you: Option<PlanePerson>,
-    /// The machine that asks Plane. `None` while none that has the key is there.
+    /// The machine that reads the tasks for all. `None` while none that has the key is there.
     #[serde(default)]
     pub asker: Option<String>,
     /// The machines that have the key.
@@ -42,30 +44,94 @@ pub struct PlaneInfo {
     pub unsent: usize,
     #[serde(default)]
     pub problem: Option<Failure>,
+    /// Which of the Human's accounts it is, and what they call it. `None` until the
+    /// key is here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<(AccountId, Label)>,
 }
 
-/// What the machines that may ask Plane share, see `PeerMessage::Secret`. The
-/// latest one wins.
+/// One account in Plane that the Human gave murmur: a person there, in one workspace of
+/// one server. It follows from these three, so that machines which were apart give the
+/// same account the same ID.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct AccountId(pub String);
+
+/// An account as the Human's machines keep it. Only in their own encrypted connection,
+/// never in a room or a log, see `PeerMessage::Accounts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct SharedSecret {
-    /// In Unix milliseconds, as for the PIN.
+pub struct PlaneAccount {
+    pub id: AccountId,
+    /// As the Human calls it, and when they last did so, in Unix milliseconds.
+    pub name: Label,
+    pub named: u64,
+    /// When the key was typed or deleted. The latest one wins.
     pub changed: u64,
-    /// `None` once Plane is disconnected, or for a machine that no longer
-    /// stands in: it deletes the key.
-    pub plane: Option<PlaneKey>,
-    /// Plane was disconnected. Without this, a machine that never had the key
-    /// could not tell that from a new key, which is not for it either.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub off: bool,
-    /// When somebody last pressed "Refresh" on the machine that sends this, in Unix
-    /// milliseconds. The one that asks Plane then looks at once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `None` once it is disconnected.
+    pub key: Option<PlaneKey>,
+    /// The machines that have had this very key, by their ID among the own ones and
+    /// with their name then.
+    #[serde(default)]
+    pub holders: Vec<(MachineId, String)>,
+    /// Rooms that had it until 0.8, where each kept a key of its own, and when it was
+    /// typed there. Their logs do not name an account.
+    #[serde(default)]
+    pub rooms: BTreeMap<String, u64>,
+    /// Somebody typed it since. Then it is not only what a room had.
+    #[serde(default)]
+    pub typed: bool,
+}
+
+/// What the machines of one Human tell each other about accounts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SharedAccounts {
+    pub accounts: Vec<PlaneAccount>,
+    /// Rooms that were disconnected until 0.8, and when.
+    #[serde(default)]
+    pub off: BTreeMap<String, u64>,
+    /// The accounts with which the sender reads tasks for a room.
+    #[serde(default)]
+    pub reads: BTreeSet<AccountId>,
+    /// To whom it lends most of its requests to an account.
+    #[serde(default)]
+    pub lends: BTreeMap<AccountId, MachineId>,
+}
+
+/// What a machine says in a room about its part there, see `PeerMessage::Secret`. No
+/// key is in it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlaneSeat {
+    /// It has the key for this room, so it writes to Plane itself.
+    pub has_key: bool,
+    /// Since when it reads the tasks for all, in Unix milliseconds.
+    pub reads: Option<u64>,
+    /// Plane did not answer it lately.
+    pub fails: bool,
+    /// When somebody last pressed "Refresh" there. The one that reads then looks at once.
     pub refresh: Option<u64>,
-    /// Only with the key: which machines the Human let have it, so that they are not
-    /// asked for each of them on each machine that has it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub granted: Vec<MachineId>,
+}
+
+/// An account for display. Never has the key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountInfo {
+    pub id: AccountId,
+    pub name: Label,
+    pub address: String,
+    pub workspace: String,
+    /// Whose key it is.
+    pub account: PlanePerson,
+    /// The rooms of this machine that use it.
+    #[serde(default)]
+    pub rooms: Vec<Label>,
+    /// The room that this was asked in is one of them.
+    #[serde(default)]
+    pub here: bool,
+    /// The machines that have the key.
+    #[serde(default)]
+    pub machines: Vec<String>,
+    #[serde(default)]
+    pub problem: Option<Failure>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

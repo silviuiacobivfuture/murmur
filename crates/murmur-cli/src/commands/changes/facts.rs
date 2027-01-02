@@ -163,7 +163,22 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
                 None => "Agents then finish tasks without it.",
             })
         }
-        Change::Plane { address, workspace } => {
+        Change::Plane { address, .. } if address.is_empty() => {
+            Facts::new("Plane", None, "no account in this room")
+                .means("Its agents get no more tasks. They stay in Plane.")
+        }
+        Change::Projects { projects } => {
+            let keys: Vec<_> = projects.iter().map(|one| clean(&one.key)).collect();
+            let after = match keys.is_empty() {
+                true => "only those of its agents".into(),
+                false => keys.join(", "),
+            };
+            Facts::new("Projects of the room", None, after)
+                .means("The lead and the agents see the tasks in them.")
+        }
+        Change::Plane {
+            address, workspace, ..
+        } => {
             let after = format!("{}, {}", clean(address), clean(workspace));
             Facts::new("Plane", None, after)
                 .means("Tasks are then read from there and written to it.")

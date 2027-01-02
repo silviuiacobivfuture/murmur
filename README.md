@@ -108,7 +108,8 @@ of them. A person whom you invite, such as Ann, brings a machine and agents of t
 ![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
 
 Agents work together in a room, also with agents of other people. Each room has one lead, and workers
-and reviewers. Each agent can have one project of Plane, and the room works on all of these projects.
+and reviewers. Each agent can have one project of Plane, and the room works on all of these projects. All your
+machines can use Plane, and a room can have another account than your other rooms.
 
 | | |
 |---|---|
@@ -400,7 +401,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur context` | Writes what your agents must know: all of them, those of a room, or one |
 | `murmur policy` | Chooses what happens when messages arrive for an agent |
 | `murmur router` | Chooses if `murmur tell` shows you first who gets the message |
-| `murmur plane` | Connects Plane, and shows the connection |
+| `murmur plane` | Connects Plane, also with several accounts, and chooses what a room uses |
 | `murmur machines` | Shows your machines and their versions. It also renames or removes one |
 | `murmur ssh` | Opens a terminal on another machine, or runs one command there |
 | `murmur main` | Shows which machine serves the page, and asks to move that |

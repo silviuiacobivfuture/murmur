@@ -1,11 +1,11 @@
-//! The key is typed at one machine, for the main machine. It is kept nowhere else.
+//! The key is typed at one machine, for another one.
 
 use murmur_proto::{Area, ControlAsk, ControlReply, PlaneAsk, Reply, Request, Secret, Status};
 
 use super::{
     allowed::{PIN, human, with_pin},
     common::{Addresses, Machine, PASSWORD, all_online},
-    daemons::{asks, connect, files, has_key, has_text},
+    daemons::{asks, connect, files, has_text, until_key},
     *,
 };
 
@@ -73,7 +73,7 @@ async fn a_yes_counts_also_while_the_groups_become_one() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_key_for_the_main_machine_leaves_nothing_where_it_was_typed() {
+async fn a_key_that_is_typed_for_another_machine_gets_to_all() {
     let fake = plane();
     fake.world.lock().unwrap().add("One can log in");
     let (mut a, mut b, _log) = with_pin().await;
@@ -91,11 +91,10 @@ async fn a_key_for_the_main_machine_leaves_nothing_where_it_was_typed() {
     assert_eq!(done, Reply::Done);
     for machine in [&a, &b] {
         machine.until("alpha asks", asks("alpha")).await;
+        until_key(machine, true).await;
     }
-    // Here nobody has to let the main machine have it first.
+    // Nobody has to say yes to that.
     assert!(b.status().await.changes.is_empty());
-    assert!(has_key(&a).await);
-    assert!(!has_key(&b).await);
 
     // It does not wait anywhere for a machine that is off.
     a.stop().await;

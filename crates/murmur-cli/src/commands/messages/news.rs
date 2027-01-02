@@ -159,6 +159,7 @@ fn wish(change: &Change) -> &'static str {
         }
         Change::Program { .. } => "what agents run before they finish a task",
         Change::Level { .. } => "how murmur checks the work in a project",
+        Change::Projects { .. } => "the projects of the room",
         Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
             "the connection to Plane"
         }

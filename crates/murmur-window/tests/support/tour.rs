@@ -308,7 +308,8 @@ pub const OVERLAYS: &[Stop] = &[
     }),
     stop("disconnect", full, |stage| {
         stage.open_plane();
-        stage.reach("Disconnect");
+        stage.wait_for("Your accounts");
+        stage.reach("Disconnect: shop");
     }),
     stop("quit", data::busy, |stage| {
         to(stage, AGENT);

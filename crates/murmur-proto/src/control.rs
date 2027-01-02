@@ -228,7 +228,7 @@ impl Request {
             | Self::Sounds(SoundAsk::Test { .. })
             | Self::AcceptInvitation { .. }
             // The key goes to that machine, and it asks Plane itself.
-            | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects)
+            | Self::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } | PlaneAsk::Projects { .. })
             // The windows of new agents run it.
             | Self::Local(
                 LocalAsk::Terminal { .. }

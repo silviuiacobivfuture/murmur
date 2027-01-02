@@ -80,12 +80,17 @@ Do this on the page of the agent, under "Its settings", or with a command:
 murmur room project api@desk SHOP
 ```
 
-murmur asks Plane for nothing outside the projects of your agents.
+A project that an agent has belongs to the room too. You can also choose projects for the room before
+an agent works in them, see "Choose the projects of a room". murmur asks Plane for nothing outside
+the projects of your rooms.
 
 ### What the key means
 
 When you type the key, you say yes to that address. If the room has a PIN, you must type it too.
-Each machine records which Plane the room has and who you are there, but not the key.
+The history of the room records which Plane the room has and who you are there, but not the key.
+
+You type the key once, on one machine. All your other machines get it from there, see
+"Where the key is".
 
 ## Look at the connection, or end it
 
@@ -98,9 +103,71 @@ murmur plane disconnect
 
 - `status` shows the connection, and if Plane answers. `murmur plane` alone shows the same.
 - `look` shows what the key opens now.
-- `disconnect` ends the connection.
+- `disconnect` ends the connection. It deletes the key on all your machines. A machine that is off
+  now deletes it when it is back. All tasks stay in Plane.
 
 Only you can connect or disconnect, by hand and not inside Claude Code.
+
+## Use several accounts
+
+You can connect more than one account, also on different Plane servers. For example, one is for your
+company and one is for your own projects.
+
+```
+your accounts      shop  https://plane.example.com/shop
+                   own   https://tasks.example.com/home
+
+room "store"  ───  shop  ───  projects SHOP and API
+room "garden" ───  own   ───  project GARDEN
+room "notes"       no account, so no tasks
+```
+
+- **A room uses one account, or none.** It can have several projects, and all of them are of that
+  account.
+- **An agent works in one project** of its room.
+- **Each account has a name.** murmur uses the name of the workspace. You can give it another one.
+
+On the screens, open Settings, "Tasks and Plane", then "Plane". "Your accounts" shows each account,
+the rooms that use it, and the machines that have its key. There you can use an account in this room,
+give it a new key or another name, disconnect it, and connect another account.
+
+In a terminal:
+
+```
+murmur plane accounts
+murmur plane connect https://tasks.example.com/home --name own
+murmur plane use own
+murmur plane use --none
+murmur plane rename own private
+murmur plane key private
+murmur plane disconnect private
+```
+
+- `connect` adds an account. If the room has an account already, the room keeps it. Add `--switch` to
+  use the new one in this room immediately.
+- `use` chooses the account of this room. `use --none` takes it away, and the account stays connected
+  for your other rooms.
+- `key` gives an account a new key. It must be a key of the same account in Plane. Without a name,
+  it is the account of this room.
+- `disconnect` without a name ends the account of this room, for all rooms that use it.
+
+**If a room changes to another workspace, its agents lose their projects,** because the other
+workspace does not have them. murmur tells you this before it asks for your yes. Your tasks stay in
+Plane.
+
+### Choose the projects of a room
+
+```
+murmur plane projects
+murmur plane projects SHOP API
+murmur plane projects --none
+```
+
+Without a project, the command shows those of the room. With projects, it replaces those that you
+chose before. A project that an agent has always stays. Take it away from the agent first. A room can
+have 10 projects.
+
+On the screens, press "Choose the projects" under "Projects of this room".
 
 ## What needs your yes
 
@@ -109,14 +176,15 @@ Agents can ask for these changes:
 - another Plane
 - another person who counts as you in Plane
 - a project that the room already has
+- other projects for the room
 
 Nothing happens before you say yes with your PIN, on any of your machines. Your yes then counts
-for each machine that asks Plane, also after the main machine changed.
+on all your machines.
 
 **A key belongs to the address for which you typed it.** If you say yes to another address, murmur
-does not send the old key there or anywhere else. It stops its requests to Plane and shows
-`plane.other`. It goes on when you connect the room again with a key for the new Plane. Until
-then, what agents did waits.
+does not send the old key there or anywhere else. It stops its requests to Plane for this room and
+shows `plane.key_away`. It goes on when you type a key for the new Plane. Until then, what agents did
+waits.
 
 **A task that somebody else wrote also waits for your yes.** Your yes is for the text that you
 saw. If somebody else then changes the text in Plane, the task waits again and tells you why. An
@@ -168,49 +236,61 @@ moment, the later one stays.
 
 ## Where the key is
 
-The key is only on the main machine, and on machines that you named to stand in for it. The
-machine that is the main one asks Plane. Your other machines get the list of tasks from it. The
-key is not in the log, and murmur never shows it again. Machines of other people in the room get
-neither the key nor the tasks.
+The key is on all machines that are yours. You type it once. It goes to your other machines through
+the encrypted connection between them, and it goes to each machine that you add later. Each machine
+keeps it encrypted.
 
-`murmur docs main` shows how to name machines that stand in.
+- The key is never in a room. Machines of other people get neither the key nor the tasks, also if they
+  are in the same room.
+- The key is not in the history, and no agent gets it. murmur never shows it again.
+- murmur sends the key only to the address for which you typed it.
 
-### When another machine gets the key
+**No machine is special for Plane.** Each machine writes to Plane what its own agents did, at once.
+Only one machine at a time looks for news, so that Plane does not get the same question from all of
+them. Your machines choose it by themselves. If it is off or has no network, another one continues
+after about 15 seconds. `murmur plane` shows which machine got the last answer.
 
-Each of your machines can write into the log who stands in. A machine that an attacker controls
-can do that too. Thus a machine that has the key asks you before another one gets it: "The key of
-Plane goes to laptop too".
+All your machines together stay below the 60 requests a minute that Plane allows for a key.
 
-- Your yes needs your PIN, and counts only on the machine that asks. If the room has no PIN, set
-  one first.
-- murmur does not ask if you name the new machine on a machine that has the key. Use
-  `murmur main order` or the settings there. It also does not ask if you make it the main machine
-  there.
-- Before your yes, the other machine can stand in and serve the page, but tasks wait.
-  `murmur plane` on that machine shows `plane.no_key`.
-- If you type the key on a machine that is not the main one, that machine asks you in the same
-  way. After your yes it gives the key to the main machine and deletes its own copy.
+### When you add a machine, or one was off
 
-### Give the key to a machine yourself
+A new machine gets the keys when you log in there with your murmur password. A machine that was off
+gets them when it is back. Until then, `murmur plane` shows `plane.key_away` and the name of the
+machine that has the key. Start that machine, or type the key once where you are:
 
-Open "Machines", then the machine. In its settings, "Key of Plane" shows if the key is there. "Set" or
-"Replace" asks for a key, and gives it to that machine alone. In a terminal, use
-`murmur plane connect --on desk`.
+```
+murmur plane connect https://plane.example.com/shop
+```
 
-### When a machine must not have the key any more
+### When you remove a machine
 
-- If you take a machine out of the order, it deletes the key.
-- If you remove a machine that had the key, murmur tells you to make a new key.
-- If somebody took control of a machine that has the key, they can read it. Remove the machine,
-  and make a new key in Plane.
+Nobody can take a key back from a machine that had it. Thus murmur tells you to make a new key after
+you remove a machine from all your machines. You see `plane.key_lost` until you do this:
 
-Programs that run as you on such a machine can read the key, as they can read your other files. If
-murmur has an account of its own, they reach less with it.
+1. Make a new key in Plane, with the same account.
+2. Give it to murmur with `murmur plane key shop`, or press "New key" under "Your accounts".
+3. Delete the old key in Plane.
+
+Your other machines get the new key by themselves, and the tasks go on.
+
+Do the same if somebody took control of one of your machines. Programs that run as you on a machine
+can read the key, as they can read your other files. If murmur has an account of its own, they reach
+less with it.
+
+### From murmur 0.8 or older
+
+There, only the main machine and the machines that could replace it had the key. After the update,
+the connection moves by itself, and you type nothing. Your room keeps its projects and tasks.
+
+If the machine with the key is off at that time, murmur shows `plane.key_away`. It continues when
+that machine is back with the new version. If you do not want to wait, type the key once.
+
+Update all your machines. A machine with an older version cannot get the keys.
 
 ## When Plane does not answer
 
 Your agents continue to work. What they do to tasks waits. murmur sends it in the correct order
-when Plane answers, also if another machine became the main one. It sends nothing twice. After 15
+when Plane answers, also if a machine went off in between. It sends nothing twice. After 15
 minutes you see this in Settings, "Tasks and Plane", and after one day you get a notification.
 
 If the key is wrong or expired, murmur tells you immediately. It asks Plane nothing more until you

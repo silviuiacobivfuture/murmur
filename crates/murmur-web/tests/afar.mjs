@@ -30,10 +30,9 @@ function answer(path, body) {
   asked.push(body);
   if (body.ask === 'look') return [200, settings(allowed.has(body.machine) ? 'yes' : 'no')];
   const there = (answer) => [200, { result: 'done', answer }];
-  const { request, ask, key } = body.change || {};
+  const { request, ask } = body.change || {};
   if (refusal && body.ask === 'do') return [409, refusal];
   if (ask === 'find_claudes') return there({ reply: 'claudes', claudes: [{ claude_session: 's1', title: 'Price list', folder: '/home/dev/prices', is_open: true, agent: null }] });
-  if (request === 'plane' && ask === 'check') return key === 'good' ? there({ reply: 'plane_check', version: '1', account: { id: 'u', name: 'murmur' }, projects: [{ id: 'p', key: 'SHOP', name: 'Shop', writes: true }], people: [], findings: [] }) : [409, { code: 'plane.key', message: 'Plane does not accept this key', why: 'w', fix: 'f' }];
   if (body.ask === 'permits') return [200, { result: 'permits', machines: [] }];
   if (body.change && body.change.request === 'leave' && !body.sure) return [200, { result: 'warns', lines: ['Its agents leave the room too.'] }];
   if (ask === 'at_login' && !body.change.enabled && !body.sure) return [200, { result: 'warns', lines: ['This does not stop it.'] }];
@@ -226,31 +225,11 @@ await settled2();
 assert.equal(run('state.overlay.kind'), 'invite');
 run('state.overlay = null; state.menu = null');
 
-// The key of Plane, only with tasks. It goes to that machine and nowhere else.
+// The key of Plane, only with tasks. It gets there by itself.
 assert.doesNotMatch(part(1).text, /Key of Plane/);
-run("state.status.settings.tasks = true; state.status.plane = { address: 'https://plane.example.com', workspace: 'shop', account: { name: 'murmur' }, keepers: ['desk'] }");
-assert.match(part(1).text, /Your main machine desk asks Plane, so it needs the key/);
-assert.ok(press(part(0), 'Replace: Key of Plane'));
-await click(part(1), 'Set: Key of Plane');
-assert.equal(run('state.view'), 'Plane');
-const plane = () => run("h('div', null, planeScript.made.view())");
-const type = (text) => {
-  const [field] = all(plane(), (one) => one.attributes && one.attributes.id === 'plane-key' || one.id === 'plane-key');
-  Object.assign(field, { value: text });
-  field.oninput({ target: field });
-};
-assert.match(plane().text, /Key of Plane on laptop[^]*This machine does not keep it[^]*It is kept encrypted on laptop, and nowhere else/);
-type('bad');
-await click(plane(), 'Look what it opens');
-assert.match(plane().text, /Plane does not accept this key/);
-type('good');
-await click(plane(), 'Look what it opens');
-assert.match(plane().text, /The key is that of\s+murmur/);
-await click(plane(), 'Connect');
-const connect = JSON.parse(JSON.stringify(done().at(-1)));
-assert.deepEqual([connect.machine, connect.change.ask, connect.change.key, connect.change.workspace], ['laptop', 'connect', 'good', 'shop']);
-assert.match(run('notices.done.text'), /laptop has the key of Plane/);
-assert.notEqual(run('state.view'), 'Plane');
+run("state.status.settings = { ...state.status.settings, tasks: true }; state.status.plane = { address: 'https://plane.example.com', workspace: 'shop', account: { name: 'murmur' }, keepers: ['desk'] }");
+assert.match(part(0).text, /Key of Plane[^]*It is on this machine/);
+assert.match(part(1).text, /Key of Plane[^]*Not yet\. It comes by itself from your other machines/);
 
 // Before its first values are there, the page of a machine keeps their room. What is in
 // it is invented: nobody reads or reaches it, and nothing of it is ever sent.

@@ -40,6 +40,7 @@ pub(crate) use self::adopt::move_during;
 pub(crate) use self::{
     adopt::carry_over,
     enter::found_here,
+    rooms::by_room_key,
     told::{State, facts, info},
 };
 use crate::{
@@ -49,6 +50,7 @@ use crate::{
     human::Proven,
     log,
     login::Compared,
+    plane,
     profile::Profile,
     shared,
 };
@@ -152,6 +154,12 @@ pub(crate) fn in_group(house: &House, machine: MachineId) -> Option<MachineId> {
     known.iter().find(is_it).map(|one| one.machine)
 }
 
+/// The same for whoever holds the lock of the hub.
+pub(crate) fn is_place(hub: &Hub) -> bool {
+    let place = hub.fleet.house().and_then(|house| house.own.hub());
+    place.is_some_and(|place| std::ptr::eq(Arc::as_ptr(&place), hub))
+}
+
 /// Whether this hub is the group of the Human's machines.
 pub(crate) fn is_group(hub: &Hub) -> bool {
     let house = hub.fleet.house();
@@ -172,7 +180,8 @@ pub(crate) async fn open(house: &Arc<House>) -> Result<(), DaemonError> {
     };
     lock(&house.own.places).push(place);
     adopt::begin(house).await?;
-    told::refresh(house)
+    told::refresh(house)?;
+    plane::settle(house)
 }
 
 fn new_folder(house: &House) -> PathBuf {
@@ -244,6 +253,7 @@ async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
             rooms::note(house)?;
         }
         told::refresh(house)?;
+        plane::settle(house)?;
     }
     rooms::use_tickets(house).await;
     Ok(())
@@ -272,9 +282,12 @@ pub(crate) async fn handle(
         LoginAsk::Enter { rooms, password } => LoginReply::Rooms {
             rooms: rooms::enter(house, rooms, password, compared).await?,
         },
-        LoginAsk::Remove { machine, password } => LoginReply::Removed {
-            missed: lost::remove(house, &machine, password, compared).await?,
-        },
+        LoginAsk::Remove { machine, password } => {
+            let missed = lost::remove(house, &machine, password, compared).await?;
+            // It had the keys of Plane, and whoever asked hears of that at once.
+            plane::settle(house)?;
+            LoginReply::Removed { missed }
+        }
         LoginAsk::Forgot { new } => {
             lost::forgot(house, new).await?;
             LoginReply::State(info(house))

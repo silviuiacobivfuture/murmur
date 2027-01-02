@@ -117,7 +117,7 @@ async fn only_the_human_may_do_what_matters() {
             allow: true,
             seen: String::new(),
         }),
-        Request::Plane(PlaneAsk::Disconnect),
+        Request::Plane(PlaneAsk::Disconnect { account: None }),
         rename("garden"),
         Request::Updates(UpdateAsk::Answer {
             version: "9.9.9".into(),

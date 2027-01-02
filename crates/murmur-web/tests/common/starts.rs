@@ -279,18 +279,6 @@ fn control(starting: &mut Starting, status: &mut Status, ask: &ControlAsk) -> Re
                     failure: None,
                 },
                 Request::EnableAgent { .. } | Request::Sounds(_) => Reply::Done,
-                Request::Plane(_) => match super::board::answer(status, change) {
-                    refused @ Reply::Failed(_) => return refused,
-                    answer => {
-                        if let Some(plane) = &mut status.plane
-                            && matches!(answer, Reply::Done)
-                            && !plane.keepers.contains(&machine.to_string())
-                        {
-                            plane.keepers.push(machine.to_string());
-                        }
-                        answer
-                    }
-                },
                 _ => return permits::answer(&mut starting.open, status, ask),
             };
             Reply::Control(ControlReply::Done {

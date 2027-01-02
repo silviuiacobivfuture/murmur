@@ -6,7 +6,8 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    FoundHuman, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomState, RoomThere, Secret,
+    Failure, FoundHuman, LoginAsk, LoginInfo, LoginReply, PlaneAsk, Reply, Request, RoomState,
+    RoomThere, Secret,
 };
 
 const PASSWORD: &str = "correct horse";
@@ -319,4 +320,33 @@ async fn a_stolen_machine_leaves_everything_and_the_password_changes() {
     ];
     assert_eq!(world.changes(), expected);
     assert_hidden(&world);
+}
+
+/// What a machine knew it still knows, so the key of Plane has to be a new one.
+#[tokio::test]
+async fn after_a_removal_the_human_hears_that_plane_needs_a_new_key() {
+    let mut others = daemon(false);
+    let daemon = move |request: &Request| match request {
+        Request::Plane(PlaneAsk::Accounts) => {
+            let mut used = account("a1", "shop", true);
+            used.problem = Some(Failure {
+                code: "plane.key_lost".into(),
+                message: "the key of shop was on laptop".into(),
+                why: "laptop is not yours any more".into(),
+                fix: "make a new key in Plane".into(),
+            });
+            Reply::PlaneAccounts {
+                accounts: vec![used, account("a2", "team", false)],
+            }
+        }
+        other => others(other),
+    };
+    let mut world = World::new();
+    world.pins(&[PASSWORD]);
+    let line = ["machines", "remove", "laptop", "--everywhere", "--yes"];
+    assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
+    let text = world.err.text();
+    assert!(text.contains("the key of shop was on laptop"), "{text}");
+    assert!(text.contains("`murmur plane key shop`"), "{text}");
+    assert!(!text.contains("plane key team"), "{text}");
 }

@@ -48,6 +48,9 @@ pub trait Board: Send + Sync {
         external: &External,
     ) -> Result<Created<Comment>, BoardError>;
 
+    /// Whether the comment with this ID is there.
+    fn has_comment(&self, project: Id, item: Id, external: &External) -> Result<bool, BoardError>;
+
     /// The label with this name, which is created if there is none.
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError>;
 
@@ -228,6 +231,13 @@ impl Board for PlaneBoard {
         let made = at.create_comment(item, html, Some(external))?;
         asked(made.value.item == item)?;
         Ok(made)
+    }
+
+    fn has_comment(&self, project: Id, item: Id, external: &External) -> Result<bool, BoardError> {
+        let all = self.at(project)?.comments(item)?;
+        Ok(all
+            .iter()
+            .any(|one| one.external.as_ref() == Some(external)))
     }
 
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError> {

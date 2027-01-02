@@ -259,6 +259,9 @@ fn without_a_pin(join: Request) -> Vec<Row> {
         key,
         you: None,
         own_account: false,
+        name: None,
+        account: None,
+        switch: false,
     });
     vec![
         (log_in(WRONG, false), "pair.rejected", false),

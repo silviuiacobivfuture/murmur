@@ -25,7 +25,7 @@ use crate::{
     human,
     lines::Lines,
     log::{self, Journal},
-    machine, news, no_answer, own, sounds, ssh, start, tasks, versions, vitals, work,
+    machine, news, no_answer, own, plane, sounds, ssh, start, tasks, versions, vitals, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -72,8 +72,7 @@ pub(crate) struct Fleet {
     /// Changes with every room of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,
-    /// This machine's part in the roles. `main_role` and `start` keep it up to
-    /// date, each its own fields.
+    /// This machine's part in the roles, kept by `main_role` and `start`.
     pub(crate) roles: Mutex<RoleFacts>,
     /// `None` until somebody looked, see `guide.rs`.
     pub(crate) tools: Mutex<Option<murmur_proto::Tools>>,
@@ -90,6 +89,7 @@ pub(crate) struct Fleet {
     pub(crate) own: own::State,
     pub(crate) vitals: vitals::State,
     pub(crate) no_answers: no_answer::State,
+    pub(crate) accounts: plane::Accounts,
 }
 
 impl Fleet {

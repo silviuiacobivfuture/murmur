@@ -141,5 +141,5 @@ Do this at once, and change the PIN too. With the right PIN, a lost machine can 
 where you allowed SSH, and start agents where you allowed that. A long PIN gives you more time.
 
 The lost machine keeps what it already had, but it gets nothing new. If it was the main machine,
-choose another one. `murmur docs main` shows how. If it had the key of Plane, make a new key:
-see `murmur docs plane`. If you lose a phone, run `murmur web revoke my-phone`.
+choose another one. `murmur docs main` shows how. If you use Plane, the lost machine had the
+key. murmur tells you to make a new one: see `murmur docs plane`. If you lose a phone, run `murmur web revoke my-phone`.

@@ -1,6 +1,5 @@
-//! Changes that only the Human can allow: what they are in words, and a card for
-//! each that waits. `overlays::change` shows what would happen. The page has the
-//! same words in `changes.js`.
+//! Changes that only the Human can allow: their words, as in `changes.js` of the page,
+//! and a card for each that waits. `overlays::change` shows what would happen.
 
 pub mod run;
 mod typed;
@@ -11,7 +10,7 @@ use murmur_proto::{
     ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
 };
 
-use super::{short_flows, waiting};
+use super::{plane_accounts, short_flows, waiting};
 use crate::{
     app::App,
     icons,
@@ -39,7 +38,11 @@ pub struct Facts {
 }
 
 impl Facts {
-    fn new(what: impl Into<String>, before: Option<String>, after: impl Into<String>) -> Self {
+    pub(super) fn new(
+        what: impl Into<String>,
+        before: Option<String>,
+        after: impl Into<String>,
+    ) -> Self {
         Self {
             what: what.into(),
             before,
@@ -51,7 +54,7 @@ impl Facts {
         }
     }
 
-    fn means(self, means: impl Into<String>) -> Self {
+    pub(super) fn means(self, means: impl Into<String>) -> Self {
         Self {
             means: Some(means.into()),
             ..self
@@ -200,10 +203,10 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
                 None => "Agents then finish tasks without it.",
             })
         }
-        Change::Plane { address, workspace } => {
-            Facts::new("Plane", None, format!("{address}, {workspace}"))
-                .means("Tasks are then read from there and written to it.")
-        }
+        Change::Plane {
+            address, workspace, ..
+        } => plane_accounts::facts_of(address, workspace),
+        Change::Projects { projects } => plane_accounts::projects_of(projects),
         Change::You { person } => {
             let name = person.as_ref().map_or("Nobody", |person| &person.name);
             Facts::new("You in Plane", None, text::clean(name))

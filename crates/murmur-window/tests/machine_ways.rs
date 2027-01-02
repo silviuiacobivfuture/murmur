@@ -1,12 +1,12 @@
 //! What the page of a machine leads to: moving an agent, Claude sessions that murmur does
-//! not know yet, an invitation, and the key of Plane. Each is done by that machine.
+//! not know yet, an invitation; and the key of Plane. Each is done by that machine.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
 
 use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{ControlAsk, PlaneAsk, Request};
+use murmur_proto::{ControlAsk, Request};
 use support::{State, board, data, people::invitation, stage::Stage};
 
 const TALL: (f32, f32) = (1280.0, 4_000.0);
@@ -131,37 +131,17 @@ fn an_invitation_to_the_shared_room_is_made_from_there() {
     stage.wait_for("Invite somebody to this room");
 }
 
+/// It gets there by itself, so nobody types it for one machine.
 #[test]
-fn the_key_of_plane_goes_to_that_machine_alone() {
+fn a_machine_says_whether_it_has_the_key_of_plane() {
     let mut state = data::busy();
     assert!(board::play("tasks", &mut state.status));
     state.status.plane.as_mut().unwrap().keepers = vec!["desk".into()];
     let mut stage = stage(state);
     allowed(&mut stage, "laptop");
-    stage.reach("Set: Key of Plane");
-    stage.wait_for("Key of Plane on laptop");
-    assert!(stage.shows("This machine does not keep it."));
-    stage.write("plane_api_wrong");
-    stage.key(Key::Enter);
-    stage.wait_for("Plane does not accept this key");
-    stage.ctrl(Key::A);
-    stage.write(board::KEY);
-    assert!(!stage.holds(board::KEY) && !stage.shows(board::KEY));
-    stage.key(Key::Enter);
-    stage.wait_for("The key is that of");
-    stage
-        .window
-        .get_by_role_and_label(Role::Button, "Connect")
-        .click();
-    stage.wait_for("laptop has the key of Plane");
-    stage.wait_for("Replace: Key of Plane");
-    let own = stage.seen().into_iter();
-    let own = own.filter(|one| matches!(one, Request::Plane(_)));
-    assert_eq!(own.count(), 0, "this machine never got it");
-    let Some((machine, Request::Plane(PlaneAsk::Connect { key, .. }))) = done(&stage).pop() else {
-        panic!("{:?}", done(&stage));
-    };
-    assert_eq!((machine.as_str(), key.0.as_str()), ("laptop", board::KEY));
+    stage.wait_for("Not yet. It comes by itself from your other machines");
+    stage.reach("Open Plane");
+    stage.wait_for("Your accounts");
 }
 
 #[test]

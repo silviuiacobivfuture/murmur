@@ -40,6 +40,12 @@ impl Plane {
         Ok(Self::build(address, key, roots, limits))
     }
 
+    /// Other machines use the same key. This process sends no more than this in any
+    /// minute, over all its clients with the key.
+    pub fn share(&self, per_minute: usize) {
+        self.http.meter.share(per_minute);
+    }
+
     /// Finds out what is at the address and whether the key fits. The key is only
     /// sent to a server that looks like Plane.
     pub fn check(&self) -> Result<Server, PlaneError> {

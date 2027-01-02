@@ -115,7 +115,7 @@ if (process.env.TASK_RULES) {
 }
 
 // What needs the Human is first, then what does not go on.
-const plane = { address: 'https://plane.example.com', workspace: 'shop', account: { id: 'u', name: 'murmur' }, you: null, asker: 'desk', keepers: ['desk', 'laptop'], at: 5, unsent: 0, problem: null };
+const plane = { address: 'https://plane.example.com', workspace: 'shop', account: { id: 'u', name: 'murmur' }, you: null, asker: 'desk', keepers: ['desk', 'laptop'], at: 5, unsent: 0, problem: null, connection: ['a1', 'shop'] };
 const all = [
   task('S-1', 'to_do'), task('S-2', 'in_work', ['silent'], { worker: web }), task('S-3', 'review', ['needs_finish'], { worker: web, reviewer: api }),
   task('S-4', 'to_do', ['foreign']), task('S-5', 'in_work', [{ mark: 'waits', what: 'the texts' }], { worker: web }), task('S-6', 'in_work', [], { worker: web, sent: false }),
@@ -260,8 +260,18 @@ assert.equal(inside.planePage('https://api.plane.so', 'shop'), 'https://app.plan
 
 // Connecting: step by step, and the key is gone once it was used or left.
 show({ plane: null, tasks: [], pin_set: true });
+// Two accounts once one is connected, of which the room uses the first.
+const account = (id, name, more) => ({ id, name, address: 'https://plane.example.com', workspace: name, account: { id: 'u', name: 'murmur' }, rooms: [], here: false, machines: ['desk', 'laptop'], problem: null, ...more });
+let accounts = [];
+const atPlane = (reply) => { answers['asks/plane'] = (body) => (body.ask === 'accounts' ? [200, { reply: 'plane_accounts', accounts }] : reply(body)); };
+// What was asked, without what the page looks up by itself.
+const wished = () => sent().filter(([, body]) => !body || body.ask !== 'accounts');
+atPlane(() => [204]);
 run("openView('Plane')");
 const guide = () => drawn('planeScript.made.view()');
+guide();
+await settled();
+wished();
 const KEY = 'plane_api_made-up';
 press(guide(), 'Go on');
 write(guide(), 'plane-address', 'https://plane.example.com/shop');
@@ -273,38 +283,107 @@ press(guide(), 'Go on');
 assert.equal(byId(guide(), 'plane-key').attributes.type, 'password');
 write(guide(), 'plane-key', KEY);
 const check = { reply: 'plane_check', version: '1.4.1', account: { id: 'u', name: 'Ann' }, is_own_account: true, is_admin: false, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', writes: true, connected: false, started: [], review: null }], people: [{ id: 'u2', name: 'Ann' }], findings: [{ code: 'plane.wide', message: 'the key also opens Books', why: 'w', fix: 'take it out' }] };
-answers['asks/plane'] = () => [200, check];
+atPlane(() => [200, check]);
 // With a PIN that is asked for first, and nothing is sent before.
 press(guide(), 'Look what it opens');
 assert.equal(run('state.overlay.kind'), 'pin');
-assert.deepEqual(sent(), []);
+assert.deepEqual(wished(), []);
 run('state.unlocked = true; state.overlay = null');
 guide();
 await settled();
-assert.deepEqual(sent(), [['asks/plane', { ask: 'check', address: 'https://plane.example.com', workspace: 'shop', key: KEY }]]);
+assert.deepEqual(wished(), [['asks/plane', { ask: 'check', address: 'https://plane.example.com', workspace: 'shop', key: KEY }]]);
 assert.match(guide().text, /This is your own account.*The key also opens Books\..*What to do: take it out\..*Never goes there/);
 assert.ok(!JSON.stringify(guide().all.map(({ attributes, data, value }) => [attributes, data, value])).includes(KEY), 'the key is not shown again');
 assert.match(find(guide(), 'Connect').attributes['data-tip'], /Say above/);
 byId(guide(), 'plane-sure').onchange({ target: { checked: true } });
-answers['asks/plane'] = () => {
+atPlane(() => {
   Object.assign(status, { plane });
+  accounts = [account('a1', 'shop', { here: true, rooms: ['home'] }), account('a2', 'team', { address: 'https://tasks.example.com' })];
   return [204];
-};
+});
 press(guide(), 'Connect');
 await settled();
-assert.deepEqual(sent()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, you: { id: 'u2', name: 'Ann' }, own_account: true });
+assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, you: { id: 'u2', name: 'Ann' }, own_account: true, name: null, switch: false });
 assert.equal(inside.setup.key, '');
 show({ pin_set: false });
+guide();
+await settled();
 const connected = guide();
-assert.match(connected.text, /The key is ondesk and laptop.*SHOPShop3 open/);
-press(connected, 'Disconnect');
-assert.match(sheet().text, /The key is deleted on desk and laptop.*all tasks stay in Plane/);
+assert.match(connected.text, /The key is ondesk and laptop.*Projects of this room.*SHOPShop3 open/);
+assert.match(connected.text, /Your accounts.*shop.*In this room.*Used in home.*team.*https:\/\/tasks\.example\.com\/team.*No room on this machine uses it/);
+// Each account has its own buttons, and the one of the room is not offered again.
+assert.ok(!buttons(connected).includes('Use in this room: shop'));
+press(connected, 'Use in this room: team');
+assert.match(sheet().text, /Use team in this room\?.*Its agents lose their projects.*all tasks stay in Plane/);
+press(sheet(), 'Use it');
+await settled();
+assert.deepEqual(wished()[0], ['asks/plane', { ask: 'use', account: 'a2' }]);
+press(guide(), 'Rename: team');
+write(sheet(), 'plane-rename', 'No Name');
+assert.match(find(sheet(), 'Rename').attributes['data-tip'], /\S/);
+write(sheet(), 'plane-rename', 'work');
+press(sheet(), 'Rename');
+await settled();
+assert.deepEqual(wished()[0], ['asks/plane', { ask: 'rename', account: 'a2', name: 'work' }]);
+press(guide(), 'Disconnect: shop');
+assert.match(sheet().text, /The key is deleted on all your machines.*The agents in home get no more tasks.*all tasks stay in Plane/);
+press(sheet(), 'Disconnect');
+await settled();
+assert.deepEqual(wished()[0], ['asks/plane', { ask: 'disconnect', account: 'a1' }]);
+
+// The projects of the room. One that an agent has cannot be taken away.
+atPlane(() => [200, { reply: 'plane_projects', projects: [...check.projects, { ...check.projects[0], id: 'p2', key: 'WEB', name: 'Website' }, { ...check.projects[0], id: 'p3', key: 'BOOK', name: 'Books', writes: false }] }]);
+press(guide(), 'Choose the projects');
+await settled();
+const boxes = () => guide().all.filter(({ nodeName, attributes }) => nodeName === 'input' && attributes.type === 'checkbox');
+assert.equal(boxes().length, 3);
+boxes()[1].onchange({ target: { checked: true } });
+wished();
+press(guide(), 'Save');
+await settled();
+const [chosen] = wished().filter(([, body]) => body && body.change && body.change.change === 'projects');
+assert.deepEqual(chosen[1].change.projects.map(({ key }) => key), ['SHOP', 'WEB']);
 run('state.overlay = null');
-press(guide(), 'Use another key');
+
+// A machine of the Human was removed, so its key is not safe any more.
+accounts[0].problem = { code: 'plane.key_lost', message: 'the key was on studio', why: 'studio is not yours any more', fix: 'make a new key' };
+status.plane = { ...plane, keepers: ['desk'], problem: accounts[0].problem };
+show();
+guide();
+await settled();
+assert.match(guide().text, /The key was on studio/i);
+press(guide(), 'New key: shop');
+assert.match(guide().text, /A new key for shop/);
+write(guide(), 'plane-key', KEY);
+atPlane(() => [200, check]);
+press(guide(), 'Look what it opens');
+await settled();
+wished();
+atPlane(() => [204]);
+press(guide(), 'Connect');
+await settled();
+assert.deepEqual(wished()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, own_account: true, account: 'a1' });
+press(guide(), 'Connect another account');
+assert.match(guide().text, /Connect another account.*An account only for murmur/);
+run('planeScript.made.leave()');
+press(guide(), 'New key: shop');
 write(guide(), 'plane-key', KEY);
 run('planeScript.made.leave()');
 assert.equal(inside.setup.key, '', 'leaving the page forgets it');
 assert.ok(!JSON.stringify([context.localStorage.kept, context.sessionStorage.kept, [...run('pending.values()')]]).includes(KEY));
+
+// The key is not here yet: it comes by itself, or is typed once.
+status.plane = { ...plane, connection: null, keepers: [], problem: { code: 'plane.key_away', message: 'no machine has the key', why: 'laptop is off', fix: 'start laptop, or type the key here' } };
+accounts = [];
+show();
+guide();
+await settled();
+assert.match(guide().text, /The key is not here yet.*start laptop/i);
+press(guide(), 'Type the key here');
+assert.ok(byId(guide(), 'plane-key'));
+run('planeScript.made.leave()');
+status.plane = plane;
+wished();
 
 // Different versions: one entry, before all others, in every place.
 const versions = { target: '0.4.0', later: false, running: false, machines: [

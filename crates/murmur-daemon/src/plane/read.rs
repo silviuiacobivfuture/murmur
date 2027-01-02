@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_plane::{Board, BoardError, Id, Lists, PlaneError, Role, WorkItem};
+use murmur_plane::{Board, BoardError, Id, Lists, PlaneError, Project, Role, WorkItem};
 use murmur_proto::{EntryId, Failure};
 
 use super::{
@@ -76,20 +76,14 @@ impl Desk {
         let shelf = self.shelves.entry(project).or_default();
         if shelf.reading.is_none() && (shelf.trouble.is_some() || shelf.is_full_due(&timing)) {
             let about = self.board.about(project)?;
-            let name = || given.name.clone();
-            let problem = match (about.is_archived, about.is_member, about.role) {
-                (true, ..) => Some(PlaneProblem::Archived(name())),
-                (_, false, _) => Some(PlaneProblem::Out(name())),
-                (.., Some(Role::Guest)) => Some(PlaneProblem::Guest(name())),
-                _ => None,
-            };
-            if let Some(problem) = problem {
+            if let Some(problem) = problem_of(&about, given.name.clone()) {
                 self.set_trouble(project, Failure::from(&problem), timing.full);
                 return Ok(true);
             }
             let lists = self.board.lists(project)?;
             shelf.modules = modules(&self.board, project, &lists)?;
             shelf.lists = Some(lists);
+            shelf.listed = Some(Instant::now());
             shelf.trouble = None;
             shelf.reading = Some(Reading {
                 seen: seen.to_vec(),
@@ -152,6 +146,16 @@ impl Desk {
             shelf.full = None;
         }
         Ok(is_new)
+    }
+}
+
+/// Why nobody can write there.
+pub(super) fn problem_of(about: &Project, name: String) -> Option<PlaneProblem> {
+    match (about.is_archived, about.is_member, about.role) {
+        (true, ..) => Some(PlaneProblem::Archived(name)),
+        (_, false, _) => Some(PlaneProblem::Out(name)),
+        (.., Some(Role::Guest)) => Some(PlaneProblem::Guest(name)),
+        _ => None,
     }
 }
 

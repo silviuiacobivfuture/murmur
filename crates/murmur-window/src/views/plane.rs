@@ -1,10 +1,10 @@
 //! Plane, where tasks are kept: connecting it step by step. What is connected is
-//! in `plane_now`.
+//! in `plane_now`, and all accounts are in `plane_accounts`.
 
 use eframe::egui::Ui;
 use murmur_proto::PlaneCheck;
 
-use super::{plane_now, plane_steps};
+use super::{plane_accounts, plane_now, plane_steps};
 use crate::{
     app::App,
     icons,
@@ -30,28 +30,42 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ask(app, wish);
     }
     let plane = app.model.status.as_ref().and_then(|s| s.plane.clone());
-    let plane = plane.filter(|_| !app.board.setup.again && app.board.setup.on.is_none());
+    let is_yours = app.model.guest().is_none();
+    let accounts = match is_yours {
+        true => app.loaded.accounts().cloned(),
+        false => None,
+    };
+    let has_none = matches!(&accounts, Some(Ok(all)) if all.is_empty());
+    let again = app.board.setup.again;
+    let is_guide = !is_yours || again || plane.is_none() && has_none;
+    let has_account = plane.as_ref().is_some_and(|now| now.connection.is_some());
     let height = if theme::is_small(ui) { 44.0 } else { 36.0 };
     kit::line(ui, height, |ui| {
         if icon_button(ui, icons::ARROW_LEFT, "Back (Esc)").clicked() {
-            match app.board.setup.again && app.board.setup.on.is_none() {
+            match again {
                 true => app.board.setup.leave(),
                 false => app.go_back(),
             }
         }
-        let title = match &app.board.setup.on {
-            Some(on) => format!("Key of Plane on {on}"),
-            None if plane.is_some() => "Plane".into(),
+        let title = match &app.board.setup.of {
+            _ if !is_guide => "Plane".into(),
+            Some(of) => format!("A new key for {}", of.name),
+            None if has_account => "Connect another account".into(),
             None => "Connect Plane".into(),
         };
         kit::text(ui, title, theme::bold(theme::PAGE), None);
     });
     kit::column(ui, "plane", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
-        match plane {
-            Some(plane) => plane_now::show(app, ui, &plane),
-            None => guide(app, ui),
+        if is_guide {
+            return guide(app, ui);
         }
+        match &plane {
+            Some(plane) => plane_now::show(app, ui, plane),
+            None => plane_accounts::unused(ui, accounts.is_some()),
+        }
+        plane_accounts::show(app, ui, accounts.as_ref());
+        plane_steps::what_is_sent(ui);
     });
 }
 
@@ -79,15 +93,6 @@ fn guide(app: &mut App, ui: &mut Ui) {
          agents get their tasks from it, and you see them here and in Plane. The setup \
          takes about ten minutes.",
     );
-    if let Some(on) = &app.board.setup.on {
-        kit::note(
-            ui,
-            format!(
-                "The key goes to {on} through the encrypted connection between your machines. \
-                 This machine does not keep it."
-            ),
-        );
-    }
     let setup = &app.board.setup;
     let now = setup.step;
     let place = setup::read(&setup.typed).ok();
@@ -176,8 +181,11 @@ pub fn is_own(found: &PlaneCheck) -> bool {
 fn lacks(app: &App) -> Option<&'static str> {
     let setup = &app.board.setup;
     let found = setup.found.as_ref()?;
-    if is_own(found) && !setup.is_sure {
+    if is_own(found) && !setup.is_sure && setup.of.is_none() {
         return Some("Say above that you want this account");
+    }
+    if !setup.is_name() {
+        return Some("Correct the name");
     }
     let is_useless = !found.projects.iter().any(|project| project.writes);
     is_useless.then_some("The key opens no project where agents could work")
@@ -196,29 +204,4 @@ pub fn sentence(words: &str) -> String {
     let mut letters = words.chars();
     let first = letters.next().map(|first| first.to_uppercase().to_string());
     format!("{}{}.", first.unwrap_or_default(), letters.as_str())
-}
-
-/// Which machines get the key: the main one and those that stand in for it.
-pub fn key_machines(app: &App) -> Vec<String> {
-    let Some(status) = &app.model.status else {
-        return Vec::new();
-    };
-    if let Some(on) = &app.board.setup.on {
-        return vec![on.to_string()];
-    }
-    let own = status.machines.iter().find(|machine| machine.is_this);
-    let main = status
-        .roles
-        .main
-        .as_ref()
-        .map(|main| main.machine.to_string());
-    let main = main.or(own.map(|machine| machine.name.to_string()));
-    let mut all: Vec<String> = main.into_iter().collect();
-    for next in &status.roles.order {
-        let next = next.to_string();
-        if !all.contains(&next) {
-            all.push(next);
-        }
-    }
-    all
 }

@@ -474,6 +474,7 @@ const agent = { agent: 'api', machine: 'desk' };
 for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'include', agent }, { change: 'work', agent, project: { id: 'p', key: 'SHOP', review: null } },
   { change: 'work', agent, project: null }, { change: 'room_tasks', on: true }, { change: 'room_finisher', finisher: 'human' },
   { change: 'room_lead_begins', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
+  { change: 'plane', address: '', workspace: '' }, { change: 'projects', projects: [{ id: 'p', key: 'SHOP', review: null }] }, { change: 'projects', projects: [] },
   { change: 'plane_key', machine: 'laptop' }, { change: 'typed', machine: 'desk', command: 'agents remove api@desk', request: '{}' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
   { change: 'approval', of: 'room', policy: null }, { change: 'later' }]) {
   context.one = one;

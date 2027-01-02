@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, NameError, Named, command_problem, is_hidden};
-use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROGRAM, MAX_PROJECTS, Refused};
+use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROGRAM, MAX_PROJECTS, ProjectRef, Refused};
 
 use crate::{Engine, EngineError};
 
@@ -18,9 +18,24 @@ pub(crate) fn is_shown(c: char) -> bool {
 pub(crate) fn tidy(mut change: Change) -> Change {
     let tidy = |text: &mut String| text.retain(is_shown);
     match &mut change {
-        Change::Plane { address, workspace } => {
+        Change::Plane {
+            address,
+            workspace,
+            account,
+        } => {
             tidy(address);
             tidy(workspace);
+            if let Some(account) = account {
+                tidy(&mut account.0);
+            }
+        }
+        Change::Projects { projects } => {
+            for project in projects.iter_mut() {
+                tidy(&mut project.id.0);
+                tidy(&mut project.key);
+            }
+            projects.sort_by(|a, b| (&a.key, &a.id).cmp(&(&b.key, &b.id)));
+            projects.dedup_by(|a, b| a.id == b.id);
         }
         Change::Work {
             project: Some(project),
@@ -158,8 +173,10 @@ impl Engine {
                 };
                 // The one that it leaves may go with it.
                 let others = self.own_agents().into_iter().filter(|one| one != agent);
+                let chosen = self.room_state().projects.iter();
                 let mut all: BTreeSet<_> = others
                     .filter_map(|one| self.project_of(&one).map(|held| held.id.clone()))
+                    .chain(chosen.map(|one| one.id.clone()))
                     .collect();
                 all.insert(project.id.clone());
                 match all.len() > MAX_PROJECTS {
@@ -167,6 +184,7 @@ impl Engine {
                     false => Ok(()),
                 }
             }
+            Change::Projects { projects } => self.check_projects(projects),
             Change::Level { project, key, .. } => {
                 let known = self.projects();
                 match known.iter().any(|one| one.id == *project) {
@@ -200,6 +218,28 @@ impl Engine {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Every project that an agent has stays one of the room.
+    fn check_projects(&self, projects: &[ProjectRef]) -> Result<(), EngineError> {
+        if projects.len() > MAX_PROJECTS {
+            return Err(Refused::RoomProjects(MAX_PROJECTS).into());
+        }
+        if !projects.is_empty() && self.room_state().plane.is_none() {
+            return Err(Refused::PlaneNotConnected.into());
+        }
+        for agent in self.own_agents() {
+            let held = self.project_of(&agent);
+            let lost = held.filter(|held| projects.iter().all(|one| one.id != held.id));
+            if let Some(project) = lost {
+                return Err(Refused::ProjectUsed {
+                    project: project.key.clone(),
+                    agent: agent.agent.to_string(),
+                }
+                .into());
+            }
+        }
+        Ok(())
     }
 
     /// Whether everything is so already.
@@ -236,9 +276,16 @@ impl Engine {
             Change::Program {
                 project, command, ..
             } => state.programs.get(project) == command.as_ref(),
-            Change::Plane { address, workspace } => {
+            Change::Plane { address, .. } if address.is_empty() => state.plane.is_none(),
+            Change::Plane {
+                address,
+                workspace,
+                account,
+            } => {
                 state.plane.as_ref() == Some(&(address.clone(), workspace.clone()))
+                    && state.account == *account
             }
+            Change::Projects { projects } => state.projects == *projects,
             Change::You { person } => state.you == *person,
             Change::RenameRoom { name } => self.room_name().as_ref() == Some(name),
             Change::StartLead { .. }

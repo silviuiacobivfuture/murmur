@@ -18,6 +18,8 @@ struct Sent {
     times: VecDeque<Instant>,
     /// Nothing is sent before this.
     closed: Option<Instant>,
+    /// What other machines with the same key leave for this process, in a minute.
+    share: Option<usize>,
 }
 
 impl Sent {
@@ -83,7 +85,8 @@ impl Meter {
         loop {
             let now = Instant::now();
             let mut sent = self.sent();
-            let wait = sent.wait(now, per_minute);
+            let allowed = sent.share.map_or(per_minute, |share| share.min(per_minute));
+            let wait = sent.wait(now, allowed);
             if wait.is_zero() {
                 sent.times.push_back(now);
                 return Ok(());
@@ -94,6 +97,11 @@ impl Meter {
             })?;
             std::thread::sleep(wait);
         }
+    }
+
+    /// From now on no more than this in any minute, whatever a client may do.
+    pub fn share(&self, per_minute: usize) {
+        self.sent().share = Some(per_minute);
     }
 
     /// The server allows no further request for now.
@@ -144,6 +152,20 @@ mod tests {
         assert_eq!(sent.wait(later, 60), Duration::from_secs(40));
         sent.close(later);
         assert_eq!(sent.wait(later, 60), Duration::from_secs(40));
+    }
+
+    #[test]
+    fn a_smaller_share_counts_for_every_client() {
+        let meter = Meter::default();
+        meter.share(2);
+        let mut patience = Duration::ZERO;
+        meter.enter(60, &mut patience).unwrap();
+        meter.enter(60, &mut patience).unwrap();
+        assert!(meter.enter(60, &mut patience).is_err());
+        // It never gives more than the client may do.
+        meter.share(1_000);
+        assert!(meter.enter(2, &mut patience).is_err());
+        meter.enter(3, &mut patience).unwrap();
     }
 
     #[test]

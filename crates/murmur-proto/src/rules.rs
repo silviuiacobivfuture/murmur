@@ -249,7 +249,13 @@ impl TaskAsk {
 impl PlaneAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::Check { .. } | Self::Connect { .. } | Self::Disconnect | Self::Projects => LOGIN,
+            Self::Accounts => OPEN,
+            Self::Check { .. }
+            | Self::Connect { .. }
+            | Self::Disconnect { .. }
+            | Self::Projects { .. }
+            | Self::Rename { .. }
+            | Self::Use { .. } => LOGIN,
         }
     }
 }

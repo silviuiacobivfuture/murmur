@@ -39,7 +39,7 @@ pub(crate) use self::{
     claim::{Debt, report},
     picture::lead_place,
     place::{is_chosen_there, met_others, nobody, place, serves_page},
-    stands::{keepers, set_order},
+    stands::set_order,
 };
 use crate::{
     DaemonError, RoleError,

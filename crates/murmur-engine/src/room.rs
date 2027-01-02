@@ -62,12 +62,13 @@ impl Engine {
         self.room_state().work.get(agent)
     }
 
-    /// Those of agents that are there, by key.
+    /// Those of agents that are there, and those that the Human chose, by key.
     pub(crate) fn projects(&self) -> Vec<ProjectRef> {
         let agents = self.own_agents();
         let mut all: Vec<_> = agents
             .iter()
             .filter_map(|agent| self.project_of(agent).cloned())
+            .chain(self.room_state().projects.iter().cloned())
             .collect();
         all.sort_by(|a, b| (&a.key, &a.id).cmp(&(&b.key, &b.id)));
         all.dedup_by(|a, b| a.id == b.id);

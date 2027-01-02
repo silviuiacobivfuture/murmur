@@ -1,14 +1,15 @@
 //! `murmur plane`: the connection to where the tasks are kept.
 
+mod accounts;
 mod address;
 mod connect;
+mod key;
 
 use murmur_proto::{PlaneAsk, PlaneInfo, PlaneProject, Refused, Reply, Request, Status};
 
 use super::{
     NO_ROOM, Outcome,
-    changes::{by_hand, refused},
-    finish,
+    changes::refused,
     rooms::{agents_in, tasks},
 };
 use crate::{
@@ -27,16 +28,34 @@ const OFF: &str = "This room is not connected to Plane, so tasks are off. Plane 
 pub async fn run(env: &mut Env, command: Option<Plane>) -> Outcome {
     match command.unwrap_or(Plane::Status) {
         Plane::Status => status(env).await,
+        Plane::Accounts => accounts::list(env).await,
         Plane::Connect {
             address,
+            name,
+            switch,
             key_file,
             on,
         } => {
             crate::commands::there::set(env, on.on).await?;
-            connect::run(env, address, key_file.as_deref()).await
+            let wanted = connect::Wanted {
+                address,
+                name,
+                switch,
+            };
+            connect::run(env, wanted, key_file.as_deref()).await
         }
+        Plane::Key { account, key_file } => {
+            accounts::new_key(env, account.as_ref(), key_file.as_deref()).await
+        }
+        Plane::Rename { account, name } => accounts::rename(env, &account, name).await,
+        Plane::Use { account, .. } => accounts::use_here(env, account.as_ref()).await,
+        Plane::Projects {
+            projects,
+            none,
+            asker,
+        } => accounts::projects(env, &projects, none, &asker).await,
         Plane::Look => look(env).await,
-        Plane::Disconnect => disconnect(env).await,
+        Plane::Disconnect { account } => accounts::disconnect(env, account.as_ref()).await,
     }
 }
 
@@ -68,13 +87,21 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
         None => "not read yet".into(),
     };
     let keepers: Vec<_> = plane.keepers.iter().map(|name| clean(name)).collect();
+    let name = plane.connection.as_ref().map(|(_, name)| name.to_string());
     let mut rows = vec![
+        (
+            "Called",
+            name.unwrap_or_else(|| "its key is not here yet".into()),
+        ),
         ("Address", place),
         ("Account", clean(&plane.account.name)),
         ("You", you),
         ("The key is on", keepers.join(", ")),
         ("Last answer", last),
     ];
+    if let Some(reader) = &plane.asker {
+        rows.push(("Reads tasks for all", clean(reader)));
+    }
     if plane.unsent > 0 {
         let unsent = count(plane.unsent, "change", "changes");
         rows.push(("Not sent yet", format!("{unsent}, until Plane answers")));
@@ -98,13 +125,17 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
         lines.push("`murmur room tasks on` turns them on.".into());
     }
     let projects = status.settings.projects.iter();
-    lines.extend(projects.map(|one| {
-        let agents = workers(status, &one.key).join(", ");
-        format!("{}: {agents}", clean(&one.key))
-    }));
+    lines.extend(
+        projects.map(|one| match workers(status, &one.key).join(", ") {
+            none if none.is_empty() => format!("{}: no agent yet", clean(&one.key)),
+            agents => format!("{}: {agents}", clean(&one.key)),
+        }),
+    );
     if status.settings.projects.is_empty() {
         lines.push(
-            "No agent has a project yet. `murmur room project <agent@machine>` chooses one.".into(),
+            "The room has no project yet. `murmur plane projects` chooses them, and `murmur room \
+             project <agent@machine>` gives one to an agent."
+                .into(),
         );
     }
     for line in lines {
@@ -113,14 +144,14 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
     text + "\n"
         + &look.hint(
             "`murmur plane look` shows what the key opens now, and `murmur tasks refresh` looks \
-             for new tasks.",
+             for new tasks. `murmur plane accounts` shows all your accounts.",
         )
 }
 
 /// The projects that the key opens. Connecting right before can have used up what Plane
 /// allows in a minute, so this waits as `connect` does.
 pub async fn reachable(env: &mut Env, daemon: &mut Daemon) -> Result<Vec<PlaneProject>, CliError> {
-    let ask = Request::Plane(PlaneAsk::Projects);
+    let ask = Request::Plane(PlaneAsk::Projects { account: None });
     loop {
         match daemon.request(env, &ask).await {
             Ok(Reply::PlaneProjects { projects }) => return Ok(projects),
@@ -178,36 +209,4 @@ fn projects(look: &Look, projects: &[PlaneProject], status: &Status) -> String {
         indent(&line, 2, look.width)
     };
     projects.iter().map(line).collect()
-}
-
-async fn disconnect(env: &mut Env) -> Outcome {
-    by_hand(env)?;
-    let mut daemon = Daemon::connect(env).await?;
-    let status = daemon.status().await?;
-    let Some(plane) = &status.plane else {
-        return Err(refused(&Refused::PlaneNotConnected));
-    };
-    let keepers: Vec<_> = plane.keepers.iter().map(|name| clean(name)).collect();
-    let keepers = match keepers.is_empty() {
-        true => "every machine that has it".into(),
-        false => keepers.join(", "),
-    };
-    env.note(&format!(
-        "murmur deletes the key on {keepers}. Your agents get no more tasks, and the list of \
-         tasks is empty."
-    ));
-    if plane.unsent > 0 {
-        let unsent = count(plane.unsent, "change is", "changes are");
-        env.note(&format!("! {unsent} not in Plane yet, and would be lost."));
-    }
-    env.note("Still as before: all tasks stay in Plane, as they are. Agents keep their projects.");
-    env.confirm_with("Disconnect Plane?", false)?;
-    let keys = address::page(&plane.address, connect::KEY_PAGE);
-    let done = format!(
-        "Plane is disconnected. Delete the key in Plane too: {}",
-        clean(&keys)
-    );
-    let ask = Request::Plane(PlaneAsk::Disconnect);
-    let reply = daemon.perform(env, &ask).await?;
-    finish(env, &reply, &done)
 }

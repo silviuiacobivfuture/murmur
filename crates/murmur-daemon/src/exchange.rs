@@ -127,7 +127,7 @@ pub(crate) async fn send_changes(
             pin = now.pin;
         }
         if protocol >= TASKS_PROTOCOL {
-            plane::tell(hub, peer.id, &mut send, now.plane, &mut told).await?;
+            plane::tell(&mut send, now.plane, &mut told).await?;
         }
         let latest = *signs.borrow_and_update();
         if latest != told_signs
@@ -260,7 +260,8 @@ pub(crate) async fn receive_changes(
                 log::heard(hub, peer.id)?;
                 hub.changed();
             }
-            PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,
+            PeerMessage::Secret(seat) => plane::take_seat(hub, peer.id, &seat)?,
+            PeerMessage::Accounts(all) => plane::take_accounts(hub, peer.id, &all)?,
             PeerMessage::Tasks(tasks) => plane::take_list(hub, peer.id, &tasks)?,
             PeerMessage::Signs(told) => vitals::heard(hub, peer.id, &told),
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),

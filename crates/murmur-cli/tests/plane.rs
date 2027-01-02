@@ -5,33 +5,7 @@
 mod common;
 
 use common::*;
-use murmur_proto::{PlaneAsk, PlaneCheck, Reply, Request, Secret, Status};
-
-const PAGE: &str = "https://plane.example.com/shop/projects";
-
-/// A daemon that finds this with a key.
-fn finds(state: Status, found: PlaneCheck) -> impl FnMut(&Request) -> Reply + Send {
-    let mut others = careful(state);
-    move |request| match request {
-        Request::Plane(PlaneAsk::Check { .. }) => Reply::PlaneCheck(found.clone()),
-        other => others(other),
-    }
-}
-
-fn connected(world: &World) -> Option<Request> {
-    let mut changes = world.changes().into_iter();
-    changes.find(|it| matches!(it, Request::Plane(PlaneAsk::Connect { .. })))
-}
-
-/// Not on the screen, and not in a question.
-fn assert_secret(world: &World) {
-    let prompts = world.prompts.lock().unwrap().join("\n");
-    let said = world.out.text() + &world.err.text() + &prompts;
-    assert!(
-        !said.contains(KEY) && !said.contains("0123456789"),
-        "{said}"
-    );
-}
+use murmur_proto::{PlaneAsk, PlaneCheck, Reply, Request, Secret};
 
 #[tokio::test]
 async fn five_steps_lead_to_a_connection() {
@@ -48,7 +22,8 @@ async fn five_steps_lead_to_a_connection() {
         "https://plane.example.com/shop/settings/members",
         "Gitea, GitHub, Google or a company login",
         "https://plane.example.com/settings/profile/api-tokens",
-        "It is kept encrypted on desk and on those that you named",
+        "It is kept encrypted on all your machines",
+        "It never goes to a machine of somebody else.",
         "The key is that of murmur, Plane 1.4.1.",
         "OFFICE  The OFFICE project, only to read",
         "Never goes there: messages",
@@ -61,6 +36,9 @@ async fn five_steps_lead_to_a_connection() {
         key: Secret(KEY.into()),
         you: Some(person("Ana")),
         own_account: false,
+        name: None,
+        account: None,
+        switch: false,
     });
     assert_eq!(connected(&world), Some(expected));
     assert_secret(&world);
@@ -185,6 +163,7 @@ async fn the_connection_is_shown_looked_at_and_ended() {
     let text = world.out.text();
     for part in [
         "Address: https://plane.example.com/shop",
+        "Called: shop",
         "Account: murmur",
         "You: Ana",
         "The key is on: desk, laptop",
@@ -220,8 +199,9 @@ async fn the_connection_is_shown_looked_at_and_ended() {
     world.person(&["y"]);
     let line = ["plane", "disconnect"];
     assert_eq!(world.run(&line, careful(state)).await, 0);
+    assert!(world.err.text().contains("The agents in home get no more"));
     assert!(world.err.text().contains("2 changes are not in Plane yet"));
-    assert_eq!(world.changes(), [Request::Plane(PlaneAsk::Disconnect)]);
+    assert_eq!(world.changes(), [disconnect("a1")]);
 }
 
 /// Plane counts requests for each key and minute. Nothing that was typed is wrong.
@@ -267,7 +247,7 @@ async fn a_project_that_is_given_right_after_connecting_waits_too() {
     let mut others = careful(state);
     let mut is_first = true;
     let daemon = move |request: &Request| match request {
-        Request::Plane(PlaneAsk::Projects) if std::mem::take(&mut is_first) => {
+        Request::Plane(PlaneAsk::Projects { .. }) if std::mem::take(&mut is_first) => {
             let Reply::Failed(mut failure) = refuse("plane.rate_limit") else {
                 panic!("no failure");
             };

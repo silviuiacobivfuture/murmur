@@ -29,15 +29,38 @@ pub(super) async fn handle(
             key,
             you,
             own_account,
+            name,
+            account,
+            switch,
         } => {
-            let typed = (address, workspace, key);
-            plane::connect(house, hub, by, typed, you, own_account).await?;
+            let wanted = plane::Wanted {
+                address,
+                workspace,
+                key,
+                you,
+                own_account,
+                name,
+                account,
+                switch,
+            };
+            plane::connect(house, hub, by, wanted).await?;
             Ok(Reply::Done)
         }
-        PlaneAsk::Disconnect => plane::disconnect(hub).await.map(|()| Reply::Done),
-        PlaneAsk::Projects => {
-            let projects = plane::projects(house, hub).await?;
+        PlaneAsk::Disconnect { account } => {
+            plane::disconnect(house, hub, by, account).map(|()| Reply::Done)
+        }
+        PlaneAsk::Projects { account } => {
+            let projects = plane::projects(house, hub, account).await?;
             Ok(Reply::PlaneProjects { projects })
+        }
+        PlaneAsk::Accounts => Ok(Reply::PlaneAccounts {
+            accounts: plane::list_accounts(house, hub),
+        }),
+        PlaneAsk::Rename { account, name } => {
+            plane::rename(house, (hub, by), &account, name).map(|()| Reply::Done)
+        }
+        PlaneAsk::Use { account } => {
+            plane::use_here(hub, by, account.as_ref()).map(|()| Reply::Done)
         }
     }
 }

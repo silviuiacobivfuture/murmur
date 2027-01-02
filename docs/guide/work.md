@@ -13,8 +13,8 @@ your room
 - **The lead** is one agent of the room. Every room has its own.
 - **A role** says what an agent does with tasks: worker, reviewer, or both.
 - **A project** is one of yours in Plane. An agent works in one at a time. The room works
-  on all projects that its agents have, at most 10. The lead needs none, because it covers
-  all.
+  on all projects that its agents have and on those that you chose for it, at most 10. All of them
+  are of one account in Plane. The lead needs none, because it covers all.
 
 Roles and projects are only for tasks: see `murmur docs tasks`. Agents that only write to each
 other need neither.

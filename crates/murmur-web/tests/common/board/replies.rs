@@ -2,12 +2,11 @@
 
 use murmur_core::{Address, Label};
 use murmur_proto::{
-    PlaneAsk, PlaneCheck, PlaneId, PlaneProject, PlaneState, Reply, Request, Status, Task, TaskAct,
-    TaskAnswer, TaskAsk, TaskInfo, TaskList, TaskPart, TaskProgram, TaskProof, TaskState, TaskStep,
-    TriedPoint, Update, UpdateAnswer, UpdateAsk,
+    Reply, Request, Status, Task, TaskAct, TaskAnswer, TaskAsk, TaskInfo, TaskList, TaskPart,
+    TaskProgram, TaskProof, TaskState, TaskStep, TriedPoint, Update, UpdateAnswer, UpdateAsk,
 };
 
-use super::{ADDRESS, KEY, OWN_KEY, agent, ago, connect, failure, info, person, way};
+use super::{ADDRESS, agent, ago, failure, info, plane::ask_plane, way};
 
 /// Answers as the daemon does, and changes what is shown.
 pub fn answer(status: &mut Status, request: &Request) -> Reply {
@@ -120,80 +119,6 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
         status.tasks.remove(place);
     }
     reply
-}
-
-fn plane_project(id: &str, key: &str, name: &str, writes: bool, connected: bool) -> PlaneProject {
-    let state = |id: &str, name: &str| PlaneState {
-        id: PlaneId(id.into()),
-        name: name.into(),
-    };
-    PlaneProject {
-        id: PlaneId(id.into()),
-        key: key.into(),
-        name: name.into(),
-        writes,
-        connected,
-        started: vec![state("s1", "In Progress"), state("s2", "In Review")],
-        review: Some(PlaneId("s2".into())),
-    }
-}
-
-fn ask_plane(status: &mut Status, ask: &PlaneAsk) -> Reply {
-    let is_known = |key: &str| [KEY, OWN_KEY].contains(&key);
-    let refused = || {
-        Reply::Failed(failure(
-            "plane.key",
-            "Plane does not accept this key",
-            "it was typed wrong, deleted or ran out",
-            "make a new key in Plane, and paste it here",
-        ))
-    };
-    match ask {
-        PlaneAsk::Check { key, .. } if !is_known(&key.0) => refused(),
-        PlaneAsk::Connect { key, .. } if !is_known(&key.0) => refused(),
-        PlaneAsk::Check { key, .. } => {
-            let is_own = key.0 == OWN_KEY;
-            let wide = failure(
-                "plane.wide",
-                "the key also opens Bookkeeping",
-                "agents reach only the projects of their room, but whoever has the key reaches them all",
-                "take murmur's account out of the projects that agents do not need, or use an account of its own",
-            );
-            let own = failure("plane.own_account", "it is your own", "w", "f");
-            Reply::PlaneCheck(PlaneCheck {
-                version: "1.4.1".into(),
-                account: person("u1", if is_own { "Ann Miller" } else { "murmur" }),
-                is_own_account: is_own,
-                is_admin: is_own,
-                projects: vec![
-                    plane_project("p1", "SHOP", "Shop", true, false),
-                    plane_project("p2", "WEB", "Website", true, false),
-                    plane_project("p3", "BOOK", "Bookkeeping", is_own, false),
-                ],
-                people: vec![person("u2", "Ann"), person("u3", "Bob")],
-                findings: if is_own { vec![own, wide] } else { vec![] },
-            })
-        }
-        PlaneAsk::Connect { you, .. } => {
-            connect(status);
-            if let Some(plane) = &mut status.plane {
-                plane.you.clone_from(you);
-            }
-            Reply::Done
-        }
-        PlaneAsk::Disconnect => {
-            status.plane = None;
-            status.tasks.clear();
-            Reply::Done
-        }
-        PlaneAsk::Projects => Reply::PlaneProjects {
-            projects: vec![
-                plane_project("p1", "SHOP", "Shop", true, true),
-                plane_project("p2", "WEB", "Website", true, true),
-                plane_project("p3", "BOOK", "Bookkeeping", false, false),
-            ],
-        },
-    }
 }
 
 fn ask_updates(status: &mut Status, ask: &UpdateAsk) -> Reply {

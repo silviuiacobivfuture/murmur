@@ -113,14 +113,13 @@ async fn what_the_project_has_no_state_for_is_refused_before_it_is_noted() {
 /// The machine that asked is off, and the next one knows of it, and does not try it
 /// again by itself.
 #[tokio::test(flavor = "multi_thread")]
-async fn what_plane_refused_is_known_after_the_main_machine_changed() {
+async fn what_plane_refused_is_known_to_the_next_one_that_reads() {
     let addresses = Addresses::default();
     let (mut a, b, fake) = connected(&addresses).await;
     add(&fake, "One can log in");
     for machine in [&a, &b] {
         machine.until("it is known", knows("One can log in")).await;
     }
-    set_main(&a, &["beta"]).await;
     b.until("both have the key", |status| {
         let plane = status.plane.as_ref();
         plane.is_some_and(|plane| plane.keepers.len() == 2)

@@ -10,8 +10,7 @@ use std::{
 
 use murmur_core::Label;
 use murmur_proto::{
-    ControlAsk, ControlReply, Failure, MachineInfo, PlaneAsk, ProjectInfo, Reply, Request, Task,
-    TaskAsk, TaskInfo, TaskState,
+    Failure, PlaneAsk, ProjectInfo, Reply, Request, Task, TaskAsk, TaskInfo, TaskState,
 };
 
 pub use self::marks::{Marked, Why, marked, marks, refusal, why_risky};
@@ -218,28 +217,10 @@ impl App {
         }
     }
 
-    /// Leads through the steps for a key of Plane that a machine gets.
-    pub(crate) fn give_plane_key(&mut self, machine: &MachineInfo) {
-        let plane = self.model.status.as_ref().and_then(|now| now.plane.clone());
-        let on = (!machine.is_this).then(|| machine.name.clone());
-        self.go(View::Plane);
-        self.board.setup = Setup::for_machine(on, plane.as_ref());
-    }
-
     /// Asks about Plane. The request holds the key, so it is kept nowhere.
     pub(crate) fn ask_plane(&mut self, wish: Wish, ask: PlaneAsk) {
         self.board.setup.failure = None;
-        let request = match self.board.setup.on.clone() {
-            Some(machine) => Request::Control(ControlAsk::Do {
-                machine,
-                room: None,
-                change: Box::new(Request::Plane(ask)),
-                sure: false,
-                password: None,
-            }),
-            None => Request::Plane(ask),
-        };
-        match self.link.ask(request) {
+        match self.link.ask(Request::Plane(ask)) {
             Some(id) => {
                 self.board.asked.insert(id, Asked::Plane(wish));
                 self.board.setup.busy = Some(wish);
@@ -291,19 +272,12 @@ impl App {
                 if matches!(&result, Err(failure) if failure.code == crate::control::LOCKED) {
                     self.model.unlocked = false;
                 }
-                let on = board.setup.on.clone();
-                // What another machine did is inside its answer.
-                let result = result.map(|reply| match reply {
-                    Reply::Control(ControlReply::Done { answer }) => *answer,
-                    reply => reply,
-                });
+                let of = board.setup.of.as_ref().map(|one| one.name.clone());
                 if board.setup.answered(wish, result) {
-                    let done = on.as_ref().map(|on| format!("{on} has the key of Plane"));
-                    let done = done.unwrap_or_else(|| "Plane is connected".into());
+                    let done = of.map(|of| format!("{of} has the new key, on all your machines"));
+                    let done = done.unwrap_or_else(|| "The account is connected".into());
                     self.notices.done(done, None);
-                    if on.is_some() && self.view == View::Plane {
-                        self.go_back();
-                    }
+                    self.loaded.want_accounts();
                 }
             }
         }

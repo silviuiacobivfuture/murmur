@@ -208,6 +208,7 @@ pub fn listed(tasks: Vec<Task>, seen: Vec<EntryId>, at: u64) -> SharedTasks {
             at: Some(at),
             unsent: 0,
             problem: None,
+            connection: None,
         },
         tasks,
         seen,

@@ -7,13 +7,16 @@ mod common;
 #[path = "../../../../murmur-plane/tests/common/mod.rs"]
 pub(crate) mod server;
 
+mod accounts;
 mod afar;
 mod allowed;
+mod before;
 mod daemons;
 mod desk;
 mod engine;
 mod goals;
-mod grants;
+mod kept;
+mod lease;
 mod lists;
 mod outages;
 mod own;
@@ -30,7 +33,8 @@ use std::time::Duration;
 
 use self::server::{Fake, PROJECT, id, plane::state};
 use super::{
-    desk::{Desk, Done, Orders},
+    desk::{Desk, Done},
+    orders::Orders,
     port::Given,
     shelf::{plane_id, task_id},
 };
@@ -41,6 +45,7 @@ fn timing() -> PlaneTiming {
     PlaneTiming {
         answer: Duration::from_secs(5),
         per_minute: 100_000,
+        lease: Duration::from_millis(600),
         ..PlaneTiming::USUAL
     }
 }
@@ -168,6 +173,7 @@ fn orders(acts: &[(EntryId, TaskEntry)]) -> Orders {
         given: vec![given()],
         acts: acts.to_vec(),
         pause: Duration::from_secs(600),
+        reads: true,
         ..Orders::default()
     }
 }

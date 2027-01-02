@@ -7,7 +7,7 @@ use murmur_proto::{
     TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
 };
 
-use super::{Acts, Board, id_at, refusals::Refusal, state::Fate, state::Fold};
+use super::{Acts, Board, Moment, id_at, refusals::Refusal, state::Fate, state::Fold};
 use crate::{Engine, handover::short};
 
 /// Acts on a closed task are kept for this long. A machine that was away for
@@ -97,13 +97,20 @@ impl Board {
         let is_covered = |id| list.is_some_and(|list| self.is_covered(id, list));
         let last_covered = acts.iter().rposition(|(at, ..)| is_covered(id_at(*at)));
         let mut fold = Fold::default();
+        // What was done after the list was made, as far as Plane shows it already.
+        let later = last_covered.map_or(0, |index| index + 1);
+        let meet = |fold: &mut Fold, plane: &Task| match self.is_ahead(fold, plane, &acts[later..])
+        {
+            true => fold.meet_text(plane),
+            false => fold.meet(plane),
+        };
         if let (Some(plane), None) = (plane, last_covered) {
-            fold.meet(plane);
+            meet(&mut fold, plane);
         }
         for (index, (at, entry, fate)) in acts.iter().enumerate() {
             fold.take(*at, entry, *fate, &self.people);
             if let Some(plane) = plane.filter(|_| last_covered == Some(index)) {
-                fold.meet(plane);
+                meet(&mut fold, plane);
             }
         }
         let state = fold.state?;
@@ -134,6 +141,20 @@ impl Board {
                 .iter()
                 .any(|(_, entry, _)| matches!(entry.act, TaskAct::New { .. })),
             fold,
+        })
+    }
+
+    /// Whether the state in Plane is what a machine just wrote there. It does so by
+    /// itself, and the one that reads can see it before it hears of that. Else this
+    /// would look as if somebody had moved the task in Plane, and its agent would lose it.
+    fn is_ahead(&self, fold: &Fold, plane: &Task, later: &[(Moment, &TaskEntry, Fate)]) -> bool {
+        if fold.state.is_none() || fold.state == Some(plane.info.state) {
+            return false;
+        }
+        let mut next = fold.clone();
+        later.iter().any(|(at, entry, fate)| {
+            next.take(*at, entry, *fate, &self.people);
+            next.state == Some(plane.info.state)
         })
     }
 

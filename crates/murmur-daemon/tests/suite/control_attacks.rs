@@ -80,7 +80,7 @@ fn all() -> Vec<PeerAsked> {
             another: true,
             own: true,
         },
-        Request::Plane(PlaneAsk::Projects),
+        Request::Plane(PlaneAsk::Projects { account: None }),
         Request::Leave,
         Request::ChangeNets {
             change: net,

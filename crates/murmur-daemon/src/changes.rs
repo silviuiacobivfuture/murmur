@@ -78,12 +78,17 @@ fn no_yes(engine: &Engine, by: &By) -> Result<DaemonError, DaemonError> {
 /// For what the Human typed together with a key that only they have, so it does
 /// without a PIN in a room that has none. It leaves the same trace as a yes.
 pub(crate) fn make_typed(engine: &mut Engine, by: &By, change: Change) -> Result<(), DaemonError> {
-    if !by.is_proven && has_pin(engine)? {
-        return Err(DaemonError::Locked);
-    }
+    check_typed(engine, by)?;
     match engine.preview(&change) {
         Err(EngineError::Refused(Refused::ChangeNothing)) => Ok(()),
         _ => Ok(engine.make_change(author(by), change, now())?),
+    }
+}
+
+pub(crate) fn check_typed(engine: &Engine, by: &By) -> Result<(), DaemonError> {
+    match !by.is_proven && has_pin(engine)? {
+        true => Err(DaemonError::Locked),
+        false => Ok(()),
     }
 }
 
@@ -98,6 +103,10 @@ fn check_here(house: &House, hub: &Hub, change: &NamedChange) -> Result<(), Daem
             project: Some(project),
             ..
         } => check_project(house, hub, project)?,
+        Change::Projects { projects } => {
+            let mut all = projects.iter();
+            all.try_for_each(|project| check_project(house, hub, project))?;
+        }
         _ => {}
     }
     Ok(())
@@ -201,9 +210,6 @@ pub(crate) async fn answer(
     (id, allow): (EntryId, bool),
     seen: &str,
 ) -> Result<Reply, DaemonError> {
-    if plane::is_grant(id) {
-        return plane::answer(hub, by, (id, allow), seen).map(|()| Reply::Done);
-    }
     if !allow {
         hub.update(|engine| engine.answer_change(id, false, "", now()))?;
         return Ok(Reply::Done);
@@ -238,7 +244,6 @@ pub(crate) fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo
 pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, DaemonError> {
     let mut changes = engine.changes();
     changes.retain(|change| !change.is_over(now()));
-    changes.extend(plane::waiting(hub, engine)?);
     if changes.is_empty() {
         return Ok(changes);
     }
@@ -339,15 +344,22 @@ pub(crate) fn move_here(
     }
 }
 
-/// What somebody typed, in its one form: the room that an agent is to move to by its
-/// ID, and a Plane as `plane::connect` writes it. An agent of another machine can
-/// move to a room that is not here.
+/// What somebody typed, in its one form: a room by its ID, and a Plane as
+/// `plane::connect` writes it. An agent elsewhere can move to a room that is not here.
 pub(crate) fn typed(house: &House, change: NamedChange) -> Result<NamedChange, DaemonError> {
     let (agent, room) = match change {
         Change::MoveAgent { agent, room } => (agent, room),
-        Change::Plane { address, workspace } => {
+        Change::Plane {
+            address,
+            workspace,
+            account,
+        } => {
             let (address, workspace) = plane::typed(&address, &workspace)?;
-            return Ok(Change::Plane { address, workspace });
+            return Ok(Change::Plane {
+                address,
+                workspace,
+                account,
+            });
         }
         change => return Ok(change),
     };

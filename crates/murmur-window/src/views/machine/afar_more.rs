@@ -204,7 +204,7 @@ pub(super) fn rooms(app: &App, ui: &mut Ui, now: &MachineSettings) -> Option<Wis
     wish
 }
 
-/// The key of Plane, once the room has tasks or a Plane.
+/// The key of Plane, once the room has tasks or a Plane. It gets to each machine by itself.
 pub(super) fn tasks(app: &App, ui: &mut Ui, machine: &MachineInfo) -> Option<Wish> {
     let status = app.model.status.as_ref()?;
     if status.plane.is_none() && !status.settings.tasks || app.model.guest().is_some() {
@@ -212,22 +212,16 @@ pub(super) fn tasks(app: &App, ui: &mut Ui, machine: &MachineInfo) -> Option<Wis
     }
     let keepers = status.plane.iter().flat_map(|plane| &plane.keepers);
     let has_key = keepers.into_iter().any(|one| *one == machine.name.as_str());
-    let main = status.roles.main.as_ref().map(|main| &main.machine);
-    let about = match main {
-        _ if has_key => "It is on this machine".into(),
-        Some(main) if *main != machine.name => {
-            format!("Not on this machine. Your main machine {main} asks Plane, so it needs the key")
-        }
-        _ => "Not on this machine".to_owned(),
+    let about = match has_key {
+        true => "It is on this machine",
+        false => "Not yet. It comes by itself from your other machines",
     };
     ui.add_space(8.0);
     title(ui, "Tasks");
-    let word = if has_key { "Replace" } else { "Set" };
-    let named = format!("{word}: Key of Plane");
-    let is_pressed = row(ui, "Key of Plane", &about, |ui| {
-        ui.add(Button::new(word).named(&named)).clicked()
+    let is_pressed = row(ui, "Key of Plane", about, |ui| {
+        ui.add(Button::new("Open Plane")).clicked()
     });
-    is_pressed.then_some(Wish::Key)
+    is_pressed.then_some(Wish::Plane)
 }
 
 pub(super) fn nets(ui: &mut Ui, now: &MachineSettings) -> Option<Wish> {

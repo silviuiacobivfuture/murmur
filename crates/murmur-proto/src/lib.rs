@@ -163,8 +163,8 @@ pub use plan::{
     TaskPlace, TaskPlan, TaskQuestion,
 };
 pub use plane::{
-    PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
-    SharedSecret, SharedTasks,
+    AccountId, AccountInfo, PlaneAccount, PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack,
+    PlanePerson, PlaneProject, PlaneSeat, PlaneState, SharedAccounts, SharedTasks,
 };
 pub use points::{
     DONE_WHEN, MAX_TRIED, MIN_TRIED, MOST_POINTS, NOT_PART, TaskProof, TriedPoint, as_done_when,

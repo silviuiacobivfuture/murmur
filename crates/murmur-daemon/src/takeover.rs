@@ -34,7 +34,7 @@ use crate::{
     house::House,
     hub::{Active, Hub, lock, now},
     main_role::{self, Reach, reach},
-    plane, versions, web,
+    versions, web,
 };
 
 /// Several things often change at once.
@@ -250,7 +250,6 @@ pub(crate) fn requests(house: &House, hub: &Hub, active: &Active) -> Vec<RoleReq
 /// Records a request. All three machines must be connected and know of roles,
 /// unless the holder is away and was replaced.
 pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<(), DaemonError> {
-    let here = hub;
     // The main machine is the same in all rooms, and belongs to the PIN of
     // the one that keeps the page.
     let page = match role {
@@ -289,8 +288,8 @@ pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<()
     }
     check_receiver(hub, role, receiver, Some(to))?;
     versions::require_same(hub, receiver)?;
-    hub.update(|engine| engine.ask_role(role, holder, receiver, now()))?;
-    may_ask_plane(here, role, to)
+    hub.update(|engine| engine.ask_role(role, holder, receiver, now()))
+        .map(|_| ())
 }
 
 /// Records the Human's answer. `is_page` comes from the connection and never
@@ -329,19 +328,7 @@ pub(crate) fn answer(
             return Err(away.into());
         }
     }
-    hub.update(|engine| engine.answer_role(request, allow, for_both, now()))?;
-    match hub.machine_name(asked.to).filter(|_| allow) {
-        Some(name) => may_ask_plane(hub, asked.role, &name),
-        None => Ok(()),
-    }
-}
-
-/// The Human chose the main machine here, so it may have the key of Plane from here.
-fn may_ask_plane(hub: &Hub, role: Role, machine: &Label) -> Result<(), DaemonError> {
-    match role {
-        Role::Main => plane::named(hub, std::slice::from_ref(machine), &[]),
-        Role::Lead => Ok(()),
-    }
+    hub.update(|engine| engine.answer_role(request, allow, for_both, now()))
 }
 
 /// The machine that asked can take the request back, and so can both sides.

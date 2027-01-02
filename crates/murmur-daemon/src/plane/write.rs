@@ -3,13 +3,13 @@
 //! - Plane has no "only if unchanged". So a task is read again before each write,
 //!   and if it is not as whoever did this saw it, nothing is written and Plane's
 //!   version counts.
-//! - Any answer can be lost, and another machine can take over at any moment. So
+//! - Any answer can be lost, and another machine can do the same at any moment. So
 //!   everything here can be done again: a new task and a comment carry an ID that
 //!   follows from the entry, and a state that is reached already is not written.
 //! - Only the state, murmur's own labels and comments are written, and the text of
 //!   tasks that murmur created.
 
-use murmur_engine::task_text;
+use murmur_engine::{task_text, text_mark};
 use murmur_plane::{
     Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItem, WorkItemChange,
     text_to_html,
@@ -18,7 +18,8 @@ use murmur_proto::{EntryId, Failure, Refused, TaskAct, TaskEntry, TaskId, TaskSt
 
 use super::{
     comment::comment,
-    desk::{Desk, Done, Orders, failure},
+    desk::{Desk, Done, failure},
+    orders::Orders,
     shelf::{state_for, task_id},
 };
 
@@ -79,6 +80,9 @@ impl Desk {
     /// Carries out the oldest act whose project can be used. `None` if there is none.
     pub(super) fn carry_next(&mut self, orders: &Orders) -> Result<Option<Done>, PlaneError> {
         for (index, (id, entry)) in orders.acts.iter().enumerate() {
+            if orders.own.is_some() && (!orders.is_mine(*id) || orders.waits(index)) {
+                continue;
+            }
             let project = match self.place(&entry.act) {
                 Some(Ok(project)) => project,
                 // What makes this task waits itself, or was not read yet.
@@ -97,7 +101,14 @@ impl Desk {
                 }
             };
             // Until it was read once nothing can be compared.
-            if self.shelves.get(&project).is_none_or(|one| !one.is_ready()) {
+            let can_write = self
+                .shelves
+                .get(&project)
+                .is_some_and(|one| match orders.reads {
+                    true => one.is_ready(),
+                    false => one.lists.is_some() && one.trouble.is_none(),
+                });
+            if !can_write {
                 continue;
             }
             let later: Vec<_> = orders.acts[index..].iter().collect();
@@ -143,7 +154,7 @@ impl Desk {
 
     /// The project that an act is about, or why there is none that it may reach.
     /// `None` if Plane does not have the task.
-    fn place(&self, act: &TaskAct) -> Option<Result<Id, String>> {
+    pub(super) fn place(&self, act: &TaskAct) -> Option<Result<Id, String>> {
         let id = match act {
             TaskAct::New { project, .. } => {
                 let mut own = self.given.iter();
@@ -171,6 +182,13 @@ impl Desk {
     fn is_by_us(&self, item: &WorkItem) -> bool {
         let account = self.known.account;
         account.is_none() || item.created_by.is_none_or(|by| Some(by) == account)
+    }
+
+    /// Whether the text is one that nobody here knows, and not written by murmur.
+    fn is_by_others(&self, item: &WorkItem, texts: &[String]) -> bool {
+        let account = self.known.account;
+        !texts.contains(&text_mark(&item.title, &item.description.text))
+            && (account.is_none() || item.updated_by != account)
     }
 
     pub(super) fn find_new(&self, entry: EntryId) -> Option<(Id, Id)> {
@@ -217,6 +235,15 @@ impl Desk {
             None => None,
         };
         let item = item.ok_or_else(|| changed("it is not in Plane any more"))?;
+        // Its machine is gone, and perhaps did it just before. The comment comes last, so
+        // then all is done, and the task may have gone on since.
+        let is_others = orders.own.is_some_and(|own| own != id.author);
+        if is_others
+            && comment(entry).is_some()
+            && self.board.has_comment(project, item, &external(id))?
+        {
+            return Ok(None);
+        }
         self.write(project, item, entry, later, orders)?;
         // The same reason again, right after the first one, is one that everybody read.
         let last = self.said.remove(&item);
@@ -294,11 +321,27 @@ impl Desk {
         later: &[&(EntryId, TaskEntry)],
         orders: &Orders,
     ) -> Result<(), Stop> {
+        // Whoever gives, finishes or accepts it did so for another text.
+        let depends = matches!(
+            entry.act,
+            TaskAct::Edit { .. }
+                | TaskAct::Give { .. }
+                | TaskAct::Finish { .. }
+                | TaskAct::Accept { .. }
+        );
+        let texts = orders.texts.get(&task_id(project, item));
+        let rewritten = || changed("somebody wrote its text anew in Plane");
         for _ in 0..TRIES {
             let shelf = self.shelves.get(&project);
             let expected = match shelf.and_then(|shelf| shelf.items.get(&item)) {
                 Some(known) => known.clone(),
-                None => self.board.item(project, item)?,
+                None => {
+                    let found = self.board.item(project, item)?;
+                    if depends && texts.is_some_and(|texts| self.is_by_others(&found, texts)) {
+                        return Err(rewritten());
+                    }
+                    found
+                }
             };
             let change = self.change(project, &expected, entry, later, orders)?;
             if change == WorkItemChange::default() {
@@ -311,21 +354,16 @@ impl Desk {
                 }
                 Err(BoardError::Changed { now, what }) => {
                     let is_text = what.iter().any(|what| matches!(*what, "title" | "text"));
+                    // Another machine of the Human may have written it.
+                    let is_text =
+                        is_text && texts.is_none_or(|texts| self.is_by_others(&now, texts));
                     if let Some(shelf) = self.shelves.get_mut(&project) {
                         shelf.items.insert(item, *now);
                         // The next look tells everybody.
                         shelf.looked = None;
                     }
-                    // Whoever gives, finishes or accepts it did so for another text.
-                    let depends = matches!(
-                        entry.act,
-                        TaskAct::Edit { .. }
-                            | TaskAct::Give { .. }
-                            | TaskAct::Finish { .. }
-                            | TaskAct::Accept { .. }
-                    );
                     if is_text && depends {
-                        return Err(changed("somebody wrote its text anew in Plane"));
+                        return Err(rewritten());
                     }
                 }
                 Err(error) => return Err(error.into()),

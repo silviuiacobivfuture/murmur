@@ -22,6 +22,8 @@ const MAX_ENDED: usize = 100;
 pub(super) struct Shelf {
     /// `None` until it was read once.
     pub(super) lists: Option<Lists>,
+    /// When they were read.
+    pub(super) listed: Option<Instant>,
     pub(super) watch: murmur_plane::Watch,
     pub(super) items: BTreeMap<Id, WorkItem>,
     /// In which module a work item is, by the last full look.
