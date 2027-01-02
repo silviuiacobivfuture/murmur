@@ -199,14 +199,15 @@ def beside_moonlight(murmur, press, paste, window):
     murmur.run("config", "set", "stream-keys", "on")
     owner, before = own("text")
     got = os.path.join(WORK, "stream")
-    process = window("xterm")(start(["xterm", "-class", "Moonlight", "-e", "sh", "-c",
+    process = window("xterm")(start(["xterm", "-class", "Moonlight", "-name", "moonlight", "-e", "sh", "-c",
                                      f"cat > '{got}'"], env=murmur.env, stderr=subprocess.DEVNULL))
     paste()
     time.sleep(3)
     press("Return")
     time.sleep(1)
     with open(got, encoding="utf-8") as file:
-        check("no key goes into the stream", file.read() == "\n")
+        said = file.read()
+    check("no key goes into the stream", said == "\n", repr(said))
     is_same("a paste in the stream", before)
     common.close(process)
     common.close(owner)

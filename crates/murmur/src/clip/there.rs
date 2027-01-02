@@ -6,7 +6,7 @@ use std::{
     fs,
     net::{IpAddr, ToSocketAddrs},
     path::{Path, PathBuf},
-    process::Child,
+    process::{Child, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -168,7 +168,8 @@ pub(crate) fn here(act: Option<KeyAct>) -> Result<Option<Pressed>, Failure> {
     let mut process = start_again(command).map_err(broken)?;
     process.args(more).arg("--notify");
     process.arg(format!("--{RESULT}")).arg(&file.0);
-    // It lives longer than this program if it has to.
+    // It lives longer than this program if it has to, so it must not hold its output open.
+    process.stdin(Stdio::null()).stdout(Stdio::null());
     let child = process.spawn().map_err(broken)?;
     if !has_ended(child) {
         return Ok(Some(Pressed {
