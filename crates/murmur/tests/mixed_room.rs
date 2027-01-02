@@ -213,6 +213,9 @@ fn a_new_machine_updates_old_ones_and_can_stay_alone_for_a_while() {
         });
         assert!(!desk.status()["versions"].is_null(), "{old:?}");
 
+        // Both dialled, and for this long one of the two connections can replace the other.
+        std::thread::sleep(Duration::from_secs(4));
+
         // What they tell each other about agents must stay as the old one reads it, or the
         // connection ends each time. News of the room itself waits for the same version.
         desk.enable("new");
