@@ -52,6 +52,8 @@ async fn a_room_uses_one_of_several_accounts() {
     let (fake, other) = (plane(), plane());
     let (a, b, _log) = pair().await;
     ask(&a, connect(&fake)).await.unwrap();
+    // Of two choices at the same moment the last one counts, so the other machine knows first.
+    b.until("it is in use", uses(&fake.address)).await;
     // One more changes nothing for the room, whichever machine has it first.
     ask(&b, connect(&other)).await.unwrap();
     for machine in [&a, &b] {

@@ -72,10 +72,13 @@ fn save(engine: &Engine, kept: &Kept) -> Result<(), DaemonError> {
     shared::save_here(engine, KEPT, &text)
 }
 
-/// The names as people see them. Of two with the same one, the second gets a number.
+/// The names as people see them. Of two with the same one, the one that was named later
+/// gets a number, so what the Human knows already stays as it is.
 fn names(kept: &Kept) -> BTreeMap<AccountId, Label> {
     let mut names: BTreeMap<AccountId, Label> = BTreeMap::new();
-    for (one, _) in kept.present() {
+    let mut all: Vec<_> = kept.present().map(|(one, _)| one).collect();
+    all.sort_by_key(|one| (one.named, &one.id));
+    for one in all {
         let name = free(&one.name, |name| names.values().all(|known| known != name));
         names.insert(one.id.clone(), name);
     }
