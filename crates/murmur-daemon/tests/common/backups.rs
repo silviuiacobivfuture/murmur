@@ -117,7 +117,19 @@ impl Machine {
             password: secret(PASSWORD),
             once: false,
         };
-        self.ask(Request::Login(ask)).await.unwrap();
+        // It can open everything once more, for example when its machines come together.
+        for _ in 0..50 {
+            match self.ask(Request::Login(ask.clone())).await {
+                Err(murmur_client::ClientError::Disconnected) => {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                said => {
+                    said.unwrap();
+                    return;
+                }
+            }
+        }
+        panic!("it goes away again and again");
     }
 
     /// Until the room is open in which the purpose is this one.
