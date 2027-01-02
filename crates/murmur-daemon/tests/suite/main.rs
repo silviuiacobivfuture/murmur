@@ -60,6 +60,10 @@ mod login_attacks;
 mod login_stolen;
 mod login_typed;
 mod machine;
+#[cfg(unix)]
+mod net_list;
+#[cfg(unix)]
+mod net_move;
 mod news;
 // Its stand-in for Tailscale is a shell script.
 mod lend;

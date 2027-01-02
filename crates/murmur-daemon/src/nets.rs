@@ -14,8 +14,11 @@ use murmur_tailnet::{Client, Profile, TAILSCALE_SERVER, TailnetError};
 use tokio::time::{Instant, sleep};
 
 use crate::{
-    DaemonError, guard,
+    DaemonError, OwnError, guard,
+    house::House,
     hub::{Hub, lock, now},
+    own,
+    requests::After,
     shared,
 };
 
@@ -144,15 +147,15 @@ pub(crate) async fn nets(hub: &Hub) -> Result<Nets, DaemonError> {
     })
 }
 
-type Known = BTreeMap<NetId, String>;
+pub(crate) type Known = BTreeMap<NetId, String>;
 
 /// Notes which profile is the active net.
-fn remember(
+pub(crate) fn remember(
     engine: &Engine,
     here: Option<&NetId>,
     profiles: &[Profile],
 ) -> Result<Known, DaemonError> {
-    let mut known: Known = shared::load(engine, PROFILES)?.map_or_else(Known::new, |(_, it)| it);
+    let mut known = noted(engine)?;
     let active = profiles.iter().find(|profile| profile.selected);
     if let (Some(here), Some(active)) = (here, active)
         && known.get(here) != Some(&active.id)
@@ -164,13 +167,38 @@ fn remember(
     Ok(known)
 }
 
+/// Which profile is which net, as it was noted in one place.
+pub(crate) fn noted(engine: &Engine) -> Result<Known, DaemonError> {
+    Ok(shared::load(engine, PROFILES)?.map_or_else(Known::new, |(_, it)| it))
+}
+
+/// Takes over what was noted in another place, if nothing here speaks against it.
+pub(crate) fn learn(engine: &Engine, others: Known) -> Result<(), DaemonError> {
+    let mut known = noted(engine)?;
+    let before = known.len();
+    for (net, profile) in others {
+        if !known.values().any(|id| *id == profile) {
+            known.entry(net).or_insert(profile);
+        }
+    }
+    match known.len() == before {
+        true => Ok(()),
+        false => shared::save_here(engine, PROFILES, &known),
+    }
+}
+
 /// Carries out a change. Each one needs the murmur password.
 pub(crate) async fn change(
+    house: &House,
     hub: &Arc<Hub>,
     change: NetChange,
     password: Secret,
-) -> Result<bool, DaemonError> {
-    guard::check_password(hub, password).await?;
+) -> Result<After, DaemonError> {
+    guard::check_password(hub, password.clone()).await?;
+    if own::is_our_net(house, hub, &change) {
+        return own::change_nets(house, hub, change, password).await;
+    }
+    // In a room of somebody else, and where there is no password for all rooms yet.
     match change {
         NetChange::Add { name } => {
             // Its profile is noted too, to come back to it later.
@@ -189,10 +217,19 @@ pub(crate) async fn change(
             allowed,
         } => hub.update(|engine| engine.allow_on_net(&net, &machine, allowed, now()))?,
         NetChange::Move { net } => hub.update(|engine| engine.move_room(&net, now()))?,
-        NetChange::Use { net } => return switch(hub, &net).await,
+        NetChange::Use { net } => {
+            return Ok(match switch(hub, &net).await? {
+                true => After::Reopen,
+                false => After::Nothing,
+            });
+        }
+        // These are only for the one list.
+        NetChange::AddFound { .. } | NetChange::MoveRoom { .. } | NetChange::MoveBack => {
+            return Err(OwnError::NoPassword.into());
+        }
     }
     hub.look.notify_one();
-    Ok(false)
+    Ok(After::Nothing)
 }
 
 /// The profile that is used now, for the way back. Fails if this machine could not
@@ -286,7 +323,7 @@ fn only<T>(items: impl Iterator<Item = T>, matches: impl Fn(&T) -> bool) -> Opti
     found.next().is_none().then_some(first)
 }
 
-fn no_login(name: &Label, net: &NetId) -> DaemonError {
+pub(crate) fn no_login(name: &Label, net: &NetId) -> DaemonError {
     DaemonError::NoLogin {
         net: name.clone(),
         server: (net.server != TAILSCALE_SERVER).then(|| net.server.clone()),

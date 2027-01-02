@@ -122,9 +122,12 @@ log why: nothing passes
 login enter: proof passes manages
 login find: nothing passes
 login forgot: proof passes manages
+login ignore_net: login passes
 login in: proof passes
 login join: proof passes manages
 login key: login passes
+login net_preview: nothing passes
+login nets: nothing passes
 login out: nothing passes
 login remove: proof passes manages
 login rooms: nothing passes

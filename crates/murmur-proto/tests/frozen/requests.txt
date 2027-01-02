@@ -392,3 +392,12 @@
 {"request":"start","ask":"keep"}
 {"request":"log","ask":"clipboard","act":"paste"}
 {"request":"log","ask":"clipboard","act":"copy","found":"text, 1 character","through":"Wayland","offered":["text/plain"],"failure":{"code":"c","message":"m","why":"w","fix":"f"}}
+{"request":"login","ask":"nets"}
+{"request":"login","ask":"net_preview","room":"07","net":"n"}
+{"request":"login","ask":"net_preview","room":"07","net":"n","stay":["desk"]}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com"}}
+{"request":"login","ask":"ignore_net","net":{"tailnet":"example.com","server":"https://headscale.example"}}
+{"request":"change_nets","change":{"change":"add_found","net":{"server":"https://headscale.example","tailnet":"example.com"},"name":"n"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_room","room":"07","net":"n","stay":["desk"],"mark":"m"},"password":"p"}
+{"request":"change_nets","change":{"change":"move_back"},"password":"p"}

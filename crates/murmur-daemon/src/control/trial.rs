@@ -45,7 +45,7 @@ fn save(house: &House, trial: Option<&Trial>) -> Result<(), DaemonError> {
 }
 
 /// Only prepares it. `switch` follows once the answer is on its way.
-pub(super) async fn begin(
+pub(crate) async fn begin(
     house: &House,
     hub: &Hub,
     change: &NetChange,
@@ -111,7 +111,7 @@ pub(crate) async fn switch(house: Arc<House>, room: Arc<Room>, net: Label) {
 }
 
 /// The Human's machine came through on the new way.
-pub(super) fn keep(house: &House, id: &str, asker: Option<MachineId>) -> Result<(), DaemonError> {
+pub(crate) fn keep(house: &House, id: &str, asker: Option<MachineId>) -> Result<(), DaemonError> {
     let trial = load(house)?.filter(|trial| trial.id == id && trial.asker == asker);
     match trial.ok_or(ControlError::NoTrial)? {
         Trial { is_there: true, .. } => save(house, None),

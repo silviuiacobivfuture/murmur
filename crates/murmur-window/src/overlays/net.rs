@@ -3,13 +3,14 @@
 
 use eframe::egui::{Key, Ui};
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{Failure, NetChange, Request, Secret};
+use murmur_proto::{Failure, NetChange, NetId, Request, Secret};
 
 use super::{Next, focus_once};
 use crate::{
     action::Action,
     app::App,
     kit::{self, Button, Field},
+    text,
     theme::{self, Tone},
 };
 
@@ -18,6 +19,8 @@ use crate::{
 pub enum Edit {
     /// The network this machine is on, by the name it has there.
     Add(String),
+    /// A net that murmur found, also on another machine.
+    Found(NetId),
     Rename(Label),
     Remove(Label),
     Move(Label),
@@ -70,6 +73,11 @@ impl NetEdit {
                 ),
                 "Trust",
             ),
+            Edit::Found(net) => (
+                format!("Add the net {}", text::one_line(&net.tailnet, 60)),
+                "Give it a name. It counts for all your rooms and machines.".into(),
+                "Add",
+            ),
             Edit::Rename(net) => (format!("Rename the net {net}"), String::new(), "Rename"),
             Edit::Remove(net) => (
                 format!("Stop trusting {net}?"),
@@ -114,6 +122,7 @@ impl NetEdit {
         let name = || check_name(Named::Net, &self.name).map_err(|error| error.hint());
         Ok(match self.edit.clone() {
             Edit::Add(_) => NetChange::Add { name: name()? },
+            Edit::Found(net) => NetChange::AddFound { net, name: name()? },
             Edit::Rename(net) => NetChange::Rename { net, name: name()? },
             Edit::Remove(net) => NetChange::Remove { net },
             Edit::Move(net) => NetChange::Move { net },
@@ -141,7 +150,7 @@ impl NetEdit {
         let enter = ui.input(|input| input.key_pressed(Key::Enter));
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
-        if matches!(self.edit, Edit::Add(_) | Edit::Rename(_)) {
+        if matches!(self.edit, Edit::Add(_) | Edit::Found(_) | Edit::Rename(_)) {
             let field = Field::new("net name", "Name, such as home").show(ui, &mut self.name);
             focus_once(&mut self.focused, &field);
         }

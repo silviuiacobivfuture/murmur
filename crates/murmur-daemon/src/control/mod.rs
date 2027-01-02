@@ -28,7 +28,7 @@ pub(crate) use self::{
     permit::is_due as offers_permits,
     program::{Runner, handle as local},
     there::{Next, answer},
-    trial::{run as run_trial, switch as try_net},
+    trial::{begin as begin_trial, keep as keep_trial, run as run_trial, switch as try_net},
 };
 use crate::{
     ControlError, DaemonError,

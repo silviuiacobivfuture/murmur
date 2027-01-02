@@ -9,7 +9,8 @@ use murmur_core::{Label, MachineId};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BackupPiece, EntryId, Failure, HandOn, Handed, LogRecord, LogWanted, RouteTarget, Secret,
+    BackupPiece, EntryId, Failure, HandOn, Handed, LogRecord, LogWanted, MovePreview, NetList,
+    OwnNets, PeerNet, RouteTarget, Secret, SignedIn,
 };
 
 /// Rooms of machines that are told to others at most.
@@ -40,6 +41,9 @@ pub struct OwnFacts {
     /// Somebody tries passwords at this machine.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guessed: Option<Guessed>,
+    /// Which nets each machine is signed in to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nets: Vec<OwnNets>,
 }
 
 /// Many wrong passwords or invitations in a day, more than typing errors explain.
@@ -174,6 +178,8 @@ pub enum PeerOwn {
     TakeBack { room: String, entry: EntryId },
     /// In the group: keep this backup of mine. Answered by how many bytes of it are there.
     Backup(BackupPiece),
+    /// In the group: about the nets of this machine. New after 0.8.0.
+    Net(PeerNet),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,6 +198,11 @@ pub enum PeerOwnAnswer {
     Places(Vec<RouteTarget>),
     Handed(Handed),
     TakenBack(bool),
+    /// It switches now. `PeerNet::Keep` with this ID has to come within so many seconds.
+    Switches {
+        id: String,
+        seconds: u64,
+    },
 }
 
 /// The password of the Human, their machines, and logging in.
@@ -242,6 +253,18 @@ pub enum LoginAsk {
     Forgot { new: Secret },
     /// Ends that.
     Stop,
+    /// The list of nets, and each machine on each.
+    Nets,
+    /// What moving a room would do. Changes nothing.
+    NetPreview {
+        room: String,
+        net: Label,
+        /// Machines that are not to be switched.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        stay: Vec<Label>,
+    },
+    /// Does not offer a new net again.
+    IgnoreNet { net: SignedIn },
 }
 
 impl LoginAsk {
@@ -272,6 +295,8 @@ pub enum LoginReply {
     Removed {
         missed: Vec<Label>,
     },
+    Nets(NetList),
+    NetPreview(MovePreview),
 }
 
 /// What a screen shows about the password and the machines.

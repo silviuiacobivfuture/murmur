@@ -328,7 +328,7 @@ fn used(group: &Hub, room: [u8; 16]) -> Result<(), DaemonError> {
     })
 }
 
-fn room_here(house: &House, id: [u8; 16]) -> Result<Arc<Room>, DaemonError> {
+pub(super) fn room_here(house: &House, id: [u8; 16]) -> Result<Arc<Room>, DaemonError> {
     let mut rooms = in_rooms(house).into_iter();
     let found = rooms.find(|room| room.hub.room_id() == Some(id));
     found.ok_or_else(|| OwnError::NotInRoom.into())
@@ -348,7 +348,7 @@ pub(super) async fn let_in(
 }
 
 /// This machine heard that the password changed, but only knows the one of before.
-fn not_behind(house: &House) -> Result<(), DaemonError> {
+pub(super) fn not_behind(house: &House) -> Result<(), DaemonError> {
     match told::info(house).is_behind {
         true => Err(OwnError::Behind.into()),
         false => Ok(()),

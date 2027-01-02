@@ -42,6 +42,8 @@ mod log;
 mod machine;
 mod messages;
 mod net;
+mod net_list;
+mod net_move;
 mod no_answer;
 mod old;
 mod on_screen;
@@ -195,6 +197,11 @@ pub use machine::{
 };
 pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
+pub use net_list::{
+    GuestNet, MAX_SIGNED_IN, NEVER_ACTIVE, NetCondition, NetLine, NetList, NetMachine, NetsRoom,
+    NewNet, OwnNets, PeerNet, RoomNet, SignedIn,
+};
+pub use net_move::{MoveFate, MoveMachine, MovePreview, MoveState, MoveStep, RoomMove};
 pub use no_answer::{Cause, NoAnswer, Words, YOU};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use on_screen::{

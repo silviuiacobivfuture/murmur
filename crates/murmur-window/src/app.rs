@@ -108,6 +108,7 @@ pub struct App {
     pub(crate) in_i3: bool,
     pub(crate) pointer: Pointer,
     pub(crate) backup: crate::backup::Backup,
+    pub(crate) nets: crate::net_list::Nets,
 }
 
 impl App {
@@ -190,6 +191,7 @@ impl App {
             in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
             backup: crate::backup::Backup::default(),
+            nets: crate::net_list::Nets::default(),
         }
         .start_herdr(ctx))
     }

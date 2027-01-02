@@ -221,12 +221,20 @@ pub enum Policy {
 /// it.
 #[derive(Debug, Subcommand)]
 pub enum Net {
-    /// Show the trusted nets, their machines and where this machine is
+    /// Show your nets, and each of your machines on each net
     List,
-    /// Trust the network this machine is on now
+    /// Trust the network this machine is on now, or one that murmur found
     Add {
         /// What to call it
         name: String,
+        /// A new net that `murmur net` shows, also of another machine
+        #[arg(long, value_name = "NETWORK")]
+        found: Option<String>,
+    },
+    /// Do not offer a new net again; you can still add it later
+    Ignore {
+        /// Its name in `murmur net`
+        network: String,
     },
     /// Give a net another name
     Rename { net: String, name: String },
@@ -236,9 +244,17 @@ pub enum Net {
     Allow { net: String, machine: String },
     /// Take a machine off a net
     Deny { net: String, machine: String },
-    /// Move the whole room to another net
+    /// Move the room and its machines to another net. It shows first what happens
     Move {
         net: String,
+        /// A machine that stays on its net. Can be repeated
+        #[arg(long, value_name = "MACHINE")]
+        stay: Vec<String>,
+        #[command(flatten)]
+        yes: Yes,
+    },
+    /// Take back the last move of a room that began on this machine
+    Back {
         #[command(flatten)]
         yes: Yes,
     },

@@ -1,7 +1,8 @@
 //! Shows what came of the actions that `pending.rs` starts.
 
-use murmur_core::Address;
-use murmur_proto::{Failure, Reply, Request, Sender, TaskAct, TaskAsk};
+use murmur_proto::{Failure, Reply};
+
+mod giving;
 
 use crate::{
     action::Action,
@@ -164,6 +165,12 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Nets(netting) => {
+                let Some(rest) = self.nets_refused(netting, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             Action::Move(moved) => {
                 let Some(rest) = self.move_refused(moved, failure) else {
                     return;
@@ -313,6 +320,11 @@ impl App {
                     return;
                 }
             }
+            Action::Nets(netting) => {
+                if !self.nets_done(&netting, reply) {
+                    return;
+                }
+            }
             Action::Move(moved) => {
                 if !self.moved(moved, &reply) {
                     return;
@@ -369,25 +381,11 @@ impl App {
             }
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
+                self.nets.is_stale();
                 self.loaded.want_nets();
             }
             _ => {}
         }
         self.notices.done(done, path);
-    }
-
-    fn give_new(&mut self, room: Option<String>, key: String, to: Address) {
-        let act = TaskAct::Give {
-            task: key.clone(),
-            to: to.clone(),
-            note: String::new(),
-        };
-        let ask = TaskAsk::Act {
-            from: Sender::User,
-            act,
-            sure: false,
-        };
-        let room = room.unwrap_or_else(|| self.here());
-        self.act_in(&room, Action::GiveNew { key, to }, Request::Task(ask));
     }
 }

@@ -1,6 +1,6 @@
 //! Which requests hold a secret.
 
-use murmur_proto::{BackupAsk, ControlAsk, DefaultsAsk, PlaneAsk, Request};
+use murmur_proto::{BackupAsk, ControlAsk, DefaultsAsk, LoginAsk, PlaneAsk, Request};
 
 /// It is never kept to be sent again, and whoever typed it types it once more.
 pub(crate) fn has_secret(request: &Request) -> bool {
@@ -13,6 +13,12 @@ pub(crate) fn has_secret(request: &Request) -> bool {
     }
     if let Request::Backup(ask) = request {
         return !matches!(ask, BackupAsk::Show | BackupAsk::LookLost { .. });
+    }
+    if let Request::Login(
+        LoginAsk::Nets | LoginAsk::NetPreview { .. } | LoginAsk::IgnoreNet { .. },
+    ) = request
+    {
+        return false;
     }
     matches!(
         request,

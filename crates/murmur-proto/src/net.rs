@@ -77,7 +77,7 @@ pub enum NetChange {
         machine: Label,
         allowed: bool,
     },
-    /// Moves the whole room. Every machine then has to switch.
+    /// Moves only the room itself. Every machine then has to switch.
     Move {
         net: Label,
     },
@@ -85,4 +85,21 @@ pub enum NetChange {
     Use {
         net: Label,
     },
+    /// Puts a net into the list that one of the Human's machines is signed in to.
+    AddFound {
+        net: NetId,
+        name: Label,
+    },
+    /// Moves a room, and switches its machines. The Human saw the preview.
+    MoveRoom {
+        room: String,
+        net: Label,
+        /// Machines that are not switched.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        stay: Vec<Label>,
+        /// See `MovePreview::mark`.
+        mark: String,
+    },
+    /// Takes the last move back that began on this machine.
+    MoveBack,
 }
