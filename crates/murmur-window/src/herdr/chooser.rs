@@ -117,6 +117,6 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
             .translate(vec2(0.0, head + height * count as f32));
         let place = place.with_max_y(area.bottom());
         let mut ui = ui.new_child(UiBuilder::new().id_salt("missing").max_rect(place));
-        joining::explain(&mut ui, &missing, &joining::command(&app.model));
+        joining::explain(app, &mut ui, &missing);
     }
 }

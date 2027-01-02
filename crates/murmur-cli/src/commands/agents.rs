@@ -16,7 +16,10 @@ use crate::{
 
 pub fn no_agents(status: &Status) -> String {
     let join = super::join_command(status);
-    format!("No agents yet. Type {join} in a Claude Code session to add that session as an agent.")
+    format!(
+        "No agents yet. `murmur agents start` starts one. To add a Claude that is open, run \
+         `murmur room agents`, or type {join} in it."
+    )
 }
 
 pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {

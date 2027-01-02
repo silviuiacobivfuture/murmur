@@ -152,13 +152,13 @@ fn the_whole_list_has_every_word() {
 fn its_buttons_open_what_is_there_for_it() {
     let mut stage = Stage::new(Some(state("machines")), TALL);
     stage.wait_for("Set up your room");
-    stage.click("Add an open Claude");
+    stage.click("Add a Claude that is open");
     stage.wait_for("Add agents to the room");
 
     let mut stage = Stage::new(Some(state("machines")), TALL);
     stage.wait_for("Set up your room");
-    stage.click("Start my first agent");
-    stage.wait_for("New agent");
+    stage.click("New agent");
+    stage.wait_for("Unlock");
 
     let mut stage = opened("empty");
     stage.click("Copy for Linux or macOS");

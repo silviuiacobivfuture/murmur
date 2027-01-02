@@ -293,11 +293,18 @@ are the meaning of the colours, and the keys that you can use at that place.
 ### Start a new one
 
 Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
+The same button is at each place that has no agent yet: a chat list, the map, a machine, a room, and the
+chat of an agent that was removed. The machine is then filled in.
+
+If a machine cannot start one, the button is grey and says why. Below it is what helps, for example a
+command to copy. "Add a Claude that is open" takes a Claude session that runs already. "Other ways" says
+what you can type in Claude Code.
 
 1. Choose the machine.
 2. Choose the folder: a recent one, another one, or a new one.
-3. Look at the name. Roles, project, model and effort are optional.
-4. Press "Start agent". murmur first says what will happen.
+3. Choose "In a window" or "In the background". Each says what it means.
+4. Look at the name. Roles, project, model and effort are optional.
+5. Press "Start agent". murmur first says what will happen.
 
 If the machine or the folder is not allowed yet, the form says what your yes opens. The button is then
 "Allow and start". Another machine can ask for your murmur password.

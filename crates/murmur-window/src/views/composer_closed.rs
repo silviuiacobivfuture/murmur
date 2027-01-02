@@ -31,6 +31,20 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient, closed: &Closed) {
                     kit::note(ui, &closed.reason);
                     if let Some(help) = closed.help {
                         kit::details(ui, help);
+                        let start = Button::new("Start a new agent").icon(icons::PLUS);
+                        if ui.add(start.blocked(app.model.blocked())).clicked() {
+                            // Where the one before worked, if that is still there.
+                            let machine = match with {
+                                Recipient::Agent(who) => Some(&who.machine),
+                                Recipient::Group(_) => None,
+                            };
+                            let status = app.model.status.iter();
+                            let mut all = status.flat_map(|status| &status.machines);
+                            let machine = all
+                                .find(|one| Some(&one.name) == machine)
+                                .map(|one| one.name.clone());
+                            app.new_agent_on(machine, None);
+                        }
                     }
                     if let Some(text) = text {
                         ui.add_space(2.0);

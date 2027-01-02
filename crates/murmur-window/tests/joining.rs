@@ -40,9 +40,15 @@ fn nothing_sent(stage: &Stage) -> bool {
     !stage.seen().iter().any(is_send)
 }
 
-fn explains(stage: &Stage) {
+/// The button is first. What can be typed stands behind another one.
+fn explains(stage: &mut Stage) {
+    for part in ["Add a Claude that is open", "Other ways"] {
+        assert!(stage.shows(part), "{part}");
+    }
+    assert!(!stage.shows("Type /murmur in it"));
+    stage.click("Other ways");
     for part in [
-        "1. Open a terminal and run claude.",
+        "1. Open a terminal there and run claude.",
         "2. Type /murmur in it.",
         "It then appears here.",
         "run murmur plugin install on that machine. Then start claude again",
@@ -53,19 +59,34 @@ fn explains(stage: &Stage) {
 }
 
 #[test]
-fn without_agents_both_lists_say_how_one_joins() {
+fn without_agents_each_place_has_the_button() {
     for size in [LARGE, PHONE] {
         let mut stage = Stage::new(Some(nobody()), size);
         stage.ctrl(Key::Num6);
-        assert!(stage.shows("No agent has joined yet. Open a terminal on that machine"));
+        assert!(stage.shows("No agent has joined yet."));
+        stage.reach("New agent on desk");
+        stage.wait_for("Unlock");
+        let mut stage = Stage::new(Some(nobody()), size);
         stage.ctrl(Key::Num2);
         assert!(stage.shows("No agent has joined yet"));
-        explains(&stage);
+        explains(&mut stage);
         let mut stage = Stage::new(Some(nobody()), size);
         stage.ctrl(Key::N);
-        assert!(stage.shows("On the machine where it should work:"));
-        explains(&stage);
+        assert!(stage.shows("No agent has joined yet"));
+        explains(&mut stage);
     }
+}
+
+#[test]
+fn a_machine_that_is_offline_says_so_and_offers_another_one() {
+    let mut state = nobody();
+    state.status.machines[1].online = false;
+    let mut stage = Stage::new(Some(state), LARGE);
+    stage.ctrl(Key::N);
+    stage.write("studio");
+    assert!(stage.shows("studio is offline. Turn it on."));
+    stage.reach("Start one on desk");
+    stage.wait_for("Unlock");
 }
 
 #[test]
@@ -75,7 +96,7 @@ fn the_name_of_a_machine_is_never_taken_for_a_group() {
         stage.ctrl(Key::N);
         stage.write(typed);
         assert!(stage.shows("No agent has joined on studio"), "{typed}");
-        explains(&stage);
+        explains(&mut stage);
         stage.key(Key::Enter);
         assert!(!stage.shows("Write to"), "{typed}");
         assert!(stage.shows("New message"), "the search stays open");
@@ -97,7 +118,7 @@ fn a_machine_is_named_too_when_others_have_agents() {
     stage.ctrl(Key::F);
     stage.write("@studio");
     assert!(stage.shows("No agent has joined on studio"));
-    explains(&stage);
+    explains(&mut stage);
 }
 
 #[test]

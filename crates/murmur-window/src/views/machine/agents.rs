@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{Align, Id, Layout, Ui, vec2};
-use murmur_proto::{AgentInfo, AgentLoad, Known, MachineInfo, Process};
+use murmur_proto::{AgentInfo, AgentLoad, Known, MachineInfo, NEW_AGENT, Process};
 
 use crate::{
     app::App,
@@ -14,7 +14,7 @@ use crate::{
     machines::words::{missing_words, percent},
     model, names, text,
     theme::{self, Palette, Tone},
-    views::{fleet, machines},
+    views::{fleet, joining, machines},
 };
 
 /// How many programs are listed.
@@ -43,6 +43,7 @@ pub(super) fn show(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     });
     if machine.agents.is_empty() {
         kit::note(ui, "No agent of this room is on this machine.");
+        joining::begin(app, ui, Some(machine));
     }
     let is_tall = app.silent(machine).is_none() && why.is_none();
     ui.scope(|ui| {
@@ -96,6 +97,13 @@ fn more(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                 let who = names::address(machine, &machine.agents[index]);
                 app.open_move(Some(who), None);
             }
+        }
+        if names.is_empty() {
+            return;
+        }
+        let start = Button::new(NEW_AGENT).icon(icons::PLUS);
+        if ui.add(start.blocked(blocked.or(away.as_deref()))).clicked() {
+            app.new_agent_on(Some(machine.name.clone()), None);
         }
         let add = Button::new("Add Claude sessions").icon(icons::ROBOT);
         if ui.add(add.blocked(blocked.or(away.as_deref()))).clicked() {

@@ -3,7 +3,7 @@
 //! another Human gets a wish. What was typed stays until the agent is there.
 
 use eframe::egui::{Key, Modifiers, ScrollArea, Ui};
-use murmur_core::Label;
+use murmur_core::{Address, Label};
 use murmur_proto::{
     Area, Failure, MachineInfo, ProjectRef, StartAsk, StartInfo, StartPlace, WorkRole,
 };
@@ -11,7 +11,7 @@ use murmur_proto::{
 use super::{
     Next, Overlay, focus_once,
     new_agent_allow::{Allow, is_closed, is_shown},
-    new_agent_asks::{about, state},
+    new_agent_asks::{Does, Main, about, state},
     new_agent_folders::Folders,
     new_agent_goes::Begun,
     permit,
@@ -28,7 +28,15 @@ use crate::{
     views::fields::setting,
 };
 
+/// That the new one takes over as lead.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Leads {
+    /// Who leaves the room as soon as the new one starts.
+    pub removes: Option<Address>,
+}
+
 pub struct NewAgent {
+    pub(crate) leads: Option<Leads>,
     pub(super) machine: Label,
     /// What there is on the machine, why that is not known, and what was asked for.
     pub(super) place: Option<StartPlace>,
@@ -56,35 +64,6 @@ pub struct NewAgent {
     pub(super) focused: bool,
 }
 
-/// The button that goes on, and why it cannot now.
-pub(super) struct Main {
-    pub word: String,
-    pub why_not: Option<String>,
-    pub does: Does,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Does {
-    Look,
-    SetPin,
-    Start,
-    /// The yes for the machine.
-    Open,
-    /// The one for a folder or the machine, and then the start.
-    Allow,
-    Wish,
-}
-
-impl Main {
-    pub fn new(word: impl Into<String>, does: Does) -> Self {
-        Self {
-            word: word.into(),
-            why_not: None,
-            does,
-        }
-    }
-}
-
 impl NewAgent {
     /// On this machine, or on one that is there.
     pub fn new(app: &App) -> Option<Self> {
@@ -100,6 +79,7 @@ impl NewAgent {
 
     pub fn on(machine: Label) -> Self {
         Self {
+            leads: None,
             machine,
             place: None,
             failure: None,
@@ -155,6 +135,7 @@ impl NewAgent {
     fn choose_machine(&mut self, name: Label) {
         let wanted = std::mem::replace(self, Self::on(name));
         // What it is for and as what stays. The rest belongs to a machine.
+        self.leads = wanted.leads;
         self.is_named = wanted.is_named;
         if wanted.is_named {
             self.name = wanted.name;
@@ -188,6 +169,7 @@ impl NewAgent {
         }
         let title = match self.wish.as_ref().and_then(|info| info.wish.as_ref()) {
             Some(wish) => format!("An agent for {}", one_line(&wish.by, 60)),
+            None if self.leads.is_some() => "New lead".into(),
             None => "New agent".into(),
         };
         if super::title(ui, &title) {
@@ -268,6 +250,11 @@ impl NewAgent {
             }
             Some(Does::Allow) => self.say_yes(app),
             Some(Does::Wish) => self.ask_owner(app),
+            Some(Does::Other) => {
+                if let Some(other) = self.other(app) {
+                    self.choose_machine(other);
+                }
+            }
             None => {}
         }
         next
@@ -322,7 +309,10 @@ impl NewAgent {
                 &format!("{name} cannot be reached"),
                 help,
             );
-            return None;
+            return Some(match self.other(app) {
+                Some(other) => Main::new(format!("Use {other}"), Does::Other),
+                None => Main::new("Look again", Does::Look),
+            });
         }
         if !has_pin(app) {
             let help = "An agent has your rights on that computer. So each start needs the PIN \
@@ -371,11 +361,14 @@ impl NewAgent {
         self.form(app, ui, machine);
         let is_busy = self.waiting.is_some();
         let wrong = self.checked(app).err().map(|error| error.to_string());
+        // murmur gives a lead its name.
+        let wrong = wrong.filter(|_| self.leads.is_none());
         let asks = self.needs_yes();
         let lacks = asks && self.allow.lacks_password();
         let wrong = wrong.or(lacks.then(|| "Type your murmur password".into()));
         let (word, does) = match asks {
             true => ("Allow and start", Does::Allow),
+            false if self.leads.is_some() => ("Start the lead", Does::Start),
             false => ("Start agent", Does::Start),
         };
         Some(Main {

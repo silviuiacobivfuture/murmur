@@ -9,7 +9,11 @@ use crate::{
     app::App,
     control,
     kit::Asking,
-    overlays::{Overlay, ask_first::AskFirst, new_agent::NewAgent},
+    overlays::{
+        Overlay,
+        ask_first::AskFirst,
+        new_agent::{Leads, NewAgent},
+    },
     text::one_line,
 };
 
@@ -99,7 +103,17 @@ impl App {
 
     /// Opens the sheet for a new agent.
     pub(crate) fn new_agent(&mut self) {
-        if let Some(sheet) = NewAgent::new(self) {
+        self.new_agent_on(None, None);
+    }
+
+    /// The same on a machine that is chosen already, and for the place of the lead.
+    pub(crate) fn new_agent_on(&mut self, machine: Option<Label>, leads: Option<Leads>) {
+        let sheet = match machine {
+            Some(machine) => Some(NewAgent::on(machine)),
+            None => NewAgent::new(self),
+        };
+        if let Some(mut sheet) = sheet {
+            sheet.leads = leads;
             self.overlay = Some(Overlay::NewAgent(Box::new(sheet)));
         }
     }

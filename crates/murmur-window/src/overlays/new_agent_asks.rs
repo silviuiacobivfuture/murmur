@@ -3,15 +3,10 @@
 use eframe::egui::Ui;
 use murmur_core::{Label, NameCheck, NameError, NameProblem, Named, slug};
 use murmur_proto::{
-    Failure, MachineInfo, NewAgent as Wanted, Sender, StartAsk, StartPlace, StartReply,
+    Failure, MachineInfo, NewAgent as Wanted, Sender, StartAsk, StartLack, StartPlace, StartReply,
 };
 
-use super::{
-    new_agent::{Does, Main, NewAgent},
-    new_agent_allow::Allow,
-    new_agent_goes::Begun,
-    task_fields,
-};
+use super::{new_agent::NewAgent, new_agent_allow::Allow, new_agent_goes::Begun, task_fields};
 use crate::{
     app::App,
     control, icons,
@@ -23,7 +18,46 @@ use crate::{
     views::starts,
 };
 
+/// The button that goes on, and why it cannot now.
+pub(super) struct Main {
+    pub word: String,
+    pub why_not: Option<String>,
+    pub does: Does,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Does {
+    Look,
+    SetPin,
+    Start,
+    /// The yes for the machine.
+    Open,
+    /// The one for a folder or the machine, and then the start.
+    Allow,
+    Wish,
+    /// Goes on with a machine that is there.
+    Other,
+}
+
+impl Main {
+    pub fn new(word: impl Into<String>, does: Does) -> Self {
+        Self {
+            word: word.into(),
+            why_not: None,
+            does,
+        }
+    }
+}
+
 impl NewAgent {
+    /// Another machine of the Human on which one can start now.
+    pub(super) fn other(&self, app: &App) -> Option<Label> {
+        let all = &app.model.status.as_ref()?.machines;
+        let mut own = all.iter().filter(|one| !one.is_foreign);
+        let fit = own.find(|one| one.name != self.machine && StartLack::of(one).is_none());
+        fit.map(|one| one.name.clone())
+    }
+
     pub(super) fn taken(&self, app: &App) -> Vec<Label> {
         let found = self.found(app);
         found.map_or_else(Vec::new, |machine| {
@@ -118,20 +152,24 @@ impl NewAgent {
     }
 
     pub(super) fn start(&mut self, app: &mut App) {
-        let Ok(name) = self.checked(app) else {
-            return;
+        let name = match &self.leads {
+            Some(_) => None,
+            None => match self.checked(app) {
+                Ok(name) => Some(name),
+                Err(_) => return,
+            },
         };
         let tune = self.model.tune.clone();
         let agent = Wanted {
             folder: self.folder.clone(),
             create: self.create,
-            name: Some(name),
+            name,
             roles: self.roles.clone(),
             project: self.project.clone(),
             model: tune.model,
             effort: tune.effort,
             window: self.window,
-            lead: false,
+            lead: self.leads.is_some(),
         };
         let machine = self.machine.clone();
         let ask = match &self.wish {

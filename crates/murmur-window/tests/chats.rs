@@ -121,7 +121,8 @@ fn nothing_can_be_written_to_a_removed_agent() {
             &stage,
             &[
                 REASON,
-                "To write to it again, type /murmur in its Claude.",
+                "A new agent can go on with its work.",
+                "Start a new agent",
                 "Removed",
             ],
         );

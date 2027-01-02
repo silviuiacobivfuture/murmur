@@ -125,7 +125,7 @@ assert.equal(context.copied, 'docs@desk');
 const WHY = 'old was removed from this room. You can read the chat, but you cannot write to it.';
 run("selectConversation('old@desk'); talk.drafts.set('old@desk', { ...newDraft(), text: 'Half a thought' })");
 const block = run("composer('old@desk')");
-assert.ok(block.text.includes(WHY) && block.text.includes('To write to it again, type /murmur in its Claude.'), block.text);
+assert.ok(block.text.includes(WHY) && block.text.includes('A new agent can go on with its work.') && block.text.includes('Start a new agent'), block.text);
 assert.equal(block.find(({ tag }) => ['textarea', 'input'].includes(tag)).length, 0);
 assert.deepEqual(buttons(block).map(({ text }) => text), ['Copy the text']);
 buttons(block)[0].onclick();

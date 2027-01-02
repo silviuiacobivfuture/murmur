@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use eframe::egui::{Id, ScrollArea, Ui};
 use murmur_core::Label;
-use murmur_proto::{Area, ArrangeAsk, ControlAsk, Failure, FoundClaude, Request};
+use murmur_proto::{Area, ArrangeAsk, ControlAsk, Failure, FoundClaude, NEW_AGENT, Request};
 
 use super::{Next, permit};
 use crate::{
@@ -163,6 +163,12 @@ impl Members {
                 let button = Button::new(&label).primary().blocked(blocked);
                 if ui.add(button).clicked() {
                     self.add(app);
+                    next = Next::Close;
+                }
+                // None may be open, and then this is the way on.
+                let start = Button::new(NEW_AGENT).icon(icons::PLUS);
+                if ui.add(start.blocked(app.model.blocked())).clicked() {
+                    app.new_agent_on(self.only.clone(), None);
                     next = Next::Close;
                 }
                 if ui.add(Button::new("Not now")).clicked() {

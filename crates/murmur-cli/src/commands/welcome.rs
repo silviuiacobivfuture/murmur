@@ -78,6 +78,10 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
     let mut text = look.heading("What you can do now");
     text += &look.choices(&[
         (
+            "murmur agents start",
+            "start an agent: a Claude that works with your others",
+        ),
+        (
             &join,
             "in Claude Code: lets that session work with your other agents",
         ),

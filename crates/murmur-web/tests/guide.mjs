@@ -134,9 +134,9 @@ for (const [name, { steps }] of Object.entries(GUIDES)) {
 }
 
 // The buttons.
-await press(await at('machines'), 'Add an open Claude');
+await press(await at('machines'), 'Add a Claude that is open');
 assert.equal(run('state.overlay && state.overlay.kind'), 'members');
-await press(await at('machines'), 'Start my first agent');
+await press(await at('machines'), 'New agent');
 assert.equal(run('state.overlay && state.overlay.kind'), 'new-agent');
 await press(await at('empty', 'Guide'), 'Set a PIN');
 assert.equal(run('state.overlay.purpose'), 'set');

@@ -166,7 +166,8 @@ impl LeadLack {
             ),
             Self::Busy => "All other agents are busy. The first one that is free leads.".into(),
             Self::NoAgent => {
-                "No other agent of yours can lead now. Open a Claude and type `/murmur` in it."
+                "No other agent of yours can lead now. Start a new lead here, or with \
+                 `murmur lead --start`."
                     .into()
             }
         }

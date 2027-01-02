@@ -195,7 +195,8 @@ fn without_claude_code_there_is_nothing_to_start() {
         assert!(talk.state.contains(says), "{}", talk.state);
         assert_eq!(talk.action, action);
         assert_eq!(talk.other.is_some(), action.is_some());
-        assert_eq!(talk.lines.len(), 1);
+        // A machine that can start one needs no line. Nothing has to be typed there.
+        assert_eq!(talk.lines.len(), usize::from(claude != ClaudeThere::Ready));
     }
 }
 
@@ -275,9 +276,14 @@ fn each_machine_says_what_its_claude_needs() {
         lines.map(|line| line.copy.unwrap_or_default()).collect()
     };
     let address = "https://claude.com/claude-code";
-    assert_eq!(
-        copied(&now),
-        [address, "murmur plugin install", "/murmur", ""]
+    assert_eq!(copied(&now), [address, "murmur plugin install", ""]);
+    let agents = step(&now, Step::Agents);
+    assert_eq!((agents.action, agents.other), (Some(START), Some(ADD_OPEN)));
+    assert!(
+        agents
+            .lines
+            .iter()
+            .all(|line| !line.text.contains("/murmur"))
     );
     now.machines[0].agents = status(&[machine("desk", &["api"])]).machines[0]
         .agents
@@ -312,7 +318,8 @@ fn a_lead_alone_is_not_enough() {
     now.lead = Some("api@desk".parse().unwrap());
     now.settings.lacks = vec![Lack::Worker];
     assert_eq!(step(&now, Step::Roles).state, "The room needs a worker.");
-    assert_eq!(step(&now, Step::Roles).action, Some("Add agents"));
+    let roles = step(&now, Step::Roles);
+    assert_eq!((roles.action, roles.other), (Some(START), Some(ADD_OPEN)));
 }
 
 /// The limits of docs/STYLE.md.

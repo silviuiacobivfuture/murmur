@@ -27,7 +27,7 @@ const subagentsOf = (machine, agent) => {
 
 // What a machine tells about agents that start there, and those that murmur started.
 const startsOf = (machine) => (factsOf(machine) || {}).starts || { now: [], agents: [] };
-const startAgent = () => withScript(agentScript, ({ openNewAgent }) => openNewAgent());
+const startAgent = (more = {}) => withScript(agentScript, ({ openNewAgent }) => openNewAgent(more));
 
 // What works for an agent right now, such as "2 Explore, 1 Plan".
 const subagentSummary = (list) => countBy(list.map((one) => oneLine(one.kind, 40)))

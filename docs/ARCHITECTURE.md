@@ -716,6 +716,10 @@ new lead, an agent that comes back, and a window for one in the background go th
                              | runs Claude with the key in its environment
                              its SessionStart hook -- Handover{key} --> it is an agent
 
+- Every place without an agent has the same button. `views/joining.*` shows it in the window and on
+  the page: first "New agent", then "Add a Claude that is open", and behind "Other ways" what can be
+  typed. `StartLack` says why a machine cannot start one, the same everywhere. What needs only a yes
+  is no lack: the sheet asks for it.
 - A request goes over the link to that machine and never into the log. So nothing starts later,
   when nobody expects it. If the machine is off, the Human learns that at once.
 - `Facts::starts` tells all own machines how far each start is: asked, opened, running, joined.

@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Layout, Ui};
 use murmur_core::{Address, Policy};
 use murmur_proto::{Status, TaskInfo, TaskState};
 
-use super::{home_rows, reach};
+use super::{home_rows, joining, reach};
 use crate::{
     app::App,
     icons,
@@ -24,6 +24,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if now.agents.is_empty() {
         kit::block(ui, |ui| {
             kit::note(ui, "No agent of yours is in this room yet.");
+            joining::begin(app, ui, None);
         });
     }
     let mut left: Vec<_> = now.agents.iter().collect();

@@ -111,7 +111,7 @@ function agentsPart() {
   const others = machines().filter((machine) => machine.is_foreign).flatMap((machine) => machine.agents.map(({ name }) => `${name}@${machine.name}`));
   const group = (title, list) => list.length > 0 && section(title, title, null, block({ class: 'rows' }, list.map(agentLine)));
   return [
-    !agents.length && block({ key: 'none' }, note('No agent of yours is in this room yet.')),
+    !agents.length && block({ key: 'none' }, note('No agent of yours is in this room yet.'), beginAgent()),
     known.map(({ key, name }) => group(`${key} · ${oneLine(name, 60)}`, all.filter((who) => workOf(who).project === key))),
     group('Without a project', all.filter((who) => !isKnown(who))),
     group('Of others', others),

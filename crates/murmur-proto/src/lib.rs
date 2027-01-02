@@ -78,6 +78,7 @@ mod sounds;
 mod ssh;
 mod ssh_problem;
 mod start;
+mod start_here;
 mod storage;
 mod subagents;
 mod talk;
@@ -280,6 +281,7 @@ pub use start::{
     StartList, StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts,
     WishAnswer, start_terms,
 };
+pub use start_here::{ADD_CLAUDE, NEW_AGENT, StartLack};
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{
     EndedSubagent, MAX_SUBAGENT_TEXT, NamedSubagent, SUBAGENT_LINE, Subagent, SubagentAsk,
