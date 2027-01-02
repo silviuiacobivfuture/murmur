@@ -299,6 +299,7 @@ Asked on 2026-12-26.
 | 263 | For each agent, in its chat and in the settings: how full its context is, its cost, and ways to change the context. MCP servers: list, install, turn on and off, remove. All other Claude Code commands too, except those that need a login in a browser | Agreed | Asked for on 2027-01-02. Goes on from 252 and 238 |
 | 264 | A vault for secrets: encrypted, the same on all machines of the Human, with versions and many types of values. Agents read, add and change only as the settings allow, and ask by default. `£name` in a message refers to a secret | Agreed | Asked for on 2027-01-02. A message of the Human with `£name` lets its receivers read that secret |
 | 265 | Agents read and add to the murmur clipboard, with its history, from any machine | Agreed | Asked for on 2027-01-02. Until now it was for the Human alone |
+| 266 | Work from goals: one goal is one card, not many small tasks. A clear form for each kind of entry in Plane, in simple words. What one goal gives to the next one is handed over and tried. The state in Plane is always true, also if an agent forgets it. One page for each project that says what it can do now | Agreed | Asked for on 2027-01-02. Goes on from 189, 190 and 207 |
 
 ## Waiting for a look on real machines
 
