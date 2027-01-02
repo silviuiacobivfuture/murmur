@@ -8,6 +8,8 @@ mod front;
 #[cfg(target_os = "macos")]
 mod mac;
 mod programs;
+#[cfg(target_os = "linux")]
+mod wayland;
 #[cfg(windows)]
 mod windows;
 #[cfg(target_os = "linux")]
@@ -156,7 +158,7 @@ pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
     #[cfg(target_os = "linux")]
     return match display.is_some() || !is_on_wayland() {
         true => x11::focus(display),
-        false => Err(Unpressed::Impossible),
+        false => wayland::focus(),
     };
     #[cfg(not(target_os = "linux"))]
     {
@@ -171,7 +173,7 @@ pub fn focus(display: Option<&str>) -> Result<Focus, Unpressed> {
 /// Why murmur can press no keys on this desktop, if that is so for every window.
 pub fn problem() -> Option<Unpressed> {
     #[cfg(target_os = "linux")]
-    return is_on_wayland().then_some(Unpressed::Impossible);
+    return is_on_wayland().then(wayland::problem).flatten();
     #[cfg(target_os = "macos")]
     return (!mac::is_allowed()).then_some(Unpressed::NotAllowed);
     #[cfg(windows)]
@@ -183,7 +185,7 @@ pub fn press(display: Option<&str>, focus: &Focus, act: Act) -> Result<(), Unpre
     #[cfg(target_os = "linux")]
     return match display.is_some() || !is_on_wayland() {
         true => x11::press(display, focus, act),
-        false => Err(Unpressed::Impossible),
+        false => wayland::press(focus, act),
     };
     #[cfg(not(target_os = "linux"))]
     {

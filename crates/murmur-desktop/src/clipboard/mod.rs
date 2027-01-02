@@ -20,6 +20,8 @@ mod uri;
 #[cfg(target_os = "linux")]
 mod wayland;
 #[cfg(target_os = "linux")]
+mod wayland_order;
+#[cfg(target_os = "linux")]
 mod x11_read;
 #[cfg(target_os = "linux")]
 mod x11_times;
@@ -29,7 +31,7 @@ mod x11_write;
 #[cfg(target_os = "linux")]
 use linux as platform;
 #[cfg(target_os = "linux")]
-pub use x11_times::watch;
+pub use linux::watch;
 
 // Also built for tests on Linux, where it is checked but never touches a
 // clipboard.

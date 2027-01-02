@@ -22,6 +22,7 @@ tiny-skia = "0.12"
 percent-encoding = "2.3"
 # The versions wl-clipboard-rs uses, so that only one is built.
 wayland-client = "0.31"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # The version global-hotkey and arboard use, so that only one is built.
 x11rb = { version = "0.14", features = ["composite", "randr", "screensaver", "shape", "xfixes", "xtest"] }

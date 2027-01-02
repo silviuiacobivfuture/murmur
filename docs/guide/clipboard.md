@@ -104,7 +104,8 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 | Linux with X11, such as i3 and Pop!_OS 22.04 | Takes what you marked or copied last | Pastes where the cursor is |
 | macOS, after you allow it | Copies what you marked | Pastes where the cursor is |
 | Windows | Copies what you marked | Pastes where the cursor is |
-| Linux with Wayland | Copy as usual first | Paste as usual after it |
+| sway and other desktops with the protocols of wlroots | Takes what you marked or copied last | Pastes where the cursor is |
+| GNOME, KDE and COSMIC with Wayland | Copy as usual first | Paste as usual after it |
 
 - **Nothing is marked.** murmur shares what you copied before.
 - **A terminal.** murmur never presses Ctrl+C there, because that stops programs. It uses the other
@@ -114,10 +115,15 @@ In murmur, open the page of the machine, or "This machine" in Settings. Press "C
 - **A terminal inside another program, such as VS Code.** murmur sees only VS Code and presses
   Ctrl+V. On Linux, that terminal does not paste then. Press Ctrl+Shift+V there. In the editor of VS
   Code, one press is enough.
+- **A field that takes only text.** Files are not text. Some programs then paste the address of the
+  file, such as `file:///…/plan.txt`, and others paste nothing. Paste the files in a file manager,
+  or where the program takes attachments.
 - **Another window.** If you go to another window before the files are here, murmur presses nothing.
   Paste them as usual.
 - **A window of an administrator on Windows.** Windows lets murmur press no keys there. Paste as
   usual.
+
+On Wayland, marked text counts only if the background service saw you mark it after the last copy.
 
 murmur waits until you release the keys. If you hold them for more than 3 seconds, it presses
 nothing. Each notification says what murmur did, or why it pressed nothing.

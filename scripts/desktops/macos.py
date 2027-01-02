@@ -18,9 +18,24 @@ def script(words):
     return done.stdout.strip()
 
 
-def press(code):
+def hotkey(code):
     script(f'tell application "System Events" to key code {code} '
            "using {control down, option down, shift down}")
+
+
+def copy_text():
+    subprocess.run(["pbcopy"], input=b"first", check=True)
+
+
+say(murmur.run("hotkeys").stdout)
+works = murmur.listens(copy_text, lambda: hotkey(8))
+
+
+def press(code):
+    if works:
+        hotkey(code)
+    else:
+        murmur.start({8: "copy", 9: "paste"}[code])
 
 
 def finder(folder, name):

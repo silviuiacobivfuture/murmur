@@ -91,6 +91,8 @@ class Murmur:
             self.env["XDG_DATA_HOME"] = os.path.join(home, "data")
             if not MAC:
                 self.env["HOME"] = home
+                # Else i3 and murmur look there, and not in this home.
+                self.env.pop("XDG_CONFIG_HOME", None)
         start([PROGRAM, "daemon", "--port", "47913"], env=self.env)
         until("the daemon", lambda: self.run("status").returncode != 3)
         setup = "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes"
@@ -118,6 +120,18 @@ class Murmur:
         said = self.run("logs", "--password-stdin", stdin=PASSWORD)
         lines = [line for line in (said.stdout + said.stderr).splitlines()]
         say("what murmur did:\n" + "\n".join(lines[-60:]))
+
+    def listens(self, copy_text, press):
+        """Whether the hotkey starts murmur here. If not, its command is started instead, so
+        that the rest is tested all the same."""
+        copy_text()
+        works = self.new_clip(press)
+        check("the hotkey starts murmur", works)
+        return works
+
+    def start(self, act):
+        done = self.run(act, "--notify")
+        say(f"murmur {act}: {(done.stdout + done.stderr).strip()}")
 
     def new_clip(self, press):
         """Presses the keys for copy, and waits for what they share."""
@@ -168,23 +182,20 @@ class Field:
         self.browser = browser
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answers)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.number = 0
 
     def open(self, page):
         """Opens a page with the focus in its field. Returns what ends it."""
         self.said = {}
-        self.number += 1
         url = f"http://127.0.0.1:{self.server.server_port}/{page}"
-        profile = os.path.join(WORK, f"browser{self.number}")
+        profile = tempfile.mkdtemp(prefix="browser-", dir=WORK)
         if "firefox" in os.path.basename(self.browser).lower():
             command = [self.browser, "--no-remote", "--profile", profile, "--new-window", url]
-            os.makedirs(profile)
         else:
             command = [self.browser, "--no-first-run", "--no-default-browser-check",
                        "--disable-search-engine-choice-screen", "--password-store=basic",
                        "--use-mock-keychain", f"--user-data-dir={profile}", f"--app={url}"]
             if not (WINDOWS or MAC):
-                command.append("--no-sandbox")
+                command += ["--no-sandbox", "--ozone-platform-hint=auto"]
         process = start(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         until("the page has the focus", lambda: self.get(page, "ready"), 60)
         time.sleep(0.5)

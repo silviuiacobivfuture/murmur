@@ -2834,6 +2834,16 @@ A press of the shortcut while the window still opens does not hide it.
 On Wayland the clipboard is used through the data-control protocol. GNOME has none, and
 shares it with X11 programs instead, which murmur then is.
 
+Keys on Wayland are pressed through the virtual keyboard of wlroots, and the list of windows of
+wlroots says which one is in front (`press/wayland.rs`). Both are needed, since the keys depend on
+the program. The RemoteDesktop portal of GNOME and KDE can press keys, but it does not say in which
+window, and then a file could go into a terminal. So murmur does not use it. Wayland tells no
+times: the desktop part watches whether something was marked or copied last, and writes that into a
+locked file in `XDG_RUNTIME_DIR` (`clipboard/wayland_order.rs`). If nobody watched, the copy counts.
+
+Lines of a text end with one character between machines. On Windows murmur changes that at the
+clipboard (`clipboard/portable.rs`).
+
 | | Linux + i3 | Linux other | macOS | Windows |
 |---|---|---|---|---|
 | Daemon, CLI, MCP | yes | yes | yes | yes |

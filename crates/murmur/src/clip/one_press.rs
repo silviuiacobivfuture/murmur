@@ -75,7 +75,10 @@ pub(super) fn turn(act: &str, matches: &ArgMatches) -> Option<Turn> {
 /// Keeps in mind when something was marked, since many terminals do not say it.
 pub(crate) fn watch() {
     #[cfg(target_os = "linux")]
-    if std::env::var_os("DISPLAY").is_some() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+    if ["DISPLAY", "WAYLAND_DISPLAY"]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some())
+    {
         thread::spawn(|| {
             loop {
                 let _ = clipboard::watch(None);

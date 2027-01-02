@@ -14,7 +14,7 @@ use wl_clipboard_rs::{
     paste::{self, ClipboardType, Error, MimeType, Seat},
 };
 
-use super::{Clip, MAX_BYTES, formats};
+use super::{Clip, MAX_BYTES, Source as From, formats};
 use crate::DesktopError;
 
 /// How long a program may take to hand over what it offers.
@@ -24,49 +24,57 @@ fn failed(error: impl std::fmt::Display) -> DesktopError {
     DesktopError::Clipboard(error.to_string())
 }
 
+fn place(source: From) -> ClipboardType {
+    match source {
+        From::Copied => ClipboardType::Regular,
+        From::Marked => ClipboardType::Primary,
+    }
+}
+
 /// What is on offer. `None` if the clipboard cannot be used in this way.
-pub(super) fn offered() -> Option<Result<Vec<String>, DesktopError>> {
+pub(super) fn offered(source: From) -> Option<Result<Vec<String>, DesktopError>> {
     std::env::var_os("WAYLAND_DISPLAY").filter(|name| !name.is_empty())?;
-    match paste::get_mime_types(ClipboardType::Regular, Seat::Unspecified) {
+    match paste::get_mime_types(place(source), Seat::Unspecified) {
         Ok(formats) => Some(Ok(formats.into_iter().collect())),
         Err(Error::ClipboardEmpty | Error::NoMimeType) => Some(Ok(Vec::new())),
         Err(
             Error::MissingProtocol { .. }
             | Error::SocketOpenError(_)
             | Error::WaylandConnection(_)
-            | Error::NoSeats,
+            | Error::NoSeats
+            | Error::PrimarySelectionUnsupported,
         ) => None,
         Err(error) => Some(Err(failed(error))),
     }
 }
 
 pub(super) fn is_possible() -> bool {
-    offered().is_some()
+    offered(From::Copied).is_some()
 }
 
 /// `None` if the clipboard cannot be used in this way.
-pub(super) fn read() -> Option<Result<Clip, DesktopError>> {
-    let formats = match offered()? {
+pub(super) fn read(source: From) -> Option<Result<Clip, DesktopError>> {
+    let formats = match offered(source)? {
         Ok(formats) => formats,
         Err(error) => return Some(Err(error)),
     };
-    Some(formats::choose(&formats, get))
+    Some(formats::choose(&formats, |format| get(format, source)))
 }
 
-fn get(format: &str) -> Result<Option<Vec<u8>>, DesktopError> {
+fn get(format: &str, source: From) -> Result<Option<Vec<u8>>, DesktopError> {
     let format = format.to_owned();
     let (send, receive) = mpsc::channel();
     // Reading cannot be interrupted, so a silent program is left behind.
     thread::spawn(move || {
-        let _ = send.send(contents(&format));
+        let _ = send.send(contents(&format, source));
     });
     let read = receive.recv_timeout(PATIENCE);
     read.unwrap_or(Err(DesktopError::ClipboardTimeout))
 }
 
-fn contents(format: &str) -> Result<Option<Vec<u8>>, DesktopError> {
+fn contents(format: &str, source: From) -> Result<Option<Vec<u8>>, DesktopError> {
     let wanted = MimeType::Specific(format);
-    let pipe = match paste::get_contents(ClipboardType::Regular, Seat::Unspecified, wanted) {
+    let pipe = match paste::get_contents(place(source), Seat::Unspecified, wanted) {
         Ok((pipe, _)) => pipe,
         // Something else was copied in the meantime.
         Err(Error::ClipboardEmpty | Error::NoMimeType) => return Ok(None),
@@ -86,6 +94,8 @@ fn contents(format: &str) -> Result<Option<Vec<u8>>, DesktopError> {
 pub(super) struct Owner {
     /// How many copies are still on offer. An older one ends by itself.
     offers: Arc<(Mutex<usize>, Condvar)>,
+    /// Whether it takes the place of what is marked as well.
+    pub also_marked: bool,
 }
 
 impl Owner {
@@ -101,11 +111,15 @@ impl Owner {
             .collect();
         let (send, receive) = mpsc::channel();
         let offers = self.offers.clone();
+        let place = match self.also_marked {
+            true => copy::ClipboardType::Both,
+            false => copy::ClipboardType::Regular,
+        };
         thread::Builder::new()
             .name("clipboard".into())
             .spawn(move || {
                 let mut options = Options::new();
-                options.foreground(true);
+                options.foreground(true).clipboard(place);
                 options.omit_additional_text_mime_types(true);
                 match options.prepare_copy_multi(sources) {
                     Ok(prepared) => {

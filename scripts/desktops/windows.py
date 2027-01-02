@@ -23,8 +23,22 @@ def keys(*codes):
         time.sleep(0.02)
 
 
-def press(letter):
+def hotkey(letter):
     keys(CONTROL, ALT, SHIFT, ord(letter))
+
+
+def copy_text():
+    subprocess.run(["powershell", "-command", "Set-Clipboard first"], check=True)
+
+
+works = murmur.listens(copy_text, lambda: hotkey("C"))
+
+
+def press(letter):
+    if works:
+        hotkey(letter)
+    else:
+        murmur.start({"C": "copy", "V": "paste"}[letter])
 
 
 def explorer(folder, name):

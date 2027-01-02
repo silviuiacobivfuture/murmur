@@ -116,3 +116,62 @@ pub(super) fn of(clip: Clip) -> Vec<(&'static str, Arc<Vec<u8>>)> {
     }
     formats
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NAMES: &str = "UTF8_STRING text/plain;charset=utf-8 text/plain";
+
+    /// Whatever machine it is from: what programs are offered here, and that a copy of it is
+    /// the same again. Files never come with their names as text, since a program could take
+    /// those in their place.
+    #[test]
+    fn each_thing_is_offered_in_the_formats_that_programs_take() {
+        let png = b"\x89PNG\r\n\x1a\npixels".to_vec();
+        let text = |text: &str| (Content::Text(text.into()), NAMES, text.as_bytes().to_vec());
+        let files = |paths: &[&str], list: &str| {
+            let content = Content::Files(paths.iter().map(PathBuf::from).collect());
+            let names = "text/uri-list x-special/gnome-copied-files";
+            (content, names, list.as_bytes().to_vec())
+        };
+        for (content, names, first) in [
+            text("a word"),
+            text("one\n  two\n\nthree\n"),
+            text("žluťoučký kůň 🐎"),
+            (Content::Image(png.clone()), PNG, png),
+            files(&["/p/plan.txt"], "file:///p/plan.txt\r\n"),
+            files(&["/p/a", "/p/b"], "file:///p/a\r\nfile:///p/b\r\n"),
+            files(&["/p/folder"], "file:///p/folder\r\n"),
+            files(&["/p/a plan ž.txt"], "file:///p/a%20plan%20%C5%BE.txt\r\n"),
+        ] {
+            let clip = Clip {
+                content,
+                sensitive: false,
+            };
+            let offered = of(clip.clone());
+            let formats: Vec<_> = offered.iter().map(|(name, _)| (*name).to_owned()).collect();
+            assert_eq!(formats.join(" "), names);
+            assert_eq!(*offered[0].1, first, "{clip:?}");
+            let get = |wanted: &str| {
+                let found = offered.iter().find(|(name, _)| *name == wanted);
+                Ok(found.map(|(_, bytes)| bytes.to_vec()))
+            };
+            assert_eq!(choose(&formats, get).unwrap(), clip);
+        }
+    }
+
+    #[test]
+    fn a_file_manager_offers_the_names_as_text_too_and_the_files_count() {
+        let formats = ["text/plain", "UTF8_STRING", URI_LIST].map(String::from);
+        let get = |name: &str| {
+            let bytes: &[u8] = match name {
+                URI_LIST => b"file:///p/plan.txt\r\n",
+                _ => b"/p/plan.txt",
+            };
+            Ok(Some(bytes.to_vec()))
+        };
+        let clip = choose(&formats, get).unwrap();
+        assert_eq!(clip.content, Content::Files(vec!["/p/plan.txt".into()]));
+    }
+}

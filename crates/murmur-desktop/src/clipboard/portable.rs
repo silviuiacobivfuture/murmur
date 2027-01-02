@@ -43,7 +43,7 @@ impl Owner {
             false => set,
         };
         match clip.content {
-            Content::Text(text) => set.text(text)?,
+            Content::Text(text) => set.text(stored(text, cfg!(windows)))?,
             Content::Image(png) => set.image(from_png(&png)?)?,
             Content::Files(files) => set.file_list(&files)?,
         }
@@ -74,14 +74,35 @@ pub(super) fn stamp() -> Option<u64> {
     clipboard_win::raw::seq_num().map(|number| number.get().into())
 }
 
+/// On Windows a line ends with two characters, and on all others with one. Between machines
+/// it is always one, or a terminal on Linux would take each line twice.
+fn shared(text: String, is_windows: bool) -> String {
+    match is_windows {
+        true => text.replace("\r\n", "\n"),
+        false => text,
+    }
+}
+
+/// As programs expect it on the clipboard of this system.
+fn stored(text: String, is_windows: bool) -> String {
+    match is_windows {
+        true => shared(text, true).replace('\n', "\r\n"),
+        false => text,
+    }
+}
+
 fn read_content(clipboard: &mut arboard::Clipboard) -> Result<Content, DesktopError> {
     match clipboard.get().file_list() {
         Ok(files) if !files.is_empty() => return Ok(Content::Files(files)),
-        _ => {}
+        Ok(_) | Err(Error::ContentNotAvailable) => {}
+        // The text beside the files is only their names, which nobody wants in their place.
+        Err(error) => return Err(error.into()),
     }
     match clipboard.get_text() {
         Ok(text) if text.len() > MAX_BYTES => return Err(DesktopError::ClipboardTooLarge),
-        Ok(text) if !text.is_empty() => return Ok(Content::Text(text)),
+        Ok(text) if !text.is_empty() => {
+            return Ok(Content::Text(shared(text, cfg!(windows))));
+        }
         _ => {}
     }
     to_png(&clipboard.get_image()?).map(Content::Image)
@@ -179,6 +200,23 @@ fn from_png(file: &[u8]) -> Result<ImageData<'static>, DesktopError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lines_end_as_on_the_system_where_they_are_pasted() {
+        let systems = [("Linux", false), ("macOS", false), ("Windows", true)];
+        for (from, from_windows) in systems {
+            for (to, to_windows) in systems {
+                let end = |is_windows| if is_windows { "\r\n" } else { "\n" };
+                let text = |end| ["one", "  two 🐎", "", "žluťoučký"].join(end);
+                let sent = shared(text(end(from_windows)), from_windows);
+                assert_eq!(sent, text("\n"), "from {from}");
+                let pasted = stored(sent, to_windows);
+                assert_eq!(pasted, text(end(to_windows)), "{from} to {to}");
+            }
+        }
+        // Lines that end in both ways do not get a third one.
+        assert_eq!(stored("a\r\nb\nc".into(), true), "a\r\nb\r\nc");
+    }
 
     #[test]
     fn images_survive_conversion() {

@@ -40,7 +40,10 @@ def window(*wanted):
 
     def opened(process):
         until(f"a window of {wanted}", lambda: active() not in (None, before), 40)
-        time.sleep(1.5)
+        time.sleep(3)
+        named = subprocess.run(["xdotool", "getactivewindow", "getwindowname"],
+                               capture_output=True, text=True)
+        say(f"in front: {named.stdout.strip()!r}")
         return process
     return opened
 
