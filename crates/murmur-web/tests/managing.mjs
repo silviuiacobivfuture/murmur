@@ -400,6 +400,16 @@ answers['asks/change'] = () => [204];
 press(view, 'No ');
 await settled();
 assert.deepEqual([last('asks/change').allow, last('asks/change').seen], [false, '']);
+// On its card, the agent that asked can be told why. A yes takes nothing of it along.
+run("var carded = { ...info, id: { ...info.id, sequence: 77 } }; talk.notes.set(idOf(carded.id), ' Not before Monday ')");
+run('answerChange(carded, here.id, true)');
+await settled();
+assert.equal(last('asks/change').note, '');
+run("talk.notes.set(idOf(carded.id), ' Not before Monday ')");
+run('answerChange(carded, here.id, false)');
+await settled();
+assert.equal(last('asks/change').note, 'Not before Monday');
+assert.ok(!run('talk.notes.has(idOf(carded.id))'));
 show();
 
 // A setting that needs a PIN first: why, setting one there, and then it happens.

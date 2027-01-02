@@ -116,6 +116,7 @@ async fn only_the_human_may_do_what_matters() {
             id,
             allow: true,
             seen: String::new(),
+            note: String::new(),
         }),
         Request::Plane(PlaneAsk::Disconnect { account: None }),
         rename("garden"),
@@ -133,6 +134,7 @@ async fn only_the_human_may_do_what_matters() {
         id,
         allow: false,
         seen: String::new(),
+        note: String::new(),
     });
     for request in [answer(false), no] {
         let said = code(&mut client, request.clone()).await;

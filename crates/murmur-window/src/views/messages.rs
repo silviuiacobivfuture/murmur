@@ -254,6 +254,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     }
     let (mut wish, mut scrolled) = (None, offset);
     let mut rerun = None;
+    let mut press = None;
     let (mut is_asked_again, mut is_sought) = (false, false);
     let output = area.show_viewport(ui, |ui, viewport| {
         kit::marks::follow(ui);
@@ -320,7 +321,7 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
         let builder = UiBuilder::new().id_salt("now").max_rect(place);
         let tail = ui.scope_builder(builder, |ui| {
             rerun = layout.runs.draw_rest(ui).or(rerun.take());
-            message_lines::now(shown, ui, with);
+            press = message_lines::now(shown, ui, with);
         });
         let tail = tail.response.rect.height();
         if (layout.tail - tail).abs() > 0.5 {
@@ -340,6 +341,9 @@ fn list(app: &mut App, ui: &mut Ui, with: &Recipient, layout: &mut Heights, widt
     layout.anchor = Some((entries[first].id(), places[first] - offset));
     if let Some(run) = rerun {
         runs::put_again(app, with, &run);
+    }
+    if let Some(press) = press {
+        press.carry_out(app);
     }
     if let Some(wish) = wish {
         grant(app, ui, with, layout, wish);

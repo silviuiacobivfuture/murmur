@@ -33,7 +33,9 @@ fn asked(world: &World) -> Vec<(Sender, murmur_proto::NamedChange, String)> {
 fn answers(world: &World) -> Vec<(bool, String)> {
     let changes = world.changes().into_iter();
     let answer = |request| match request {
-        Request::Change(ChangeAsk::Answer { allow, seen, id }) => {
+        Request::Change(ChangeAsk::Answer {
+            allow, seen, id, ..
+        }) => {
             assert_eq!(id, CHANGE);
             Some((allow, seen))
         }

@@ -1,6 +1,7 @@
 //! Changes that only the Human can allow: their words, as in `changes.js` of the page,
 //! and a card for each that waits. `overlays::change` shows what would happen.
 
+mod note;
 mod paced;
 pub mod run;
 mod typed;
@@ -11,6 +12,7 @@ use murmur_proto::{
     ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings,
 };
 
+use self::note::note_field;
 use super::{plane_accounts, short_flows, signs, waiting};
 use crate::{
     app::App,
@@ -359,6 +361,9 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
             kit::command(ui, command);
         }
         waiting::reason(ui, "Why", &info.why);
+        if who.is_some() && !typed::is_typed(info) {
+            note_field(app, ui, room, info);
+        }
         let on_its_way = "Your answer is on its way";
         let is_answering = app.is_answering_change(info.id);
         let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));

@@ -116,15 +116,35 @@ impl App {
     }
 }
 
-/// What to press for an agent that stopped, if it did.
-pub fn go_on(app: &mut App, ui: &mut Ui, who: &Address) {
-    let Some((machine, agent)) = app.model.agent(who) else {
-        return;
-    };
-    let Some(stopped) = look::stopped(machine, agent) else {
-        return;
-    };
+/// What was pressed for an agent that stopped.
+pub enum Press {
+    GoOn {
+        who: Address,
+        stop: u64,
+        text: &'static str,
+    },
+    Show(Address),
+}
+
+impl Press {
+    pub fn carry_out(self, app: &mut App) {
+        match self {
+            Self::GoOn { who, stop, text } => app.ask_to_go_on(&who, stop, text),
+            Self::Show(who) => app.show_window(who),
+        }
+    }
+}
+
+/// What can be done for an agent that stopped, if it did.
+pub fn go_on(app: &App, ui: &mut Ui, who: &Address) -> Option<Press> {
+    let (machine, agent) = app.model.agent(who)?;
+    let stopped = look::stopped(machine, agent)?;
     let is_hidden = starts::runs(machine, agent) == Some(Runs::Hidden);
+    // Words do not help before somebody signed in.
+    let is_signed_out = stopped.kind == "authentication_failed";
+    if is_signed_out && !is_hidden {
+        return None;
+    }
     let title = app.model.title(who);
     let asked = app.asked_on.0.get(who);
     let asked = asked.filter(|(stop, _)| *stop == stopped.at);
@@ -138,11 +158,6 @@ pub fn go_on(app: &mut App, ui: &mut Ui, who: &Address) {
         ui.ctx().request_repaint_after(rest);
     }
     let is_silent = rest.is_some() && !is_waiting;
-    // Words do not help before somebody signed in.
-    let is_signed_out = stopped.kind == "authentication_failed";
-    if is_signed_out && !is_hidden {
-        return;
-    }
     if is_silent {
         kit::note(ui, format!("{title} did not go on. Look at its window."));
     }
@@ -153,8 +168,8 @@ pub fn go_on(app: &mut App, ui: &mut Ui, who: &Address) {
         ),
         _ => ("Go on", "Go on where you stopped."),
     };
-    let offline = app.model.blocked().map(ToOwned::to_owned);
-    let (mut goes, mut shows) = (false, false);
+    let blocked = app.model.blocked();
+    let mut press = None;
     kit::small_controls(ui, |ui| {
         if !is_signed_out {
             let waits = is_waiting.then_some("murmur waits for the agent");
@@ -165,21 +180,22 @@ pub fn go_on(app: &mut App, ui: &mut Ui, who: &Address) {
             };
             let name = format!("{word}: {title}");
             let button = Button::new(word).named(&name).small();
-            goes = ui
-                .add(button.blocked(offline.as_deref().or(waits)))
-                .clicked();
+            if ui.add(button.blocked(blocked.or(waits))).clicked() {
+                press = Some(Press::GoOn {
+                    who: who.clone(),
+                    stop: stopped.at,
+                    text,
+                });
+            }
         }
         if is_hidden && (is_signed_out || is_silent) {
             let name = format!("Show the window of {title}");
             let button = Button::new("Show its window").named(&name).small();
-            let button = button.icon(icons::DESKTOP).blocked(offline.as_deref());
-            shows = ui.add(button).clicked();
+            let button = button.icon(icons::DESKTOP).blocked(blocked);
+            if ui.add(button).clicked() {
+                press = Some(Press::Show(who.clone()));
+            }
         }
     });
-    if goes {
-        app.ask_to_go_on(who, stopped.at, text);
-    }
-    if shows {
-        app.show_window(who.clone());
-    }
+    press
 }

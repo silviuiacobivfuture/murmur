@@ -207,17 +207,20 @@ pub(crate) fn preview(hub: &Hub, change: NamedChange) -> Result<Reply, DaemonErr
     Ok(Reply::Outcome(outcome))
 }
 
+/// The Human's no. The agent that asked gets the note.
+pub(crate) fn refuse(hub: &Hub, id: EntryId, note: &str) -> Result<Reply, DaemonError> {
+    hub.update(|engine| engine.refuse_change(id, note, now()))?;
+    Ok(Reply::Done)
+}
+
+/// The Human's yes, for the outcome that they saw.
 pub(crate) async fn answer(
     house: &House,
     hub: &Hub,
     by: &By,
-    (id, allow): (EntryId, bool),
+    id: EntryId,
     seen: &str,
 ) -> Result<Reply, DaemonError> {
-    if !allow {
-        hub.update(|engine| engine.answer_change(id, false, "", now()))?;
-        return Ok(Reply::Done);
-    }
     let named = |engine: &Engine| {
         let change = engine.change_asked(id)?;
         engine

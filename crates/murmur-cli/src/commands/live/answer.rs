@@ -104,7 +104,14 @@ fn request(env: &mut Env, model: &Model, waits: Waits, allow: bool) -> Result<Re
                 }
                 env.confirm_with("Change this?", false)?;
             }
-            Ok(changes::answer(change, allow))
+            let note = match allow || !changes::is_heard(change) {
+                true => String::new(),
+                false => {
+                    let question = "Say no. A reason for the agent, or only Enter: ";
+                    env.ask_line(question, "a note", "a terminal")?
+                }
+            };
+            Ok(changes::answer(change, allow, note))
         }
         // Answered before this.
         Waits::Task(..) => Err(CliError::UnexpectedReply),

@@ -2,7 +2,7 @@
 //! agent that coordinates the others.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
-use murmur_proto::{EntryId, Event, Item, Question, Sender};
+use murmur_proto::{Author, EntryId, Event, Item, Question, Sender};
 
 use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, leads::Choice, members::Moment};
 
@@ -12,6 +12,8 @@ const MAX_OPTIONS: usize = 8;
 const MAX_OPTION: usize = 200;
 /// Unanswered questions of one agent. A stuck one must not flood the Human.
 const MAX_QUESTIONS: usize = 20;
+/// How much an agent hears of its own words, in letters.
+const MOST_QUOTED: usize = 200;
 
 /// The latest choice, so machines that hear of them in any order agree.
 #[derive(Debug, Clone)]
@@ -145,6 +147,51 @@ impl Engine {
             };
             match engine.send(Sender::User, &Recipient::Agent(to), draft, now) {
                 // It left in the meantime. The decision still counts.
+                Ok(_) | Err(EngineError::UnknownAgent(_)) => Ok(()),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    /// Says no to a change, and tells the agent that asked for it what the Human thinks.
+    pub fn refuse_change(
+        &mut self,
+        change: EntryId,
+        note: &str,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let note = note.trim();
+        let mut asked = self.changes().into_iter();
+        let asked = asked.find(|asked| asked.id == change);
+        self.transact(now, |engine| {
+            engine.answer_change(change, false, "", now)?;
+            let (Some(asked), false) = (asked, note.is_empty()) else {
+                return Ok(());
+            };
+            let Author::Agent(agent) = asked.by else {
+                return Ok(());
+            };
+            let to = Address {
+                agent,
+                machine: asked.machine,
+            };
+            let to = engine.renamed_to(&to).unwrap_or(to);
+            // It can have asked for several, so its own words say which one this is about.
+            let why: String = asked.why.trim().chars().take(MOST_QUOTED).collect();
+            let text = match why.is_empty() {
+                true => format!("I said no to the change that you asked for. {note}"),
+                false => {
+                    format!(
+                        "I said no to the change that you asked for (\u{201c}{why}\u{201d}). {note}"
+                    )
+                }
+            };
+            let draft = Draft {
+                text,
+                ..Draft::default()
+            };
+            match engine.send(Sender::User, &Recipient::Agent(to), draft, now) {
+                // It left in the meantime. The no still counts.
                 Ok(_) | Err(EngineError::UnknownAgent(_)) => Ok(()),
                 Err(error) => Err(error),
             }

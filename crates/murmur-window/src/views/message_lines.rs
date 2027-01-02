@@ -10,6 +10,7 @@ use crate::{
     icons, kit, look, text,
     theme::{self, Palette, Tone},
     threads::Entry,
+    ways::{self, Press},
 };
 
 /// The height of each line.
@@ -107,7 +108,7 @@ fn no_answer(ui: &mut Ui, one: &NoAnswer) {
 }
 
 /// Who works now, and with what. An agent that does not answer says why, and what to do.
-pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
+pub fn now(app: &App, ui: &mut Ui, with: &Recipient) -> Option<Press> {
     match with {
         Recipient::Group(name) => {
             let is_busy = |who: &&murmur_core::Address| {
@@ -119,7 +120,7 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             let members = app.model.members_of(name);
             let busy: Vec<_> = members.iter().filter(is_busy).collect();
             let words = match busy.as_slice() {
-                [] => return,
+                [] => return None,
                 [one] => format!("{} works now", app.model.words(one)),
                 some if some.len() <= 3 => {
                     let names: Vec<_> = some.iter().map(|one| app.model.words(one)).collect();
@@ -130,18 +131,17 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
             line(ui, icons::LIGHTNING, &words, Tone::Good);
         }
         Recipient::Agent(who) => {
-            let Some((machine, agent)) = app.model.agent(who) else {
-                return;
-            };
+            let (machine, agent) = app.model.agent(who)?;
             let status = app.model.status.as_ref();
             let silent = status.and_then(|all| all.no_answers.iter().find(|one| one.agent == *who));
             let is_working = machine.online && agent.status == AgentStatus::Working;
             let is_only_busy = |one: &&NoAnswer| one.over.is_some() || one.cause == Cause::Works;
             if let Some(one) = silent.filter(|one| !(is_working && is_only_busy(one))) {
-                return no_answer(ui, one);
+                no_answer(ui, one);
+                return ways::go_on(app, ui, who);
             }
             if !machine.online {
-                return;
+                return None;
             }
             if is_working {
                 let words = match text::plain_line(&agent.activity, 120) {
@@ -161,9 +161,11 @@ pub fn now(app: &App, ui: &mut Ui, with: &Recipient) {
                 let words = format!("{}, {when}", stopped.look.word);
                 line(ui, stopped.look.icon, &words, stopped.look.tone);
                 kit::note(ui, stopped.about);
+                return ways::go_on(app, ui, who);
             }
         }
     }
+    None
 }
 
 fn line(ui: &mut Ui, glyph: &str, words: &str, tone: Tone) {
