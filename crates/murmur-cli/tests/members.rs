@@ -82,15 +82,14 @@ fn some() -> Vec<FoundClaude> {
 }
 
 #[tokio::test]
-async fn the_one_that_leads_is_added_first() {
+async fn all_that_were_taken_are_added_and_nobody_asks_who_leads() {
     let mut world = World::new();
-    // Yes, the first and the third, of which the second leads.
-    world.person(&["", "1 3", "2"]);
+    world.person(&["", "1 3"]);
     let code = world.run(&["room", "agents"], room(some(), false)).await;
     let shown = world.out.text() + &world.err.text();
     assert_eq!(code, 0, "{shown}");
-    assert_eq!(sessions(&world), [("c".into(), true), ("a".into(), false)]);
-    assert!(shown.contains("Leaves the room old, which is then without a lead"));
+    assert_eq!(sessions(&world), [("a".into(), false), ("c".into(), true)]);
+    assert!(shown.contains("Leaves the room old, where it leads, so it cannot move"));
     assert!(shown.contains("The room is ready"), "{shown}");
     assert!(shown.contains("from its next prompt on"), "{shown}");
 }
@@ -117,13 +116,16 @@ async fn nobody_is_added_without_a_yes() {
     let shown = world.out.text() + &world.err.text();
     assert_eq!(code, 0, "{shown}");
     assert!(sessions(&world).is_empty());
-    assert!(shown.contains("it needs a lead and a worker"), "{shown}");
+    assert!(
+        shown.contains("it needs a worker, and murmur chooses a lead"),
+        "{shown}"
+    );
 }
 
 #[tokio::test]
 async fn one_that_is_refused_does_not_keep_the_others_out() {
     let mut world = World::new();
-    world.person(&["", "2 3", "2"]);
+    world.person(&["", "2 3"]);
     let code = world.run(&["room", "agents"], room(some(), true)).await;
     let shown = world.out.text() + &world.err.text();
     assert_eq!(code, 0, "{shown}");
@@ -144,16 +146,7 @@ async fn a_script_is_not_asked() {
 #[tokio::test]
 async fn a_new_room_asks_for_its_agents() {
     let mut world = World::new();
-    world.person(&[
-        "3",
-        "",
-        "correct horse",
-        "correct horse",
-        "n",
-        "",
-        "1 2",
-        "1",
-    ]);
+    world.person(&["3", "", "correct horse", "correct horse", "n", "", "1 2"]);
     let mut inner = room(some(), false);
     let mut is_there = false;
     let reply = move |request: &Request| match request {

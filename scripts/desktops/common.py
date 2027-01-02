@@ -254,7 +254,30 @@ def close(process):
     time.sleep(1)
 
 
-def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None):
+class Board:
+    """What a person copied before. `put` and `get` are commands of the system."""
+
+    def __init__(self, put, get, env=None):
+        self.put, self.get, self.env, self.before = put, get, env, None
+
+    def now(self):
+        asked = subprocess.run(self.get, env=self.env, capture_output=True, timeout=30)
+        return asked.stdout.strip()
+
+    def fill(self):
+        subprocess.run(self.put, env=self.env, check=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=30)
+        time.sleep(1)
+        self.before = self.now()
+
+    def is_same(self, what):
+        until("the same clipboard", lambda: self.now() == self.before, 8)
+        now = self.now()
+        check(f"{what}: the clipboard is as before", self.before and now == self.before,
+              f"{self.before!r} {now!r}")
+
+
+def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None, board=None):
     """The same on each system: a marked text goes into a field of a browser, a marked file
     goes into a field and into another folder. Nobody presses anything but murmur's keys."""
     source = field.open("source")
@@ -264,10 +287,14 @@ def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None)
     check("a marked text is shared", murmur.new_clip(copy), murmur.clips()[-200:])
     close(source)
     target = field.open("target")
+    if board:
+        board.fill()
     paste()
     until("the text", lambda: field.get("target", "typed"), 15)
     got = field.get("target", "typed")
     check("the text arrives in the field", got == TEXT, repr(got))
+    if board:
+        board.is_same("a text was pasted")
     close(target)
 
     here, there = os.path.join(WORK, "here"), os.path.join(WORK, "there")
@@ -279,10 +306,14 @@ def text_and_files(murmur, field, copy, paste, folder_window, mark=lambda: None)
     check("a marked file is shared", murmur.new_clip(copy), murmur.clips()[-200:])
     opened()
     opened = folder_window(there, None)
+    if board:
+        board.fill()
     paste()
     copied = os.path.join(there, NAME)
     until("the file", lambda: os.path.exists(copied), 15)
     check("the file arrives in the folder", os.path.exists(copied), str(os.listdir(there)))
+    if board:
+        board.is_same("a file was pasted")
     opened()
     target = field.open("target")
     paste()

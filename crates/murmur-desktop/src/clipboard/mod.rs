@@ -11,7 +11,6 @@ use std::path::PathBuf;
 
 use crate::DesktopError;
 
-#[cfg(target_os = "linux")]
 mod everything;
 #[cfg(target_os = "linux")]
 mod formats;
@@ -24,6 +23,8 @@ mod uri;
 mod wayland;
 #[cfg(target_os = "linux")]
 mod wayland_order;
+#[cfg(target_os = "linux")]
+mod wayland_pass;
 #[cfg(target_os = "linux")]
 mod x11_client;
 #[cfg(target_os = "linux")]
@@ -47,6 +48,13 @@ pub use linux::watch;
 #[cfg(any(not(target_os = "linux"), test))]
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 mod portable;
+/// All formats on the clipboard, each system in its way.
+#[cfg(target_os = "macos")]
+#[path = "raw_macos.rs"]
+mod raw;
+#[cfg(windows)]
+#[path = "raw_windows.rs"]
+mod raw;
 #[cfg(not(target_os = "linux"))]
 use portable as platform;
 

@@ -9,8 +9,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button},
-    overlays::{self, new_agent::Leads},
-    text, theme,
+    overlays, text, theme,
 };
 
 /// Said while the following is not shown.
@@ -19,46 +18,35 @@ pub fn in_short(status: &Status) -> String {
     lead.map_or("Nobody leads".into(), |lead| format!("{lead} leads"))
 }
 
-fn why(status: &Status) -> String {
-    if let Leading::Away {
-        missing: Some(missing),
-        ..
-    } = &status.roles.leading
-    {
-        return missing.clone();
+/// Why this one, and where it is. One line for each.
+fn why(status: &Status) -> Vec<String> {
+    let roles = &status.roles;
+    if let Leading::Away { missing, .. } = &roles.leading {
+        let words = missing.clone();
+        return vec![words.unwrap_or_else(|| "murmur looks for another lead.".into())];
     }
-    if let Leading::Away { removed: true, .. } | Leading::Waiting { removed: true, .. } =
-        &status.roles.leading
-    {
-        return "You removed the last lead. Nobody gives out work here now.".into();
-    }
-    match (&status.roles.lead_change, &status.lead) {
-        (Some(change), _) => change.words.clone(),
-        (None, Some(_)) => "You chose it, or it was the first agent here.".into(),
-        (None, None) => "The first agent of this room becomes the lead.".into(),
+    let change = roles.lead_change.as_ref().map(|one| one.words.clone());
+    let all: Vec<_> = change.into_iter().chain(roles.lead_place.clone()).collect();
+    match (all.is_empty(), &status.lead) {
+        (false, _) => all,
+        (true, Some(_)) => vec!["It leads since murmur chose it as the first one.".into()],
+        (true, None) => vec!["murmur chooses a lead by itself.".into()],
     }
 }
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     // What to do comes first, also right after a yes for starts further below.
     lead::card(app, ui, status);
-    if status.lead.is_none() && status.roles.leading == Leading::None && app.model.guest().is_none()
-    {
-        kit::block(ui, |ui| {
-            let start = Button::new("Start a new lead").icon(icons::ROBOT).primary();
-            if ui.add(start.blocked(app.model.blocked())).clicked() {
-                app.new_lead(Leads::default());
-            }
-        });
-    }
     kit::block(ui, |ui| {
         kit::text(ui, in_short(status), theme::bold(theme::BODY), None);
-        kit::note(ui, why(status));
+        for line in why(status) {
+            kit::note(ui, line);
+        }
         kit::note(
             ui,
-            "If the lead is gone for 3 minutes, another one takes over by itself, on any of your \
-             machines. When the old one comes back, it does not lead any more. To choose the \
-             lead yourself, open Overview.",
+            "A room always has one lead. murmur chooses it and its machine by itself, by how \
+             reliable your machines are. If the lead is gone for 3 minutes, another one takes \
+             over.",
         );
     });
     kit::block(ui, |ui| notes(app, ui));

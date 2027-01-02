@@ -31,7 +31,7 @@ version makes no sounds.
 |---|---|---|
 | `needs` | A message needs your yes, or an agent has a question, a permission, a change or a task for you | `call` |
 | `people` | The same from another person in your rooms, what a person shares with you, and a change of access | `call` |
-| `trouble` | An agent or a task stopped with an error, the lead is away, or a file failed | `problem` |
+| `trouble` | An agent or a task stopped with an error, a room has no lead and murmur needs you, or a file failed | `problem` |
 | `answers` | An agent answered your message | `message` |
 | `machines` | One of your machines went offline or needs care | `soft` |
 | `done` | An agent ended its turn, or a task is finished | off |

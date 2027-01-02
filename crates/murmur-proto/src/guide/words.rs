@@ -215,8 +215,10 @@ fn roles(status: &Status, is_done: bool) -> String {
         (Some(lead), 1) if is_done => format!("{lead} leads. 1 other agent is there."),
         (Some(lead), count) if is_done => format!("{lead} leads. {count} other agents are there."),
         (Some(_), _) if lacks.contains(&Lack::Worker) => "The room needs a worker.".into(),
-        (None, _) if !lacks.contains(&Lack::Worker) => "The room needs a lead.".into(),
-        _ => "The room needs a lead and a worker.".into(),
+        (None, _) if !lacks.contains(&Lack::Worker) => {
+            "murmur gives the room a lead by itself.".into()
+        }
+        _ => "The room needs a worker. murmur gives it a lead by itself.".into(),
     }
 }
 
@@ -350,10 +352,11 @@ fn action(status: &Status, step: Step, is_open: bool) -> Option<&'static str> {
         Step::Machines if is_guest(status) => "Copy the command",
         Step::Machines => "Copy for Linux or macOS",
         Step::Roles if agents(status) == 0 => START,
-        Step::Roles if status.lead.is_none() || lacks.contains(&Lack::Lead) => "Choose the lead",
         // The lead alone cannot be the worker.
         Step::Roles if workers(status).is_empty() => START,
-        Step::Roles => "Choose a worker",
+        Step::Roles if lacks.contains(&Lack::Worker) => "Choose a worker",
+        // The lead is for murmur to choose.
+        Step::Roles => return None,
         Step::Passing => "Keep Ask",
         Step::Talk if status.room.is_none() || agents(status) == 0 && needs_claude(status) => {
             return None;

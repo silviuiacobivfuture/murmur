@@ -175,6 +175,8 @@ async fn the_human_reads_it_on_any_own_machine() {
 #[tokio::test(flavor = "multi_thread")]
 async fn whoever_waits_sees_new_work_at_once() {
     let (a, b) = pair().await;
+    // The first one leads, and the lead stays.
+    a.enable("sl", "first").await;
     let path = work_on(&a).await;
     set_pin(&a).await;
     let mut client = unlocked(&b).await;

@@ -54,8 +54,8 @@ pub async fn after_creating(env: &mut Env, daemon: &mut Daemon) -> Result<(), Cl
 pub fn missing(status: &Status) -> Option<&'static str> {
     let lacks = &status.settings.lacks;
     match (lacks.contains(&Lack::Lead), lacks.contains(&Lack::Worker)) {
-        (true, true) => Some("a lead and a worker"),
-        (true, false) => Some("a lead"),
+        (true, true) => Some("a worker, and murmur chooses a lead"),
+        (true, false) => Some("a lead, which murmur chooses"),
         (false, true) => Some("a worker"),
         (false, false) => None,
     }
@@ -86,8 +86,8 @@ async fn find(env: &mut Env, daemon: &mut Daemon) -> Result<Vec<FoundClaude>, Cl
 async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
     env.concept(
         "Agents",
-        "the Claude sessions that work together in a room. A room needs a lead, which gives out \
-         the work, and at least one worker.",
+        "the Claude sessions that work together in a room. The lead gives out the work, and murmur \
+         chooses it. The room also needs at least one worker.",
     );
     let claudes = find(env, daemon).await?;
     if claudes.is_empty() {
@@ -114,29 +114,16 @@ pub async fn add_now(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError>
 async fn pick(env: &mut Env, daemon: &mut Daemon, claudes: &[FoundClaude]) -> Result<(), CliError> {
     let offers: Vec<_> = claudes.iter().map(offered).collect();
     let taken = env.choose_from("Which ones?", &offers, true, "/murmur in Claude Code")?;
-    let mut chosen: Vec<_> = taken
+    let chosen: Vec<_> = taken
         .iter()
         .filter_map(|place| claudes.get(*place))
         .collect();
-    let status = daemon.status().await?;
-    if status.lead.is_none() && chosen.len() > 1 {
-        let offers: Vec<_> = chosen.iter().map(|claude| offered(claude)).collect();
-        let lead = env.choose("Which one leads?", &offers, "murmur lead")?;
-        // The first agent of a room becomes its lead.
-        chosen[..=lead].rotate_right(1);
-    }
-    add(env, daemon, &chosen, status.lead.is_none()).await
+    add(env, daemon, &chosen).await
 }
 
-async fn add(
-    env: &mut Env,
-    daemon: &mut Daemon,
-    chosen: &[&FoundClaude],
-    needs_lead: bool,
-) -> Result<(), CliError> {
+async fn add(env: &mut Env, daemon: &mut Daemon, chosen: &[&FoundClaude]) -> Result<(), CliError> {
     let mut is_asleep = false;
-    for (place, claude) in chosen.iter().enumerate() {
-        let leads = needs_lead && place == 0;
+    for claude in chosen {
         let request = Request::EnableAgent {
             claude_session: claude.claude_session.clone(),
             name: None,
@@ -147,8 +134,7 @@ async fn add(
         // One that cannot come must not keep the others out.
         match daemon.request(env, &request).await {
             Ok(Reply::Enabled { address }) => {
-                let role = if leads { "It is the lead." } else { "" };
-                env.finished(format!("Added {address}. {role}").trim_end());
+                env.finished(&format!("Added {address}."));
                 is_asleep |= claude.agent.is_none();
             }
             Ok(Reply::ChangeWaits { .. }) => {
@@ -156,11 +142,6 @@ async fn add(
                     "{} is in another room that has a PIN. Allow its move with `murmur requests`.",
                     named(claude)
                 ));
-                if leads && chosen.len() > 1 {
-                    env.note(
-                        "Until then another one leads. `murmur lead <agent>` changes that later.",
-                    );
-                }
             }
             Ok(_) => return Err(CliError::UnexpectedReply),
             Err(error @ CliError::Interrupted) => return Err(error),
@@ -188,7 +169,7 @@ fn offered(claude: &FoundClaude) -> Offer {
     if let Some(agent) = &claude.agent {
         about += &format!(". Leaves the room {}", agent.room);
         if agent.leads {
-            about += ", which is then without a lead";
+            about += ", where it leads, so it cannot move";
         }
     }
     if !claude.is_open {

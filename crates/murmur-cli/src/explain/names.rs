@@ -8,7 +8,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Only the lead of a room can be called lead. Names that look the same, such as 1ead, count too.",
         &[
             "Choose another name, such as the one that the message proposes.",
-            "If this agent should lead the room, run `murmur lead <agent@machine>` first. That is for the Human to decide.",
+            "Nobody gets this name by asking for it. murmur chooses the lead by itself.",
         ],
     ),
     entry(

@@ -286,7 +286,7 @@ fn an_answered_question_continues_the_task() {
 }
 
 #[test]
-fn there_is_one_lead_and_any_machine_can_choose_it() {
+fn there_is_one_lead_and_all_machines_agree_on_it() {
     let (mut a, mut b) = pair();
     let who = |engine: &Engine| engine.lead().map(|address| address.to_string());
     // The first one became it without being asked for.
@@ -299,14 +299,15 @@ fn there_is_one_lead_and_any_machine_can_choose_it() {
     assert!(who(&a.engine).is_some());
     assert_eq!(who(&a.engine), who(&b.engine));
 
-    for name in ["two@beta", "one@alpha"] {
-        b.engine.set_lead(&name.parse().unwrap(), 1_000).unwrap();
+    for (name, session) in [("two@beta", "sb"), ("one@alpha", "sa")] {
+        match session {
+            "sa" => lead_by(&mut a.engine, session, 1_000),
+            _ => lead_by(&mut b.engine, session, 1_000),
+        }
         sync(&mut a.engine, &mut b.engine);
         assert_eq!(who(&a.engine).as_deref(), Some(name));
         assert_eq!(who(&b.engine).as_deref(), Some(name));
     }
-    let unknown = b.engine.set_lead(&"x@alpha".parse().unwrap(), 1_000);
-    assert!(matches!(unknown, Err(EngineError::UnknownAgent(_))));
 
     // It keeps the role under a new name, and gives it up when it leaves.
     a.engine
@@ -321,7 +322,7 @@ fn there_is_one_lead_and_any_machine_can_choose_it() {
     assert_eq!(who(&a.engine), None);
 }
 
-/// Who leads is up to the Human, so nobody follows by being enabled next.
+/// Who leads is up to the rule of the daemon, so nobody follows by being enabled next.
 #[test]
 fn when_the_lead_is_gone_nobody_takes_its_place() {
     let enable = |engine: &mut Engine, session: &str, name: Option<&str>| {
@@ -352,12 +353,12 @@ fn when_the_lead_is_gone_nobody_takes_its_place() {
         assert_eq!(engine.last_lead().unwrap().agent.as_str(), "one");
     }
 
-    // The same Claude is still the one that the Human chose.
+    // The same Claude is still the one that was chosen.
     enable(&mut a.engine, "sa", Some("one")).unwrap();
     assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
     a.engine.disable_agent("sa", 1_000).unwrap();
     let three = "three@alpha".parse().unwrap();
-    a.engine.set_lead(&three, 1_000).unwrap();
+    lead_by(&mut a.engine, "sc", 1_000);
     enable(&mut a.engine, "sf", Some("one")).unwrap();
     assert_eq!(a.engine.lead(), Some(three));
 }

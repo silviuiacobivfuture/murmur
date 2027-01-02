@@ -346,7 +346,6 @@ impl Engine {
                 of: ApprovalOf::Agent(AgentRef { machine, agent }),
                 policy,
             } => self.change_policy(machine, Some(agent), policy, now),
-            Change::Lead { agent } => self.choose(agent.machine, agent.agent, now),
             Change::RenameRoom { name } => self.rename_room(name, now),
             // The rest is in `State::grant`, or for the daemon.
             _ => Ok(()),

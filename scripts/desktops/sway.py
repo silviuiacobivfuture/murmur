@@ -50,8 +50,8 @@ for key, act in [("c", "copy"), ("v", "paste")]:
 
 
 def hotkey(key):
-    subprocess.run(["wtype", "-M", "ctrl", "-M", "alt", "-M", "shift", key, "-s", "300",
-                    "-m", "shift", "-m", "alt", "-m", "ctrl"], env=murmur.env, check=True)
+    subprocess.run(["wtype", "-M", "ctrl", "-M", "alt", "-M", "logo", key, "-s", "300",
+                    "-m", "logo", "-m", "alt", "-m", "ctrl"], env=murmur.env, check=True)
 
 
 def in_front():
@@ -101,7 +101,8 @@ def files(folder, name):
 allowed = murmur.run("hotkeys").stdout
 check("murmur may press keys on sway", "does not let" not in allowed, allowed)
 field = common.Field(common.chrome())
-common.text_and_files(murmur, field, lambda: hotkey("c"), lambda: hotkey("v"), files, mark)
+common.text_and_files(murmur, field, lambda: hotkey("c"), lambda: hotkey("v"), files, mark,
+                      common.Board(["wl-copy", "their own ž"], ["wl-paste"], murmur.env))
 murmur.run("clip", "copy", stdin=TEXT.encode())
 out = os.path.join(WORK, "foot")
 terminal = opened(["foot", "sh", "-c", f"cat > {out}"])

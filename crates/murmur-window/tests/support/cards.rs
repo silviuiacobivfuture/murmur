@@ -3,8 +3,8 @@
 
 use murmur_core::Label;
 use murmur_proto::{
-    Ask, Choice, Closed, Dialog, DialogReply, Event, Facts, Failure, Item, Leading, Offer, PageAsk,
-    PageInfo, PageMachine, Permission, PhoneId, Request, RoleFacts, Roles, SignIn, Status,
+    Ask, Choice, Closed, Dialog, DialogReply, Event, Facts, Failure, Item, LeadAsk, Leading, Offer,
+    PageAsk, PageInfo, PageMachine, Permission, PhoneId, Request, RoleFacts, Roles, SignIn, Status,
 };
 
 use super::{
@@ -188,6 +188,7 @@ pub fn away(restartable: bool, failure: Option<Failure>) -> State {
         restartable,
         failure,
     };
+    state.status.roles.lead_asks = Some(LeadAsk::Repair);
     state
 }
 
@@ -224,10 +225,7 @@ pub fn close(state: &mut State, how: Closed) {
 pub fn protected(request: &Request) -> bool {
     match request {
         Request::AnswerDialog { reply, .. } => *reply != DialogReply::Allow(false),
-        Request::Page(_)
-        | Request::StartLead { .. }
-        | Request::WaitForLead
-        | Request::AllowStart { .. } => true,
+        Request::Page(_) | Request::AllowStart { .. } => true,
         _ => false,
     }
 }
@@ -262,19 +260,6 @@ pub fn answer(request: &Request, status: &mut Status) {
             status.phones.retain(|one| one != phone);
             if let Some(page) = &mut status.roles.page {
                 page.new.retain(|one| one.name != *phone);
-            }
-        }
-        Request::StartLead { machine, .. } => {
-            let machine = machine.clone();
-            status.roles.leading = Leading::Starting { machine };
-        }
-        Request::WaitForLead => {
-            if let Leading::Away { agent, .. } = &status.roles.leading {
-                let agent = agent.clone();
-                status.roles.leading = Leading::Waiting {
-                    agent,
-                    removed: false,
-                };
             }
         }
         Request::AllowStart { allowed } => {

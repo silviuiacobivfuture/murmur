@@ -36,8 +36,6 @@ pub enum Action {
     /// Of this machine, or of all.
     Update(Option<Label>),
     Restart(Address),
-    /// Who leads the work of the room.
-    Lead(Address),
     /// Something another machine may have to carry out.
     Change(Change),
     RenameMachine {
@@ -109,8 +107,6 @@ pub enum Action {
         agent: String,
         reply: DialogReply,
     },
-    /// For the lead to come back.
-    Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
     /// When this machine warns.

@@ -54,7 +54,8 @@ def paste():
 
 
 field = common.Field(common.chrome())
-common.text_and_files(murmur, field, lambda: press(8), paste, finder)
+common.text_and_files(murmur, field, lambda: press(8), paste, finder,
+                      board=common.Board(["sh", "-c", "printf 'their own' | pbcopy"], ["pbpaste"]))
 
 murmur.run("clip", "copy", "for the terminal")
 out = os.path.join(WORK, "typed")

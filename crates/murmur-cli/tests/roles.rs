@@ -31,7 +31,6 @@ async fn an_old_command_changes_nothing_and_names_the_new_one() {
         (&["main", "--json"], "murmur web"),
         (&["web", "pair"], "murmur web phone"),
         (&["web", "revoke", "pixel"], "murmur web end pixel"),
-        (&["lead", "--on", "laptop"], "murmur lead --start laptop"),
     ] {
         let mut world = World::new();
         let code = world.run(line, daemon(with_roles(), vec![])).await;

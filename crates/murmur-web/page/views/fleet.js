@@ -2,6 +2,8 @@
 
 const isLead = (to) => Boolean(state.status && state.status.lead) && at(state.status.lead) === to;
 
+// Why the lead is neither moved nor removed.
+const LEAD_STAYS = 'It is the lead, and a room always has one';
 const leadBadge = () => h('span', { class: 'crown' }, badge('CROWN', 'Lead', 'lead',
   'It leads the work of this room: it splits larger tasks and gathers the results. It cannot approve anything for you.'));
 

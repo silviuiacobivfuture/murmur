@@ -5,7 +5,7 @@
 mod common;
 
 use common::{
-    changes::{accept, ask, room, why, yes},
+    changes::{room, why, yes},
     forged::{Dice, shuffled},
     shop::{act, agent, by, give, new, roles, works},
     *,
@@ -91,7 +91,7 @@ fn an_agent_with_a_task_is_renamed_leads_and_stops_leading() {
         .unwrap();
     meet(a, b);
     expect([a, b], "api", "one@alpha");
-    a.set_lead(&"api@beta".parse().unwrap(), 2_100).unwrap();
+    lead_by(b, "sb", 2_100);
     meet(a, b);
     let lead = Some("lead".parse().unwrap());
     b.rename_agent(&"api@beta".parse().unwrap(), lead, 2_200)
@@ -99,11 +99,7 @@ fn an_agent_with_a_task_is_renamed_leads_and_stops_leading() {
     meet(a, b);
     expect([a, b], "lead", "lead@beta");
     // The name goes with the role, and nothing else does.
-    let back = Change::Lead {
-        agent: "one@alpha".parse().unwrap(),
-    };
-    let id = ask(a, by("one"), back).unwrap();
-    accept(a, id).unwrap();
+    lead_by(a, "sa", 2_300);
     meet(a, b);
     expect([a, b], "api", "one@alpha");
 

@@ -1,6 +1,8 @@
 //! macOS and Windows, where the system stores the clipboard.
 
-use std::{io::Cursor, sync::mpsc::Receiver, time::Duration};
+use std::io::Cursor;
+#[cfg(not(target_os = "linux"))]
+use std::{sync::mpsc::Receiver, time::Duration};
 
 use arboard::{Error, ImageData};
 
@@ -56,16 +58,32 @@ impl Owner {
     pub fn wait(&self) {}
 }
 
-/// What was there before cannot be put back yet.
-pub(super) struct Passing(Owner);
+/// Something on the clipboard for a moment, and then what was there before. Neither system
+/// says when a program reads it.
+#[cfg(not(target_os = "linux"))]
+pub(super) struct Passing {
+    owner: Owner,
+    before: Option<super::raw::Kept>,
+    is_secret: bool,
+    /// The clipboard after the last change that was made here.
+    ours: Option<u64>,
+}
 
+#[cfg(not(target_os = "linux"))]
 impl Passing {
     pub fn new(display: Option<&str>, _and_marked: bool) -> Result<Self, DesktopError> {
-        Owner::new(display).map(Self)
+        Ok(Self {
+            owner: Owner::new(display)?,
+            before: None,
+            is_secret: false,
+            ours: None,
+        })
     }
 
     pub fn save(&mut self) -> Result<bool, DesktopError> {
-        Ok(false)
+        self.is_secret = is_sensitive();
+        self.before = Some(super::raw::keep()?);
+        Ok(true)
     }
 
     pub fn reads(&self, _by: Option<u64>) -> Option<Receiver<()>> {
@@ -73,18 +91,40 @@ impl Passing {
     }
 
     pub fn offer(&mut self, clip: Clip) -> Result<(), DesktopError> {
-        self.0.write(clip)
+        self.owner.write(clip)?;
+        self.ours = stamp();
+        Ok(())
     }
 
-    pub fn put_back(&mut self, _seen: Option<u64>) -> Result<bool, DesktopError> {
-        Ok(false)
+    /// The system keeps it from then on, also when this program ends.
+    pub fn put_back(&mut self, seen: Option<u64>) -> Result<bool, DesktopError> {
+        let expected = seen.or(self.ours);
+        if expected.is_none() || stamp() != expected {
+            return Ok(false);
+        }
+        if let Some(before) = self.before.take() {
+            super::raw::put(&before)?;
+            self.ours = stamp();
+        }
+        Ok(true)
     }
 
     pub fn is_secret(&self) -> bool {
-        false
+        self.is_secret
     }
 
-    pub fn wait(&self, _limit: Option<Duration>) {}
+    /// Without a limit there is nothing to wait for.
+    pub fn wait(&self, limit: Option<Duration>) {
+        let Some(limit) = limit else {
+            return;
+        };
+        std::thread::sleep(limit);
+        if stamp() == self.ours
+            && let Ok(mut clipboard) = arboard::Clipboard::new()
+        {
+            let _ = clipboard.clear();
+        }
+    }
 }
 
 pub(super) fn read() -> Result<Clip, DesktopError> {

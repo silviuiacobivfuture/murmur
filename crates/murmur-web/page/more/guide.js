@@ -93,7 +93,6 @@ const START_WAYS = { 'New agent': () => startAgent(), 'Add a Claude that is open
 
 function guideButtons({ step, mark, action, other, lines }) {
   if (!action) return null;
-  if (action === 'Choose the lead') return withRooms('leadChoice');
   if (action === 'Choose a worker') return withRooms('workerChoice');
   const look = mark === 'now' ? 'primary' : undefined;
   const does = START_WAYS[action] ? (word) => (START_WAYS[word] || GUIDE_DOES[step])(word) : GUIDE_DOES[step];

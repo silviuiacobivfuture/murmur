@@ -38,12 +38,27 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "lead.away",
-        "Nobody leads this room now. murmur gives the lead to another agent after three minutes, or starts a new one. If it cannot do that, it says what is missing.",
+        "Nobody leads this room now. murmur gives the lead to a free agent after three minutes, or starts a new one. If it cannot do that, it says what is missing.",
         &[
             "Run `murmur lead`. It says what is missing.",
-            "Choose another agent with `murmur lead <agent@machine>`.",
-            "Start a new one with `murmur lead --start <machine>`.",
-            "If you know that it comes back, run `murmur lead --wait`.",
+            "Do what it says. Then murmur gives the room a lead by itself.",
+        ],
+    ),
+    entry(
+        "lead.stays",
+        "A room always has one lead. So nobody removes it, and it does not go to another room.",
+        &[
+            "There is nothing to do.",
+            "If this Claude is not to run any more, close it. Then murmur chooses another lead.",
+            "After that you can remove this agent.",
+        ],
+    ),
+    entry(
+        "lead.always",
+        "Nobody chooses, starts, moves or removes a lead. murmur chooses it and its machine by itself. This program is older than murmur, or an agent asked for it.",
+        &[
+            "Run `murmur lead`. It shows who leads, and why.",
+            "If this was an older program, update it with `murmur update`.",
         ],
     ),
     entry(
@@ -115,7 +130,7 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "role.receiver_away",
-        "The machine that should start the lead cannot be reached.",
+        "The machine where the lead should start cannot be reached.",
         &[
             "Switch it on. Then check with `murmur status` that it is connected.",
             "Choose another machine.",

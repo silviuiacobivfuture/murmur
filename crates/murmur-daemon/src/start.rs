@@ -5,7 +5,8 @@
 //! the background. `claude` runs Claude Code. `joined` makes the new one an agent, or
 //! the lead. `known` remembers which ones murmur started, `asleep` wakes them, and
 //! `watch` tells how the present lead is doing. `gone` says whether it can still lead,
-//! `rule` who follows, and `follow` makes that so.
+//! `view` who is there, `rule` who follows, and `follow` makes that so. `record` counts how
+//! this machine does, for that choice.
 
 mod allowing;
 mod asks;
@@ -13,7 +14,6 @@ mod asleep;
 mod begin;
 mod claude;
 mod desk;
-mod dismiss;
 mod follow;
 mod gone;
 mod joined;
@@ -21,50 +21,50 @@ mod known;
 mod open;
 mod options;
 mod places;
+mod record;
 mod rule;
 mod run;
 mod state;
 pub(crate) mod summary;
 mod told;
+mod view;
 mod watch;
 mod wishes;
 
 use std::{path::Path, sync::Arc};
 
-use murmur_core::{Label, MachineId};
-use murmur_engine::{Engine, EngineError};
-use murmur_proto::{AgentStatus, Area, Knows, PeerAsked, Start, Tune};
+use murmur_engine::Engine;
+use murmur_proto::{AgentStatus, Held, Refused};
 use tokio::time::{Instant, sleep_until};
 
 pub use self::claude::{FindClaude, NOT_INHERITED, Starter};
 pub(crate) use self::{
     allowing::{allow, forbid},
-    asks::{answer, handle, may_ask, ordered, stop},
+    asks::{answer, handle, stop},
     asleep::hook_ended,
     begin::{check_open, require_pin},
     claude::{is_id, letters},
-    dismiss::dismiss,
     follow::wants_first,
     joined::handover,
     known::carry,
     open::{Open, claude_with, open_ones},
     options::check_model,
     places::forget as forget_folders,
+    record::{cut, keep as keep_record},
     run::{run_with, run_within},
     state::State,
-    watch::{can_start, leading},
+    watch::{asks as lead_asks, can_start, leading},
 };
 use self::{
-    begin::{begin_wanted, check},
+    begin::begin_wanted,
     known::Place,
     state::{Wanted, What},
 };
 use crate::{
-    DaemonError, RoleError, StartError,
-    clients::By,
+    DaemonError,
     house::House,
-    hub::{Hub, lock, now},
-    human, router, versions,
+    hub::{Hub, lock},
+    router,
 };
 
 /// Does what was asked for, notices when the lead goes or comes back,
@@ -86,6 +86,7 @@ pub(crate) async fn run(house: Arc<House>) {
         }
         let mut due = Instant::now() + house.timing.look;
         router::note_start(&house);
+        record::look(&house);
         for room in house.rooms_and_group() {
             if !room.hub.is_in_room() || room.hub.is_removed() {
                 continue;
@@ -105,96 +106,14 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
-/// Where a Claude is to start, and what to do for it.
-pub(crate) enum Found {
-    Here(Wanted),
-    There(MachineId, PeerAsked),
-}
-
-/// Whether `machine`, which can be this one, could start a Claude that leads now.
-/// Returns what to do here if it is this one.
-pub(crate) fn check_start(
-    house: &House,
-    hub: &Hub,
-    machine: &Label,
-    folder: Option<String>,
-) -> Result<Found, DaemonError> {
-    let (id, replaces) = hub.with(|active| {
-        let engine = &active.engine;
-        if !engine.is_owners() {
-            return Err(EngineError::OwnerOnly.into());
-        }
-        require_pin(engine)?;
-        let mut all = engine.machines().into_iter();
-        let found = all.find(|(_, name)| name == machine);
-        let (id, _) = found.ok_or_else(|| EngineError::UnknownMachine(machine.clone()))?;
-        if !engine.is_same_human(id) {
-            return Err(EngineError::NotYours(machine.clone()).into());
-        }
-        if id != engine.id() {
-            versions::require_same_in(engine, id)?;
-            if !lock(&hub.links).contains_key(&id) {
-                return Err(RoleError::ReceiverAway(machine.clone()).into());
-            }
-            let facts = hub.fleet.of(id).and_then(|facts| facts.roles);
-            let facts = facts.ok_or_else(|| RoleError::Outdated(machine.clone()))?;
-            if !facts.start_allowed {
-                return Err(RoleError::StartNotAllowed(machine.clone()).into());
-            }
-            if matches!(facts.start, Some(Start::Running(_))) {
-                return Err(RoleError::Running.into());
-            }
-        }
-        Ok::<_, DaemonError>((id, engine.last_lead().map(|lead| lead.chosen)))
-    })?;
-    if id != hub.key.id() {
-        return Ok(Found::There(id, PeerAsked::Lead { folder, replaces }));
-    }
-    let wanted = Wanted {
-        machine: hub.key.id(),
-        folder,
-        what: What::Lead {
-            replaces,
-            tune: Tune::default(),
-            why: None,
-        },
-        window: false,
-    };
-    // The Human is here to hear of it.
-    check(house, hub, &wanted)?;
-    places::usable(house, hub, wanted.folder.as_deref(), false)?;
-    if hub.fleet.starts.is_lead_starting() {
-        return Err(RoleError::Running.into());
-    }
-    Ok(Found::Here(wanted))
-}
-
-/// Asks `machine` to start it. The Human said yes to that, and `may_ask` looked if they
-/// can prove it there.
-pub(crate) async fn start(
-    house: &House,
-    hub: &Hub,
-    (machine, folder): (&Label, Option<String>),
-    by: &By,
-) -> Result<(), DaemonError> {
-    match check_start(house, hub, machine, folder)? {
-        Found::Here(wanted) => want(hub, wanted),
-        Found::There(id, asked) => {
-            let pin = human::carried(hub, Area::Starts, by)?;
-            let asked = human::ask(hub, id, &asked, Some((Knows::Pin, pin))).await;
-            asked.map_err(|error| error.or_away(StartError::Away(machine.clone())))?;
-        }
-    }
-    Ok(())
+/// For older programs, which let somebody choose, start or remove a lead.
+pub(crate) fn nobody_chooses() -> DaemonError {
+    Refused::Held(Held::LeadAlways).into()
 }
 
 fn want(hub: &Hub, wanted: Wanted) {
     lock(&hub.fleet.starts.wanted).push(wanted);
     hub.fleet.starts.look.notify_one();
-}
-
-pub(crate) fn wait(hub: &Hub) -> Result<(), DaemonError> {
-    hub.update(|engine| engine.wait_for_lead(now()))
 }
 
 /// Finds out where a lead of this room can start.

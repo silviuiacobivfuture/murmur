@@ -7,10 +7,15 @@ mod common;
 use common::{office, roles::id, *};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    EntryId, Event, Held, LeadGone, LeadNotes, LeadStep, MAX_LEAD_NOTES, Packed, Refused,
+    EntryId, Event, Held, LeadGone, LeadNotes, LeadStep, MAX_LEAD_NOTES, Packed, PlaceWhy, Record,
+    Refused,
 };
 
 const WHY: LeadGone = LeadGone::MachineAway;
+
+fn best() -> (PlaceWhy, Record) {
+    (PlaceWhy::Best, Record::default())
+}
 
 fn leads(engine: &Engine) -> String {
     engine.lead().unwrap().to_string()
@@ -100,21 +105,6 @@ fn a_clock_that_is_wrong_changes_nothing_about_that() {
 }
 
 #[test]
-fn the_human_wins_also_from_the_other_side_of_a_split() {
-    let (mut a, mut b, mut c) = three();
-    let (a, b, c) = (&mut a.engine, &mut b.engine, &mut c.engine);
-    a.set_lead(&"three@gamma".parse().unwrap(), 5_000).unwrap();
-    // Beta knows nothing of it, and is later.
-    take(b, "sb", 9_000);
-    sync_at(a, b, 10_000);
-    sync_at(b, c, 10_000);
-    for engine in [&*a, &*b, &*c] {
-        assert_eq!(leads(engine), "three@gamma");
-        assert!(engine.lead_change().is_none());
-    }
-}
-
-#[test]
 fn what_was_decided_about_an_older_lead_does_not_count() {
     let (mut a, mut b) = pair();
     let (a, b) = (&mut a.engine, &mut b.engine);
@@ -135,7 +125,7 @@ fn a_guest_in_the_room_takes_no_lead() {
     let replaces = chosen(a);
     // Its own machine refuses it, and so do the others if it writes it all the same.
     assert!(b.take_lead("sb", replaces, WHY, false, 9_000).is_err());
-    assert!(b.claim_lead_start(WHY, 9_000).is_err());
+    assert!(b.claim_lead_start(WHY, best(), 9_000).is_err());
     let all = [
         LeadStep::Takes {
             agent: "two".parse().unwrap(),
@@ -196,19 +186,19 @@ fn a_new_name_alone_moves_no_lead_to_another_machine() {
 fn of_several_that_want_to_start_one_all_see_the_same_first() {
     let (mut a, mut b, mut c) = three();
     let (a, b, c) = (&mut a.engine, &mut b.engine, &mut c.engine);
-    c.claim_lead_start(WHY, 9_500).unwrap();
-    b.claim_lead_start(WHY, 9_000).unwrap();
+    c.claim_lead_start(WHY, best(), 9_500).unwrap();
+    b.claim_lead_start(WHY, best(), 9_000).unwrap();
     sync_at(b, c, 9_600);
     sync_at(a, b, 9_600);
     for engine in [&*a, &*b, &*c] {
         let starts = engine.lead_starts();
         assert_eq!((starts.len(), starts[0].0), (2, id(2)));
-        assert_eq!(engine.lead_starts_since(0), 2);
+        assert_eq!(engine.lead_start_times().len(), 2);
     }
     // With the next lead, a new absence begins.
     take(b, "sb", 10_000);
     assert!(b.lead_starts().is_empty());
-    assert_eq!(b.lead_starts_since(0), 2);
+    assert_eq!(b.lead_start_times().len(), 2);
 }
 
 #[test]

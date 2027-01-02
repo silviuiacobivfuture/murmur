@@ -224,6 +224,7 @@ pub fn play(state: &str, world: &mut World) -> bool {
                     restartable: false,
                     failure: None,
                 };
+                office.status.roles.lead_asks = Some(murmur_proto::LeadAsk::Repair);
             }
         }
         _ => return false,

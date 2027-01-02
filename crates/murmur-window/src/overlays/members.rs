@@ -1,4 +1,4 @@
-//! Chooses which Claudes of the Human's machines take part in the room, and who leads.
+//! Chooses which Claudes of the Human's machines take part in the room.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +10,7 @@ use super::{Next, permit};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button, row},
+    kit::{self, Button, Row, row},
     manage::Manage,
     text,
     theme::{self, Tone},
@@ -31,7 +31,6 @@ pub struct Members {
     groups: Vec<Group>,
     /// By Claude session.
     taken: BTreeSet<String>,
-    lead: Option<String>,
     /// Only the sessions of this machine.
     only: Option<Label>,
 }
@@ -49,7 +48,7 @@ fn about(claude: &FoundClaude) -> String {
     if let Some(agent) = &claude.agent {
         about += &format!(" · leaves {}", agent.room);
         if agent.leads {
-            about += ", which is then without a lead";
+            about += ", where it leads, so it cannot move";
         }
     }
     if !claude.is_open {
@@ -102,19 +101,15 @@ impl Members {
         if !self.taken.remove(session) {
             self.taken.insert(session.to_owned());
         }
-        let is_gone = |lead: &mut String| !self.taken.contains(lead);
-        self.lead.take_if(is_gone);
     }
 
-    /// Those that were taken. The first agent of a room leads it, so that one comes
-    /// first.
+    /// Those that were taken.
     fn chosen(&self) -> Vec<(&Group, &FoundClaude)> {
         let all = self.groups.iter();
         let all = all.flat_map(|group| group.found.iter().flatten().map(move |one| (group, one)));
-        let mut chosen: Vec<_> = all
+        let chosen: Vec<_> = all
             .filter(|(_, claude)| self.taken.contains(&claude.claude_session))
             .collect();
-        chosen.sort_by_key(|(_, claude)| self.lead.as_ref() != Some(&claude.claude_session));
         chosen
     }
 
@@ -125,21 +120,19 @@ impl Members {
         if super::title(ui, "Add agents to the room") {
             return Next::Close;
         }
-        let status = app.model.status.clone();
-        let has_lead = status.as_ref().is_some_and(|status| status.lead.is_some());
         let only = self.only.as_ref().map(Label::as_str);
         kit::note(
             ui,
             format!(
-                "A room needs a lead, which gives out the work, and at least one worker. These \
-                 are the Claude sessions of {}.",
+                "The lead gives out the work, and murmur chooses it. The room also needs at \
+                 least one worker. These are the Claude sessions of {}.",
                 only.unwrap_or("your machines")
             ),
         );
         let below = theme::control(ui) + 72.0;
         let opens = ScrollArea::vertical()
             .max_height((ui.available_height() - below).max(80.0))
-            .show(ui, |ui| self.list(ui, has_lead))
+            .show(ui, |ui| self.list(ui))
             .inner;
         kit::note(
             ui,
@@ -147,11 +140,7 @@ impl Members {
              type /murmur in it.",
         );
         let count = self.taken.len();
-        let missing = match count {
-            0 => Some("Choose at least one"),
-            1 => None,
-            _ => (!has_lead && self.lead.is_none()).then_some("Choose which one leads"),
-        };
+        let missing = (count == 0).then_some("Choose at least one");
         let blocked = app.model.blocked().or(missing);
         let label = match count {
             0 => "Add".into(),
@@ -168,7 +157,7 @@ impl Members {
                 // None may be open, and then this is the way on.
                 let start = Button::new(NEW_AGENT).icon(icons::PLUS);
                 if ui.add(start.blocked(app.model.blocked())).clicked() {
-                    app.new_agent_on(self.only.clone(), None);
+                    app.new_agent_on(self.only.clone());
                     next = Next::Close;
                 }
                 if ui.add(Button::new("Not now")).clicked() {
@@ -185,9 +174,9 @@ impl Members {
     }
 
     /// Returns the machine that needs a yes first.
-    fn list(&mut self, ui: &mut Ui, has_lead: bool) -> Option<Label> {
+    fn list(&mut self, ui: &mut Ui) -> Option<Label> {
         ui.spacing_mut().item_spacing.y = 4.0;
-        let (mut toggled, mut led, mut opens) = (None, None, None);
+        let (mut toggled, mut opens) = (None, None);
         for group in &self.groups {
             ui.add_space(8.0);
             kit::controls(ui, |ui| {
@@ -222,7 +211,6 @@ impl Members {
             for claude in found {
                 let session = &claude.claude_session;
                 let is_taken = self.taken.contains(session);
-                let leads = self.lead.as_ref() == Some(session);
                 let name = called(claude);
                 let line = Row {
                     id: Id::unique(("claude", session)),
@@ -238,19 +226,6 @@ impl Members {
                     };
                     kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
                     kit::right(ui, |ui| {
-                        if is_taken && !has_lead {
-                            match leads {
-                                true => {
-                                    kit::lead_badge(ui, "Lead");
-                                }
-                                false => {
-                                    let label = format!("Let {name} lead");
-                                    if icon_button(ui, icons::CROWN, &label).clicked() {
-                                        led = Some(session.clone());
-                                    }
-                                }
-                            }
-                        }
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             kit::text(ui, &name, theme::medium(theme::BODY), None);
@@ -263,9 +238,7 @@ impl Members {
                 }
             }
         }
-        if led.is_some() {
-            self.lead = led;
-        } else if let Some(session) = toggled {
+        if let Some(session) = toggled {
             self.toggle(&session);
         }
         opens

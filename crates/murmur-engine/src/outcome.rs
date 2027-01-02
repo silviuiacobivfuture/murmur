@@ -64,7 +64,6 @@ impl View {
                 self.agents.insert(agent.clone(), Some(*policy));
                 self.room.kept.remove(agent);
             }
-            Change::Lead { agent } => self.lead = Some(agent.clone()),
             // No entry has this ID, and the setting is the latest one.
             change => self.room.grant(NEW, change, members),
         }
@@ -202,9 +201,7 @@ impl Engine {
                 of: ApprovalOf::Agent(agent),
                 ..
             } => [agent.clone()].into(),
-            Change::Approval { .. } | Change::Include { .. } | Change::Lead { .. } => {
-                all().collect()
-            }
+            Change::Approval { .. } | Change::Include { .. } => all().collect(),
             _ => BTreeSet::new(),
         };
         // Each Human decides about their own agents.
@@ -304,7 +301,6 @@ impl Engine {
             // Nobody but the Human says how much agents do.
             Change::Limit { .. }
             | Change::GoOn { .. }
-            | Change::StartLead { .. }
             | Change::Plane { .. }
             | Change::MoveAgent { .. }
             | Change::ForGuest { .. }

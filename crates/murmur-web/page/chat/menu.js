@@ -18,7 +18,7 @@ function talkEntries(who) {
     },
     found && {
       name: 'Move to a room', about: 'You see first what changes.', icon: 'STACK', run: () => withScript(mapScript, ({ openMove }) => openMove(who)),
-      blocked: blocked() || theirs(found.machine),
+      blocked: blocked() || theirs(found.machine) || (isLead(who) ? LEAD_STAYS : null),
     },
     // For agents that were started with `murmur claude`.
     facts && facts.restartable.includes(found.agent.name) && {
@@ -30,7 +30,7 @@ function talkEntries(who) {
     },
     found && {
       name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
-      blocked: blocked() || theirs(found.machine) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
+      blocked: blocked() || theirs(found.machine) || (isLead(who) ? LEAD_STAYS : null) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
     },
   ].filter(Boolean);
 }
