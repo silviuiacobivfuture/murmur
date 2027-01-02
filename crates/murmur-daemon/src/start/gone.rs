@@ -60,6 +60,10 @@ pub(super) fn why(
     timing: &Timing,
 ) -> Result<Option<LeadGone>, ()> {
     let engine: &Engine = &active.engine;
+    // Also if its Claude joined again since. Others read this, see `LeadGone::Removed`.
+    if engine.lead_removed().is_some() {
+        return Ok(Some(LeadGone::Left));
+    }
     let is_own = lead.machine == engine.id();
     if !is_own && !is_on_net(hub) {
         return Err(());

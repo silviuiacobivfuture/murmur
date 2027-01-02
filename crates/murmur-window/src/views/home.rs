@@ -263,8 +263,12 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         Waiting::Question { item } => questions::card(app, ui, room, item),
         Waiting::Dialog { item } => dialogs::card(app, ui, room, item),
         // Of another room only this much is known.
-        Waiting::Leaderless { agent, since } if !app.is_here(room) => {
-            lead::elsewhere(app, ui, room, agent, *since);
+        Waiting::Leaderless {
+            agent,
+            since,
+            removed,
+        } if !app.is_here(room) => {
+            lead::elsewhere(app, ui, room, (agent, *since, *removed));
         }
         Waiting::Leaderless { .. } => {
             if let Some(status) = app.model.status.clone() {

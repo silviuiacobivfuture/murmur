@@ -72,6 +72,8 @@ defaults pin: proof passes manages
 defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
+dismiss_agent  next="nobody": login passes
+dismiss_agent  next={"agent":{"agent":"web","machine":"desk"}}: human refused
 dismiss_agent: login passes
 drive listen: nothing passes
 drive look: login refused

@@ -105,7 +105,7 @@ const clicked = (who, more = {}) => {
 const byPointer = clicked('docs@desk');
 assert.deepEqual(byPointer.menu.at, { left: 50, right: 50, top: 60, bottom: 60 });
 assert.ok(byPointer.isStopped);
-assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Copy its address', 'Rename', 'Move to a room', 'Hide chat', 'Remove from the room']);
+assert.deepEqual(byPointer.menu.names, ['Open the chat', 'See its work', 'Open its settings', 'Model and effort', 'Copy its address', 'Rename', 'Move to a room', 'Hide chat', 'Remove from the room']);
 const byKey = clicked('docs@desk', { pointerType: '', clientX: 0, clientY: 0 });
 assert.deepEqual(byKey.menu, { ...byPointer.menu, at: { left: 7, right: 200, top: 30, bottom: 90 } });
 run("onKey({ key: 'Escape' })");

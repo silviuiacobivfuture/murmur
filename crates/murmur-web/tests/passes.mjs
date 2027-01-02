@@ -55,7 +55,7 @@ function open(address) {
     },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener() {}, draw() {}, EventSource: class { close() {} },
-    navigator: { platform: 'Linux', userAgent: '' },
+    navigator: { platform: 'Linux', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' },
     location: { hash, href: address, replace: (to) => { page.went ??= to; }, reload: () => { page.reloads += 1; } },
     history: { state: null, pushState() {}, replaceState() { context.location.hash = ''; } },
     sessionStorage: storage(new Map()), localStorage: storage(store), innerWidth: 390,

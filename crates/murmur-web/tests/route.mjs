@@ -269,7 +269,7 @@ answers['asks/route'] = (body) => {
   return [204];
 };
 // The other files of this view do not matter here.
-run('for (const one of [ownScript, soundScript, sheets]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
+run('for (const one of [ownScript, soundScript, sheets, lazy, backupScript]) if (!one.made) Object.assign(one, { loading: null, failure: OFFLINE })');
 run(`(() => { ${listed('src/settings.rs')} })()`);
 run("openSettings('router')");
 await settled();

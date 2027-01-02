@@ -5,6 +5,8 @@
 //! entries arrive, and two sides of a split network agree as soon as they meet: the Human's
 //! word wins, and among what murmur did the latest.
 
+mod removed;
+
 use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label, MachineId};
@@ -33,7 +35,7 @@ pub(crate) struct Choice {
 
 /// All choices of a lead.
 #[derive(Debug, Default)]
-pub(crate) struct Choices(BTreeMap<Moment, Choice>);
+pub(crate) struct Choices(BTreeMap<Moment, Choice>, removed::Removals);
 
 fn id_of((_, author, sequence): Moment) -> EntryId {
     EntryId { author, sequence }
@@ -164,6 +166,9 @@ impl Engine {
                     let starts = self.leads.starts.entry(replaces).or_default();
                     starts.insert(at, received);
                 }
+                Ok(LeadStep::Removed { replaces }) => {
+                    self.board.people.choices.end(replaces, at, received);
+                }
                 Err(_) => {}
             },
             Event::LeadNotes(notes) if self.members.is_owners(author) => {
@@ -195,6 +200,10 @@ impl Engine {
             let Some((why, started)) = taken.why.clone() else {
                 (at, choice) = (before_at, before);
                 continue;
+            };
+            let why = match choices.has_ended(taken.replaces, at) {
+                true => LeadGone::Removed,
+                false => why,
             };
             let before = Address {
                 agent: before.agent.clone(),

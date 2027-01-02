@@ -99,8 +99,9 @@ impl Engine {
         }
     }
 
+    /// Who was chosen, unless the Human removed it since.
     pub(crate) fn lead_ref(&self) -> Option<AgentRef> {
-        let lead = self.last_lead()?;
+        let lead = self.last_lead().filter(|_| self.lead_removed().is_none())?;
         Some(AgentRef {
             machine: lead.machine,
             agent: lead.agent,

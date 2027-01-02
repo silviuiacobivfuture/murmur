@@ -217,7 +217,8 @@ assert.deepEqual([context.location.pathname, run('layout.isOpen'), run('layout.w
 
 // Nothing else of the page asks which layout is open. Whoever adds such a place has to
 // decide what it does in herdr, and then counts it here.
-const ASKS = { 'page/layout.js': 10, 'page/topline.js': 2, 'page/start.js': 1, 'page/shell.js': 1, 'page/keys.js': 1, 'page/views/composer.js': 3, 'page/overlays/finder.js': 3 };
+// In herdr the chat is not beside the command, so the command says where its answer comes.
+const ASKS = { 'page/drive/commands.js': 1, 'page/layout.js': 10, 'page/topline.js': 2, 'page/start.js': 1, 'page/shell.js': 1, 'page/keys.js': 1, 'page/views/composer.js': 3, 'page/overlays/finder.js': 3 };
 const all = fs.readdirSync('page', { recursive: true }).map((path) => `page/${path.replaceAll('\\', '/')}`).filter((path) => path.endsWith('.js') && !path.startsWith('page/herdr/'));
 for (const path of all) {
   const found = [...fs.readFileSync(path, 'utf8').matchAll(/layout\.isOpen|setLayout\(/g)].length;

@@ -215,8 +215,9 @@ impl Engine {
             agent: chosen.agent.clone(),
             machine: self.members.name(chosen.machine)?,
         };
-        let is_there =
-            self.members.contains(chosen.machine) && self.require_agent(&address).is_ok();
+        let is_there = self.members.contains(chosen.machine)
+            && self.lead_removed().is_none()
+            && self.require_agent(&address).is_ok();
         is_there.then_some(address)
     }
 
@@ -265,6 +266,8 @@ impl Engine {
             .lead
             .as_ref()
             .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
+        // One that the Human removed is an agent like any other when it is back.
+        let was_this = was_this && self.lead_removed().is_none();
         if was_this && old != Some(new) {
             return self.rename_lead(new.clone(), now);
         }

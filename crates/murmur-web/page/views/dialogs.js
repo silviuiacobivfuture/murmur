@@ -20,7 +20,6 @@ function newCards() {
     // Those that ended elsewhere: { key, item, touched, at }.
     ended: [],
     // Where a new lead is to start.
-    begin: {},
   };
 }
 

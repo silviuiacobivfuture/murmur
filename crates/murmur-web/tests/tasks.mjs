@@ -64,7 +64,8 @@ const press = (tree, name) => {
 const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) || assert.fail(`nothing is called ${id}`);
 const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
 const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
-const sent = () => asked.splice(0);
+// What the page asks about an error is not what the Human sends.
+const sent = () => asked.splice(0).filter(([name]) => name !== 'explain');
 
 const api = { agent: 'api', machine: 'desk' };
 const web = { agent: 'web', machine: 'laptop' };

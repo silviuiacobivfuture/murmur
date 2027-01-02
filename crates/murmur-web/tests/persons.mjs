@@ -112,7 +112,7 @@ assert.equal(run('talk.drafts.get(part.draftOfPerson("bo")).text'), 'At ten');
 personSays = () => [200, { reply: 'people', written: { id: id(9, 1) } }];
 press(page(), 'Send');
 await settled();
-assert.deepEqual(asked.at(-1), { to: 'bo', text: 'At ten', files: [] });
+assert.deepEqual(asked.at(-1), { to: 'bo', text: 'At ten', reply_to: null, files: [] });
 assert.equal(run('talk.drafts.has(part.draftOfPerson("bo"))'), false);
 
 // Each state has its words.

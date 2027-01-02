@@ -88,6 +88,7 @@ fn away(since: u64, restartable: bool) -> Status {
         restartable,
         failure: None,
         missing: None,
+        removed: false,
     })
 }
 
@@ -111,7 +112,16 @@ fn the_human_is_told_once_that_nobody_leads() {
     assert!(told("home", away(5, true)).is_empty(), "known already");
     // The Human decided. If that fails, the card says so.
     let agent = "lead@desk".parse().unwrap();
-    assert!(told("home", led(Leading::Waiting { agent })).is_empty());
+    assert!(
+        told(
+            "home",
+            led(Leading::Waiting {
+                agent,
+                removed: false
+            })
+        )
+        .is_empty()
+    );
     let machine = "desk".parse().unwrap();
     assert!(told("home", led(Leading::Starting { machine })).is_empty());
     assert!(told("home", away(5, true)).is_empty());
@@ -160,4 +170,21 @@ fn what_was_typed_in_a_claude_is_told_once_with_the_whole_command() {
     assert!(told(with(vec![api()])).is_empty());
     let other = "Typed in a Claude on desk. Allow it? | send web@laptop \"Hello\"";
     assert_eq!(told(with(vec![api(), info(Author::Somebody, 2)])), [other]);
+}
+
+#[test]
+fn a_lead_that_the_human_removed_is_not_called_away() {
+    let mut s = setup();
+    let gone = led(Leading::Away {
+        agent: "lead@desk".parse().unwrap(),
+        since: 5,
+        restartable: false,
+        failure: None,
+        missing: None,
+        removed: true,
+    });
+    s.notifier.set_roles("home", Some(&gone));
+    let shown = std::mem::take(&mut s.fake.log().system);
+    assert_eq!(shown[0].title, "This room has no lead");
+    assert!(shown[0].body.contains("You removed lead@desk"));
 }

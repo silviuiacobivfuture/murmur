@@ -60,6 +60,7 @@ const fetch = async (path, { body }) => {
   const sent = body && JSON.parse(body);
   let [code, reply] = [200, null];
   if (name === 'history') reply = [];
+  if (name === 'status') reply = context.given;
   if (name === 'asks/log') {
     asked.push(sent);
     [code, reply] = answer[sent.ask](sent);

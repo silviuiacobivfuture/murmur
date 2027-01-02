@@ -51,6 +51,7 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
             }
             Ok(LeadStep::Renamed { agent, .. }) => format!("the lead is called {agent}@{who} now"),
             Ok(LeadStep::Starts { .. }) => format!("{who} starts a new lead"),
+            Ok(LeadStep::Removed { .. }) => "the lead was removed from the room".into(),
             Err(_) => String::new(),
         },
         Event::LeadNotes(notes) => match notes.read() {

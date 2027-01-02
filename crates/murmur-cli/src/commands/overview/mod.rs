@@ -249,8 +249,14 @@ fn head(rows: &mut Rows, status: &Status) {
 /// The lead and how it is doing.
 pub fn who_leads(status: &Status) -> [(Tone, String); 2] {
     let (agent, tone, about) = match (&status.lead, &status.roles.leading) {
+        (_, Leading::Away { removed: true, .. }) => {
+            (None, Tone::Warn, "nobody. You removed the last one".into())
+        }
+        (_, Leading::Waiting { removed: true, .. }) => {
+            (None, Tone::Quiet, "nobody for now, as you chose".into())
+        }
         (_, Leading::Away { agent, .. }) => (Some(agent), Tone::Warn, "  is gone".into()),
-        (_, Leading::Waiting { agent }) => {
+        (_, Leading::Waiting { agent, .. }) => {
             let about = "  is gone, and you wait for it";
             (Some(agent), Tone::Warn, about.into())
         }

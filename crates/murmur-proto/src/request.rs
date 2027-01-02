@@ -111,6 +111,9 @@ pub enum Request {
     /// Removes an agent on any machine from the room.
     DismissAgent {
         agent: Address,
+        /// If it leads: who does that next.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        next: Option<NextLead>,
     },
     /// Leaves the room and deletes its data from this machine.
     Leave,

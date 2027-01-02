@@ -99,6 +99,9 @@ pub async fn shown(env: &mut Env) -> Outcome {
                 ..
             },
         ) => format!("{}\n", clean(missing)),
+        (_, Leading::Away { removed: true, .. }) => {
+            "Nobody gives out work in this room now.\n".into()
+        }
         (Some(change), _) => format!("{}\n", clean(&change.words)),
         (None, _) => String::new(),
     };
@@ -169,7 +172,12 @@ async fn start(
 async fn wait(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
     let reply = daemon.perform(env, &Request::WaitForLead).await?;
     let done = match &status.roles.leading {
-        Leading::Away { agent, .. } | Leading::Waiting { agent } => format!(
+        Leading::Away { removed: true, .. } | Leading::Waiting { removed: true, .. } => {
+            "Nobody leads this room for now, and murmur asks no more. `murmur lead --start` \
+             starts a new lead."
+                .into()
+        }
+        Leading::Away { agent, .. } | Leading::Waiting { agent, .. } => format!(
             "murmur asks no more about {agent} until it was back. As soon as it is, it leads \
              again."
         ),

@@ -221,28 +221,35 @@ const away = (more, changes) => {
 };
 let gone = away();
 assert.equal(run("waitingIn('Home')"), 1);
-has(gone, 'The lead is away', 'lead@desk', 'Wait for it', 'Choose another', 'Start on laptop', 'It gets a summary', 'desk does not allow it yet', 'nas needs a newer murmur');
-hasNot(gone, 'Start it again', 'Start on desk');
+has(gone, 'The lead is away', 'lead@desk', 'Wait for it', 'Choose another agent', 'Start a new one', 'It gets a summary');
+// No list of machines: the sheet asks for what is missing.
+hasNot(gone, 'Start it again', 'does not allow it yet', 'needs a newer murmur');
 press(gone, 'Wait for it');
 assert.deepEqual([last().path, last().body], ['wait', {}]);
-press(gone, 'Start on laptop');
-assert.deepEqual([last().path, last().body], ['start', { machine: 'laptop', folder: null }]);
-run("talk.begin = { machine: 'laptop', folder: '/home/ann/laptop' }");
-press(draw('leadCard(rolesNow())'), 'Start on laptop');
-assert.equal(last().body.folder, '/home/ann/laptop');
 press(away({ restartable: true }), 'Start it again');
 assert.deepEqual([last().path, last().body], ['restart', { agent: { agent: 'lead', machine: 'desk' } }]);
 has(away({ failure: { code: 'start.folder', message: 'this folder cannot be used', why: 'it is gone', fix: 'choose another' } }), 'The last start did not work', 'choose another');
-gone = away({}, { machines: [machine('desk', {}), machine('nas', null)] });
-has(gone, 'You have to allow that once');
-press(gone, 'Allow it on desk');
-assert.deepEqual([last().path, last().body], ['allow', { allowed: true }]);
+// If no machine can start one, each says what it needs, with its own button.
+const bare = (name) => {
+  const one = machine(name, {}, { agents: [] });
+  one.facts.tools = { claude: 'no_plugin' };
+  return one;
+};
+gone = away({ removed: true }, { machines: [bare('desk')] });
+has(gone, 'No machine can start a new one now', 'Claude Code on desk does not know murmur', 'murmur plugin install');
+hasNot(gone, 'Start a new lead', 'Choose another agent');
+// One that the Human removed is not away.
+gone = away({ removed: true });
+has(gone, 'This room has no lead', 'You removed lead@desk', 'Nobody gives out work here now.', 'Start a new lead', 'Choose another agent');
+hasNot(gone, 'The lead is away', 'Wait for it');
+press(gone, 'Nobody for now');
+assert.deepEqual([last().path, last().body], ['wait', {}]);
 gone = draw("leadCard(rolesNow(), 'b'.repeat(32))");
-has(gone, 'Wait for it', 'Goes to home');
-hasNot(gone, 'Start on');
+has(gone, 'Choose who leads', 'Goes to home');
+hasNot(gone, 'Wait for it', 'Start a new one');
 gone = away({}, { rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
 has(gone, 'belongs to ann');
-hasNot(gone, 'Wait for it', 'Start on');
+hasNot(gone, 'Wait for it', 'Start a new one');
 // What is missing if nobody can lead, and why another one leads.
 show({ roles: { ...status.roles, leading: { ...leading('away'), missing: 'The room has no PIN.' } } });
 has(draw('leadCard(rolesNow())'), 'murmur found nobody to lead', 'The room has no PIN.');

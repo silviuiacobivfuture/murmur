@@ -586,7 +586,9 @@ it. After that the Human chooses, or a machine of the owner puts another one in 
 
 | Lead | Becomes | When |
 |---|---|---|
-| Here | Away | it ended, was removed, or its machine is away for 2 minutes |
+| Here | Away | it ended or left, or its machine is away for 2 minutes |
+| Here | Away, `removed` | the Human removed it. At once, since nobody waits for it |
+| Away, `removed` | Waiting, `removed` | the Human wants nobody to lead for now |
 | Away | Here | it is back. The question disappears |
 | Away | Waiting | the Human waits |
 | Away, Waiting | Starting | the Human starts it again, or a new one on any machine that allows that |
@@ -595,7 +597,16 @@ it. After that the Human chooses, or a machine of the owner puts another one in 
 | Starting | Here | the new one reports in, and gets a handover |
 | Starting | Away | 90 seconds of silence. The reason is shown |
 
-That it is away is not an event. Every screen works it out, so an answer removes
+**A lead that the Human removed** is not away. `DismissAgent` writes `LeadStep::Removed` with the
+choice that it ends, next to the removal itself (`engine/leads/removed.rs`). Only a machine of the
+owner can. From then on that choice gives nobody the lead, also not an agent of the same name that
+joins later. The next choice ends it. `/murmur off` and a move to another room write no such step.
+In the log and between machines the cause stays `LeadGone::Left`, since older versions cannot read
+`Removed`. `DismissAgent` can name who leads next (`NextLead`). That needs the same yes as `SetLead`,
+and both happen or none of it. For a new lead, the window and the page send the removal once the
+start began, and the terminal once the new one leads.
+
+That a lead is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
 **Starting one.** A new lead is one kind of start, see "Starting agents". The machine also

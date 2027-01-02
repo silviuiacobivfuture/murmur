@@ -104,8 +104,8 @@ run("openView('Settings')");
 await drawn();
 const TABS = [
   ['general', 'General', ['First steps', 'This page']], ['notifications', 'Notifications', ['What murmur tells you', 'Pop-ups', 'Look of the boxes', 'Place on the screen', 'Progress of files', 'Sounds', 'When it is quiet']],
-  ['access', 'Access', ['Password and machines', 'Nets', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'Defaults for new rooms']],
-  ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'This machine', ['Hotkeys', 'Version', 'Faster sending']],
+  ['access', 'Access', ['Password and machines', 'Nets', 'Web page']], ['agents', 'Agents', ['Text for all agents', 'Messages without an address', 'The log of murmur', 'Defaults for new rooms']],
+  ['tasks', 'Tasks', ['Tasks and Plane']], ['advanced', 'This machine', ['Hotkeys', 'Version', 'Faster sending', 'Backup']],
 ];
 assert.deepEqual(tree.find(({ attributes }) => attributes.role === 'tab').map((one) => one.text.trim()), TABS.map(([, title]) => title));
 const textOf = {};

@@ -19,6 +19,7 @@ pub(crate) const SCRIPT: &str = concat!(
     include_str!("../page/machine/on-screen.js"),
     include_str!("../page/machine/afar-edit.js"),
     include_str!("../page/views/machines.js"),
+    include_str!("../page/machine/leave.js"),
     include_str!("../page/machine/page.js"),
 );
 /// What a terminal shows is worked out by the page itself: the usual library for it is

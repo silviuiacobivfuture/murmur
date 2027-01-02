@@ -126,8 +126,8 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.rename_machine(&machine, name, now()))?;
             Reply::Done
         }
-        Request::DismissAgent { agent } => {
-            hub.update(|engine| engine.dismiss_agent(&agent, now()))?;
+        Request::DismissAgent { agent, next } => {
+            start::dismiss(hub, &agent, next, &by)?;
             Reply::Done
         }
         Request::Leave => {

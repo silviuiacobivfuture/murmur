@@ -6,9 +6,12 @@ mod support;
 
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::Queryable;
-use murmur_proto::{LeadChange, LeadGone, LeadLack, Leading, PageAsk, Request, RoomAsk, Sender};
+use murmur_proto::{
+    ClaudeThere, LeadChange, LeadGone, LeadLack, Leading, NextLead, PageAsk, Request, RoomAsk,
+    Sender, Tools,
+};
 use support::{
-    cards,
+    State, cards,
     look::{SIZE, choose, hides, last, listed, shows},
     stage::Stage,
 };
@@ -23,35 +26,29 @@ fn each_way_on_without_an_lead_is_offered_where_it_is_possible() {
             "docs@desk · for 7 min",
             "The last start did not work",
             "Claude Code is not logged in [start.not_logged_in]",
-            "desk does not allow it yet. Allow it once in the room, under “The lead”.",
-            "build-box is offline.",
-            "Before it runs a command, it asks you here.",
+            "Start a new one",
         ],
     );
+    // No list of machines: the sheet asks for what is missing.
+    hides(&stage, &["does not allow it yet", "build-box is offline"]);
     let agent = "docs@desk".parse().unwrap();
     stage.click("Start it again");
     assert_eq!(last(&stage), Some(Request::RestartAgent { agent }));
     choose(&mut stage, "Choose another agent as lead", "Code reviewer");
     let agent = "reviewer@desk".parse().unwrap();
     assert_eq!(last(&stage), Some(Request::SetLead { agent }));
-    choose(&mut stage, "Folder: An empty one", "design-tokens");
-    stage.click("Start on laptop");
-    let machine = "laptop".parse().unwrap();
-    let folder = Some("/home/dev/projects/design-tokens".into());
-    assert_eq!(last(&stage), Some(Request::StartLead { machine, folder }));
-    shows(&stage, &["A new lead is starting on laptop"]);
+    stage.click("Start a new one");
+    shows(&stage, &["New lead"]);
 }
 
 #[test]
-fn starting_must_be_allowed_once_and_waiting_ends_the_question() {
+fn waiting_ends_the_question() {
     let mut state = cards::away(false, None);
     cards::forbid(&mut state.status);
     let mut stage = listed(state);
-    shows(&stage, &["You have to allow that once."]);
-    hides(&stage, &["Start on", "Start it again"]);
-    stage.click("Allow it on desk");
-    assert_eq!(last(&stage), Some(Request::AllowStart { allowed: true }));
-    shows(&stage, &["Start on desk"]);
+    // A yes that is missing is no reason: the sheet asks for it.
+    shows(&stage, &["Start a new one"]);
+    hides(&stage, &["Start it again", "You have to allow that once."]);
     stage.click("Wait for it");
     assert_eq!(last(&stage), Some(Request::WaitForLead));
     shows(&stage, &["Nothing waits for you"]);
@@ -61,6 +58,91 @@ fn starting_must_be_allowed_once_and_waiting_ends_the_question() {
     stage.settle();
     shows(&stage, &["Choose another agent as lead"]);
     hides(&stage, &["Wait for it"]);
+}
+
+fn removed(state: &mut State) {
+    if let Leading::Away { removed, .. } = &mut state.status.roles.leading {
+        *removed = true;
+    }
+}
+
+#[test]
+fn a_removed_lead_is_not_away() {
+    let mut state = cards::away(false, None);
+    removed(&mut state);
+    let mut stage = listed(state);
+    shows(
+        &stage,
+        &[
+            "This room has no lead",
+            "You removed docs@desk 7 min ago",
+            "Nobody gives out work here now.",
+            "Choose another agent",
+        ],
+    );
+    hides(&stage, &["The lead is away", "Wait for it"]);
+    stage.click("Start a new lead");
+    shows(&stage, &["New lead"]);
+}
+
+#[test]
+fn if_no_machine_can_start_one_each_has_its_own_button() {
+    let mut state = cards::away(false, None);
+    removed(&mut state);
+    for machine in &mut state.status.machines {
+        machine.agents.clear();
+        let facts = machine.facts.get_or_insert_default();
+        facts.tools = Some(Tools {
+            claude: ClaudeThere::NoPlugin,
+            keys: None,
+        });
+    }
+    let stage = listed(state);
+    shows(
+        &stage,
+        &[
+            "No machine can start a new one now",
+            "Claude Code on desk does not know murmur",
+            "Copy murmur plugin install",
+        ],
+    );
+    // Nobody is there to choose, so there is no such button.
+    hides(&stage, &["Start a new lead", "Choose another agent"]);
+}
+
+/// The sheet that removes the lead of the room asks who leads next.
+fn removing() -> Stage {
+    let mut state = support::data::busy();
+    state.status.lead = Some("api-refactor@desk".parse().unwrap());
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.about("api-refactor@desk");
+    stage.act("More for api-refactor@desk", "Remove from the room");
+    shows(&stage, &["Who leads next?", "It is the lead."]);
+    stage
+}
+
+fn dismissed(stage: &Stage) -> Vec<Option<NextLead>> {
+    let next = |request| match request {
+        Request::DismissAgent { next, .. } => Some(next),
+        _ => None,
+    };
+    stage.seen().into_iter().filter_map(next).collect()
+}
+
+#[test]
+fn removing_the_lead_asks_who_leads_next() {
+    let mut stage = removing();
+    stage.click("Remove agent");
+    assert_eq!(dismissed(&stage), [], "first somebody is chosen");
+    stage.reach("Nobody for now");
+    stage.click("Remove agent");
+    assert_eq!(dismissed(&stage), [Some(NextLead::Nobody)]);
+
+    let mut stage = removing();
+    stage.reach("Start a new lead");
+    stage.click("Go on");
+    shows(&stage, &["New lead"]);
+    assert_eq!(dismissed(&stage), [], "it stays until there is a new one");
 }
 
 #[test]
