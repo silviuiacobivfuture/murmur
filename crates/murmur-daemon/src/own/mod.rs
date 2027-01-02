@@ -45,7 +45,7 @@ pub(crate) use self::{
         answer as answer_net, change as change_nets, follow as follow_room, is_ours as is_our_net,
     },
     rooms::{by_room_key, machines_in, rooms_of},
-    told::{State, facts, info},
+    told::{State, facts, info, was_told},
 };
 use crate::{
     DaemonError, backup,

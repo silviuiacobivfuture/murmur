@@ -3,14 +3,17 @@
 //! If a machine of the Human is left, this one logs in through it, as any new machine does.
 //! Only if none is left, the rooms go on from the backup, see `murmur_engine::refound`.
 
-use std::{collections::BTreeSet, path::Path, sync::Arc};
+use std::{collections::BTreeSet, path::Path, sync::Arc, time::Duration};
 
 use murmur_core::Label;
 use murmur_proto::{
     BackupRoom, LogLevel, LoginAsk, LoginReply, Reply, RestoreHow, RestorePreview, Restored,
     RoomFate, RoomState, RoomThere, Secret, StillThere,
 };
-use tokio::task::block_in_place;
+use tokio::{
+    task::block_in_place,
+    time::{sleep, timeout},
+};
 
 use super::{
     auto, keeps,
@@ -33,6 +36,19 @@ fn read(house: &House, file: &Path, secret: &Secret) -> Result<Manifest, DaemonE
 }
 
 /// Every room of the Human's machines, as far as this one knows.
+/// How long the other machines may take to say which rooms they have, after the log-in here.
+const TOLD_WITHIN: Duration = Duration::from_secs(10);
+
+/// Right after the log-in nobody told anything yet, and the rooms would look lost.
+async fn until_told(house: &House) {
+    let told = async {
+        while !own::was_told(house) {
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    _ = timeout(TOLD_WITHIN, told).await;
+}
+
 async fn known(house: &Arc<House>) -> Result<Vec<RoomThere>, DaemonError> {
     if house.own.group().is_none() {
         return Ok(Vec::new());
@@ -199,6 +215,7 @@ pub(super) async fn run(
             Ok(_) | Err(DaemonError::Own(crate::OwnError::AlreadyThere)) => {}
             Err(error) => return Err(error),
         }
+        until_told(house).await;
         waiting = enter(house, has.rooms.as_slice(), now, compared).await?;
     }
     let others = known(house).await?;

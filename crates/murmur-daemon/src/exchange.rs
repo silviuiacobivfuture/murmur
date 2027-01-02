@@ -233,8 +233,10 @@ pub(crate) async fn receive_changes(
             PeerMessage::Entries(entries) => take_entries(hub, peer, known, &entries)?,
             PeerMessage::Stored(versions) => known.stored(&versions),
             PeerMessage::Agents(agents) => {
+                let hues = hub.fleet.of(peer.id).unwrap_or_default().hues;
                 hub.update_from(peer.id, |engine| {
                     engine.set_remote_agents(peer.id, agents);
+                    engine.set_remote_hues(peer.id, &hues);
                     Ok::<_, DaemonError>(())
                 })?;
             }
@@ -261,6 +263,11 @@ pub(crate) async fn receive_changes(
                 log::heard(hub, peer.id)?;
                 start::windows::heard(hub, peer.id)?;
                 drive::heard(hub, peer.id)?;
+                let hues = hub.fleet.of(peer.id).unwrap_or_default().hues;
+                hub.with(|active| {
+                    active.engine.set_remote_hues(peer.id, &hues);
+                    Ok::<_, DaemonError>(())
+                })?;
                 page::heard(hub, peer.id)?;
                 hub.changed();
             }

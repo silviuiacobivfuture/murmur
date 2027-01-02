@@ -1,0 +1,4 @@
+# A thread of a test gets what the program itself has: see crates/murmur/build.rs.
+# Without optimisation the large requests and replies need more than the usual 2 MB.
+[env]
+RUST_MIN_STACK = "8388608"

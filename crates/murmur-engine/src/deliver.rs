@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::{Address, MachineId, Policy, Resolved};
+use murmur_core::{Address, Label, MachineId, Policy, Resolved};
 use murmur_proto::{
     AgentInfo, AgentRef, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message,
     Sender,
@@ -164,6 +164,23 @@ impl Engine {
             self.agents.hold_hues(machine, &mut agents);
             self.remote_agents.insert(machine, agents);
         }
+    }
+
+    /// Its colours come apart from its agents.
+    pub fn set_remote_hues(&mut self, machine: MachineId, hues: &BTreeMap<Label, u8>) {
+        if let Some(agents) = self.remote_agents.get_mut(&machine) {
+            for agent in &mut *agents {
+                agent.hue = hues.get(&agent.name).copied();
+            }
+            self.agents.hold_hues(machine, agents);
+        }
+    }
+
+    /// The colour of each agent here.
+    pub fn hues(&self) -> BTreeMap<Label, u8> {
+        let all = self.agents().into_iter();
+        all.filter_map(|agent| Some((agent.name, agent.hue?)))
+            .collect()
     }
 
     pub fn state(&self, message: EntryId) -> Option<Delivery> {

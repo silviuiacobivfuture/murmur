@@ -114,7 +114,8 @@ pub(super) async fn preview(
     (room, net): (&str, &murmur_core::Label),
     stay: &[murmur_core::Label],
 ) -> Result<LoginReply, DaemonError> {
-    look_if_old(house).await?;
+    // The Human decides with it, so it is no old answer.
+    look(house).await?;
     Ok(LoginReply::NetPreview(
         plan::plan(house, room, net, stay)?.preview,
     ))

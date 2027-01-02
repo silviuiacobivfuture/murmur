@@ -198,12 +198,15 @@ async fn a_net_that_is_found_is_added_once_or_ignored() {
     };
     assert_eq!(a.code(wrong).await, "pair.rejected");
     change(&a, add(net)).await;
-    let all = until(&[&a, &b], "no new one", |list| list.new.is_empty()).await;
+    // What a screen gets may be three seconds old.
+    let all = until(&[&a, &b], "no new one, and beta is back", |list| {
+        list.new.is_empty() && state(list, "work", "beta") == Some(NetCondition::SignedIn)
+    })
+    .await;
     assert_eq!(
         state(&all, "work", "alpha"),
         Some(NetCondition::NotSignedIn)
     );
-    assert_eq!(state(&all, "work", "beta"), Some(NetCondition::SignedIn));
 }
 
 #[tokio::test(flavor = "multi_thread")]

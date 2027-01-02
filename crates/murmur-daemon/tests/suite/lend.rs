@@ -123,6 +123,7 @@ async fn an_agent_can_do_none_of_it() {
     c.ask(ask_agent("a private reason")).await.unwrap();
     let wish = until(&a, WishState::Waits).await.id;
     let why = String::new();
+    let human = a.place.lock().unwrap().clone();
     for request in [
         ask_agent("me too"),
         lend(wish, ShareLevel::Full),
@@ -139,5 +140,6 @@ async fn an_agent_can_do_none_of_it() {
     };
     let is_wish = |what: &Waiting| matches!(what, Waiting::Wish { .. });
     assert!(!items.iter().any(|item| is_wish(&item.what)));
+    *a.place.lock().unwrap() = human;
     assert_eq!(wishes(&a).await[0].state, WishState::Waits);
 }

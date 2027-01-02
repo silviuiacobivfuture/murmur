@@ -128,7 +128,8 @@ async fn an_agent_at_its_limit_gets_only_what_the_human_writes() {
     };
     // It looks, and its message stays where it is.
     for _ in 0..50 {
-        assert!(texts(&b.receive("sb").await).is_empty());
+        let items = b.receive("sb").await;
+        assert!(texts(&items).is_empty(), "{items:#?}");
         if waits(&b.status().await) {
             break;
         }
@@ -162,6 +163,7 @@ async fn it_goes_on_once_and_the_limit_stays() {
     by_human(&a, set(LimitOf::Agent("two@beta".parse().unwrap()), usage)).await;
     b.until("the limit", |s| !s.settings.limits.is_empty())
         .await;
+    b.ask(turn("sb", false)).await.unwrap();
     b.ask(plan(79)).await.unwrap();
     let below = |s: &Status| facts(s, "two").is_some_and(|it| it.used.five_hour == Some(79));
     a.until("below it", below).await;

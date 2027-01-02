@@ -92,3 +92,25 @@ fn a_signature_covers_everything_but_the_body_itself() {
     short.body.clear();
     assert_eq!(base, signing_bytes(&[0; 16], &short));
 }
+
+/// 0.8 reads exactly these fields, and a byte more or less ends the connection to it.
+#[test]
+fn a_colour_changes_nothing_that_an_older_version_reads() {
+    let agent = |hue| AgentInfo {
+        name: "api".parse().unwrap(),
+        title: "t".into(),
+        status: AgentStatus::Idle,
+        policy: murmur_core::Resolved {
+            policy: murmur_core::Policy::Ask,
+            source: murmur_core::PolicySource::Default,
+        },
+        folder: "/f".into(),
+        activity: String::new(),
+        since: 5,
+        hue,
+    };
+    let sent = |hue| PeerMessage::Agents(vec![agent(hue), agent(hue)]);
+    let bytes = encode(&sent(None)).unwrap();
+    assert_eq!(encode(&sent(Some(3))).unwrap(), bytes);
+    assert_eq!(decode::<PeerMessage>(&bytes).unwrap(), sent(None));
+}

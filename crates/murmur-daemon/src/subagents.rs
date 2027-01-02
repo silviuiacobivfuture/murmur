@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use murmur_core::{Address, Recipient};
-use murmur_engine::{Draft, EngineError};
+use murmur_engine::{Draft, Engine, EngineError};
 use murmur_proto::{
     Activity, Delivery, EndedSubagent, Facts, NamedSubagent, Reply, Sender, Sent, Subagent,
     SubagentAsk, SubagentEnd,
@@ -14,8 +14,22 @@ use murmur_proto::{
 use crate::{
     DaemonError, handover,
     hub::{Active, Hub, now},
+    limits,
     requests::After,
 };
+
+/// A subagent runs now. Two hooks tell about it, and it counts once for a limit.
+pub(crate) fn runs(
+    engine: &mut Engine,
+    claude_session: &str,
+    id: &str,
+    kind: &str,
+) -> Result<(), EngineError> {
+    if !engine.knows_subagent(claude_session, id)? {
+        limits::starts_subagent(engine, claude_session)?;
+    }
+    engine.subagent_runs(claude_session, id, kind, now())
+}
 
 pub(crate) fn handle(hub: &Arc<Hub>, ask: SubagentAsk) -> Result<(Reply, After), DaemonError> {
     match ask {
@@ -43,7 +57,7 @@ pub(crate) fn handle(hub: &Arc<Hub>, ask: SubagentAsk) -> Result<(Reply, After),
             kind,
         } => {
             if !hub.with(|active| active.engine.knows_subagent(&claude_session, &id))? {
-                hub.update(|engine| engine.subagent_runs(&claude_session, &id, &kind, now()))?;
+                hub.update(|engine| runs(engine, &claude_session, &id, &kind))?;
             }
             take(hub, &claude_session, &id)
         }
