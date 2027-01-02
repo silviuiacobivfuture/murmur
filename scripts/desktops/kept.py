@@ -4,6 +4,7 @@ formats and bytes. In real programs, and with CopyQ, which keeps a list of what 
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 
 import common
@@ -43,6 +44,16 @@ def all_of_it():
     return {name: given(name) for name in names}
 
 
+def primary():
+    """For the log: what is marked now, and when that and the copy were made."""
+    def ask(selection, target):
+        asked = subprocess.run(["xclip", "-selection", selection, "-o", "-t", target],
+                               capture_output=True, timeout=20)
+        return asked.stdout.decode(errors="replace").strip()
+    say(f"marked: {ask('primary', 'UTF8_STRING')!r} at {ask('primary', 'TIMESTAMP')}, "
+        f"copied at {ask('clipboard', 'TIMESTAMP')}")
+
+
 def own(kind):
     """Another program has this on the clipboard now."""
     before = all_of_it()
@@ -77,6 +88,13 @@ def go(murmur, press, window, files_in):
             press("End")
             press("ctrl+a")
             time.sleep(0.5)
+            primary()
+            if kind == "picture":
+                # As with the mouse, which marks a whole line with three clicks.
+                subprocess.run(["xdotool", "mousemove", "60", "300", "click", "--repeat", "3",
+                                "--delay", "60", "1"], check=True)
+                time.sleep(0.5)
+                primary()
             murmur.new_clip(copy)
             shown = murmur.run("clip", "show").stdout.strip()
             check(f"{name}, a text marked in an input field", shown == common.LINE, repr(shown))
@@ -113,7 +131,10 @@ def go(murmur, press, window, files_in):
                           ("mousepad", ["dbus-run-session", "mousepad"])]:
         for kind in KINDS:
             owner, before = own(kind)
-            process = window(name)(start(command, env=murmur.env, stderr=subprocess.DEVNULL))
+            # Mousepad would ask about the texts of the last time, in a window without a field.
+            fresh = tempfile.mkdtemp(dir=WORK)
+            env = dict(murmur.env, XDG_DATA_HOME=fresh, XDG_CONFIG_HOME=fresh, XDG_STATE_HOME=fresh)
+            process = window(name)(start(command, env=env, stderr=subprocess.DEVNULL))
             paste()
             time.sleep(1)
             is_same(f"{name}, paste beside a {kind}", before)
@@ -123,6 +144,7 @@ def go(murmur, press, window, files_in):
                 with open(os.path.join(there, "out"), encoding="utf-8") as file:
                     got = file.read()
             else:
+                subprocess.run(["xclip", "-selection", "clipboard", "-i"], input=b"x", check=True)
                 press("ctrl+a")
                 press("ctrl+c")
                 time.sleep(0.5)
