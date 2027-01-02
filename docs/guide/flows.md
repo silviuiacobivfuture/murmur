@@ -397,6 +397,18 @@ I want to answer an earlier message, so that the agent knows what I mean.
 murmur send web@laptop "Yes, both sizes" --reply-to 3f9c2a-7
 ```
 
+### Change or stop a message
+
+I wrote something wrong, and the agent does not have it yet, so I want to change it.
+
+- Screen: press "Edit" or "Take back" below the message. If it did not arrive, press "Send again".
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
 ### Find a message, a file or a task
 
 I know some words, but not the room, so I want to look in all of them.

@@ -166,6 +166,17 @@ then.
 A message that did not arrive says why: denied, rejected, or not delivered in time. Press "Send
 again" to send the same text and files as a new message.
 
+In a terminal, `murmur history` shows the ID of each message:
+
+```
+murmur messages edit 3f9c2a-7 "Use the new price list"
+murmur messages take-back 3f9c2a-7
+murmur messages again 3f9c2a-7
+```
+
+If you sent the message to a group, the ID of one copy means all of them. Agents that have the message
+already keep it. An agent cannot use these commands for your messages.
+
 If the room has a PIN, murmur asks for it for each of these, as when you send.
 
 ## Files

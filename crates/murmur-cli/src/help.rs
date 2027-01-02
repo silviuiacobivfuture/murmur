@@ -42,6 +42,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
         "Send and share",
         &[
             "send",
+            "messages",
             "tell",
             "copy",
             "paste",

@@ -11,6 +11,7 @@ mod levels;
 mod login;
 mod logs;
 mod machines;
+mod messages;
 mod on;
 mod on_screen;
 mod plane;
@@ -39,6 +40,7 @@ pub use levels::{CheckWord, GateWord, LevelWord, PaceWords, PhaseWord, TaskGate}
 pub use login::*;
 pub use logs::*;
 pub use machines::*;
+pub use messages::{MESSAGES, Messages};
 pub use on::On;
 pub use on_screen::OnScreen;
 pub use plane::*;
@@ -140,6 +142,12 @@ pub enum Command {
     Lead(Lead),
     /// Send a message to an agent, or to several
     Send(Send),
+    /// Change one of your messages, take it back, or send it again
+    #[command(after_help = MESSAGES)]
+    Messages {
+        #[command(subcommand)]
+        command: Messages,
+    },
     /// Write without an address: murmur finds the room and the agent for it
     Tell(Tell),
     /// See and turn on your router, the agent that hands your messages on to the right one
